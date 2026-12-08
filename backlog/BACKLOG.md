@@ -6,7 +6,7 @@ Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
-Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) and M14 (design review: flow, density and delight) sit at the end of this file.
+Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) M14 (design review: flow, density and delight) and M15 (AI coach, ADR 0078; built after the dial-in tasks M12-T20 to T22 and before the release gates of M6) sit at the end of this file.
 
 ---
 
@@ -3469,7 +3469,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 ### M4-T30 Human: App Store Connect subscription products, agreements and App Privacy answers
 - status: blocked (owner action; issue #39)
 - owner: human
-- needs: human. Create one subscription group "Cupmark Explore" in App Store Connect with two auto-renewing products at the prices the owner confirms in decision 6 (default 19.99 EUR a year and 2.99 EUR a month, ADR 0039), with localisations in en and de and the review screenshot and notes Apple asks for; choose the product ids and write them on the issue so the stage configuration of T10 and T21 can use them; accept the Paid Apps agreement and enter tax and bank details; join the Small Business Program (15% commission; docs/07); create sandbox tester accounts; enter the App Privacy answers from T29's draft (feedback text linked to the account, purchase history as decided). Do not enable Family Sharing (it cannot be undone). Expected cost: no cloud cost; Apple's 15% commission on sales under the Small Business Program; the developer programme fee is already paid.
+- needs: human. Create one subscription group "Cupmark Explore" in App Store Connect with two auto-renewing products at 29.99 EUR a year and 3.99 EUR a month (ADR 0077, which replaces the price of ADR 0039; see M4-T55), with localisations in en and de and the review screenshot and notes Apple asks for; choose the product ids and write them on the issue so the stage configuration of T10 and T21 can use them; accept the Paid Apps agreement and enter tax and bank details; join the Small Business Program (15% commission; docs/07); create sandbox tester accounts; enter the App Privacy answers from T29's draft (feedback text linked to the account, purchase history as decided). Do not enable Family Sharing (it cannot be undone). Expected cost: no cloud cost; Apple's 15% commission on sales under the Small Business Program; the developer programme fee is already paid.
 - depends: M4-T29 (answers); the rest can start at once
 - acceptance:
   - The owner reports the two product ids and that the products are "Ready to Submit" (or approved with the first build); the Paid Apps agreement is active; the Small Business Program enrolment is confirmed; sandbox testers exist.
@@ -3699,6 +3699,37 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - depends: M4-T48
 - acceptance:
   - One at a time: the picture and the community strip show on a bag card of the title screen; a card unfolds in place with criteria, methods and top recipes and no extra screen opens; the card's own tap still works; a coffee with fewer than 5 raters shows no numbers; the rankings show only rankings, as cards.
+
+### M4-T53 Docs: the prices are 3.99 a month and 29.99 a year
+- status: todo
+- owner: planner
+- batch: prices (M4-T53, T54)
+- depends: none
+- implements: ADR 0077
+- acceptance:
+  - docs/03 tiers table, docs/07 D4, docs/08 (the current-price line near the top and open question 1, marked answered) and docs/06 "Break-even" name 3.99 and 29.99; the break-even is recalculated (a yearly subscriber nets about 1.79 EUR a month). Comparison tables and scenarios in docs/08 that weigh several price points stay as research.
+  - ADR 0039 and ADR 0046 get one line "price superseded by ADR 0077"; their text is otherwise unchanged. `docs/design/privacy-lawyer-checklist.md` section 2 no longer calls the prices an assumption.
+  - The pages `site/index.html` and `site/de/index.html` (privacy and terms) state no price today ("The price is shown in the app before you buy"); this is checked and left so. No string in `ios/Cupmark/Localizable.xcstrings` holds a price.
+  - Check: `grep -rnE "(2|19)[.,]99 ?(EUR|€)" docs/03-project-brief.md docs/06-cost-estimate.md docs/07-open-questions.md site/` finds nothing.
+
+### M4-T54 iOS: the StoreKit test configuration and price fixtures
+- status: todo
+- owner: ios-engineer
+- batch: prices
+- depends: none
+- implements: ADR 0077
+- acceptance:
+  - `ios/StoreKit/Cupmark.storekit` has `displayPrice` 29.99 (yearly) and 3.99 (monthly); `SubscriptionStoreTests` fixtures and expectation follow ("29,99 €", "3,99 €"); product ids unchanged.
+  - No source file or catalogue string gains a price (prices come only from StoreKit). The unit tests and the StoreKit tests (ADR 0055, on the Mac) pass.
+
+### M4-T55 Human: set the new prices in App Store Connect
+- status: blocked (owner action; issue #39)
+- owner: human
+- batch: alone (human)
+- depends: none
+- needs: human. In App Store Connect set `cupmpark_explore_yearly` to 29.99 EUR and `cupmpark_explore_monthly` to 3.99 EUR (base storefront Germany), check the equalised prices of the other storefronts, and set the same on any review notes or screenshot that shows a price. No introductory offer unless M12-T35 says so. Also update the companion page if the owner's published copy names a price.
+- acceptance:
+  - Issue #39 lists the step; the owner reports it done; the sandbox purchase check (M4-T32) shows 29.99 and 3.99.
 
 ## M5 Hardening
 
@@ -6615,7 +6646,7 @@ Owner decisions of 2026-12-07 (points 1 and 2 of the report): (1) the version 1 
 
 **Built dark.** Everything in this milestone is built so that nothing paid can be seen until the owner decides, with three locks that all must be open: (a) the "Show offers" setting in the app, OFF by default; (b) a server-side offers switch per stage, OFF by default and off when unset, like ADR 0067's CoffeeDB switch; (c) the lawyer check (M12-T4, with M8-T29 and issue #37) and the owner's go in M12-T47 before the switch is turned on anywhere but a dev test. With the switch off the offers route returns nothing, the redirect answers 404 and the app never asks the person. Fixed rules for every task: no Amazon links and no Amazon price (the report, section B); a commission never influences a rating, an aggregate, a ranking, an order, a search result or the 5-rater rule (a repository-layer test greps that no aggregate or ranking code reads offers); an offer sits in its own card, labelled "Anzeige" (de) or "Ad" (en) on the card itself, never in a list, search result, widget or notification; a plain unpaid link to the roaster stays where there is one; the link goes through the server redirect `/go/{placement_id}` with no user id, no cookie, no IP address logged and only an anonymous day counter (ADR 0043, 0059); no third-party SDK (invariant 7), no secret in the repository (invariant 8), no fixed-fee resource (invariant 5), eu-central-1 (invariant 6). Nothing is deployed to prod by a task here.
 
-ADR numbers: the next free numbers after 0076 (M11-T1) at planning time are 0077, 0078 and 0079; the lead takes the real next free number when a task is built.
+ADR numbers (0077 and 0078 have since been taken by the price and coach decisions of 2026-12-08): the next free numbers after 0076 (M11-T1) at planning time are 0077, 0078 and 0079; the lead takes the real next free number when a task is built.
 
 | Batch | Tasks | Notes |
 | --- | --- | --- |
@@ -6981,7 +7012,7 @@ ADR numbers: the next free numbers after 0076 (M11-T1) at planning time are 0077
 - owner: human
 - batch: alone (human)
 - depends: M12-T17
-- needs: human. One question: should early subscribers get a locked first-year founders' price, and at what price? Lead's recommendation: yes, a first-year introductory price below the 19.99 EUR a year of docs/08, for example 14.99 EUR, available until a set date or a number of subscribers, then the normal price; it costs nothing in the cloud. Statistics, export and sync stay free unless the owner says otherwise in the same issue.
+- needs: human. One question: should early subscribers get a locked first-year founders' price, and at what price? Lead's recommendation: yes, a first-year introductory price below the 29.99 EUR a year of ADR 0077, for example 19.99 EUR (the first-year offer docs/08 suggests), available until a set date or a number of subscribers, then the normal price; it costs nothing in the cloud. Statistics, export and sync stay free unless the owner says otherwise in the same issue.
 - acceptance:
   - The answer is recorded in the issue and docs/08; the next tasks follow it.
 
@@ -7694,4 +7725,174 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - acceptance:
   - Find the cause (likely the Save pill label or its height changing from "3 still to score" to another text, or the first haptic or layout pass) and remove the jump: the pill keeps one stable height and place; the first bean tap and later taps move nothing below.
   - Tests: a UI test that records the frames of the criteria rows and the pill before and after the first tap (unchanged except the tapped control), at the default and a large text size.
+
+## M15 AI coach
+
+Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coach with haiku". The design is ADR 0078: paid tier only; one button on the dial-in card; the rules of M12-T20 to T22 choose the changes and Claude Haiku 5.5 on Amazon Bedrock only explains them; ids and numbers in, labelled AI text out, nothing stored or logged. The added cloud cost is accepted by the owner (estimate in ADR 0078). Order: after M12-T22, and finished (or switched off) before the release gates of M6. Built dark: the switch is off until M15-T15. If M15-T1 finds that processing would leave eu-central-1, or the model is not offered in the EU, every later task stops and the owner is asked.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (verify) | M15-T1 | region, price, terms |
+| alone (docs, human) | M15-T2, T3 | docs and cost estimate; owner decisions |
+| alone (contract) | M15-T4 | contract-keeper first |
+| coach-backend | M15-T5, T6, T7 | fake model client in all tests |
+| alone (infra) | M15-T8 | new function and model permission |
+| alone (human) | M15-T9 | model access, guardrails, dev deploy |
+| alone (eval) | M15-T10 | quality set |
+| alone (docs) | M15-T11 | privacy, terms, lawyer list |
+| ios-coach | M15-T12, T13 | consent and card; settings, paywall, audits |
+| alone (human) | M15-T14, T15 | lawyer and App Privacy; sign-off and switch-on |
+
+### M15-T1 Verify: Claude Haiku 5.5 on Bedrock, region, price and data terms
+- status: todo
+- owner: planner (the lead, from current AWS documentation and price pages)
+- batch: alone (verify)
+- depends: M12-T22
+- implements: ADR 0078 points 7 to 9; CLAUDE.md invariants 5, 6
+- needs: human only if the answer is not "in-region in eu-central-1": then the owner is asked in a `human` issue before any further task, with the facts and the options (EU cross-region profile and which regions it uses, wait, or drop).
+- acceptance:
+  - An addendum to ADR 0078 records, each with source link and date read: the exact model id; whether it is invocable on demand in eu-central-1 itself or only through an EU inference profile (and the profile's destination regions); the Bedrock price per million input and output tokens for that route; whether any provisioned throughput or fixed fee would be needed; Bedrock's statement on storing prompts and answers, abuse detection and whether the model maker sees them; what enabling model access needs (console form, marketplace terms).
+  - The addendum ends with "proceed" or "stop, owner asked". The cost lines of ADR 0078 are recalculated with the verified price. Nothing is invoked or changed in AWS.
+
+### M15-T2 Docs: specification, design, tiers and cost estimate
+- status: todo
+- owner: planner
+- batch: alone (docs)
+- depends: M15-T1, M12-T17
+- implements: ADR 0078
+- acceptance:
+  - docs/03 tiers table gains "AI coach: explains the dial-in advice (paid)"; docs/04 gains the coach feature (button, inputs, label, caps, consent, offline and switched-off states, the 300 ms exception); docs/05 gains the function, route, model permission, counters, switch and the no-logging rule.
+  - docs/06 gains the coach estimate: 1,500 input and 300 output tokens an answer, the verified Bedrock price next to the list price (0.10 and 0.50 USD per million), cost per answer, monthly cost at 1,000, 10,000 and 50,000 users at 10 answers per subscriber and at the cap, the global cap, the alarm; all marked ESTIMATE, and the effect on the 5 USD goal is stated.
+
+### M15-T3 Human: caps, trial and the wording of invariant 1
+- status: blocked (owner decision)
+- owner: human
+- batch: alone (human)
+- depends: M15-T1
+- needs: human. One `human` issue with: (1) per-user cap (recommended 30 answers a month, 10 in the trial); (2) global cap (recommended 20 USD a month prod, 2 USD dev, warning at 80 percent); (3) may trial users use the coach (recommended yes); (4) does the owner agree that CLAUDE.md invariant 1 names the generated, response-only coach text (recommended yes; the lead edits CLAUDE.md only with that answer). If M15-T1 said "stop", the region question is first.
+- acceptance:
+  - The answers are in the issue and an addendum of ADR 0078; with yes on (4), CLAUDE.md and `scripts/check-no-free-text.sh` change in the contract pull request (M15-T4).
+
+### M15-T4 Contract: the coach routes and the consent field
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T3, M12-T20
+- implements: ADR 0078 points 4, 6, 10, 11
+- acceptance:
+  - `POST /coach/explanations`: a request with `additionalProperties: false` in which every string is a vocabulary id, a change id of `dialin.v1.json` or the language `en`/`de`, and everything else a bounded number; no brew, bean or user id. Response: `text` (`readOnly`, marked as model-generated, at most 600 characters), `language`, `remaining_this_month`. Errors: not entitled, no consent, user cap, not available (switch off or global cap), unusable answer.
+  - `GET /coach/status`: `available` and `remaining_this_month`. Profile: optional `consent.ai_coach`; absent means false, and a write without the field does not change a stored value (older app builds).
+  - `scripts/check-no-free-text.sh` passes and fails on a test copy with a free request string in these schemas; contract lint and generated zod and Swift types build.
+
+### M15-T5 Backend: the prompt builder and the model client
+- status: todo
+- owner: backend-engineer
+- batch: coach-backend
+- depends: M15-T4
+- implements: ADR 0078 points 1, 4 to 9
+- acceptance:
+  - A pure prompt builder: fixed template in code, filled only from validated ids (turned into fixed words) and numbers, in en or de; a change id not allowed by `dialin.v1.json` for the method and criteria is refused. A test asserts the prompt for a request holds no id of a person, brew or bean and that its size stays under the input bound (1,500 tokens estimated).
+  - A `ModelClient` port and one Bedrock adapter (AWS SDK only, licence checked), model id and region from stage configuration; a test fails if the region or profile is not the one M15-T1 and T3 approved. Maximum output tokens set; no retry that could bill twice; a timeout below the API's.
+  - Output checks: plain text, at most 600 characters, no links or markup or control characters, stop reason complete; anything else is "unusable answer". A test that captures all log output shows neither prompt nor answer, also on errors.
+
+### M15-T6 Backend: the switch, the per-user cap and the global spending cap
+- status: todo
+- owner: backend-engineer
+- batch: coach-backend
+- depends: M15-T4
+- implements: ADR 0078 points 11, 12
+- acceptance:
+  - Switch `/cupmark/<stage>/coach-enabled`: on only when exactly `on`, re-read within 60 seconds, missing or unreadable means off (tests).
+  - Per-user counter per UTC month and a global spend counter per UTC month in the existing table, both reserved with a conditional write before the call (worst-case cost from the token limits and the configured price) and settled with the real token counts; a failed or timed-out call keeps the reservation. Tests: concurrent requests cannot pass either cap; at the cap the model client is not called; a missing cap or price setting means off.
+  - The user's counter is removed by account deletion; counters expire by TTL.
+
+### M15-T7 Backend: the coach routes
+- status: todo
+- owner: backend-engineer
+- batch: coach-backend
+- depends: M15-T5, M15-T6, M4-T8
+- implements: ADR 0078 points 2, 3, 6, 10
+- acceptance:
+  - Order of checks before any model call: token (user id from it only), switch, paid entitlement, consent, validation, user cap, global cap; one test per refusal showing no model call.
+  - The answer is returned and never written to the table, a bucket or a log; `Cache-Control: no-store`; the log line holds outcome, token counts and duration without a user id.
+  - `consent.ai_coach` is stored with the profile and is in the export. `GET /coach/status` reflects switch, entitlement and remaining count.
+
+### M15-T8 Infra: the coach function, model permission and alarm
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M15-T7
+- implements: ADR 0078 points 7, 12; CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - A `cupmark-<stage>-coach` function with its own role, tagged `project=cupmark`, on the existing API with the same authorizer and a low route throttle; reserved concurrency capped (no provisioned concurrency); 14-day logs.
+  - Template tests: `bedrock:InvokeModel` only on the exact ARNs M15-T1 names (no wildcard, no `bedrock:*`), no other function has it; table access limited to the items needed; the function reads exactly one parameter; no provisioned throughput, agent, knowledge base, guardrail, secret or KMS key.
+  - An alarm to the existing alerts topic at 80 percent of the global cap (its cost noted). `cdk synth` succeeds. The permissions boundary and execution policy in `scripts/aws/` allow exactly this, with their tests; applying them is M15-T9.
+
+### M15-T9 Human: model access, guardrails and the dev deploy
+- status: blocked (owner action; waits for M15-T8)
+- owner: human
+- batch: alone (human)
+- depends: M15-T8
+- needs: human. (1) Enable model access for Claude Haiku 5.5 in the Bedrock console (eu-central-1), including any use-case form and terms. (2) Check that Bedrock model invocation logging is off in eu-central-1; if another project needs it on, stop and tell the lead (invariant 9). (3) Re-run `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`). The lead then deploys dev under ADR 0054 and sets the dev switch.
+- acceptance:
+  - The `human` issue is ticked; one dev request answers; the dev log of that request shows no prompt or answer.
+
+### M15-T10 Backend: the quality evaluation set
+- status: todo
+- owner: backend-engineer
+- batch: alone (eval)
+- depends: M15-T5, M15-T9
+- implements: ADR 0078 point 13
+- acceptance:
+  - At least 40 fixed made-up cases (every method with dial-in rules, every change id, en and de, edge numbers) and an operator script that runs them through the real prompt builder and output checks against the dev model, printing pass or fail per rule: names only the given changes and no opposite one, right language, length, no health or caffeine claims, no brand or product, no invented numbers.
+  - The rule checks have unit tests with planted bad answers. The script is never run by CI (it costs money), reports its cost, and its report is kept outside logs; the pass threshold (no safety or contradiction failure, at least 95 percent overall) is in the ADR addendum.
+
+### M15-T11 Docs: privacy policy, terms, consent text and lawyer checklist
+- status: todo
+- owner: planner
+- batch: alone (docs)
+- depends: M15-T1, M15-T3, M4-T29
+- implements: ADR 0078 points 5, 6, 9, 10
+- acceptance:
+  - `site/index.html` and `site/de/index.html`: what is sent (the listed ids and numbers), to whom (AWS Bedrock as processor, region as verified), that nothing is stored or used to train (only as far as M15-T1 verified it), consent and withdrawal, that answers are AI-written, can be wrong and are no advice on health; the terms list the coach as paid with its monthly limit. The consent sentence in en and de is written here for M15-T12.
+  - `docs/design/privacy-lawyer-checklist.md` section "AI coach": legal basis and consent, AI transparency (EU AI Act Art. 50), processor terms, App Review's rule on sharing data with third-party AI, App Privacy answers, liability for wrong advice.
+
+### M15-T12 iOS: consent, the button and the AI-written answer
+- status: todo
+- owner: ios-engineer
+- batch: ios-coach
+- depends: M15-T7, M15-T11, M12-T22
+- implements: ADR 0078 points 1, 3, 6, 10
+- acceptance:
+  - The "Next time" card gains one button "Explain this", shown only for paid or trial access when the status says available; first tap shows the consent sheet (no request before a yes, none after a no).
+  - The answer shows under the rules with the visible label "Written by AI. It can be wrong." (en, de), read by VoiceOver with the label first; plain text, held in memory only (a test: nothing in the store, outbox, export or logs). Offline, cap reached, switched off and unusable answer each show one plain sentence and the rules stay.
+  - No text field or follow-up. The repeat-brew tap count is unchanged. Unit tests with a fake client; UI tests for consent, answer and cap; the smoke set passes.
+
+### M15-T13 iOS: settings switch, paywall line and audits
+- status: todo
+- owner: ios-engineer
+- batch: ios-coach
+- depends: M15-T12, M12-T19
+- implements: ADR 0078 points 2, 10
+- acceptance:
+  - A Settings row withdraws or gives the coach consent and shows the answers left this month. The paywall names the coach only while the status says available; a free person gets no coach request.
+  - Dynamic Type and VoiceOver audits of the card, sheet and row; `scripts/check-no-free-text.sh` passes; docs/04 follows.
+
+### M15-T14 Human: lawyer check and App Privacy answers for the coach
+- status: blocked (owner action)
+- owner: human
+- batch: alone (human)
+- depends: M15-T11
+- needs: human. The lawyer (issue #37) answers the "AI coach" section; the owner updates the App Privacy answers in App Store Connect and publishes the privacy and terms pages.
+- acceptance:
+  - Answers recorded in the issue; each required change is a task.
+
+### M15-T15 Human: quality sign-off, phone check and switch-on
+- status: blocked (owner action; release gate for the coach)
+- owner: human
+- batch: alone (human)
+- depends: M15-T10, M15-T13, M15-T14
+- needs: human. The owner reads a sample of answers in en and de from the evaluation report, checks consent, answer, label and withdrawal on the phone, then decides on the prod deploy and the prod switch (both the owner's). A launch without it keeps the switch off and no store text mentions the coach.
+- acceptance:
+  - A `human` issue holds the ticked checklist and the decision.
 
