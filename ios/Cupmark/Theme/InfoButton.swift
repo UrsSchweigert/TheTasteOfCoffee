@@ -201,7 +201,7 @@ struct RowWithInfo<Row: View>: View {
 }
 
 extension View {
-    /// For a button that shares its list row with the info icon (`RowWithInfo`): without a button style of its own,
+    /// For a button that shares its list row with the info icon (`RowWithInfo`) or with a link (the bag row's Repeat): without a button style of its own,
     /// a tap anywhere in the row fires every button in it. `.borderless` is used for the hit area only; the button's
     /// label names its colours, frame and 44-point height itself.
     func ownTapInSharedRow() -> some View {
