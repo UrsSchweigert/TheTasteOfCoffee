@@ -9,8 +9,9 @@ import Observation
 ///   the shelf entry by the server id it has when the operation is sent.
 /// - `brewed_at` is the device's clock at the moment of the save.
 /// - The method starts as the one of the entry's latest brew, so a repeat brew needs no pick.
-///   Choosing a method in a blank form gives dose, water, temperature and grind their first values
-///   from the method's reference recipe (M14-T4, `method`). A stepper that is still not set starts
+///   A blank form gives dose, water, temperature and grind their first values from the method's
+///   reference recipe (M14-T4, `method`): when it opens with a method already chosen (M14-T36) and
+///   when a method is chosen. A stepper that is still not set starts
 ///   at the latest brew's value of that field (same method first, then any), or the middle of its
 ///   vocabulary range.
 /// - The form shows only the fields the method allows (M2-T26, `BrewDraft.allows(_:)`, the
@@ -107,7 +108,9 @@ final class BrewFormModel {
             bean = ShelfBeanSummary(bag: entry)
             roastDate = entry.roastDate
             let copy = BrewFormModel.startingDraft(start, entry: entry, store: store)
-            draft = copy?.draft ?? BrewDraft(method: entry.liveBrewsNewestFirst.first?.method)
+            // A blank form that opens with a method already chosen (the bag's last used one) has that method's
+            // first values at once, not only after the method is changed (M14-T36).
+            draft = copy?.draft ?? BrewFormModel.blankDraft(method: entry.liveBrewsNewestFirst.first?.method, recipes: referenceRecipes)
             // A copy of the bag's own last brew is a copy of the last brew to everything that asks (the note, the
             // rating's offer); without one it is the blank form, and that is not a failure (M14-T2).
             startedFrom = copy == nil ? .blank : (start == .ownLastBrew ? .lastBrew : start)
@@ -154,6 +157,19 @@ final class BrewFormModel {
         }
     }
 
+    /// The draft of a blank form with `method` chosen and nothing touched (M14-T36): the method's reference first
+    /// values, exactly what choosing that method in a blank form gives (`seedFromReference`). A method without
+    /// reference recipes (batch filter, the machine methods until M9-T6) and no method give the bare draft.
+    private static func blankDraft(method: Vocabulary.Method?, recipes: ReferenceRecipeSet) -> BrewDraft {
+        var draft = BrewDraft(method: method)
+        if let method, let seed = recipes.seed(for: method) {
+            for field in BrewSeedField.allCases {
+                draft.apply(seed, to: field)
+            }
+        }
+        return draft
+    }
+
     /// Whether `save()` would write: a method is picked, the entry exists, and the brew was
     /// not saved yet.
     var canSave: Bool {
@@ -190,7 +206,8 @@ final class BrewFormModel {
 
     // MARK: - The method and its first values (M14-T4)
 
-    /// The method of the brew. Choosing one in a blank form gives dose, water, temperature and grind their first
+    /// The method of the brew. A blank form that opens with a method has its first values at once (M14-T36,
+    /// `blankDraft`). Choosing one in a blank form gives dose, water, temperature and grind their first
     /// values from the method's reference recipe (`ReferenceRecipeSet.seedRecipe(for:)`), where the recipe defines
     /// them and the method allows them. Choosing another method seeds again, but only the fields the person has not
     /// touched: a value they set or cleared stays (unless the new method does not allow the field at all, M2-T26). A
@@ -516,8 +533,10 @@ final class BrewFormModel {
         }
         if startedFrom == .blank {
             let previousMethod = (try? store.shelfEntry(localID: shelfEntryLocalID))?.liveBrewsNewestFirst.first?.method
-            if draft == BrewDraft(method: previousMethod), let method = entry.liveBrewsNewestFirst.first?.method {
-                draft = BrewDraft(method: method)
+            // Still as the form opened (the previous bag's method with its first values, M14-T36): the new bag's
+            // method takes its place, with its own first values.
+            if draft == BrewFormModel.blankDraft(method: previousMethod, recipes: referenceRecipes), let method = entry.liveBrewsNewestFirst.first?.method {
+                draft = BrewFormModel.blankDraft(method: method, recipes: referenceRecipes)
                 touchedFields = []
             }
         }

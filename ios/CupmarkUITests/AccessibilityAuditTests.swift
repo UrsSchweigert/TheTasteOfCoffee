@@ -579,7 +579,9 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         XCTAssertTrue(stepper.waitForExistence(timeout: 15), "the dose stepper is not on the screen")
         // SwiftUI composes the stepper's label from its title and its value, so it starts with the title.
         XCTAssertTrue(stepper.label.hasPrefix("Dose"), "the stepper's label is \(stepper.label)")
-        XCTAssertEqual(stepper.value as? String, "Not set")
+        // The blank form opens with the method's reference dose (M14-T36); until then it read "Not set" here.
+        let opened = try XCTUnwrap(stepper.value as? String)
+        XCTAssertTrue(opened.hasSuffix(" g"), "the dose is not read with its unit on opening: \(opened)")
         // On iOS 18.6 the stepper element's centre (its title and value) does not hit-test to the
         // stepper, so the element itself is never hittable; the button that is tapped is.
         let byIdentifier = app.buttons["brew-dose-Increment"]

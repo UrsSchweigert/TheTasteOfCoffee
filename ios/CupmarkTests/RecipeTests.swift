@@ -227,8 +227,11 @@ final class RecipeTests: XCTestCase {
         let flow = try flow(entry, .blank, store)
 
         XCTAssertNil(flow.form.failure)
-        XCTAssertEqual(flow.form.draft.method, try parameters().method, "only the method is preselected")
-        XCTAssertNil(flow.form.draft.doseDg)
+        XCTAssertEqual(flow.form.draft.method, try parameters().method, "the method is preselected")
+        XCTAssertEqual(flow.form.startedFrom, .blank)
+        // Nothing of the brew is copied; the values are the method's reference (M14-T36, `BrewReferenceSeedTests`).
+        XCTAssertNil(flow.form.draft.grinder)
+        XCTAssertNil(flow.form.draft.brewTimeS)
     }
 
     // MARK: - Keeping a brew as a recipe
