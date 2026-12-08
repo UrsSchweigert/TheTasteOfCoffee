@@ -1,9 +1,10 @@
 import XCTest
 @testable import Cupmark
 
-/// When the welcome (M2-T124) appears and what it says of the first month: the first time, unticked, ticked, another
-/// account, the first month running and over, subscribed, and not known yet. Each test keeps the choice in its own
-/// throwaway suite, never the device's defaults.
+/// When the welcome (M2-T124) appears and what it says of the first month. It shows once (M14-T10, ADR 0074 d): a fresh
+/// install, an install whose old "Do not show again" switch was on or off, the second launch, another account, the
+/// Settings row's model; then the first month running and over, subscribed, and not known yet. Each test keeps the
+/// flag in its own throwaway suite, never the device's defaults.
 @MainActor
 final class WelcomeTests: XCTestCase {
     private var suiteName = ""
@@ -25,47 +26,55 @@ final class WelcomeTests: XCTestCase {
         try XCTUnwrap(API.CalendarDate(text))
     }
 
-    func testTheFirstTimeTheWelcomeIsOfferedOncePerStart() {
+    func testAFreshInstallIsOfferedTheWelcomeOnce() {
         let setting = WelcomeSetting(defaults: defaults)
+        XCTAssertFalse(setting.hasSeen(anna), "nothing is kept before the first start")
         let start = WelcomeModel(account: anna, setting: setting)
-        XCTAssertFalse(start.doNotShowAgain)
         XCTAssertTrue(start.offerIfDue(), "the first time")
-        XCTAssertFalse(start.offerIfDue(), "once per start: coming back to the title screen does not offer it again")
+        XCTAssertFalse(start.offerIfDue(), "coming back to the home screen does not offer it again")
+        XCTAssertTrue(setting.hasSeen(anna), "kept at once, so a start that is cut short does not show it again")
     }
 
-    func testUntickedItIsOfferedAgainAtTheNextStart() {
+    func testTheSecondLaunchIsNotOfferedTheWelcome() {
         let setting = WelcomeSetting(defaults: defaults)
-        let first = WelcomeModel(account: anna, setting: setting)
-        XCTAssertTrue(first.offerIfDue())
-        first.setDoNotShowAgain(false)
-        let next = WelcomeModel(account: anna, setting: setting)
-        XCTAssertTrue(next.offerIfDue(), "a later start")
+        XCTAssertTrue(WelcomeModel(account: anna, setting: setting).offerIfDue(), "the first launch")
+        XCTAssertFalse(WelcomeModel(account: anna, setting: setting).offerIfDue(), "the second launch")
+        XCTAssertFalse(WelcomeModel(account: anna, setting: setting).offerIfDue(), "and every later one")
     }
 
-    func testTickedItIsNotOfferedAgainAndCanBeUnticked() {
+    /// An install from before M14-T10 whose "Do not show again" switch was on: the old flag is read as "seen".
+    func testInstalledWithTheOldSwitchOnStaysOff() {
+        defaults.set([anna.rawValue], forKey: "welcomeHiddenAccounts")
         let setting = WelcomeSetting(defaults: defaults)
-        let first = WelcomeModel(account: anna, setting: setting)
-        XCTAssertTrue(first.offerIfDue())
-        first.setDoNotShowAgain(true)
-        XCTAssertTrue(first.doNotShowAgain)
-
-        let next = WelcomeModel(account: anna, setting: setting)
-        XCTAssertTrue(next.doNotShowAgain)
-        XCTAssertFalse(next.offerIfDue(), "ticked: not at the next start")
-
-        next.setDoNotShowAgain(false)
-        XCTAssertTrue(WelcomeModel(account: anna, setting: setting).offerIfDue(), "unticked again")
+        XCTAssertTrue(setting.hasSeen(anna))
+        XCTAssertFalse(WelcomeModel(account: anna, setting: setting).offerIfDue(), "switched off before: stays off")
+        XCTAssertEqual(defaults.stringArray(forKey: "welcomeHiddenAccounts"), [anna.rawValue], "the old value is not rewritten")
     }
 
-    func testTheChoiceIsPerAccountAndKeptAsTheAccountsHashOnly() throws {
+    /// An install from before M14-T10 whose switch was off (the sheet came at every start): once more, then never.
+    func testInstalledWithTheOldSwitchOffSeesItOnceMore() {
+        defaults.set([String](), forKey: "welcomeHiddenAccounts")
         let setting = WelcomeSetting(defaults: defaults)
-        WelcomeModel(account: anna, setting: setting).setDoNotShowAgain(true)
+        XCTAssertTrue(WelcomeModel(account: anna, setting: setting).offerIfDue(), "the next start after the update")
+        XCTAssertFalse(WelcomeModel(account: anna, setting: setting).offerIfDue(), "and then no more")
+    }
+
+    func testTheFlagIsPerAccountAndKeptAsTheAccountsHashOnly() throws {
+        let setting = WelcomeSetting(defaults: defaults)
+        XCTAssertTrue(WelcomeModel(account: anna, setting: setting).offerIfDue())
         XCTAssertFalse(WelcomeModel(account: anna, setting: setting).offerIfDue())
         XCTAssertTrue(WelcomeModel(account: ben, setting: setting).offerIfDue(), "another account signs in on this device")
-        XCTAssertEqual(defaults.stringArray(forKey: WelcomeSetting.key), [anna.rawValue])
-        // A repeated tick keeps one entry.
-        WelcomeModel(account: anna, setting: setting).setDoNotShowAgain(true)
-        XCTAssertEqual(defaults.stringArray(forKey: WelcomeSetting.key), [anna.rawValue])
+        XCTAssertEqual(defaults.stringArray(forKey: WelcomeSetting.key), [anna.rawValue, ben.rawValue])
+        XCTAssertEqual(WelcomeSetting.key, "welcomeHiddenAccounts", "the existing flag: no new key, no store or sync change")
+    }
+
+    /// The Settings row's model has no account: it is never due, keeps nothing and reads the same content.
+    func testTheSettingsRowsModelIsNeverDueAndKeepsNothing() async throws {
+        let model = WelcomeModel(account: nil, setting: WelcomeSetting(defaults: defaults))
+        XCTAssertFalse(model.offerIfDue())
+        XCTAssertNil(defaults.stringArray(forKey: WelcomeSetting.key))
+        await model.reload(from: FixedEntitlementProvider(Entitlement(state: .trial)), today: try day("2026-12-05"))
+        XCTAssertEqual(model.content, .trial, "the same content as the sheet after onboarding")
     }
 
     func testNeverOfferedWhereTheLaunchSwitchesItOff() {
@@ -73,10 +82,10 @@ final class WelcomeTests: XCTestCase {
         XCTAssertFalse(WelcomeModel(account: anna, setting: setting).offerIfDue())
     }
 
-    func testAccountDeletionForgetsTheChoice() throws {
+    func testAccountDeletionForgetsThatTheWelcomeWasSeen() throws {
         let setting = WelcomeSetting(defaults: defaults)
-        setting.setHidden(true, for: anna)
-        setting.setHidden(true, for: ben)
+        setting.setSeen(true, for: anna)
+        setting.setSeen(true, for: ben)
         let root = FileManager.default.temporaryDirectory.appending(path: "WelcomeTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }
         let local = AccountLocalData(
@@ -88,8 +97,8 @@ final class WelcomeTests: XCTestCase {
             welcome: setting
         )
         try local.remove(anna)
-        XCTAssertFalse(setting.isHidden(for: anna))
-        XCTAssertTrue(setting.isHidden(for: ben), "other accounts keep theirs")
+        XCTAssertFalse(setting.hasSeen(anna))
+        XCTAssertTrue(setting.hasSeen(ben), "other accounts keep theirs")
     }
 
     // MARK: - What it says of the first month
@@ -145,8 +154,8 @@ final class WelcomeTests: XCTestCase {
             "welcome.title", "welcome.close", "welcome.first_month.title", "welcome.first_month.body", "welcome.trial.title",
             "welcome.trial.body", "welcome.after_trial.title", "welcome.after_trial.body", "welcome.subscribed.title",
             "welcome.subscribed.body", "welcome.afterwards.title", "welcome.ways.title", "welcome.free.title", "welcome.free.body",
-            "welcome.subscription.title", "welcome.subscription.body", "welcome.do_not_show_again", "welcome.do_not_show_again.hint",
-            "welcome.watch_video", "welcome.watch_video.hint",
+            "welcome.subscription.title", "welcome.subscription.body", "welcome.watch_video", "welcome.watch_video.hint",
+            "settings.welcome.row", "settings.welcome.row.hint",
         ]
         for language in ["en", "de"] {
             let bundle = try XCTUnwrap(app.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
@@ -158,7 +167,10 @@ final class WelcomeTests: XCTestCase {
         }
         let english = try XCTUnwrap(app.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)))
         let german = try XCTUnwrap(app.path(forResource: "de", ofType: "lproj").flatMap(Bundle.init(path:)))
-        XCTAssertEqual(german.localizedString(forKey: "welcome.do_not_show_again", value: nil, table: nil), "Nicht mehr anzeigen")
+        // The switch is gone (M14-T10): its strings are not in the catalogue any more.
+        for bundle in [english, german] {
+            XCTAssertEqual(bundle.localizedString(forKey: "welcome.do_not_show_again", value: "GONE", table: nil), "GONE")
+        }
         // No price is written: plans and prices are StoreKit's, on the paywall.
         for bundle in [english, german] {
             for key in keys {

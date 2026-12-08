@@ -141,8 +141,8 @@ struct ShelfScreen: View {
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State private var newToday = NewTodayModel()
-    /// The welcome (M2-T124): made for the signed-in account when the screen first appears, so it is offered once per
-    /// app start and per sign-in (a sign-in makes a new title screen).
+    /// The welcome (M2-T124): made for the signed-in account when the screen first appears. It is offered once per
+    /// account on this device (M14-T10); afterwards it is a row in Settings.
     @State private var welcome: WelcomeModel?
     @State private var isWelcoming = false
     @Environment(\.welcomeSetting) private var welcomeSetting
@@ -784,9 +784,10 @@ struct ShelfScreen: View {
         return (id, row.bean.title(vocabulary: vocabulary, language: language))
     }
 
-    /// Opens the welcome (M2-T124) once per app start or sign-in, until "Do not show again" is set for the account. Only
-    /// on the bare title screen, as the confirmation below: never over a brew, the scanner, a pushed screen or another
-    /// sheet. The title screen exists only after onboarding (`OnboardingGate`). The app has no deep links.
+    /// Opens the welcome (M2-T124) once for the account on this device (M14-T10, ADR 0074 d); later starts do not, and
+    /// Settings has a row for it. Only on the bare title screen, as the confirmation below: never over a brew, the
+    /// scanner, a pushed screen or another sheet (it is not counted as seen while one of them is in front). The title
+    /// screen exists only after onboarding (`OnboardingGate`). The app has no deep links.
     private func offerWelcomeIfDue() {
         guard isOnScreen, !isWelcoming, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isSelecting,
               let account = sync?.account else {

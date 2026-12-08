@@ -8,14 +8,21 @@ import SwiftUI
 /// free or ended), which opens the paywall sheet. Settings is a place the owner opens on purpose,
 /// so the paywall may open here (ADR 0039); it never opens at launch, onboarding or in logging.
 ///
+/// The last row opens the welcome (M14-T10, ADR 0074 d): the sheet that showed once after onboarding, with the same
+/// content, for whoever wants to read again what the first month includes and what is free.
+///
 /// Identifiers: `settings-subscription-state`, `settings-subscription-date`,
-/// `settings-subscription-plans`, `settings-subscription-manage`, `settings-subscription-restore`, `settings-subscription-result`.
+/// `settings-subscription-plans`, `settings-subscription-manage`, `settings-subscription-restore`, `settings-subscription-result`,
+/// `settings-welcome`.
 struct SubscriptionSettingsSection: View {
     @Environment(\.entitlementProvider) private var provider
     @Environment(\.locale) private var locale
     @State private var model: SubscriptionRowModel
     @State private var isManaging = false
     @State private var isShowingPaywall = false
+    /// The welcome's content for the row's sheet; no account, so it is never "due" and nothing is kept.
+    @State private var welcome = WelcomeModel(account: nil)
+    @State private var isWelcoming = false
     private let store: (any SubscriptionStore)?
 
     init(store: (any SubscriptionStore)?) {
@@ -41,6 +48,10 @@ struct SubscriptionSettingsSection: View {
             .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
                 Task {
                     await model.reload(using: provider)
+                    // The open welcome follows the server's answer, as on the home screen.
+                    if isWelcoming {
+                        await welcome.reload(from: provider)
+                    }
                 }
             }
             if let line = dateText {
@@ -115,8 +126,35 @@ struct SubscriptionSettingsSection: View {
                     .foregroundStyle(result == .restored ? Theme.textPrimary : Theme.errorText)
                     .accessibilityIdentifier("settings-subscription-result")
             }
+            welcomeRow
         }
         .cardRow()
+    }
+
+    /// The welcome again (M14-T10): the same sheet and content as once after onboarding.
+    private var welcomeRow: some View {
+        Button {
+            isWelcoming = true
+            Task {
+                await welcome.reload(from: provider)
+            }
+        } label: {
+            Label {
+                Text(L10n.settingsWelcomeRow)
+            } icon: {
+                Image(systemName: "info.circle")
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(Theme.textPrimary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .minimumTapTarget()
+        }
+        .accessibilityHint(Text(L10n.settingsWelcomeRowHint))
+        .accessibilityIdentifier("settings-welcome")
+        .sheet(isPresented: $isWelcoming) {
+            WelcomeScreen(model: welcome)
+        }
     }
 
     private var stateText: LocalizedStringKey {

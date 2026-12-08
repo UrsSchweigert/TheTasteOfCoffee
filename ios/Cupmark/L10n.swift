@@ -974,8 +974,9 @@ enum L10n {
     static var welcomeFreeBody: LocalizedStringKey { "welcome.free.body" }
     static var welcomeSubscriptionTitle: LocalizedStringKey { "welcome.subscription.title" }
     static var welcomeSubscriptionBody: LocalizedStringKey { "welcome.subscription.body" }
-    static var welcomeDoNotShowAgain: LocalizedStringKey { "welcome.do_not_show_again" }
-    static var welcomeDoNotShowAgainHint: LocalizedStringKey { "welcome.do_not_show_again.hint" }
+    // M14-T10: the welcome's row in Settings (the sheet itself shows once).
+    static var settingsWelcomeRow: LocalizedStringKey { "settings.welcome.row" }
+    static var settingsWelcomeRowHint: LocalizedStringKey { "settings.welcome.row.hint" }
     static var welcomeWatchVideo: LocalizedStringKey { "welcome.watch_video" }
     static var welcomeWatchVideoHint: LocalizedStringKey { "welcome.watch_video.hint" }
     static var settingsSubscriptionState: LocalizedStringKey { "settings.subscription.state" }

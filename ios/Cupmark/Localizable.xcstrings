@@ -14617,42 +14617,6 @@
         }
       }
     },
-    "welcome.do_not_show_again" : {
-      "comment" : "Welcome screen (M2-T124). Switch: the welcome no longer appears at app start for this account on this iPhone.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nicht mehr anzeigen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Do not show again"
-          }
-        }
-      }
-    },
-    "welcome.do_not_show_again.hint" : {
-      "comment" : "Welcome screen (M2-T124). VoiceOver hint of that switch.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wenn eingeschaltet, erscheint dieser Bildschirm für dieses Konto auf diesem iPhone nicht mehr beim Start."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When on, this screen no longer appears at app start for this account on this iPhone."
-          }
-        }
-      }
-    },
     "welcome.watch_video" : {
       "comment" : "Link to the explainer video, on the welcome screen and as a row in Settings (M2-T124).",
       "extractionState" : "manual",
@@ -16395,6 +16359,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Take photo"
+          }
+        }
+      }
+    },
+    "settings.welcome.row" : {
+      "comment" : "Row in the subscription group of Settings that opens the welcome sheet again (M14-T10): the sheet shows once after onboarding and is reachable here with the same content.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was kostenlos ist und was ein Abo bringt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is free and what a subscription adds"
+          }
+        }
+      }
+    },
+    "settings.welcome.row.hint" : {
+      "comment" : "VoiceOver hint of the Settings row that opens the welcome sheet again (M14-T10).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Begrüßung mit dem ersten Monat und den zwei Wegen, Cupmark zu nutzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the welcome with the first month and the two ways to use Cupmark."
           }
         }
       }

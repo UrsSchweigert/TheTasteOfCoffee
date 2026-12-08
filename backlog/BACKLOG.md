@@ -7267,7 +7267,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: UI tests of both paths (scan with the fixture code, pick by roaster) in the same tap counts as `CataloguePickUITests` today; the string audit passes.
 
 ### M14-T10 iOS: the welcome sheet shows once
-- status: todo
+- status: needs-mac-verification (2026-12-08, builder: unit tests `WelcomeTests`, `AccountDeletionTests`, `LocalizationTests` and the UI classes `WelcomeUITests` and `PaywallUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; `WelcomeModel.offerIfDue()` is true once per account on the device and keeps "seen" at once in the existing list `welcomeHiddenAccounts` (no store, sync or key change), so an account that had switched the sheet off stays off and one that had not sees it once more; the switch and its two strings are removed; the row `settings-welcome` ("What is free and what a subscription adds") ends the subscription group of Settings and opens the same sheet; the lawyer checklist has the entry)
 - owner: ios-engineer
 - batch: ios-design-2
 - depends: M14-T1
