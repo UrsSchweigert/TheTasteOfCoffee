@@ -47,3 +47,9 @@ A chat (typed text, unbounded cost); the model choosing the changes (not testabl
 ## Consequences
 
 A new data flow that the privacy policy, consent, App Privacy answers and the lawyer must cover. Revisit the caps and the model after the first month of real bills.
+
+## Addendum, 2026-12-08: processing region (owner)
+
+Claude Haiku 5.5 is not offered in eu-central-1 itself. The owner decided that the coach may use the EU cross-region inference profile `eu.anthropic.claude-haiku-5-5`, which processes in EU regions only (Frankfurt, Stockholm, Milan, Spain, Ireland, Paris, per AWS's model page). This is an exception to "Region is eu-central-1" for the coach's model calls only; all resources and stored data stay in eu-central-1, and no data leaves the EU. The global profile is never used.
+
+Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html
