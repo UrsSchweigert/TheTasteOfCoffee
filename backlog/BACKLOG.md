@@ -7158,7 +7158,7 @@ Source: the designer and HCI review of 2026-12-07 (26 proposals: quick wins Q1 t
 | --- | --- | --- |
 | alone (design) | M14-T1 | one ADR with the addenda for Q1, Q4, Q5, Q6, Q7, Q9 |
 | ios-design-1 (brew path and home pill) | M14-T2 to T7 | Q1, Q4, Q2, Q3, Q5, Q8; one full UI run |
-| ios-design-2 (home entry, wording) | M14-T9 to T13, M14-T16, M7-T111 | Q10, Q6, Q7, N9, N7, N6 and the "New today" picture; seven tasks by the owner's decision of 2026-12-08 (more than the six of ADR 0063; to be recorded by the lead); M14-T8 went out with ios-bag-3 (#430); smoke set (ADR 0075) |
+| ios-design-2 (home entry, wording) | M14-T9 to T13, M14-T16, M7-T111 | Q10, Q6, Q7, N9, N7, N6 and the "New today" picture; seven tasks by the owner's decision of 2026-12-08 (more than the six of ADR 0063; this batch only, the limit stays six); M14-T8 went out with ios-bag-3 (#430); smoke set (ADR 0075) |
 | alone (design) | M14-T14 | N5 rating in two layers (ADR) |
 | ios-design-3 (brew form and rating) | M14-T15, T17, T18 | N4, N1, N5; M14-T16 (N6) moved to ios-design-2; one full UI run |
 | alone (design, decided) | M14-T19 | N2 with N3 (home diet); unblocked 2026-12-07 |
