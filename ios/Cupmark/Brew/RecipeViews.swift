@@ -183,7 +183,8 @@ private struct RecipeButton: View {
 }
 
 /// A brew's parameters in two lines: the method (with a title above it, if given), then the
-/// dose, ratio, temperature and grind that are set. Text styles only, so it follows Dynamic
+/// dose, ratio, temperature and grind that are set, or for a machine brew the names of its wheel
+/// steps (M9-T7). Text styles only, so it follows Dynamic
 /// Type; VoiceOver reads it as one element.
 struct BrewSummaryView: View {
     let title: LocalizedStringKey?
@@ -203,9 +204,11 @@ struct BrewSummaryView: View {
             methodText
                 .font(title == nil ? .headline : .subheadline)
                 .foregroundStyle(Theme.textPrimary)
-            let line = summary.detailLine(locale: locale) { special in
-                VocabularyLabels.label(for: special, in: vocabulary, language: language)
-            }
+            let line = summary.detailLine(
+                locale: locale,
+                machine: { steps in steps.text(in: vocabulary, language: language) },
+                special: { special in VocabularyLabels.label(for: special, in: vocabulary, language: language) }
+            )
             if !line.isEmpty {
                 Text(verbatim: line)
                     .font(.subheadline)

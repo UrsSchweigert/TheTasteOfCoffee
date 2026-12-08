@@ -13,21 +13,30 @@ import SwiftUI
 ///   Access use. The text is selectable by VoiceOver like any other. Strings stay in the catalogue; nothing is typed.
 /// - Identifiers: the icon is `<identifier>`, the overlay's text `<identifier>-text`, its button `<identifier>-close`.
 struct InfoButton: View {
-    let text: LocalizedStringKey
+    let text: Text
     let identifier: String
     /// What the icon explains, in words that are on the screen: the header or the row it sits in (M2-T115, M2-T122).
     /// VoiceOver says "More about <subject>".
     let subject: LocalizedStringKey
     /// Further paragraphs under `text` (M2-T183): notes that stood on the screen and moved behind the icon.
-    let more: [LocalizedStringKey]
+    let more: [Text]
     @State private var isShowing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey, more: [LocalizedStringKey] = []) {
-        self.text = text
+        self.text = Text(text)
         self.identifier = identifier
         self.subject = subject
-        self.more = more
+        self.more = more.map { Text($0) }
+    }
+
+    /// For a text that is already in the reader's language and is not a key of the main catalogue (M7-T114: the
+    /// explanation of a vocabulary value, from its own table). Shown as it is.
+    init(verbatim text: String, identifier: String, subject: LocalizedStringKey) {
+        self.text = Text(verbatim: text)
+        self.identifier = identifier
+        self.subject = subject
+        self.more = []
     }
 
     var body: some View {
@@ -72,7 +81,7 @@ private struct OffReason: ViewModifier {
 
     func body(content: Content) -> some View {
         content.popover(isPresented: $isShowing) {
-            InfoOverlay(text: text, identifier: identifier) {
+            InfoOverlay(text: Text(text), identifier: identifier) {
                 isShowing = false
             }
             .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
@@ -86,10 +95,10 @@ private struct OffReason: ViewModifier {
 private struct InfoOverlay: View {
     private static let width: CGFloat = 280
 
-    let text: LocalizedStringKey
+    let text: Text
     /// Further paragraphs under `text`; with any, VoiceOver and the UI tests read all of them as the one element
     /// `<identifier>-text`.
-    var more: [LocalizedStringKey] = []
+    var more: [Text] = []
     let identifier: String
     let close: () -> Void
 
@@ -129,8 +138,8 @@ private struct InfoOverlay: View {
         .accessibilityAddTraits(.isModal)
     }
 
-    private func paragraph(_ text: LocalizedStringKey) -> some View {
-        Text(text)
+    private func paragraph(_ text: Text) -> some View {
+        text
             .font(.callout)
             .foregroundStyle(Theme.textPrimary)
             .fixedSize(horizontal: false, vertical: true)

@@ -5,7 +5,7 @@ import Observation
 /// VoiceOver reads.
 struct BrewPhotoViewerDetail: Identifiable, Equatable, Sendable {
     enum Field: String, Sendable {
-        case method, dose, ratio, temperature, grind, score
+        case method, strength, amount, dose, ratio, temperature, grind, score
     }
 
     let field: Field
@@ -182,6 +182,13 @@ final class BrewPhotoViewerModel {
         let methodText = brew.method.map { VocabularyLabels.label(for: $0, in: vocabulary, language: language) }
             ?? L10n.galleryMethodUnknown(bundle: bundle)
         add(.method, L10n.viewerDetailMethod(bundle: bundle), methodText)
+        // A machine brew (M9-T7): the names of its wheel steps; one logged in grams keeps its grams below.
+        if let strength = draft.machineStrength {
+            add(.strength, L10n.viewerDetailStrength(bundle: bundle), VocabularyLabels.label(for: strength, in: vocabulary, language: language))
+        }
+        if let amount = draft.machineAmount {
+            add(.amount, L10n.viewerDetailAmount(bundle: bundle), VocabularyLabels.label(for: amount, in: vocabulary, language: language))
+        }
         if let dose = draft.value(of: .dose) {
             add(.dose, L10n.viewerDetailDose(bundle: bundle), BrewFormat.value(dose, of: .dose, locale: locale))
         }

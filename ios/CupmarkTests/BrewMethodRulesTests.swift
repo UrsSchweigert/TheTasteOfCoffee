@@ -50,15 +50,19 @@ final class BrewMethodRulesTests: XCTestCase {
         let grinder = try grinderWithScale
         draft.setGrinder(grinder)
         draft.setGrindSetting(grinder.scale?.middle)
+        draft.setMachineStrength(try StoreFixtures.first(Vocabulary.MachineStrength.self))
+        draft.setMachineAmount(try StoreFixtures.first(Vocabulary.MachineAmount.self))
     }
 
     private let temperatureFields: Set<Vocabulary.BrewField> = [.waterTempC, .waterTempSpecial]
-    /// The machine wheels (contract 0.25.0): the draft does not carry them until M9-T6, and v6 has no rule for them.
-    private let machineFields: Set<Vocabulary.BrewField> = [.machineStrength, .machineAmount]
+
+    /// The methods with the two wheels (M9-T6, ADR 0071): by the generated rules, never a list of ids.
+    private var machineMethods: [Vocabulary.Method] {
+        Vocabulary.Method.allCases.filter { method in method.allows(.machineStrength) && method.allows(.machineAmount) }
+    }
 
     /// The fields `method` allows under the bundled version's rules as the app applies them (M9-T4,
-    /// `BrewVersionRules`): the generated rules of the bundled file, and no field whose list the
-    /// bundled vocabulary lacks (the machine wheels while the app bundles vocabulary 6).
+    /// `BrewVersionRules`): the generated rules of the bundled file.
     private func appliedFields(_ method: Vocabulary.Method) -> [Vocabulary.BrewField] {
         Vocabulary.BrewField.allCases.filter { field in BrewVersionRules.allows(field, method: method) }
     }
@@ -94,13 +98,8 @@ final class BrewMethodRulesTests: XCTestCase {
         for method in Vocabulary.Method.allCases {
             let draft = BrewDraft(method: method)
             XCTAssertEqual(draft.visibleFields, appliedFields(method), "\(method)")
-            // What the app applies is the generated table of the bundled file, less the fields
-            // the bundled vocabulary has no list for.
-            XCTAssertEqual(
-                Set(appliedFields(method)),
-                Set(method.allowedFields).subtracting(machineFields.filter { field in !BrewVersionRules.allows(field, method: method) }),
-                "\(method)"
-            )
+            // What the app applies is the generated table of the bundled file.
+            XCTAssertEqual(appliedFields(method), method.allowedFields, "\(method)")
             form.draft.method = method
             for field in Vocabulary.BrewField.allCases {
                 XCTAssertEqual(form.shows(field), appliedFields(method).contains(field), "\(method) shows \(field)")
@@ -119,11 +118,8 @@ final class BrewMethodRulesTests: XCTestCase {
     func testWithoutAMethodOnlyFieldsWithoutARuleAreShown() {
         let draft = BrewDraft()
         XCTAssertEqual(draft.visibleFields, Vocabulary.BrewField.allCases.filter { field in !BrewVersionRules.rules(field) })
-        // The bundled file's rules, and the machine wheels while the bundled vocabulary has no list for them.
-        XCTAssertEqual(
-            Set(draft.visibleFields),
-            Set(Vocabulary.BrewField.allCases.filter { field in Vocabulary.Method.fieldRules[field] == nil }).subtracting(machineFields.filter { field in BrewVersionRules.rules(field) })
-        )
+        // The bundled file's rules.
+        XCTAssertEqual(draft.visibleFields, Vocabulary.BrewField.allCases.filter { field in Vocabulary.Method.fieldRules[field] == nil })
         XCTAssertEqual(draft.temperatureChoices, [.notSet])
         XCTAssertNil(draft.grindSettingRange)
     }
@@ -191,7 +187,7 @@ final class BrewMethodRulesTests: XCTestCase {
                 // What the method allows is kept (the temperature is one of two fields).
                 XCTAssertEqual(
                     parameters.setFields.subtracting(temperatureFields),
-                    Set(new.allowedFields).subtracting(temperatureFields).subtracting(machineFields),
+                    Set(new.allowedFields).subtracting(temperatureFields),
                     "\(new)"
                 )
                 XCTAssertEqual(input.vocabularyVersion, Vocabulary.version)
@@ -213,6 +209,128 @@ final class BrewMethodRulesTests: XCTestCase {
         draft.stepGrindSetting(by: 1, seed: nil)
         XCTAssertNil(draft.grindSetting)
         XCTAssertNil(draft.grindSettingRange)
+    }
+
+    // MARK: - The machine wheels (M9-T6, ADR 0071)
+
+    /// A machine method takes no dose, water, coarseness, grinder or grind setting: the setters and the steppers
+    /// leave them unset, and the two wheels are what it holds.
+    func testAMachineMethodTakesTheWheelsAndNoGramsGrinderOrGrind() throws {
+        XCTAssertEqual(machineMethods.count, 2, "fully automatic and pod machine")
+        for method in machineMethods {
+            var draft = BrewDraft(method: method)
+            try fill(&draft)
+            draft.step(.dose, by: 1, seed: 18)
+            draft.step(.water, by: 1, seed: nil)
+            draft.step(.grind, by: -1, seed: 4)
+            draft.stepGrindSetting(by: 1, seed: nil)
+            for field in [BrewNumberField.dose, .water, .grind] {
+                XCTAssertNil(draft.value(of: field), "\(method) \(field)")
+            }
+            XCTAssertNil(draft.ratio, "\(method)")
+            XCTAssertNil(draft.grinder, "\(method)")
+            XCTAssertNil(draft.grindSetting, "\(method)")
+            XCTAssertEqual(draft.machineStrength, try StoreFixtures.first(Vocabulary.MachineStrength.self), "\(method)")
+            XCTAssertEqual(draft.machineAmount, try StoreFixtures.first(Vocabulary.MachineAmount.self), "\(method)")
+            let parameters = try XCTUnwrap(draft.parameters)
+            XCTAssertFalse(parameters.violatesMethodRules, "\(method)")
+            for field in [Vocabulary.BrewField.doseDg, .waterG, .grindNormalised, .grinder, .grindSetting] {
+                XCTAssertFalse(parameters.setFields.contains(field), "\(method) \(field)")
+                XCTAssertFalse(draft.visibleFields.contains(field), "\(method) \(field)")
+            }
+            XCTAssertTrue(parameters.setFields.isSuperset(of: [.machineStrength, .machineAmount]), "\(method)")
+            // A wheel can be cleared again: every field is optional.
+            draft.setMachineStrength(nil)
+            draft.setMachineAmount(nil)
+            XCTAssertNil(draft.machineSteps, "\(method)")
+            XCTAssertEqual(try XCTUnwrap(draft.parameters).setFields.intersection([.machineStrength, .machineAmount]), [], "\(method)")
+        }
+    }
+
+    /// Every other method takes no wheel and keeps its fields as before.
+    func testTheWheelsAreIgnoredByEveryOtherMethod() throws {
+        let others = Vocabulary.Method.allCases.filter { method in !machineMethods.contains(method) }
+        XCTAssertFalse(others.isEmpty)
+        for method in others {
+            XCTAssertFalse(method.allows(.machineStrength), "\(method)")
+            XCTAssertFalse(method.allows(.machineAmount), "\(method)")
+            var draft = BrewDraft(method: method)
+            try fill(&draft)
+            XCTAssertNil(draft.machineStrength, "\(method)")
+            XCTAssertNil(draft.machineAmount, "\(method)")
+            XCTAssertEqual(draft.value(of: .dose), 18, "\(method) keeps its dose")
+            XCTAssertEqual(draft.value(of: .water), 300, "\(method) keeps its water")
+            XCTAssertEqual(draft.value(of: .grind), 4.5, "\(method) keeps its coarseness")
+            XCTAssertFalse(draft.visibleFields.contains(.machineStrength), "\(method)")
+            XCTAssertFalse(draft.visibleFields.contains(.machineAmount), "\(method)")
+        }
+    }
+
+    /// The form of a machine method: the wheels, no grams, grinder or grind; the pod machine also has no water
+    /// temperature, the fully automatic machine keeps it (ADR 0071 point 4).
+    func testTheFormOfAMachineMethodShowsTheWheelsInPlaceOfGramsAndGrinder() throws {
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let form = try model(entry, store)
+        for method in machineMethods {
+            form.method = method
+            XCTAssertTrue(form.shows(.machineStrength), "\(method)")
+            XCTAssertTrue(form.shows(.machineAmount), "\(method)")
+            for field in [Vocabulary.BrewField.doseDg, .waterG, .grinder, .grindSetting, .grindNormalised] {
+                XCTAssertFalse(form.shows(field), "\(method) \(field)")
+            }
+            XCTAssertNil(form.grindSettingRange, "\(method)")
+            XCTAssertTrue(form.recentGrinders.isEmpty, "\(method)")
+            for field in [Vocabulary.BrewField.brewTimeS, .waterType, .milk] {
+                XCTAssertTrue(form.shows(field), "\(method) \(field)")
+            }
+            XCTAssertEqual(form.offersTemperatureChoice, method.allows(.waterTempC), "\(method)")
+        }
+        XCTAssertEqual(machineMethods.filter { method in method.allows(.waterTempC) }.count, 1, "one of the two keeps the water temperature")
+        // The form's wheels are the draft's, and steppers of a field the method lacks change nothing.
+        let strong = try StoreFixtures.last(Vocabulary.MachineStrength.self)
+        let long = try StoreFixtures.last(Vocabulary.MachineAmount.self)
+        form.machineStrength = strong
+        form.machineAmount = long
+        form.increment(.dose)
+        form.increment(.water)
+        form.increment(.grind)
+        XCTAssertEqual(form.draft.machineSteps, MachineSteps(strength: strong, amount: long))
+        XCTAssertNil(form.draft.value(of: .dose))
+        XCTAssertNil(form.ratioText())
+    }
+
+    /// Saving a machine brew writes the two wheels with the bundled version and queues them; the request names no
+    /// gram field.
+    func testSavingAMachineBrewStoresAndQueuesTheWheels() throws {
+        for method in machineMethods {
+            let store = try AccountStore.inMemory()
+            let entry = try StoreFixtures.syncedShelfEntry(in: store)
+            let form = try model(entry, store)
+            form.method = method
+            let strength = try XCTUnwrap(Vocabulary.MachineStrength.steps.last)
+            let amount = try XCTUnwrap(Vocabulary.MachineAmount.steps.first)
+            form.machineStrength = strength
+            form.machineAmount = amount
+            let brewID = try XCTUnwrap(form.save(), "\(method)")
+
+            let brew = try XCTUnwrap(try store.brew(localID: brewID))
+            XCTAssertEqual(brew.vocabularyVersion, Vocabulary.version)
+            XCTAssertEqual(brew.machineStrengthID, strength.rawValue)
+            XCTAssertEqual(brew.machineAmountID, amount.rawValue)
+            XCTAssertNil(brew.doseDg)
+            XCTAssertNil(brew.waterG)
+            let input = try brew.apiInput()
+            XCTAssertEqual(input.parameters.machineStrength, strength)
+            XCTAssertEqual(input.parameters.machineAmount, amount)
+            XCTAssertFalse(input.parameters.violatesMethodRules)
+            let data = try JSONEncoder().encode(input.parameters)
+            let json = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+            XCTAssertEqual(json["machine_strength"] as? String, strength.rawValue)
+            XCTAssertEqual(json["machine_amount"] as? String, amount.rawValue)
+            XCTAssertTrue(Set(json.keys).isDisjoint(with: ["dose_dg", "water_g", "grinder", "grind_setting", "grind_normalised"]), "\(json.keys)")
+            XCTAssertEqual(try store.outboxOperations().map { operation in "\(operation.actionRaw) \(operation.resourceRaw)" }, ["create brew"])
+        }
     }
 
     // MARK: - The grind setting stays on each grinder's scale

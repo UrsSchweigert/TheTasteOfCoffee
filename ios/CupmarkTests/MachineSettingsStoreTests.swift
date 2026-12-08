@@ -236,6 +236,9 @@ final class MachineSettingsStoreTests: XCTestCase {
         server.backend.seed(bean: bean)
         var entryValues = try StoreFixtures.shelfEntryInput()
         entryValues.beanId = id(901)
+        // The server has the bag as the old build sent it: with the vocabulary version of that build, not the
+        // one this build bundles (the fixture's default), so the pull below finds nothing to change (M9-T6).
+        entryValues.vocabularyVersion = try XCTUnwrap(try store.shelfEntries().first).vocabularyVersion
         server.backend.seed(shelfEntry: id(902), entryValues)
         let brews = Array(try store.brewsNewestFirst().reversed())
         for brew in brews where brew.serverID != nil {

@@ -2,7 +2,7 @@
 import XCTest
 @testable import Cupmark
 
-/// "Roasters near me" (M7-T88, ADR 0070 point 3): which countries are read, how the answers are arranged, the texts, the
+/// "Artisan Roasters" (M7-T88, ADR 0070 point 3): which countries are read, how the answers are arranged, the texts, the
 /// states of the model, and that no request of the screen carries the position or anything derived from it. The table is a
 /// small fixture in the format of `contracts/reference/cities.v1.tsv`; every roaster is made up.
 @MainActor
@@ -266,8 +266,8 @@ final class RoastersNearMeTests: XCTestCase {
         XCTAssertEqual(NearMeRules.noneText("50\u{00A0}km", bundle: en), "CoffeeDB lists no roaster within 50\u{00A0}km of you.")
         XCTAssertEqual(NearMeRules.noneText("100\u{00A0}km", bundle: try bundle("de")), "CoffeeDB listet keine Rösterei im Umkreis von 100\u{00A0}km.")
         XCTAssertEqual(en.localizedString(forKey: "near.within.header", value: nil, table: nil), "Nearest first")
-        XCTAssertEqual(en.localizedString(forKey: "near.distance.label", value: nil, table: nil), "Distance for roasters near me")
-        XCTAssertEqual(en.localizedString(forKey: "settings.nearby.near_me_distance", value: nil, table: nil), "Roasters near me within")
+        XCTAssertEqual(en.localizedString(forKey: "near.distance.label", value: nil, table: nil), "Distance for Artisan Roasters")
+        XCTAssertEqual(en.localizedString(forKey: "settings.nearby.near_me_distance", value: nil, table: nil), "Artisan Roasters within")
         XCTAssertEqual(en.localizedString(forKey: "near.unrecognised.header", value: nil, table: nil), "Town not recognised")
         XCTAssertEqual(en.localizedString(forKey: "sources.link.geonames", value: nil, table: nil), "Contains data from GeoNames (geonames.org), CC BY 4.0")
     }

@@ -11990,19 +11990,19 @@
       }
     },
     "settings.nearby.near_me_distance" : {
-      "comment" : "Settings, Nearby: the row that sets the distance of Roasters near me (50 or 100 km), kept on this phone only (M7-T105).",
+      "comment" : "Settings, Nearby: the row that sets the distance of Artisan Roasters (50 or 100 km), kept on this phone only (M7-T105).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Röstereien in meiner Nähe im Umkreis von"
+            "value" : "Artisan Röstereien im Umkreis von"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Roasters near me within"
+            "value" : "Artisan Roasters within"
           }
         }
       }
@@ -14912,13 +14912,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Röstereien in meiner Nähe"
+            "value" : "Artisan Röstereien"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Roasters near me"
+            "value" : "Artisan Roasters"
           }
         }
       }
@@ -15680,7 +15680,7 @@
       }
     },
     "near.within.header" : {
-      "comment" : "Roasters near me: heading of the list of roasters inside the chosen distance, nearest first; the distance itself is on the segmented control above (M7-T88, M7-T105).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): heading of the list of roasters inside the chosen distance, nearest first; the distance itself is on the segmented control above (M7-T88, M7-T105).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15698,7 +15698,7 @@
       }
     },
     "near.row.distance %@ %@" : {
-      "comment" : "Roasters near me: second line of a row, the town and the whole-number distance to its centre (\"Munich, about 12 km\") (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): second line of a row, the town and the whole-number distance to its centre (\"Munich, about 12 km\") (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15716,7 +15716,7 @@
       }
     },
     "near.row.close %@" : {
-      "comment" : "Roasters near me: second line of a row under 5 km from the town centre (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): second line of a row under 5 km from the town centre (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15734,7 +15734,7 @@
       }
     },
     "near.row.spoken %@ %@ %@" : {
-      "comment" : "Roasters near me: VoiceOver label of a row: name, town, spelled-out distance (\"about 12 kilometres\") (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): VoiceOver label of a row: name, town, spelled-out distance (\"about 12 kilometres\") (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15752,7 +15752,7 @@
       }
     },
     "near.row.spoken_close %@ %@" : {
-      "comment" : "Roasters near me: VoiceOver label of a row under 5 km from the town centre (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): VoiceOver label of a row under 5 km from the town centre (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15770,7 +15770,7 @@
       }
     },
     "near.centre" : {
-      "comment" : "Roasters near me: the line under the list (M7-T88, ADR 0070 point 3.7).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): the line under the list (M7-T88, ADR 0070 point 3.7).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15788,7 +15788,7 @@
       }
     },
     "near.unrecognised.header" : {
-      "comment" : "Roasters near me: heading of the roasters of the own country whose town could not be placed (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): heading of the roasters of the own country whose town could not be placed (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15806,7 +15806,7 @@
       }
     },
     "near.unrecognised.explain" : {
-      "comment" : "Roasters near me: the line under the unrecognised group (M7-T88, ADR 0070 point 3.7).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): the line under the unrecognised group (M7-T88, ADR 0070 point 3.7).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15824,7 +15824,7 @@
       }
     },
     "near.honest" : {
-      "comment" : "Roasters near me: the honest line, always shown (M7-T88, ADR 0070 point 3.7).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): the honest line, always shown (M7-T88, ADR 0070 point 3.7).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15842,7 +15842,7 @@
       }
     },
     "near.none %@" : {
-      "comment" : "Roasters near me: the sentence when no roaster is within the chosen distance; %@ is the distance as the vocabulary writes it (\"50 km\") (M7-T105).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): the sentence when no roaster is within the chosen distance; %@ is the distance as the vocabulary writes it (\"50 km\") (M7-T105).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15860,25 +15860,25 @@
       }
     },
     "near.distance.label" : {
-      "comment" : "Roasters near me: the label of the segmented control that switches the distance between 50 and 100 km; VoiceOver reads it with the chosen value (M7-T105).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): the label of the segmented control that switches the distance between 50 and 100 km; VoiceOver reads it with the chosen value (M7-T105).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entfernung für Röstereien in meiner Nähe"
+            "value" : "Entfernung für Artisan Röstereien"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Distance for roasters near me"
+            "value" : "Distance for Artisan Roasters"
           }
         }
       }
     },
     "near.incomplete" : {
-      "comment" : "Roasters near me: a country's list reached the 1,000 cap (M7-T88, ADR 0070 point 3.4).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): a country's list reached the 1,000 cap (M7-T88, ADR 0070 point 3.4).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15896,7 +15896,7 @@
       }
     },
     "near.locating" : {
-      "comment" : "Roasters near me: while the one position is taken (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): while the one position is taken (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15914,7 +15914,7 @@
       }
     },
     "near.permission.ask" : {
-      "comment" : "Roasters near me: the location is not decided yet (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): the location is not decided yet (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15932,7 +15932,7 @@
       }
     },
     "near.permission.ask_button" : {
-      "comment" : "Roasters near me: button that shows the system prompt (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): button that shows the system prompt (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15950,7 +15950,7 @@
       }
     },
     "near.permission.denied" : {
-      "comment" : "Roasters near me: the location is refused (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): the location is refused (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15968,7 +15968,7 @@
       }
     },
     "near.permission.settings_button" : {
-      "comment" : "Roasters near me: button to the Settings app after a refusal (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): button to the Settings app after a refusal (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -15986,7 +15986,7 @@
       }
     },
     "near.position_failed" : {
-      "comment" : "Roasters near me: no position (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): no position (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -16004,19 +16004,19 @@
       }
     },
     "near.unavailable" : {
-      "comment" : "Roasters near me: the lookup is off or the town table cannot be read (M7-T88).",
+      "comment" : "Artisan Roasters (the CoffeeDB roasters near the person): the lookup is off or the town table cannot be read (M7-T88).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Röstereien in meiner Nähe sind gerade nicht verfügbar."
+            "value" : "Artisan Röstereien sind gerade nicht verfügbar."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Roasters near me is not available right now."
+            "value" : "Artisan Roasters are not available right now."
           }
         }
       }
@@ -16184,7 +16184,7 @@
       }
     },
     "home.explore.all" : {
-      "comment" : "Globe button beside Roasters near me in the Explore section: browse all roasters (M7-T97).",
+      "comment" : "Globe button beside Artisan Roasters in the Explore section: browse all roasters (M7-T97).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -16449,6 +16449,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Picks this flavour note."
+          }
+        }
+      }
+    },
+    "brew.machine.strength" : {
+      "comment" : "Label of the strength pick list of a machine method (fully automatic, pod machine): the machine's strength wheel.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stärke"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength"
+          }
+        }
+      }
+    },
+    "brew.machine.amount" : {
+      "comment" : "Label of the amount pick list of a machine method (fully automatic, pod machine): the machine's wheel for how much coffee is in the cup.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        }
+      }
+    },
+    "settings.methods.title" : {
+      "comment" : "Row in Settings and title of the page it opens: which brewing methods the brew form offers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brühmethoden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brewing Methods"
+          }
+        }
+      }
+    },
+    "settings.methods.all_advanced" : {
+      "comment" : "Switch on the Brewing Methods page: on offers every advanced method (V60, French press, AeroPress and others) in the brew form.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterte Brühmethoden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Advanced brewing techniques"
+          }
+        }
+      }
+    },
+    "settings.methods.footer" : {
+      "comment" : "Below the master switch of the Brewing Methods page. Two short lines at most.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oder einzelne Methoden unten einschalten. Bleibt nur auf diesem Telefon."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Or switch on single methods below. Kept on this phone only."
+          }
+        }
+      }
+    },
+    "brew.machine.steps %@ %@" : {
+      "comment" : "The two wheel steps of a machine brew as one text: the strength step, then the amount step, for example \"Strong, Long\". Both are vocabulary labels.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "viewer.detail.strength" : {
+      "comment" : "Title of a detail in the brew photo viewer: the strength step of a machine brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stärke"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength"
+          }
+        }
+      }
+    },
+    "viewer.detail.amount" : {
+      "comment" : "Title of a detail in the brew photo viewer: the amount step of a machine brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
           }
         }
       }

@@ -4,7 +4,8 @@ import XCTest
 /// One word per action (M14-T11, ADR 0074 f; the word table of docs/04 "One word per action"). The retired variants
 /// are listed here and must not come back: not in a string of the catalogue in either language (which is every text
 /// and every VoiceOver label the app shows), and not in `L10n.swift` outside its comments. The words that replace
-/// them are pinned too.
+/// them are pinned too. M7-T112 added the name of CoffeeDB's nearby roasters ("Artisan Roasters" / "Artisan
+/// Röstereien"): the old name stands in no string of either language.
 final class RetiredWordsTests: XCTestCase {
     /// A retired variant: what to look for, and whether upper and lower case differ.
     private struct Retired {
@@ -22,6 +23,8 @@ final class RetiredWordsTests: XCTestCase {
         Retired(pattern: #"title screen"#, why: "the first screen is \"Home\""),
         Retired(pattern: #"brew photos?"#, why: "the pictures are \"Brew Shots\", their list the \"Gallery\""),
         Retired(pattern: #"^More$"#, why: "the bag menu is gone: a tap opens the bag"),
+        // M7-T112 (owner, 2026-12-08): the CoffeeDB roasters nearby have a name of their own.
+        Retired(pattern: #"roasters near me"#, why: "CoffeeDB's nearby roasters are \"Artisan Roasters\""),
     ]
 
     private static let german: [Retired] = [
@@ -36,6 +39,7 @@ final class RetiredWordsTests: XCTestCase {
         Retired(pattern: #"startbildschirm|titelbildschirm"#, why: "der erste Bildschirm heißt „Start“"),
         Retired(pattern: #"fotos von brews"#, why: "die Bilder heißen „Brew Shots“, ihre Liste „Galerie“"),
         Retired(pattern: #"^Mehr$"#, why: "das Packungsmenü ist entfallen"),
+        Retired(pattern: #"röstereien in meiner nähe"#, why: "die Röstereien von CoffeeDB in der Nähe heißen „Artisan Röstereien“"),
     ]
 
     /// The words that replaced them, by key: the action has one name wherever it stands.
@@ -46,6 +50,11 @@ final class RetiredWordsTests: XCTestCase {
             "shelf.finished.header": "Finished", "shelf.entry.finished": "Finished", "shelf.finished.mark": "Mark as finished",
             "coffee_averages.header": "Your brews", "export.title": "Export Your Data",
             "home.cup_shot": "Brew Shot", "home.photos.gallery": "Gallery",
+            "home.explore.near": "Artisan Roasters", "settings.nearby.near_me_distance": "Artisan Roasters within",
+            "near.distance.label": "Distance for Artisan Roasters", "near.unavailable": "Artisan Roasters are not available right now.",
+            // The Apple Maps strip keeps its own name, and the line that tells the two sources apart stays.
+            "nearby.roasters.header": "Roasters nearby",
+            "near.honest": "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section.",
         ],
         "de": [
             "home.add_brew": "Brew hinzufügen", "brew.start": "Brew hinzufügen", "brew.title": "Brew hinzufügen", "shelf.entry.action.brew": "Brew hinzufügen",
@@ -53,6 +62,10 @@ final class RetiredWordsTests: XCTestCase {
             "shelf.finished.header": "Leer", "shelf.entry.finished": "Leer", "shelf.finished.mark": "Als leer markieren",
             "coffee_averages.header": "Deine Brews", "export.title": "Deine Daten exportieren",
             "home.cup_shot": "Brew Shot", "home.photos.gallery": "Galerie",
+            "home.explore.near": "Artisan Röstereien", "settings.nearby.near_me_distance": "Artisan Röstereien im Umkreis von",
+            "near.distance.label": "Entfernung für Artisan Röstereien", "near.unavailable": "Artisan Röstereien sind gerade nicht verfügbar.",
+            "nearby.roasters.header": "Röstereien in der Nähe",
+            "near.honest": "Nur Röstereien, die CoffeeDB listet. Apple Karten findet weitere im Bereich „In der Nähe“.",
         ],
     ]
 
@@ -123,18 +136,18 @@ final class RetiredWordsTests: XCTestCase {
 
     /// The test itself: each list finds its own examples, and leaves the words that stay.
     func testTheListsFindTheRetiredVariantsAndLeaveTheWordsThatStay() {
-        let retiredEnglish = ["a": "Log a Brew", "b": "New Brew", "c": "My brews", "d": "Export My Data", "e": "on the title screen", "f": "Include brew photos", "g": "More"]
+        let retiredEnglish = ["a": "Log a Brew", "b": "New Brew", "c": "My brews", "d": "Export My Data", "e": "on the title screen", "f": "Include brew photos", "g": "More", "h": "Roasters near me", "i": "Distance for roasters near me"]
         for (key, text) in retiredEnglish {
             XCTAssertFalse(findings(Self.english, in: [key: text]).isEmpty, "not found: \(text)")
         }
-        let keptEnglish = ["a": "Add Brew", "b": "Your brews", "c": "I agree to share my ratings anonymously", "d": "Roasters near me", "e": "Brew", "f": "Details", "g": "You can put the bag on your shelf and log brews now.", "h": "Take photo", "i": "Opens a new brew of this bag with these values."]
+        let keptEnglish = ["a": "Add Brew", "b": "Your brews", "c": "I agree to share my ratings anonymously", "d": "Artisan Roasters", "j": "Roasters nearby", "k": "Show places near me", "e": "Brew", "f": "Details", "g": "You can put the bag on your shelf and log brews now.", "h": "Take photo", "i": "Opens a new brew of this bag with these values."]
         XCTAssertEqual(findings(Self.english, in: keptEnglish), [])
 
-        let retiredGerman = ["a": "Brew erfassen", "b": "Erfassen", "c": "Neuer Brew", "d": "Pläne ansehen", "e": "Tarife werden geladen", "f": "Öffnet die Abo-Tarife.", "g": "Als aufgebraucht markieren", "h": "Aufgebraucht", "i": "Meine Brews", "j": "Meine Daten exportieren", "k": "auf dem Startbildschirm", "l": "Fotos von Brews bleiben", "m": "Mehr", "n": "Nicht mein Kaffee"]
+        let retiredGerman = ["a": "Brew erfassen", "b": "Erfassen", "c": "Neuer Brew", "d": "Pläne ansehen", "e": "Tarife werden geladen", "f": "Öffnet die Abo-Tarife.", "g": "Als aufgebraucht markieren", "h": "Aufgebraucht", "i": "Meine Brews", "j": "Meine Daten exportieren", "k": "auf dem Startbildschirm", "l": "Fotos von Brews bleiben", "m": "Mehr", "n": "Nicht mein Kaffee", "o": "Röstereien in meiner Nähe im Umkreis von"]
         for (key, text) in retiredGerman {
             XCTAssertFalse(findings(Self.german, in: [key: text]).isEmpty, "not found: \(text)")
         }
-        let keptGerman = ["a": "Brew hinzufügen", "b": "Abos ansehen", "c": "Leer", "d": "Erfassen, Bewerten, Fotos, deine eigene Statistik und der Export.", "e": "Ich stimme zu, meine Bewertungen anonym zu teilen", "f": "Röstereien in meiner Nähe", "g": "Abo-Status", "h": "Details", "i": "Foto aufnehmen", "j": "Öffnet einen neuen Brew dieser Packung mit diesen Werten."]
+        let keptGerman = ["a": "Brew hinzufügen", "b": "Abos ansehen", "c": "Leer", "d": "Erfassen, Bewerten, Fotos, deine eigene Statistik und der Export.", "e": "Ich stimme zu, meine Bewertungen anonym zu teilen", "f": "Artisan Röstereien", "k": "Röstereien in der Nähe", "l": "Orte in meiner Nähe zeigen", "g": "Abo-Status", "h": "Details", "i": "Foto aufnehmen", "j": "Öffnet einen neuen Brew dieser Packung mit diesen Werten."]
         XCTAssertEqual(findings(Self.german, in: keptGerman), [])
     }
 }

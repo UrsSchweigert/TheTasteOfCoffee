@@ -21,6 +21,9 @@ struct BrewRoute: Identifiable, Hashable {
 ///   v3 through `BrewFormModel.shows(_:)`); picking another method clears the others. The
 ///   grinder is a pick list with an A to Z index and the grinders of recent brews; the grind
 ///   setting is a stepper on the grinder's own scale and is hidden for a grinder without one.
+/// - A machine method (fully automatic, pod machine; M9-T6, ADR 0071) shows two pick lists, strength and amount,
+///   the wheels of the machine, in place of dose, water, grinder and grind. Their steps are the vocabulary's, in
+///   its order; nothing is typed.
 /// - Brew time: the brew timer (M2-T21, `BrewTimerRow`); Stop fills `brew_time_s`.
 /// - The ratio and days since roast follow the values as they change.
 /// - Save writes through `BrewFormModel` to `AccountStore`, which queues the create in the
@@ -82,6 +85,9 @@ struct BrewFormScreen: View {
             // A group the method leaves empty is not there, so no empty gap stands between the others.
             if model.shows(.doseDg) || model.shows(.waterG) {
                 amountsSection
+            }
+            if model.shows(.machineStrength) || model.shows(.machineAmount) {
+                machineSection
             }
             if model.shows(.grinder) || model.grindSettingRange != nil || model.shows(.grindNormalised) {
                 grindSection
@@ -202,7 +208,9 @@ struct BrewFormScreen: View {
             Picker(selection: $model.method) {
                 Text(L10n.brewMethodChoose)
                     .tag(Optional<Vocabulary.Method>.none)
-                ForEach(Vocabulary.Method.allCases) { method in
+                // The basic methods, then the advanced ones switched on in Settings, by the vocabulary's order; the
+                // method the form opened with is always among them (M9-T5).
+                ForEach(model.methodChoices) { method in
                     Text(verbatim: VocabularyLabels.label(for: method, in: vocabulary, language: language))
                         .tag(Optional<Vocabulary.Method>.some(method))
                 }
@@ -229,6 +237,22 @@ struct BrewFormScreen: View {
             }
             if model.shows(.doseDg) && model.shows(.waterG) {
                 ratioRow
+            }
+        }
+        .surfaceRow()
+    }
+
+    /// The two wheels of a machine method (M9-T6): strength, then amount, each a pick list of the vocabulary's steps
+    /// in their `order`, with "Not set". VoiceOver reads the title and the step's name.
+    private var machineSection: some View {
+        Section {
+            if model.shows(.machineStrength) {
+                MachineWheelPicker(title: L10n.brewMachineStrength, selection: $model.machineStrength, vocabulary: vocabulary, language: language)
+                    .accessibilityIdentifier("brew-machine-strength")
+            }
+            if model.shows(.machineAmount) {
+                MachineWheelPicker(title: L10n.brewMachineAmount, selection: $model.machineAmount, vocabulary: vocabulary, language: language)
+                    .accessibilityIdentifier("brew-machine-amount")
             }
         }
         .surfaceRow()
@@ -531,5 +555,27 @@ struct BrewStepperRow: View {
             return Text(verbatim: text)
         }
         return Text(L10n.lookupPickNotSet)
+    }
+}
+
+/// One wheel of a machine method (M9-T6, ADR 0071): a pick list of the wheel's steps in the vocabulary's `order`, or
+/// "Not set". Closed values only; the labels are the contract's.
+struct MachineWheelPicker<Step: MachineWheelStep>: View {
+    let title: LocalizedStringKey
+    @Binding var selection: Step?
+    let vocabulary: VocabularyStore
+    let language: VocabularyLanguage
+
+    var body: some View {
+        Picker(selection: $selection) {
+            Text(L10n.lookupPickNotSet)
+                .tag(Optional<Step>.none)
+            ForEach(Step.steps) { step in
+                Text(verbatim: VocabularyLabels.label(for: step, in: vocabulary, language: language))
+                    .tag(Optional<Step>.some(step))
+            }
+        } label: {
+            Text(title)
+        }
     }
 }

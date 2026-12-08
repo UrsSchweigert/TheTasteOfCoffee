@@ -13,7 +13,7 @@ final class ExploreSectionUITests: XCTestCase {
         UITestKit.element(identifier, in: app)
     }
 
-    /// With the lookup on, the section shows one row, "Roasters near me" with the globe "Explore all", and the community row, above "Your bags"; Settings has
+    /// With the lookup on, the section shows one row, "Artisan Roasters" with the globe "Explore all", and the community row, above "Your bags"; Settings has
     /// Statistics first and no Explore row.
     @MainActor
     func testTheTitleScreenHasExploreAndSettingsDoesNot() throws {
@@ -51,17 +51,50 @@ final class ExploreSectionUITests: XCTestCase {
         XCTAssertFalse(app.buttons["home-explore-near"].exists)
     }
 
-    /// M7-T97: one row, "Roasters near me" about 80% and the globe about 20% of the width; each button opens its own
+    /// M7-T112: both names fit the row at the largest text size. The title wraps instead of being cut: the row is
+    /// inside the window, grows with the text, and the globe keeps its place. The screenshots are for the eye.
+    @MainActor
+    func testArtisanRoastersFitsTheRowAtTheLargestTextSizeInBothLanguages() throws {
+        for (language, name) in [("en", "Artisan Roasters"), ("de", "Artisan Röstereien")] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                UITestKit.screenArgument, "shelf", "-CupmarkUITestCataloguePick", "ok", UITestKit.noAnimationsArgument, "-CupmarkNoParticles",
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+                "-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US",
+            ]
+            app.launch()
+            let near = app.buttons["home-explore-near"]
+            let globe = app.buttons["home-explore-browse"]
+            // At this size the row is far below the window, and the title screen is a lazy list that builds a row
+            // only near the window: wait for the screen, then scroll to the row.
+            XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "\(language): the title screen did not appear")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(near, in: app, attempts: 30), "\(language): the row did not appear")
+            XCTAssertTrue(UITestKit.scrollToMiddle(near, in: app), "\(language): the row is out of reach")
+            XCTAssertEqual(near.label, name)
+            let window = app.windows.firstMatch.frame
+            XCTAssertGreaterThanOrEqual(near.frame.minX, window.minX - 0.5, "\(language): the row starts inside the window")
+            XCTAssertLessThanOrEqual(globe.frame.maxX, window.maxX + 0.5, "\(language): the row ends inside the window")
+            XCTAssertLessThanOrEqual(near.frame.maxX, globe.frame.minX + 1, "\(language): the name does not run under the globe")
+            XCTAssertGreaterThanOrEqual(near.frame.height, 44 - 0.01)
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "explore row, largest text, \(language)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            app.terminate()
+        }
+    }
+
+    /// M7-T97: one row, "Artisan Roasters" about 80% and the globe about 20% of the width; each button opens its own
     /// screen (the globe: the countries of "Browse roasters").
     @MainActor
     func testOneRowHoldsRoastersNearMeAndTheGlobeAndEachOpensItsOwnScreen() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
         let near = app.buttons["home-explore-near"]
         let globe = app.buttons["home-explore-browse"]
-        XCTAssertTrue(near.waitForExistence(timeout: 30), "Roasters near me shows once the lookup answered ok")
+        XCTAssertTrue(near.waitForExistence(timeout: 30), "Artisan Roasters shows once the lookup answered ok")
         XCTAssertTrue(UITestKit.scrollUntilHittable(near, in: app), "the row is out of reach")
         XCTAssertTrue(globe.exists, "the globe is part of the same row")
-        XCTAssertEqual(near.label, "Roasters near me")
+        XCTAssertEqual(near.label, "Artisan Roasters")
         XCTAssertEqual(globe.label, "Explore all, browse roasters by country")
         XCTAssertGreaterThanOrEqual(near.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(globe.frame.width, 44 - 0.01)
@@ -76,6 +109,6 @@ final class ExploreSectionUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(UITestKit.scrollUntilHittable(near, in: app), "back on the title screen")
         near.tap()
-        XCTAssertTrue(UITestKit.element("near-me-locating", in: app).waitForExistence(timeout: 15) || app.navigationBars["Roasters near me"].waitForExistence(timeout: 15), "the near-me screen opened")
+        XCTAssertTrue(UITestKit.element("near-me-locating", in: app).waitForExistence(timeout: 15) || app.navigationBars["Artisan Roasters"].waitForExistence(timeout: 15), "the near-me screen opened")
     }
 }

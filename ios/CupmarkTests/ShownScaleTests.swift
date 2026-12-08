@@ -62,7 +62,8 @@ final class ShownScaleTests: XCTestCase {
     // MARK: - The conversion
 
     func testTheBundledVersionsRatingIsShownAsStored() throws {
-        XCTAssertEqual(Vocabulary.version, beanVersion, "M2-T140: the app bundles v6")
+        // M2-T140: the app rates in beans; the bundled vocabulary (v7 since M9-T6) has the scale of v6.
+        XCTAssertTrue(RatingScale.sameScale(Vocabulary.version, beanVersion), "the app shows scores on the bean scale")
         XCTAssertEqual(RatingScale.shownVersion, Vocabulary.version)
         XCTAssertEqual(RatingScale.shownScale, Vocabulary.Ranges.scale)
         let own = try brew(version: Vocabulary.version, score: 3.5, day: 1)

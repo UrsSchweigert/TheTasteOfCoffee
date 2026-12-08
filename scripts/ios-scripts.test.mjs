@@ -159,7 +159,7 @@ test('generateSwift emits a parent reference (country in origins) as a typed, op
 
 test('the real vocabulary: Origin.country, Species and Variety, and java in two enums without a clash', () => {
   const version = appVocabularyVersion();
-  assert.equal(version, 6);
+  assert.equal(version, 7);
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.match(swift, /var country: Vocabulary\.Origin\? \{/);
   for (const region of ['hawaii: return .usa', 'sumatra: return .indonesia', 'java: return .indonesia', 'bali: return .indonesia', 'flores: return .indonesia']) {
@@ -289,7 +289,7 @@ test('publishedFieldRules: the rules of each version\'s brew.json, and no method
   assert.deepEqual(methodsOf(6, 'machine_strength'), []);
 });
 
-test('the committed Vocabulary.swift has the field rules of every published version, v7 included while the app bundles v6', () => {
+test('the committed Vocabulary.swift has the field rules of every published version, by method id', () => {
   const swift = readFileSync(GENERATED_FILE, 'utf8');
   const index = swiftBlock(swift, 'static let fieldRulesByVersion: [Int: [Vocabulary.BrewField: Set<String>]] = [');
   assert.deepEqual(index.split('\n').slice(1).map((row) => row.trim()), [...publishedFieldRules().map(({ version }) => `${version}: fieldRulesV${version},`), ']']);
@@ -301,9 +301,9 @@ test('the committed Vocabulary.swift has the field rules of every published vers
       ']',
     ], `v${version}`);
   }
-  // Method ids are strings there, not cases: v7's pod_machine is no case of the bundled v6 enum.
+  // Method ids are strings there, not cases: a version the app does not bundle can name a method the bundled enum
+  // does not have (as v7's pod_machine was while the app bundled v6, M9-T4).
   assert.match(swift, /\.machineStrength: \["fully_automatic", "pod_machine"\],/);
-  assert.doesNotMatch(swift, /case podMachine/);
 });
 
 test('generateSwift checks the field rules it is given', () => {
@@ -490,57 +490,65 @@ test('v2 has no grinders and no rules, so its output is unchanged', () => {
   assert.doesNotMatch(swift, /Grinder|BrewField|fieldRules/);
 });
 
-// M9-T2: v7 is published, the app stays on v6 until M9-T4 or M9-T6 (the pin of M2-T132 again).
-test('the app vocabulary is pinned to v6: the types, the bundled folder and --check follow the pin, not the latest version', () => {
-  assert.equal(APP_VOCABULARY_VERSION, 6);
-  assert.equal(appVocabularyVersion(), 6);
+// M9-T6: the app is on v7, the latest published version. The pin stays a constant of its own (M2-T132, M9-T2): a
+// version published later does not move the app until a task lifts it.
+test('the app vocabulary is pinned to v7: the types, the bundled folder and --check follow the pin', () => {
+  assert.equal(APP_VOCABULARY_VERSION, 7);
+  assert.equal(appVocabularyVersion(), 7);
   assert.equal(latestPublishedVersion(), 7);
   const source = readFileSync(GENERATED_FILE, 'utf8');
-  assert.match(source, /static let version = 6\n/);
+  assert.match(source, /static let version = 7\n/);
   assert.match(source, /static let scale = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 0\.5\)/);
-  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v6\/\./);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v7\/\./);
   assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.28\.1/);
   const project = readFileSync(PROJECT_FILE, 'utf8');
   assert.deepEqual(checkProject(project, APP_VOCABULARY_VERSION), []);
-  // A folder reference moved to the latest version disagrees with the pin.
-  const moved = project.replace('path = ../contracts/vocabulary/v6;', 'path = ../contracts/vocabulary/v7;');
+  // A folder reference to another version disagrees with the pin.
+  const moved = project.replace('path = ../contracts/vocabulary/v7;', 'path = ../contracts/vocabulary/v6;');
   assert.notEqual(moved, project);
-  assert.ok(checkProject(moved, APP_VOCABULARY_VERSION).some((p) => p.includes('bundles vocabulary v7')));
+  assert.ok(checkProject(moved, APP_VOCABULARY_VERSION).some((p) => p.includes('bundles vocabulary v6')));
+  // The pin is followed, not the latest version: pinned on 6 the app's version is 6.
+  assert.equal(appVocabularyVersion(undefined, 6), 6);
   assert.throws(() => appVocabularyVersion(undefined, 99), /v99 is not a published version/);
   // Both checks, as CI runs them.
   for (const script of ['generate-ios-vocabulary.mjs', 'generate-ios-api.mjs']) {
     const run = spawnSync(process.execPath, [join(repoRoot, 'scripts', script), '--check'], { encoding: 'utf8' });
     assert.equal(run.status, 0, `${script}: ${run.stderr}`);
-    assert.match(run.stdout, /vocabulary v6/, script);
+    assert.match(run.stdout, /vocabulary v7/, script);
   }
 });
 
-// M9-T2 (ADR 0071): the app keeps the v6 rules; the contract's v7 types are in API.swift.
-test('pinned on v6: no pod_machine, no tier, v6 field rules; the wheels are API-local enums in the 0.25.0 types', () => {
+// M9-T6 (ADR 0071): the app has the v7 types and rules; the wheels are vocabulary lists, not API-local enums.
+test('on v7: pod_machine, tier and order, the v7 field rules; the wheels are vocabulary enums the API types use', () => {
   const committed = readFileSync(GENERATED_FILE, 'utf8');
-  // The rules of every published version (M9-T4) name v7's methods as ids, in their own extension at
-  // the end of the types; the types and the bundled version's own table are those of v6.
+  // The rules of every published version (M9-T4) name methods as ids, in their own extension at the end of the types.
   const rulesStart = committed.indexOf('\nextension Vocabulary {\n    /// brew.field_rules of every published vocabulary version');
   assert.ok(rulesStart > 0, 'the rules of every published version are generated');
   const rulesEnd = committed.indexOf('\n}\n', rulesStart);
   const swift = committed.slice(0, rulesStart) + committed.slice(rulesEnd);
-  assert.doesNotMatch(swift, /podMachine|pod_machine|enum MachineStrength|enum MachineAmount|var tier/);
   const byVersion = committed.slice(rulesStart, rulesEnd);
   assert.doesNotMatch(byVersion, /podMachine|enum |var tier/);
   assert.equal(byVersion.match(/pod_machine/g).length, 2, 'only the two wheel rules of v7 name it');
-  // The two fields exist as BrewField cases (the generator reads them from BrewParameters) and no method has a rule for them.
-  assert.match(swift, /case machineStrength = "machine_strength"/);
-  assert.doesNotMatch(swift, /\.machineStrength: \[/);
-  // Under the bundled version the app allows them with no method (the server refuses a wheel below v7).
+  // The types of the bundled version: the new method, the tier and order of every method, the two wheels with their order.
+  assert.match(swift, /case podMachine = "pod_machine"/);
+  assert.match(swift, /var tier: String \{/);
+  assert.match(swift, /var order: Int \{/);
+  assert.match(swift, /enum MachineStrength: String, CaseIterable, Codable, Sendable, VocabularyItem \{[\s\S]*?case mild = "mild"[\s\S]*?case extraStrong = "extra_strong"/);
+  assert.match(swift, /enum MachineAmount: String, CaseIterable, Codable, Sendable, VocabularyItem \{[\s\S]*?case ristretto = "ristretto"[\s\S]*?case extraLong = "extra_long"/);
+  // The bundled version's own rules: the wheels for the two machine methods, grams and grind for every other.
+  assert.match(swift, /\.machineStrength: \[\.fullyAutomatic, \.podMachine\],/);
+  assert.match(swift, /\.machineAmount: \[\.fullyAutomatic, \.podMachine\],/);
+  const others = '[.espresso, .mokaPot, .v60, .chemex, .kalita, .batchFilter, .aeropress, .frenchPress, .coldBrew, .cezve, .siphon],';
+  for (const field of ['doseDg', 'waterG', 'grindNormalised', 'grinder', 'grindSetting']) {
+    assert.ok(swift.includes(`.${field}: ${others}`), `${field}: every method but the two machines`);
+  }
+  // An earlier version keeps its own rules: under v6 no method takes a wheel and fully_automatic keeps its grams.
   assert.match(byVersion, /fieldRulesV6: \[Vocabulary\.BrewField: Set<String>\] = \[\n(?:.*\n)*?        \.machineStrength: \[\],\n        \.machineAmount: \[\],\n    \]/);
-  assert.match(swift, /\.grinder: \[\.espresso, \.mokaPot, \.v60, \.chemex, \.kalita, \.batchFilter, \.aeropress, \.frenchPress, \.coldBrew, \.cezve, \.siphon\],/);
-  assert.doesNotMatch(swift, /\.doseDg: \[/, 'v6 has no dose rule: fully_automatic keeps its grams');
+  assert.doesNotMatch(byVersion.slice(byVersion.indexOf('fieldRulesV6'), byVersion.indexOf('fieldRulesV7:')), /\.doseDg/);
   const api = readFileSync(API_GENERATED_FILE, 'utf8');
-  assert.match(api, /enum MachineStrength: String[^{]*\{[\s\S]*?case mild = "mild"[\s\S]*?case extraStrong = "extra_strong"/);
-  assert.match(api, /enum MachineAmount: String[^{]*\{[\s\S]*?case espresso = "espresso"[\s\S]*?case extraLong = "extra_long"/);
-  assert.match(api, /var machineStrength: API\.MachineStrength\?/);
-  assert.match(api, /var machineAmount: API\.MachineAmount\?/);
-  assert.match(api, /var machineStrength: API\.MachineStrength\?[\s\S]*TopRecipes|struct TopRecipes[\s\S]*var machineAmount: API\.MachineAmount\?/);
+  assert.doesNotMatch(api, /enum MachineStrength|enum MachineAmount/, 'the lists are the vocabulary\'s');
+  assert.match(api, /var machineStrength: Vocabulary\.MachineStrength\?/);
+  assert.match(api, /var machineAmount: Vocabulary\.MachineAmount\?/);
 });
 
 test('checkProject requires folder references to the generated version and i18n', () => {
@@ -994,7 +1002,7 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
-  assert.deepEqual(api.apiEnums.map((e) => e.name), ['MachineStrength', 'MachineAmount', 'ContributionState', 'RoasterLinkSource', 'PickListStatus', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['ContributionState', 'RoasterLinkSource', 'PickListStatus', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');
@@ -2456,10 +2464,14 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Welcome', 'WelcomeModel.swift'),
     // M4-T28: the held placement events (placement id, event id, UTC day) and the day of the last try (reason CA92.1).
     join('Placement', 'PlacementEventBatcher.swift'),
-    // M7-T106: the on-phone cache of towns Apple Maps placed for "Roasters near me" (reason CA92.1).
+    // M7-T106: the on-phone cache of towns Apple Maps placed for "Artisan Roasters" (reason CA92.1).
     join('Nearby', 'MapKitTownLocator.swift'),
+    // M9-T5: the master switch and the method ids of Settings > Brewing methods, on this phone only (reason CA92.1).
+    join('Brew', 'BrewMethodChoices.swift'),
     // M2-T124: the welcome's throwaway suite of the UI tests (test support).
     join('UITestSupport', 'UITestWelcome.swift'),
+    // M9-T5: the throwaway suite of Settings > Brewing methods of the UI tests (test support).
+    join('UITestSupport', 'UITestBrewMethods.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
@@ -3100,6 +3112,8 @@ const SCREEN_STRUCTS = {
   'Catalogue/CatalogueCoffeePageScreen.swift': ['CatalogueCoffeePageScreen'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
+  // M9-T5: Settings > Brewing methods.
+  'Settings/BrewMethodsScreen.swift': ['BrewMethodsScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen'],
   'Shelf/ShelfScreen.swift': ['ShelfScreen'],
   'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],

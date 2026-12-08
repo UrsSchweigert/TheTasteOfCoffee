@@ -255,7 +255,7 @@ final class RoasterCityMatcherTests: XCTestCase {
     }
 
     func testOpeningTheScreenTakesUnderThreeSecondsWithTheGermanMatcherBuilt() throws {
-        // What opening "Roasters near me" does for Munich: read the bundled table, find the countries, make the places of
+        // What opening "Artisan Roasters" does for Munich: read the bundled table, find the countries, make the places of
         // Germany and Austria, build the matcher of each and match a thousand roasters.
         let start = Date()
         let table = try CityTable.load(from: Bundle(for: AppBundleToken.self))

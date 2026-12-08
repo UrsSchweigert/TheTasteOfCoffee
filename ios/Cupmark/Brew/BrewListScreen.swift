@@ -146,7 +146,8 @@ struct BrewListScreen: View {
     }
 }
 
-/// One brew in the list: the time it was brewed, the method, rated or not, and a sync issue.
+/// One brew in the list: the time it was brewed, the method (for a machine brew with the names of its
+/// wheel steps, M9-T7), rated or not, and a sync issue.
 struct BrewListRowView: View {
     let row: BrewListRow
     let vocabulary: VocabularyStore
@@ -160,6 +161,11 @@ struct BrewListRowView: View {
             if let method = row.method {
                 Text(verbatim: VocabularyLabels.label(for: method, in: vocabulary, language: language))
                     .font(.subheadline)
+            }
+            if let steps = row.machineSteps {
+                Text(verbatim: steps.text(in: vocabulary, language: language))
+                    .font(.subheadline)
+                    .secondaryText()
             }
             Label {
                 Text(row.isRated ? L10n.brewListRated : L10n.brewListNotRated)

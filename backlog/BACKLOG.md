@@ -5219,7 +5219,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 | alone (human) | M7-T120 | phone check; release stays gated on #242 |
 
 ### M7-T112 iOS: CoffeeDB's nearby roasters are called "Artisan Roasters" / "Artisan Röstereien"
-- status: todo
+- status: done (reviewed 2026-12-08)
 - owner: ios-engineer
 - batch: ios-methods
 - depends: none
@@ -5232,7 +5232,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Both names fit the Explore row without being cut at the largest Dynamic Type size; the touched UI tests (`ExploreSectionUITests`, the near-me tests, Settings) pass.
 
 ### M7-T113 iOS: a roaster mark instead of the database symbol
-- status: todo
+- status: done (reviewed 2026-12-08)
 - owner: ios-engineer
 - batch: ios-methods
 - depends: none
@@ -5244,7 +5244,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - A test shows that the asset exists and loads; the PR shows light and dark screenshots.
 
 ### M7-T114 iOS: short explanations of origin, variety and process on the coffee page
-- status: todo
+- status: done (reviewed 2026-12-08)
 - owner: ios-engineer
 - batch: ios-methods
 - depends: none
@@ -6375,7 +6375,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Mac: the `ios` job.
 
 ### M9-T5 iOS: method order and the advanced switch
-- status: todo
+- status: done (reviewed 2026-12-08)
 - owner: ios-engineer
 - batch: ios-methods
 - depends: M9-T2
@@ -6386,7 +6386,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - The first start offers the basic list; the choice in Settings changes the picker at once. UI test: switch on, pick V60, switch off, the saved V60 brew still opens.
 
 ### M9-T6 iOS: the machine wheels in the brew form
-- status: todo
+- status: done (reviewed 2026-12-08)
 - owner: ios-engineer
 - batch: ios-methods
 - depends: M9-T4, M9-T5
@@ -6400,7 +6400,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - From M14-T33 (owner, 2026-12-08: "Vollautomat does not seem to have a reference, please infer"): in a blank form (no brew to copy for that bag), strength and amount start at the middle step of their vocabulary ranges (not unset), by the same seeding path as the other methods (`BrewFormModel.seedFromReference`); a touched wheel and a copied brew are never overwritten. M14-T33 could not do this: the app has no machine fields before this task (ADR 0034, addendum M14-T33).
 
 ### M9-T7 iOS: show machine settings on the bag, the brew and the shelf
-- status: todo
+- status: done (reviewed 2026-12-08)
 - owner: ios-engineer
 - batch: ios-methods
 - depends: M9-T6
@@ -6430,7 +6430,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Mac: the `ios` job and the UI run (smoke set, `scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
 
 ### M9-T10 Dev: deploy the machine settings
-- status: todo
+- status: done (covered by the automatic dev deploy of M9-T3, run 47754027239, 2026-12-07)
 - owner: infra-engineer
 - depends: M9-T3
 - implements: ADR 0054

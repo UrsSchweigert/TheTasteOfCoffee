@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// "Roasters near me" (M7-T88, ADR 0070 point 3): the CoffeeDB roasters within 50 km (the standard) or 100 km, sorted by
+/// "Artisan Roasters" (M7-T88, ADR 0070 point 3): the CoffeeDB roasters within 50 km (the standard) or 100 km, sorted by
 /// the distance of their town from the position of the phone, which stays on the phone. A small segmented control at the
 /// top switches the distance (M7-T105); the choice is kept on the phone only (`NearbySettings`). Rows are dense: one
 /// compact row per roaster. Identifiers: `near-me-distance` (the control), `near-me-permission`, `near-me-permission-button`,

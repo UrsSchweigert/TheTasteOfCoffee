@@ -41,7 +41,9 @@ extension AccountStore {
 }
 
 /// How a recipe, or the brew a repeat copies, is shown. A recipe has no name (invariant 1),
-/// so it is shown by its method, dose, ratio, temperature and grind, each only when set.
+/// so it is shown by its method, dose, ratio, temperature and grind, each only when set. A machine
+/// brew (M9-T7, ADR 0071) is shown by the names of its wheel steps ("Strong, Long") where another
+/// brew has its dose and ratio; a fully automatic brew logged in grams keeps showing its grams.
 struct BrewSummary: Equatable, Sendable {
     let draft: BrewDraft
 
@@ -54,10 +56,18 @@ struct BrewSummary: Equatable, Sendable {
         draft.method
     }
 
-    /// The dose, ratio, temperature and grind that are set, in that order, as shown in
-    /// `locale`. `special` gives the label of a `water_temp_special` value (`cold`).
-    func details(locale: Locale = .current, special: (Vocabulary.WaterTempSpecial) -> String) -> [String] {
+    /// The wheel steps, dose, ratio, temperature and grind that are set, in that order, as shown in
+    /// `locale`. `machine` gives the text of the wheel steps (`MachineSteps.text`), `special` the
+    /// label of a `water_temp_special` value (`cold`).
+    func details(
+        locale: Locale = .current,
+        machine: (MachineSteps) -> String,
+        special: (Vocabulary.WaterTempSpecial) -> String
+    ) -> [String] {
         var parts: [String] = []
+        if let steps = draft.machineSteps {
+            parts.append(machine(steps))
+        }
         if let dose = draft.value(of: .dose) {
             parts.append(BrewFormat.value(dose, of: .dose, locale: locale))
         }
@@ -80,7 +90,11 @@ struct BrewSummary: Equatable, Sendable {
 
     /// `details` as one line, joined with the catalogue's separator (`recipe.summary.separator`,
     /// " · "), so no conjunction is read into a list of values.
-    func detailLine(locale: Locale = .current, special: (Vocabulary.WaterTempSpecial) -> String) -> String {
-        details(locale: locale, special: special).joined(separator: L10n.recipeSummarySeparator)
+    func detailLine(
+        locale: Locale = .current,
+        machine: (MachineSteps) -> String,
+        special: (Vocabulary.WaterTempSpecial) -> String
+    ) -> String {
+        details(locale: locale, machine: machine, special: special).joined(separator: L10n.recipeSummarySeparator)
     }
 }
