@@ -5226,7 +5226,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - The PR says how the facts were checked; the reviewer checks them. The owner reads a sample at the phone check.
 
 ### M7-T115 Contract: the roaster's description of a catalogue coffee
-- status: needs-mac-verification (2026-12-08: contract 0.28.0, backend and generated Swift done, Node checks pass; the review is open; the new API.swift and the iOS tests need a macOS run)
+- status: done (2026-12-08; reviewed: approved; APITypesTests passed on the Mac)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
