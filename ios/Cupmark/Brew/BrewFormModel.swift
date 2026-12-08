@@ -74,9 +74,6 @@ final class BrewFormModel {
     private let haptics: any Haptics
     /// The latest brews on the device, newest first.
     private let recentBrews: [BrewDraft]
-    /// The methods the phone has a brew of, on any bag: such a method is not seeded from a reference recipe, the
-    /// person's own latest values are the start (M14-T4).
-    private let brewedMethods: Set<Vocabulary.Method>
     /// Adds the brew to the entry, runs the last argument (the recipe kept with it, staged
     /// after the brew's create) and saves (`AccountStore.addBrew`). Tests replace it to make
     /// the write fail.
@@ -104,7 +101,6 @@ final class BrewFormModel {
         self.referenceRecipes = referenceRecipes
         self.addBrew = addBrew
         let brews = (try? store.brewsNewestFirst()) ?? []
-        brewedMethods = Set(brews.compactMap { brew in brew.method })
         recentBrews = brews.prefix(BrewFormModel.recentBrewLimit).map { brew in BrewDraft(brew) }
         let entry = try? store.shelfEntry(localID: localID)
         if let entry, entry.syncState != .pendingDelete {
@@ -198,10 +194,11 @@ final class BrewFormModel {
     /// values from the method's reference recipe (`ReferenceRecipeSet.seedRecipe(for:)`), where the recipe defines
     /// them and the method allows them. Choosing another method seeds again, but only the fields the person has not
     /// touched: a value they set or cleared stays (unless the new method does not allow the field at all, M2-T26). A
-    /// form that copies a brew or a recipe is never seeded: the copy wins. A method the phone already has a brew of
-    /// (on any bag) is not seeded either: the steppers then start at the person's own latest value of that method
-    /// (`seed(for:)`), as they always did. A method without reference recipes (batch filter, the machine methods)
-    /// seeds nothing, and the steppers start where they always did.
+    /// form that copies a brew or a recipe is never seeded: the copy wins. Earlier brews of the method on the phone
+    /// do not hold the seed back (M14-T33: they often hold the old untouched start, 52.5 g, so they are no help); the
+    /// person's own latest value is still where a stepper starts that the seed left unset (`seed(for:)`). A method
+    /// without reference recipes (batch filter, fully automatic) seeds nothing, and the steppers start where they
+    /// always did.
     var method: Vocabulary.Method? {
         get { draft.method }
         set {
@@ -217,9 +214,7 @@ final class BrewFormModel {
         guard startedFrom == .blank, savedBrewID == nil else {
             return
         }
-        let seed = draft.method
-            .flatMap { method in brewedMethods.contains(method) ? nil : referenceRecipes.seedRecipe(for: method) }
-            .map { recipe in BrewReferenceSeed(recipe) }
+        let seed = draft.method.flatMap { method in referenceRecipes.seed(for: method) }
         for field in BrewSeedField.allCases where !touchedFields.contains(field) {
             // What the previous method's recipe put there goes first, so a field this recipe does not define is not set.
             draft.clearSeed(of: field)

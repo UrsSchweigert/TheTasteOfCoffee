@@ -1,9 +1,9 @@
 import XCTest
 @testable import Cupmark
 
-/// Sensible first values in the brew form (M14-T4): choosing a method in a blank form gives dose, water, temperature
-/// and grind from the method's reference recipe; a touched field and a copied brew are never overwritten; a seed
-/// outside a range is clamped. The recipes are the bundled set; no number of it is typed here.
+/// Sensible first values in the brew form (M14-T4, M14-T33): choosing a method in a blank form always gives dose,
+/// water, temperature and grind from the method's reference recipe, also on a phone with earlier brews of the method;
+/// a touched field and a copied brew are never overwritten; a seed outside a range is clamped. The recipes are the bundled set; no number of it is typed here.
 @MainActor
 final class BrewReferenceSeedTests: XCTestCase {
     private var appBundle: Bundle { Bundle(for: AppBundleToken.self) }
@@ -160,7 +160,7 @@ final class BrewReferenceSeedTests: XCTestCase {
             let model = try model(entry, store)
             XCTAssertNil(model.method)
             model.method = method
-            let seed = BrewReferenceSeed(try XCTUnwrap(set.seedRecipe(for: method)))
+            let seed = try XCTUnwrap(set.seed(for: method))
             XCTAssertEqual(model.draft.value(of: .dose), seed.dose, method.rawValue)
             XCTAssertEqual(model.draft.value(of: .water), seed.water, method.rawValue)
             XCTAssertEqual(model.draft.value(of: .grind), seed.grind, method.rawValue)
@@ -283,7 +283,7 @@ final class BrewReferenceSeedTests: XCTestCase {
         XCTAssertEqual(model.draft, expected, "only what the method does not allow went, as before (M2-T26)")
     }
 
-    func testABlankFormOfABagWithBrewsKeepsItsStartAndSeedsOnlyOnAChoice() throws {
+    func testABlankFormOfABagWithBrewsKeepsItsStartAndSeedsOnAChoice() throws {
         let set = try bundled()
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
@@ -296,43 +296,144 @@ final class BrewReferenceSeedTests: XCTestCase {
         XCTAssertEqual(model.draft, BrewDraft(method: earlier.method), "choosing the method it already has changes nothing")
         let other = try XCTUnwrap(seededMethods(set).first { method in method != earlier.method })
         model.method = other
-        XCTAssertEqual(model.draft.value(of: .dose), BrewReferenceSeed(try XCTUnwrap(set.seedRecipe(for: other))).dose)
-        // Back to the method the phone has a brew of: the reference values of the other method go, none come, and
-        // the first tap starts at the person's own latest value, as it always did.
-        model.method = earlier.method
-        XCTAssertEqual(model.draft, BrewDraft(method: earlier.method), "a method with an earlier brew is not seeded")
-        model.increment(.dose)
-        let ownDose = try XCTUnwrap(BrewDraft(earlier).value(of: .dose))
-        XCTAssertEqual(try XCTUnwrap(model.draft.value(of: .dose)), ownDose, accuracy: 0.0001, "the first tap shows the person's own latest dose")
+        XCTAssertEqual(model.draft.value(of: .dose), try XCTUnwrap(set.seed(for: other)).dose)
+        // Back to the method the phone has a brew of (M14-T33): it is seeded from its reference recipe too.
+        let brewed = try XCTUnwrap(earlier.method)
+        model.method = brewed
+        XCTAssertEqual(model.draft.value(of: .dose), try XCTUnwrap(set.seed(for: brewed)).dose, "a method with an earlier brew is seeded as well")
     }
 
-    /// The rule of the reviewer's round (M14-T4): the reference recipe gives the first values only while the phone
-    /// has no brew of that method, on any bag. With one, the person's own latest value is the start.
-    func testAMethodThePhoneHasABrewOfOnAnotherBagIsNotSeeded() throws {
+    /// M14-T33 (the owner's phone check of M14-T4): the reference recipe gives the first values of a blank form also
+    /// for a method the phone has brews of. Those brews often hold the old untouched start (52.5 g), so the person's
+    /// own latest value was no help.
+    func testAMethodThePhoneHasABrewOfIsSeededInABlankForm() throws {
         let set = try bundled()
         let store = try AccountStore.inMemory()
         let first = try StoreFixtures.syncedShelfEntry(in: store)
         let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
         try store.addBrew(earlier, shelfEntry: first)
         let brewed = try XCTUnwrap(earlier.method)
-        XCTAssertNotNil(set.seedRecipe(for: brewed), "the fixture's method has a reference recipe, so the rule is what holds it back")
+        let seed = try XCTUnwrap(set.seed(for: brewed), "the fixture's method has a reference recipe")
         let bean = try XCTUnwrap(first.bean)
         let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
         try store.addShelfEntry(other, bean: bean, syncState: .synced)
 
-        // The first brew of the other bag: nothing preselected.
+        // The first brew of the other bag: nothing preselected, nothing to copy.
         let model = try model(other, store)
         XCTAssertNil(model.method)
         model.method = brewed
-        XCTAssertEqual(model.draft, BrewDraft(method: brewed), "no reference value: the phone has a brew of this method")
-        model.increment(.water)
-        let ownWater = try XCTUnwrap(BrewDraft(earlier).value(of: .water))
-        XCTAssertEqual(try XCTUnwrap(model.draft.value(of: .water)), ownWater, accuracy: 0.0001, "the first tap shows the person's own latest water")
+        XCTAssertEqual(model.draft.value(of: .dose), seed.dose, "the reference dose, not nothing")
+        XCTAssertEqual(model.draft.value(of: .water), seed.water)
+        XCTAssertEqual(model.draft.value(of: .grind), seed.grind)
+        // One tap is the reference value plus one step, not the earlier brew's value.
+        let dose = try XCTUnwrap(seed.dose)
+        model.increment(.dose)
+        XCTAssertEqual(try XCTUnwrap(model.draft.value(of: .dose)), dose + BrewNumberField.dose.range.multipleOf, accuracy: 0.0001)
+    }
 
-        // A method without a brew on the phone still takes its reference values.
-        let fresh = try XCTUnwrap(seededMethods(set).first { method in method != brewed })
-        model.method = fresh
-        XCTAssertEqual(model.draft.value(of: .dose), BrewReferenceSeed(try XCTUnwrap(set.seedRecipe(for: fresh))).dose)
+    // MARK: - The common methods (M14-T33)
+
+    func testEspressoSeedsDoseWaterTemperatureAndGrindFromTheBundle() throws {
+        let set = try bundled()
+        let recipe = try XCTUnwrap(set.seedRecipe(for: .espresso), "the bundle has espresso recipes")
+        XCTAssertNotNil(recipe.parameters.doseDg)
+        XCTAssertNotNil(recipe.parameters.waterG)
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let model = try model(entry, store)
+        model.method = .espresso
+        let seed = try XCTUnwrap(set.seed(for: .espresso))
+        for field in BrewSeedField.allCases {
+            XCTAssertTrue(seed.defines(field), "espresso has a first value for \(field)")
+        }
+        XCTAssertEqual(model.draft.value(of: .dose), seed.dose)
+        XCTAssertEqual(model.draft.value(of: .water), seed.water)
+        XCTAssertEqual(model.draft.value(of: .grind), seed.grind)
+        XCTAssertEqual(model.draft.waterTemperature, seed.temperature)
+        XCTAssertNotEqual(model.draft.value(of: .dose), BrewNumberField.dose.range.middle, "not the middle of the range")
+    }
+
+    func testMokaPotSeedsDoseWaterAndGrindAndHasNoTemperatureToSeed() throws {
+        let set = try bundled()
+        XCTAssertNotNil(set.seedRecipe(for: .mokaPot), "the bundle has moka pot recipes")
+        let seed = try XCTUnwrap(set.seed(for: .mokaPot))
+        XCTAssertTrue(seed.defines(.dose))
+        XCTAssertTrue(seed.defines(.water))
+        XCTAssertTrue(seed.defines(.grind))
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let model = try model(entry, store)
+        model.method = .mokaPot
+        XCTAssertEqual(model.draft.value(of: .dose), seed.dose)
+        XCTAssertEqual(model.draft.value(of: .water), seed.water)
+        XCTAssertEqual(model.draft.value(of: .grind), seed.grind)
+        // A moka pot has no temperature field (the vocabulary's field rules), so no value is missing.
+        XCTAssertFalse(Vocabulary.Method.mokaPot.allows(.waterTempC))
+        XCTAssertFalse(Vocabulary.Method.mokaPot.allows(.waterTempSpecial))
+        XCTAssertNil(model.draft.waterTemperature)
+        XCTAssertTrue(model.canSave)
+    }
+
+    /// Fully automatic has no reference recipes, and its own fields (strength, amount) come with M9-T6: nothing is
+    /// seeded, nothing is invented, and the form still saves.
+    func testFullyAutomaticSeedsNothingUntilItsOwnFieldsExist() throws {
+        let set = try bundled()
+        XCTAssertNil(set.seedRecipe(for: .fullyAutomatic))
+        XCTAssertNil(set.seed(for: .fullyAutomatic))
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let model = try model(entry, store)
+        model.method = .espresso
+        model.method = .fullyAutomatic
+        XCTAssertEqual(model.draft, BrewDraft(method: .fullyAutomatic), "no number of espresso stays and none is made up")
+        XCTAssertTrue(model.canSave)
+    }
+
+    // MARK: - A value the recipe does not publish (M14-T33)
+
+    func testAMissingValueIsInferredFromTheMethodsTypicalRange() throws {
+        let spread = ReferenceSpread(p10: 1, median: 2, p90: 3)
+        let typical = ReferenceRange(
+            recipes: 5,
+            doseG: ReferenceSpread(p10: 14, median: 16, p90: 20),
+            waterG: ReferenceSpread(p10: 200, median: 250, p90: 300),
+            ratioWaterPerDose: spread,
+            waterTempC: ReferenceSpread(p10: 90, median: 93.5, p90: 96),
+            brewTimeS: nil,
+            grindNormalised: ReferenceSpread(p10: 4, median: 5.5, p90: 7)
+        )
+        let partial = BrewReferenceSeed(dose: 18)
+        let filled = partial.inferring(from: typical)
+        XCTAssertEqual(filled.dose, 18, "a published value is kept")
+        XCTAssertEqual(filled.water, 250)
+        XCTAssertEqual(filled.grind, 5.5)
+        XCTAssertEqual(filled.temperature, .celsius(94), "whole degrees")
+        // Nothing typical, nothing inferred.
+        XCTAssertEqual(partial.inferring(from: nil), partial)
+        let noTemperature = ReferenceRange(recipes: 5, doseG: spread, waterG: spread, ratioWaterPerDose: spread, waterTempC: nil, brewTimeS: nil, grindNormalised: nil)
+        let stillMissing = partial.inferring(from: noTemperature)
+        XCTAssertNil(stillMissing.temperature)
+        XCTAssertNil(stillMissing.grind)
+    }
+
+    /// With the bundled set the inference changes no method's first values where its recipe publishes them, and it
+    /// never puts a value on a field the method does not allow.
+    func testTheBundledSeedsKeepTheirRecipesValuesAndRespectTheMethodsFields() throws {
+        let set = try bundled()
+        for method in seededMethods(set) {
+            let recipe = BrewReferenceSeed(try XCTUnwrap(set.seedRecipe(for: method)))
+            let seed = try XCTUnwrap(set.seed(for: method))
+            if let dose = recipe.dose { XCTAssertEqual(seed.dose, dose, method.rawValue) }
+            if let water = recipe.water { XCTAssertEqual(seed.water, water, method.rawValue) }
+            if let grind = recipe.grind { XCTAssertEqual(seed.grind, grind, method.rawValue) }
+            if let temperature = recipe.temperature { XCTAssertEqual(seed.temperature, temperature, method.rawValue) }
+            var draft = BrewDraft(method: method)
+            for field in BrewSeedField.allCases {
+                draft.apply(seed, to: field)
+            }
+            let parameters = try XCTUnwrap(draft.parameters)
+            XCTAssertEqual(parameters, parameters.conformingToMethodRules(), "\(method.rawValue): only fields the method allows")
+        }
     }
 
     func testABrewThatIsBeingRemovedDoesNotHoldTheSeedBack() throws {

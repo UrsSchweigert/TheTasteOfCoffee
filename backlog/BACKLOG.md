@@ -6080,6 +6080,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - UI test for each of the two methods; unit tests for the field rules in the form model.
   - Guard the `BrewDraft` setters for dose, water and grind (a machine method sets none) and restore the unconditional `fill` of `BrewMethodRulesTests`.
   - Lift the app pin (`APP_VOCABULARY_VERSION` to 7, here or in M9-T4; the folder reference, both generated files and the script tests follow) only after the dev deploy of M9-T3 is done. No TestFlight build between lifting the pin and the deploy.
+  - From M14-T33 (owner, 2026-12-08: "Vollautomat does not seem to have a reference, please infer"): in a blank form with no earlier brew of the method, strength and amount start at the middle step of their vocabulary ranges (not unset), by the same seeding path as the other methods (`BrewFormModel.seedFromReference`); a touched wheel and a copied brew are never overwritten. M14-T33 could not do this: the app has no machine fields before this task (ADR 0034, addendum M14-T33).
 
 ### M9-T7 iOS: show machine settings on the bag, the brew and the shelf
 - status: todo

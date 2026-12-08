@@ -235,9 +235,10 @@ final class BrewPathUITests: XCTestCase {
 
     // MARK: - M14-T4: sensible first values
 
-    /// The first brew of a bag (the fixture's second bag has none): the blank form, no method. Choosing a method
-    /// the phone has no brew of (AeroPress) gives the dose of the method's reference recipe (18 g in the bundled set; the rule is in
-    /// `BrewReferenceSeedTests`), and one tap on the plus is that value plus one step, not 52.5 g.
+    /// The first brew of a bag (the fixture's second bag has none): the blank form, no method. Choosing espresso
+    /// gives the dose of its reference recipe (18 g in the bundled set; the rule is in `BrewReferenceSeedTests`),
+    /// although the phone has espresso brews on its other bag (M14-T33: every method is seeded in a blank form),
+    /// and one tap on the plus is that value plus one step, not 0.1 g.
     @MainActor
     func testTheFirstBrewOfABagStartsAtTheReferenceDoseOfTheMethod() throws {
         let app = UITestKit.launch(screen: "shelf")
@@ -255,10 +256,11 @@ final class BrewPathUITests: XCTestCase {
         let picker = UITestKit.element("brew-method", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(picker, in: app), "the method is not in reach")
         picker.tap()
-        // The fixture phone has espresso brews on its other bag, so espresso would start at the person's own values
-        // (not seeded). AeroPress has no brew on the phone: its reference recipe gives the first values.
-        let method = app.buttons["AeroPress"].firstMatch
-        XCTAssertTrue(method.waitForExistence(timeout: 10), "the menu does not offer the AeroPress")
+        // The fixture phone has espresso brews on its other bag; until M14-T33 that left espresso without first
+        // values. Now the reference recipe gives them for every method of a blank form.
+        // "Espresso (portafilter)" in the vocabulary's English labels.
+        let method = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Espresso")).firstMatch
+        XCTAssertTrue(method.waitForExistence(timeout: 10), "the menu does not offer espresso")
         method.tap()
 
         let stepper = app.steppers["brew-dose"]
@@ -266,7 +268,7 @@ final class BrewPathUITests: XCTestCase {
         let seeded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", "Not set"), object: stepper)
         XCTAssertEqual(XCTWaiter().wait(for: [seeded], timeout: 10), .completed, "choosing the method did not set a dose")
         let first = try XCTUnwrap(leadingNumber(stepper.value as? String ?? ""), "no number in the dose")
-        XCTAssertEqual(first, 18, accuracy: 0.001, "the reference dose of an AeroPress")
+        XCTAssertEqual(first, 18, accuracy: 0.001, "the reference dose of an espresso")
         // The water and the label are the reference's too; the label says nothing of a recommendation.
         XCTAssertTrue(stepper.label.hasPrefix("Dose"), stepper.label)
         XCTAssertNotEqual(app.steppers["brew-water"].value as? String, "Not set", "the reference gives the water too")
