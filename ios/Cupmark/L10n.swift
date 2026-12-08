@@ -18,6 +18,8 @@ enum L10n {
     static var rootVocabularyErrorTitle: LocalizedStringKey { "root.vocabulary_error.title" }
     static var rootVocabularyErrorMessage: LocalizedStringKey { "root.vocabulary_error.message" }
     static var rootScanBag: LocalizedStringKey { "root.scan_bag" }
+    /// The one invitation of the first-run home screen (M14-T13).
+    static var homeFirstBag: LocalizedStringKey { "home.first_bag" }
     static var scannerTitle: LocalizedStringKey { "scanner.title" }
     static var scannerChecking: LocalizedStringKey { "scanner.checking" }
     static var scannerHint: LocalizedStringKey { "scanner.hint" }

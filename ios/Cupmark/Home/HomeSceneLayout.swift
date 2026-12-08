@@ -135,6 +135,12 @@ struct HomeSceneLayout: Equatable, Sendable {
     /// The scan tile has the same footprint as a bag (M2-T107); it stands on the same line.
     var scanHeight: CGFloat { bagHeight }
 
+    /// The width of the first-run invitation (M14-T13): the room of a whole page of tiles, from the first tile's
+    /// leading edge to the last one's trailing edge, so it stands on the shelf where the bags will.
+    var invitationWidth: CGFloat {
+        tileFrame(index: max(0, HomeSceneLayout.tilesPerPage - 1)).maxX - tileFrame(index: 0).minX
+    }
+
     /// A page of the carousel holds this many tiles at every width (M2-T107); the scan tile counts on the
     /// first page. The tiles' size and gap come from it, not the other way round.
     static let tilesPerPage = Scene.tilesPerPage

@@ -188,6 +188,35 @@ enum UITestFixtures {
     /// The own name of the first bag with `ownBagNameArgument`.
     static let ownBagName = "Morning bag"
 
+    /// Launch argument (M14-T13): the `shelf` launch starts with a store that holds the profile and nothing else (no
+    /// bag, no brew), the home screen of a person who has just finished onboarding. Off by default.
+    static let emptyShelfArgument = "-CupmarkUITestEmptyShelf"
+
+    /// The store of the `shelf` launch: the fixture's, or with `emptyShelfArgument` one without bags and brews.
+    @MainActor
+    static func shelfStore(withProfile: Bool, arguments: [String] = ProcessInfo.processInfo.arguments) throws -> AccountStore {
+        guard arguments.contains(emptyShelfArgument) else {
+            return try seed(withProfile: withProfile).store
+        }
+        // The same photo folders as the fixture's store, emptied, so a bag added in the test behaves as there.
+        try? FileManager.default.removeItem(at: brewPhotoFolder)
+        try? FileManager.default.removeItem(at: bagPhotoFolder)
+        try? FileManager.default.removeItem(at: bagLookFolder)
+        let store = try AccountStore.inMemory(
+            brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder),
+            bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder),
+            bagLooks: BagLookStore(directory: bagLookFolder)
+        )
+        store.packageVision = packageVision
+        if withProfile {
+            let profile = StoredProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
+            profile.syncState = .synced
+            store.context.insert(profile)
+            try store.save()
+        }
+        return store
+    }
+
     /// The store and the local ids the screens open.
     struct Seeded {
         let store: AccountStore

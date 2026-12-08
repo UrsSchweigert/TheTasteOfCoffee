@@ -16398,6 +16398,24 @@
           }
         }
       }
+    },
+    "home.first_bag" : {
+      "comment" : "The one large invitation on the home screen of a person with no bag and no brew (M14-T13): it stands on the shelf in the place of the bags and starts the add flow, like the Add a bag tile.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Füge deine erste Packung hinzu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add your first bag"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

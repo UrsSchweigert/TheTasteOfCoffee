@@ -131,6 +131,9 @@ struct HomeCarouselView: View {
     var burst: BagBurst? = nil
     /// The bags that look like their package (M2-T156); a bag without a look is drawn as always.
     var looks: [UUID: BagLook] = [:]
+    /// The first-run home screen (M14-T13): the scan tile is one large invitation, "Add your first bag", as wide as
+    /// a page of bags. The same button, action and identifier (`shelf-scan`).
+    var isInvitation = false
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State private var rowWidth: CGFloat = 0
@@ -149,6 +152,7 @@ struct HomeCarouselView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 34
+    @ScaledMetric(relativeTo: .title3) private var scaledInvitationIcon: CGFloat = 44
     /// UI tests only: the launch argument `-CupmarkTilesPerPage 2` makes a
     /// page two tiles, so the few seeded bags still need the arrows and show the dots.
     private static let tilesPerPageOverride: Int? = {
@@ -539,19 +543,26 @@ struct HomeCarouselView: View {
     private func tile(_ item: HomeCarouselItem) -> some View {
         switch item {
         case .scan:
+            let width = isInvitation ? layout.invitationWidth : layout.bagWidth
             Button {
                 tap(onScan)
             } label: {
-                scanTile
-                    .minimumTapTarget()
+                Group {
+                    if isInvitation {
+                        invitationTile
+                    } else {
+                        scanTile
+                    }
+                }
+                .minimumTapTarget()
             }
             .buttonStyle(ShelfTileButtonStyle())
             .accessibilityIdentifier("shelf-scan")
             // The card has a bag's footprint and stands on the same line (the shadow is placed from the
-            // top of that frame).
-            .frame(width: layout.bagWidth, height: layout.bagHeight, alignment: .bottom)
+            // top of that frame). The invitation is as wide as a page of bags (M14-T13).
+            .frame(width: width, height: layout.bagHeight, alignment: .bottom)
             .background(alignment: .topLeading) {
-                shadow
+                shadow(under: width)
             }
         case .bag(let id):
             let row = rows.first { $0.id == id }
@@ -594,7 +605,7 @@ struct HomeCarouselView: View {
             // a minimum, so a crowded row could squeeze the bag narrower than its picture.
             .frame(width: layout.bagWidth, height: layout.bagHeight)
             .background(alignment: .topLeading) {
-                shadow
+                shadow(under: layout.bagWidth)
             }
         }
     }
@@ -642,12 +653,12 @@ struct HomeCarouselView: View {
             .accessibilityHidden(true)
     }
 
-    /// The soft contact shadow under a tile: wider than the tile, centred under it, drawn behind
-    /// it. Decorative, no touches.
-    private var shadow: some View {
+    /// The soft contact shadow under a tile of `width`: wider than the tile by as much as under a bag, centred
+    /// under it, drawn behind it. Decorative, no touches.
+    private func shadow(under width: CGFloat) -> some View {
         Image(decorative: Theme.Art.bagShadow)
             .resizable()
-            .frame(width: layout.shadowWidth, height: layout.shadowHeight)
+            .frame(width: layout.shadowWidth + (width - layout.bagWidth), height: layout.shadowHeight)
             .offset(x: layout.shadowOffsetX, y: layout.shadowTop)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -674,6 +685,30 @@ struct HomeCarouselView: View {
         }
         .padding(6)
         .frame(width: layout.bagWidth, height: layout.scanHeight)
+        .themeCard(cornerRadius: 14)
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// The first-run invitation (M14-T13): the scan tile's card as wide as a page of bags, the icon beside the words
+    /// "Add your first bag" in the size of a header. The words shrink and wrap before they are cut.
+    private var invitationTile: some View {
+        let side = min(scaledInvitationIcon, layout.scanHeight * 0.5)
+        return HStack(spacing: 12) {
+            Image(decorative: colorScheme == .dark ? Theme.Art.iconScan : Theme.Art.iconScanDark)
+                .resizable()
+                .scaledToFit()
+                .frame(width: side, height: side)
+                .allowsHitTesting(false)
+            Text(L10n.homeFirstBag)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.leading)
+                .lineLimit(3)
+                .minimumScaleFactor(0.5)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .frame(width: layout.invitationWidth, height: layout.scanHeight)
         .themeCard(cornerRadius: 14)
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }

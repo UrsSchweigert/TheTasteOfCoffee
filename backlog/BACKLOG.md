@@ -7300,7 +7300,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: UI test of the icon path in 5 taps; the swipe test still passes; the audit test passes.
 
 ### M14-T13 iOS: a first-run home screen with one invitation
-- status: todo
+- status: needs-mac-verification (2026-12-08, builder: unit tests `HomeBlocksTests`, `HomeScreenTests`, `ShelfModelTests`, `UITestSupportTests` and the UI classes `FirstRunHomeUITests`, `HomeScreenUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; the blocks of the home screen are `HomeBlocks.list(bagCount:brewCount:)`: with no bag and no brew only the shelf scene with one large invitation ("Add your first bag" / "Füge deine erste Packung hinzu", identifier `shelf-scan`, the tile's action) and New today; with the first bag or brew every block as before; sync notes and the trial banner are not blocks and show when present; the list is applied only once the store was read, so nothing flashes at launch; UI-test launch argument `-CupmarkUITestEmptyShelf`; taps unchanged)
 - owner: ios-engineer
 - batch: ios-design-2
 - depends: M14-T8, M14-T9, M14-T3

@@ -257,8 +257,18 @@ struct ShelfScreen: View {
         }
     }
 
+    /// The blocks the home screen shows now (M14-T13): with no bag and no brew, the invitation and "New today" only.
+    /// A shelf that is not read yet, or could not be read, is never taken for an empty one.
+    private var blocks: [HomeBlock] {
+        guard model.hasLoaded, !model.loadFailed else {
+            return HomeBlocks.all
+        }
+        return HomeBlocks.list(bagCount: model.rows.count, brewCount: model.brewCount)
+    }
+
     private func list(screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
-        List {
+        let blocks = blocks
+        return List {
             if model.issueCount > 0 {
                 Section {
                     NavigationLink {
@@ -324,21 +334,20 @@ struct ShelfScreen: View {
                     onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) },
                     burst: addedBag,
                     // The bags that look like their package (M2-T156), made once per photo and only drawn here.
-                    looks: store.bagLookLibrary.looks
+                    looks: store.bagLookLibrary.looks,
+                    // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
+                    isInvitation: blocks.contains(.firstBagInvitation)
                 )
                 .marbleRow(horizontal: 0, top: HomeSceneLayout.carouselTopInset)
             }
-            Section {
-                HomeActionsView(cupShot: cupShot, brewBag: brewBag, allBagsFinished: model.currentRows.isEmpty && !model.finishedRows.isEmpty) { id in
-                    // The existing brew sheet of a shelf entry (M2-T19), prefilled from the bag's last brew when it has
-                    // one (M14-T2, ADR 0074 a): Add Brew, Save, last rating, Save is the repeat in 4 taps.
-                    brewing = BrewRoute(shelfEntryLocalID: id, start: store.addBrewStart(forBag: id))
-                }
-                .marbleRow(horizontal: 0)
+            if blocks.contains(.addBrew) {
+                addBrewSection
             }
             // Nearby roasters and coffee shops (M2-T73b): two strips of tiles between the pills and the bag
             // section ("Your bags"), or one permission tile, or nothing when Settings hides it.
-            NearbySection(model: nearby, vocabulary: vocabulary, language: language)
+            if blocks.contains(.nearby) {
+                NearbySection(model: nearby, vocabulary: vocabulary, language: language)
+            }
             // "New today" (M7-T102, ADR 0073 point 5): up to three coffees of the day, under the nearby strips and above
             // Explore; nothing at all while there are none.
             NewTodaySection(
@@ -347,44 +356,17 @@ struct ShelfScreen: View {
                 looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
             )
             // Explore (M7-T85, ADR 0070 point 2): under "New today", above "Your bags".
-            ExploreSection(model: exploreSection)
+            if blocks.contains(.explore) {
+                ExploreSection(model: exploreSection)
+            }
             // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.
             // The empty and error notes below are not part of the group: they are always shown.
-            Section {
-                CollapsibleSectionHeader(
-                    title: L10n.shelfHeader,
-                    isExpanded: bagsGroup.isExpanded,
-                    icon: Theme.Art.iconBeanAmber,
-                    identifier: "shelf-bags-header"
-                ) {
-                    bagsGroup.toggle()
-                }
-                .marbleRow(horizontal: 0)
+            if blocks.contains(.yourBags) {
+                yourBagsSections
             }
-            if model.loadFailed {
-                Section {
-                    Text(L10n.shelfStoreErrorTitle)
-                        .secondaryText()
-                }
-                .cardRow()
-            } else if model.rows.isEmpty {
-                Section {
-                    Text(L10n.shelfEmpty)
-                        .secondaryText()
-                }
-                .cardRow()
-            } else {
-                if bagsGroup.isExpanded {
-                    ForEach(model.currentRows) { row in
-                        Section {
-                            bagRow(row)
-                        }
-                        .cardRow()
-                    }
-                    finishedSubsection
-                }
+            if blocks.contains(.brewShots) {
+                photoSection(screenWidth: screenWidth)
             }
-            photoSection(screenWidth: screenWidth)
         }
         // Explicit: the top margin below is a margin of the inset grouped style (it has no effect on a
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
@@ -585,6 +567,58 @@ struct ShelfScreen: View {
             } else if phase == .background {
                 // The next opening asks again.
                 askedForConfirmation = false
+            }
+        }
+    }
+
+    /// The Add Brew pill, with the Brew Shot pill while a brew is recent.
+    private var addBrewSection: some View {
+        Section {
+            HomeActionsView(cupShot: cupShot, brewBag: brewBag, allBagsFinished: model.currentRows.isEmpty && !model.finishedRows.isEmpty) { id in
+                // The existing brew sheet of a shelf entry (M2-T19), prefilled from the bag's last brew when it has
+                // one (M14-T2, ADR 0074 a): Add Brew, Save, last rating, Save is the repeat in 4 taps.
+                brewing = BrewRoute(shelfEntryLocalID: id, start: store.addBrewStart(forBag: id))
+            }
+            .marbleRow(horizontal: 0)
+        }
+    }
+
+    /// "Your bags": the header, then the note of a shelf that could not be read or is empty, or the bags' cards with
+    /// the finished sub-group while the group is open.
+    @ViewBuilder
+    private var yourBagsSections: some View {
+        Section {
+            CollapsibleSectionHeader(
+                title: L10n.shelfHeader,
+                isExpanded: bagsGroup.isExpanded,
+                icon: Theme.Art.iconBeanAmber,
+                identifier: "shelf-bags-header"
+            ) {
+                bagsGroup.toggle()
+            }
+            .marbleRow(horizontal: 0)
+        }
+        if model.loadFailed {
+            Section {
+                Text(L10n.shelfStoreErrorTitle)
+                    .secondaryText()
+            }
+            .cardRow()
+        } else if model.rows.isEmpty {
+            Section {
+                Text(L10n.shelfEmpty)
+                    .secondaryText()
+            }
+            .cardRow()
+        } else {
+            if bagsGroup.isExpanded {
+                ForEach(model.currentRows) { row in
+                    Section {
+                        bagRow(row)
+                    }
+                    .cardRow()
+                }
+                finishedSubsection
             }
         }
     }
