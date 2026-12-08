@@ -477,11 +477,16 @@ final class RoastersNearMeTests: XCTestCase {
         XCTAssertTrue(content.isIncomplete)
     }
 
-    func testNotDeterminedAsksThePromptAndAnswersByReadingOnceAllowed() async throws {
+    /// M14-T8: opening the screen asks nothing; its button asks, and the answer reads.
+    func testNotDeterminedAsksOnlyFromTheButtonAndAnswersByReadingOnceAllowed() async throws {
         let recorder = Recorder()
         let location = FakeNearbyLocation(authorization: .notDetermined, coordinate: munich, grantsOnRequest: true)
         let model = makeModel(location, table: try table(), recorder: recorder, session: try AccountStore.inMemory().catalogueSession) { _, _ in self.page([]) }
         model.open()
+        XCTAssertEqual(model.phase, .needsPermission(.notDetermined))
+        XCTAssertEqual(location.requestCount, 0, "no prompt on opening")
+        XCTAssertEqual(location.positionCount, 0, "no position before the tap")
+        model.requestAuthorization()
         await wait(model, until: isFinished)
         XCTAssertEqual(location.requestCount, 1, "the system prompt once")
         guard case .loaded = model.phase else {
@@ -503,6 +508,9 @@ final class RoastersNearMeTests: XCTestCase {
         let location = FakeNearbyLocation(authorization: .notDetermined, coordinate: munich, grantsOnRequest: false)
         let model = makeModel(location, table: try table(), recorder: Recorder(), session: try AccountStore.inMemory().catalogueSession) { _, _ in self.page([]) }
         model.open()
+        XCTAssertEqual(model.phase, .needsPermission(.notDetermined))
+        XCTAssertEqual(location.requestCount, 0)
+        model.requestAuthorization()
         XCTAssertEqual(model.phase, .needsPermission(.notDetermined))
         XCTAssertEqual(location.requestCount, 1)
     }

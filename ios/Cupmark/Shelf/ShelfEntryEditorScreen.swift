@@ -4,7 +4,8 @@ import SwiftUI
 /// Adds a bag to the shelf, or shows and edits one (M2-T18, docs/04 F1 step 5).
 ///
 /// - The order (M2-T118): the name (the largest text) with the score; for a stored bag one row of action buttons
-///   (brew, repeat the last brew, finished, remove) and then the groups, of which "Information" and the characteristics (the coffee's description) start open. The taste reference is a
+///   (brew, repeat the last brew, finished, remove), the criteria diagram once three criteria have a value (M2-T198)
+///   and then the groups, of which "Information" and the characteristics (the coffee's description) start open. The taste reference is a
 ///   card of its own directly under "Information". While adding there are no actions.
 /// - Purchase date: a date picker, today by default. Roast date: optional, behind a toggle.
 ///   Bag size and price band: pick lists from the bundled vocabulary. Nothing but the bag's own name and maker is typed.
@@ -39,6 +40,7 @@ struct ShelfEntryEditorScreen: View {
     private let paging: BagPaging?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.apiClient) private var apiClient
+    @Environment(\.locale) private var locale
     @State private var confirmingDelete = false
     /// A tap on the greyed-out removal shows why it is off (M2-T147).
     @State private var explainingDelete = false
@@ -62,6 +64,9 @@ struct ShelfEntryEditorScreen: View {
     @State private var repeats: BrewStartModel?
     /// "My brews of this coffee" starts closed (M2-T110); the summary row at the top opens it.
     @State private var averagesGroup = SectionCollapse()
+    /// The method the chips of "My brews" chose (M2-T52): view state, shared with the diagram under the action bar
+    /// (M2-T198). It resets when the screen is left.
+    @State private var averagesChoice: CoffeeAveragesChoice = .all
     /// The community numbers of the bean (M4-T23): read from the server, kept for the session only.
     @State private var community = CommunityModel()
     /// The roaster of a bean from a catalogue coffee, read when the screen shows it (M7-T16); never stored.
@@ -76,10 +81,9 @@ struct ShelfEntryEditorScreen: View {
         language: VocabularyLanguage,
         isEmbedded: Bool = false,
         paging: BagPaging? = nil,
-        replacing: UUID? = nil,
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
-        _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store, replacing: replacing))
+        _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store))
         if case .edit(let localID) = mode {
             _repeats = State(initialValue: BrewStartModel(shelfEntry: localID, store: store))
             _photos = State(initialValue: BagPhotosModel(shelfEntry: localID, store: store, vocabulary: vocabulary, language: language))
@@ -123,6 +127,9 @@ struct ShelfEntryEditorScreen: View {
             }
             if let route = brewRoute {
                 actionsSection(route)
+                // The criteria diagram, first under the action bar and in no group (M2-T198); nothing with fewer
+                // than three criteria with a value.
+                CoffeeDiagramSection(averages: shownAverages, choice: averagesChoice, vocabulary: vocabulary, language: language, reference: model.tasteReference)
             }
             if let issue = model.issue {
                 Section {
@@ -174,7 +181,7 @@ struct ShelfEntryEditorScreen: View {
                 TasteReferenceSection(query: model.tasteReferenceQuery, vocabulary: vocabulary, language: language, showsRoastScale: false)
                 // The user's own averages for this bag (M2-T44), with the reference's bands. The rows carry the bean's
                 // community numbers when the server gave them (M4-T23).
-                CoffeeAveragesSection(averages: model.averages.withCommunity(community.state.values), vocabulary: vocabulary, language: language, reference: model.tasteReference, expansion: $averagesGroup, community: community.state)
+                CoffeeAveragesSection(averages: shownAverages, vocabulary: vocabulary, language: language, reference: model.tasteReference, expansion: $averagesGroup, community: community.state, choice: $averagesChoice)
                 // Always there and open, with no photos too (M2-T180).
                 if let photos {
                     BagPhotosSection(model: photos)
@@ -361,6 +368,20 @@ struct ShelfEntryEditorScreen: View {
         return BagGraphicChoice.choose(look: model.store.bagLookLibrary.look(of: localID), localID: localID)
     }
 
+    /// The bag's own averages with the bean's community numbers on the rows the server gave them (M4-T23): what the
+    /// diagram and "My brews" both show.
+    private var shownAverages: CoffeeAverages {
+        model.averages.withCommunity(community.state.values)
+    }
+
+    /// The score the shelf writes on this bag (`HomeBagScore`): the bag's own mean overall, nil without a rated brew.
+    private var bagScore: String? {
+        guard let mean = model.averages.summaryOverall else {
+            return nil
+        }
+        return HomeBagScore.text(OverallAverage(mean: mean, ratedBrews: model.averages.ratedBrews), locale: locale)
+    }
+
     private func refreshLook() {
         guard case .edit(let localID) = model.mode else {
             return
@@ -442,9 +463,22 @@ struct ShelfEntryEditorScreen: View {
             if brewRoute != nil, let graphic = graphicChoice {
                 // No accessibility modifier on the stack: one there gives the button the frame of the whole graphic, and a
                 // tap in its middle misses the badge. The button carries its own (the name is read before it).
-                ZStack(alignment: .bottomTrailing) {
-                    BagGraphicView(choice: graphic, layout: BagPackagePhotoSize.layout(screen: wholeScreen))
+                // The button stands on the bag's top leading corner, a little outside it (owner, 2026-12-08): the name and
+                // the score are written on the bag as on the shelf, and the button covers neither (the score is at the
+                // top trailing corner of a front, the name below).
+                ZStack(alignment: .topLeading) {
+                    BagGraphicView(
+                        choice: graphic,
+                        layout: BagPackagePhotoSize.layout(screen: wholeScreen),
+                        title: model.titleSummary.title(vocabulary: vocabulary, language: language),
+                        score: bagScore
+                    )
+                    .overlay(alignment: .bottomLeading) {
+                        // UI tests only: which label the bag is drawn with.
+                        BagFigureMarker(choice: graphic, hasText: true, prefix: "shelf-entry-bag")
+                    }
                     ownPhotoButton
+                        .offset(x: -BagOwnPhotoButton.cornerOverhang, y: -BagOwnPhotoButton.cornerOverhang)
                 }
             }
         } details: {

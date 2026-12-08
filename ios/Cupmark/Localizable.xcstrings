@@ -6157,6 +6157,24 @@
         }
       }
     },
+    "radar.info.subject" : {
+      "comment" : "What the info icon on the criteria diagram of the bag screen explains; VoiceOver says \"More about Diagram\" (M2-T198).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagramm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagram"
+          }
+        }
+      }
+    },
     "radar.legend.community" : {
       "comment" : "Legend of the criteria diagram: the community's shape (M2-T181).",
       "extractionState" : "manual",
@@ -11809,6 +11827,42 @@
         }
       }
     },
+    "nearby.permission.short" : {
+      "comment" : "The one short sentence of the tile shown while location is not allowed; the long text is behind its info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien und Cafés in deiner Nähe."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters and coffee shops near you."
+          }
+        }
+      }
+    },
+    "nearby.permission.subject" : {
+      "comment" : "What the info icon of that tile explains (VoiceOver: \"More about places near you\").",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orte in deiner Nähe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "places near you"
+          }
+        }
+      }
+    },
     "nearby.permission.button" : {
       "comment" : "Button of that tile.",
       "extractionState" : "manual",
@@ -16292,37 +16346,37 @@
       }
     },
     "home.cup_shot.select_title" : {
-      "comment" : "Title of the Brew Shot checklist, shown before the camera when several brews were made in the last 20 minutes: which brews the photo is of (M14-T34).",
+      "comment" : "Title of the Brew Shot choice before the camera: the one brew the photo is for (M14-T34, single choice since M14-T37).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brews auf diesem Foto"
+            "value" : "Brew zu diesem Foto"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brews in this photo"
+            "value" : "Brew for this photo"
           }
         }
       }
     },
     "home.cup_shot.select_note" : {
-      "comment" : "Footer of the Brew Shot checklist: one photo is taken and it is shown with every ticked brew.",
+      "comment" : "Note under the Brew Shot choice: one photo goes to the one chosen brew (M14-T37).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Foto, zu sehen bei jedem angehakten Brew."
+            "value" : "Das Foto wird beim gewählten Brew gespeichert."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "One photo, shown with each ticked brew."
+            "value" : "The photo is saved with the chosen brew."
           }
         }
       }
@@ -16341,24 +16395,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Take photo"
-          }
-        }
-      }
-    },
-    "home.cup_shot.select_none" : {
-      "comment" : "VoiceOver hint of the dimmed Take photo button of the Brew Shot checklist when no brew is ticked.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hake mindestens einen Brew an."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tick at least one brew."
           }
         }
       }

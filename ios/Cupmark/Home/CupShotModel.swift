@@ -14,8 +14,8 @@ struct CupShotBrew: Identifiable, Equatable, Sendable {
     var choiceLabel: String { "\(time) \u{00B7} \(title)" }
 }
 
-/// "Brew Shot" on the title screen (M2-T55, reworked in M2-T60 and M14-T34): take a picture of the brews just made,
-/// with the camera flow of M2-T42b. A brew photo always belongs to a saved brew:
+/// "Brew Shot" on the title screen (M2-T55, reworked in M2-T60, M14-T34 and M14-T37): take a picture of the brew just
+/// made, with the camera flow of M2-T42b. A brew photo always belongs to a saved brew:
 ///
 /// - the candidates are the brews brewed in the last 20 minutes (`recentWindow`; exactly 20 minutes
 ///   counts as in, a brew in the future does not), newest first, a pure function of the brew time
@@ -23,15 +23,16 @@ struct CupShotBrew: Identifiable, Equatable, Sendable {
 /// - with no candidate the Brew Shot is not offered: the home screen does not show its pill at all (M14-T3,
 ///   `showsBrewShot`), and no camera opens;
 /// - with one candidate the camera opens at once and the photo goes to that brew (no extra step);
-/// - with several (M14-T34: three brews for the table, one picture of them all) a short checklist comes first
-///   (`isSelecting`, `options`): every brew is ticked, the person can untick some (`toggle`), and "Take photo"
-///   (`confirmSelection`) opens the camera once the list has closed (`selectionClosed`). Closing the list any
-///   other way opens no camera and saves nothing;
-/// - the brews the photo is for (`targets`) are fixed when the camera opens: a brew that turns 21 minutes old
+/// - with several a short single choice comes first (`isSelecting`, `options`; M14-T37, owner 2026-12-08: "please
+///   make the shot selection a single selection"): the newest brew is chosen, the person can choose another
+///   (`select`), and "Take photo" (`confirmSelection`) opens the camera once the list has closed
+///   (`selectionClosed`). Closing the list any other way opens no camera and saves nothing;
+/// - the brew the photo is for (`target`) is fixed when the camera opens: a brew that turns 21 minutes old
 ///   while the camera is up still gets its photo;
-/// - the picture is encoded once and stored once: one file, and one photo record per chosen brew that names it
-///   (`AccountStore.addBrewPhoto(toBrewsWithLocalIDs:)`, no change to the store's schema). Deleting one of the
-///   brews, or the photo on one of them, keeps the file for the others; the last record takes the file with it.
+/// - one picture goes to exactly that one brew. M14-T34 linked one picture to several brews (one file, one photo
+///   record per brew); pictures taken then are still on the phone, so the store keeps that way of writing
+///   (`AccountStore.addBrewPhoto(toBrewsWithLocalIDs:)`, called here with one brew), the delete path that keeps a
+///   file another record names, and the lists that show such a picture once.
 ///
 /// The photo goes through the encoder, the 6-photo limit, the metadata stripping and the device-only store of
 /// M2-T42b. Nothing is typed (invariant 1) and nothing is sent.
@@ -62,18 +63,18 @@ final class CupShotModel {
     private(set) var cameraAvailability: LabelPhotoCameraAvailability = .unavailable
     private(set) var outcome: Outcome?
     private(set) var isSaving = false
-    /// The checklist of the brews is shown (several brews in the last 20 minutes). The screen's sheet is bound
+    /// The choice of the brew is shown (several brews in the last 20 minutes). The screen's sheet is bound
     /// to it; `selectionClosed()` is called when the sheet has gone.
     var isSelecting = false
-    /// The brews of the checklist: the candidates at the moment the pill was tapped, newest first. The list keeps
+    /// The brews of the choice: the candidates at the moment the pill was tapped, newest first. The list keeps
     /// them while it is open, also when one ages out of the 20 minutes.
     private(set) var options: [CupShotBrew] = []
-    /// The ticked brews of the checklist.
-    private(set) var selection: Set<UUID> = []
-    /// "Take photo" was tapped: the camera opens when the checklist has closed.
+    /// The one chosen brew of the choice (M14-T37): the newest at first; nil while no choice is open.
+    private(set) var selection: UUID?
+    /// "Take photo" was tapped: the camera opens when the choice has closed.
     private var opensCameraAfterSelection = false
-    /// The brews the next photo is for, fixed when the camera opens.
-    private(set) var targets: [UUID] = []
+    /// The brew the next photo is for, fixed when the camera opens.
+    private(set) var target: UUID?
     /// The camera is up (set by the screen).
     var isCapturing = false
 
@@ -134,19 +135,19 @@ final class CupShotModel {
     private(set) var hasRecentBrew = false
 
     /// The Brew Shot can start: a brew of the last 20 minutes, a camera (access not denied), no photo
-    /// being saved and no checklist open.
+    /// being saved and no choice open.
     var canTakePhoto: Bool {
         hasRecentBrew && cameraAvailability == .available && !isSaving && !isSelecting
     }
 
-    /// Whether `id` is ticked in the checklist.
+    /// Whether `id` is the chosen brew of the choice.
     func isSelected(_ id: UUID) -> Bool {
-        selection.contains(id)
+        selection == id
     }
 
-    /// "Take photo" needs at least one ticked brew.
+    /// "Take photo" needs the choice to be open; one brew is always chosen while it is.
     var canConfirmSelection: Bool {
-        isSelecting && !selection.isEmpty
+        isSelecting && selection != nil
     }
 
     // MARK: - Reading
@@ -199,8 +200,8 @@ final class CupShotModel {
 
     // MARK: - Choosing and shooting
 
-    /// The pill was tapped. One brew of the last 20 minutes: the camera opens. Several: the checklist, every
-    /// brew ticked. None (or no camera): nothing.
+    /// The pill was tapped. One brew of the last 20 minutes: the camera opens. Several: the single choice, the
+    /// newest brew chosen. None (or no camera): nothing.
     func start() {
         outcome = nil
         refreshCandidates()
@@ -208,54 +209,50 @@ final class CupShotModel {
             return
         }
         if candidates.count == 1 {
-            targets = [first.id]
+            target = first.id
             isCapturing = true
         } else {
             options = candidates
-            selection = Set(candidates.map(\.id))
+            selection = first.id
             opensCameraAfterSelection = false
             isSelecting = true
         }
     }
 
-    /// Ticks or unticks a brew of the checklist. A brew that is not on the list changes nothing.
-    func toggle(_ id: UUID) {
+    /// Chooses a brew of the choice; the one chosen before is no longer chosen. A brew that is not on the list
+    /// changes nothing, and tapping the chosen brew keeps it (one brew is always chosen).
+    func select(_ id: UUID) {
         guard isSelecting, options.contains(where: { $0.id == id }) else {
             return
         }
-        if selection.contains(id) {
-            selection.remove(id)
-        } else {
-            selection.insert(id)
-        }
+        selection = id
     }
 
-    /// "Take photo": the ticked brews, in the list's order, are what the photo is for. Closes the checklist; the
-    /// camera opens in `selectionClosed()`, once the sheet has gone (a cover presented while a sheet is still
-    /// leaving is dropped). Nothing without a ticked brew.
+    /// "Take photo": the chosen brew is what the photo is for. Closes the choice; the camera opens in
+    /// `selectionClosed()`, once the sheet has gone (a cover presented while a sheet is still leaving is dropped).
     func confirmSelection() {
-        guard canConfirmSelection else {
+        guard canConfirmSelection, let chosen = selection else {
             return
         }
-        targets = options.map(\.id).filter { selection.contains($0) }
+        target = chosen
         opensCameraAfterSelection = true
         isSelecting = false
     }
 
-    /// Closes the checklist without a photo.
+    /// Closes the choice without a photo.
     func cancelSelection() {
         opensCameraAfterSelection = false
         isSelecting = false
     }
 
-    /// The checklist has gone from the screen: the camera opens after "Take photo", and nothing happens after a
+    /// The choice has gone from the screen: the camera opens after "Take photo", and nothing happens after a
     /// cancel or a swipe down.
     func selectionClosed() {
         isSelecting = false
         options = []
-        selection = []
+        selection = nil
         guard opensCameraAfterSelection else {
-            targets = []
+            target = nil
             return
         }
         opensCameraAfterSelection = false
@@ -265,35 +262,35 @@ final class CupShotModel {
     /// The camera was dismissed without a photo.
     func cancel() {
         isCapturing = false
-        targets = []
+        target = nil
     }
 
-    /// The photo was taken: it is stored once and linked to each of the brews it was taken for. Without a start
-    /// before it, it is for every brew of the last 20 minutes; with none, nothing is saved.
+    /// The photo was taken: it is stored and linked to the one brew it was taken for. Without a start before it,
+    /// it is for the newest brew of the last 20 minutes; with none, nothing is saved.
     func add(_ capture: LabelPhotoCapture) async {
         isCapturing = false
         outcome = nil
-        var brews = targets
-        targets = []
-        if brews.isEmpty {
+        var brew = target
+        target = nil
+        if brew == nil {
             refreshCandidates()
-            brews = candidates.map(\.id)
+            brew = candidates.first?.id
         }
-        guard !brews.isEmpty else {
+        guard let brew else {
             outcome = .failed(.brewNotFound)
             return
         }
-        await save(capture, to: brews)
+        await save(capture, to: brew)
     }
 
-    /// Encodes the picture once and links it to the brews. A brew that is gone or already holds the most photos
-    /// is left out; when that leaves none, the failure says why and nothing is stored.
-    private func save(_ capture: LabelPhotoCapture, to brews: [UUID]) async {
+    /// Encodes the picture and links it to the brew. A brew that is gone or already holds the most photos gets
+    /// none: the failure says why and nothing is stored.
+    private func save(_ capture: LabelPhotoCapture, to brew: UUID) async {
         isSaving = true
         defer { isSaving = false }
         do {
             let jpeg = try await encodeCapture(capture)
-            try store.addBrewPhoto(toBrewsWithLocalIDs: brews, jpeg: jpeg, createdAt: now())
+            try store.addBrewPhoto(toBrewsWithLocalIDs: [brew], jpeg: jpeg, createdAt: now())
             outcome = .saved
         } catch {
             outcome = .failed(BrewPhotosModel.failure(for: error))

@@ -88,7 +88,7 @@ enum BagLookFixtures {
 
     static func maker(_ vision: PackageVision) -> BagLookMaker {
         let art = BagLookFixtures.art()
-        return BagLookMaker(vision: vision, art: { _ in art }, cream: Theme.creamComponents, labelAspect: HomeSceneLayout.photoLabelAspect)
+        return BagLookMaker(vision: vision, art: { _ in art }, labelAspect: HomeSceneLayout.photoLabelAspect)
     }
 }
 
@@ -263,54 +263,17 @@ final class BagLookPictureTests: XCTestCase {
         XCTAssertLessThan(pixels.colour(125, 100).0.distance(BagLookFixtures.red), 0.06)
     }
 
-    // MARK: - The background
+    // MARK: - A record of an older build
 
-    func testCreamTextKeepsAtLeastFourPointFiveOnEveryBackground() throws {
-        let cream = Theme.creamComponents
-        let colours: [PackageRGB] = [
-            PackageRGB(r: 1, g: 1, b: 1), PackageRGB(r: 0, g: 0, b: 0), cream, PackageRGB(r: 1, g: 1, b: 0),
-            PackageRGB(r: 0, g: 1, b: 0), PackageRGB(r: 1, g: 0, b: 0), PackageRGB(r: 0.5, g: 0.5, b: 0.5), BagLookFixtures.blue
-        ]
-        for colour in colours {
-            for band in [colour, PackageRGB(r: 1, g: 1, b: 1)] {
-                let image = try XCTUnwrap(BagLookFixtures.image(colour: colour, band: band))
-                let mask = try XCTUnwrap(BagLookFixtures.mask())
-                let shape = try XCTUnwrap(PackageShape(mask: mask))
-                let backdrop = try XCTUnwrap(PackageBackdrop.make(image: image, mask: mask, shape: shape, cream: cream))
-                XCTAssertEqual(backdrop.width, PackageBackdrop.width)
-                XCTAssertEqual(backdrop.height, PackageBackdrop.height)
-                let pixels = try XCTUnwrap(PixelImage(backdrop, width: backdrop.width, height: backdrop.height))
-                var brightest = 0.0
-                for y in 0..<pixels.height {
-                    for x in 0..<pixels.width {
-                        brightest = max(brightest, pixels.colour(x, y).0.relativeLuminance)
-                    }
-                }
-                let lighter: Double = cream.relativeLuminance + 0.05
-                let darker: Double = brightest + 0.05
-                let ratio: Double = lighter / darker
-                XCTAssertGreaterThanOrEqual(ratio, 4.5, "colour \(colour), band \(band)")
-            }
-        }
-    }
-
-    func testTheBackgroundKeepsTheColoursWhereTheyAreOnThePackage() throws {
-        // Red on the upper half, blue on the lower.
-        var picture = PixelImage(width: 600, height: 800)
-        for y in 0..<800 {
-            for x in 0..<600 {
-                picture.set(x, y, y < 400 ? BagLookFixtures.red : BagLookFixtures.blue)
-            }
-        }
-        let image = try XCTUnwrap(picture.cgImage)
-        let mask = try XCTUnwrap(BagLookFixtures.mask())
-        let shape = try XCTUnwrap(PackageShape(mask: mask))
-        let backdrop = try XCTUnwrap(PackageBackdrop.make(image: image, mask: mask, shape: shape, cream: Theme.creamComponents))
-        let pixels = try XCTUnwrap(PixelImage(backdrop, width: backdrop.width, height: backdrop.height))
-
-        let top = pixels.colour(80, 40).0, bottom = pixels.colour(80, 320).0
-        XCTAssertGreaterThan(top.r, top.b)
-        XCTAssertGreaterThan(bottom.b, bottom.r)
+    /// A record made before M2-T196 holds the photo-derived background: it still decodes and gives its look; the
+    /// background is ignored.
+    func testARecordWithTheOldBackgroundStillGivesItsLook() throws {
+        var record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: try BagLookFixtures.jpeg(), source: "a"))
+        record.backdrop = record.bag
+        let stored = try JSONEncoder().encode(record)
+        let read = try JSONDecoder().decode(BagLookRecord.self, from: stored)
+        XCTAssertEqual(read, record)
+        XCTAssertNotNil(BagLook(read))
     }
 
     @MainActor
@@ -323,12 +286,12 @@ final class BagLookPictureTests: XCTestCase {
 
     // MARK: - The maker
 
-    func testAGoodPhotoGivesColourLabelAndBackground() throws {
+    func testAGoodPhotoGivesColourAndLabelAndNoPhotoDerivedBackground() throws {
         let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: try BagLookFixtures.jpeg(), source: "a"))
         XCTAssertNotNil(record.bag)
         XCTAssertNotNil(record.label)
         XCTAssertNotNil(record.accent)
-        XCTAssertNotNil(record.backdrop)
+        XCTAssertNil(record.backdrop, "the photo-derived background is no longer made (M2-T196)")
         let look = try XCTUnwrap(BagLook(record))
         XCTAssertNotNil(look.label)
     }
@@ -337,7 +300,7 @@ final class BagLookPictureTests: XCTestCase {
         let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision(words: [])).make(from: try BagLookFixtures.jpeg(), source: "a"))
         XCTAssertNotNil(record.bag)
         XCTAssertNil(record.label)
-        XCTAssertNotNil(record.backdrop)
+        XCTAssertNil(record.backdrop)
     }
 
     func testNoPackageGivesNoLookAndThatIsKept() throws {

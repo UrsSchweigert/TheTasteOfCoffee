@@ -182,9 +182,11 @@ enum NearbySectionState: Equatable, Sendable {
         return authorization == .allowed ? .strips : .needsPermission(authorization)
     }
 
-    /// Whether the permission prompt is due: switched on, never asked by this app, still undetermined.
-    static func shouldAsk(isShown: Bool, authorization: NearbyAuthorization, alreadyAsked: Bool) -> Bool {
-        isShown && authorization == .notDetermined && !alreadyAsked
+    /// Whether the system prompt is due (M14-T8, ADR 0074 (e)): only after a tap on the tile's button, with the
+    /// section switched on and the status still undetermined. Never on its own: without the tap it is false in
+    /// every state, so the first showing of the title screen asks nothing.
+    static func shouldAsk(isShown: Bool, authorization: NearbyAuthorization, tapped: Bool) -> Bool {
+        tapped && isShown && authorization == .notDetermined
     }
 }
 

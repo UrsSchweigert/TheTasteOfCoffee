@@ -665,7 +665,7 @@ final class CupShotModelTests: XCTestCase {
         XCTAssertFalse(model.hasRecentBrew)
     }
 
-    // MARK: The checklist and the photo (M14-T34)
+    // MARK: The single choice and the photo (M14-T34, M14-T37)
 
     /// The three brews of the table, 12, 6 and 2 minutes old, on one bag: oldest first in the result.
     private func threeBrews(_ store: AccountStore, clock: HomeTestClock) throws -> [StoredBrew] {
@@ -687,8 +687,8 @@ final class CupShotModelTests: XCTestCase {
         model.reload()
         model.start()
         XCTAssertTrue(model.isCapturing, "one recent brew: the camera opens, with no step before it")
-        XCTAssertFalse(model.isSelecting, "one recent brew: no checklist")
-        XCTAssertEqual(model.targets, [recent.localID])
+        XCTAssertFalse(model.isSelecting, "one recent brew: no choice")
+        XCTAssertEqual(model.target, recent.localID)
         let queued = try store.outboxOperations().count
 
         await model.add(try capture())
@@ -700,7 +700,21 @@ final class CupShotModelTests: XCTestCase {
         XCTAssertEqual(try store.outboxOperations().count, queued, "nothing about a photo is queued")
     }
 
-    func testWithThreeCandidatesTheChecklistComesFirstWithEveryBrewTicked() throws {
+    func testWithNoCandidateThereIsNoChoiceAndNoCamera() throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        try addBrew(store, at: clock.iso(minutesAgo: 25))
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+        XCTAssertFalse(model.isSelecting)
+        XCTAssertFalse(model.isCapturing)
+        XCTAssertNil(model.selection)
+        XCTAssertNil(model.target)
+        XCTAssertTrue(model.options.isEmpty)
+    }
+
+    func testWithThreeCandidatesTheChoiceComesFirstWithTheNewestBrewChosen() throws {
         let store = try makeStore()
         let clock = try makeClock()
         let brews = try threeBrews(store, clock: clock)
@@ -708,15 +722,17 @@ final class CupShotModelTests: XCTestCase {
         model.reload()
         model.start()
 
-        XCTAssertTrue(model.isSelecting, "several recent brews: the checklist")
-        XCTAssertFalse(model.isCapturing, "the camera waits for the checklist")
+        XCTAssertTrue(model.isSelecting, "several recent brews: the choice")
+        XCTAssertFalse(model.isCapturing, "the camera waits for the choice")
         XCTAssertEqual(model.options.map(\.id), brews.reversed().map(\.localID), "newest first")
-        XCTAssertEqual(model.selection, Set(brews.map(\.localID)), "every brew is ticked at first")
+        XCTAssertEqual(model.selection, brews[2].localID, "one brew is chosen at first: the newest")
+        XCTAssertEqual(brews.map { brew in model.isSelected(brew.localID) }, [false, false, true], "exactly one")
         XCTAssertTrue(model.canConfirmSelection)
-        XCTAssertFalse(model.canTakePhoto, "no second Brew Shot while the checklist is open")
+        XCTAssertFalse(model.canTakePhoto, "no second Brew Shot while the choice is open")
     }
 
-    func testThePhotoOfThreeBrewsIsStoredOnceAndLinkedToEachOfThem() async throws {
+    /// M14-T37: one picture goes to one brew. Without a tap in the choice that is the newest.
+    func testThePhotoOfThreeRecentBrewsGoesToTheNewestOnlyWhenNothingElseIsChosen() async throws {
         let store = try makeStore()
         let clock = try makeClock()
         let brews = try threeBrews(store, clock: clock)
@@ -725,68 +741,71 @@ final class CupShotModelTests: XCTestCase {
         model.start()
         model.confirmSelection()
         XCTAssertFalse(model.isSelecting)
-        XCTAssertFalse(model.isCapturing, "the camera opens once the checklist has gone")
+        XCTAssertFalse(model.isCapturing, "the camera opens once the choice has gone")
         model.selectionClosed()
         XCTAssertTrue(model.isCapturing)
+        XCTAssertEqual(model.target, brews[2].localID)
         let queued = try store.outboxOperations().count
 
         await model.add(try capture())
 
         XCTAssertEqual(model.outcome, .saved)
         let names = try brews.map { brew in try fileNames(store, of: brew) }
-        XCTAssertEqual(names.map(\.count), [1, 1, 1], "each brew has the photo")
-        XCTAssertEqual(Set(names.flatMap { $0 }).count, 1, "one file for the three records")
+        XCTAssertEqual(names.map(\.count), [0, 0, 1], "the newest brew has the photo, the others none")
         XCTAssertEqual(try XCTUnwrap(store.brewPhotoFiles).entryNames().count, 1, "the picture is on disk once")
         XCTAssertEqual(try store.outboxOperations().count, queued, "nothing about a photo is queued")
-        XCTAssertTrue(model.targets.isEmpty)
+        XCTAssertNil(model.target)
     }
 
-    func testThePhotoGoesToExactlyTheTickedBrews() async throws {
+    func testThePhotoGoesToExactlyTheChosenBrew() async throws {
         let store = try makeStore()
         let clock = try makeClock()
         let brews = try threeBrews(store, clock: clock)
         let model = try makeModel(store, clock: clock)
         model.reload()
         model.start()
-        model.toggle(brews[1].localID)
-        XCTAssertFalse(model.isSelected(brews[1].localID))
-        model.toggle(UUID())
-        XCTAssertEqual(model.selection, [brews[0].localID, brews[2].localID], "a brew that is not on the list changes nothing")
+        model.select(brews[1].localID)
+        XCTAssertEqual(brews.map { brew in model.isSelected(brew.localID) }, [false, true, false], "choosing a brew takes the choice from the one before")
+        model.select(UUID())
+        XCTAssertEqual(model.selection, brews[1].localID, "a brew that is not on the list changes nothing")
         model.confirmSelection()
         model.selectionClosed()
+        XCTAssertEqual(model.target, brews[1].localID)
 
         await model.add(try capture())
 
         XCTAssertEqual(model.outcome, .saved)
-        XCTAssertEqual(try store.brewPhotos(of: brews[0]).count, 1)
-        XCTAssertEqual(try store.brewPhotos(of: brews[1]).count, 0, "the unticked brew has no photo")
-        XCTAssertEqual(try store.brewPhotos(of: brews[2]).count, 1)
-        XCTAssertEqual(try fileNames(store, of: brews[0]), try fileNames(store, of: brews[2]))
+        XCTAssertEqual(try store.brewPhotos(of: brews[0]).count, 0)
+        XCTAssertEqual(try store.brewPhotos(of: brews[1]).count, 1, "the chosen brew has the photo")
+        XCTAssertEqual(try store.brewPhotos(of: brews[2]).count, 0, "the newest was not chosen: no photo")
+        XCTAssertEqual(try store.allBrewPhotos().count, 1, "one picture, one record")
     }
 
-    func testABrewCanBeTickedAgainAndWithNoneTickedNoCameraOpens() throws {
+    func testTappingTheChosenBrewKeepsItSoOneBrewIsAlwaysChosen() throws {
         let store = try makeStore()
         let clock = try makeClock()
         let brews = try threeBrews(store, clock: clock)
         let model = try makeModel(store, clock: clock)
         model.reload()
         model.start()
-        for brew in brews {
-            model.toggle(brew.localID)
+        for _ in 0..<2 {
+            model.select(brews[2].localID)
+            XCTAssertEqual(model.selection, brews[2].localID)
+            XCTAssertTrue(model.canConfirmSelection, "Take photo is never off while the choice is open")
         }
-        XCTAssertTrue(model.selection.isEmpty)
-        XCTAssertFalse(model.canConfirmSelection, "nothing ticked: Take photo is off")
-        model.confirmSelection()
-        XCTAssertTrue(model.isSelecting, "the checklist stays")
-        model.toggle(brews[0].localID)
-        XCTAssertTrue(model.canConfirmSelection)
-        model.confirmSelection()
+        for brew in brews {
+            model.select(brew.localID)
+            XCTAssertEqual(model.selection, brew.localID)
+        }
+        // Outside the choice a pick changes nothing.
+        model.cancelSelection()
         model.selectionClosed()
-        XCTAssertTrue(model.isCapturing)
-        XCTAssertEqual(model.targets, [brews[0].localID])
+        model.select(brews[0].localID)
+        XCTAssertNil(model.selection)
+        XCTAssertFalse(model.canConfirmSelection)
     }
 
-    func testCancellingTheChecklistOpensNoCameraAndSavesNothing() throws {
+    func testCancellingTheChoiceOpensNoCameraAndSavesNothing() throws {
         let store = try makeStore()
         let clock = try makeClock()
         let brews = try threeBrews(store, clock: clock)
@@ -799,7 +818,7 @@ final class CupShotModelTests: XCTestCase {
 
         XCTAssertFalse(model.isSelecting)
         XCTAssertFalse(model.isCapturing)
-        XCTAssertTrue(model.targets.isEmpty)
+        XCTAssertNil(model.target)
         XCTAssertNil(model.outcome)
         for brew in brews {
             XCTAssertEqual(try store.brewPhotos(of: brew).count, 0)
@@ -812,7 +831,7 @@ final class CupShotModelTests: XCTestCase {
         XCTAssertFalse(model.isCapturing)
     }
 
-    func testCancellingTheCameraSavesNothingAndForgetsTheBrews() throws {
+    func testCancellingTheCameraSavesNothingAndForgetsTheBrew() throws {
         let store = try makeStore()
         let clock = try makeClock()
         _ = try threeBrews(store, clock: clock)
@@ -823,11 +842,11 @@ final class CupShotModelTests: XCTestCase {
         model.selectionClosed()
         model.cancel()
         XCTAssertFalse(model.isCapturing)
-        XCTAssertTrue(model.targets.isEmpty)
+        XCTAssertNil(model.target)
         XCTAssertNil(model.outcome)
     }
 
-    func testABrewThatAgesOutWhileTheChecklistOrTheCameraIsUpStillGetsThePhoto() async throws {
+    func testAChosenBrewThatAgesOutWhileTheChoiceOrTheCameraIsUpStillGetsThePhoto() async throws {
         let store = try makeStore()
         let clock = try makeClock()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
@@ -837,12 +856,14 @@ final class CupShotModelTests: XCTestCase {
         model.reload()
         model.start()
         XCTAssertEqual(model.options.map(\.id), [newer.localID, older.localID])
+        model.select(older.localID)
 
-        // The periodic reload runs while the checklist is open and the older brew ages out.
+        // The periodic reload runs while the choice is open and the older brew ages out.
         clock.date = clock.date.addingTimeInterval(5 * 60)
         model.reload()
         XCTAssertEqual(model.candidates.map(\.id), [newer.localID])
-        XCTAssertEqual(model.options.map(\.id), [newer.localID, older.localID], "the checklist keeps its list")
+        XCTAssertEqual(model.options.map(\.id), [newer.localID, older.localID], "the choice keeps its list")
+        XCTAssertEqual(model.selection, older.localID, "and what was chosen")
 
         model.confirmSelection()
         model.selectionClosed()
@@ -850,7 +871,19 @@ final class CupShotModelTests: XCTestCase {
 
         XCTAssertEqual(model.outcome, .saved)
         XCTAssertEqual(try store.brewPhotos(of: older).count, 1)
-        XCTAssertEqual(try store.brewPhotos(of: newer).count, 1)
+        XCTAssertEqual(try store.brewPhotos(of: newer).count, 0)
+    }
+
+    /// A photo that arrives without a start before it (no target) is for the newest recent brew only.
+    func testAPhotoWithoutAStartGoesToTheNewestRecentBrewOnly() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let brews = try threeBrews(store, clock: clock)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        await model.add(try capture())
+        XCTAssertEqual(model.outcome, .saved)
+        XCTAssertEqual(try brews.map { brew in try store.brewPhotos(of: brew).count }, [0, 0, 1])
     }
 
     func testAPhotoWithoutARecentBrewSavesNothing() async throws {
@@ -886,13 +919,14 @@ final class CupShotModelTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(store.brewPhotoFiles).entryNames().count, BrewPhotoLimits.maxPerBrew, "no file is left behind")
     }
 
-    func testAFullBrewIsLeftOutAndTheOthersGetThePhoto() async throws {
+    /// The chosen brew is full: nothing is saved, and the picture does not go to another brew instead (M14-T37).
+    func testAFullChosenBrewGetsNoPhotoAndNoOtherBrewTakesIt() async throws {
         let store = try makeStore()
         let clock = try makeClock()
         let brews = try threeBrews(store, clock: clock)
         let photo = try BrewPhotoFixtures.photo()
         for minute in 0..<BrewPhotoLimits.maxPerBrew {
-            try store.addBrewPhoto(to: brews[0], jpeg: photo, createdAt: BrewPhotoFixtures.at(minute: minute))
+            try store.addBrewPhoto(to: brews[2], jpeg: photo, createdAt: BrewPhotoFixtures.at(minute: minute))
         }
         let model = try makeModel(store, clock: clock)
         model.reload()
@@ -900,13 +934,14 @@ final class CupShotModelTests: XCTestCase {
         model.confirmSelection()
         model.selectionClosed()
         await model.add(try capture())
-        XCTAssertEqual(model.outcome, .saved)
-        XCTAssertEqual(try store.brewPhotos(of: brews[0]).count, BrewPhotoLimits.maxPerBrew)
-        XCTAssertEqual(try store.brewPhotos(of: brews[1]).count, 1)
-        XCTAssertEqual(try store.brewPhotos(of: brews[2]).count, 1)
+        XCTAssertEqual(model.outcome, .failed(.limitReached))
+        XCTAssertEqual(try store.brewPhotos(of: brews[2]).count, BrewPhotoLimits.maxPerBrew)
+        XCTAssertEqual(try store.brewPhotos(of: brews[1]).count, 0)
+        XCTAssertEqual(try store.brewPhotos(of: brews[0]).count, 0)
+        XCTAssertEqual(try XCTUnwrap(store.brewPhotoFiles).entryNames().count, BrewPhotoLimits.maxPerBrew, "no file is left behind")
     }
 
-    // MARK: One picture of several brews in the store (M14-T34)
+    // MARK: One picture of several brews in the store (M14-T34; kept for the pictures taken before M14-T37)
 
     func testDeletingOneBrewKeepsThePictureForTheOthersAndTheLastTakesTheFile() throws {
         let store = try makeStore()

@@ -134,7 +134,8 @@ final class BrewPathUITests: XCTestCase {
         brew.tap()
         XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 15), "the bag's Add Brew did not open the brew form")
         XCTAssertFalse(UITestKit.element("brew-started-from", in: app).exists, "the bag screen's Add Brew is the blank form")
-        XCTAssertEqual(value(of: "brew-dose", in: app), "Not set")
+        // Blank, not a copy: the method's reference dose (18 g, M14-T36), not the 21 g of the bag's last brew.
+        XCTAssertEqual(leadingNumber(value(of: "brew-dose", in: app)), 18)
     }
 
     // MARK: - M14-T3: Brew Shot only when usable, Add Brew names its bag
@@ -282,6 +283,51 @@ final class BrewPathUITests: XCTestCase {
         } else {
             // The plus without its button (iOS 27.2 sometimes lists the stepper's controls as plain elements): the
             // last child at its trailing quarter is the plus.
+            let children = stepper.children(matching: .any)
+            let count = children.count
+            XCTAssertGreaterThan(count, 0, "the dose stepper has no control")
+            children.element(boundBy: count - 1).coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap()
+        }
+        let raised = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value BEGINSWITH %@", "18.1"), object: stepper)
+        XCTAssertEqual(XCTWaiter().wait(for: [raised], timeout: 10), .completed, "one tap is not 18.1 g: \(stepper.value as? String ?? "")")
+    }
+
+    // MARK: - M14-T36: the form is seeded when it opens
+
+    /// A blank form that opens with a method already chosen (the fixture's first bag: its latest brew is an espresso,
+    /// so "Log a Brew" on the bag screen opens with espresso and copies nothing) has the reference dose at once:
+    /// one tap on the plus is 18.1 g, without choosing a method. Until M14-T36 the dose was "Not set" there and the
+    /// first tap started at an earlier brew's value.
+    @MainActor
+    func testABlankFormThatOpensWithAMethodHasTheReferenceDoseWithoutChoosingAMethod() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        let tiles = app.buttons.matching(identifier: "home-bag-tile")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        let ordered = tilesInOrder(app)
+        XCTAssertEqual(ordered.count, 2, "the fixture has two bags")
+        XCTAssertTrue(UITestKit.openBag(fromTile: ordered[0], in: app), "one tap on the tile did not open the bag")
+        let brew = UITestKit.element("shelf-entry-brew", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(brew, in: app), "the bag screen has no Add Brew in reach")
+        brew.tap()
+        XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 15), "the brew form did not open")
+        XCTAssertFalse(UITestKit.element("brew-started-from", in: app).exists, "the form copies no brew")
+
+        // The method is there without a pick, and so is the dose.
+        let stepper = app.steppers["brew-dose"]
+        XCTAssertTrue(stepper.waitForExistence(timeout: 15), "the dose stepper is not on the form")
+        XCTAssertNotEqual(stepper.value as? String, "Not set", "the form opened without a dose")
+        let first = try XCTUnwrap(leadingNumber(stepper.value as? String ?? ""), "no number in the dose")
+        XCTAssertEqual(first, 18, accuracy: 0.001, "the reference dose of an espresso, on opening")
+        XCTAssertNotEqual(app.steppers["brew-water"].value as? String, "Not set", "the reference gives the water too")
+        attach(app, "blank form, seeded on opening")
+
+        // One tap on the plus: the reference value plus one step (0.1 g).
+        let plus = app.buttons["brew-dose-Increment"]
+        if plus.waitForExistence(timeout: 5) {
+            XCTAssertTrue(UITestKit.scrollUntilHittable(plus, in: app), "the plus is not in reach")
+            plus.tap()
+        } else {
+            // As in the test above: the stepper's controls as plain elements on some iOS versions.
             let children = stepper.children(matching: .any)
             let count = children.count
             XCTAssertGreaterThan(count, 0, "the dose stepper has no control")

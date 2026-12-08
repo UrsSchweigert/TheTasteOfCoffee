@@ -758,6 +758,8 @@ enum L10n {
     // The criteria diagram (M2-T181).
     /// VoiceOver label of the diagram.
     static var radarLabel: String { String(localized: "radar.label") }
+    /// What the info icon on the diagram explains, for VoiceOver's "More about ..." (M2-T198).
+    static var radarInfoSubject: LocalizedStringKey { "radar.info.subject" }
     /// Legend entries: the own shape and the community shape.
     static var radarLegendYou: String { String(localized: "radar.legend.you") }
     static var radarLegendCommunity: String { String(localized: "radar.legend.community") }
@@ -772,12 +774,11 @@ enum L10n {
     static var homeAddBrewNoBag: LocalizedStringKey { "home.add_brew.no_bag" }
     static var homeAddBrewAllFinished: LocalizedStringKey { "home.add_brew.all_finished" }
     static var homeCupShotHint: LocalizedStringKey { "home.cup_shot.hint" }
-    /// The title of the choice of the brew a Cup Shot photo belongs to (several brews in the last 20 minutes).
-    /// The Brew Shot's checklist of the brews of the last 20 minutes (M14-T34).
+    /// The Brew Shot's choice of the one brew the photo belongs to (several brews in the last 20 minutes; M14-T34, a
+    /// single choice since M14-T37).
     static var homeCupShotSelectTitle: LocalizedStringKey { "home.cup_shot.select_title" }
     static var homeCupShotSelectNote: LocalizedStringKey { "home.cup_shot.select_note" }
     static var homeCupShotSelectTake: LocalizedStringKey { "home.cup_shot.select_take" }
-    static var homeCupShotSelectNone: LocalizedStringKey { "home.cup_shot.select_none" }
     /// Also the announcement after a Cup Shot photo was saved.
     static func homeCupShotSaved(bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.saved", bundle: bundle) }
     /// The announcement after a bag was added (M2-T101); `name` is the bag's title on the shelf.
@@ -825,6 +826,8 @@ enum L10n {
     static var nearbyFailedUnavailable: LocalizedStringKey { "nearby.failed.unavailable" }
     static var nearbyRetry: LocalizedStringKey { "nearby.retry" }
     static var nearbyPermissionMessage: LocalizedStringKey { "nearby.permission.message" }
+    static var nearbyPermissionShort: LocalizedStringKey { "nearby.permission.short" }
+    static var nearbyPermissionSubject: LocalizedStringKey { "nearby.permission.subject" }
     static var nearbyPermissionButton: LocalizedStringKey { "nearby.permission.button" }
     static var nearbyPermissionHintAsk: LocalizedStringKey { "nearby.permission.hint_ask" }
     static var nearbyPermissionHintSettings: LocalizedStringKey { "nearby.permission.hint_settings" }

@@ -37,7 +37,7 @@ final class BagLessTextUITests: XCTestCase {
                 return false
             }
             rows.element(boundBy: index).tap()
-            guard element("shelf-entry-brews", in: app).waitForExistence(timeout: 10) else {
+            guard element("shelf-entry-brew", in: app).waitForExistence(timeout: 10) else {
                 return false
             }
             let delete = element("shelf-entry-delete", in: app)

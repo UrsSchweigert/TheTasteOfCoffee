@@ -73,11 +73,16 @@ struct BagOwnPhotoRows: View {
     }
 }
 
-/// The small button on the bag graphic of the top box (M2-T189): "Add Photo" while the bag has no own photo, else a
+/// The small button on the top leading corner of the bag graphic of the top box (M2-T189; moved from the bottom
+/// trailing corner on 2026-12-08, where it would cover the name now written on the bag): "Add Photo" while the bag has no own photo, else a
 /// menu with "Retake Photo" and "Remove Photo" (which asks first). 44 points, VoiceOver label, no button without a
 /// camera, with access denied (the Settings link is in "Information") or while a capture is prepared. The photo stays on
 /// this phone.
 struct BagOwnPhotoButton: View {
+    /// How far the button stands out over the bag's top leading corner (owner, 2026-12-08): its round badge then
+    /// lies on the bag's folded top and beside it, clear of the name and the score written on the bag.
+    static let cornerOverhang: CGFloat = 10
+
     let model: BagOwnPhotoModel
     /// False at the end of a swipe that started on the title area (`ShelfDragClock.allowsTap`): such a tap is ignored.
     var allowsTap: @MainActor () -> Bool = { true }

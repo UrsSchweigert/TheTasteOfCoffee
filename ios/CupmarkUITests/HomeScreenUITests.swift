@@ -281,7 +281,7 @@ final class HomeScreenUITests: XCTestCase {
         let tile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "no bag tile")
         tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 15), "one tap on the bag tile did not open the bag screen")
+        XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "one tap on the bag tile did not open the bag screen")
         XCTAssertFalse(app.buttons["home-bag-menu-more"].exists, "the tile's menu is gone")
     }
 

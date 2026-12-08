@@ -374,7 +374,6 @@ struct CatalogueCoffeeDestinationView: View {
             vocabulary: flow.vocabulary,
             language: flow.language,
             isEmbedded: true,
-            replacing: flow.shelf.replacing,
             onFinished: { [flow] localID in
                 if let localID {
                     flow.shelf.onSaved(localID)

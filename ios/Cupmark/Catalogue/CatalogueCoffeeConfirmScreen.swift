@@ -18,7 +18,7 @@ struct CatalogueCoffeeConfirmScreen: View {
         self.flow = flow
         self.roaster = roaster
         self.countryCode = countryCode
-        let bag = ShelfEntryEditorModel(mode: .addConfirming, store: flow.store, replacing: flow.shelf.replacing)
+        let bag = ShelfEntryEditorModel(mode: .addConfirming, store: flow.store)
         _model = State(initialValue: CatalogueCoffeeConfirmModel(coffee: coffee, bag: bag, client: flow.client))
     }
 

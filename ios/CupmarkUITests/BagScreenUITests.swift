@@ -32,7 +32,7 @@ final class BagScreenUITests: XCTestCase {
                 return false
             }
             rows.element(boundBy: index).tap()
-            guard element("shelf-entry-brews", in: app).waitForExistence(timeout: 10) else {
+            guard element("shelf-entry-brew", in: app).waitForExistence(timeout: 10) else {
                 return false
             }
             let delete = element("shelf-entry-delete", in: app)
@@ -52,7 +52,7 @@ final class BagScreenUITests: XCTestCase {
     }
 
     /// The order (M2-T118): the name, the largest text, with the score; the buttons side by side in one row; then
-    /// "Information", then the characteristics. One launch on the bag with brews.
+    /// the criteria diagram (M2-T198), "Information", then the characteristics. One launch on the bag with brews.
     @MainActor
     func testTheBagScreenIsNameAndScoreThenActionsThenInformation() throws {
         let app = UITestKit.launch(screen: "shelf")
@@ -66,7 +66,13 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertTrue(score.isHittable, "the score is on the first screen")
         XCTAssertLessThanOrEqual(name.frame.maxY, score.frame.minY + 1, "the score is under the name")
         XCTAssertLessThanOrEqual(score.frame.maxY, brew.frame.minY + 1, "the actions follow")
-        XCTAssertLessThanOrEqual(brew.frame.maxY, information.frame.minY + 1, "the information follows the actions")
+        // The criteria diagram is first under the action bar (M2-T198), then "Information".
+        let radar = element("criteria-radar", in: app)
+        XCTAssertTrue(radar.waitForExistence(timeout: 10), "the diagram follows the actions")
+        XCTAssertLessThanOrEqual(brew.frame.maxY, radar.frame.minY + 1, "the diagram follows the actions")
+        if information.exists {
+            XCTAssertLessThanOrEqual(radar.frame.maxY, information.frame.minY + 1, "the information follows the diagram")
+        }
 
         let window = app.windows.firstMatch.frame
         let identifiers = ["shelf-entry-brew", "shelf-entry-repeat-last", "shelf-entry-finished", "shelf-entry-delete"]
@@ -102,7 +108,11 @@ final class BagScreenUITests: XCTestCase {
         XCTAssertFalse(element("shelf-entry-info-bean", in: app).exists, "no row repeats the coffee's name")
         let last = element("shelf-entry-last-brew", in: app)
         XCTAssertTrue(UITestKit.scrollToMiddle(last, in: app), "the last brew is in Information")
-        XCTAssertGreaterThanOrEqual(last.frame.minY, information.frame.maxY - 1, "it is inside Information")
+        // The header may have scrolled out of the built rows: the diagram stands above "Information" (M2-T198).
+        if information.exists {
+            XCTAssertGreaterThanOrEqual(last.frame.minY, information.frame.maxY - 1, "it is inside Information")
+        }
+        XCTAssertGreaterThan(last.frame.minY, 0, "the last brew is on the screen")
         XCTAssertTrue(last.label.contains("Last Brew"), "it is named: \(last.label)")
         XCTAssertTrue(last.label.contains(" g"), "with the recipe it used (the dose): \(last.label)")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -141,7 +151,7 @@ final class BagScreenUITests: XCTestCase {
         return false
     }
 
-    /// The order of the groups of a stored bag (M2-T180): top box, actions, Information, Merkmale, the recipes, the
+    /// The order of the groups of a stored bag (M2-T180): top box, actions, the criteria diagram (M2-T198), Information, Merkmale, the recipes, the
     /// reference card, My brews, the photos, then "Details". Read by scrolling down only: each header is reached after
     /// the one before it, so a header that stood far above its predecessor would never be built again; where both are
     /// built at once their vertical positions are compared.
@@ -150,8 +160,10 @@ final class BagScreenUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(openBag(withBrews: true, in: app), "a bag with brews did not open")
 
-        XCTAssertLessThanOrEqual(app.buttons["shelf-entry-brew"].frame.maxY, app.buttons["form-information-header"].frame.minY + 1, "Information follows the actions")
         let order: [(String, XCUIElement)] = [
+            ("the actions", app.buttons["shelf-entry-brew"]),
+            // The criteria diagram of a bag with rated brews, in no group (M2-T198).
+            ("the diagram", element("criteria-radar", in: app)),
             ("Information", app.buttons["form-information-header"]),
             ("Merkmale", app.buttons["form-characteristics-header"]),
             ("the recipes", app.buttons["form-repeat-header"]),
@@ -160,16 +172,47 @@ final class BagScreenUITests: XCTestCase {
             ("the photos", app.buttons["form-photos-header"]),
             ("Details", app.buttons["form-details-header"]),
         ]
+        assertOrder(order, in: app)
+        XCTAssertFalse(app.buttons["form-dates-header"].exists)
+    }
+
+    /// The same order on a bag whose coffee was picked from the catalogue (M2-T196: the order test had no catalogue
+    /// fixture): the catalogue record stands between the characteristics and the recipes. With
+    /// `-CupmarkUITestCatalogueCoffee` the fixture's second bag (no brews, so no diagram) is such a bag.
+    @MainActor
+    func testTheCatalogueRecordStandsBetweenTheCharacteristicsAndTheRecipes() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCatalogueCoffee", "roaster"])
+        XCTAssertTrue(openBag(withBrews: false, in: app), "the bag without brews did not open")
+
+        let order: [(String, XCUIElement)] = [
+            ("the actions", app.buttons["shelf-entry-brew"]),
+            ("Information", app.buttons["form-information-header"]),
+            ("Merkmale", app.buttons["form-characteristics-header"]),
+            ("the catalogue record", element("catalogue-coffee", in: app)),
+            ("the recipes", app.buttons["form-repeat-header"]),
+            ("the reference card", element("reference-card", in: app)),
+            ("My brews", app.buttons["form-averages-header"]),
+            ("the photos", app.buttons["form-photos-header"]),
+            ("Details", app.buttons["form-details-header"]),
+        ]
+        assertOrder(order, in: app)
+        XCTAssertFalse(element("criteria-radar", in: app).exists, "a bag without a rated brew has no diagram")
+    }
+
+    /// Reads `order` by scrolling down only: each element is reached after the one before it, so an element that stood
+    /// far above its predecessor would never be built again; where both are built at once their vertical positions
+    /// are compared.
+    @MainActor
+    private func assertOrder(_ order: [(String, XCUIElement)], in app: XCUIApplication) {
         var previous: (String, XCUIElement)?
         for (name, header) in order {
             XCTAssertTrue(scrollDown(to: header, in: app), "\(name) did not come into view after \(previous?.0 ?? "the top")")
-            // A header that is still built has a frame, on the screen or scrolled off it: compare the positions.
+            // An element that is still built has a frame, on the screen or scrolled off it: compare the positions.
             if let previous, previous.1.exists {
                 XCTAssertLessThan(previous.1.frame.minY, header.frame.minY, "\(previous.0) is above \(name)")
             }
             previous = (name, header)
         }
-        XCTAssertFalse(app.buttons["form-dates-header"].exists)
     }
 
     /// The photos group is expanded on opening, with photos (M2-T180).

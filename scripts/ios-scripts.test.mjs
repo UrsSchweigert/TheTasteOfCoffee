@@ -1458,7 +1458,11 @@ test('the shelf has no typed text, no hand-written vocabulary and writes only th
   // M2-T147: off but tappable, so the action itself guards and a tap says why.
   // M2-T189: the screen has no control to change the coffee any more (the store path stays for the sync).
   assert.doesNotMatch(screen, /isChoosingBean|coffeeChange|ShelfBeanChoiceList|onChooseDifferentBean/, 'no coffee change on the bag screen');
-  assert.match(editor, /store\.stageCoffeeChange\(of: entry, to: coffee\)/, 'the store path of a coffee change is kept');
+  // M2-T196: the editor's own change of the coffee is gone with its last caller; the store path stays for the sync.
+  assert.doesNotMatch(editor, /chooseBean|takeReplacedBag|coffeeChangeMoves|stageCoffeeChange/, 'no coffee change in the editor model');
+  const shelfStore = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Store/AccountStore+Shelf.swift'), 'utf8')).masked;
+  assert.match(shelfStore, /func changeCoffee\(of entry: StoredShelfEntry, to bean: StoredBean\)/, 'the store path of a coffee change is kept');
+  assert.match(shelfStore, /func stageCoffeeChange\(of entry: StoredShelfEntry, to bean: StoredBean\)/, 'the store path of a coffee change is kept');
   assert.match(screen, /if model\.canDelete \{\s*confirmingDelete = true\s*\} else \{\s*explainingDelete = true/, 'the removal is off while brews reference the entry (ADR 0012)');
   assert.match(screen, /L10n\.shelfEntryLockedReason/, 'with a localised reason');
 });
@@ -1788,7 +1792,9 @@ test('statistics: read-only, offline, no typed text, thresholds only in Statisti
   assert.match(section, /StatisticsRules\.meanStyle\(\)/, 'one decimal from StatisticsRules');
   assert.match(section, /RatingFormat\.spokenShownScore\(/, 'VoiceOver reads "x of 10" (the shown scale, M2-T138) through the existing formatting');
   assert.doesNotMatch(section, /\bColor\(|\.foregroundColor\(|\bChart\b|import Charts/, 'Theme colours only, no chart library');
-  assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeAveragesSection\(averages: model\.averages/, 'the shelf entry screen shows the section');
+  assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeAveragesSection\(averages: shownAverages/, 'the shelf entry screen shows the section');
+  // M2-T198: the diagram is its own card, of the same averages and the same choice as the section.
+  assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeDiagramSection\(averages: shownAverages, choice: averagesChoice/, 'the diagram card shows the same averages and choice');
 });
 
 // ---- Averages in context (M2-T48) ----
@@ -2442,7 +2448,7 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/HomeCarouselView.swift`), /BagFigure\(/);
   // Brew Shot stores through the brew photos part of the store (M14-T34: one file, a record per chosen brew),
   // the photos row reads the store.
-  assert.match(masked(`${dir}/CupShotModel.swift`), /store\.addBrewPhoto\(toBrewsWithLocalIDs: brews, jpeg: jpeg/);
+  assert.match(masked(`${dir}/CupShotModel.swift`), /store\.addBrewPhoto\(toBrewsWithLocalIDs: \[brew\], jpeg: jpeg/, 'the photo is saved with one brew (M14-T37)');
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 32/);
   // The bags and the photo tiles are value links (the bags in the carousel, the photo tiles in a grid) (a link straight in a list row

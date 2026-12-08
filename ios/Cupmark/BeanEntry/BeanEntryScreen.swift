@@ -100,7 +100,6 @@ struct BeanEntryScreen: View {
             vocabulary: vocabulary,
             language: language,
             isEmbedded: true,
-            replacing: shelf.replacing,
             onFinished: { [model] localID in
                 if let localID {
                     // The photo of the describe screen becomes the bag's own photo on the device (M2-T129), written

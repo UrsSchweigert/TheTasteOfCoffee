@@ -41,7 +41,7 @@ final class CommunityBeforeRatingUITests: XCTestCase {
                 return false
             }
             rows.element(boundBy: index).tap()
-            guard element("shelf-entry-brews", in: app).waitForExistence(timeout: 10) else {
+            guard element("shelf-entry-brew", in: app).waitForExistence(timeout: 10) else {
                 return false
             }
             // Give the screen a moment: the summary row is there at once for a bag with rated brews.

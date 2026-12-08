@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 /// The state of the nearby section on the title screen (M2-T73b). Reads the choices, asks for the
-/// position once, runs the two searches and holds the answer in memory for the screen only:
+/// position only after a tap on the tile's button (M14-T8), runs the two searches and holds the answer in memory for the screen only:
 /// nothing is stored on disk, kept for the next launch or sent anywhere.
 @MainActor
 @Observable
@@ -59,16 +59,21 @@ final class NearbyModel {
         return made
     }
 
-    /// The title screen is shown (or shown again): applies the choices, asks for the position the
-    /// first time, and searches when needed.
+    /// The title screen is shown (or shown again): applies the choices and the known permission, and searches
+    /// when the position is allowed. It never asks (M14-T8): the prompt is the button's.
     func screenAppeared() {
         hasAppeared = true
         update()
     }
 
-    /// The permission tile's button: the prompt while the status is not determined (a tap of the
-    /// user, never a nag); the Settings link is the view's, for a refusal.
+    /// The permission tile's button, the only place the system prompt comes from (M14-T8): shown while the
+    /// status is not determined; the Settings link is the view's, for a refusal. The flag records that the prompt
+    /// was shown once.
     func requestAuthorization() {
+        guard NearbySectionState.shouldAsk(isShown: settings.isShown, authorization: location.authorization, tapped: true) else {
+            return
+        }
+        settings.hasAskedForLocation = true
         location.requestWhenInUseAuthorization()
     }
 
@@ -78,11 +83,7 @@ final class NearbyModel {
     }
 
     private func update() {
-        if NearbySectionState.shouldAsk(isShown: settings.isShown, authorization: location.authorization, alreadyAsked: settings.hasAskedForLocation) {
-            settings.hasAskedForLocation = true
-            location.requestWhenInUseAuthorization()
-        }
-        // Read after the request: an answer that came at once has already changed it.
+        // The known status only: nothing is asked and no position is read while it is not allowed.
         let authorization = location.authorization
         section = NearbySectionState.make(isShown: settings.isShown, authorization: authorization)
         guard section == .strips else {

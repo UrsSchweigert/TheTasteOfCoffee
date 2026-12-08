@@ -19,11 +19,15 @@ enum UITestNearbyMode: String, CaseIterable, Sendable {
     case error
     /// Location refused: the permission tile.
     case denied
-    /// Location not asked yet and the app has not asked: the first showing asks and the prompt answers "allow".
+    /// Location not asked yet and the app has not asked: the permission tile, and no prompt until its button is
+    /// tapped (M14-T8); the fake's prompt answers "allow".
     case undetermined
     /// Location still not determined after the app asked once (for example the prompt was dismissed): the
     /// permission tile, whose button shows the prompt, which answers "allow".
     case undeterminedAsked = "undetermined-asked"
+    /// The device's own location permission (`SystemNearbyLocation`), so a UI test sees the real system prompt
+    /// (M14-T8); the search is the fixture.
+    case system
 }
 
 /// A fixed position (`NearbyLocationProviding`). `grantsOnRequest` makes the prompt answer "allow" at once.
@@ -167,9 +171,12 @@ extension NearbyServices {
         case .denied:
             search = .fixture
             authorization = .denied
-        case .undetermined, .undeterminedAsked:
+        case .undetermined, .undeterminedAsked, .system:
             search = .fixture
             authorization = .notDetermined
+        }
+        if mode == .system {
+            return NearbyServices(settings: settings, makeLocation: { SystemNearbyLocation() }, search: FakeNearbySearch.fixture)
         }
         if mode == .undeterminedAsked {
             settings.hasAskedForLocation = true

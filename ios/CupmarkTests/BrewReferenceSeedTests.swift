@@ -283,24 +283,90 @@ final class BrewReferenceSeedTests: XCTestCase {
         XCTAssertEqual(model.draft, expected, "only what the method does not allow went, as before (M2-T26)")
     }
 
-    func testABlankFormOfABagWithBrewsKeepsItsStartAndSeedsOnAChoice() throws {
+    // MARK: - Opening with a method already chosen (M14-T36)
+
+    /// The owner's phone check of M14-T33: "when i open it is it not set, when i change the method is it set". A blank
+    /// form of a bag with brews opens with the method of the bag's latest brew, and has that method's first values at
+    /// once.
+    func testABlankFormThatOpensWithAMethodIsSeededAtOnce() throws {
         let set = try bundled()
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
         try store.addBrew(earlier, shelfEntry: entry)
-        let model = try model(entry, store)
-        // As before: the method of the bag's latest brew, no values; the first tap starts at that brew's value.
-        XCTAssertEqual(model.draft, BrewDraft(method: earlier.method))
-        model.method = earlier.method
-        XCTAssertEqual(model.draft, BrewDraft(method: earlier.method), "choosing the method it already has changes nothing")
-        let other = try XCTUnwrap(seededMethods(set).first { method in method != earlier.method })
-        model.method = other
-        XCTAssertEqual(model.draft.value(of: .dose), try XCTUnwrap(set.seed(for: other)).dose)
-        // Back to the method the phone has a brew of (M14-T33): it is seeded from its reference recipe too.
         let brewed = try XCTUnwrap(earlier.method)
+        let seed = try XCTUnwrap(set.seed(for: brewed), "the fixture's method has a reference recipe")
+        let model = try model(entry, store)
+        XCTAssertEqual(model.startedFrom, .blank)
+        XCTAssertEqual(model.method, brewed, "the method of the bag's latest brew, without a pick")
+        XCTAssertEqual(model.draft.value(of: .dose), seed.dose, "seeded on opening, not only on a change of the method")
+        XCTAssertEqual(model.draft.value(of: .water), seed.water)
+        XCTAssertEqual(model.draft.value(of: .grind), brewed.allows(.grindNormalised) ? seed.grind : nil)
+        XCTAssertNil(model.draft.brewTimeS, "the brew time is the timer's")
+        XCTAssertNil(model.draft.grinder, "nothing of the earlier brew is copied")
+        // The same values as choosing that method in a form that opened without one.
+        let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
+        try store.addShelfEntry(other, bean: try XCTUnwrap(entry.bean), syncState: .synced)
+        let chosen = try self.model(other, store)
+        XCTAssertNil(chosen.method)
+        chosen.method = brewed
+        XCTAssertEqual(model.draft, chosen.draft, "opening with the method and choosing it give the same form")
+        // One dose tap is the reference plus one step, without choosing a method.
+        let dose = try XCTUnwrap(seed.dose)
+        model.increment(.dose)
+        XCTAssertEqual(try XCTUnwrap(model.draft.value(of: .dose)), dose + BrewNumberField.dose.range.multipleOf, accuracy: 0.0001)
+        XCTAssertTrue(model.canSave)
+    }
+
+    func testChoosingAnotherMethodAfterOpeningSeedsAgainOnlyTheUntouchedFields() throws {
+        let set = try bundled()
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(earlier, shelfEntry: entry)
+        let brewed = try XCTUnwrap(earlier.method)
+        let model = try model(entry, store)
+        // Choosing the method it already has changes nothing.
+        let opened = model.draft
         model.method = brewed
-        XCTAssertEqual(model.draft.value(of: .dose), try XCTUnwrap(set.seed(for: brewed)).dose, "a method with an earlier brew is seeded as well")
+        XCTAssertEqual(model.draft, opened)
+        // The person sets the dose; another method re-seeds the water and leaves the dose.
+        model.increment(.dose)
+        let ownDose = try XCTUnwrap(model.draft.value(of: .dose))
+        let other = try XCTUnwrap(seededMethods(set).first { method in
+            method != brewed && method.allows(.doseDg) && method.allows(.waterG)
+        })
+        model.method = other
+        XCTAssertEqual(model.draft.value(of: .dose), ownDose, "a dose the person set is not overwritten")
+        XCTAssertEqual(model.draft.value(of: .water), try XCTUnwrap(set.seed(for: other)).water, "an untouched field follows the new method")
+        // Back to the method the form opened with: seeded from its reference recipe again, the dose still the person's.
+        model.method = brewed
+        XCTAssertEqual(model.draft.value(of: .dose), ownDose)
+        XCTAssertEqual(model.draft.value(of: .water), try XCTUnwrap(set.seed(for: brewed)).water)
+    }
+
+    func testAFormThatOpensWithAMethodWithoutReferenceRecipesIsNotSeeded() throws {
+        let set = try bundled()
+        let without = try XCTUnwrap(Vocabulary.Method.allCases.first { method in set.seedRecipe(for: method) == nil })
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        var input = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: false)
+        input.parameters = API.BrewParameters(method: without)
+        let earlier = try StoredBrew(input)
+        try store.addBrew(earlier, shelfEntry: entry)
+        let model = try model(entry, store)
+        XCTAssertEqual(model.draft, BrewDraft(method: without), "unchanged for a method without reference recipes (the machine methods until M9-T6)")
+    }
+
+    func testAFormWithACopiedBrewKeepsTheCopyOnOpening() throws {
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z"))
+        try store.addBrew(earlier, shelfEntry: entry)
+        for start in [BrewStart.lastBrew, .ownLastBrew] {
+            let model = try model(entry, store, start: start)
+            XCTAssertEqual(model.draft, BrewDraft(earlier), "the copy wins over the reference: \(start)")
+        }
     }
 
     /// M14-T33 (the owner's phone check of M14-T4): the reference recipe gives the first values of a blank form also

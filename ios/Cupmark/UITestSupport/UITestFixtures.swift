@@ -66,7 +66,8 @@ enum UITestFixtures {
     }
 
     /// Launch argument (M2-T156), used together with `labelPhotoArgument`: the first bag's own photo is a large
-    /// made-up package, so the shelf bag gets a photo label and not only colours.
+    /// made-up package, so the shelf bag gets a photo label and not only colours. With the pick flow's argument the
+    /// picture of the first "New today" coffee is that package too (`GET /catalogue_pictures/<pickPictureID>`).
     static let packageLookArgument = "-CupmarkUITestPackageLook"
 
     /// A made-up package on a white table: a blue bag with a red band. No text: the stand-in for Vision says where
@@ -179,6 +180,9 @@ enum UITestFixtures {
     static let recentBrewArgument = "-CupmarkUITestRecentBrew"
     /// Launch argument (M14-T34): two more fixture brews of the last 20 minutes (three with `recentBrewArgument`).
     static let threeRecentBrewsArgument = "-CupmarkUITestThreeRecentBrews"
+    /// Launch argument (M2-T198): the second fixture bag has one rated brew that scores `overall` only, so it has a
+    /// score and too few criteria for the diagram.
+    static let overallOnlyBrewArgument = "-CupmarkUITestOverallOnlyBrew"
     /// Launch argument (M14-T3): the first fixture bag has the person's own name, `ownBagName`.
     static let ownBagNameArgument = "-CupmarkUITestOwnBagName"
     /// The own name of the first bag with `ownBagNameArgument`.
@@ -316,6 +320,17 @@ enum UITestFixtures {
                 )
                 try store.addBrew(extra, shelfEntry: entry, syncState: .synced)
             }
+        }
+
+        // With `overallOnlyBrewArgument` (M2-T198) the second bag has one brew rated on `overall` only (a rating of
+        // an older vocabulary may score fewer criteria; the store keeps what it has).
+        if ProcessInfo.processInfo.arguments.contains(overallOnlyBrewArgument) {
+            let overallOnly = try StoredBrew(
+                try brewInput(method: newestMethod, index: methods.count + 4, daysAgo: 2, rated: false, now: now, shelfEntryID: secondShelfEntryID),
+                serverID: brewID(methods.count + 4)
+            )
+            try overallOnly.setRating(RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: Vocabulary.Ranges.scale.middle]))
+            try store.addBrew(overallOnly, shelfEntry: second, syncState: .synced)
         }
 
         let recipeMethods = Vocabulary.Method.allCases.prefix(BrewStartModel.inlineRecipeLimit + 1)
@@ -736,7 +751,8 @@ enum UITestFixtures {
         daysAgo: Int,
         rated: Bool,
         now: Date,
-        secondsAgo: Double = 3600
+        secondsAgo: Double = 3600,
+        shelfEntryID: String = UITestFixtures.shelfEntryID
     ) throws -> API.BrewInput {
         // Whole seconds an hour (`secondsAgo`) before `now`, minus whole days: a valid, past timestamp.
         let seconds = (now.timeIntervalSince1970 - secondsAgo).rounded(.down) - Double(daysAgo * 86_400)

@@ -398,8 +398,10 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         for index in 0..<rows.count {
             XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
             rows.element(boundBy: index).tap()
+            XCTAssertTrue(app.buttons["shelf-entry-brew"].waitForExistence(timeout: 10), "the shelf entry did not open")
+            // The link is in "Information", below the criteria diagram of a rated bag (M2-T198).
             let brews = app.buttons["shelf-entry-brews"]
-            XCTAssertTrue(brews.waitForExistence(timeout: 10), "the shelf entry did not open")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(brews, in: app), "the bag has no link to its brews")
             brews.tap()
             if app.buttons["brew-list-row"].firstMatch.waitForExistence(timeout: 5) {
                 opened = true
@@ -577,7 +579,9 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         XCTAssertTrue(stepper.waitForExistence(timeout: 15), "the dose stepper is not on the screen")
         // SwiftUI composes the stepper's label from its title and its value, so it starts with the title.
         XCTAssertTrue(stepper.label.hasPrefix("Dose"), "the stepper's label is \(stepper.label)")
-        XCTAssertEqual(stepper.value as? String, "Not set")
+        // The blank form opens with the method's reference dose (M14-T36); until then it read "Not set" here.
+        let opened = try XCTUnwrap(stepper.value as? String)
+        XCTAssertTrue(opened.hasSuffix(" g"), "the dose is not read with its unit on opening: \(opened)")
         // On iOS 18.6 the stepper element's centre (its title and value) does not hit-test to the
         // stepper, so the element itself is never hittable; the button that is tapped is.
         let byIdentifier = app.buttons["brew-dose-Increment"]

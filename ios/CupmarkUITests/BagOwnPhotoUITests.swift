@@ -54,10 +54,13 @@ final class BagOwnPhotoUITests: XCTestCase {
             )
             context?.draw(dot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         }
-        // The backdrop is the bag as the shelf draws it, label included (M7-T108): the middle of the bag is its
-        // label, so the margin has one of the made-up package's colours, its blue or its red band. The stock art
-        // (kraft, black or cream) has its red, green and blue close together.
-        return max(Int(bytes[0]), Int(bytes[2])) > 2 * Int(bytes[1])
+        // The backdrop is the bag as the shelf draws it (M7-T108), without the name and so without a cream strip or
+        // label (follow-up of 2026-12-08): the middle of the bag is the package's front, or the bag's own colour
+        // where no front could be cut, so the margin has one of the made-up package's colours, its blue or its red
+        // band. The stock art (kraft, black or cream) has no blue above its red and green, and no red twice its green.
+        let red = Int(bytes[0]), green = Int(bytes[1]), blue = Int(bytes[2])
+        let isBlue: Bool = blue > red + 20 && blue > green + 20
+        return isBlue || red > 2 * green
     }
 
     @MainActor
@@ -90,6 +93,9 @@ final class BagOwnPhotoUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(add.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(add.frame.width, 44 - 0.01)
         XCTAssertTrue(graphic.frame.insetBy(dx: -22, dy: -22).contains(add.frame), "the button is on the graphic")
+        // On its top leading corner (owner, 2026-12-08), clear of the name and the score written on the bag.
+        XCTAssertLessThanOrEqual(add.frame.insetBy(dx: 7, dy: 7).maxY, graphic.frame.minY + graphic.frame.height * 0.36, "the button reaches the label")
+        XCTAssertLessThanOrEqual(add.frame.insetBy(dx: 7, dy: 7).maxX, graphic.frame.midX, "the button reaches the score's corner")
         XCTAssertLessThan(add.frame.width, graphic.frame.width * 0.6, "the button does not cover most of the graphic")
         XCTAssertFalse(element("bag-photo-instruction", in: app).exists, "no photo rows in Information")
         XCTAssertFalse(app.buttons["bag-photo-remove"].exists)

@@ -412,7 +412,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf has no bag")
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 0), in: app), "a bag card did not come into view")
         rows.element(boundBy: 0).tap()
-        XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
+        XCTAssertTrue(element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
         let groups = [
             ("form-information", "the information"), ("form-characteristics", "the characteristics"), ("form-repeat", "the repeats"),
             ("form-averages", "the averages"), ("form-photos", "the photos"), ("form-details", "the details"),
@@ -460,8 +460,12 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             XCTAssertLessThanOrEqual(right, window.maxX, "\(language): the row runs off the screen")
             XCTAssertFalse(element("shelf-entry-locked-reason", in: app).exists, "\(language): the icon at the row's end is gone")
             XCTAssertTrue(element("shelf-entry-bean", in: app).isHittable, "\(language): the name is on the first screen")
-            XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
-            XCTAssertTrue(element("shelf-entry-brews", in: app).exists, "\(language): the brews link is built")
+            // The criteria diagram of a rated bag follows the action row (M2-T198); "Information" comes after it.
+            let radar = element("criteria-radar", in: app)
+            XCTAssertTrue(radar.waitForExistence(timeout: 10), "\(language): the diagram follows the action row")
+            XCTAssertLessThan(radar.frame.minY, window.maxY, "\(language): the diagram starts on the first screen")
+            XCTAssertGreaterThanOrEqual(radar.frame.minX, window.minX - 0.5, "\(language): the diagram runs off the left edge")
+            XCTAssertLessThanOrEqual(radar.frame.maxX, window.maxX + 0.5, "\(language): the diagram runs off the right edge")
             // The width `BagPolishTests` assumes for the captions' one size (M2-T130): the row is no narrower.
             if window.width <= 375 {
                 let rowWidth = right - brew.frame.minX
@@ -501,8 +505,8 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     }
 
     /// The package photo (M2-T129) on the small phone, in English and German: the bag with its own photo shows it left
-    /// of the name, inside the window; the name keeps room beside it; the action row and the start of "Information"
-    /// are still on the first screen.
+    /// of the name, inside the window; the name keeps room beside it; the action row and the start of what follows it (the
+    /// criteria diagram of a rated bag since M2-T198, else "Information") are still on the first screen.
     @MainActor
     func testTheBagGraphicFitsTheSmallPhone() throws {
         for language in ["en", "de"] {
@@ -544,7 +548,12 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 XCTAssertTrue(button.isHittable, "\(language): \(identifier) is on the first screen")
                 XCTAssertGreaterThanOrEqual(button.frame.minY, photo.frame.maxY - 1, "\(language): \(identifier) overlaps the photo")
             }
-            XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
+            // What follows the action row starts on the first screen: the criteria diagram of a rated bag (M2-T198),
+            // else "Information".
+            let radar = element("criteria-radar", in: app)
+            let next = radar.exists ? radar : app.buttons["form-information-header"]
+            XCTAssertTrue(next.exists, "\(language): nothing follows the action row")
+            XCTAssertLessThan(next.frame.minY, window.maxY, "\(language): what follows the action row starts on the first screen")
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "bag-screen-bag-graphic-small-\(language)"
             screenshot.lifetime = .keepAlways
@@ -629,6 +638,8 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         "info-label-photo-footer",
         // The bag screen (M2-T118): the "Status" row carries its own icon.
         "info-shelf-entry-finished-footer",
+        // The bag screen's diagram card (M2-T198): the icon sits in the corner of the diagram it explains.
+        "info-criteria-diagram",
     ]
 
     /// Checks every info icon on screen: it lies inside a header plate (`header-frame`), inside a collapsible group's
@@ -687,7 +698,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf has no bag")
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 0), in: app), "a bag card did not come into view")
         rows.element(boundBy: 0).tap()
-        XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
+        XCTAssertTrue(element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
         let seen = sweepIcons(app)
         for required in ["info-shelf-entry-attributes-footer", "info-coffee-averages-footer"] {
             XCTAssertTrue(seen.contains(required), "\(required) was not on the bag screen: \(seen)")

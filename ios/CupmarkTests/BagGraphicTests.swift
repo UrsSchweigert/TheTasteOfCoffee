@@ -10,7 +10,7 @@ final class BagGraphicTests: XCTestCase {
             let choice = BagGraphicChoice.choose(look: nil, localID: id)
             XCTAssertEqual(choice.artName, HomeBagArt.name(for: id), "the same art as the shelf for the same bag")
             XCTAssertTrue(HomeBagArt.names.contains(try XCTUnwrap(choice.artName)))
-            XCTAssertNotNil(BagTint(art: try XCTUnwrap(choice.artName)), "the backdrop's colour follows the same art")
+            XCTAssertTrue(HomeBagArt.names.contains(try XCTUnwrap(choice.artName)), "the backdrop draws the same art of the shelf")
         }
     }
 

@@ -3,7 +3,7 @@ import XCTest
 /// "My brews of this coffee" on the shelf entry screen (M2-T44). The app is started on the
 /// shelf with the Debug-only launch argument (`UITestLaunch`); its fixture store holds one bag
 /// with three rated brews (one per method) and one unrated brew, and a second bag without
-/// brews. One test (one launch) opens the bag with brews and reads the diagram, the dimension rows
+/// brews. One test (one launch) opens the bag with brews and reads the diagram (under the action bar, M2-T198), the dimension rows
 /// (inside the nested "Details" group, M2-T182) and the number of rated brews, goes back, then opens the bag without brews and reads the empty state. Nothing
 /// is typed (invariant 1). The unit tests (`CoffeeAveragesTests`) check the values; this
 /// checks that the section is on the screen, read by VoiceOver as "label, x of 5".
@@ -67,7 +67,7 @@ final class CoffeeAveragesUITests: XCTestCase {
             before.lifetime = .keepAlways
             add(before)
             rows.element(boundBy: index).tap()
-            guard element("shelf-entry-brews", in: app).waitForExistence(timeout: 10) else {
+            guard element("shelf-entry-brew", in: app).waitForExistence(timeout: 10) else {
                 attachDiagnostics(app, "missing: the shelf entry screen")
                 XCTFail("the shelf entry did not open")
                 return nil
@@ -187,20 +187,22 @@ final class CoffeeAveragesUITests: XCTestCase {
 
     }
 
-    /// The diagram comes first and the bars are inside the nested "Details" group, closed at first (M2-T182).
+    /// The diagram stands under the action bar (M2-T198) and the bars are inside the nested "Details" group of "My
+    /// brews", closed at first (M2-T182).
     @MainActor
     private func checkDiagramAndDetails(_ app: XCUIApplication) {
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-entry-brew"])
         let radar = element("criteria-radar", in: app)
         XCTAssertTrue(UITestKit.scrollToMiddle(radar, in: app, band: 0.1...0.9, attempts: 25), "the diagram is on the screen after a rated brew")
         XCTAssertEqual(radar.label, "Your ratings of this coffee, as a diagram")
         let value = radar.value as? String ?? ""
         XCTAssertNotNil(value.range(of: #"Aroma \d+(\.\d)? of 5"#, options: .regularExpression), "the diagram reads its numbers: \(value)")
+        XCTAssertGreaterThanOrEqual(radar.frame.minY, app.buttons["shelf-entry-brew"].frame.maxY - 1, "the diagram is under the action bar")
         // The bars are not built while Details is closed.
         let details = app.buttons["form-averages-details-header"]
-        XCTAssertTrue(UITestKit.scrollToMiddle(details, in: app, band: 0.12...0.8, attempts: 12), "the Details group is below the diagram")
+        XCTAssertTrue(UITestKit.scrollToMiddle(details, in: app, band: 0.12...0.8, attempts: 25), "the Details group is in My brews")
         XCTAssertEqual(details.label, "Details")
         XCTAssertEqual(details.value as? String, "Collapsed", "Details starts closed")
-        XCTAssertGreaterThan(details.frame.minY, radar.frame.minY, "Details is below the diagram")
         XCTAssertGreaterThanOrEqual(details.frame.height, 44, "the Details header is a 44 point target")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "coffee-average-row").count, 0, "the bars are not shown until Details is opened")
         XCTAssertTrue(UITestKit.expandFormSection("form-averages-details", in: app), "Details did not open")

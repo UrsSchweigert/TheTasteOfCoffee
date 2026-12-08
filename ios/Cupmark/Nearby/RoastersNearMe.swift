@@ -365,10 +365,8 @@ final class RoastersNearMeModel {
         let authorization = location.authorization
         if authorization != .allowed {
             stop()
+            // The prompt is the button's (`requestAuthorization()`), never the screen's own (M14-T8, ADR 0074 (e)).
             phase = .needsPermission(authorization)
-            if authorization == .notDetermined {
-                location.requestWhenInUseAuthorization()
-            }
             return
         }
         // A run already going keeps going: an authorisation change that arrives twice does not read twice.

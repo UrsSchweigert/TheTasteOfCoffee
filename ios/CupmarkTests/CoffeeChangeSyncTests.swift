@@ -104,12 +104,12 @@ final class CoffeeChangeSyncTests: XCTestCase {
         return Bag(entry: entry, brew: brew, other: other)
     }
 
-    /// "Wrong coffee?", a coffee of the device: what the bag screen does. Written as it is chosen (M2-T168).
+    /// The bag goes on another coffee of the device, as the store writes it at once (M2-T168). The bag screen has no
+    /// control for it since M2-T189; the store, the outbox and the sync still carry the change (ADR 0064).
     private func chooseOtherCoffee(_ bag: Bag, in store: AccountStore) throws {
-        let editor = ShelfEntryEditorModel(mode: .edit(bag.entry.localID), store: store)
-        XCTAssertEqual(editor.coffeeChangeMoves(), CoffeeChangeMoves(brews: 1, ratings: 1))
-        editor.chooseBean(ShelfBeanChoice(id: bag.other.localID, summary: ShelfBeanSummary(bag.other)))
-        XCTAssertNil(editor.failure)
+        XCTAssertEqual(bag.entry.liveBrewCount, 1)
+        XCTAssertEqual(bag.entry.liveRatedBrewCount, 1)
+        XCTAssertTrue(try store.changeCoffee(of: bag.entry, to: bag.other))
     }
 
     // MARK: - The change itself
@@ -478,16 +478,16 @@ final class CoffeeChangeSyncTests: XCTestCase {
 
     // MARK: - A pending coffee (ADR 0064 point 17)
 
-    /// The bag with brews is put on a coffee scanned offline (the scan flow of "Wrong coffee?"). Its update waits for
+    /// The bag with brews is put on a coffee scanned offline. Its update waits for
     /// the look-up; a brew logged meanwhile is sent at once (on the server it belongs to the old coffee until the
     /// update lands) and then follows.
     func testABagWithBrewsMovedToAPendingCoffeeWaitsAndABrewLoggedMeanwhileGoesAtOnce() async throws {
         let harness = try makeHarness()
         let bag = try syncedBagWithBrew(harness)
         let barcode = try XCTUnwrap(CanonicalBarcode(CoffeeChangeSyncTests.barcode))
-        let flow = ShelfEntryEditorModel(mode: .addScanned(barcode), store: harness.store, replacing: bag.entry.localID)
-        XCTAssertEqual(flow.save(), bag.entry.localID)
-        let pending = try XCTUnwrap(bag.entry.bean)
+        let pending = try harness.store.pendingBean(barcode: barcode)
+        XCTAssertTrue(try harness.store.changeCoffee(of: bag.entry, to: pending))
+        XCTAssertEqual(bag.entry.bean?.localID, pending.localID)
         XCTAssertNil(pending.serverID)
         XCTAssertEqual(pending.barcode, CoffeeChangeSyncTests.barcode)
         XCTAssertEqual(try harness.store.shelfEntries().count, 1, "the same bag, no second one")
