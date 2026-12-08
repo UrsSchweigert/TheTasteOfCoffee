@@ -61,7 +61,7 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
         for index in 0..<rows.count {
             XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
             rows.element(boundBy: index).tap()
-            XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
+            XCTAssertTrue(element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
             // The averages group starts closed (M2-T110).
             UITestKit.expandFormSection("form-averages", in: app)
             if let found = scrollTo("coffee-averages-method-option", in: app) {
@@ -93,12 +93,11 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
         XCTAssertTrue(count.label.contains("4"), "all methods count every rated brew: \(count.label)")
         // The diagram of all methods, read before the pick (M2-T182).
         let radar = element("criteria-radar", in: app)
-        XCTAssertTrue(radar.waitForExistence(timeout: 10) || scrollTo("criteria-radar", in: app) != nil, "the diagram is below the count")
+        XCTAssertTrue(UITestKit.scrollBackUp(to: radar, in: app), "the diagram is on the screen, under the action bar (M2-T198)")
         let allValue = radar.value as? String ?? ""
         XCTAssertFalse(allValue.isEmpty, "the diagram reads the numbers of all methods")
-        for _ in 0..<3 where !chip.isHittable {
-            app.swipeDown()
-        }
+        // Back down to the chips of "My brews": the diagram is above the groups now.
+        XCTAssertNotNil(scrollTo("coffee-averages-method-option", in: app, attempts: 25), "the chips are still in My brews")
 
         // The chip is a button of its own: no menu to open first.
         let option = chip
@@ -128,9 +127,12 @@ final class CoffeeAveragesSwitcherUITests: XCTestCase {
         XCTAssertFalse(chosenCount.label.contains("4"), "not the count of all methods: \(chosenCount.label)")
         // The chips switch the diagram too (M2-T182): its value is now the method's numbers.
         let chosenRadar = element("criteria-radar", in: app)
-        XCTAssertTrue(chosenRadar.waitForExistence(timeout: 10) || scrollTo("criteria-radar", in: app) != nil, "the diagram is still there after the pick")
+        XCTAssertTrue(UITestKit.scrollBackUp(to: chosenRadar, in: app), "the diagram is still there after the pick")
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", allValue), object: chosenRadar)
         XCTAssertEqual(XCTWaiter().wait(for: [changed], timeout: 10), .completed, "the diagram did not follow the chip: \(String(describing: chosenRadar.value))")
+        // Back down to the chips: the choice is the screen's, so it is kept while the rows are out of sight.
+        XCTAssertNotNil(scrollTo("coffee-averages-method-option", in: app, attempts: 25), "the chips are still in My brews after the pick")
+        XCTAssertNotNil(scrollTo("coffee-averages-count", in: app), "the count is still there")
 
         // The chips settle after the tap: wait (at most 5 s) for the chosen state.
         let chosenChip = app.buttons.matching(identifier: "coffee-averages-method-option").firstMatch

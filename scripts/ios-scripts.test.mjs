@@ -1788,7 +1788,9 @@ test('statistics: read-only, offline, no typed text, thresholds only in Statisti
   assert.match(section, /StatisticsRules\.meanStyle\(\)/, 'one decimal from StatisticsRules');
   assert.match(section, /RatingFormat\.spokenShownScore\(/, 'VoiceOver reads "x of 10" (the shown scale, M2-T138) through the existing formatting');
   assert.doesNotMatch(section, /\bColor\(|\.foregroundColor\(|\bChart\b|import Charts/, 'Theme colours only, no chart library');
-  assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeAveragesSection\(averages: model\.averages/, 'the shelf entry screen shows the section');
+  assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeAveragesSection\(averages: shownAverages/, 'the shelf entry screen shows the section');
+  // M2-T198: the diagram is its own card, of the same averages and the same choice as the section.
+  assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeDiagramSection\(averages: shownAverages, choice: averagesChoice/, 'the diagram card shows the same averages and choice');
 });
 
 // ---- Averages in context (M2-T48) ----

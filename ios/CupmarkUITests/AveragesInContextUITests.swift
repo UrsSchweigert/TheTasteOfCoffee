@@ -68,7 +68,7 @@ final class AveragesInContextUITests: XCTestCase {
         for index in 0..<rows.count {
             XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "bag \(index + 1) did not come into view")
             rows.element(boundBy: index).tap()
-            XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
+            XCTAssertTrue(element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
             let candidate = element("coffee-summary", in: app)
             if candidate.exists {
                 summary = candidate
@@ -116,9 +116,12 @@ final class AveragesInContextUITests: XCTestCase {
         for index in 0..<rows.count {
             XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "bag \(index + 1) did not come into view")
             rows.element(boundBy: index).tap()
-            XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
+            XCTAssertTrue(element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the shelf entry did not open")
             if element("coffee-summary", in: app).exists {
-                element("shelf-entry-brews", in: app).tap()
+                // The link is in "Information", below the criteria diagram of a rated bag (M2-T198).
+                let brews = element("shelf-entry-brews", in: app)
+                XCTAssertTrue(UITestKit.scrollUntilHittable(brews, in: app), "the bag has no link to its brews")
+                brews.tap()
                 let list = app.buttons.matching(identifier: "brew-list-row")
                 if list.firstMatch.waitForExistence(timeout: 15) {
                     return list

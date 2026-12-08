@@ -6157,6 +6157,24 @@
         }
       }
     },
+    "radar.info.subject" : {
+      "comment" : "What the info icon on the criteria diagram of the bag screen explains; VoiceOver says \"More about Diagram\" (M2-T198).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagramm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagram"
+          }
+        }
+      }
+    },
     "radar.legend.community" : {
       "comment" : "Legend of the criteria diagram: the community's shape (M2-T181).",
       "extractionState" : "manual",

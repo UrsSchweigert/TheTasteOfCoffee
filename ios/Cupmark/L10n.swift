@@ -758,6 +758,8 @@ enum L10n {
     // The criteria diagram (M2-T181).
     /// VoiceOver label of the diagram.
     static var radarLabel: String { String(localized: "radar.label") }
+    /// What the info icon on the diagram explains, for VoiceOver's "More about ..." (M2-T198).
+    static var radarInfoSubject: LocalizedStringKey { "radar.info.subject" }
     /// Legend entries: the own shape and the community shape.
     static var radarLegendYou: String { String(localized: "radar.legend.you") }
     static var radarLegendCommunity: String { String(localized: "radar.legend.community") }

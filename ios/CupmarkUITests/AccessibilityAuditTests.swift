@@ -398,8 +398,10 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         for index in 0..<rows.count {
             XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
             rows.element(boundBy: index).tap()
+            XCTAssertTrue(app.buttons["shelf-entry-brew"].waitForExistence(timeout: 10), "the shelf entry did not open")
+            // The link is in "Information", below the criteria diagram of a rated bag (M2-T198).
             let brews = app.buttons["shelf-entry-brews"]
-            XCTAssertTrue(brews.waitForExistence(timeout: 10), "the shelf entry did not open")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(brews, in: app), "the bag has no link to its brews")
             brews.tap()
             if app.buttons["brew-list-row"].firstMatch.waitForExistence(timeout: 5) {
                 opened = true

@@ -17,7 +17,7 @@ final class BagSwipeUITests: XCTestCase {
         // The left-most tile is the first bag; `firstMatch` sometimes gave the one on the right.
         let tile = tiles.allElementsBoundByIndex.min { lhs, rhs in lhs.frame.minX < rhs.frame.minX } ?? tiles.firstMatch
         XCTAssertTrue(UITestKit.openBag(fromTile: tile, in: app), "the bag's menu did not open")
-        XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag did not open")
+        XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the bag did not open")
         return app
     }
 
@@ -157,7 +157,8 @@ final class BagSwipeUITests: XCTestCase {
             let top = name.frame.minY
             drag(name, x: 12, y: -220, velocity: velocity)
             XCTAssertTrue(!name.exists || name.frame.minY < top - 40, "a \(kind) vertical flick from the title did not scroll the screen")
-            XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).exists, "a \(kind) vertical flick left the bag screen")
+            // Something of the bag screen is still built: the action row, or (further down) "Information".
+            XCTAssertTrue(app.buttons["shelf-entry-brew"].exists || app.buttons["form-information-header"].exists, "a \(kind) vertical flick left the bag screen")
             UITestKit.scrollToTop(app, until: name, swipes: 12)
             XCTAssertEqual(name.label, first, "a \(kind) vertical flick turned the bag")
         }

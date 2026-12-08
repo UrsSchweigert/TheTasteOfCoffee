@@ -197,6 +197,23 @@ enum UITestKit {
         }
     }
 
+    /// Scrolls back towards the top until `element` is built, then into reach (`scrollToMiddle` looks further down
+    /// for a row that is not built). For a row above the one a test just used, as the bag screen's diagram under
+    /// the action bar (M2-T198) is above the group with its chips and bars. Returns whether the element is there.
+    @MainActor
+    static func scrollBackUp(to element: XCUIElement, in app: XCUIApplication, attempts: Int = 12) -> Bool {
+        var tries = 0
+        while !element.exists && tries < attempts {
+            scrollDown(app, velocity: .slow)
+            tries += 1
+        }
+        guard element.exists else {
+            return false
+        }
+        _ = scrollToMiddle(element, in: app, band: 0.1...0.9, attempts: 8)
+        return element.exists
+    }
+
     /// Scrolls until `element` is hittable with its centre in `band` (a fraction of the window's
     /// height, so no bar and not the home indicator is over it) and returns whether it is
     /// hittable. It stops when swipes no longer move the element or the list (an element at the

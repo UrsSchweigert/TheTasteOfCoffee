@@ -190,7 +190,7 @@ final class BrewPhotoViewerUITests: XCTestCase {
 
         XCTContext.runActivity(named: "step 3: the bag link opens the bag's screen") { _ in
             let link = element("viewer-link-bag", in: app)
-            let bag = element("shelf-entry-brews", in: app)
+            let bag = element("shelf-entry-brew", in: app)
             tap(link, "the bag link", in: app) { bag.waitForExistence(timeout: 10) }
             backToViewer(app, from: "the bag")
         }

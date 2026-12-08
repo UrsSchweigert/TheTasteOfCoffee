@@ -86,7 +86,7 @@ final class BagLookUITests: XCTestCase {
         XCTAssertLessThan(front.green, 160, "no photo on the label: \(front)")
 
         XCTAssertTrue(UITestKit.openBag(fromTile: first, in: app), "the bag's menu did not open")
-        XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag did not open")
+        XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the bag did not open")
         Thread.sleep(forTimeInterval: 1.5)
         let screen = app.screenshot()
         keepScreenshot(screen, "bag-screen-with-package-background")

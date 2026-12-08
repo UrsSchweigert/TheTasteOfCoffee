@@ -16,9 +16,11 @@ import SwiftUI
 /// - A row is a label, the value (one decimal, device locale) and a bar of the mean as a
 ///   share of the top of the scale, drawn with shapes in the accent colour. The community
 ///   value (M4) shows under the row only when the row has one.
-/// - With three or more criteria that have a value (M2-T182) the order is: chips, count, the diagram of the
-///   shown choice (`CriteriaRadarView`), then the bars inside a nested group "Details"
-///   (`form-averages-details`) that starts closed. With fewer there is no diagram and the bars show directly.
+/// - With three or more criteria that have a value (M2-T182, M2-T198) the bag screen draws the diagram of the shown
+///   choice in a card of its own under the action bar (`CoffeeDiagramSection`), not in this group. The group then
+///   holds the chips, the count and the bars inside a nested group "Details" (`form-averages-details`) that starts
+///   closed. With fewer there is no diagram and the bars show directly. The choice is the screen's, so the chips
+///   here switch the diagram above too.
 struct CoffeeAveragesSection: View {
     let averages: CoffeeAverages
     let vocabulary: VocabularyStore
@@ -36,7 +38,8 @@ struct CoffeeAveragesSection: View {
     /// The scroll anchor of the section, for `CoffeeSummaryRow`.
     static let anchor = "coffee-averages-section"
 
-    @State private var choice: CoffeeAveragesChoice = .all
+    /// The method the chips chose: the screen's state, shared with the diagram above the groups (M2-T198).
+    @Binding var choice: CoffeeAveragesChoice
     /// The nested "Details" group with the bars (M2-T182): closed when the screen is made, view state only.
     @State private var details = SectionCollapse()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -82,11 +85,9 @@ struct CoffeeAveragesSection: View {
                     Text(L10n.statisticsNoKnownScores)
                         .secondaryText()
                 }
-                if let axes = radarAxes {
-                    // The diagram first; the bars are the same numbers, one tap away (M2-T182).
-                    CriteriaRadarView(axes: axes)
-                        .frame(maxWidth: .infinity)
-                    // What the community's shape is missing for stands under the diagram, not under the closed bars.
+                if shown.offersDiagram {
+                    // The diagram of these numbers stands under the action bar (M2-T198); the bars are one tap away.
+                    // What the community's shape is missing for stands here, above the closed bars.
                     communityNotes
                     NestedGroupHeader(title: L10n.shelfEntryDetailsHeader, isExpanded: details.isExpanded, identifier: "form-averages-details-header") {
                         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
@@ -168,11 +169,6 @@ struct CoffeeAveragesSection: View {
         ForEach(shown.rows) { row in
             CoffeeAverageRowView(row: row, label: label(row.criterion), reference: reference?.range(for: row.criterion), referenceAssumed: reference?.assumedArabica ?? false)
         }
-    }
-
-    /// The axes of the diagram of the shown choice, nil when there is none (`CoffeeAveragesShown.radarAxes`).
-    private var radarAxes: [CriteriaRadarAxis]? {
-        shown.radarAxes(labels: { criterion in label(criterion) }, references: { criterion in reference?.range(for: criterion) })
     }
 
     /// The method switcher (M2-T52, chips in M2-T56b): "All Methods" and each method with enough

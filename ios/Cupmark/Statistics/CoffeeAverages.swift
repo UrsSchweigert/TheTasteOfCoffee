@@ -113,8 +113,9 @@ extension CoffeeAverages {
 // MARK: - The diagram of the shown choice (M2-T182)
 
 extension CoffeeAveragesShown {
-    /// Whether "My brews" shows the criteria diagram for this choice: with a rated brew and at least
-    /// `CriteriaRadarGeometry.minimumAxes` criteria with a value. Below that the section shows the bars as before.
+    /// Whether the bag screen shows the criteria diagram for this choice: with a rated brew and at least
+    /// `CriteriaRadarGeometry.minimumAxes` criteria with a value. Below that there is none, and "My brews" shows the
+    /// bars directly (`CriteriaDiagramPlacement`).
     var offersDiagram: Bool {
         ratedBrews > 0 && rows.count >= CriteriaRadarGeometry.minimumAxes
     }
@@ -149,6 +150,28 @@ extension CoffeeAveragesShown {
             },
             community: drawsCommunity ? community : [:]
         )
+    }
+}
+
+// MARK: - Where the diagram stands (M2-T198)
+
+/// Where the criteria diagram of a stored bag stands (M2-T198, owner 2026-12-08): directly under the action button bar
+/// of the bag screen, in a card of its own, outside every group that can be closed; or nowhere, when the shown
+/// choice offers none (no rated brew, or fewer than three criteria with a value). The group "My brews" never draws
+/// it: it keeps the chips, the count and the bars.
+enum CriteriaDiagramPlacement: Equatable {
+    /// A card directly under the action button bar.
+    case underActions
+    /// No diagram on the screen.
+    case none
+
+    /// The place for the averages `averages` as `choice` shows them; `isStoredBag` is false while a bag is added or
+    /// its screen closes (no action bar, so no diagram).
+    static func place(_ averages: CoffeeAverages, choice: CoffeeAveragesChoice, isStoredBag: Bool) -> CriteriaDiagramPlacement {
+        guard isStoredBag, averages.shown(for: choice).offersDiagram else {
+            return .none
+        }
+        return .underActions
     }
 }
 

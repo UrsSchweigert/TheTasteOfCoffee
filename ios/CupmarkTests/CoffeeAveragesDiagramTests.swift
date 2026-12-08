@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import Cupmark
 
-/// When "My brews" offers the criteria diagram and what it draws (M2-T182): the diagram needs a rated brew and at
+/// When the bag screen offers the criteria diagram, where it stands (M2-T198) and what it draws (M2-T182): the diagram needs a rated brew and at
 /// least three criteria with a value, it follows the method choice, and the community's shape is there only with
 /// the numbers the server returned. Vocabulary values come from the generated enums.
 final class CoffeeAveragesDiagramTests: XCTestCase {
@@ -83,6 +83,46 @@ final class CoffeeAveragesDiagramTests: XCTestCase {
         for row in shown.rows {
             XCTAssertEqual(made.first { $0.criterion == row.criterion }?.value, row.mean)
         }
+    }
+
+    // MARK: - Where the diagram stands (M2-T198)
+
+    func testTheDiagramStandsUnderTheActionBarFromThreeCriteriaOn() throws {
+        try XCTSkipIf(allCriteria < 4, "the vocabulary has too few criteria for this test")
+        for count in [3, 4, allCriteria] {
+            let result = averages([brew(method: nil, rating: rating(3, criteria: count))])
+            XCTAssertEqual(CriteriaDiagramPlacement.place(result, choice: .all, isStoredBag: true), .underActions, "\(count) criteria with a value")
+        }
+    }
+
+    func testNoDiagramWithoutARatedBrewWithFewerThanThreeCriteriaOrWithOnlyAnOverallScore() throws {
+        let unrated = averages([brew(method: nil, rating: nil)])
+        XCTAssertEqual(CriteriaDiagramPlacement.place(unrated, choice: .all, isStoredBag: true), CriteriaDiagramPlacement.none)
+        for count in 0...2 {
+            let result = averages([brew(method: nil, rating: rating(3, criteria: count))])
+            XCTAssertEqual(CriteriaDiagramPlacement.place(result, choice: .all, isStoredBag: true), CriteriaDiagramPlacement.none, "\(count) criteria with a value")
+        }
+        let overallOnly = averages([brew(method: nil, rating: RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: 4]))])
+        XCTAssertEqual(overallOnly.ratedBrews, 1)
+        XCTAssertEqual(CriteriaDiagramPlacement.place(overallOnly, choice: .all, isStoredBag: true), CriteriaDiagramPlacement.none)
+    }
+
+    func testABagBeingAddedHasNoDiagram() {
+        let result = averages([brew(method: nil, rating: rating(3, criteria: allCriteria))])
+        XCTAssertEqual(CriteriaDiagramPlacement.place(result, choice: .all, isStoredBag: false), CriteriaDiagramPlacement.none)
+    }
+
+    func testThePlaceFollowsTheMethodChoice() throws {
+        let method = try XCTUnwrap(Vocabulary.Method.allCases.first)
+        var brews: [StatisticsBrew] = []
+        for _ in 0..<StatisticsRules.minimumRatedBrews {
+            brews.append(brew(method: method, rating: rating(3, criteria: 2)))
+        }
+        brews.append(brew(method: nil, rating: rating(3, criteria: allCriteria)))
+        let result = averages(brews)
+        XCTAssertEqual(CriteriaDiagramPlacement.place(result, choice: .all, isStoredBag: true), .underActions)
+        // The chosen method has two criteria with a value: no diagram, and the group shows its bars directly.
+        XCTAssertEqual(CriteriaDiagramPlacement.place(result, choice: .method(method), isStoredBag: true), CriteriaDiagramPlacement.none)
     }
 
     // MARK: - The method choice

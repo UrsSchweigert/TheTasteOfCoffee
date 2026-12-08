@@ -34,7 +34,7 @@ final class CommunityNumbersUITests: XCTestCase {
                 return false
             }
             rows.element(boundBy: index).tap()
-            guard element("shelf-entry-brews", in: app).waitForExistence(timeout: 10) else {
+            guard element("shelf-entry-brew", in: app).waitForExistence(timeout: 10) else {
                 return false
             }
             let summary = element("coffee-summary", in: app)
@@ -162,7 +162,8 @@ final class CommunityNumbersUITests: XCTestCase {
         let above = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "full"])
         XCTAssertTrue(openBagWithAverages(above), "the bag with averages did not open")
         let radar = element("criteria-radar", in: above)
-        XCTAssertTrue(UITestKit.scrollToMiddle(radar, in: above, band: 0.1...0.9, attempts: 12), "the diagram is not on the screen")
+        // The diagram stands under the action bar (M2-T198), above the group the helper opened.
+        XCTAssertTrue(UITestKit.scrollBackUp(to: radar, in: above), "the diagram is not on the screen")
         let named = NSPredicate(format: "value CONTAINS %@", "Community")
         let arrives = XCTNSPredicateExpectation(predicate: named, object: radar)
         XCTAssertEqual(XCTWaiter().wait(for: [arrives], timeout: 15), .completed, "the diagram does not name the community: \(String(describing: radar.value))")
@@ -174,7 +175,7 @@ final class CommunityNumbersUITests: XCTestCase {
         XCTAssertTrue(openBagWithAverages(below), "the bag with averages did not open")
         XCTAssertTrue(element("coffee-averages-community-not-enough", in: below).waitForExistence(timeout: 15), "no 'not enough ratings' line")
         let ownOnly = element("criteria-radar", in: below)
-        XCTAssertTrue(UITestKit.scrollToMiddle(ownOnly, in: below, band: 0.1...0.9, attempts: 12), "the diagram is not on the screen")
+        XCTAssertTrue(UITestKit.scrollBackUp(to: ownOnly, in: below), "the diagram is not on the screen")
         let ownValue = ownOnly.value as? String ?? ""
         XCTAssertFalse(ownValue.isEmpty, "the diagram has the user's own numbers")
         XCTAssertFalse(ownValue.contains("Community"), "a community number is read below the threshold: \(ownValue)")
