@@ -112,6 +112,64 @@ final class BrewPathUITests: XCTestCase {
         app.buttons["brew-cancel"].tap()
     }
 
+    // MARK: - M14-T12: the Repeat icon of a bag's row
+
+    /// Repeat from "Your bags" without the hidden swipe: unfold the group, the Repeat icon of the bag's row, Save,
+    /// "start from the last rating", Save: five taps (it was six with the swipe). Every current bag's row has the
+    /// icon (label "Repeat", at least 44 points), and a tap on the rest of the row still opens the bag.
+    @MainActor
+    func testRepeatFromYourBagsIsFiveTapsWithTheRepeatIcon() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the home screen did not appear")
+        let header = app.buttons["shelf-bags-header"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app, attempts: 25), "the Your bags header is out of reach")
+        XCTAssertEqual(header.value as? String, "Collapsed")
+        XCTAssertFalse(app.buttons["shelf-row-repeat"].exists, "no icon while the group is closed")
+
+        // Tap 1: unfold "Your bags".
+        tap(header)
+        let rows = app.buttons.matching(identifier: "shelf-entry-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "the bag cards did not appear")
+        let icons = app.buttons.matching(identifier: "shelf-row-repeat")
+        let icon = icons.firstMatch
+        XCTAssertTrue(icon.waitForExistence(timeout: 10), "the first bag's row has no Repeat icon")
+        XCTAssertEqual(icon.label, "Repeat")
+        XCTAssertGreaterThanOrEqual(icon.frame.width, 44 - 0.01, "the icon is narrower than 44 points")
+        XCTAssertGreaterThanOrEqual(icon.frame.height, 44 - 0.01, "the icon is lower than 44 points")
+        // The icon is at the end of its row and inside it.
+        let row = rows.firstMatch
+        XCTAssertGreaterThanOrEqual(icon.frame.minX, row.frame.midX, "the icon stands at the row's trailing end")
+        XCTAssertLessThanOrEqual(icon.frame.maxX, app.windows.firstMatch.frame.maxX)
+        attach(app, "your bags with the repeat icon")
+
+        // Tap 2: the Repeat icon. The prefilled form of the last brew opens (the same as the swipe's action).
+        XCTAssertTrue(icon.isHittable || UITestKit.scrollUntilHittable(icon, in: app), "the Repeat icon is out of reach")
+        tap(icon)
+        let save = app.buttons["brew-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 15), "the brew form did not open")
+        XCTAssertTrue(UITestKit.element("brew-started-from", in: app).waitForExistence(timeout: 10), "the form does not say it was copied")
+        XCTAssertFalse(UITestKit.element("shelf-entry-finished", in: app).exists, "the icon did not open the bag")
+        XCTAssertTrue(save.isEnabled, "the repeat can be saved with no further input")
+
+        // Tap 3: Save. Tap 4: start from the last rating. Tap 5: Save at the thumb.
+        tap(save)
+        let useLast = app.buttons["rating-use-last"]
+        XCTAssertTrue(useLast.waitForExistence(timeout: 15), "the rating does not offer the last rating")
+        tap(useLast)
+        let pill = app.buttons["rating-save-pill"]
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: pill)
+        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "the last rating did not enable Save")
+        tap(pill)
+        XCTAssertTrue(pill.waitForNonExistence(timeout: 15), "the rating did not close")
+        XCTAssertEqual(taps, 5, "unfold, Repeat, Save, last rating, Save")
+
+        // The rest of the row is still the link to the bag.
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "back on the list")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(rows.firstMatch, in: app), "the row is out of reach")
+        rows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).tap()
+        XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "a tap on the row no longer opens the bag")
+    }
+
     /// The Repeat paths that were there before still work: "Repeat Last Brew" on the bag screen opens the prefilled
     /// form, and the plain "Add Brew" of the bag screen is still the blank form with the method preselected.
     @MainActor

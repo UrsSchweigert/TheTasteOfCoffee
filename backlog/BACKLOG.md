@@ -7289,7 +7289,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - The string audit passes; no new string without both languages.
 
 ### M14-T12 iOS: swipe actions get a visible twin
-- status: todo
+- status: needs-mac-verification (2026-12-08, builder: unit tests `ShelfRowActionsTests`, `ShelfModelTests` and the UI tests `BrewPathUITests.testRepeatFromYourBagsIsFiveTapsWithTheRepeatIcon`, `ShelfSwipeUITests`, `FinishedBagsUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; a current bag row of "Your bags" with a brew to repeat ends in a 44 pt Repeat icon button (`shelf-row-repeat`, label "Repeat" / "Nochmal", the swipe's own action and hint); the rule is `ShelfRowActions.offersRepeat(isFinished:canRepeatLastBrew:)`; the swipes stay; a finished bag's row has no icon; taps for a repeat from "Your bags": 5)
 - owner: ios-engineer
 - batch: ios-design-2
 - depends: none

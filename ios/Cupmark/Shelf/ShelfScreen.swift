@@ -667,18 +667,40 @@ struct ShelfScreen: View {
         }
     }
 
-    /// One bag as a card: the link to its screen, and the swipe actions. A current bag has "Brew" and
-    /// "Repeat last brew" on the leading edge (M2-T19, M2-T27); every bag has "Mark as finished" or
+    /// One bag as a card: the link to its screen, the Repeat icon and the swipe actions. A current bag has "Add Brew"
+    /// and "Repeat last brew" on the leading edge (M2-T19, M2-T27); every bag has "Mark as finished" or
     /// "Put back on the shelf" on the trailing edge (M2-T68): a plain tinted button, not destructive, so
     /// without a confirmation, and it needs no full swipe.
+    ///
+    /// The Repeat icon at the row's end (M14-T12, review N9) is the visible twin of the "Repeat last brew" swipe:
+    /// the same route, shown under the same rule (`ShelfRowActions.offersRepeat`), so a repeat from the list needs
+    /// no hidden gesture. It is a button of its own in the row (44 points), the link keeps the rest.
     private func bagRow(_ row: ShelfRow) -> some View {
-        NavigationLink(value: ShelfEntryRoute(localID: row.id)) {
-            ShelfRowView(row: row, vocabulary: vocabulary, language: language)
+        let offersRepeat = ShelfRowActions.offersRepeat(isFinished: row.isFinished, canRepeatLastBrew: model.canRepeatLastBrew)
+        return HStack(spacing: 4) {
+            NavigationLink(value: ShelfEntryRoute(localID: row.id)) {
+                ShelfRowView(row: row, vocabulary: vocabulary, language: language)
+            }
+            .accessibilityIdentifier(row.isFinished ? "shelf-finished-row" : "shelf-entry-row")
+            if offersRepeat {
+                Button {
+                    brewing = BrewRoute(shelfEntryLocalID: row.id, start: .lastBrew)
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .ownTapInSharedRow()
+                .accessibilityLabel(Text(verbatim: L10n.shelfEntryActionRepeat))
+                .accessibilityHint(Text(L10n.brewRepeatHint))
+                .accessibilityIdentifier("shelf-row-repeat")
+            }
         }
-        .accessibilityIdentifier(row.isFinished ? "shelf-finished-row" : "shelf-entry-row")
         .swipeActions(edge: .leading, allowsFullSwipe: !row.isFinished) {
             if !row.isFinished {
-                // Logs a brew of this bag (M2-T19); VoiceOver lists it as an action.
+                // Adds a brew of this bag (M2-T19); VoiceOver lists it as an action.
                 Button {
                     brewing = BrewRoute(shelfEntryLocalID: row.id)
                 } label: {
@@ -691,7 +713,7 @@ struct ShelfScreen: View {
                 .tint(Theme.swipeAction)
                 .accessibilityIdentifier("shelf-entry-brew")
                 // Repeats the last brew on this bag, prefilled (M2-T27).
-                if model.canRepeatLastBrew {
+                if offersRepeat {
                     Button {
                         brewing = BrewRoute(shelfEntryLocalID: row.id, start: .lastBrew)
                     } label: {

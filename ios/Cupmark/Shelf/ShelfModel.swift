@@ -319,3 +319,13 @@ final class ShelfModel {
         }
     }
 }
+
+/// What a bag's row in "Your bags" offers besides opening the bag (M14-T12).
+enum ShelfRowActions {
+    /// Whether "Repeat" is offered for a row, as the swipe action and as the icon at the row's end: only for a
+    /// current bag, and only while the device has a brew to repeat (`ShelfModel.canRepeatLastBrew`, M2-T27). A
+    /// finished bag has neither.
+    static func offersRepeat(isFinished: Bool, canRepeatLastBrew: Bool) -> Bool {
+        !isFinished && canRepeatLastBrew
+    }
+}
