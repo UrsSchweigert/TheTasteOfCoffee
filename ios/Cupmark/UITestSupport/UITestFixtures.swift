@@ -563,7 +563,7 @@ enum UITestFixtures {
         )
     }
 
-    // "Artisan Roasters" (M7-T88): the near-me read is the only one that asks for `limit=200`, so only it gets this list of
+    // "More Artisans" (M7-T88): the near-me read is the only one that asks for `limit=200`, so only it gets this list of
     // the German country; the browse and pick lists above are unchanged. The position of the launch is Berlin.
     static let nearMeLimit = "200"
     static let nearMePotsdamRoasterID = "01JD00000000000000000000R7"

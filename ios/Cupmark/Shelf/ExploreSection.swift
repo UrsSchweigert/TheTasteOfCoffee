@@ -64,7 +64,7 @@ final class ExploreSectionModel {
     }
 }
 
-/// The two parts of the lookup row in the Explore section (M7-T97, owner request of 2026-12-07): about 80% of the
+/// The two parts of the lookup row of the title screen (M7-T97, owner request of 2026-12-07): about 80% of the
 /// width for "More Artisans", about 20% for the globe "Explore all", each at least 44 pt wide.
 struct ExploreRowParts: Equatable {
     static let nearShare: CGFloat = 0.8

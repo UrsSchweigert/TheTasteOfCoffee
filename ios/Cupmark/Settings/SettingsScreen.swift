@@ -281,7 +281,7 @@ struct SettingsScreen: View {
                             .tag(radius)
                     }
                 }
-                // The distance of "Artisan Roasters" (M7-T105): 50 km (the standard) or 100 km, the two entries of the
+                // The distance of "More Artisans" (M7-T105): 50 km (the standard) or 100 km, the two entries of the
                 // roaster radii that screen offers; the same choice as the control at the top of that screen.
                 MenuPickerRow(
                     title: L10n.settingsNearbyNearMeDistance,

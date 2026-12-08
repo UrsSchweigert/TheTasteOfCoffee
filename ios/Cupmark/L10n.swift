@@ -429,7 +429,7 @@ enum L10n {
     static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
     static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
     static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
-    // The Explore section of the title screen (M7-T85).
+    // The roaster row and "Community" on the title screen (M7-T85, M7-T124).
     static var homeCommunityHeader: LocalizedStringKey { "home.community.header" }
     static var homeExploreBrowse: LocalizedStringKey { "home.explore.browse" }
     static var homeExploreNear: LocalizedStringKey { "home.explore.near" }
@@ -1055,7 +1055,7 @@ enum L10n {
     static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
     static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }
     static var shelfEntryLastBrew: LocalizedStringKey { "shelf.entry.last_brew" }
-    // Artisan Roasters, the CoffeeDB roasters near the person (M7-T88; named so by M7-T112) and the GeoNames credit on the Sources page.
+    // "More Artisans", the roasters near the person (M7-T88; named so by M7-T124) and the GeoNames credit on the Sources page.
     static var nearMeWithinHeader: LocalizedStringKey { "near.within.header" }
     static func nearMeRowDistance(_ city: String, _ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.row.distance \(city) \(distance)", bundle: bundle) }
     static func nearMeRowClose(_ city: String, bundle: Bundle = .main) -> String { String(localized: "near.row.close \(city)", bundle: bundle) }

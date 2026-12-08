@@ -137,7 +137,7 @@ struct ShelfScreen: View {
     @State private var trialBanner = TrialBannerModel()
     /// The names Explore read in this session (M4-T25): kept for as long as the title screen (one per sign-in), never stored.
     @State private var exploreNames = ExploreNames()
-    /// Which rows of the Explore section show (M7-T85): the free ones follow the CoffeeDB lookup's answer.
+    /// What of the roaster row shows (M7-T85, M7-T124): the globe follows the CoffeeDB lookup's answer.
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State private var newToday = NewTodayModel()
@@ -174,7 +174,7 @@ struct ShelfScreen: View {
         _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
     }
 
-    /// "Browse roasters" and "Artisan Roasters": read-only lists whose coffees can be added to the shelf (M7-T95, ADR
+    /// "Browse roasters" and "More Artisans": read-only lists whose coffees can be added to the shelf (M7-T95, ADR
     /// 0072 point 4). The add path is the pick flow's own; once the bag is saved the whole browse stack closes to this
     /// screen, where the new bag shows with the same effect as after a scan.
     private func browsingContext(client: APIClient) -> CatalogueListContext {
