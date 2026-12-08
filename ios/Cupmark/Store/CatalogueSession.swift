@@ -53,6 +53,20 @@ final class CatalogueSession {
         return loader
     }
 
+    /// The bag looks of the "New today" cards (M7-T108): memory only, so they end with the session as the pictures do.
+    @MainActor private var cardLookLibrary: NewTodayLooks?
+
+    /// The one set of card looks of this session, made on first use with `maker`.
+    @MainActor
+    func cardLooks(maker: @autoclosure () -> BagLookMaker) -> NewTodayLooks {
+        if let cardLookLibrary {
+            return cardLookLibrary
+        }
+        let library = NewTodayLooks(maker: maker())
+        cardLookLibrary = library
+        return library
+    }
+
     init(now: @escaping () -> Date = { Date() }) {
         self.now = now
     }

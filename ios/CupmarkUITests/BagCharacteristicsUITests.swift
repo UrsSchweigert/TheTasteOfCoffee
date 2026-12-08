@@ -121,8 +121,20 @@ final class BagCharacteristicsUITests: XCTestCase {
         XCTAssertFalse(ownLevel.isEmpty || ownLevel == "Not set" || ownLevel == beanLevel, "another level is chosen: \(ownLevel)")
         let mark = element("shelf-entry-attribute-own-roast-level", in: app)
         XCTAssertTrue(mark.waitForExistence(timeout: 5), "the row is marked as the bag's own value")
-        XCTAssertTrue(mark.label.contains("Your value for this bag"), "the mark says so in words: \(mark.label)")
-        XCTAssertTrue(mark.label.contains(beanLevel), "the mark names the bean's level: \(mark.label)")
+        // A short mark (M2-T183): the word "Own" with the bean's level; the sentence is in the group's info.
+        XCTAssertEqual(mark.label, "Own (coffee: \(beanLevel))", "the mark is short and names the bean's level")
+        XCTAssertFalse(mark.label.contains("Your value for this bag"), "the sentence is no longer under the row")
+        let ownInfo = element("info-shelf-entry-attributes-footer", in: app)
+        // Into the middle of the window: at its top edge the icon counts as hittable but the tap lands on the bar.
+        XCTAssertTrue(UITestKit.scrollToMiddle(ownInfo, in: app, attempts: 12) || scrollUp(to: ownInfo, in: app), "the group's info icon is in reach")
+        ownInfo.tap()
+        let ownInfoText = element("info-shelf-entry-attributes-footer-text", in: app)
+        XCTAssertTrue(ownInfoText.waitForExistence(timeout: 10), "the group's info opens")
+        XCTAssertTrue(ownInfoText.label.contains("your value for this bag"), "the info says what Own means: \(ownInfoText.label)")
+        XCTAssertTrue(ownInfoText.label.contains("A change applies to this bag only"), "the info keeps its first paragraph: \(ownInfoText.label)")
+        app.buttons["info-shelf-entry-attributes-footer-close"].tap()
+        let infoClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: ownInfoText)
+        XCTAssertEqual(XCTWaiter().wait(for: [infoClosed], timeout: 10), .completed, "Close did not close the info")
 
         // The reference card in the averages section no longer draws the roast swatches (M2-T110): one place sets
         // and shows the level, the swatches above.

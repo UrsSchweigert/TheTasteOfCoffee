@@ -170,6 +170,22 @@ final class CataloguePictureLoader {
         return decoded(data, key: sizedKey, maxPixelSize: maxPixelSize)
     }
 
+    /// The picture's bytes, for the bag look of a "New today" card (M7-T108): from memory, else by the same one request
+    /// per id as `image(for:maxPixelSize:)`, under the same rules (unknown ids, pauses, Low Data Mode). Nil for the
+    /// placeholder. Nothing is written anywhere.
+    func data(for imageID: String?) async -> Data? {
+        guard let imageID, let id = ResourceID(imageID) else {
+            return nil
+        }
+        if let data = bytes.object(forKey: id.rawValue as NSString) {
+            return data as Data
+        }
+        guard !unknown.contains(id.rawValue), !isPaused, !isConstrained() else {
+            return nil
+        }
+        return await sharedLoad(id)
+    }
+
     /// The bytes of `id`, from the request that is already running for it or from a new one.
     private func sharedLoad(_ id: ResourceID) async -> Data? {
         let key = id.rawValue

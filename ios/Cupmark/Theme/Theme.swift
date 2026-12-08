@@ -376,19 +376,18 @@ private struct BagBackdrop: ViewModifier {
         }
     }
 
-    /// Stretched to the screen, so the colours stay where they are on the bag.
-    @ViewBuilder
+    /// The bag as the shelf draws it, label included (`BagFigure`, M7-T108), stretched to the screen, so the colours
+    /// stay where they are on the bag.
     private func picture(of choice: BagGraphicChoice) -> some View {
-        switch choice {
-        case .look(let image):
-            Image(decorative: image, scale: 1)
-                .resizable()
-                .allowsHitTesting(false)
-        case .art(let name):
-            Image(decorative: name)
-                .resizable()
-                .allowsHitTesting(false)
+        GeometryReader { proxy in
+            let layout = HomeSceneLayout(bagWidth: proxy.size.width)
+            if layout.bagHeight > 0 {
+                BagFigure(choice: choice, layout: layout)
+                    .scaleEffect(x: 1, y: proxy.size.height / layout.bagHeight, anchor: .top)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            }
         }
+        .allowsHitTesting(false)
     }
 }
 
@@ -515,13 +514,16 @@ struct TitlePillLabel: View {
 /// offered; put a `TitlePillLabel` in it. The whole capsule is the tap area.
 struct TitlePillButtonStyle: ButtonStyle {
     let kind: TitlePillKind
+    /// The pill takes the height it is offered (M14-T35): for pills that stand together and must be equally high
+    /// (`EqualHeightPills`). Off, the pill is as high as its label needs.
+    var fillsHeight = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: TitlePillMetrics.minimumHeight)
+            .frame(maxWidth: .infinity, minHeight: TitlePillMetrics.minimumHeight, maxHeight: fillsHeight ? .infinity : nil)
             .background {
                 TitlePillArt(kind: kind)
             }
@@ -534,6 +536,75 @@ extension ButtonStyle where Self == TitlePillButtonStyle {
     /// `.buttonStyle(.titlePill(.amber))`.
     static func titlePill(_ kind: TitlePillKind) -> TitlePillButtonStyle {
         TitlePillButtonStyle(kind: kind)
+    }
+
+    /// `.buttonStyle(.titlePill(.amber, fillsHeight: true))`: inside `EqualHeightPills`.
+    static func titlePill(_ kind: TitlePillKind, fillsHeight: Bool) -> TitlePillButtonStyle {
+        TitlePillButtonStyle(kind: kind, fillsHeight: fillsHeight)
+    }
+}
+
+/// Pills that stand together are equally high (M14-T35, owner 2026-12-08: on a small phone Brew Shot was lower than
+/// Add Brew with its second line): every pill gets the height of the one that needs the most, side by side in equal
+/// widths, or one under the other (`stacked`, at accessibility text sizes). The pills use
+/// `.titlePill(kind, fillsHeight: true)`. One pill alone has the whole width and its own height.
+struct EqualHeightPills: Layout {
+    var stacked = false
+    var spacing: CGFloat = 12
+
+    /// The frames of `count` pills in a row or a column of `width`, each `height` high. Pure, so it is tested.
+    static func frames(count: Int, width: CGFloat, height: CGFloat, stacked: Bool, spacing: CGFloat) -> [CGRect] {
+        guard count > 0 else {
+            return []
+        }
+        if stacked {
+            return (0..<count).map { index in
+                CGRect(x: 0, y: CGFloat(index) * (height + spacing), width: width, height: height)
+            }
+        }
+        let each = Self.pillWidth(count: count, width: width, stacked: false, spacing: spacing)
+        return (0..<count).map { index in
+            CGRect(x: CGFloat(index) * (each + spacing), y: 0, width: each, height: height)
+        }
+    }
+
+    static func pillWidth(count: Int, width: CGFloat, stacked: Bool, spacing: CGFloat) -> CGFloat {
+        guard count > 0, !stacked else {
+            return width
+        }
+        return max(0, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
+    }
+
+    /// The height every pill gets: the most any of them needs at its width.
+    private func commonHeight(_ subviews: Subviews, width: CGFloat) -> CGFloat {
+        let each = Self.pillWidth(count: subviews.count, width: width, stacked: stacked, spacing: spacing)
+        var height: CGFloat = 0
+        for subview in subviews {
+            height = max(height, subview.sizeThatFits(ProposedViewSize(width: each, height: nil)).height)
+        }
+        return height
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else {
+            return .zero
+        }
+        let width = proposal.width ?? 320
+        let height = commonHeight(subviews, width: width)
+        let frames = Self.frames(count: subviews.count, width: width, height: height, stacked: stacked, spacing: spacing)
+        return CGSize(width: width, height: frames.last?.maxY ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let height = commonHeight(subviews, width: bounds.width)
+        let frames = Self.frames(count: subviews.count, width: bounds.width, height: height, stacked: stacked, spacing: spacing)
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: frame.width, height: frame.height)
+            )
+        }
     }
 }
 

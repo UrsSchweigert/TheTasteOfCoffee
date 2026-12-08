@@ -38,6 +38,17 @@ final class NewTodayUITests: XCTestCase {
         }
         XCTAssertLessThan(header.frame.minY, cards.element(boundBy: 0).frame.minY, "the header is above its cards")
 
+        // The bag look (M7-T108): the first coffee has a picture, so its card is drawn as a bag that looks like the
+        // package once the look is made; the other two have none and keep the stock bag. No card shows a picture tile.
+        let lookMarkers = app.descendants(matching: .any).matching(identifier: "home-new-today-look")
+        XCTAssertTrue(lookMarkers.firstMatch.waitForExistence(timeout: 30), "the first card did not get its bag look")
+        XCTAssertEqual(lookMarkers.count, 1, "only the coffee with a picture has a look")
+        let firstCard = cards.element(boundBy: 0).frame
+        XCTAssertTrue(firstCard.insetBy(dx: -2, dy: -2).contains(lookMarkers.firstMatch.frame.origin), "the look is on the first card")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "catalogue-picture").count, 0, "no picture tile on a card")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "catalogue-picture-placeholder").count, 0, "no placeholder tile on a card")
+        XCTAssertEqual(cards.element(boundBy: 0).label, "\(firstCoffee), \(firstRoaster), new today", "the look changes nothing VoiceOver reads")
+
         // Explore is the section right under it (and above "Your bags": ExploreSectionUITests).
         let explore = element("home-explore-header", in: app)
         XCTAssertTrue(explore.waitForExistence(timeout: 10), "Explore")

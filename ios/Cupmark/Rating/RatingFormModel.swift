@@ -285,6 +285,13 @@ final class RatingFormModel {
         guard draft.score(for: criterion) != nil else {
             return nil
         }
+        return markersOnceScored(for: criterion)
+    }
+
+    /// What `markers(for:)` gives once the criterion has a score, whether it has one or not (M14-T35). The row
+    /// keeps the room of these lines free before the first tap, without showing them, so the tap moves nothing
+    /// below it. Never shown or read out before the score is set.
+    func markersOnceScored(for criterion: Vocabulary.Criterion) -> RatingMarkers? {
         let own = otherBrews.rows.first { row in row.criterion == criterion }?.mean
         let community = communityValues[criterion]
         guard own != nil || community != nil else {
@@ -297,7 +304,16 @@ final class RatingFormModel {
     /// does not anchor the rating, like the markers), for sweetness, and for a criterion or bag without a
     /// reference. Text only, the same for free and paid users, offline.
     func referenceLine(for criterion: Vocabulary.Criterion) -> RatingReferenceLine? {
-        guard draft.score(for: criterion) != nil, let reference, let spread = reference.range(for: criterion) else {
+        guard draft.score(for: criterion) != nil else {
+            return nil
+        }
+        return referenceLineOnceScored(for: criterion)
+    }
+
+    /// What `referenceLine(for:)` gives once the criterion has a score (M14-T35), for the room the row keeps free
+    /// before the first tap. Never shown or read out before the score is set.
+    func referenceLineOnceScored(for criterion: Vocabulary.Criterion) -> RatingReferenceLine? {
+        guard let reference, let spread = reference.range(for: criterion) else {
             return nil
         }
         return RatingReferenceLine(spread: spread, assumedArabica: reference.assumedArabica)

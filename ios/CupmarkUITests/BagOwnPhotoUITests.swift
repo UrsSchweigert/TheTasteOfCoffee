@@ -36,7 +36,7 @@ final class BagOwnPhotoUITests: XCTestCase {
         XCTAssertTrue(element("shelf-entry-bean", in: app).waitForExistence(timeout: 10), "the bag did not open")
     }
 
-    /// Whether the left margin beside the cards is blue, the colour of the made-up package's bag graphic (the look, M2-T156):
+    /// Whether the left margin beside the cards has a colour of the made-up package's bag graphic (the look, M2-T156; with its label since M7-T108):
     /// the blurred backdrop is the bag graphic as it sits on the shelf, never the photo taken (M2-T177). Without a look it
     /// is the stock art (kraft, black or cream), which is not blue.
     @MainActor
@@ -54,7 +54,10 @@ final class BagOwnPhotoUITests: XCTestCase {
             )
             context?.draw(dot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         }
-        return Int(bytes[2]) > Int(bytes[0])
+        // The backdrop is the bag as the shelf draws it, label included (M7-T108): the middle of the bag is its
+        // label, so the margin has one of the made-up package's colours, its blue or its red band. The stock art
+        // (kraft, black or cream) has its red, green and blue close together.
+        return max(Int(bytes[0]), Int(bytes[2])) > 2 * Int(bytes[1])
     }
 
     @MainActor

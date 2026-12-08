@@ -135,3 +135,7 @@ No owner cost decision is needed.
 - A coffee without a picture shows the bag art (not the neutral tile); a coffee with a picture shows its 40 pt picture tile (a neutral tile while it loads), in the same 72 pt frame height so the cards in one row line up.
 - The app holds the answer until the earlier of `next_change_at` and 24 hours after the request that got it, so a wrong `next_change_at` cannot keep CoffeeDB text beyond the 24-hour rule.
 - A card's page whose answer is no longer held shows one line ("This coffee is not shown any more") instead of an empty page.
+
+## Addendum, 2026-12-08 (M7-T108)
+
+- A card no longer shows the picture tile: it draws a bag as the shelf does (`BagFigure`), with the bag look made on the phone, in memory only, from the coffee's own picture by the shelf's maker (M2-T156); the stock bag shows while the picture loads, without a picture, with `pictures-enabled` off and for a poor look. Nothing of the picture or the look is written to disk (ADR 0072), and it is dropped with the title screen.

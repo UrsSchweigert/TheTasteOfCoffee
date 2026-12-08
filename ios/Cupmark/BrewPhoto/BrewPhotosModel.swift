@@ -222,20 +222,25 @@ final class BrewPhotosModel {
     }
 
     private func fail(_ error: any Error) {
+        failure = Self.failure(for: error)
+    }
+
+    /// What the screen says for an error of the encoder or the store (also used by the Brew Shot).
+    static func failure(for error: any Error) -> Failure {
         switch error {
         case let encoding as LabelPhotoEncodingError:
             switch encoding {
-            case .tooLarge: failure = .tooLarge
-            case .unreadableImage, .renderingFailed, .encodingFailed: failure = .unreadable
+            case .tooLarge: return .tooLarge
+            case .unreadableImage, .renderingFailed, .encodingFailed: return .unreadable
             }
         case let photo as BrewPhotoError:
             switch photo {
-            case .limitReached: failure = .limitReached
-            case .brewNotFound: failure = .brewNotFound
-            case .noPhotoFolder, .fileMissing: failure = .saveFailed
+            case .limitReached: return .limitReached
+            case .brewNotFound: return .brewNotFound
+            case .noPhotoFolder, .fileMissing: return .saveFailed
             }
         default:
-            failure = .saveFailed
+            return .saveFailed
         }
     }
 

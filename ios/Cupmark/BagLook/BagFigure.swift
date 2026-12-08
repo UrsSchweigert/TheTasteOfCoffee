@@ -1,0 +1,219 @@
+import SwiftUI
+
+/// What a bag is drawn as (M2-T177, M7-T108): the generated look of the bag (M2-T156) once it exists, else the stock
+/// art (kraft, black or cream). The shelf, the bag screen's top box, its backdrop and a "New today" card all draw the
+/// same choice with the same view (`BagFigure`), so a bag looks the same everywhere. Never the photo itself.
+enum BagGraphicChoice {
+    case look(BagLook)
+    case art(String)
+
+    /// The choice for a stored bag: its look, else the stock art of its local id.
+    static func choose(look: BagLook?, localID: UUID) -> BagGraphicChoice {
+        choose(look: look, art: HomeBagArt.name(for: localID))
+    }
+
+    /// The choice with a given stock art (a "New today" card has no local id).
+    static func choose(look: BagLook?, art: String) -> BagGraphicChoice {
+        if let look {
+            return .look(look)
+        }
+        return .art(art)
+    }
+
+    /// The stock art of the bag; nil where the look is drawn.
+    var artName: String? {
+        if case .art(let name) = self {
+            return name
+        }
+        return nil
+    }
+
+    var look: BagLook? {
+        if case .look(let look) = self {
+            return look
+        }
+        return nil
+    }
+}
+
+/// The layers `BagFigure` draws for a choice, as plain values (M7-T108): the one place that decides what is on a bag,
+/// so a test can say the shelf and the bag screen draw the same for the same look.
+struct BagFigureComposition: Equatable {
+    enum Picture: Equatable {
+        /// The bag in the package's colour (the look).
+        case tinted
+        /// The stock art with this name.
+        case art(String)
+    }
+
+    enum Label: Equatable {
+        /// The art's own label area, nothing drawn on it but the texts.
+        case plain
+        /// A cream label with bands of the package's second colour (a look without a good front).
+        case colour
+        /// The package's front with a cream strip under it.
+        case photo
+    }
+
+    let picture: Picture
+    let label: Label
+
+    init(_ choice: BagGraphicChoice) {
+        switch choice {
+        case .art(let name):
+            picture = .art(name)
+            label = .plain
+        case .look(let look):
+            picture = .tinted
+            label = look.label == nil ? .colour : .photo
+        }
+    }
+}
+
+/// A bag as the shelf draws it (M2-T59, M2-T156; one view for every place since M7-T108): the bag's picture and, on
+/// it, its label. With `title` and `score` (the shelf) the name and the score are written on the label; without
+/// them (the bag screen, where the name stands beside the bag, and a "New today" card) the label is drawn the same
+/// with no text on it. Everything is decoration: the caller labels the bag for VoiceOver.
+///
+/// With a look the bag has the package's colour; its label is the package's front with a cream strip under it (the
+/// name on the strip, the score on a small plate in the photo's corner) or, where there is no good front, a cream
+/// label with bands of the second colour and the name and score where they always are.
+struct BagFigure: View {
+    let choice: BagGraphicChoice
+    /// The numbers of the shelf scene the bag is drawn with: its size and where the labels are.
+    let layout: HomeSceneLayout
+    var title: String? = nil
+    var score: String? = nil
+    /// The name on a bag (M2-T90): 12 pt, scaled with the text size; the cap is `HomeSceneLayout.bagNameLargestSize`.
+    @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = HomeSceneLayout.bagNameBaseSize
+
+    /// The score's size: fixed, so it never shrinks below what reads on a bag (M2-T65).
+    static let scoreSize: CGFloat = 11
+
+    var body: some View {
+        let composition = BagFigureComposition(choice)
+        picture
+            .frame(width: layout.bagWidth, height: layout.bagHeight)
+            .allowsHitTesting(false)
+            .overlay(alignment: .topLeading) {
+                switch composition.label {
+                case .photo:
+                    if let front = choice.look?.label {
+                        photoLabel(front: front)
+                    }
+                case .colour:
+                    ZStack(alignment: .topLeading) {
+                        if let look = choice.look {
+                            colourLabel(accent: look.accent)
+                        }
+                        plainLabel
+                    }
+                case .plain:
+                    plainLabel
+                }
+            }
+            .frame(width: layout.bagWidth, height: layout.bagHeight)
+    }
+
+    @ViewBuilder
+    private var picture: some View {
+        switch choice {
+        case .look(let look):
+            Image(decorative: look.bag, scale: 1)
+                .resizable()
+        case .art(let name):
+            Image(decorative: name)
+                .resizable()
+        }
+    }
+
+    /// The name takes the room the score leaves (it wraps, then scales down); the score is
+    /// on a line of its own at the bottom of the label with a fixed size, so it is never the
+    /// part that shrinks or is cut. Both are in the label's frame and clip nothing.
+    @ViewBuilder
+    private var plainLabel: some View {
+        if title != nil || score != nil {
+            VStack(spacing: 1) {
+                if let title {
+                    Text(verbatim: title)
+                        .font(.system(size: HomeSceneLayout.bagNameSize(scaled: scaledNameSize), weight: .semibold))
+                        .foregroundStyle(Theme.espresso)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(score == nil ? HomeSceneLayout.bagNameLinesWithoutScore : 2)
+                        .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                if let score {
+                    scoreText(score)
+                }
+            }
+            .frame(width: layout.labelSize.width, height: layout.labelSize.height)
+            .offset(x: layout.labelOrigin.x, y: layout.labelOrigin.y)
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func scoreText(_ score: String) -> some View {
+        Text(verbatim: score)
+            .font(.system(size: BagFigure.scoreSize, weight: .bold, design: .rounded))
+            .monospacedDigit()
+            .foregroundStyle(Theme.espresso)
+            .lineLimit(1)
+            .minimumScaleFactor(0.9)
+            .fixedSize()
+    }
+
+    private func photoScore(_ score: String) -> some View {
+        scoreText(score)
+            .padding(.horizontal, HomeSceneLayout.photoScorePadding.width)
+            .padding(.vertical, HomeSceneLayout.photoScorePadding.height)
+            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+            .padding(HomeSceneLayout.photoScoreInset)
+    }
+
+    private func colourLabel(accent: PackageRGB) -> some View {
+        let frame = layout.colourLabelFrame
+        return VStack(spacing: 0) {
+            Theme.packageColour(accent)
+                .frame(height: layout.colourBandTop)
+            Theme.cream
+            Theme.packageColour(accent)
+                .frame(height: layout.colourBandBottom)
+        }
+        .frame(width: frame.width, height: frame.height)
+        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .offset(x: frame.minX, y: frame.minY)
+        .allowsHitTesting(false)
+    }
+
+    /// The name has the strip's full width and up to two lines (M2-T167); the score is on a small cream plate in the
+    /// photo's top trailing corner, so it never takes room from the name. Without a name the strip is plain cream.
+    private func photoLabel(front: CGImage) -> some View {
+        let frame = layout.photoLabelFrame
+        return VStack(spacing: 0) {
+            Image(decorative: front, scale: 1)
+                .resizable()
+                .scaledToFill()
+                .frame(width: layout.photoSize.width, height: layout.photoSize.height)
+                .clipped()
+                .overlay(alignment: .topTrailing) {
+                    if let score {
+                        photoScore(score)
+                    }
+                }
+            Text(verbatim: title ?? String())
+                .font(.system(size: layout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
+                .foregroundStyle(Theme.espresso)
+                .multilineTextAlignment(.center)
+                .lineLimit(2)
+                .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
+                .frame(width: layout.stripNameWidth, height: layout.photoStripHeight)
+                .frame(width: frame.width)
+                .background(Theme.cream)
+        }
+        .frame(width: frame.width, height: frame.height)
+        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .offset(x: frame.minX, y: frame.minY)
+        .allowsHitTesting(false)
+    }
+}

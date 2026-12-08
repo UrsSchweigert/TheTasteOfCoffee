@@ -32,18 +32,26 @@ final class BagLookLibrary {
     @ObservationIgnored private let maker: BagLookMaker
     /// The source key each bag was last settled with.
     @ObservationIgnored private var keys: [UUID: String] = [:]
-    /// The source keys that gave nothing this time (the catalogue picture did not load, or the work could not run):
-    /// not tried again until `retryFailed()`, so a save or a page of the shelf repeats no request.
+    /// The source keys whose work could not run this time: not tried again until `retryFailed()`, so a save or a page
+    /// of the shelf repeats no work.
     @ObservationIgnored private var failed: Set<String> = []
+    /// The source keys whose picture did not load (M7-T108), with the time from which a refresh asks again: the
+    /// pictures may be switched off on the server and come on later, with the app still open. One request per key and
+    /// pause at most, so nothing loops.
+    @ObservationIgnored private var loadRetries: [String: Date] = [:]
+    @ObservationIgnored private let now: () -> Date
+    /// How long a picture that did not load is left alone.
+    static let loadRetryPause: TimeInterval = 60
     @ObservationIgnored private var queue: [UUID] = []
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var client: APIClient?
     @ObservationIgnored private var isStopped = false
 
-    init(store: AccountStore, files: BagLookStore?, maker: BagLookMaker) {
+    init(store: AccountStore, files: BagLookStore?, maker: BagLookMaker, now: @escaping () -> Date = { Date() }) {
         self.store = store
         self.files = files
         self.maker = maker
+        self.now = now
     }
 
     func look(of entry: UUID) -> BagLook? {
@@ -74,6 +82,7 @@ final class BagLookLibrary {
     /// library).
     func retryFailed() {
         failed = []
+        loadRetries = [:]
     }
 
     func waitUntilIdle() async {
@@ -127,6 +136,9 @@ final class BagLookLibrary {
         if failed.contains(key) {
             return
         }
+        if let retryAt = loadRetries[key], now() < retryAt {
+            return
+        }
         let kept = await Task.detached(priority: .utility) { () -> (BagLookRecord, BagLook?)? in
             guard let record = files.record(of: entry), record.source == key else {
                 return nil
@@ -145,8 +157,10 @@ final class BagLookLibrary {
             }
             do {
                 data = try await client.catalogueImage(id)
+                loadRetries[key] = nil
             } catch {
-                failed.insert(key)
+                // Not for good: the picture may be there later (M7-T108). The next refresh after the pause asks again.
+                loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
                 return
             }
         }

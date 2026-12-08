@@ -92,10 +92,23 @@ final class BagLookUITests: XCTestCase {
         let graphic = UITestKit.element("shelf-entry-bag-graphic", in: app)
         XCTAssertTrue(graphic.waitForExistence(timeout: 10), "no bag graphic in the top box")
         XCTAssertTrue(try hasThePackagesColour(graphic), "the graphic did not take the package's colour")
+        // The bag looks like the bag (M7-T108): the package's front is on its label with the cream strip under it,
+        // exactly as on the shelf (the top box drew the plain coloured bag before).
+        let bagPicture = graphic.screenshot().image
+        let bagStrip = try colour(of: bagPicture, x: 0.25, y: 0.895)
+        let stripIsCream: Bool = bagStrip.red > 220 && bagStrip.green > 200 && bagStrip.blue > 170
+        XCTAssertTrue(stripIsCream, "no cream strip on the bag screen's bag: \(bagStrip)")
+        let bagFront = try colour(of: bagPicture, x: 0.3, y: 0.3)
+        XCTAssertLessThan(bagFront.green, 160, "no package front on the bag screen's bag: \(bagFront)")
+        // The same composition as the shelf's tile at the same places.
+        XCTAssertEqual(isCream, stripIsCream, "the strip differs between the shelf and the bag screen")
+        XCTAssertEqual(front.green < 160, bagFront.green < 160, "the front differs between the shelf and the bag screen")
         XCTAssertFalse(UITestKit.element("shelf-entry-package-photo-own", in: app).exists, "no photo view")
-        // The margin beside the cards is the blurred bag graphic, not the photo: the package's blue, not the brown marble.
+        // The margin beside the cards is the blurred bag as the shelf draws it, label included (M7-T108): the middle
+        // of the bag is its label, so the margin has the package's own colours (its blue or its red band; before
+        // M7-T108 the plain blue bag), not the brown marble, whose red, green and blue lie close together.
         let margin = try colour(of: screen.image, x: 0.012, y: 0.3)
-        XCTAssertGreaterThan(margin.blue, margin.red, "no package background: \(margin)")
+        XCTAssertGreaterThan(max(margin.red, margin.blue), 2 * margin.green, "no package background: \(margin)")
     }
 
     @MainActor

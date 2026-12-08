@@ -204,8 +204,12 @@ final class ShownScaleTests: XCTestCase {
         let current = try addBrew(bag.store, to: bag.entry, version: tenPointVersion, score: nil, day: 3)
         let criterion = try StoreFixtures.first(Vocabulary.Criterion.self)
         let model = asBeanBuild { RatingFormModel(brew: current.localID, store: bag.store) }
+        // Before the score nothing is shown, and the room the row keeps is for the markers that come (M14-T35).
+        XCTAssertNil(model.markers(for: criterion))
+        let kept = try XCTUnwrap(model.markersOnceScored(for: criterion))
         model.setScore(3, for: criterion)
         let markers = try XCTUnwrap(model.markers(for: criterion))
+        XCTAssertEqual(markers, kept)
         XCTAssertEqual(try XCTUnwrap(markers.own), 3.5, accuracy: 0.0001)
         let rules = BeanRatingRules(scale: RatingDraft.scale)
         XCTAssertEqual(rules.fraction(of: 3.5), 0.7, accuracy: 0.0001, "the end of three and a half beans of five")

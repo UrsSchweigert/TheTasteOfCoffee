@@ -24,11 +24,11 @@ final class BagGraphicTests: XCTestCase {
         let look = try XCTUnwrap(BagLook(record))
         let choice = BagGraphicChoice.choose(look: look, localID: UUID())
         XCTAssertNil(choice.artName)
-        guard case .look(let image) = choice else {
+        guard case .look(let chosen) = choice else {
             return XCTFail("the look is the choice")
         }
-        XCTAssertEqual(image.width, look.bag.width)
-        XCTAssertEqual(image.height, look.bag.height)
+        XCTAssertEqual(chosen.bag.width, look.bag.width)
+        XCTAssertEqual(chosen.bag.height, look.bag.height)
     }
 
     /// The bag screen's backdrop takes the same choice as the top box and never the look's photo-derived `backdrop`.

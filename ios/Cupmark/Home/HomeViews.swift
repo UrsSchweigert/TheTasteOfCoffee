@@ -47,10 +47,9 @@ struct HomeActionsView: View {
     }
 
     private var pills: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: 12))
-            : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
+        // Both pills are equally high whenever both are shown (M14-T35): Add Brew's second line must not make it
+        // higher than Brew Shot.
+        return EqualHeightPills(stacked: dynamicTypeSize.isAccessibilitySize, spacing: 12) {
             // Only while a brew of the last 20 minutes exists (M14-T3); otherwise Add Brew has the row to itself.
             if cupShot.hasRecentBrew {
                 Button {
@@ -58,7 +57,7 @@ struct HomeActionsView: View {
                 } label: {
                     TitlePillLabel(kind: .dark, icon: Theme.Art.iconCupShot, title: L10n.homeCupShot)
                 }
-                .buttonStyle(.titlePill(.dark))
+                .buttonStyle(.titlePill(.dark, fillsHeight: true))
                 .disabled(!cupShot.canTakePhoto)
                 .accessibilityHint(cupShotHint)
                 .accessibilityIdentifier("home-cup-shot")
@@ -71,7 +70,7 @@ struct HomeActionsView: View {
             } label: {
                 TitlePillLabel(kind: .amber, icon: Theme.Art.iconAddBrew, title: L10n.homeAddBrew, detail: HomeAddBrewLabel.secondLine(bag: brewBag?.title))
             }
-            .buttonStyle(.titlePill(.amber))
+            .buttonStyle(.titlePill(.amber, fillsHeight: true))
             .disabled(brewBag == nil)
             // "Add Brew, <bag>" (M14-T3); the bag's name stays on the phone (ADR 0058).
             .accessibilityLabel(addBrewLabel)

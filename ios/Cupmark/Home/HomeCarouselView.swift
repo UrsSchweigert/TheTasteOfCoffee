@@ -149,12 +149,6 @@ struct HomeCarouselView: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 34
-    /// The name on a bag (M2-T90): 12 pt, two more than before; the cap is `HomeSceneLayout.bagNameLargestSize`.
-    @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = HomeSceneLayout.bagNameBaseSize
-
-    /// The score's size: fixed, so it never shrinks below what reads on a bag (M2-T65).
-    private static let scoreSize: CGFloat = 11
-
     /// UI tests only: the launch argument `-CupmarkTilesPerPage 2` makes a
     /// page two tiles, so the few seeded bags still need the arrows and show the dots.
     private static let tilesPerPageOverride: Int? = {
@@ -686,127 +680,11 @@ struct HomeCarouselView: View {
 
     // MARK: - A bag
 
-    /// The bag's picture with its name on the label area, in dark espresso. The name wraps, scales
-    /// down and is limited to a few lines, so a long name never leaves the label.
-    ///
-    /// With a look made from the bag's photo (M2-T156) the bag has the package's colour; its label is the package's
-    /// front with the name and score on a cream strip under it, or, where there is no good front, a cream label with
-    /// bands of the second colour and the name and score where they always are. All pictures are decorative.
+    /// The bag's picture with its name and score on the label: the one bag view of the app (`BagFigure`, M7-T108),
+    /// so the bag screen draws the same bag. All pictures are decorative.
     private func bagFace(title: String, score: String?, art: String, look: BagLook?) -> some View {
-        bagPicture(art: art, look: look)
-            .frame(width: layout.bagWidth, height: layout.bagHeight)
-            .allowsHitTesting(false)
-            .overlay(alignment: .topLeading) {
-                if let look, let front = look.label {
-                    photoLabel(front: front, title: title, score: score)
-                } else {
-                    ZStack(alignment: .topLeading) {
-                        if let look {
-                            colourLabel(accent: look.accent)
-                        }
-                        plainLabel(title: title, score: score)
-                    }
-                }
-            }
-            .frame(width: layout.bagWidth, height: layout.bagHeight)
+        BagFigure(choice: BagGraphicChoice.choose(look: look, art: art), layout: layout, title: title, score: score)
             .contentShape(Rectangle())
-    }
-
-    @ViewBuilder
-    private func bagPicture(art: String, look: BagLook?) -> some View {
-        if let look {
-            Image(decorative: look.bag, scale: 1)
-                .resizable()
-        } else {
-            Image(decorative: art)
-                .resizable()
-                .allowsHitTesting(false)
-        }
-    }
-
-    /// The name takes the room the score leaves (it wraps, then scales down); the score is
-    /// on a line of its own at the bottom of the label with a fixed size, so it is never the
-    /// part that shrinks or is cut. Both are in the label's frame and clip nothing.
-    private func plainLabel(title: String, score: String?) -> some View {
-        VStack(spacing: 1) {
-            Text(verbatim: title)
-                .font(.system(size: HomeSceneLayout.bagNameSize(scaled: scaledNameSize), weight: .semibold))
-                .foregroundStyle(Theme.espresso)
-                .multilineTextAlignment(.center)
-                .lineLimit(score == nil ? HomeSceneLayout.bagNameLinesWithoutScore : 2)
-                .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if let score {
-                scoreText(score)
-            }
-        }
-        .frame(width: layout.labelSize.width, height: layout.labelSize.height)
-        .offset(x: layout.labelOrigin.x, y: layout.labelOrigin.y)
-        .allowsHitTesting(false)
-    }
-
-    private func scoreText(_ score: String) -> some View {
-        Text(verbatim: score)
-            .font(.system(size: Self.scoreSize, weight: .bold, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(Theme.espresso)
-            .lineLimit(1)
-            .minimumScaleFactor(0.9)
-            .fixedSize()
-    }
-
-    private func photoScore(_ score: String) -> some View {
-        scoreText(score)
-            .padding(.horizontal, HomeSceneLayout.photoScorePadding.width)
-            .padding(.vertical, HomeSceneLayout.photoScorePadding.height)
-            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
-            .padding(HomeSceneLayout.photoScoreInset)
-    }
-
-    private func colourLabel(accent: PackageRGB) -> some View {
-        let frame = layout.colourLabelFrame
-        return VStack(spacing: 0) {
-            Theme.packageColour(accent)
-                .frame(height: layout.colourBandTop)
-            Theme.cream
-            Theme.packageColour(accent)
-                .frame(height: layout.colourBandBottom)
-        }
-        .frame(width: frame.width, height: frame.height)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-        .offset(x: frame.minX, y: frame.minY)
-        .allowsHitTesting(false)
-    }
-
-    /// The name has the strip's full width and up to two lines (M2-T167); the score is on a small cream plate in the
-    /// photo's top trailing corner, so it never takes room from the name.
-    private func photoLabel(front: CGImage, title: String, score: String?) -> some View {
-        let frame = layout.photoLabelFrame
-        return VStack(spacing: 0) {
-            Image(decorative: front, scale: 1)
-                .resizable()
-                .scaledToFill()
-                .frame(width: layout.photoSize.width, height: layout.photoSize.height)
-                .clipped()
-                .overlay(alignment: .topTrailing) {
-                    if let score {
-                        photoScore(score)
-                    }
-                }
-            Text(verbatim: title)
-                .font(.system(size: layout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
-                .foregroundStyle(Theme.espresso)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
-                .frame(width: layout.stripNameWidth, height: layout.photoStripHeight)
-                .frame(width: frame.width)
-                .background(Theme.cream)
-        }
-        .frame(width: frame.width, height: frame.height)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-        .offset(x: frame.minX, y: frame.minY)
-        .allowsHitTesting(false)
     }
 
     // MARK: - Arrows and dots

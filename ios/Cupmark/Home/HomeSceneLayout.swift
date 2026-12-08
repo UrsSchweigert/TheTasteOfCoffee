@@ -21,6 +21,12 @@ struct HomeSceneLayout: Equatable, Sendable {
         scale = Self.scale(width: width, screenHeight: screenHeight)
     }
 
+    /// The numbers for one bag drawn `bagWidth` points wide, away from the shelf (M7-T108: a "New today" card, the
+    /// backdrop of the bag screen): the same proportions as a bag of the scene.
+    init(bagWidth: CGFloat) {
+        scale = bagWidth > 0 ? bagWidth / CGFloat(Scene.tileWidth) : 0
+    }
+
     /// The scale for a scene that may use `width` points on a screen `screenHeight` points high.
     /// Zero for a size that is not known yet.
     static func scale(width: CGFloat, screenHeight: CGFloat) -> CGFloat {
