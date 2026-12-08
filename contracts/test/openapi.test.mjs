@@ -40,7 +40,8 @@ import {
   loadOpenApi,
   loadVocabularyContext,
   parseOpenApi,
-  patternProblems, checkRoasterDescription,
+  patternProblems,
+  checkRoasterDescription,
 } from '../lib/openapi.mjs';
 import { collectIds, loadVocabulary } from '../lib/vocabulary.mjs';
 

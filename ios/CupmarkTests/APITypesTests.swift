@@ -205,7 +205,8 @@ final class APITypesTests: XCTestCase {
             prefillAttributes: attributes,
             imageId: id(1),
             coffeedbUrl: coffeeUrl,
-            beanId: id(2)
+            beanId: id(2),
+            roasterDescription: "A made-up description.\nIts second line."
         )
         let fields = API.LabelPhotoUploadFields(
             key: "uploads/\(id(3)).jpg",
@@ -742,6 +743,28 @@ final class APITypesTests: XCTestCase {
     }
 
     // MARK: - Community and rankings (M4-T3, ADR 0046)
+
+    /// An app built on 0.27.0 has no `roasterDescription` (M7-T115). `API.CatalogueCoffee` has no such property either,
+    /// and is decoded by the same synthesised code, so it stands in for the older detail type.
+    func testADetailWithARoasterDescriptionDecodesIntoATypeWithoutIt() throws {
+        let detail = API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: id(9),
+            name: "Example coffee",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000",
+            roasterDescription: "A made-up description.\nIts second line."
+        )
+        let data = try encoder().encode(detail)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("\"roaster_description\""))
+
+        let older = try JSONDecoder().decode(API.CatalogueCoffee.self, from: data)
+
+        XCTAssertEqual(older.catalogueCoffeeId, detail.catalogueCoffeeId)
+        XCTAssertEqual(older.name, detail.name)
+        XCTAssertFalse(API.CatalogueCoffee.propertyNames.contains("roaster_description"))
+    }
 
     func testTheCommunityAnswersDecodeWithOnlyTheirStatusAndTheRoutesAreGetsWithAPaid403() throws {
         let none = try JSONDecoder().decode(API.Community.self, from: Data(#"{"status":"not_enough_ratings"}"#.utf8))
