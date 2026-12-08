@@ -365,7 +365,9 @@ enum UITestCataloguePickMode: String, Sendable {
         case ("GET", "catalogue_pictures", 2):
             // The small picture of the first coffee (M7-T94); any other id is unknown. With the package-look argument
             // it is the large made-up package, whose front can be cut for a card's bag (M7-T108 follow-up).
+            // With the plain-product-shot argument (M7-T111) it is that package too, in which no package is "found".
             let large = ProcessInfo.processInfo.arguments.contains(UITestFixtures.packageLookArgument)
+                || ProcessInfo.processInfo.arguments.contains(UITestFixtures.plainProductShotArgument)
             let picture = large ? UITestFixtures.packageJPEG() : UITestFixtures.catalogueImageJPEG()
             return parts[1] == UITestFixtures.pickPictureID ? (200, picture) : (404, Data())
         case ("POST", "beans", 1):

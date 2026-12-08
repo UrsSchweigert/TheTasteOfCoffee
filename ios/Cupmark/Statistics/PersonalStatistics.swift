@@ -267,6 +267,12 @@ extension PersonalStatistics {
     /// The most-picked notes, a note counted once per rating. Equal counts keep the
     /// vocabulary order, so the list is the same on every run.
     static func topFlavourNotes(of ratings: [RatingValues]) -> [FlavourNoteCount] {
+        Array(rankedFlavourNotes(of: ratings).prefix(StatisticsRules.topFlavourNoteCount))
+    }
+
+    /// Every picked note with its count, most first; the order `topFlavourNotes` and the rating screen's usual
+    /// notes (M14-T16) take their first ones from.
+    static func rankedFlavourNotes(of ratings: [RatingValues]) -> [FlavourNoteCount] {
         var counts: [Vocabulary.FlavourNote: Int] = [:]
         for rating in ratings {
             for note in Set(rating.knownFlavourNotes) {
@@ -279,7 +285,7 @@ extension PersonalStatistics {
         let sorted = ordered.sorted { lhs, rhs in
             lhs.count.count != rhs.count.count ? lhs.count.count > rhs.count.count : lhs.index < rhs.index
         }
-        return sorted.prefix(StatisticsRules.topFlavourNoteCount).map { entry in entry.count }
+        return sorted.map { entry in entry.count }
     }
 
     /// The method with the best mean `overall` score among methods with enough rated brews.

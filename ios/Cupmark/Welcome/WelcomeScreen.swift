@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The welcome (M2-T124), a sheet over the title screen: what the first month includes, the two ways to go on
-/// afterwards (free use, or the subscription monthly or yearly), "View plans", "Watch how it works" while there is a
-/// video, "Do not show again" and Close. It says only what the paywall says (no price: the plans and their prices are
+/// The welcome (M2-T124), a sheet over the home screen once after onboarding and from its row in Settings afterwards
+/// (M14-T10): what the first month includes, the two ways to go on afterwards (free use, or the subscription monthly
+/// or yearly), "View plans", "Watch how it works" while there is a video, and Close. There is no switch: it is shown
+/// once. It says only what the paywall says (no price: the plans and their prices are
 /// StoreKit's, on the paywall). For a person past the first month or subscribed, the first month is not described as
 /// running. Nothing is typed and nothing is sent.
 ///
-/// Identifiers: `welcome`, `welcome-close`, `welcome-first-month`, `welcome-view-plans`, `welcome-video`,
-/// `welcome-do-not-show`.
+/// Identifiers: `welcome`, `welcome-close`, `welcome-first-month`, `welcome-view-plans`, `welcome-video`.
 struct WelcomeScreen: View {
     let model: WelcomeModel
     @Environment(\.dismiss) private var dismiss
@@ -21,7 +21,9 @@ struct WelcomeScreen: View {
                 VStack(alignment: .leading, spacing: 16) {
                     firstMonthCard
                     waysCard
-                    actionsCard
+                    if hasActions {
+                        actionsCard
+                    }
                 }
                 .padding(16)
             }
@@ -132,7 +134,12 @@ struct WelcomeScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    /// View plans, the video while there is one, and Do not show again.
+    /// Whether the last card has anything in it: a subscribed person without a video gets no empty card.
+    private var hasActions: Bool {
+        model.content != .subscribed || videoURL != nil
+    }
+
+    /// View plans, and the video while there is one.
     private var actionsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             if model.content != .subscribed {
@@ -150,17 +157,6 @@ struct WelcomeScreen: View {
             if let videoURL {
                 ExplainerVideoButton(url: videoURL, identifier: "welcome-video")
             }
-            Toggle(isOn: Binding(
-                get: { model.doNotShowAgain },
-                set: { value in model.setDoNotShowAgain(value) }
-            )) {
-                Text(L10n.welcomeDoNotShowAgain)
-                    .foregroundStyle(Theme.textPrimary)
-            }
-            .tint(Theme.accent)
-            .minimumTapTarget()
-            .accessibilityHint(Text(L10n.welcomeDoNotShowAgainHint))
-            .accessibilityIdentifier("welcome-do-not-show")
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .themeCardPanel()

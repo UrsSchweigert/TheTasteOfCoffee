@@ -18,6 +18,8 @@ enum L10n {
     static var rootVocabularyErrorTitle: LocalizedStringKey { "root.vocabulary_error.title" }
     static var rootVocabularyErrorMessage: LocalizedStringKey { "root.vocabulary_error.message" }
     static var rootScanBag: LocalizedStringKey { "root.scan_bag" }
+    /// The one invitation of the first-run home screen (M14-T13).
+    static var homeFirstBag: LocalizedStringKey { "home.first_bag" }
     static var scannerTitle: LocalizedStringKey { "scanner.title" }
     static var scannerChecking: LocalizedStringKey { "scanner.checking" }
     static var scannerHint: LocalizedStringKey { "scanner.hint" }
@@ -318,6 +320,8 @@ enum L10n {
     static var ratingIntensityClear: LocalizedStringKey { "rating.intensity.clear" }
     static var ratingNotesHeader: LocalizedStringKey { "rating.notes.header" }
     static var ratingNotesChoose: LocalizedStringKey { "rating.notes.choose" }
+    static var ratingNotesUsual: LocalizedStringKey { "rating.notes.usual" }
+    static var ratingNotesUsualHint: LocalizedStringKey { "rating.notes.usual.hint" }
     static var ratingNotesFooter: LocalizedStringKey { "rating.notes.footer" }
     static var ratingNotesPicked: LocalizedStringKey { "rating.notes.picked" }
     static var ratingNotesMax: LocalizedStringKey { "rating.notes.max" }
@@ -974,8 +978,9 @@ enum L10n {
     static var welcomeFreeBody: LocalizedStringKey { "welcome.free.body" }
     static var welcomeSubscriptionTitle: LocalizedStringKey { "welcome.subscription.title" }
     static var welcomeSubscriptionBody: LocalizedStringKey { "welcome.subscription.body" }
-    static var welcomeDoNotShowAgain: LocalizedStringKey { "welcome.do_not_show_again" }
-    static var welcomeDoNotShowAgainHint: LocalizedStringKey { "welcome.do_not_show_again.hint" }
+    // M14-T10: the welcome's row in Settings (the sheet itself shows once).
+    static var settingsWelcomeRow: LocalizedStringKey { "settings.welcome.row" }
+    static var settingsWelcomeRowHint: LocalizedStringKey { "settings.welcome.row.hint" }
     static var welcomeWatchVideo: LocalizedStringKey { "welcome.watch_video" }
     static var welcomeWatchVideoHint: LocalizedStringKey { "welcome.watch_video.hint" }
     static var settingsSubscriptionState: LocalizedStringKey { "settings.subscription.state" }

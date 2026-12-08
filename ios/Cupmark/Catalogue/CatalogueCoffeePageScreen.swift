@@ -8,8 +8,13 @@ struct CatalogueCoffeePageContext {
     let countryCode: String?
     /// The pick flow's steps for "Add to shelf"; nil hides the button (nothing to save to).
     let addToShelf: CataloguePickFlow?
-    /// The loader of the coffee's picture (M7-T94); nil shows the placeholder only.
+    /// The loader of the coffee's picture (M7-T94); nil shows the stock bag only.
     var pictures: CataloguePictureLoader? = nil
+    /// The session's bag looks (M7-T108, M7-T111): the bag at the top is drawn from them, so it is the bag of the
+    /// "New today" card that opened the page. Nil shows the stock bag only.
+    var looks: NewTodayLooks? = nil
+    /// The stock bag to start with (a "New today" card's own); nil takes one by the coffee's id.
+    var bagArt: String? = nil
 
     var locale: Locale { BeanEntryScreen.locale(for: language) }
 }
@@ -175,7 +180,7 @@ struct CatalogueCoffeePageScreen: View {
 
     var body: some View {
         List {
-            picture
+            bagSection
             nameSection
             factsSection
             creditSection
@@ -197,20 +202,19 @@ struct CatalogueCoffeePageScreen: View {
         L10n.catalogueCoffeeAddToShelfSpoken(coffee.name)
     }
 
-    /// The picture at the top, full width and a fixed height, a neutral tile while it loads or without one. Decorative:
-    /// the coffee's name below is what VoiceOver reads (ADR 0072 point 2).
-    @ViewBuilder
-    private var picture: some View {
-        if coffee.imageId != nil {
-            pictureSection
-        }
-    }
-
-    private var pictureSection: some View {
+    /// The bag at the top (M7-T111, owner 2026-12-08): the bag of a "New today" card, bigger, in place of the plain
+    /// picture. The coffee's picture is on it, as the cut front or whole; the stock bag stands while it loads and
+    /// for a coffee without a picture. Decorative: the coffee's name below is what VoiceOver reads (ADR 0072 point 2).
+    private var bagSection: some View {
         Section {
-            CataloguePictureView(imageID: coffee.imageId, loader: context.pictures, style: .page)
-                .frame(maxWidth: .infinity)
-                .listRowInsets(EdgeInsets())
+            CatalogueCoffeeBag(
+                imageID: coffee.imageId,
+                art: context.bagArt ?? CatalogueCoffeeBag.art(forCoffee: coffee.catalogueCoffeeId),
+                pictures: context.pictures,
+                looks: context.looks
+            )
+            .frame(maxWidth: .infinity)
+            .listRowInsets(EdgeInsets())
         }
         .listRowBackground(Color.clear)
     }

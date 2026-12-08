@@ -157,7 +157,8 @@ final class UITestHarness {
             auth = config.map { UITestAuth.model(config: $0, signedInAs: signedIn ? UITestFixtures.account : nil) }
             sync = client.map { client in
                 SyncHost(
-                    makeStore: { _ in try UITestFixtures.seed(withProfile: withProfile).store },
+                    // The fixture's store, or an empty one for the first-run home screen (M14-T13).
+                    makeStore: { _ in try UITestFixtures.shelfStore(withProfile: withProfile) },
                     makeEngine: { _, store in
                         SyncEngine(store: store, client: client, isCurrentAccount: { false })
                     },

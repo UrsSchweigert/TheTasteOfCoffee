@@ -87,7 +87,7 @@ final class BagScreenUITests: XCTestCase {
             right = button.frame.maxX
         }
         XCTAssertLessThanOrEqual(right, window.maxX, "the row runs off the screen")
-        XCTAssertEqual(app.buttons["shelf-entry-brew"].label, "Log a Brew")
+        XCTAssertEqual(app.buttons["shelf-entry-brew"].label, "Add Brew", "the one word for starting a brew (M14-T11)")
         XCTAssertEqual(app.buttons["shelf-entry-repeat-last"].label, "Repeat Last Brew")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "bag-screen-top"
@@ -168,7 +168,7 @@ final class BagScreenUITests: XCTestCase {
             ("Merkmale", app.buttons["form-characteristics-header"]),
             ("the recipes", app.buttons["form-repeat-header"]),
             ("the reference card", element("reference-card", in: app)),
-            ("My brews", app.buttons["form-averages-header"]),
+            ("Your brews", app.buttons["form-averages-header"]),
             ("the photos", app.buttons["form-photos-header"]),
             ("Details", app.buttons["form-details-header"]),
         ]
@@ -191,7 +191,7 @@ final class BagScreenUITests: XCTestCase {
             ("the catalogue record", element("catalogue-coffee", in: app)),
             ("the recipes", app.buttons["form-repeat-header"]),
             ("the reference card", element("reference-card", in: app)),
-            ("My brews", app.buttons["form-averages-header"]),
+            ("Your brews", app.buttons["form-averages-header"]),
             ("the photos", app.buttons["form-photos-header"]),
             ("Details", app.buttons["form-details-header"]),
         ]

@@ -107,8 +107,8 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         // In the order of the screen: the scrolling goes down only.
         let rows: [(icon: String, row: XCUIElement, name: String)] = [
             ("info-settings-consent", app.switches["settings-consent"], "Share Ratings Anonymously"),
-            ("info-settings-nearby-footer", app.switches["settings-nearby-toggle"], "Show nearby places on the title screen"),
-            ("info-settings-photo-backup-footer", app.switches["settings-photo-backup"], "Include brew photos in the device backup"),
+            ("info-settings-nearby-footer", app.switches["settings-nearby-toggle"], "Show nearby places on Home"),
+            ("info-settings-photo-backup-footer", app.switches["settings-photo-backup"], "Include Brew Shots in the device backup"),
             ("info-settings-subscription-footer", app.buttons["settings-subscription-manage"], "Manage subscription"),
             ("info-settings-notes-note", app.staticTexts["Private Notes"], "Private Notes"),
             ("info-account-deletion-settings-footer", element("settings-delete-account", in: app), "Delete Account"),

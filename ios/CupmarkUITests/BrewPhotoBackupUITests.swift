@@ -75,7 +75,7 @@ final class BrewPhotoBackupUITests: XCTestCase {
         }
         scrollUntilHittable(toggle, in: app)
 
-        XCTAssertEqual(toggle.label, "Include brew photos in the device backup")
+        XCTAssertEqual(toggle.label, "Include Brew Shots in the device backup")
         XCTAssertEqual(toggle.value as? String, "0", "the default is off")
         // The footer is behind the info icon in the header (M2-T109, M2-T114): the icon opens it.
         func explanation() -> String {
@@ -90,12 +90,12 @@ final class BrewPhotoBackupUITests: XCTestCase {
             UITestKit.element("info-settings-photo-backup-footer-close", in: app).tap()
             return label
         }
-        XCTAssertEqual(explanation(), "Brew photos stay on this phone only. If the phone is replaced, they are not restored from a backup.", "the footer explains the off state")
+        XCTAssertEqual(explanation(), "Brew Shots stay on this phone only. If the phone is replaced, they are not restored from a backup.", "the footer explains the off state")
 
         flip(toggle, to: "1", in: app)
-        XCTAssertEqual(explanation(), "Brew photos are part of this phone's backup with Apple, in iCloud or on a computer.", "the footer explains the on state")
+        XCTAssertEqual(explanation(), "Brew Shots are part of this phone's backup with Apple, in iCloud or on a computer.", "the footer explains the on state")
 
         flip(toggle, to: "0", in: app)
-        XCTAssertTrue(explanation().hasPrefix("Brew photos stay on this phone only"), "the footer explains the off state again")
+        XCTAssertTrue(explanation().hasPrefix("Brew Shots stay on this phone only"), "the footer explains the off state again")
     }
 }

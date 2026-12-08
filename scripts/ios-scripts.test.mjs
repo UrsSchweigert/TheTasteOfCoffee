@@ -3281,7 +3281,8 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   assert.equal((timer.match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 3, 'start, stop and reset are title pills');
   for (const icon of ['iconReset', 'iconStop', 'iconPlay']) assert.match(timer, new RegExp(`icon: Theme\\.Art\\.${icon}`), `the timer pill uses ${icon} (M2-T80)`);
   expectIcon('Rating/RatingScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "arrow\.uturn\.backward", title: lastRatingTitle\)/);
-  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: \.dark, icon: Theme\.Art\.iconList/);
+  // M14-T9: the pills' colours come from ScannerEntries (unit-tested there); the describe pill keeps its list icon.
+  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: kind, icon: Theme\.Art\.iconList/);
   // Headers carry the bean glyph on the brew-side form screens. Limit: the guard asks for at least one
   // ThemeBeanFormHeader per file, and for the files whose header sections are all bean headers, the count of
   // plain ThemeFormHeader left must be zero; it does not match each Section to its header.
@@ -3504,7 +3505,9 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   // M2-T173: "Finished" is a sub-header inside "Your bags" (a lighter row, with the count), not a section header of its own.
   assert.match(shelf, /FinishedSubheader\(count: model\.finishedRows\.count, isExpanded: finishedGroup\.isExpanded\)/);
   assert.match(collapse, /\.accessibilityIdentifier\("shelf-finished-header"\)/);
-  assert.match(shelf, /finishedSubsection\s*\}\s*\}\s*photoSection\(/, 'the finished subsection is the last part of the open bags, before the cup shots');
+  // M14-T13: the bags are one view of their own, shown by the home block list before the cup shots.
+  assert.match(shelf, /finishedSubsection\s*\}\s*\}\s*\}/, 'the finished subsection is the last part of the open bags');
+  assert.match(shelf, /if blocks\.contains\(\.yourBags\) \{\s*yourBagsSections\s*\}\s*if blocks\.contains\(\.brewShots\) \{\s*photoSection\(/, 'the bags stand before the cup shots');
   assert.match(shelf, /if bagsGroup\.isExpanded \{\s*ForEach\(model\.currentRows\)/);
   assert.match(shelf, /if finishedGroup\.isExpanded \{\s*ForEach\(model\.finishedRows\)/);
   // The empty and error notes sit outside both groups.
@@ -3654,6 +3657,11 @@ test('Settings has no section headings and every info icon is at the end of a ro
   // `.borderless` is only the hit area of a button beside the icon, named once in the component's file.
   for (const [rel, source] of Object.entries(sources)) {
     if (rel === 'Theme/InfoButton.swift') continue;
+    // M14-T12: a bag row of "Your bags" holds a link and the Repeat icon button, which needs its own tap too.
+    if (rel === 'Shelf/ShelfScreen.swift') {
+      assert.equal((source.match(/\.ownTapInSharedRow\(\)/g) ?? []).length, 1, `${rel}: only the Repeat button`);
+      continue;
+    }
     if (/\.ownTapInSharedRow\(\)/.test(source)) assert.match(source, /RowWithInfo\(/, `${rel}: ownTapInSharedRow is for a RowWithInfo row`);
   }
 });

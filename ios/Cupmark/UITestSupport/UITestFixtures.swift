@@ -70,6 +70,10 @@ enum UITestFixtures {
     /// picture of the first "New today" coffee is that package too (`GET /catalogue_pictures/<pickPictureID>`).
     static let packageLookArgument = "-CupmarkUITestPackageLook"
 
+    /// Launch argument (M7-T111), with the pick flow's argument: the picture work finds no package in a picture (a
+    /// plain product shot), so the look is poor and a "New today" card is the stock bag with the whole picture on it.
+    static let plainProductShotArgument = "-CupmarkUITestPlainProductShot"
+
     /// A made-up package on a white table: a blue bag with a red band. No text: the stand-in for Vision says where
     /// words would be.
     static func packageJPEG() -> Data {
@@ -109,6 +113,10 @@ enum UITestFixtures {
     /// one (M2-T156): the middle of the photo is the package, with two lines of text on it and no flat front found.
     private static let packageVision = PackageVision(
         mask: { image in
+            if ProcessInfo.processInfo.arguments.contains(plainProductShotArgument) {
+                // No package found in the picture.
+                return nil
+            }
             var mask = PixelImage(width: image.width, height: image.height)
             let marginX: CGFloat = CGFloat(image.width) * 0.1
             let marginY: CGFloat = CGFloat(image.height) * 0.08
@@ -187,6 +195,35 @@ enum UITestFixtures {
     static let ownBagNameArgument = "-CupmarkUITestOwnBagName"
     /// The own name of the first bag with `ownBagNameArgument`.
     static let ownBagName = "Morning bag"
+
+    /// Launch argument (M14-T13): the `shelf` launch starts with a store that holds the profile and nothing else (no
+    /// bag, no brew), the home screen of a person who has just finished onboarding. Off by default.
+    static let emptyShelfArgument = "-CupmarkUITestEmptyShelf"
+
+    /// The store of the `shelf` launch: the fixture's, or with `emptyShelfArgument` one without bags and brews.
+    @MainActor
+    static func shelfStore(withProfile: Bool, arguments: [String] = ProcessInfo.processInfo.arguments) throws -> AccountStore {
+        guard arguments.contains(emptyShelfArgument) else {
+            return try seed(withProfile: withProfile).store
+        }
+        // The same photo folders as the fixture's store, emptied, so a bag added in the test behaves as there.
+        try? FileManager.default.removeItem(at: brewPhotoFolder)
+        try? FileManager.default.removeItem(at: bagPhotoFolder)
+        try? FileManager.default.removeItem(at: bagLookFolder)
+        let store = try AccountStore.inMemory(
+            brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder),
+            bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder),
+            bagLooks: BagLookStore(directory: bagLookFolder)
+        )
+        store.packageVision = packageVision
+        if withProfile {
+            let profile = StoredProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
+            profile.syncState = .synced
+            store.context.insert(profile)
+            try store.save()
+        }
+        return store
+    }
 
     /// The store and the local ids the screens open.
     struct Seeded {
@@ -768,6 +805,19 @@ enum UITestFixtures {
         )
     }
 
+    /// With this launch argument (M14-T16) every rated brew of the fixture has five flavour notes, a window of the
+    /// vocabulary's first seven that moves with the brew, so the rating screen has usual notes to offer. Off by
+    /// default: other tests read the two notes of the plain fixture.
+    static let usualNotesArgument = "-CupmarkUITestUsualNotes"
+
+    private static func flavourNotes(_ index: Int) -> [Vocabulary.FlavourNote] {
+        let all = Vocabulary.FlavourNote.allCases
+        guard ProcessInfo.processInfo.arguments.contains(usualNotesArgument) else {
+            return Array(all.prefix(2))
+        }
+        return Array(all.dropFirst(index % 3).prefix(RatingDraft.maxFlavourNotes))
+    }
+
     /// A score for every criterion on the scale's half steps, different per brew, two flavour
     /// notes, and buy again on every other brew.
     private static func rating(_ index: Int) throws -> API.Rating {
@@ -780,7 +830,7 @@ enum UITestFixtures {
         let scores = try JSONDecoder().decode(API.Scores.self, from: JSONEncoder().encode(values))
         return API.Rating(
             scores: scores,
-            flavourNotes: Array(Vocabulary.FlavourNote.allCases.prefix(2)),
+            flavourNotes: flavourNotes(index),
             buyAgain: index.isMultiple(of: 2)
         )
     }

@@ -61,7 +61,7 @@ enum UITestKit {
     @discardableResult
     static func expandFormSection(_ name: String, in app: XCUIApplication, attempts: Int = 25) -> Bool {
         let header = app.buttons["\(name)-header"]
-        // Not under the bar at the bottom of the confirm screen: its Save and "Not My Coffee" cover the lower fifth.
+        // Not under the bar at the bottom of the confirm screen: its Save and "Not This Coffee" cover the lower fifth.
         guard scrollToMiddle(header, in: app, band: 0.12...0.7, attempts: attempts) else {
             return false
         }

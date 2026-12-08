@@ -350,7 +350,7 @@ final class BrewPhotoGalleryModelTests: XCTestCase {
         let english = try makeModel(scenario.store)
         let german = try makeModel(scenario.store, language: .de)
 
-        // The element's label is "Brew photos"; its value does not say "photos" again.
+        // The element's label is "Brew Shots"; its value does not say "photos" again.
         XCTAssertEqual(english.spokenValue, "4")
         XCTAssertEqual(german.spokenValue, "4")
 

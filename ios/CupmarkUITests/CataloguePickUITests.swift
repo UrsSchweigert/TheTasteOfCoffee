@@ -32,6 +32,10 @@ final class CataloguePickUITests: XCTestCase {
         let entry = app.buttons["scanner-pick-roaster"]
         XCTAssertTrue(entry.waitForExistence(timeout: 15), "the pick entry is offered once the server answered ok")
         XCTAssertEqual(entry.label, "No barcode? Pick the roaster")
+        // The primary pill (M14-T9): above "Describe the coffee instead", under the title "Add a bag".
+        XCTAssertTrue(app.navigationBars["Add a bag"].exists, "the scanner is titled as the home tile")
+        XCTAssertLessThan(entry.frame.minY, app.buttons["scanner-pick-list"].frame.minY, "the pick flow comes before describing")
+        XCTAssertGreaterThanOrEqual(entry.frame.height, 44)
         entry.tap()
 
         // The countries, named and sorted for the app's language: Germany before Kenya.
@@ -81,6 +85,46 @@ final class CataloguePickUITests: XCTestCase {
         save.tap()
         XCTAssertTrue(element("ui-test-flow-saved", in: app).waitForExistence(timeout: 30), "the bag was not saved by the one tap")
         XCTAssertFalse(app.buttons["shelf-entry-save"].exists, "no second add-bag screen")
+    }
+
+    /// From the home screen (M14-T9): "Add a bag" (1), "No barcode? Pick the roaster" (2), a country (3), a roaster (4),
+    /// a coffee (5), "Add to Shelf" (6): the 6 taps of the flow as before, on the visible primary pill.
+    @MainActor
+    func testFromTheHomeTileABagWithoutABarcodeTakesSixTaps() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        let tile = app.buttons["shelf-scan"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 30), "the home screen")
+        XCTAssertEqual(tile.label, "Add a bag")
+        var taps = 0
+        tile.tap()
+        taps += 1
+        let entry = app.buttons["scanner-pick-roaster"]
+        XCTAssertTrue(entry.waitForExistence(timeout: 30), "the pick entry under the camera")
+        XCTAssertLessThan(entry.frame.minY, app.buttons["scanner-pick-list"].frame.minY, "the primary pill comes first")
+        entry.tap()
+        taps += 1
+        let germany = app.buttons["catalogue-country-\(pickCountry)"]
+        XCTAssertTrue(germany.waitForExistence(timeout: 15), "the country list")
+        germany.tap()
+        taps += 1
+        let roaster = app.buttons["catalogue-roaster-\(pickRoaster)"]
+        XCTAssertTrue(roaster.waitForExistence(timeout: 15), "the roaster list")
+        roaster.tap()
+        taps += 1
+        let coffee = app.buttons["catalogue-coffee-\(pickCoffee)"]
+        XCTAssertTrue(coffee.waitForExistence(timeout: 15), "the coffee list")
+        coffee.tap()
+        taps += 1
+        let save = app.buttons["catalogue-confirm-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 15), "the confirm screen")
+        XCTAssertTrue(save.isHittable || UITestKit.scrollUntilHittable(save, in: app), "Add to Shelf is reachable")
+        save.tap()
+        taps += 1
+        XCTAssertEqual(taps, 6, "Add a bag, the pick entry, country, roaster, coffee, Add to Shelf")
+        // Back on the home screen, with the new bag on the shelf.
+        XCTAssertTrue(tile.waitForExistence(timeout: 30), "the flow closed to the home screen")
+        XCTAssertFalse(app.buttons["catalogue-confirm-save"].exists)
+        XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
     }
 
     /// The lookup switched off (`not_available`): no pick entry, and describing works as before.

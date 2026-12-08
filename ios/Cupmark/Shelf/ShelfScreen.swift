@@ -141,8 +141,8 @@ struct ShelfScreen: View {
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State private var newToday = NewTodayModel()
-    /// The welcome (M2-T124): made for the signed-in account when the screen first appears, so it is offered once per
-    /// app start and per sign-in (a sign-in makes a new title screen).
+    /// The welcome (M2-T124): made for the signed-in account when the screen first appears. It is offered once per
+    /// account on this device (M14-T10); afterwards it is a row in Settings.
     @State private var welcome: WelcomeModel?
     @State private var isWelcoming = false
     @Environment(\.welcomeSetting) private var welcomeSetting
@@ -257,8 +257,18 @@ struct ShelfScreen: View {
         }
     }
 
+    /// The blocks the home screen shows now (M14-T13): with no bag and no brew, the invitation and "New today" only.
+    /// A shelf that is not read yet, or could not be read, is never taken for an empty one.
+    private var blocks: [HomeBlock] {
+        guard model.hasLoaded, !model.loadFailed else {
+            return HomeBlocks.all
+        }
+        return HomeBlocks.list(bagCount: model.rows.count, brewCount: model.brewCount)
+    }
+
     private func list(screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
-        List {
+        let blocks = blocks
+        return List {
             if model.issueCount > 0 {
                 Section {
                     NavigationLink {
@@ -324,21 +334,20 @@ struct ShelfScreen: View {
                     onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) },
                     burst: addedBag,
                     // The bags that look like their package (M2-T156), made once per photo and only drawn here.
-                    looks: store.bagLookLibrary.looks
+                    looks: store.bagLookLibrary.looks,
+                    // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
+                    isInvitation: blocks.contains(.firstBagInvitation)
                 )
                 .marbleRow(horizontal: 0, top: HomeSceneLayout.carouselTopInset)
             }
-            Section {
-                HomeActionsView(cupShot: cupShot, brewBag: brewBag, allBagsFinished: model.currentRows.isEmpty && !model.finishedRows.isEmpty) { id in
-                    // The existing brew sheet of a shelf entry (M2-T19), prefilled from the bag's last brew when it has
-                    // one (M14-T2, ADR 0074 a): Add Brew, Save, last rating, Save is the repeat in 4 taps.
-                    brewing = BrewRoute(shelfEntryLocalID: id, start: store.addBrewStart(forBag: id))
-                }
-                .marbleRow(horizontal: 0)
+            if blocks.contains(.addBrew) {
+                addBrewSection
             }
             // Nearby roasters and coffee shops (M2-T73b): two strips of tiles between the pills and the bag
             // section ("Your bags"), or one permission tile, or nothing when Settings hides it.
-            NearbySection(model: nearby, vocabulary: vocabulary, language: language)
+            if blocks.contains(.nearby) {
+                NearbySection(model: nearby, vocabulary: vocabulary, language: language)
+            }
             // "New today" (M7-T102, ADR 0073 point 5): up to three coffees of the day, under the nearby strips and above
             // Explore; nothing at all while there are none.
             NewTodaySection(
@@ -347,44 +356,17 @@ struct ShelfScreen: View {
                 looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
             )
             // Explore (M7-T85, ADR 0070 point 2): under "New today", above "Your bags".
-            ExploreSection(model: exploreSection)
+            if blocks.contains(.explore) {
+                ExploreSection(model: exploreSection)
+            }
             // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.
             // The empty and error notes below are not part of the group: they are always shown.
-            Section {
-                CollapsibleSectionHeader(
-                    title: L10n.shelfHeader,
-                    isExpanded: bagsGroup.isExpanded,
-                    icon: Theme.Art.iconBeanAmber,
-                    identifier: "shelf-bags-header"
-                ) {
-                    bagsGroup.toggle()
-                }
-                .marbleRow(horizontal: 0)
+            if blocks.contains(.yourBags) {
+                yourBagsSections
             }
-            if model.loadFailed {
-                Section {
-                    Text(L10n.shelfStoreErrorTitle)
-                        .secondaryText()
-                }
-                .cardRow()
-            } else if model.rows.isEmpty {
-                Section {
-                    Text(L10n.shelfEmpty)
-                        .secondaryText()
-                }
-                .cardRow()
-            } else {
-                if bagsGroup.isExpanded {
-                    ForEach(model.currentRows) { row in
-                        Section {
-                            bagRow(row)
-                        }
-                        .cardRow()
-                    }
-                    finishedSubsection
-                }
+            if blocks.contains(.brewShots) {
+                photoSection(screenWidth: screenWidth)
             }
-            photoSection(screenWidth: screenWidth)
         }
         // Explicit: the top margin below is a margin of the inset grouped style (it has no effect on a
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
@@ -468,7 +450,10 @@ struct ShelfScreen: View {
                         language: language,
                         countryCode: NewTodayModel.countryCode,
                         addToShelf: context.addToShelf,
-                        pictures: context.pictures
+                        pictures: context.pictures,
+                        looks: context.looks,
+                        // The stock bag of the card that was tapped, so the page starts with the same bag.
+                        bagArt: newToday.cards.first { card in card.id == route.coffeeID }?.artName
                     )
                 )
             } else {
@@ -589,6 +574,58 @@ struct ShelfScreen: View {
         }
     }
 
+    /// The Add Brew pill, with the Brew Shot pill while a brew is recent.
+    private var addBrewSection: some View {
+        Section {
+            HomeActionsView(cupShot: cupShot, brewBag: brewBag, allBagsFinished: model.currentRows.isEmpty && !model.finishedRows.isEmpty) { id in
+                // The existing brew sheet of a shelf entry (M2-T19), prefilled from the bag's last brew when it has
+                // one (M14-T2, ADR 0074 a): Add Brew, Save, last rating, Save is the repeat in 4 taps.
+                brewing = BrewRoute(shelfEntryLocalID: id, start: store.addBrewStart(forBag: id))
+            }
+            .marbleRow(horizontal: 0)
+        }
+    }
+
+    /// "Your bags": the header, then the note of a shelf that could not be read or is empty, or the bags' cards with
+    /// the finished sub-group while the group is open.
+    @ViewBuilder
+    private var yourBagsSections: some View {
+        Section {
+            CollapsibleSectionHeader(
+                title: L10n.shelfHeader,
+                isExpanded: bagsGroup.isExpanded,
+                icon: Theme.Art.iconBeanAmber,
+                identifier: "shelf-bags-header"
+            ) {
+                bagsGroup.toggle()
+            }
+            .marbleRow(horizontal: 0)
+        }
+        if model.loadFailed {
+            Section {
+                Text(L10n.shelfStoreErrorTitle)
+                    .secondaryText()
+            }
+            .cardRow()
+        } else if model.rows.isEmpty {
+            Section {
+                Text(L10n.shelfEmpty)
+                    .secondaryText()
+            }
+            .cardRow()
+        } else {
+            if bagsGroup.isExpanded {
+                ForEach(model.currentRows) { row in
+                    Section {
+                        bagRow(row)
+                    }
+                    .cardRow()
+                }
+                finishedSubsection
+            }
+        }
+    }
+
     /// The top row (M2-T60), a reserved row of at least 44 pt in the top safe-area inset (M2-T64: the list and
     /// the shelf start below it). Left (M2-T123): the logo and the word "Cupmark" on an espresso plate, one
     /// heading for VoiceOver, which finds the screen's title first; it takes no touches. Right: Settings, a
@@ -667,18 +704,40 @@ struct ShelfScreen: View {
         }
     }
 
-    /// One bag as a card: the link to its screen, and the swipe actions. A current bag has "Brew" and
-    /// "Repeat last brew" on the leading edge (M2-T19, M2-T27); every bag has "Mark as finished" or
+    /// One bag as a card: the link to its screen, the Repeat icon and the swipe actions. A current bag has "Add Brew"
+    /// and "Repeat last brew" on the leading edge (M2-T19, M2-T27); every bag has "Mark as finished" or
     /// "Put back on the shelf" on the trailing edge (M2-T68): a plain tinted button, not destructive, so
     /// without a confirmation, and it needs no full swipe.
+    ///
+    /// The Repeat icon at the row's end (M14-T12, review N9) is the visible twin of the "Repeat last brew" swipe:
+    /// the same route, shown under the same rule (`ShelfRowActions.offersRepeat`), so a repeat from the list needs
+    /// no hidden gesture. It is a button of its own in the row (44 points), the link keeps the rest.
     private func bagRow(_ row: ShelfRow) -> some View {
-        NavigationLink(value: ShelfEntryRoute(localID: row.id)) {
-            ShelfRowView(row: row, vocabulary: vocabulary, language: language)
+        let offersRepeat = ShelfRowActions.offersRepeat(isFinished: row.isFinished, canRepeatLastBrew: model.canRepeatLastBrew)
+        return HStack(spacing: 4) {
+            NavigationLink(value: ShelfEntryRoute(localID: row.id)) {
+                ShelfRowView(row: row, vocabulary: vocabulary, language: language)
+            }
+            .accessibilityIdentifier(row.isFinished ? "shelf-finished-row" : "shelf-entry-row")
+            if offersRepeat {
+                Button {
+                    brewing = BrewRoute(shelfEntryLocalID: row.id, start: .lastBrew)
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .ownTapInSharedRow()
+                .accessibilityLabel(Text(verbatim: L10n.shelfEntryActionRepeat))
+                .accessibilityHint(Text(L10n.brewRepeatHint))
+                .accessibilityIdentifier("shelf-row-repeat")
+            }
         }
-        .accessibilityIdentifier(row.isFinished ? "shelf-finished-row" : "shelf-entry-row")
         .swipeActions(edge: .leading, allowsFullSwipe: !row.isFinished) {
             if !row.isFinished {
-                // Logs a brew of this bag (M2-T19); VoiceOver lists it as an action.
+                // Adds a brew of this bag (M2-T19); VoiceOver lists it as an action.
                 Button {
                     brewing = BrewRoute(shelfEntryLocalID: row.id)
                 } label: {
@@ -691,7 +750,7 @@ struct ShelfScreen: View {
                 .tint(Theme.swipeAction)
                 .accessibilityIdentifier("shelf-entry-brew")
                 // Repeats the last brew on this bag, prefilled (M2-T27).
-                if model.canRepeatLastBrew {
+                if offersRepeat {
                     Button {
                         brewing = BrewRoute(shelfEntryLocalID: row.id, start: .lastBrew)
                     } label: {
@@ -784,9 +843,10 @@ struct ShelfScreen: View {
         return (id, row.bean.title(vocabulary: vocabulary, language: language))
     }
 
-    /// Opens the welcome (M2-T124) once per app start or sign-in, until "Do not show again" is set for the account. Only
-    /// on the bare title screen, as the confirmation below: never over a brew, the scanner, a pushed screen or another
-    /// sheet. The title screen exists only after onboarding (`OnboardingGate`). The app has no deep links.
+    /// Opens the welcome (M2-T124) once for the account on this device (M14-T10, ADR 0074 d); later starts do not, and
+    /// Settings has a row for it. Only on the bare title screen, as the confirmation below: never over a brew, the
+    /// scanner, a pushed screen or another sheet (it is not counted as seen while one of them is in front). The title
+    /// screen exists only after onboarding (`OnboardingGate`). The app has no deep links.
     private func offerWelcomeIfDue() {
         guard isOnScreen, !isWelcoming, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isSelecting,
               let account = sync?.account else {

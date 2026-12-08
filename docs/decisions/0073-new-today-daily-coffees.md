@@ -139,3 +139,7 @@ No owner cost decision is needed.
 ## Addendum, 2026-12-08 (M7-T108)
 
 - A card no longer shows the picture tile: it draws a bag as the shelf does (`BagFigure`), with the bag look made on the phone, in memory only, from the coffee's own picture by the shelf's maker (M2-T156); the stock bag shows while the picture loads, without a picture, with `pictures-enabled` off and for a poor look. Nothing of the picture or the look is written to disk (ADR 0072), and it is dropped with the title screen.
+
+## Addendum, 2026-12-08 (M7-T111, owner: "Photo on the bag")
+
+- A card always shows the coffee's picture once it is read: the cut front as the bag's label; where no front can be cut, the whole picture (aspect fit, not distorted) where the label is, on the bag in the package's colour; where the look is poor, the whole picture on the stock bag. The bare stock bag stands only while the picture loads, without a picture and for unreadable data. The coffee page a card opens (and the one reached from the roaster page) shows the same bag, bigger, in place of the plain picture; the credit line stays. Still memory only: nothing of the picture or the look is written to disk (ADR 0072). The shelf and the bag screen are unchanged.

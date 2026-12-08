@@ -1,9 +1,11 @@
 import XCTest
 @testable import Cupmark
 
-/// What a "New today" card is drawn as (M7-T108): the bag look made from the coffee's own picture, the stock bag where
-/// there is no picture, where it has not loaded, and where the look is poor; a failure is tried again later. Nothing is
-/// written anywhere: the looks are held in memory.
+/// What a "New today" card is drawn as (M7-T108, M7-T111): the bag look made from the coffee's own picture, with the
+/// front on it or, where no front can be cut, the whole picture where the label is; the stock bag with the whole
+/// picture where the look is poor; the bare stock bag only where there is no picture, where it has not loaded and
+/// where it cannot be read. A failure is tried again later. Nothing is written anywhere: the looks and the pictures
+/// are held in memory. The coffee page draws its bag from the same looks.
 @MainActor
 final class NewTodayLooksTests: XCTestCase {
     private final class Clock: @unchecked Sendable {
@@ -60,14 +62,16 @@ final class NewTodayLooksTests: XCTestCase {
         XCTAssertNil(choice.artName)
         XCTAssertNotNil(choice.look)
         XCTAssertEqual(BagFigureComposition(choice, hasText: false).label, .front, "the package's front is on the bag, with no cream strip")
+        XCTAssertNil(looks.photo(for: card), "the front is the picture on the bag: the whole picture is not kept")
         // Made once: the card appearing again asks nothing.
         await looks.load(card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 1)
     }
 
-    /// The owner's phone check of 2026-12-08: a card whose picture gives colours but no front showed the bag with an
-    /// empty cream label. It is the bag in the package's colour with no label.
-    func testACardWhoseLookHasNoFrontIsDrawnWithoutALabelNeverAnEmptyOne() async throws {
+    /// The owner's phone checks of 2026-12-08: a card whose picture gives colours but no front showed the bag with an
+    /// empty cream label, then a bare coloured bag, so the picture was never seen. It is the bag in the package's
+    /// colour with the whole picture where the label is (M7-T111).
+    func testACardWhoseLookHasNoFrontCarriesTheWholePictureNeverABareOrEmptyLabel() async throws {
         let looks = looks(BagLookFixtures.vision(words: []))
         let reader = Reader()
         reader.answer = try BagLookFixtures.jpeg()
@@ -75,12 +79,20 @@ final class NewTodayLooksTests: XCTestCase {
         await looks.load(card.imageID, read: read(reader))
         let look = try XCTUnwrap(looks.choice(for: card).look, "the picture gives a look")
         XCTAssertNil(look.label, "no words, no front")
-        let label = BagFigureComposition(looks.choice(for: card), hasText: false).label
-        XCTAssertEqual(label, .bare)
-        XCTAssertNotEqual(label, .colour, "no empty cream label")
+        let photo = try XCTUnwrap(looks.photo(for: card), "the whole picture is kept for the bag")
+        let composition = BagFigureComposition(looks.choice(for: card), hasText: false, hasPhoto: true)
+        XCTAssertEqual(composition.picture, .tinted, "the bag has the package's colour")
+        XCTAssertEqual(composition.label, .picture)
+        XCTAssertNotEqual(composition.label, .bare, "the picture is seen")
+        XCTAssertNotEqual(composition.label, .colour, "no empty cream label")
+        // The picture keeps its shape (the fixture is 600 by 800) and is small enough to hold in memory.
+        XCTAssertEqual(Double(photo.width) / Double(photo.height), 0.75, accuracy: 0.01)
+        XCTAssertLessThanOrEqual(max(photo.width, photo.height), NewTodayLooks.photoPixelSize)
     }
 
-    func testAPoorLookIsTheStockBagAndIsNotMadeAgain() async throws {
+    /// A plain product shot in which no package is found (M7-T111): the card was the bare stock bag. It is the stock
+    /// bag with the whole picture where the label is.
+    func testAPoorLookIsTheStockBagWithTheWholePictureAndIsNotMadeAgain() async throws {
         // No package found in the picture: the maker keeps "no look".
         let looks = looks(BagLookFixtures.vision(maskRect: nil))
         let reader = Reader()
@@ -88,9 +100,60 @@ final class NewTodayLooksTests: XCTestCase {
         let card = card(image: "pic", index: 1)
         await looks.load(card.imageID, read: read(reader))
         XCTAssertEqual(looks.choice(for: card).artName, HomeBagArt.names[1])
+        XCTAssertNotNil(looks.photo(for: card), "the whole picture is kept for the stock bag")
+        let composition = BagFigureComposition(looks.choice(for: card), hasText: false, hasPhoto: looks.photo(for: card) != nil)
+        XCTAssertEqual(composition.picture, .art(HomeBagArt.names[1]))
+        XCTAssertEqual(composition.label, .picture, "the picture is on the stock bag")
         clock.now = clock.now.addingTimeInterval(10 * NewTodayLooks.retryPause)
         await looks.load(card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 1, "a poor look is remembered")
+        XCTAssertNotNil(looks.photo(for: card))
+    }
+
+    /// Bytes that are no picture: the bare stock bag, no picture on it, and it is tried again later.
+    func testDataThatIsNoPictureIsTheBareStockBag() async throws {
+        let looks = looks()
+        let reader = Reader()
+        reader.answer = Data("not a picture".utf8)
+        let card = card(image: "pic", index: 2)
+        await looks.load(card.imageID, read: read(reader))
+        XCTAssertEqual(looks.choice(for: card).artName, HomeBagArt.names[2])
+        XCTAssertNil(looks.photo(for: card))
+        XCTAssertEqual(BagFigureComposition(looks.choice(for: card), hasText: false, hasPhoto: false).label, .plain)
+    }
+
+    /// The coffee page (M7-T111) asks by the picture's id and gets the bag of the card: the same look and picture,
+    /// with no second read.
+    func testTheCoffeePageDrawsTheBagOfTheCard() async throws {
+        let looks = looks(BagLookFixtures.vision(words: []))
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let card = card(image: "pic", index: 1)
+        await looks.load(card.imageID, read: read(reader))
+        // The page appears: it loads the same id and reads nothing.
+        await looks.load("pic", read: read(reader))
+        XCTAssertEqual(reader.reads, 1)
+        let onPage = looks.choice(imageID: "pic", art: card.artName)
+        XCTAssertNotNil(onPage.look)
+        XCTAssertTrue(looks.photo(imageID: "pic") === looks.photo(for: card))
+        XCTAssertEqual(
+            BagFigureComposition(onPage, hasText: false, hasPhoto: looks.photo(imageID: "pic") != nil),
+            BagFigureComposition(looks.choice(for: card), hasText: false, hasPhoto: looks.photo(for: card) != nil)
+        )
+        // A coffee without a picture, and a page without looks, is the stock bag it was given.
+        XCTAssertEqual(looks.choice(imageID: nil, art: HomeBagArt.names[0]).artName, HomeBagArt.names[0])
+        XCTAssertNil(looks.photo(imageID: nil))
+    }
+
+    func testTheCoffeePagesStockBagIsTheSameEveryTimeAndItsBagIsBiggerThanACards() {
+        let first = CatalogueCoffeeBag.art(forCoffee: FakeSyncBackend.id(901))
+        XCTAssertEqual(first, CatalogueCoffeeBag.art(forCoffee: FakeSyncBackend.id(901)))
+        XCTAssertTrue(HomeBagArt.names.contains(first))
+        XCTAssertTrue(HomeBagArt.names.contains(CatalogueCoffeeBag.art(forCoffee: "")))
+        let page = CatalogueCoffeeBag.layout(isAccessibilitySize: false)
+        XCTAssertEqual(page.bagHeight, CatalogueCoffeeBag.height, accuracy: 0.5)
+        XCTAssertGreaterThan(page.bagHeight, 2 * NewTodayCardView.artHeight)
+        XCTAssertEqual(CatalogueCoffeeBag.layout(isAccessibilitySize: true).bagHeight, CatalogueCoffeeBag.heightAtAccessibilitySizes, accuracy: 0.5)
     }
 
     func testAPictureThatDidNotLoadIsTriedAgainAfterThePause() async throws {

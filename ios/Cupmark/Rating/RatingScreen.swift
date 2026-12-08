@@ -409,8 +409,39 @@ struct RatingScreen: View {
         .surfaceRow()
     }
 
+    /// "Your usual notes" (M14-T16): the person's most-picked notes as chips, one tap each, above the link to the
+    /// category list. A chip toggles its note; once five are picked the others are disabled, as in the lists.
+    @ViewBuilder
+    private var usualNotesRow: some View {
+        if !model.usualNotes.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.ratingNotesUsual)
+                    .font(.footnote)
+                    .secondaryText()
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("rating-usual-notes-title")
+                ThemeChipFlow(spacing: ThemeBlockMetrics.chipSpacing) {
+                    ForEach(model.usualNotes) { note in
+                        ThemeChipButton(isSelected: model.draft.isPicked(note)) {
+                            model.toggle(note)
+                        } label: {
+                            Text(verbatim: VocabularyLabels.label(for: note, in: vocabulary, language: language))
+                        }
+                        .disabled(!model.draft.canToggle(note))
+                        .opacity(model.draft.canToggle(note) ? 1 : 0.5)
+                        .accessibilityHint(Text(model.draft.isPicked(note) ? L10n.ratingNoteRemoveHint : L10n.ratingNotesUsualHint))
+                        .accessibilityIdentifier("rating-usual-note")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 4)
+        }
+    }
+
     private var flavourNotesSection: some View {
         Section {
+            usualNotesRow
             NavigationLink {
                 FlavourCategoryList(model: model, vocabulary: vocabulary, language: language)
             } label: {
