@@ -5441,6 +5441,53 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Blocked coffees do not appear. The home screen does not wait for the shelf to load.
   - Unit and UI tests cover entitled, not entitled and empty; targets are 44 pt and nothing is cut at the largest Dynamic Type size; strings through the catalogue; `scripts/check-no-free-text.sh` passes.
 
+### M7-T128 iOS: coffee explanations shown directly, in five wordings each
+- status: todo
+- owner: ios-engineer
+- depends: M7-T114
+- implements: owner request of 2026-12-08, phone check of #443 (issue #445): the texts directly on the page, not behind the "i", and five different wordings for each so they do not repeat
+- notes: the texts are ours, bundled with the app (not from CoffeeDB, not assembled from parts). No server or contract change. The next app batch after ios-nearby.
+- acceptance:
+  - On the coffee page the explanations for origin, variety and process are visible directly under their values; no tap is needed.
+  - Each of the 94 explained ids has five wordings in en and de that differ in sentence structure and in which fact leads, with the same facts and nothing new that is unchecked; at most 280 characters each (tests for count, length and no identical pair).
+  - The wording is chosen from the coffee and the attribute, so one coffee page reads the same every time and neighbouring coffees tend to differ (test). Within one page no two blocks start the same way.
+  - The reviewer checks the facts of all wordings; the owner reads a sample on the phone.
+  - Readable at the largest Dynamic Type size; `scripts/check-ios-strings.mjs` and `scripts/check-no-free-text.sh` pass.
+
+### M7-T129 Rename the app before release
+- status: blocked (owner action: check and reserve the new name first)
+- owner: human, then ios-engineer
+- depends: none
+- implements: owner decision of 2026-12-08 to rename before release (another coffee app already uses the working name)
+- notes: the new name is chosen but deliberately not written in this public repository until the owner has reserved it.
+- needs: human: (1) trademark check (DPMA, EUIPO, others as the lawyer advises); (2) set the name in App Store Connect; (3) buy the web addresses wanted (this costs money). Then say so.
+- acceptance:
+  - Every name a user sees (home screen, app strings en and de, paywall, consent and privacy texts in the app, share and export labels) shows the new name; a test finds no old name in user-facing strings.
+  - The bundle id, the `cupmark-` AWS resources and the repository name stay unchanged (an ADR records this).
+  - The website follows in its pre-launch rework; the store texts and keywords are drafted for en and de.
+
+### M7-T130 iOS: see-through cards on the bag screen
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: owner choice of 2026-12-08 from a mock-up ("B: see-through"): the card backgrounds were too dark and did not tie in; the page background stays
+- notes: next app batch after ios-nearby, with M7-T127 and T128.
+- acceptance:
+  - On the bag screen and the confirm screen the cards are a darker shade of what lies behind them (the bag's colour), partly see-through, with a thin light edge, instead of the solid brown surface; the page backdrop is unchanged.
+  - Text keeps at least the contrast the audits require on light and dark bags, in light and dark appearance (test over the lightest and darkest package colours).
+  - With Reduce Transparency or Increase Contrast the cards are solid as today.
+
+### M7-T131 "New today" shows only coffees with a roaster's description
+- status: todo
+- owner: planner first, then contract-keeper, backend-engineer, ios-engineer
+- depends: M7-T119
+- implements: owner request of 2026-12-08 ("only include coffees that have one in the today shelf"; read as: that have a roaster's description)
+- notes: the planner checks first how "New today" gets its coffees and whether the description is known there without extra CoffeeDB reads. If it needs more CoffeeDB reads than today or any cost, the owner is told before it is built.
+- acceptance:
+  - Every coffee on the "New today" shelf has a description that its page shows; coffees without one are left out.
+  - With none that qualify, the shelf is hidden and no error shows (test).
+  - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
