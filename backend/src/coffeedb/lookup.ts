@@ -37,6 +37,13 @@
 // not_reachable, so neither parallel callers nor retries can spend more than
 // one build's calls (ADR bound: a quarter of one hour's budget).
 //
+// The roaster's description (M7-T116; ADR 0076) is asked for and handed out
+// only by `coffee(user, id, { description: true })`, while the descriptions
+// switch is on; it is kept in that coffee's cache item and nowhere else. A live
+// item written without it (before this change, while the switch was off, or by
+// another reader of the coffee) is read once more from the source, counted like
+// any lookup; if that cannot be done, the cached coffee is answered without it.
+//
 // The way back of a listing is written before the page is cached, so a page
 // is never served from the cache with ids that cannot be followed.
 import type { SSMClient } from '@aws-sdk/client-ssm';
@@ -50,7 +57,7 @@ import { CoffeeDbAccessWithdrawnError, CoffeeDbConfigurationError, CoffeeDbReque
 import { catalogueCoffeeId, coffeeCoffeeDbUrl, countryCodeOfId, countryId, pictureId, roasterCoffeeDbUrl, roasterId } from './ids.ts';
 import { COFFEEDB_KEY_PARAMETER_ENV, coffeeDbKeyFromParameterStore } from './key.ts';
 import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbPoolLot, CoffeeDbRoaster } from './schemas.ts';
-import { COFFEEDB_SWITCH_PARAMETER_ENV, coffeeDbSwitch } from './switch.ts';
+import { COFFEEDB_SWITCH_PARAMETER_ENV, DESCRIPTIONS_SWITCH_PARAMETER_ENV, coffeeDbSwitch, descriptionsSwitch } from './switch.ts';
 
 /**
  * Lists are read from the source in fixed pages of SOURCE_PAGE at offsets 0,
@@ -129,6 +136,8 @@ export interface LookupCoffee {
   readonly imageId: string | undefined;
   /** Our id of the coffee's roaster; undefined when the source names none. */
   readonly roasterId: string | undefined;
+  /** The roaster's description as plain text; present only on `coffee` asked with `description` while its switch is on. Untrusted, never logged, never stored by a caller. */
+  readonly description?: string;
   /** CoffeeDB's identifiers, for the kept record of M7-T23 only. Never part of a response or a log. */
   readonly source: { readonly coffeeId: string; readonly roasterSlug: string | undefined };
 }
@@ -155,8 +164,8 @@ export interface CoffeeDbLookup {
    * sorts.
    */
   offeredCoffeesOfRoaster(user: UserId, roasterId: string, offset: number): Promise<LookupResult<LookupPage<LookupCoffee>>>;
-  /** One coffee, by our id: known from a listing in the last 24 h or from a kept record. */
-  coffee(user: UserId, catalogueCoffeeId: string): Promise<LookupResult<LookupCoffee>>;
+  /** One coffee, by our id: known from a listing in the last 24 h or from a kept record. `description` asks for the roaster's text too (the coffee page only). */
+  coffee(user: UserId, catalogueCoffeeId: string, options?: { readonly description?: boolean }): Promise<LookupResult<LookupCoffee>>;
   /** One roaster, by our id: known from a listing or a coffee read in the last 24 h. */
   roaster(user: UserId, roasterId: string): Promise<LookupResult<LookupRoaster>>;
 }
@@ -266,6 +275,8 @@ export interface CoffeeDbLookupOptions {
   readonly store: LookupStore;
   /** True while the switch is on (switch.ts). */
   readonly switchOn: () => Promise<boolean>;
+  /** True while the descriptions switch is on (switch.ts); absent means off. */
+  readonly descriptionsOn?: () => Promise<boolean>;
   /** The key loader (key.ts); read only while the switch is on. */
   readonly apiKey: () => Promise<string>;
   /** The HTTP client; tests pass a fake. Default: Node's global fetch. */
@@ -343,6 +354,12 @@ function pictureRefsOf(coffees: readonly CoffeeDbCoffee[]): CoffeeDbRef[] {
   );
 }
 
+/** The coffee with the roaster's description, if the record has one: only for the caller that asked while the switch is on. */
+function describedCoffeeOf(coffee: CoffeeDbCoffee): LookupCoffee {
+  const description = coffee.description;
+  return { ...coffeeOf(coffee), ...(typeof description === 'string' ? { description } : {}) };
+}
+
 function countryOf(country: CoffeeDbCountry): LookupCountry {
   return { countryId: countryId(country.code), countryCode: country.code, sourceName: country.name };
 }
@@ -383,6 +400,15 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       return true;
     } catch {
       keyFailedAt = at;
+      return false;
+    }
+  }
+
+  /** The descriptions switch; one that cannot be read is off. */
+  async function descriptionsOn(): Promise<boolean> {
+    try {
+      return (await options.descriptionsOn?.()) === true;
+    } catch {
       return false;
     }
   }
@@ -681,27 +707,33 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       return { kind: 'ok', value: pageOf(page, coffeeOf) };
     },
 
-    async coffee(user, id) {
+    async coffee(user, id, asked) {
       if (!(await available())) return NOT_AVAILABLE;
       if (!IdSchema.safeParse(id).success) return NOT_FOUND;
+      const description = asked?.description === true && (await descriptionsOn());
+      const answerOf = description ? describedCoffeeOf : coffeeOf;
       const stored = await store.readCoffee(id);
-      if (stored.cache !== undefined) return fromCache(stored.cache, coffeeOf);
+      const cached = stored.cache;
       const known = stored.source;
+      // A live item that was written without the description is read once more, when the way back is still there.
+      const incomplete = description && cached?.kind === 'ok' && cached.value.description === undefined && known !== undefined;
+      if (cached !== undefined && !incomplete) return fromCache(cached, answerOf);
       if (known === undefined) return NOT_FOUND;
       const fetchedAt = new Date(now());
-      const fetched = await fetchOne(user, 'coffee', (source) => source.coffee(known.coffeeId));
+      const fetched = await fetchOne(user, 'coffee', (source) => source.coffee(known.coffeeId, { description }));
       if (fetched.kind === 'not_found') {
         await store.writeCoffee(id, NOT_FOUND, fetchedAt);
         return NOT_FOUND;
       }
-      if (fetched.kind !== 'ok') return fetched;
+      // The coffee itself is at hand: a limit or an unreachable source costs only the description.
+      if (fetched.kind !== 'ok') return cached === undefined ? fetched : fromCache(cached, coffeeOf);
       const coffee = { ...fetched.value, roasterSlug: fetched.value.roasterSlug ?? known.roasterSlug };
       // The coffee's answer names its roaster: the way back to it lets the roaster be read next (M7-T13). Written before the coffee is cached.
       const slug = coffee.roasterSlug;
       const refs: CoffeeDbRef[] = [...(slug === undefined ? [] : [{ kind: 'roaster' as const, roasterId: roasterId(slug), slug }]), ...pictureRefsOf([coffee])];
       if (refs.length > 0) await store.writeRefs(refs, fetchedAt);
       await store.writeCoffee(id, { kind: 'ok', value: coffee }, fetchedAt);
-      return { kind: 'ok', value: coffeeOf(coffee) };
+      return { kind: 'ok', value: answerOf(coffee) };
     },
 
     async roaster(user, id) {
@@ -735,13 +767,15 @@ export interface CoffeeDbLookupEnvironment {
 /**
  * The lookup of the API function: the switch named by COFFEEDB_SWITCH_PARAMETER
  * and the key named by COFFEEDB_KEY_PARAMETER (both set by M7-T25). Either
- * missing means off.
+ * missing means off. DESCRIPTIONS_SWITCH_PARAMETER (M7-T117) names the
+ * descriptions switch; missing means no descriptions.
  */
 export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, string | undefined>>, deps: CoffeeDbLookupEnvironment): CoffeeDbLookupWithDaily {
   return createCoffeeDbLookup({
     store: deps.store,
     ...(deps.daily === undefined ? {} : { daily: deps.daily }),
     switchOn: coffeeDbSwitch({ parameterName: env[COFFEEDB_SWITCH_PARAMETER_ENV], client: deps.ssm }),
+    descriptionsOn: descriptionsSwitch({ parameterName: env[DESCRIPTIONS_SWITCH_PARAMETER_ENV], client: deps.ssm }),
     apiKey: coffeeDbKeyFromParameterStore(env[COFFEEDB_KEY_PARAMETER_ENV], deps.ssm),
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
   });
