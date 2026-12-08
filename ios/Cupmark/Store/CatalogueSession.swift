@@ -38,6 +38,8 @@ final class CatalogueSession {
     private var roasterPages: [PageKey: Held<API.RoasterPage>] = [:]
     private var coffeePages: [PageKey: Held<API.CatalogueCoffeePage>] = [:]
     private var coffees: [String: Held<API.CatalogueCoffeeDetail>] = [:]
+    /// By country id: a country's whole roaster list, as the home strip and "More Artisans" read it (M7-T122).
+    private var wholeRoasterLists: [String: Held<(items: [API.RoasterSummary], isCut: Bool)>] = [:]
 
     /// The session's picture loader (M7-T94): memory only, so it ends with the session like every other answer here.
     @MainActor private var pictureLoader: CataloguePictureLoader?
@@ -158,6 +160,15 @@ final class CatalogueSession {
         coffees[coffee.catalogueCoffeeId] = Held(value: coffee, heldAt: now())
     }
 
+    /// A country's whole roaster list, for the home strip and "More Artisans" (M7-T122).
+    func nearbyRoasters(country countryID: String) -> (items: [API.RoasterSummary], isCut: Bool)? {
+        fresh(wholeRoasterLists[countryID])?.value
+    }
+
+    func hold(nearbyRoasters items: [API.RoasterSummary], isCut: Bool, country countryID: String) {
+        wholeRoasterLists[countryID] = Held(value: (items, isCut), heldAt: now())
+    }
+
     /// Drops the pick lists, for example when the lookup turned unavailable mid-flow. The roasters
     /// of beans stay.
     func dropPickLists() {
@@ -165,6 +176,7 @@ final class CatalogueSession {
         roasterPages = [:]
         coffeePages = [:]
         coffees = [:]
+        wholeRoasterLists = [:]
     }
 
     /// Drops everything held.

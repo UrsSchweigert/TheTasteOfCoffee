@@ -11696,7 +11696,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Roasters nearby"
+            "value" : "Roasters near you"
           }
         }
       }
@@ -11996,13 +11996,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Artisan Röstereien im Umkreis von"
+            "value" : "Weitere Artisan Röstereien im Umkreis von"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Artisan Roasters within"
+            "value" : "More Artisans within"
           }
         }
       }
@@ -14869,24 +14869,6 @@
         }
       }
     },
-    "home.explore.header" : {
-      "comment" : "Header of the Explore section on the title screen (M7-T85).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entdecken"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Explore"
-          }
-        }
-      }
-    },
     "home.explore.browse" : {
       "comment" : "Row of the Explore section: browse the roasters CoffeeDB lists, read-only (M7-T85, M7-T86).",
       "extractionState" : "manual",
@@ -14912,13 +14894,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Artisan Röstereien"
+            "value" : "Weitere Artisan Röstereien"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Artisan Roasters"
+            "value" : "More Artisans"
           }
         }
       }
@@ -15776,13 +15758,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Entfernung gilt bis zum Ortszentrum, nicht bis zur Rösterei."
+            "value" : "Entfernungen von CoffeeDB gelten bis zur Ortsmitte, nicht bis zum Laden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Distances are to the town centre, not to the shop."
+            "value" : "CoffeeDB distances are to the town centre, not to the shop."
           }
         }
       }
@@ -15830,13 +15812,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nur Röstereien, die CoffeeDB listet. Apple Karten findet weitere im Bereich „In der Nähe“."
+            "value" : "Apple Karten zeigt nur manche Orte, und nicht alle davon müssen Röstereien sein."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section."
+            "value" : "Apple Maps shows only some places, and not all of them need be roasters."
           }
         }
       }
@@ -15848,13 +15830,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CoffeeDB listet keine Rösterei im Umkreis von %@."
+            "value" : "Keine Rösterei im Umkreis von %@ gefunden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "CoffeeDB lists no roaster within %@ of you."
+            "value" : "No roaster found within %@ of you."
           }
         }
       }
@@ -15866,13 +15848,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Entfernung für Artisan Röstereien"
+            "value" : "Entfernung für Weitere Artisan Röstereien"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Distance for Artisan Roasters"
+            "value" : "Distance for More Artisans"
           }
         }
       }
@@ -16010,13 +15992,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Artisan Röstereien sind gerade nicht verfügbar."
+            "value" : "Weitere Artisan Röstereien sind gerade nicht verfügbar."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Artisan Roasters are not available right now."
+            "value" : "More Artisans are not available right now."
           }
         }
       }
@@ -16593,6 +16575,176 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Amount"
+          }
+        }
+      }
+    },
+    "home.community.header" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community"
+          }
+        }
+      }
+    },
+    "near.source.apple" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Karten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Maps"
+          }
+        }
+      }
+    },
+    "near.note.catalogue_off" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoffeeDB ist gerade nicht verfügbar, daher siehst du nur Orte aus Apple Karten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoffeeDB is not available right now, so only Apple Maps places are shown."
+          }
+        }
+      }
+    },
+    "near.note.catalogue_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoffeeDB war nicht erreichbar, daher siehst du nur Orte aus Apple Karten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CoffeeDB could not be reached, so only Apple Maps places are shown."
+          }
+        }
+      }
+    },
+    "near.note.apple_failed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Karten konnte nicht durchsucht werden, daher können Orte fehlen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Maps could not be searched, so some places may be missing."
+          }
+        }
+      }
+    },
+    "nearby.note.button" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Notiz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your note"
+          }
+        }
+      }
+    },
+    "nearby.roaster_tile.hint" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Kaffees der Rösterei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the roaster's coffees."
+          }
+        }
+      }
+    },
+    "nearby.roaster_tile.source %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten von coffeeDB, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "data from coffeeDB, %@"
+          }
+        }
+      }
+    },
+    "nearby.roaster_tile.source_town %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daten von coffeeDB, %@ bis zum Ort"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "data from coffeeDB, %@ to the town"
+          }
+        }
+      }
+    },
+    "catalogue.description.header %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von der Rösterei: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the roaster: %@"
           }
         }
       }

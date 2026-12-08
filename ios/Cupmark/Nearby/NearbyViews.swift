@@ -11,18 +11,21 @@ import UIKit
 /// `nearby-permission-button`.
 struct NearbySection: View {
     let model: NearbyModel
+    /// "More Artisans" and the globe (M7-T124): under the roaster strip, or where it would be.
+    let lookup: ExploreSectionModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
 
     var body: some View {
         switch model.section {
         case .hidden:
-            EmptyView()
+            RoasterLookupRow(model: lookup)
         case .needsPermission(let authorization):
             Section {
                 NearbyPermissionTile(authorization: authorization, request: { model.requestAuthorization() })
                     .marbleRow(horizontal: 16)
             }
+            RoasterLookupRow(model: lookup)
         case .strips:
             if model.showsRoasters {
                 strip(
@@ -30,22 +33,25 @@ struct NearbySection: View {
                     title: L10n.nearbyRoastersHeader,
                     radius: VocabularyLabels.label(for: model.settings.roasterRadius, in: vocabulary, language: language),
                     identifier: "nearby-roasters-header",
-                    content: model.roasters
+                    content: model.roasters,
+                    entries: model.roasterEntries
                 )
             }
+            RoasterLookupRow(model: lookup)
             if model.showsCoffeeShops {
                 strip(
                     kind: .coffeeShop,
                     title: L10n.nearbyCoffeeShopsHeader,
                     radius: VocabularyLabels.label(for: model.settings.coffeeShopRadius, in: vocabulary, language: language),
                     identifier: "nearby-coffee-shops-header",
-                    content: model.coffeeShops
+                    content: model.coffeeShops,
+                    entries: []
                 )
             }
         }
     }
 
-    private func strip(kind: NearbyKind, title: LocalizedStringKey, radius: String, identifier: String, content: NearbyStripContent) -> some View {
+    private func strip(kind: NearbyKind, title: LocalizedStringKey, radius: String, identifier: String, content: NearbyStripContent, entries: [NearbyRoasterEntry]) -> some View {
         Section {
             ThemeSectionHeader(title: title, titleStyle: .title3, singleLine: true) {
                 Text(verbatim: radius)
@@ -58,7 +64,7 @@ struct NearbySection: View {
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier(identifier)
             .marbleRow(horizontal: 0)
-            NearbyStrip(kind: kind, content: content, retry: { model.screenAppeared() })
+            NearbyStrip(kind: kind, content: content, entries: entries, retry: { model.screenAppeared() })
                 .marbleRow(horizontal: 0)
         }
     }
@@ -69,9 +75,20 @@ struct NearbySection: View {
 struct NearbyStrip: View {
     let kind: NearbyKind
     let content: NearbyStripContent
+    /// The mixed tiles of the roaster strip (M7-T122); when there are any they are the strip, whatever Apple's state.
+    var entries: [NearbyRoasterEntry] = []
     let retry: () -> Void
 
     var body: some View {
+        if entries.isEmpty {
+            appleState
+        } else {
+            NearbyTiles(entries: entries)
+        }
+    }
+
+    @ViewBuilder
+    private var appleState: some View {
         switch content {
         case .searching:
             HStack(spacing: 12) {
@@ -102,7 +119,7 @@ struct NearbyStrip: View {
                 .accessibilityIdentifier("nearby-retry")
             }
         case .places(let places):
-            NearbyTiles(places: places)
+            NearbyTiles(entries: places.map(NearbyRoasterEntry.apple))
         }
     }
 
@@ -149,7 +166,7 @@ private struct NearbyTileHeightKey: PreferenceKey {
 /// The tiles of a strip, in a horizontal scroll view inside the list row (the row does not take
 /// the vertical scroll: the scroll view is horizontal only).
 struct NearbyTiles: View {
-    let places: [NearbyPlace]
+    let entries: [NearbyRoasterEntry]
     @ScaledMetric(relativeTo: .caption) private var scaledWidth: CGFloat = 150
     @Environment(\.locale) private var locale
     /// The tallest natural height of the tiles of this strip (M2-T99): every tile is made this tall, so a one-line
@@ -158,21 +175,38 @@ struct NearbyTiles: View {
     /// The place whose sheet is open (M4-T20): a place with an identifier opens its sheet with the private note
     /// row; one without opens Apple Maps as before.
     @State private var selected: NearbyPlace?
+    @State private var notes = PlaceNoteStates()
     @Environment(\.noteStore) private var noteStore
-    @Environment(\.entitlementProvider) private var entitlementProvider
-    /// The ids of the places whose tap opens the sheet, not Apple Maps (`PlaceNoteSubject.opensSheet`).
-    @State private var sheetPlaces: Set<String> = []
+    @Environment(\.rootNavigationPath) private var rootPath
+
+    private var places: [NearbyPlace] {
+        entries.flatMap { entry -> [NearbyPlace] in
+            switch entry {
+            case .apple(let place): return [place]
+            case .catalogue(let row): return row.places
+            }
+        }
+    }
 
     var body: some View {
         let width = min(scaledWidth, 240)
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 8) {
-                ForEach(places) { place in
-                    NearbyTile(place: place, width: width, locale: locale, equalHeight: tallest, opensSheet: sheetPlaces.contains(place.id)) {
-                        if sheetPlaces.contains(place.id), noteStore != nil {
+                ForEach(entries) { entry in
+                    switch entry {
+                    case .apple(let place):
+                        NearbyTile(place: place, width: width, locale: locale, equalHeight: tallest, opensSheet: notes.sheetPlaces.contains(place.id)) {
+                            if notes.sheetPlaces.contains(place.id), noteStore != nil {
+                                selected = place
+                            } else {
+                                NearbyMaps.open(place)
+                            }
+                        }
+                    case .catalogue(let row):
+                        NearbyCatalogueTile(row: row, width: width, locale: locale, equalHeight: tallest, noted: row.places.filter { notes.notedPlaces.contains($0.id) }) { place in
                             selected = place
-                        } else {
-                            NearbyMaps.open(place)
+                        } open: {
+                            rootPath?.wrappedValue.append(NearbyRoasterRoute(row: row))
                         }
                     }
                 }
@@ -188,19 +222,7 @@ struct NearbyTiles: View {
                 }
             }
         }
-        .task(id: places) {
-            await updateSheetPlaces()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
-            Task {
-                await updateSheetPlaces()
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification)) { _ in
-            Task {
-                await updateSheetPlaces()
-            }
-        }
+        .placeNoteStates(of: places, into: $notes)
         .sheet(item: $selected) { place in
             if let store = noteStore {
                 PlaceSheet(place: place, store: store)
@@ -209,34 +231,215 @@ struct NearbyTiles: View {
     }
 }
 
-/// One place as a card (M2-T89): the amber bean, the name and the city, on one of 50 roast photos chosen from the name,
-/// under an espresso scrim; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
-/// reads them. The strings are untrusted map text, shown verbatim.
-extension NearbyTiles {
-    /// Works out which tiles open the sheet: the user may write notes, or the place already has a note.
+/// Pushes the CoffeeDB page of a roaster of the home strip (M7-T122).
+struct NearbyRoasterRoute: Hashable {
+    let row: NearMeRow
+}
+
+/// What the private notes (M4-T20) say about the places on screen.
+struct PlaceNoteStates: Equatable {
+    /// The ids of the places whose tap opens the sheet, not Apple Maps (`PlaceNoteSubject.opensSheet`).
+    var sheetPlaces: Set<String> = []
+    /// The ids of the places that have a note.
+    var notedPlaces: Set<String> = []
+}
+
+/// Keeps `PlaceNoteStates` current for `places`: when they change, when the entitlement changes and after a save.
+private struct PlaceNoteStatesModifier: ViewModifier {
+    let places: [NearbyPlace]
+    @Binding var states: PlaceNoteStates
+    @Environment(\.noteStore) private var noteStore
+    @Environment(\.entitlementProvider) private var entitlementProvider
+
+    func body(content: Content) -> some View {
+        content
+            .task(id: places) {
+                await update()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
+                Task {
+                    await update()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification)) { _ in
+                Task {
+                    await update()
+                }
+            }
+    }
+
+    /// The sheet opens when the user may write notes, or the place already has a note.
     @MainActor
-    fileprivate func updateSheetPlaces() async {
+    private func update() async {
         var entitlement = Entitlement.free
         if let entitlementProvider {
             entitlement = await entitlementProvider.current()
         }
-        var result: Set<String> = []
+        var result = PlaceNoteStates()
         for place in places {
             guard let subject = PlaceNoteSubject.subject(forMapItemIdentifier: place.mapItemIdentifier), let noteStore else {
                 continue
             }
             let note = try? noteStore.privateNote(for: subject, entitlement: entitlement)
             let hasNote = note != nil
+            if hasNote {
+                result.notedPlaces.insert(place.id)
+            }
             if PlaceNoteSubject.opensSheet(mapItemIdentifier: place.mapItemIdentifier, entitlement: entitlement, hasNote: hasNote) {
-                result.insert(place.id)
+                result.sheetPlaces.insert(place.id)
             }
         }
-        if result != sheetPlaces {
-            sheetPlaces = result
+        if result != states {
+            states = result
         }
     }
 }
 
+extension View {
+    func placeNoteStates(of places: [NearbyPlace], into states: Binding<PlaceNoteStates>) -> some View {
+        modifier(PlaceNoteStatesModifier(places: places, states: states))
+    }
+}
+
+/// The way to the private notes of the Apple places a CoffeeDB roaster stands for (M7-T122): one note opens its sheet,
+/// several open a menu. Nothing when there is none.
+struct PlaceNoteButton: View {
+    let noted: [NearbyPlace]
+    let identifier: String
+    let tint: Color
+    let open: @MainActor (NearbyPlace) -> Void
+
+    var body: some View {
+        if noted.count == 1, let place = noted.first {
+            Button {
+                open(place)
+            } label: {
+                icon
+                    .minimumTapTarget()
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text(L10n.nearbyNoteButton))
+            .accessibilityIdentifier(identifier)
+        } else if !noted.isEmpty {
+            Menu {
+                ForEach(noted) { place in
+                    Button {
+                        open(place)
+                    } label: {
+                        Text(verbatim: PlaceNoteButton.line(place))
+                    }
+                }
+            } label: {
+                icon
+            }
+            .accessibilityLabel(Text(L10n.nearbyNoteButton))
+            .accessibilityIdentifier(identifier)
+        }
+    }
+
+    private var icon: some View {
+        Image(systemName: "note.text")
+            .accessibilityHidden(true)
+            .foregroundStyle(tint)
+            .minimumTapTarget()
+    }
+
+    /// Which branch a menu entry is: the place's own name, street and city.
+    static func line(_ place: NearbyPlace) -> String {
+        NearbyRules.joined([place.name, place.address, place.city])
+    }
+}
+
+/// A CoffeeDB roaster as a tile of the strip (M7-T122): the roaster mark, name and town on the same photo and scrim as an
+/// Apple tile, and "Data by coffeeDB" linked to the record, its own target. A tap on the rest opens the roaster's page.
+struct NearbyCatalogueTile: View {
+    let row: NearMeRow
+    let width: CGFloat
+    let locale: Locale
+    var equalHeight: CGFloat = 0
+    /// The matched places with a private note.
+    let noted: [NearbyPlace]
+    let openNote: @MainActor (NearbyPlace) -> Void
+    let open: @MainActor () -> Void
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                open()
+            } label: {
+                HStack(spacing: 8) {
+                    CatalogueSourceMark()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: row.roaster.name)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(Theme.cream)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        if let city = row.city {
+                            Text(verbatim: city)
+                                .font(.caption2)
+                                .foregroundStyle(Theme.cream)
+                                .lineLimit(1)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel(Text(verbatim: NearbyCatalogueTile.spokenLabel(row, locale: locale)))
+            .accessibilityHint(Text(L10n.nearbyRoasterTileHint))
+            .accessibilityIdentifier("nearby-roaster-\(row.id)")
+            HStack(spacing: 4) {
+                if let url = CatalogueRecord.creditURL(row.roaster.coffeedbUrl) {
+                    Link(destination: url) {
+                        Text(L10n.catalogueCredit)
+                            .font(.caption2)
+                            .underline()
+                            .foregroundStyle(Theme.cream)
+                            .multilineTextAlignment(.leading)
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .accessibilityHint(Text(L10n.catalogueRoasterCreditHint))
+                    .accessibilityIdentifier("nearby-roaster-\(row.id)-credit")
+                }
+                PlaceNoteButton(noted: noted, identifier: "nearby-roaster-\(row.id)-note", tint: Theme.cream, open: openNote)
+            }
+        }
+        .frame(width: width, alignment: .leading)
+        .padding(.horizontal, 10)
+        .padding(.top, 8)
+        .background {
+            GeometryReader { proxy in
+                Color.clear.preference(key: NearbyTileHeightKey.self, value: proxy.size.height)
+            }
+        }
+        .frame(minHeight: max(44, equalHeight), alignment: .top)
+        .background { NearbyTileBackground(name: row.roaster.name) }
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+    }
+
+    /// Name, town, where it comes from and the distance; a distance to a town says so.
+    static func spokenLabel(_ row: NearMeRow, locale: Locale, bundle: Bundle = .main) -> String {
+        let distance = row.distanceMeters.map { NearbyRules.distanceText(meters: $0, locale: locale) } ?? ""
+        let source = row.isPinned ? L10n.nearbyRoasterSource(distance, bundle: bundle) : L10n.nearbyRoasterSourceTown(distance, bundle: bundle)
+        return [row.roaster.name, row.city ?? "", source].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+/// One place as a card (M2-T89): the amber bean, the name and the city, on one of 50 roast photos chosen from the name,
+/// under an espresso scrim; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
+/// reads them. The strings are untrusted map text, shown verbatim.
 struct NearbyTile: View {
     let place: NearbyPlace
     let width: CGFloat

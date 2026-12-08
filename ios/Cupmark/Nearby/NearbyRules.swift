@@ -142,6 +142,11 @@ enum NearbyRules {
         return number(miles, decimals: miles < 10 ? 1 : 0) + nonBreaking + "mi"
     }
 
+    /// The parts that are there, separated by commas.
+    static func joined(_ parts: [String]) -> String {
+        parts.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     /// The VoiceOver label of a tile: name, city, address and distance (the tile shows only name and city).
     static func accessibilityLabel(_ place: NearbyPlace, locale: Locale) -> String {
         [place.name, place.city, place.address, distanceText(meters: place.distanceMeters, locale: locale)]

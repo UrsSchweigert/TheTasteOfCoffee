@@ -125,7 +125,7 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertTrue(save.isHittable || UITestKit.scrollUntilHittable(save, in: app), "the save button is reachable")
         save.tap()
 
-        XCTAssertTrue(element("home-explore-header", in: app).waitForExistence(timeout: 30), "the browse stack did not close to the title screen")
+        XCTAssertTrue(element("shelf-title", in: app).waitForExistence(timeout: 30), "the browse stack did not close to the title screen")
         XCTAssertFalse(element("catalogue-browse-roaster", in: app).exists, "no browse screen is left")
         let bag = app.buttons.matching(NSPredicate(format: "identifier == 'home-bag-tile' AND label CONTAINS 'Cupmark Pick Lot'")).firstMatch
         XCTAssertTrue(bag.waitForExistence(timeout: 15), "the bag is on the shelf")
@@ -142,7 +142,7 @@ final class CatalogueBrowseUITests: XCTestCase {
         learn.tap()
 
         XCTAssertTrue(element("catalogue-coffee-page-name", in: app).waitForExistence(timeout: 15), "the coffee page did not open")
-        XCTAssertTrue(element("catalogue-coffee-page-credit", in: app).exists, "Data by coffeeDB")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(element("catalogue-coffee-page-credit", in: app), in: app), "Data by coffeeDB")
         let add = app.buttons["catalogue-coffee-page-add"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(add, in: app), "Add to shelf at the end of the page")
         add.tap()
@@ -197,6 +197,6 @@ final class CatalogueBrowseUITests: XCTestCase {
         let onTheBag = NSPredicate(format: "identifier IN %@", ["catalogue-coffee-page-bag-label-front", "catalogue-coffee-page-bag-label-picture"])
         XCTAssertTrue(app.descendants(matching: .any).matching(onTheBag).firstMatch.waitForExistence(timeout: 30), "the picture on the bag at the top of the coffee page")
         XCTAssertFalse(element("catalogue-page-picture", in: app).exists, "no plain picture beside the bag")
-        XCTAssertTrue(element("catalogue-coffee-page-credit", in: app).exists, "Data by coffeeDB stays")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(element("catalogue-coffee-page-credit", in: app), in: app), "Data by coffeeDB stays")
     }
 }

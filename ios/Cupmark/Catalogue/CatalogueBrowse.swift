@@ -105,7 +105,8 @@ struct CatalogueRoasterPageScreen: View {
             countryCode: country.countryCode,
             addToShelf: context.addToShelf,
             pictures: context.pictures,
-            looks: context.looks
+            looks: context.looks,
+            description: CatalogueDescriptionSource.live(client: context.client, session: context.session)
         )
     }
 

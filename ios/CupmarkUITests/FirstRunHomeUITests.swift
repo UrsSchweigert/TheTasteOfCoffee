@@ -11,7 +11,8 @@ final class FirstRunHomeUITests: XCTestCase {
 
     /// What the first-run layout leaves out, by identifier.
     private let absentOnFirstRun = [
-        "home-add-brew", "home-cup-shot", "nearby-permission-button", "nearby-tile", "home-explore-header",
+        "home-add-brew", "home-cup-shot", "nearby-permission-button", "nearby-tile", "home-explore-near", "home-community-header",
+        "home-explore-community",
         "shelf-bags-header", "shelf-photo-gallery", "home-bag-tile",
     ]
 
@@ -36,7 +37,7 @@ final class FirstRunHomeUITests: XCTestCase {
         }
     }
 
-    /// No bag and no brew: the invitation on the shelf and "New today"; no pill, strip, Explore, "Your bags", Brew
+    /// No bag and no brew: the invitation on the shelf and "New today"; no pill, strip, row, Community, "Your bags", Brew
     /// Shots or note. The invitation is one large button and opens the add flow.
     @MainActor
     func testWithNoBagTheHomeScreenIsOneInvitationAndNewToday() throws {
