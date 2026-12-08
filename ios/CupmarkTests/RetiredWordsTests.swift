@@ -51,7 +51,7 @@ final class RetiredWordsTests: XCTestCase {
             "coffee_averages.header": "Your brews", "export.title": "Export Your Data",
             "home.cup_shot": "Brew Shot", "home.photos.gallery": "Gallery",
             "home.explore.near": "Artisan Roasters", "settings.nearby.near_me_distance": "Artisan Roasters within",
-            "near.distance.label": "Distance for Artisan Roasters", "near.unavailable": "Artisan Roasters is not available right now.",
+            "near.distance.label": "Distance for Artisan Roasters", "near.unavailable": "Artisan Roasters are not available right now.",
             // The Apple Maps strip keeps its own name, and the line that tells the two sources apart stays.
             "nearby.roasters.header": "Roasters nearby",
             "near.honest": "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section.",

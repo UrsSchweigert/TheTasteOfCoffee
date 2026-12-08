@@ -206,11 +206,15 @@ final class BrewMethodsUITests: XCTestCase {
         XCTAssertTrue(later.waitForExistence(timeout: 15), "the rating did not follow the save")
         later.tap()
 
-        // The previous brew's wheel positions are the start values of the next.
-        XCTAssertTrue(addBrew.waitForExistence(timeout: 15), "the rating did not close")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(addBrew, in: app), "Add Brew is not in reach")
-        addBrew.tap()
+        // The previous brew's wheel positions are the start values of the next: "Repeat Last Brew" copies them. (The
+        // bag screen's Add Brew opens a blank form with the bag's last method, M14-T36, so its wheels start at the
+        // middle step like the reference values of the other methods; ADR 0071 addendum M9-T5 to M9-T7, point 3.)
+        let repeatLast = UITestKit.element("shelf-entry-repeat-last", in: app)
+        XCTAssertTrue(repeatLast.waitForExistence(timeout: 15), "the rating did not close, or the bag has no Repeat")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(repeatLast, in: app), "Repeat Last Brew is not in reach")
+        repeatLast.tap()
         XCTAssertTrue(save.waitForExistence(timeout: 15), "the brew form did not open again")
+        XCTAssertTrue(UITestKit.element("brew-started-from", in: app).waitForExistence(timeout: 10), "the form does not say it was copied")
         XCTAssertTrue(waitForValue(method, of: "brew-method", in: app), "the method of the repeat: \(value(of: "brew-method", in: app))")
         XCTAssertTrue(waitForValue("Strong", of: "brew-machine-strength", in: app), "strength: \(value(of: "brew-machine-strength", in: app))")
         XCTAssertTrue(waitForValue("Long", of: "brew-machine-amount", in: app), "amount: \(value(of: "brew-machine-amount", in: app))")
