@@ -3415,7 +3415,8 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "bean_id": {
         "ref": "Id"
-      }
+      },
+      "roaster_description": {}
     }
   },
   "CatalogueCoffeePage": {

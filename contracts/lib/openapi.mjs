@@ -64,6 +64,14 @@ export const FREE_TEXT_KEYWORD = 'x-free-text-from';
 export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated'];
 export const FREE_TEXT_MAX_LENGTH = 200;
 /**
+ * The one response-only text longer than FREE_TEXT_MAX_LENGTH (since 0.28.0,
+ * ADR 0076): the roaster's description of one catalogue coffee. Everything
+ * else about response-only text applies; checkRoasterDescription also pins
+ * where it may sit.
+ */
+export const LONG_FREE_TEXT = { schema: 'CatalogueCoffeeDetail', property: 'roaster_description', source: 'coffeedb', maxLength: 2000, route: '/catalogue_coffees/{catalogue_coffee_id}' };
+const LONG_FREE_TEXT_POINTER = `#/components/schemas/${LONG_FREE_TEXT.schema}/properties/${LONG_FREE_TEXT.property}`;
+/**
  * Response-only values that are not free text (ADR 0053 point 3): a roaster's
  * country code is served so the app can show the system's localised region
  * name, but a request names a roaster country only by its server-generated
@@ -489,8 +497,9 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS) {
           if (hasEnum || hasPattern || hasFormat || 'contentMediaType' in schema) {
             add(path, `${FREE_TEXT_KEYWORD} is only for a string without enum, pattern, format or contentMediaType`);
           }
-          if (!Number.isInteger(schema.maxLength) || schema.maxLength < 1 || schema.maxLength > FREE_TEXT_MAX_LENGTH) {
-            add(path, `free text needs a maxLength from 1 to ${FREE_TEXT_MAX_LENGTH}`);
+          const longest = pointerOf(path) === LONG_FREE_TEXT_POINTER ? LONG_FREE_TEXT.maxLength : FREE_TEXT_MAX_LENGTH;
+          if (!Number.isInteger(schema.maxLength) || schema.maxLength < 1 || schema.maxLength > longest) {
+            add(path, `free text needs a maxLength from 1 to ${longest}`);
           }
           if ('minLength' in schema && (!Number.isInteger(schema.minLength) || schema.minLength < 0 || schema.minLength > schema.maxLength)) {
             add(path, 'free text minLength must be an integer from 0 to maxLength');
@@ -1947,6 +1956,38 @@ export function checkCsvExport(doc, exportSpec = CSV_EXPORT) {
   return problems;
 }
 
+/**
+ * The roaster's description (ADR 0076) is exactly the marked, read-only string
+ * of LONG_FREE_TEXT; no other schema, parameter or body has a property or
+ * parameter of that name; and its schema is referenced only by the 200 answer
+ * of GET on LONG_FREE_TEXT.route, so no list, request or export reaches it.
+ */
+export function checkRoasterDescription(doc) {
+  const problems = [];
+  const { schema, property, source, maxLength, route } = LONG_FREE_TEXT;
+  const node = doc?.components?.schemas?.[schema]?.properties?.[property];
+  const expected = { type: 'string', minLength: 1, maxLength, readOnly: true, [FREE_TEXT_KEYWORD]: source };
+  if (!isMap(node) || Object.entries(expected).some(([key, value]) => node[key] !== value)) {
+    problems.push(`${LONG_FREE_TEXT_POINTER}: must be ${JSON.stringify(expected)}`);
+  }
+  if (doc?.components?.schemas?.[schema]?.required?.includes(property)) problems.push(`${LONG_FREE_TEXT_POINTER}: must stay optional`);
+  const allowedRef = ['paths', route, 'get', 'responses', '200', 'content', JSON_MEDIA_TYPE, 'schema'];
+  const walk = (value, path) => {
+    if (Array.isArray(value)) value.forEach((child, i) => walk(child, [...path, i]));
+    if (!isMap(value)) return;
+    if (value.$ref === SCHEMAS_PREFIX + schema && JSON.stringify(path) !== JSON.stringify(allowedRef)) {
+      problems.push(`${pointerOf(path)}: ${schema} is only the answer of GET ${route}, it carries ${property}`);
+    }
+    const names = [...(isMap(value.properties) ? Object.keys(value.properties) : []), ...(typeof value.in === 'string' ? [value.name] : [])];
+    if (names.some((name) => typeof name === 'string' && toSnakeCase(name) === property) && pointerOf(path) !== `#/components/schemas/${schema}`) {
+      problems.push(`${pointerOf(path)}: ${property} is allowed only on ${schema}`);
+    }
+    for (const [key, child] of Object.entries(value)) walk(child, [...path, key]);
+  };
+  walk(doc, []);
+  return problems;
+}
+
 /** All checks together, as used by bin/lint-openapi.mjs. */
 export function checkOpenApi(doc, context) {
   const problems = [
@@ -1958,6 +1999,7 @@ export function checkOpenApi(doc, context) {
     ...checkPickFlowResponses(doc),
     ...checkFeedbackText(doc),
     ...checkCuratedText(doc),
+    ...checkRoasterDescription(doc),
     ...findIdentityFields(doc),
     ...findAggregateCounters(doc),
     ...checkVocabularyBindings(doc, context),

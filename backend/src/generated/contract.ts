@@ -598,6 +598,7 @@ export const CatalogueCoffeeDetailSchema = z.strictObject({
   image_id: IdSchema.optional(),
   coffeedb_url: CoffeeDbUrlSchema,
   bean_id: IdSchema.optional(),
+  roaster_description: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 2000, { error: 'Too long' }).optional(),
 });
 export type CatalogueCoffeeDetail = z.infer<typeof CatalogueCoffeeDetailSchema>;
 

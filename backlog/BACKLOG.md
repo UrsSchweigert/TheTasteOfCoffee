@@ -5226,7 +5226,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - The PR says how the facts were checked; the reviewer checks them. The owner reads a sample at the phone check.
 
 ### M7-T115 Contract: the roaster's description of a catalogue coffee
-- status: todo
+- status: done (2026-12-08; reviewed: approved; APITypesTests passed on the Mac)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
