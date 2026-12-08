@@ -6146,6 +6146,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 
 ### M2-T187 Privacy text and lawyer checklist: the lower threshold of 3 raters (lawyer check, not blocking)
 - status: todo
+- owner decision, 2026-12-08: the website pages are deferred to the website rework before launch ("defer ... we will do a rework before launch"). Until then `site/` and its test keep saying five, and M2-T185 and T186 do not wait for it. The rework must say 3 and must be done before launch.
 - owner: contract-keeper (text and docs only)
 - batch: alone
 - depends: M2-T184
