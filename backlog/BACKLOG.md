@@ -5473,7 +5473,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The website follows in its pre-launch rework; the store texts and keywords are drafted for en and de.
 
 ### M7-T130 iOS: see-through cards on the bag screen
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: `Theme/SeeThroughCards.swift`; the cards take the dark appearance's text colours in both appearances (dark text cannot stand on a dark card). The light edge reads the list cell's `maskedCorners` (a UIKit view in the row background; sides only if the system stops setting them).
 - owner: ios-engineer
 - depends: none
 - implements: owner choice of 2026-12-08 from a mock-up ("B: see-through"): the card backgrounds were too dark and did not tie in; the page background stays

@@ -212,6 +212,8 @@ struct ShelfEntryEditorScreen: View {
         .font(BagTypeScale.text)
         .listSectionSpacing(.compact)
         .scrollDismissesKeyboard(.interactively)
+        // The cards are a darker shade of the backdrop (M7-T130).
+        .seeThroughCards()
         // A soft blur of the bag graphic as it sits on the shelf: the look, else the stock art; never the photo (M2-T177).
         .bagBackdrop(graphicChoice)
         .navigationTitle(Text(model.isAdding ? L10n.shelfEntryAddTitle : L10n.shelfEntryEditTitle))

@@ -114,6 +114,7 @@ struct CatalogueCoffeeConfirmScreen: View {
         // The text inside the sections is smaller than their titles and the name (M2-T121).
         .font(BagTypeScale.text)
         .listSectionSpacing(.compact)
+        .seeThroughCards()
         .marbleScreen()
         .navigationTitle(Text(L10n.lookupTitle))
         .navigationBarTitleDisplayMode(.inline)

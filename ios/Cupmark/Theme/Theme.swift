@@ -49,6 +49,16 @@ enum Theme {
     /// amount, whatever the bag's colours. `scripts/check-ios-colours.mjs` recomputes the plates' cream text over
     /// the lightest pixel a bag can have (white) under it.
     static let bagBackdropDimOpacity = 0.45
+    /// How much black a see-through card lays over what is behind it (M7-T130), and the strength of its light edge.
+    /// `scripts/check-ios-colours.mjs` recomputes the dark appearance's text colours on it over a white bag.
+    static let seeThroughCardOpacity = 0.62
+    static let seeThroughCardEdgeOpacity = 0.28
+    static var seeThroughCard: Color {
+        Color.black.opacity(seeThroughCardOpacity)
+    }
+    static var seeThroughCardEdge: Color {
+        cream.opacity(seeThroughCardEdgeOpacity)
+    }
 
     /// `cream`'s own components, as numbers (M2-T156): the tests of the bag's label compare a pixel with them. A
     /// test checks them against the colour set.
@@ -109,7 +119,7 @@ enum Theme {
 extension View {
     /// A row of a form or list on `Surface`.
     func surfaceRow() -> some View {
-        listRowBackground(Theme.surface)
+        listRowBackground(CardRowBackground())
     }
 
     /// Captions, footers, hints and other secondary text.
