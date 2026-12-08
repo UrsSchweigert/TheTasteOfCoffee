@@ -5293,7 +5293,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Infra tests check the variable and the statement for both stages; `cdk synth` succeeds; docs/06 says how to switch it off (the take-down path).
 
 ### M7-T118 Dev: deploy the descriptions and switch them on
-- status: todo
+- status: done (2026-12-08, Mac lead: deploy run 48128254315 success after a read-only diff; field name confirmed at CoffeeDB: 5 coffees read, 4 with a text of 94 to 262 characters without markup; `/cupmark/dev/descriptions-enabled` set to `on`. Not done: the off-within-60-seconds check through our API needs a signed-in request; it moves to M7-T120)
 - owner: infra-engineer (run by the Mac lead)
 - batch: alone (deploy)
 - depends: M7-T116, M7-T117
@@ -7744,7 +7744,7 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 | alone (human) | M15-T14, T15 | lawyer and App Privacy; sign-off and switch-on |
 
 ### M15-T1 Verify: Claude Haiku 5.5 on Bedrock, region, price and data terms
-- status: todo
+- status: done (2026-12-08, public AWS sources: Haiku 5.5 has no in-region option in eu-central-1; the profile `eu.anthropic.claude-haiku-5-5` routes within the EU (Frankfurt, Stockholm, Milan, Spain, Ireland, Paris); about 0.11 / 0.55 USD per million tokens. The owner accepted EU-wide processing for the coach. Open for the deploy: confirm the destination regions with GetInferenceProfile and the account quota)
 - owner: planner (the lead, from current AWS documentation and price pages)
 - batch: alone (verify)
 - depends: M12-T22
