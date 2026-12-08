@@ -1,0 +1,48 @@
+# The smoke set of UI tests (M2-T197, ADR 0075): the small critical set that
+# `scripts/local-check.sh --ui-smoke` runs, and the default when a change touches
+# ios/Cupmark/ or ios/CupmarkUITests/. The FULL suite (--ui-full) runs only when this set
+# fails, before every build the owner is told to create, and every night on the Mac
+# (scripts/nightly/).
+#
+# Format: one `-only-testing` id per line (`CupmarkUITests/Class/testMethod`, no
+# parentheses), then ` # ` and one line that says why the test is in the set. Blank lines
+# and lines starting with # are ignored. scripts/ci/smoke-ui-tests.test.mjs checks that
+# every entry exists in ios/CupmarkUITests, has a reason, is not a duplicate, and that the
+# set stays small (20 to 30 tests).
+#
+# Chosen from the timings of the full run of 2026-12-08 (docs/ci/ui-run-analysis-2026-12-08.md):
+# one launch each, none over 35 s there, about 8 minutes together there. Measured on a new
+# simulator (M2-T197): see the backlog entry. A test that grows past 45 s is replaced, not
+# kept. Add a test here only by taking one out.
+
+# Screen flow: start, title screen, bag, settings, add a bag.
+CupmarkUITests/AccessibilityVoiceOverTests/testOnboardingAppears  # the first start reaches onboarding after the wait for the server's profile
+CupmarkUITests/WelcomeUITests/testTheTrialWelcomeOffersThePlansTheVideoAndClosesToTheTitleScreen  # the welcome of the trial closes to the title screen
+CupmarkUITests/HomeScreenUITests/testTheTitleScreenReadOnlyChecksOnOneLaunch  # the title screen: shelf scene, carousel paging, Add Brew opens the brew form
+CupmarkUITests/HomeScreenUITests/testABagTileOpensTheBagScreen  # one tap from the shelf to a bag
+CupmarkUITests/HomeScreenUITests/testTheGearOpensSettingsAndStatisticsIsARowInSettings  # the gear opens Settings, and Statistics from there
+CupmarkUITests/AddBagFlowUITests/testAFoundBagIsAddedOnOneConfirmScreen  # the add flow: a looked-up coffee is confirmed and lands on the shelf
+CupmarkUITests/ExploreUITests/testTheTitleScreenRowOpensExplore  # the Explore entry of the title screen
+
+# Integrations: sign-in, the API stubs (read, failed read, write), the store.
+CupmarkUITests/AccessibilityVoiceOverTests/testSignInAppears  # the sign-in screen with Sign in with Apple
+CupmarkUITests/PaywallUITests/testThePaywallShowsBothPlansWithTheStoresPricesAndTheRequiredLinks  # the paywall with the store's prices, Restore and the links (the purchase itself: StoreKitTestSessionTests, in the unit step of every run)
+CupmarkUITests/CommunityNumbersUITests/testAnEntitledUserSeesTheBeansNumbersNextToTheBagsOwn  # a paid read from the API stub reaches the screen
+CupmarkUITests/CommunityNumbersUITests/testAFailedReadHidesTheCommunityValuesAndTheScreenStillWorks  # a failed read (503, as offline) leaves a working screen
+CupmarkUITests/FeedbackUITests/testAMessageIsSentAndTheTextIsCleared  # a write to the API stub and its answer
+
+# Key components: brew form, rating, shelf, bag screen, near me, catalogue.
+CupmarkUITests/BrewPathUITests/testAddBrewSaveLastRatingSaveIsFourTapsAndStoresTheEarlierNumbers  # the main path: Add Brew, Save, rate, Save, and the store keeps it
+CupmarkUITests/AccessibilityVoiceOverTests/testTimerStarts  # the brew form's timer
+CupmarkUITests/BeanRatingUITests/testATapSetsAWholeBeanASecondTheHalfAndAThirdTheWholeAgain  # the bean rating control
+CupmarkUITests/ShelfAveragesUITests/testTheBagTilesShowTheScoreOfTheRatedBagOnly  # the shelf tiles and their scores
+CupmarkUITests/BagScreenUITests/testTheBagScreenIsNameAndScoreThenActionsThenInformation  # the bag screen's layout
+CupmarkUITests/BagScreenUITests/testRepeatingFromTheBagScreen  # the bag screen's Repeat opens the prefilled brew form
+CupmarkUITests/AveragesInContextUITests/testSwipingABrewAsksFirstCancelKeepsItAndConfirmRemovesIt  # deleting a brew asks first; Cancel keeps it
+CupmarkUITests/RoastersNearMeUITests/testNearMeListsMatchedRoastersByDistanceAndTheUnrecognisedApart  # Roasters near me, by distance
+CupmarkUITests/CatalogueBrowseUITests/testAddToShelfFromARowSavesTheBagAndClosesBrowse  # the catalogue: browse to a coffee and add it to the shelf
+
+# Accessibility basics: label and value on the main controls, the largest text size.
+CupmarkUITests/AccessibilityVoiceOverTests/testABrewStepperHasALabelAndAValueAndIncrements  # a stepper of the brew form has a label, a value and increments
+CupmarkUITests/AccessibilityVoiceOverTests/testARatingScoreHasALabelAndAValueOnItsScale  # a rating score has a label and a value on its scale
+CupmarkUITests/BrewPathUITests/testTheSavePillFitsAtTheLargestTextSize  # the largest text size keeps the Save pill on the screen

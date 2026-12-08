@@ -99,6 +99,14 @@ test('the ios group runs the CI unit step, and the UI suites only when asked', (
   assert.equal(pr.cmd.match(/-skip-testing:/g).length, entries.length + 1);
   const full = list(['--only', 'ios', '--ui-full']).steps.find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
   assert.equal(full.cmd.match(/-skip-testing:/g).length, 1, 'the full suite skips only the report-only audits');
+  assert.match(full.cmd, /-only-testing:CupmarkUITests /, 'the full suite names the whole target');
+  // ADR 0075: the smoke set names its tests one by one (scripts/ci/smoke-ui-tests.test.mjs checks the list).
+  const smoke = list(['--only', 'ios', '--ui-smoke']).steps.find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
+  assert.ok(smoke, '--ui-smoke implies the ios group');
+  const ids = smoke.cmd.match(/-only-testing:CupmarkUITests\/\w+\/test\w+/g);
+  assert.ok(ids.length >= 20 && ids.length <= 30, `${ids.length} smoke tests`);
+  assert.doesNotMatch(smoke.cmd, /-only-testing:CupmarkUITests |-skip-testing:/);
+  assert.match(smoke.cmd, /-test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 300 CODE_SIGNING_ALLOWED=NO$/);
 });
 
 test('the StoreKit prime of CI runs before the unit tests when the branch has it', () => {
@@ -150,7 +158,7 @@ test('the UI tests are Mac-only: no CI job runs CupmarkUITests, the local check 
 });
 
 test('usage errors exit 2 and run nothing', () => {
-  for (const args of [['--nope'], ['--only', 'everything'], ['--only'], ['--base'], ['--ui', '--no-ios'], ['--ui', '--no-ui']]) {
+  for (const args of [['--nope'], ['--only', 'everything'], ['--only'], ['--base'], ['--ui', '--no-ios'], ['--ui', '--no-ui'], ['--ui-smoke', '--no-ui'], ['--ui-smoke', '--no-ios'], ['--ui-smoke', '--ui-full'], ['--ui', '--ui-smoke']]) {
     const r = list(args);
     assert.equal(r.status, 2, args.join(' '));
     assert.deepEqual(r.steps, []);
@@ -184,7 +192,7 @@ function stepsAfter(change, { base = 'main', args = [] } = {}) {
     writeFileSync(join(repo, path), text, { flag: 'a' });
   };
   try {
-    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/pr-skipped-ui-tests.txt', '.nvmrc']) {
+    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/pr-skipped-ui-tests.txt', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
       mkdirSync(dirname(join(repo, f)), { recursive: true });
       copyFileSync(join(root, f), join(repo, f));
     }
@@ -228,8 +236,12 @@ test('without --ios the ios group runs exactly when the change would start the m
   assert.equal(iosAfter(committed('docs/a.md'), { base: 'no-such-ref' }), true);
 });
 
-// ADR 0056: CI has no UI step, so a change to a screen or a UI test runs them locally by default.
-test('the ios group runs the UI tests by default when the change touches ios/Cupmark/ or ios/CupmarkUITests/', () => {
+// ADR 0056: CI has no UI step, so a change to a screen or a UI test runs UI tests locally by default.
+// ADR 0075: that default is the smoke set, not the lighter suite and not the full one.
+test('the ios group runs the smoke set by default when the change touches ios/Cupmark/ or ios/CupmarkUITests/', () => {
+  const auto = stepsAfter(committed('ios/Cupmark/RootView.swift')).find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
+  assert.match(auto.cmd, /-only-testing:CupmarkUITests\/\w+\/test\w+ /);
+  assert.doesNotMatch(auto.cmd, /-only-testing:CupmarkUITests |-skip-testing:/);
   assert.equal(uiAfter(committed('ios/Cupmark/RootView.swift')), true);
   assert.equal(uiAfter(committed('ios/CupmarkUITests/HomeScreenUITests.swift')), true);
   assert.equal(uiAfter(({ write }) => write('ios/Cupmark/New.swift')), true, 'an untracked file');
@@ -238,6 +250,74 @@ test('the ios group runs the UI tests by default when the change touches ios/Cup
   assert.equal(uiAfter(committed('ios/Cupmark/RootView.swift'), { args: ['--no-ui'] }), false);
   assert.equal(uiAfter(committed('ios/Cupmark/RootView.swift'), { args: ['--ios'] }), false, 'forced ios group: --ui is explicit');
   assert.equal(uiAfter(committed('docs/a.md')), false);
+});
+
+// ADR 0075: xcodebuild is silent about an `-only-testing` id that names no test, so the smoke step
+// counts. Run for real in a throwaway repository, with a stub `xcodebuild` first on PATH.
+function smokeRun({ executed, list } = {}) {
+  const repo = mkdtempSync(join(tmpdir(), 'local-check-smoke-'));
+  try {
+    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
+      mkdirSync(dirname(join(repo, f)), { recursive: true });
+      copyFileSync(join(root, f), join(repo, f));
+    }
+    if (list !== undefined) writeFileSync(join(repo, 'scripts', 'ci', 'smoke-ui-tests.txt'), list);
+    mkdirSync(join(repo, 'ios'));
+    mkdirSync(join(repo, 'bin'));
+    writeFileSync(
+      join(repo, 'bin', 'xcodebuild'),
+      `#!/bin/bash
+echo "$*" >> "${repo}/xcodebuild.log"
+case "$*" in
+  -version) echo "Xcode 99" ;;
+  *-only-testing:CupmarkUITests/*) printf '\\t Executed %s tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' "$FAKE_EXECUTED" ;;
+  *-only-testing:CupmarkTests*) printf '\\t Executed 5 tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    const r = spawnSync('bash', [join(repo, 'scripts', 'local-check.sh'), '--only', 'ios', '--ui-smoke'], {
+      encoding: 'utf8',
+      env: { PATH: `${join(repo, 'bin')}:${process.env.PATH}`, HOME: repo, ...GIT_ENV, CUPMARK_SIM_DESTINATION: 'platform=iOS Simulator,id=stub', LOCAL_CHECK_LOG_DIR: join(repo, 'logs'), FAKE_EXECUTED: String(executed) },
+    });
+    let calls = '';
+    try {
+      calls = readFileSync(join(repo, 'xcodebuild.log'), 'utf8');
+    } catch {
+      // nothing was run
+    }
+    return { status: r.status, out: r.stdout + r.stderr, calls };
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+}
+const smokeEntries = readFileSync(join(root, 'scripts', 'ci', 'smoke-ui-tests.txt'), 'utf8')
+  .split('\n')
+  .filter((l) => l.trim() && !l.trim().startsWith('#')).length;
+
+test('the smoke step fails when xcodebuild executed another number of tests than the list names', () => {
+  const ok = smokeRun({ executed: smokeEntries });
+  assert.equal(ok.status, 0, ok.out);
+  assert.match(ok.out, /local-check: OK .*smoke set/);
+  const fewer = smokeRun({ executed: smokeEntries - 1 });
+  assert.equal(fewer.status, 1, fewer.out);
+  assert.match(fewer.out, new RegExp(`FAILED \\[ios\\] the smoke set names ${smokeEntries} tests, xcodebuild executed ${smokeEntries - 1}\\.`));
+  assert.doesNotMatch(fewer.out, /local-check: OK/);
+  assert.equal(smokeRun({ executed: 0 }).status, 1);
+});
+
+test('an entry of the smoke list that is not a test id is refused before anything runs', () => {
+  const good = 'CupmarkUITests/HomeScreenUITests/testABagTileOpensTheBagScreen  # the reason\n';
+  for (const bad of ['CupmarkUITests/HomeScreenUITests', 'HomeScreenUITests/testA', 'CupmarkUITests/Home/testA;touch${IFS}x', 'CupmarkUITests/Home/testA$(id)', 'CupmarkTests/Home/testA', 'CupmarkUITests/Home/testA -skip-testing:x']) {
+    const r = smokeRun({ executed: 1, list: `${good}${bad}\n` });
+    assert.equal(r.status, 1, `${bad}: ${r.out}`);
+    assert.match(r.out, /smoke-ui-tests\.txt: not a test id/);
+    assert.doesNotMatch(r.calls, /test-without-building/, `${bad}: no test step ran`);
+  }
+  const empty = smokeRun({ executed: 0, list: '# nothing\n' });
+  assert.equal(empty.status, 1);
+  assert.match(empty.out, /names no test/);
+  assert.equal(smokeRun({ executed: 1, list: good }).status, 0);
 });
 
 test('the path list is the one of ci.yml, not a copy', () => {

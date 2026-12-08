@@ -248,6 +248,12 @@ jobs:
         run: node --test scripts/ci/bounded.test.mjs
       - name: PR skipped UI tests list tests
         run: node --test scripts/ci/pr-skipped-ui-tests.test.mjs
+      # ADR 0075: the smoke set of UI tests (the Mac runs it, scripts/local-check.sh
+      # --ui-smoke) and the nightly full run on the Mac (scripts/nightly/), against stubs.
+      - name: Smoke UI tests list tests
+        run: node --test scripts/ci/smoke-ui-tests.test.mjs
+      - name: Nightly full UI run script tests
+        run: node --test scripts/nightly-full-ui-run.test.mjs
       - name: StoreKit prime and log script tests
         run: node --test scripts/ci/prime-storekit.test.mjs
 
