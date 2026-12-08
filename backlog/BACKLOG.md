@@ -5477,6 +5477,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Text keeps at least the contrast the audits require on light and dark bags, in light and dark appearance (test over the lightest and darkest package colours).
   - With Reduce Transparency or Increase Contrast the cards are solid as today.
 
+### M7-T131 "New today" shows only coffees with a roaster's description
+- status: todo
+- owner: planner first, then contract-keeper, backend-engineer, ios-engineer
+- depends: M7-T119
+- implements: owner request of 2026-12-08 ("only include coffees that have one in the today shelf"; read as: that have a roaster's description)
+- notes: the planner checks first how "New today" gets its coffees and whether the description is known there without extra CoffeeDB reads. If it needs more CoffeeDB reads than today or any cost, the owner is told before it is built.
+- acceptance:
+  - Every coffee on the "New today" shelf has a description that its page shows; coffees without one are left out.
+  - With none that qualify, the shelf is hidden and no error shows (test).
+  - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
