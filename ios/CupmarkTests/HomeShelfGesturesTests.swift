@@ -180,10 +180,62 @@ final class HomeShelfGesturesTests: XCTestCase {
         XCTAssertTrue(HomeShelfSwipe.allowsTap(lastDragAt: .distantPast, now: drag))
     }
 
-    func testThePrimaryBagsMenuHasOnlyMore() {
-        XCTAssertEqual(HomeBagMenuItem.items(isPrimary: true), [.more])
-        XCTAssertEqual(HomeBagMenuItem.items(isPrimary: false), [.makePrimary, .more])
-        XCTAssertEqual(Set(HomeBagMenuItem.allCases.map(\.identifier)).count, HomeBagMenuItem.allCases.count)
+    // MARK: - The accessibility actions of a bag tile (M14-T6)
+
+    func testEveryBagOffersOpenAndOnlyTheOthersSetAsPrimary() {
+        let ids = [UUID(), UUID(), UUID()]
+        // The primary (first) bag: open and move down; no "Set as primary", nothing to move up past.
+        XCTAssertEqual(HomeBagTileAction.actions(for: ShelfOrder.place(of: ids[0], in: ids)), [.open, .moveDown])
+        // A bag in the middle: everything.
+        XCTAssertEqual(HomeBagTileAction.actions(for: ShelfOrder.place(of: ids[1], in: ids)), [.open, .makePrimary, .moveUp, .moveDown])
+        // The last bag: no move down.
+        XCTAssertEqual(HomeBagTileAction.actions(for: ShelfOrder.place(of: ids[2], in: ids)), [.open, .makePrimary, .moveUp])
+        // The only bag: just open.
+        XCTAssertEqual(HomeBagTileAction.actions(for: ShelfOrder.place(of: ids[0], in: [ids[0]])), [.open])
+    }
+
+    func testEveryActionHasItsOwnTitleAndTheMenuWordIsGone() throws {
+        XCTAssertEqual(HomeBagTileAction.allCases.count, 4)
+        XCTAssertEqual(HomeBagTileAction.open.title, L10n.homeBagOpen)
+        XCTAssertEqual(HomeBagTileAction.makePrimary.title, L10n.homeBagMakeDefault)
+        XCTAssertEqual(HomeBagTileAction.moveUp.title, L10n.homeBagMoveUp)
+        XCTAssertEqual(HomeBagTileAction.moveDown.title, L10n.homeBagMoveDown)
+        // "More" / "Details" of the tile menu is no longer a string of the app (ADR 0074 c).
+        for language in ["en", "de"] {
+            let path = try XCTUnwrap(Bundle(for: AccountStore.self).path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            XCTAssertEqual(bundle.localizedString(forKey: "home.bag_tile.more", value: "missing", table: nil), "missing", language)
+            XCTAssertNotEqual(bundle.localizedString(forKey: "home.bag_tile.open", value: "missing", table: nil), "missing", language)
+            let hint = bundle.localizedString(forKey: "home.bag_tile.hint", value: "missing", table: nil)
+            XCTAssertFalse(hint.contains("menu") || hint.contains("Menü"), "\(language): \(hint)")
+        }
+    }
+
+    /// The accessibility action of a bag tile (M14-T6) goes through the same store path as the bag screen's button.
+    @MainActor
+    func testTheSetAsPrimaryActionWritesTheOrderThroughTheShelfModel() throws {
+        let store = try AccountStore.inMemory()
+        let first = try StoreFixtures.syncedShelfEntry(in: store)
+        let bean = try XCTUnwrap(first.bean)
+        let second = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
+        try store.addShelfEntry(second, bean: bean, syncState: .synced)
+        let shelf = ShelfModel(store: store)
+        shelf.reload()
+        let before = shelf.sceneRows.map(\.id)
+        XCTAssertEqual(before.count, 2)
+        let last = try XCTUnwrap(before.last)
+        XCTAssertTrue(HomeBagTileAction.actions(for: ShelfOrder.place(of: last, in: before)).contains(.makePrimary))
+
+        let spy = HapticsSpy()
+        let carousel = HomeCarouselModel(bagIDs: before, haptics: spy)
+        let moved = carousel.makePrimary(last) { id in shelf.makeDefault(id) == .moved }
+        XCTAssertTrue(moved)
+        shelf.reload()
+        carousel.update(bagIDs: shelf.sceneRows.map(\.id))
+        XCTAssertEqual(shelf.sceneRows.first?.id, last, "the bag is the primary one")
+        XCTAssertEqual(carousel.brewTargetBagID, last, "Add Brew is for it")
+        XCTAssertEqual(spy.played, [.bagMadePrimary])
+        XCTAssertFalse(HomeBagTileAction.actions(for: ShelfOrder.place(of: last, in: shelf.sceneRows.map(\.id))).contains(.makePrimary))
     }
 
     // MARK: - The finish after a finger let go (M2-T158)

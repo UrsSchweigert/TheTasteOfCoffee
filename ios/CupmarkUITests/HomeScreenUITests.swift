@@ -274,38 +274,33 @@ final class HomeScreenUITests: XCTestCase {
         }
     }
 
-    /// A bag tile opens the same entry screen as its card, by "More" in its tap menu (M2-T123).
+    /// A bag tile opens the same entry screen as its card, with one tap (M14-T6; it was "More" in a tap menu, M2-T123).
     @MainActor
     func testABagTileOpensTheBagScreen() throws {
         let app = requireShelf()
         let tile = app.buttons.matching(identifier: "home-bag-tile").firstMatch
         XCTAssertTrue(tile.waitForExistence(timeout: 10), "no bag tile")
         tile.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        let more = app.buttons["home-bag-menu-more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "tapping the bag tile did not open its menu")
-        more.tap()
-        XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 15), "More did not open the bag screen")
+        XCTAssertTrue(UITestKit.element("shelf-entry-brews", in: app).waitForExistence(timeout: 15), "one tap on the bag tile did not open the bag screen")
+        XCTAssertFalse(app.buttons["home-bag-menu-more"].exists, "the tile's menu is gone")
     }
 
     @MainActor
     private func stepCupShotAndAddBrewAreThere(_ app: XCUIApplication) throws {
         let cupShot = app.buttons["home-cup-shot"]
         let addBrew = app.buttons["home-add-brew"]
-        XCTAssertTrue(cupShot.waitForExistence(timeout: 10))
         XCTAssertTrue(addBrew.waitForExistence(timeout: 10))
-        XCTAssertEqual(cupShot.label, "Brew Shot")
-        XCTAssertEqual(addBrew.label, "Add Brew")
-        XCTAssertGreaterThanOrEqual(cupShot.frame.height, Self.minimumTarget)
+        // "Add Brew, <bag>" (M14-T3): the action and the bag it is for.
+        XCTAssertTrue(addBrew.label.hasPrefix("Add Brew, "), addBrew.label)
+        XCTAssertGreaterThan(addBrew.label.count, "Add Brew, ".count, "the bag's name is part of the label")
         XCTAssertGreaterThanOrEqual(addBrew.frame.height, Self.minimumTarget)
-        // The fixture's newest brew is an hour old, so no brew is from the last 20 minutes (and the
-        // simulator has no camera anyway): the Cup Shot is dimmed and says why. The menu that chose the
-        // brew before the picture is gone (M2-T60): the brew is asked for after the picture.
-        XCTAssertFalse(cupShot.isEnabled, "no brew in the last 20 minutes")
+        // The fixture's newest brew is an hour old, so no brew is from the last 20 minutes: the Cup Shot pill and the
+        // note that said why it was dimmed are not in the layout (M14-T3, ADR 0074 b; `BrewPathUITests` has the
+        // layout with a recent brew). The menu that chose the brew before the picture is gone (M2-T60).
+        XCTAssertFalse(cupShot.exists, "no brew in the last 20 minutes: no Brew Shot pill")
         XCTAssertTrue(addBrew.isEnabled, "the fixture shelf has bags")
         XCTAssertFalse(UITestKit.element("home-cup-shot-target", in: app).exists, "no brew menu before the picture")
-        let note = UITestKit.element("home-cup-shot-note", in: app)
-        XCTAssertTrue(note.exists, "the note says why the Cup Shot is dimmed")
-        XCTAssertEqual(note.label, "Add a brew first (within the last 20 minutes)")
+        XCTAssertFalse(UITestKit.element("home-cup-shot-note", in: app).exists, "the permanent note is gone")
 
         // Add Brew is the existing brew sheet.
         addBrew.tap()
@@ -538,9 +533,10 @@ final class HomeScreenUITests: XCTestCase {
     /// there and inside the window, and the photos are rows of a vertical list.
     @MainActor
     func testAtTheLargestTextSizeThePillsAndThePhotosAreStillThere() throws {
+        // A brew of the last 20 minutes (M14-T3), so both pills are there: the Brew Shot pill exists only then.
         let app = UITestKit.launch(
             screen: "shelf",
-            extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            extraArguments: ["-CupmarkUITestRecentBrew", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
         // The top of the list: at this size the first bag card is far below and not built yet.
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
@@ -553,7 +549,7 @@ final class HomeScreenUITests: XCTestCase {
             XCTAssertLessThanOrEqual(pill.frame.maxX, window.maxX, "\(identifier) is not cut off at the right")
         }
         XCTAssertEqual(app.buttons["home-cup-shot"].label, "Brew Shot")
-        XCTAssertEqual(app.buttons["home-add-brew"].label, "Add Brew")
+        XCTAssertTrue(app.buttons["home-add-brew"].label.hasPrefix("Add Brew, "), app.buttons["home-add-brew"].label)
         // The photos are not left out any more: the first photo row comes into view at the bottom.
         let photo = app.descendants(matching: .any).matching(identifier: "home-recent-photo").firstMatch
         XCTAssertTrue(UITestKit.scrollUntilHittable(photo, in: app), "the photo list did not come into view at the large size")

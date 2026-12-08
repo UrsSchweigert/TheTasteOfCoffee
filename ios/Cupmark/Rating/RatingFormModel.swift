@@ -90,18 +90,22 @@ final class RatingFormModel {
     /// Stores the rating and saves (`AccountStore.rateBrew`). Tests replace it to make the
     /// write fail.
     private let rate: (AccountStore, StoredBrew, RatingValues) throws -> Void
+    /// A light tick when a bean is set, success when the rating is written (M14-T7).
+    private let haptics: any Haptics
 
     /// `repeatedFrom` is the brew a repeat copied (M2-T27), nil for any other brew.
     init(
         brew localID: UUID,
         store: AccountStore,
         repeatedFrom: UUID? = nil,
+        haptics: any Haptics = SystemHaptics(),
         rate: @escaping (AccountStore, StoredBrew, RatingValues) throws -> Void = { store, brew, rating in
             try store.rateBrew(brew, rating: rating)
         }
     ) {
         brewLocalID = localID
         self.store = store
+        self.haptics = haptics
         self.rate = rate
         let brew = try? store.brew(localID: localID)
         if let brew, brew.syncState != .pendingDelete {
@@ -260,7 +264,12 @@ final class RatingFormModel {
     /// A criterion's bean row set a value (a tap, a drag or a VoiceOver swipe, M2-T140): it is
     /// put on the scale's half steps. The row never clears a score.
     func setScore(_ value: Double, for criterion: Vocabulary.Criterion) {
+        let before = draft.score(for: criterion)
         draft.setScore(value, for: criterion)
+        // A light tick for every bean that changes the score (M14-T7); a drag that stays on its bean is silent.
+        if draft.score(for: criterion) != before {
+            haptics.play(.ratingBeanSet)
+        }
         clearIncompleteOnceComplete()
     }
 
@@ -351,6 +360,7 @@ final class RatingFormModel {
             }
             failure = nil
             didSave = true
+            haptics.play(.ratingSaved)
             wasRated = true
             openedDraft = draft
             lastRating = nil

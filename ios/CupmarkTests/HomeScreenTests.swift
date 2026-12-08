@@ -459,6 +459,84 @@ final class CupShotModelTests: XCTestCase {
 
     // MARK: The 20-minute rule
 
+    // MARK: - The Brew Shot pill shows only when usable (M14-T3, ADR 0074 b)
+
+    func testTheBrewShotPillShowsAtZeroAndNineteenAndTwentyMinutesAndNotAtTwentyOne() throws {
+        let clock = try makeClock()
+        let now = clock.date
+        for (minutes, shown) in [(0.0, true), (19.0, true), (20.0, true), (21.0, false)] {
+            let brewedAt = now.addingTimeInterval(-minutes * 60)
+            XCTAssertEqual(CupShotModel.showsBrewShot(brewedAt: [brewedAt], now: now), shown, "\(minutes) minutes")
+        }
+        // A second past the window is out; a brew in the future does not count; no brew shows nothing.
+        XCTAssertFalse(CupShotModel.showsBrewShot(brewedAt: [now.addingTimeInterval(-(20 * 60 + 1))], now: now))
+        XCTAssertFalse(CupShotModel.showsBrewShot(brewedAt: [now.addingTimeInterval(60)], now: now))
+        XCTAssertFalse(CupShotModel.showsBrewShot(brewedAt: [], now: now))
+        // One brew in the window is enough, whatever else there is.
+        let old = now.addingTimeInterval(-3600)
+        XCTAssertTrue(CupShotModel.showsBrewShot(brewedAt: [old, now.addingTimeInterval(-60), old], now: now))
+    }
+
+    /// The layout follows while the screen is open: the pill comes with a brew that is saved and goes when the clock
+    /// passes the 20 minutes, at the next read of the store (a save, or the screen's 30-second read).
+    func testThePillFollowsTheWindowAsItOpensAndCloses() throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        _ = try addBrew(store, at: clock.iso(minutesAgo: 60), entry: entry)
+        // No camera: the pill is about the brew, not about the camera (a shown pill may still be dimmed).
+        let model = try makeModel(store, clock: clock, camera: .unavailable)
+        model.reload()
+        XCTAssertFalse(model.hasRecentBrew, "an hour old: no pill")
+
+        _ = try addBrew(store, at: clock.iso(minutesAgo: 0), entry: entry)
+        model.reload()
+        XCTAssertTrue(model.hasRecentBrew, "the window opened with the new brew")
+        XCTAssertFalse(model.canTakePhoto, "shown, and dimmed without a camera")
+
+        clock.date = clock.date.addingTimeInterval(20 * 60)
+        model.reload()
+        XCTAssertTrue(model.hasRecentBrew, "exactly 20 minutes still counts")
+        clock.date = clock.date.addingTimeInterval(60)
+        model.reload()
+        XCTAssertFalse(model.hasRecentBrew, "the window closed")
+        XCTAssertTrue(model.candidates.isEmpty)
+    }
+
+    // MARK: - Add Brew names its bag (M14-T3)
+
+    func testTheSecondLineIsTheBagsNameAndAbsentWithoutABag() {
+        XCTAssertEqual(HomeAddBrewLabel.secondLine(bag: "Morning bag"), "Morning bag")
+        XCTAssertEqual(HomeAddBrewLabel.secondLine(bag: "  Yirgacheffe \n"), "Yirgacheffe")
+        XCTAssertNil(HomeAddBrewLabel.secondLine(bag: nil), "no bag: no second line")
+        XCTAssertNil(HomeAddBrewLabel.secondLine(bag: "   "), "an empty name is no line")
+    }
+
+    func testVoiceOverReadsAddBrewAndTheBagInEnglishAndGerman() throws {
+        let expected = ["en": "Add Brew, Morning bag", "de": "Brew hinzufügen, Morning bag"]
+        for (language, text) in expected {
+            let path = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            XCTAssertEqual(HomeAddBrewLabel.accessibilityLabel(bag: "Morning bag", bundle: bundle), text, language)
+            XCTAssertNil(HomeAddBrewLabel.accessibilityLabel(bag: nil, bundle: bundle), "without a bag the pill's own title is read")
+            // The permanent "add a brew first" note is gone with the dimmed pill.
+            XCTAssertEqual(bundle.localizedString(forKey: "home.cup_shot.no_brew", value: "missing", table: nil), "missing", language)
+        }
+    }
+
+    /// The name on the pill is the one the shelf shows: the person's own name, else the catalogue's.
+    func testTheBagsNameIsTheOwnNameElseTheCataloguesName() throws {
+        let store = try makeStore()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let vocabulary = try VocabularyStore.load(from: appBundle)
+        let catalogue = ShelfBeanSummary(bag: entry).title(vocabulary: vocabulary, language: .en)
+        XCTAssertFalse(catalogue.isEmpty)
+        XCTAssertEqual(HomeAddBrewLabel.secondLine(bag: catalogue), catalogue)
+        let own = ShelfBeanSummary(bag: entry).named("Morning bag").title(vocabulary: vocabulary, language: .en)
+        XCTAssertEqual(own, "Morning bag")
+        XCTAssertEqual(HomeAddBrewLabel.secondLine(bag: own), "Morning bag")
+    }
+
     func testTheWindowIsTwentyMinutes() {
         XCTAssertEqual(CupShotModel.recentWindow, 1200)
     }

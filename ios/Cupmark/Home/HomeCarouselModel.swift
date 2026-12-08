@@ -51,8 +51,11 @@ final class HomeCarouselModel {
     /// The bag whose move to the first place must not count as a reorder, because the page slides at the same
     /// time (`makePrimary`).
     private var unanimatedPrimary: UUID?
+    /// The tick when a bag was made primary (M14-T7; the carousel's haptic since M2-T123).
+    private let haptics: any Haptics
 
-    init(bagIDs: [UUID] = []) {
+    init(bagIDs: [UUID] = [], haptics: any Haptics = SystemHaptics()) {
+        self.haptics = haptics
         update(bagIDs: bagIDs)
     }
 
@@ -150,7 +153,8 @@ final class HomeCarouselModel {
     /// "Set as primary" (M2-T153): `write` puts the bag first in the store, and only if it did, the carousel
     /// goes to the first page, where the bag now stands. From another page the view slides there, so the tiles'
     /// own reorder animation is left out (two motions at once would cross); on the first page the bags still
-    /// slide to their new places (M2-T87). False when nothing was written; the page then stays.
+    /// slide to their new places (M2-T87). False when nothing was written; the page then stays, and nothing is felt
+    /// (the tick of M14-T7 is for a bag that was made primary).
     @discardableResult
     func makePrimary(_ id: UUID, write: (UUID) -> Bool) -> Bool {
         unanimatedPrimary = selectedPage == 0 ? nil : id
@@ -158,6 +162,7 @@ final class HomeCarouselModel {
             unanimatedPrimary = nil
             return false
         }
+        haptics.play(.bagMadePrimary)
         select(page: 0)
         return true
     }

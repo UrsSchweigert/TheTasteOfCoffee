@@ -199,7 +199,7 @@ struct BrewFormScreen: View {
 
     private var methodSection: some View {
         Section {
-            Picker(selection: $model.draft.method) {
+            Picker(selection: $model.method) {
                 Text(L10n.brewMethodChoose)
                     .tag(Optional<Vocabulary.Method>.none)
                 ForEach(Vocabulary.Method.allCases) { method in
@@ -369,7 +369,7 @@ struct BrewFormScreen: View {
         switch model.startedFrom {
         case .blank:
             return nil
-        case .lastBrew:
+        case .lastBrew, .ownLastBrew:
             return L10n.brewStartedFromLastBrew
         case .recipe:
             return L10n.brewStartedFromRecipe

@@ -6661,6 +6661,78 @@
         }
       }
     },
+    "rating.save.remaining.one" : {
+      "comment" : "On the Save pill at the bottom of the rating while exactly one criterion has no score yet (M14-T5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch 1 Kriterium ohne Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 still to score"
+          }
+        }
+      }
+    },
+    "rating.save.remaining.other %@" : {
+      "comment" : "On the Save pill at the bottom of the rating while several criteria have no score yet (M14-T5). %@ is their number in the device locale, 2 or more.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch %@ Kriterien ohne Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ still to score"
+          }
+        }
+      }
+    },
+    "rating.save.with_remaining.one" : {
+      "comment" : "What VoiceOver reads for the Save pill at the bottom of the rating while one criterion is missing (M14-T5).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern, noch 1 Kriterium ohne Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save, 1 still to score"
+          }
+        }
+      }
+    },
+    "rating.save.with_remaining.other %@" : {
+      "comment" : "What VoiceOver reads for the Save pill at the bottom of the rating while several criteria are missing (M14-T5): %@ is the number, for example 3.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Speichern, noch %@ Kriterien ohne Punkte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save, %@ still to score"
+          }
+        }
+      }
+    },
     "rating.scores.footer" : {
       "comment" : "Explains the rows of beans of the rating (M2-T140).",
       "extractionState" : "manual",
@@ -10837,20 +10909,20 @@
         }
       }
     },
-    "home.cup_shot.no_brew" : {
-      "comment" : "Shown on the title screen and as the hint of Brew Shot while no brew is from the last 20 minutes.",
+    "home.add_brew.with_bag %@" : {
+      "comment" : "What VoiceOver reads for the Add Brew pill on the home screen: the action and the name of the bag it is for (M14-T3). %@ is the bag's name; it is shown on the phone only.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erfasse zuerst einen Brew (in den letzten 20 Minuten)"
+            "value" : "Brew hinzufügen, %@"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add a brew first (within the last 20 minutes)"
+            "value" : "Add Brew, %@"
           }
         }
       }
@@ -11018,37 +11090,37 @@
       }
     },
     "home.bag_tile.default_hint" : {
-      "comment" : "VoiceOver hint of the first bag tile on the shelf carousel: it is the primary bag, used by Add Brew (M2-T78, M2-T123).",
+      "comment" : "VoiceOver hint of the first bag tile on the shelf carousel: it is the primary bag, used by Add Brew (M2-T78), and a tap opens its screen (M14-T6).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hauptpackung für „Brew hinzufügen“. Öffnet ein Menü zu dieser Packung."
+            "value" : "Hauptpackung für „Brew hinzufügen“. Öffnet diese Packung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The primary bag, used by Add Brew. Opens a menu for this bag."
+            "value" : "The primary bag, used by Add Brew. Opens this bag."
           }
         }
       }
     },
     "home.bag_tile.hint" : {
-      "comment" : "VoiceOver hint of a bag tile on the shelf carousel.",
+      "comment" : "VoiceOver hint of a bag tile on the shelf carousel: a tap opens the bag's screen (M14-T6).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet ein Menü zu dieser Packung."
+            "value" : "Öffnet diese Packung."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens a menu for this bag."
+            "value" : "Opens this bag."
           }
         }
       }
@@ -11067,24 +11139,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set as primary"
-          }
-        }
-      }
-    },
-    "home.bag_tile.more" : {
-      "comment" : "Entry of a bag tile's tap menu: opens the bag's screen (M2-T123).",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Details"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "More"
           }
         }
       }

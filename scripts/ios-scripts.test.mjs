@@ -2462,7 +2462,16 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.doesNotMatch(all, /HomeBottomBar|ThemeBottomBar|CremaPlate|cremaPill/);
   const shelfFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
   const settingsFile = readFileSync(join(repoRoot, 'ios/Cupmark/Settings/SettingsScreen.swift'), 'utf8');
-  for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot', 'home-cup-shot-note']) assert.ok(all.includes(`"${id}"`), id);
+  for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot']) assert.ok(all.includes(`"${id}"`), id);
+  // M14-T3 (ADR 0074 b): the Brew Shot pill is built only while a brew of the last 20 minutes exists, and the permanent
+  // "add a brew first" note is gone; Add Brew names its bag and VoiceOver reads both.
+  assert.ok(!all.includes('home-cup-shot-note'), 'the permanent note under the pills is gone');
+  assert.doesNotMatch(all, /homeCupShotNoBrew/, 'its string is gone');
+  const actions = masked(`${dir}/HomeViews.swift`);
+  assert.match(actions, /if cupShot\.hasRecentBrew \{\s*Button \{\s*cupShot\.start\(\)/, 'the Brew Shot pill exists only with a recent brew');
+  assert.match(actions, /detail: HomeAddBrewLabel\.secondLine\(bag: brewBag\?\.title\)/, 'the second line is the target bag');
+  assert.match(actions, /\.accessibilityLabel\(addBrewLabel\)/, 'VoiceOver reads Add Brew and the bag');
+  assert.match(masked(`${dir}/CupShotModel.swift`), /static func showsBrewShot\(brewedAt brewTimes: \[Date\], now: Date\) -> Bool \{\s*brewTimes\.contains \{ brewedAt in isRecent\(brewedAt, now: now\) \}/, 'one pure function, the 20-minute rule');
   for (const id of ['shelf-settings', 'shelf-entry-row', 'shelf-entry-brew', 'shelf-entry-repeat', 'shelf-sync-issues', 'shelf-pending-beans']) {
     assert.ok(shelfFile.includes(`"${id}"`), id);
   }
@@ -3315,9 +3324,14 @@ test('the bag screen sets the bag as primary through the move path of the scene 
   assert.match(carousel, /struct ShelfTileButtonStyle: PrimitiveButtonStyle/, 'only a real tap triggers a tile');
   assert.doesNotMatch(carousel, /onLongPressGesture|LongPressGesture/, 'the long press is gone (M2-T123)');
   assert.doesNotMatch(carousel, /\bMenu\s*[({]/, 'a Menu opens on touch down, so a swipe would open it (M2-T123)');
-  assert.match(carousel, /\.popover\(isPresented: menuIsPresented\(for: id\)/, 'the tap menu is a popover at the tile');
-  assert.match(carousel, /\.presentationCompactAdaptation\(\.popover\)/, 'a popover on a phone too');
-  assert.match(carousel, /HomeBagMenuItem\.items\(isPrimary: isPrimary\)/);
+  // M14-T6 (ADR 0074 c): one tap opens the bag; the tap menu of M2-T123 is gone, and "Set as primary" stays an
+  // accessibility action of the tile (and a button on the bag screen, above).
+  assert.match(carousel, /tap \{ onOpen\(id\) \}/, 'a tap on a bag tile opens the bag');
+  assert.doesNotMatch(carousel, /\.popover\(|menuIsPresented|presentationCompactAdaptation|HomeBagMenuItem|homeBagMore/, 'the tap menu is gone');
+  assert.match(carousel, /\.accessibilityActions \{\s*ForEach\(HomeBagTileAction\.actions\(for: place\), id: \\\.self\)/, 'the tile keeps its accessibility actions');
+  assert.match(carousel, /case \.makePrimary:\s*makePrimary\(id\)/, 'Set as primary is one of them');
+  assert.match(carousel, /model\.makePrimary\(id, write: onMakeDefault\)/, 'through the same store path as before');
+  assert.doesNotMatch(carousel, /sensoryFeedback/, 'the haptic is the helper\'s (M14-T7)');
   // M2-T170: the scene's swipe goes through ShelfPageSwipe. On iOS 17 a simultaneous SwiftUI drag; from iOS 18 a UIKit
   // pan that begins only when the finger moves clearly sideways, so a vertical drag, also a quick flick, scrolls the list.
   assert.match(carousel, /\.modifier\(ShelfPageSwipe\(\s*drag: pageSwipe,/, 'the list still scrolls from the scene');
@@ -3354,10 +3368,12 @@ test('the bag screen sets the bag as primary through the move path of the scene 
   assert.doesNotMatch(carousel, /\.sequenced\(|onDrop/, 'no sorting by gesture (M2-T85)');
   assert.doesNotMatch(carousel, /\.draggable\b|\.dropDestination\b|NSItemProvider/, 'no system drag session: a List row became the drag source (M2-T78)');
   assert.ok(!existsSync(join(repoRoot, 'ios/Cupmark/Home/BagReorder.swift')), 'the drag arithmetic is gone');
-  assert.match(carousel, /homeBagMakeDefault/, 'Make default bag is an accessibility action');
-  assert.match(carousel, /homeBagMoveUp/);
-  assert.match(carousel, /homeBagMoveDown/);
-  assert.match(carousel, /\.accessibilityActions \{\s*Button \{\s*onOpen\(id\)\s*\} label: \{\s*Text\(L10n\.homeBagOpen\)\s*\}\s*moveButtons\(id/, 'Open bag, Set as primary, Move up and Move down are accessibility actions');
+  // M14-T6: the four accessibility actions are one list (`HomeBagTileAction`), with their titles there.
+  for (const key of ['homeBagOpen', 'homeBagMakeDefault', 'homeBagMoveUp', 'homeBagMoveDown']) {
+    assert.match(rules, new RegExp(`L10n\\.${key}\\b`), `${key} is the title of an accessibility action`);
+  }
+  assert.match(rules, /static func actions\(for place: ShelfOrder\.Place\) -> \[HomeBagTileAction\]/, 'Open bag, Set as primary, Move up and Move down are accessibility actions');
+  assert.match(carousel, /case \.open:\s*onOpen\(id\)\s*case \.makePrimary:\s*makePrimary\(id\)\s*case \.moveUp:\s*onMove\(id, -1\)\s*case \.moveDown:\s*onMove\(id, 1\)/, 'each action does what it did');
 });
 
 // ---- The function icons (M2-T80) ----

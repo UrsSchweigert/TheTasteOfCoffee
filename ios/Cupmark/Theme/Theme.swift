@@ -470,12 +470,15 @@ struct TitlePillArt: View {
 }
 
 /// The label of a title pill: the icon and the text next to it, as one group in the middle of the
-/// pill. The text wraps to two lines and then scales down (`TitlePillMetrics`).
+/// pill. The text wraps to two lines and then scales down (`TitlePillMetrics`). `detail` is a smaller
+/// second line under the title (M14-T3: the bag Add Brew is for): one line that shrinks and then cuts off
+/// at its end, in the pill's colour; it is untrusted text, shown verbatim.
 struct TitlePillLabel: View {
     let kind: TitlePillKind
     /// A name of `Theme.Art`; the icons are one-colour pictures, drawn here in the pill's colour.
     let icon: String
     let title: LocalizedStringKey
+    var detail: String? = nil
     @ScaledMetric(relativeTo: .headline) private var scaledIcon: CGFloat = 30
 
     var body: some View {
@@ -487,12 +490,22 @@ struct TitlePillLabel: View {
                 .frame(width: TitlePillMetrics.iconSide(scaled: scaledIcon), height: TitlePillMetrics.iconSide(scaled: scaledIcon))
                 .foregroundStyle(kind.contentColour)
                 .allowsHitTesting(false)
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(kind.contentColour)
-                .multilineTextAlignment(.leading)
-                .lineLimit(TitlePillMetrics.lineLimit)
-                .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(kind.contentColour)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(TitlePillMetrics.lineLimit)
+                    .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.footnote)
+                        .foregroundStyle(kind.contentColour)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+                }
+            }
         }
         .frame(maxWidth: .infinity)
     }

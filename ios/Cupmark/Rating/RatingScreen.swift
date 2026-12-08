@@ -190,6 +190,10 @@ struct RatingScreen: View {
                 .accessibilityIdentifier("rating-save")
             }
         }
+        // Save at the thumb (M14-T5): a pill pinned above the home indicator. The bar's Save stays.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            savePill
+        }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
             // A pull may have removed the brew meanwhile.
             model.refresh()
@@ -483,6 +487,39 @@ struct RatingScreen: View {
         try? vocabulary.question(namespace: Vocabulary.Criterion.namespace, id: criterion.rawValue, language: language)
     }
 
+    // MARK: - Save at the thumb (M14-T5)
+
+    /// Save as a pill at the bottom of the screen, as on the brew form (`brew-save-pill`), but pinned: the rating is
+    /// long, and the thumb is at the bottom. The same action and the same enabling as the bar's Save (`rating-save`,
+    /// `RatingFormModel.canSave`). While criteria have no score it says how many ("3 still to score"), next to
+    /// "Save" and under it at accessibility text sizes. It sits in the bottom safe-area inset, so the home indicator
+    /// never covers it and the form scrolls clear of it.
+    private var savePill: some View {
+        let remaining = model.isReadOnly ? nil : RatingSavePill.remainingText(missing: model.draft.missingCriteria.count)
+        return Button {
+            save()
+        } label: {
+            RatingSavePillLabel(remaining: remaining)
+        }
+        .buttonStyle(.titlePill(.amber))
+        .disabled(!model.canSave)
+        .accessibilityLabel(savePillLabel(missing: model.isReadOnly ? 0 : model.draft.missingCriteria.count))
+        // Voice Control: "Tap Save" also while the count is part of the label.
+        .accessibilityInputLabels([Text(L10n.ratingSave)])
+        .accessibilityIdentifier("rating-save-pill")
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.regularMaterial)
+    }
+
+    /// "Save", or "Save, 3 still to score" (M14-T5).
+    private func savePillLabel(missing: Int) -> Text {
+        if let label = RatingSavePill.accessibilityLabel(missing: missing) {
+            return Text(verbatim: label)
+        }
+        return Text(L10n.ratingSave)
+    }
+
     // MARK: - Actions
 
     private func save() {
@@ -724,5 +761,63 @@ struct BuyAgainPicker: View {
             }
             .padding(.vertical, 4)
         }
+    }
+}
+
+/// The texts of the Save pill at the bottom of the rating (M14-T5). Pure, so they are tested without a view.
+enum RatingSavePill {
+    /// How many criteria still have no score, as the pill says it: "3 still to score", "1 still to score" (the two
+    /// plural forms English and German have, each a catalogue key of its own), nil when none is missing. The number
+    /// is in the device locale.
+    static func remainingText(missing: Int, locale: Locale = .current, bundle: Bundle = .main) -> String? {
+        if missing <= 0 {
+            return nil
+        }
+        if missing == 1 {
+            return L10n.ratingSaveRemainingOne(bundle: bundle)
+        }
+        return L10n.ratingSaveRemainingOther(missing.formatted(.number.locale(locale)), bundle: bundle)
+    }
+
+    /// What VoiceOver reads while criteria are missing: "Save, 3 still to score". Whole sentences of their own in the
+    /// catalogue, so German has its lower case after the comma ("Speichern, noch 8 Kriterien ohne Punkte"). Nil when
+    /// none is missing: the pill's title, "Save", is read.
+    static func accessibilityLabel(missing: Int, locale: Locale = .current, bundle: Bundle = .main) -> String? {
+        if missing <= 0 {
+            return nil
+        }
+        if missing == 1 {
+            return L10n.ratingSaveWithRemainingOne(bundle: bundle)
+        }
+        return L10n.ratingSaveWithRemainingOther(missing.formatted(.number.locale(locale)), bundle: bundle)
+    }
+}
+
+/// The label of the rating's Save pill: "Save" and, while criteria are missing, how many, side by side; one under the
+/// other at accessibility text sizes, so neither is cut.
+private struct RatingSavePillLabel: View {
+    let remaining: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        return layout {
+            Text(L10n.ratingSave)
+                .font(.headline)
+                .foregroundStyle(TitlePillKind.amber.contentColour)
+                .lineLimit(1)
+                .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+            if let remaining {
+                Text(verbatim: remaining)
+                    .font(.subheadline)
+                    .foregroundStyle(TitlePillKind.amber.contentColour)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(TitlePillMetrics.lineLimit)
+                    .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }

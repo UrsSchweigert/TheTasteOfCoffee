@@ -21,7 +21,8 @@ struct CupShotBrew: Identifiable, Equatable, Sendable {
 /// - the candidates are the brews brewed in the last 20 minutes (`recentWindow`; exactly 20 minutes
 ///   counts as in, a brew in the future does not), newest first, a pure function of the brew time
 ///   and the injected clock (`recentIDs`);
-/// - with no candidate the Cup Shot is not offered and the screen says why; no camera opens;
+/// - with no candidate the Cup Shot is not offered: the home screen does not show its pill at all (M14-T3,
+///   `showsBrewShot`; until then it was dimmed with a note), and no camera opens;
 /// - the camera opens first. After "Use Photo" one candidate gets the photo at once; several
 ///   candidates make the model hold the photo (`isChoosing`) until the user picks one of them
 ///   (`choose`) or cancels (`cancelChoice`, nothing is saved);
@@ -113,10 +114,17 @@ final class CupShotModel {
         return ordered.map { $0.element.id }
     }
 
+    /// Whether the home screen shows the Brew Shot pill at `now` (M14-T3, ADR 0074 b): only while a brew of the last
+    /// 20 minutes exists (`isRecent`: exactly 20 minutes still counts, a brew in the future does not). Without one the
+    /// pill and its note are not in the layout at all, and Add Brew takes the full width.
+    static func showsBrewShot(brewedAt brewTimes: [Date], now: Date) -> Bool {
+        brewTimes.contains { brewedAt in isRecent(brewedAt, now: now) }
+    }
+
     // MARK: - State
 
-    /// A brew of the last 20 minutes exists.
-    var hasRecentBrew: Bool { !candidates.isEmpty }
+    /// A brew of the last 20 minutes exists: the home screen shows the Brew Shot pill (`showsBrewShot`).
+    private(set) var hasRecentBrew = false
 
     /// The photo waits for the user to pick the brew it belongs to.
     var isChoosing: Bool { pending != nil }
@@ -144,6 +152,10 @@ final class CupShotModel {
         do {
             let brews = try store.brewsNewestFirst()
             let moment = now()
+            let shows = Self.showsBrewShot(brewedAt: brews.map { brew in brew.brewedAt }, now: moment)
+            if shows != hasRecentBrew {
+                hasRecentBrew = shows
+            }
             let ids = Self.recentIDs(brews.map { (id: $0.localID, brewedAt: $0.brewedAt) }, now: moment)
             let texts = BrewPhotoTexts(vocabulary: vocabulary, language: language, locale: locale, calendar: calendar, bundle: bundle)
             let clock = DateFormatter()
@@ -164,6 +176,9 @@ final class CupShotModel {
             }
         } catch {
             fresh = []
+            if hasRecentBrew {
+                hasRecentBrew = false
+            }
         }
         // Assigned only when it changed, so a periodic reload does not redraw the screen.
         if fresh != candidates {

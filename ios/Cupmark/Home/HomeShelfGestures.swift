@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 import Foundation
 
 /// The horizontal swipe on the shelf scene (M2-T123, ADR 0041), which the row of tiles follows (M2-T143). Pure, so it
@@ -85,22 +86,50 @@ enum HomeShelfSwipe {
     }
 }
 
-/// The entries of the small menu a tap on a bag tile opens (M2-T123, ADR 0041).
-enum HomeBagMenuItem: Equatable, CaseIterable {
+/// The accessibility actions of a bag tile on the shelf (M14-T6, ADR 0074 c), for VoiceOver and Voice Control. A tap
+/// opens the bag; the small menu of M2-T123 is gone, and "Set as primary" stays reachable here and on the bag screen
+/// (M2-T178).
+enum HomeBagTileAction: Hashable, CaseIterable {
+    /// "Open bag": what a tap does.
+    case open
     /// "Set as primary": the bag moves to the first place and is the one Add Brew uses.
     case makePrimary
-    /// "More": opens the bag.
-    case more
+    /// One place earlier.
+    case moveUp
+    /// One place later.
+    case moveDown
 
-    /// The primary (first) bag offers only "More".
-    static func items(isPrimary: Bool) -> [HomeBagMenuItem] {
-        isPrimary ? [.more] : [.makePrimary, .more]
+    /// The actions of the bag at `place`, in the order they are read: always "Open bag"; "Set as primary" unless the
+    /// bag is the primary (first) one; the moves where there is a bag to move past.
+    static func actions(for place: ShelfOrder.Place) -> [HomeBagTileAction] {
+        var actions: [HomeBagTileAction] = [.open]
+        if !place.isFirst {
+            actions.append(.makePrimary)
+        }
+        if place.canMoveUp {
+            actions.append(.moveUp)
+        }
+        if place.canMoveDown {
+            actions.append(.moveDown)
+        }
+        return actions
     }
 
-    var identifier: String {
+    var title: LocalizedStringKey {
         switch self {
-        case .makePrimary: "home-bag-menu-primary"
-        case .more: "home-bag-menu-more"
+        case .open: L10n.homeBagOpen
+        case .makePrimary: L10n.homeBagMakeDefault
+        case .moveUp: L10n.homeBagMoveUp
+        case .moveDown: L10n.homeBagMoveDown
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .open: "bag"
+        case .makePrimary: "arrow.backward.to.line"
+        case .moveUp: "arrow.backward"
+        case .moveDown: "arrow.forward"
         }
     }
 }
