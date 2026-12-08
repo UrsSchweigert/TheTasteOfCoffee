@@ -4,6 +4,7 @@
 - Status: accepted (lead, ADR 0014, on his recommendation; the owner answered both questions on 2026-12-07; no cloud cost, no new resource)
 - Decided by: owner (the request and the two answers below); lead (the design, ADR 0014)
 - Amends: ADR 0021 (field rules of the machine methods, one new method), ADR 0047 point 8 (what the ranges show for a machine method). Vocabulary v6 is not edited; the change is v7.
+- 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
 
 ## Context
 

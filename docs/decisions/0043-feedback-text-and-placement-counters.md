@@ -3,6 +3,7 @@
 - Status: accepted (the typed-text exception by the owner, 2026-11-30, in chat: "allow typed text. this does not change the invariant in spirit as the typed text is not shown to other users"); the counter design is the lead's default (ADR 0014), open to the owner's change
 - Date: 2026-11-30
 - Decided by: owner (the exception); agent (lead) for the rest
+- 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
 
 ## Context
 The owner asked for (1) a way to see how often placed and affiliate entries (premium roasters and shops, affiliate popular roasts, ADR 0039, docs/08) are shown and tapped, and (2) a way for users to send feedback and wishes from inside the app. Invariant 1 says no control in the app accepts typed text and no API field accepts an arbitrary string. The reason for the invariant is that user text must never reach other users (abuse, moderation, privacy). Feedback written to the operator is not shown to anyone else.

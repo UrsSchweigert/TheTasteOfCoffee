@@ -4,6 +4,7 @@
 - Date: 2026-12-01
 - 2026-12-05: [ADR 0067](0067-coffeedb-direct-lookup-behind-a-switch.md) replaces the stored-copy parts (import, refresh, purge and anything that needs the whole catalogue) with direct lookup behind a switch.
 - Decided by: owner (to integrate CoffeeDB, the order of the three parts, the free-tier extras, idea D only as an experiment, the "on sale" list only later). Agent (lead, ADR 0014) for the design below and the location recommendation. Both add no fixed monthly fee. The owner also decided (2026-12-01, #242) that the static reference descriptions are translated into German once by the lead's agents at development time (point 9). At about 18:40 the owner decided (superseding a split of about 18:30) that roaster descriptions, which are stable, are translated by Claude into reviewed data files, and that coffee (lot) descriptions are translated with Amazon Translate at import time, **with the cost approved** (point 9a). The one item that could still add cloud cost is left to the owner: a paid geocoder (Amazon Location) as the last fallback.
+- 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
 
 ## Context
 

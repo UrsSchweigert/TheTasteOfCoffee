@@ -17,7 +17,7 @@ Averages are shown with one decimal ("3.8"); the beans fill to the nearest half.
 Same rule as today: shown only after the user has set that criterion, so they do not anchor.
 
 - **Your average for this coffee:** a thin marker on the bean row and the text "Your average 3.8".
-- **Community:** a ring marker and "Community 3.6 (12 raters)". Still 5 raters or more. The server converts old ratings before averaging; spread is halved too.
+- **Community:** a ring marker and "Community 3.6 (12 raters)". Still 3 raters or more. The server converts old ratings before averaging; spread is halved too.
 - **Reference (published cupping scores):** divided by 2. These scores sit very close together (about 7 to 8.5 of 10, so about 3.5 to 4.25 beans), so a marker on five beans would barely move between coffees. Show it as text with its range, "Cuppers: 3.8 (3.6 to 4.0)", not as beans. It stays labelled as reference, not community.
 
 ## What changes

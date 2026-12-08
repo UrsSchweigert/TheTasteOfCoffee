@@ -96,7 +96,7 @@ Invariants: CoffeeDB text can only be response-only server text (as ADR 0005) an
 | --- | --- | --- | --- |
 | A. Pick roaster, then coffee, for a bag without a barcode, prefill for confirmation | Specialty bags get name, roaster, image, attributes in a few taps | Large | Licence questions; 22 to 58 % of attributes missing |
 | B. Roaster identity on beans (operator links a brand to a roaster) | Roaster name, city, country, link; a clean roaster dimension for rankings | Small to medium | Low |
-| C. "Roaster says" beside the community numbers (paid) | What the roaster claims versus what five or more drinkers tasted | Medium, after A | Paid use must be allowed |
+| C. "Roaster says" beside the community numbers (paid) | What the roaster claims versus what three or more drinkers tasted | Medium, after A | Paid use must be allowed |
 | D. Prefill after a barcode scan | Fewer taps | Medium | Overlap with Open Food Facts unknown and probably small |
 | E. Variety and process descriptions on the reference card | Explains terms | Small plus German translation | English only |
 | F. Vocabulary gap analysis from frequencies (vocabulary v6) | Better pick lists (decaf, missing ids) | Small | None (statistics only) |
