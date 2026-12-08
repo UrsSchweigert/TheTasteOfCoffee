@@ -100,3 +100,5 @@ What this costs, what it rules out, when to revisit.
 - [0073 "New today": three fresh German coffees a day, as bag cards on the title screen](0073-new-today-daily-coffees.md)
 - [0074 Design review quick wins: repeat on Add Brew, Brew Shot only when usable, one tap opens a bag, welcome once, location on demand, one word per action](0074-design-review-quick-wins.md)
 - [0075 A smoke set of UI tests per batch; the full suite before a build and every night on the Mac](0075-ui-smoke-set-and-nightly-full-run.md)
+- [0077 Prices: 3.99 EUR a month, 29.99 EUR a year](0077-prices-3-99-a-month-29-99-a-year.md)
+- [0078 An AI coach that explains the dial-in advice, with Claude Haiku on Amazon Bedrock](0078-ai-coach-with-claude-haiku.md)
