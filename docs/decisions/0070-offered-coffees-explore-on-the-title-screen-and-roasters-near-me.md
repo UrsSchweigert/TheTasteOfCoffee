@@ -170,3 +170,16 @@ Cause (phone check of the near-me list): two German roasters had no distance, "R
 3. **Kept on the phone only.** A found coordinate of a town is cached in the app's defaults on the phone (key `nearby.townCache.v1`, at most 300 towns, then cleared), never sent to our server, never synced or exported, not part of the account. It is a place's coordinate from Apple, not CoffeeDB data; what the app keeps from CoffeeDB stays within 24 hours. The cache key is the country code and the normalised town name (so the town name is kept next to its coordinate, for up to 300 towns, but no roaster). The cache is not cleared at sign-out or account deletion; it holds no personal data.
 4. **Wording.** The privacy pages (en, de) and the Sources page say it; line added to `docs/design/privacy-lawyer-checklist.md`. Apple's own privacy policy applies to the search, as for the existing nearby search.
 
+## Addendum (2026-12-08, M7-T121 to T126): one set of roasters near you, no Explore section
+
+Owner request of 2026-12-08 (quoted in the backlog). Confirmed by the owner: "More Artisans" opens the longer list of roasters further away (the 50/100 km lists). Everything else below is the lead's reading and is **to be confirmed by the owner** (M7-T126). It also amends ADR 0045 (Apple results are mixed with another source).
+
+1. The home roaster strip, "Roasters near you" / "Röstereien in der Nähe", holds Apple Maps results and CoffeeDB roasters within the person's roaster radius.
+2. The 50/100 km list holds Apple Maps results too. Apple returns about 25 results by relevance per search, so the list is never complete.
+3. A roaster found in both is shown once and the CoffeeDB entry wins. Matching is on the phone, by normalised name and town; in doubt both are shown.
+4. A matched entry takes its distance from Apple's pin, in memory only; otherwise the distance is to the town centre.
+5. Amends point 3.3: a nearby country's roaster list is also read when the home screen shows nearby roasters (permission given, Nearby switch on), held in memory for the session, never in the background. Our API gets more requests (pay per use, cents); CoffeeDB calls stay bounded by the shared 24-hour cache.
+6. Amends point 3.7: the "only roasters that CoffeeDB lists" line goes.
+7. Replaces point 2.2 and 2.4: the Explore section goes. "More Artisans" and the globe sit under the roaster strip. "Rankings and community numbers" gets its own home-screen section, "Community" (owner, 2026-12-08).
+8. The position still never reaches our server. The privacy pages and the lawyer checklist are updated (M7-T125). CoffeeDB's terms, as recorded, say nothing about mixing sources; the question goes to #242.
+

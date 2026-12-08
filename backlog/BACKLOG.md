@@ -5306,7 +5306,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 ### M7-T119 iOS: the roaster's description on the coffee page
 - status: todo
 - owner: ios-engineer
-- batch: the first app batch after M7-T118 (after ios-methods)
+- batch: ios-nearby (the first app batch after M7-T118, after ios-methods)
 - depends: M7-T115, M7-T118, M7-T114
 - implements: ADR 0076; amends ADR 0072 point 3 (the page now makes one read)
 - acceptance:
@@ -5325,6 +5325,121 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - acceptance:
   - A GitHub issue with the label `human` lists: the two new names; the new mark; some explanations in German and English; the roaster's text on a few coffees (original language, readable, roaster named).
   - The question to CoffeeDB on #242 names the descriptions. Prod keeps `descriptions-enabled` off until the answer is there (part of M7-T77).
+
+### Owner request of 2026-12-08: one set of roasters near you, no Explore section (M7-T121 to T126)
+
+The owner's words: "in the \"Röstereien in der Nähe\" - can you also include any coffee db results that match the distance and include apple map results in the 50/100 lists? when double use coffeedb. so the labels become \"Roasters near you\", \"More Artisans\" and the globe. that way we can get rid of the section explore". Recorded as the ADR 0070 addendum of 2026-12-08.
+
+**Confirmed by the owner (2026-12-08):** "More Artisans" opens the longer list of roasters further away (the 50/100 km lists).
+
+**Lead's reading, to be confirmed with the owner** (the tasks are built on it):
+1. The home strip "Roasters near you" / "Röstereien in der Nähe" shows Apple Maps results and CoffeeDB roasters within the same distance (the person's roaster radius).
+2. The 50/100 km lists hold Apple Maps results too.
+3. A roaster found in both appears once; the CoffeeDB entry wins.
+4. The home screen's entries are the strip "Roasters near you", the button "More Artisans" and the globe; the Explore section goes. Its third row, "Rankings and community numbers" (paid), is not named by the owner and is its only way in: decided by the owner the same day: it gets a home-screen section "Community".
+
+**Limits that stay (say them to the owner, do not promise more):**
+- Apple Maps has no roaster category: the app searches the fixed phrase ("Kaffeerösterei" / "coffee roaster"). One search gives about 25 results, ranked by Apple's relevance, not by distance, with no further pages; the 50 or 100 km region is a hint, and the app drops what lies outside. A 50 or 100 km list is therefore never complete, may hold cafés and may miss real roasters, and Apple may throttle.
+- CoffeeDB gives a town only: its distance is to the town centre (in a large city it can be off by many kilometres). Apple gives the shop's own pin.
+- The position stays on the phone and goes to Apple for the search, never to our server (ADR 0045, ADR 0070 point 3). Our server gets `country_id` only. No contract, backend or infra change.
+- CoffeeDB's terms as recorded (2026-12-01 and ADR 0067) say nothing about showing its records beside other sources. They forbid copying or republishing the catalogue and require "Data by coffeeDB", linked, next to each record. The mixed list is built in memory only, every row names its source, and no Apple data is written onto a CoffeeDB record or the other way round beyond the screen. Unverified: asked on #242 (M7-T126).
+
+**Interactions:**
+- M7-T112 (batch ios-methods, being built) renames the entry to "Artisan Roasters" / "Artisan Röstereien". M7-T124 renames it again to "More Artisans" (button and list title). The strip header stays "Röstereien in der Nähe" in German and changes in English from "Roasters nearby" (which T112 keeps) to "Roasters near you".
+- M14-T19 and T20 (decided 2026-12-07: nearby strips move into "Roasters near me", one Explore card with near me, all roasters and rankings) contradict this request. The newer request is taken to win for the roaster strip, the Explore entries and the rankings row; the ADR of M14-T19 must be written against the new home. M14-T27 (bottom bar with an Explore place) may later give the rankings a home again.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| ios-nearby (the next app batch after ios-methods) | M7-T121 to T125, M7-T119 | six tasks; M14-T17, M14-T21 and M2-T174 move to the batch after; smoke set plus the changed UI classes (ADR 0075) |
+| alone (human) | M7-T126 | phone check, #242, #37 |
+
+### M7-T121 iOS: one roaster from two sources, the matching and mixing rules (pure)
+- status: todo
+- owner: ios-engineer
+- batch: ios-nearby
+- depends: M7-T112
+- implements: owner request of 2026-12-08 ("when double use coffeedb"); ADR 0070 addendum of 2026-12-08 points 3 and 4; `Nearby/NearbyRules.swift`, `Nearby/RoasterCityMatcher.swift`
+- acceptance:
+  - A pure rule says whether an Apple Maps place and a CoffeeDB roaster are the same. Both must hold: (a) names equal after folding case, diacritics, "ß" and punctuation and dropping generic words and legal forms (for example Rösterei, Kaffeerösterei, Kaffee, Coffee, Café, Roasters, Roastery, GmbH, UG, e.K.), with at least one word left on each side; (b) the same town (`RoasterCityMatcher` places both town texts alike), or the Apple pin within 25 km of the CoffeeDB roaster's town centre. A name made of generic words only never matches. No similarity guessing: in doubt both are shown. `RoasterSummary` has no website or address, so none is used.
+  - Mixing: every Apple place that matches a CoffeeDB roaster is dropped (several branches too); the CoffeeDB entry gives name, town, page and credit. When matched, its distance, and so whether it is inside the radius, comes from the nearest matched Apple pin (in memory only); otherwise from the town centre. Order: distance, then name, then id.
+  - A CoffeeDB roaster without a placed town but with an Apple match is placed by the pin; without both it stays in the unrecognised group.
+  - Unit tests with made-up fixtures: same name and town; legal form and generic word differences; diacritics; same name in towns far apart (both shown); generic-only names; two branches; no CoffeeDB town; the radius edge at 50 and 100 km.
+
+### M7-T122 iOS: the strip "Roasters near you" shows both sources
+- status: todo
+- owner: ios-engineer
+- batch: ios-nearby
+- depends: M7-T121, M7-T113
+- implements: owner request of 2026-12-08; ADR 0045; ADR 0070 addendum of 2026-12-08 points 1 and 5
+- acceptance:
+  - The strip header reads "Roasters near you" / "Röstereien in der Nähe" with the radius as today. It holds Apple results and CoffeeDB roasters within the person's roaster radius, mixed by M7-T121, at most 25 tiles. The coffee shop strip and its rules are unchanged (a roaster that Apple also lists as a café is judged by the existing Apple-only rule).
+  - A CoffeeDB tile has the roaster mark (M7-T113), name, town and "Data by coffeeDB" linked to `coffeedb_url` (its own target of at least 44 pt, opened only on a tap); a tap on the tile opens the CoffeeDB roaster page. VoiceOver says the source and that the distance is to the town. Apple tiles are unchanged. "Powered by coffeeDB" stays as it is.
+  - A matched place that has a private note (M4-T20) keeps a way to that note from the CoffeeDB tile; no note becomes unreachable (test).
+  - Apple tiles show as soon as Apple answers; CoffeeDB tiles are added when read. CoffeeDB off, not signed in, offline, 429, 503 or no permission: the strip is as today, with no CoffeeDB error. Apple failing while CoffeeDB answers shows the CoffeeDB tiles. The strip is hidden only when both are empty.
+  - No request, position read or CoffeeDB read happens before the permission is given, or with the Nearby switch off. Country lists are read for the countries within the radius only, held in memory and shared with the 50/100 km screen for the session, and not read again by the 10-minute Apple refresh (test counts the requests). Requests carry `country_id`, `limit` and `cursor` only (test).
+  - Towns the table cannot place follow ADR 0070's 2026-12-07 addendum (cache, cap of 20 requests to Apple per run).
+  - UI test with stub search and stub API: mixed strip, one duplicate shown once, lookup off.
+
+### M7-T123 iOS: Apple Maps results in the 50/100 km list
+- status: todo
+- owner: ios-engineer
+- batch: ios-nearby
+- depends: M7-T121
+- implements: owner request of 2026-12-08; ADR 0070 addendum of 2026-12-08 points 2, 3 and 6; M7-T105, M7-T107
+- acceptance:
+  - The list holds CoffeeDB roasters and Apple Maps results within the chosen 50 or 100 km, mixed by M7-T121 and ordered by distance. At 50 km one Apple search runs; at 100 km the 50 km and the 100 km searches both run and are merged (so near places are not pushed out by Apple's cap). Each is made at most once per opening; switching back asks nothing again.
+  - An Apple row shows name, town, distance and "Apple Maps" as its source; no coffeeDB credit or mark. A tap does what the strip's tile does (Apple Maps, or the place sheet for notes). A CoffeeDB row is as today. Apple text is shown with `Text(verbatim:)`, kept in memory only, never stored, logged or sent.
+  - The lines under the list say: CoffeeDB distances are to the town centre; Apple Maps shows only some places and not all of them need be roasters. The line "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section." and "CoffeeDB lists no roaster within ..." are replaced by true texts, en and de.
+  - One source failing or off shows the other with one short note; both failing shows the error with Try Again. With CoffeeDB off the screen works from Apple alone. The Nearby switch in Settings still does not hide this screen.
+  - Unit tests of the model for each source state, the request counts and the distance switch; UI test with a mixed list.
+
+### M7-T124 iOS: "More Artisans" and the globe; the Explore section goes
+- status: todo
+- owner: ios-engineer
+- batch: ios-nearby
+- depends: M7-T112, M7-T122, M7-T123
+- implements: owner request of 2026-12-08 (confirmed: "More Artisans" opens the longer list); ADR 0070 addendum of 2026-12-08 point 7; replaces the Explore section of M7-T85 and M7-T97
+- owner decision, 2026-12-08: the paid "Rankings and community numbers" get their own section on the home screen called "Community" (de "Community"), not a row in Settings; this replaces any other default written below, and the section keeps the paid-tier rules of the Explore entry it comes from. Tests cover the section for free and paid users.
+- acceptance:
+  - The header "Explore" and the section are gone. One row "More Artisans" plus the globe stands directly under the roaster strip (under the permission tile or in the strip's place when there is none). "More Artisans" opens the 50/100 km list, whose title is "More Artisans". German, until the owner says otherwise: "Weitere Artisan Röstereien". No "Artisan Roasters" or "Roasters near me" string is left for this feature (test); `RetiredWordsTests` and docs/04's word table follow; Settings' distance row follows.
+  - "More Artisans" shows also with the CoffeeDB lookup off or the Nearby switch off; the globe shows only under today's rule (`GET /roaster_countries` ok with a country).
+  - "Rankings and community numbers" is in a home-screen section "Community", opening the unchanged `ExploreRoute` with its locked state; every former destination stays reachable (test).
+  - The first-run home screen (M14-T13) still shows neither strip nor row. "New today" keeps its place above "Your bags".
+  - Both labels are not cut at the largest Dynamic Type size; 44 pt targets. `ExploreSectionUITests`, `CatalogueBrowseUITests`, `DenseListsUITests`, `RoastersNearMeUITests`, `ExploreUITests`, `NewTodayUITests`, `FirstRunHomeUITests` and the block-list unit tests follow, not weakened.
+
+### M7-T125 Docs and privacy texts for the mixed roaster results
+- status: todo
+- owner: ios-engineer
+- batch: ios-nearby
+- depends: M7-T122, M7-T123, M7-T124
+- implements: ADR 0070 addendum of 2026-12-08 point 8; docs/04 (F1 "Browse roasters", "New today", first-run home, F4); issue #37
+- acceptance:
+  - docs/04 describes the new home entries and the mixed strip and list; no sentence still names the Explore section of the home screen.
+  - `site/` privacy pages (en, de): the app asks our server for the roaster lists of nearby countries also when the home screen shows nearby roasters (not only when a screen is opened), never sending the position; town texts may go to Apple from there too. The permission prompt is checked and stays unchanged ("not sent to Cupmark" remains true).
+  - `docs/design/privacy-lawyer-checklist.md` gets these two points and the question whether a list of Apple Maps results without a map needs more than the "Apple Maps" label (not verified). App Privacy answers and the privacy manifest are unchanged.
+  - `ios/README.md` follows; `scripts/check-no-free-text.sh` passes.
+
+### M7-T126 Human: confirm the reading, check on the phone, ask CoffeeDB
+- status: blocked (owner action; the check waits for M7-T122 to T125)
+- owner: human
+- depends: M7-T122, M7-T123, M7-T124, M7-T125
+- implements: owner request of 2026-12-08; ADR 0070 addendum of 2026-12-08
+- needs: human: (1) confirm or change the lead's reading, first of all where the paid rankings go; (2) check on the phone: duplicates, missed or wrong places, the labels; (3) add to #242: may CoffeeDB records stand in one list with Apple Maps results, and may a country's roaster list be read when the home screen shows nearby roasters; (4) pass the points of M7-T125 to the lawyer (#37).
+- acceptance:
+  - A GitHub issue with the label `human` lists these four items; answers are recorded in the ADR addendum.
+
+### M7-T127 iOS: a small shelf of the best community coffees in "Community"
+- status: todo
+- owner: ios-engineer
+- depends: M7-T124
+- implements: owner request of 2026-12-08 ("this section can also hold a small shelf with the best community coffees"); F4 (paid rankings, ADR 0046); invariant 4
+- notes: not part of ios-nearby, which already has six tasks; it joins the next app batch. No contract or server change: `GET /rankings` without a filter gives bean ids and the overall mean, and names and pictures come from the reads the rankings screen already uses. The size (up to five bags) and the hidden states are the lead's defaults.
+- acceptance:
+  - For an entitled user the section "Community" shows, above the row "Rankings and community numbers", a shelf of up to five bags in rank order from `GET /rankings` with no filter, each with name, roaster and overall mean; a tap opens the coffee's community page.
+  - A user without the subscription sees no shelf and no community number, only the row with its locked state; the app sends no rankings request for them (test).
+  - No shelf, and no error on the home screen, when the page is empty, `not_available`, offline or failing. Only beans the server ranks appear (at least 5 raters).
+  - Blocked coffees do not appear. The home screen does not wait for the shelf to load.
+  - Unit and UI tests cover entitled, not entitled and empty; targets are 44 pt and nothing is cut at the largest Dynamic Type size; strings through the catalogue; `scripts/check-no-free-text.sh` passes.
 
 ## M8 Own coffee database
 
@@ -7513,7 +7628,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T17 iOS: a result moment after a rating
 - status: todo
 - owner: ios-engineer
-- batch: the app batch after ios-methods (with M14-T21 and M2-T174; the limit stays six)
+- batch: the app batch after ios-nearby (with M14-T21 and M2-T174; the limit stays six; moved 2026-12-08, M7-T121 to T125 go first)
 - depends: M14-T5
 - implements: review N1; M12-T22 (the dial-in card will use the same view, not built here); CLAUDE.md invariant 4 (community numbers only from the server rules)
 - taps: the repeat path stays 4: the card never needs a tap, it closes by itself after 5 seconds or by a swipe or a tap anywhere; with VoiceOver on it does not time out and has one "Done" button.
@@ -7542,6 +7657,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - batch: alone (design)
 - depends: M14-T13
 - implements: review N2 and N3; ADR 0070 (addendum: placement of Explore and the nearby strips), ADR 0073 (addendum: New today moves to the end), docs/04 home screen
+- note (2026-12-08): the owner's request in ADR 0070's addendum of 2026-12-08 (roaster strip stays on home, no Explore section; M7-T121 to T125) overrides the parts of the 2026-12-07 order below that move the roaster strip or add an Explore card. Write this ADR against the new home and confirm the rest of the order with the owner.
 - decided (owner, 2026-12-07): yes, the home screen becomes a fixed order of shelf, Add Brew, "Your week", one Explore card (near me, all roasters, rankings) and New today, with the nearby strips moved into "Roasters near me", Brew Shots reduced to a row (one tap behind a link) that opens the Gallery, and the full bag list one tap behind an "All bags" link.
 - acceptance:
   - The ADR records the fixed order, what moves where, that the Statistics row leaves Settings (the card opens Statistics), the "Your week" card (brews this week, average overall, top note; on-device numbers; an invitation when empty), and the tap counts before and after; invariant checks 1 to 9, no cost.
@@ -7561,7 +7677,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T21 iOS: onboarding on one page and a short consent page
 - status: todo
 - owner: ios-engineer
-- batch: ios-design-4 (2026-12-08: goes in the app batch after ios-methods)
+- batch: ios-design-4 (2026-12-08: goes in the app batch after ios-nearby)
 - depends: M14-T10
 - implements: review N8; `Onboarding/OnboardingScreen.swift`; `docs/design/privacy-lawyer-checklist.md`
 - taps: onboarding 3 (Next, Next, Get Started) before, 2 after (Get started, then the consent page's Continue), plus the consent switch if the person wants it; first launch to first rated brew about 23 before, 21 after together with M14-T8.
