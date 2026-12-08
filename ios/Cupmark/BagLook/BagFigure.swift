@@ -233,15 +233,28 @@ struct BagFigure: View {
     }
 
     /// The package's front alone, over the art's label area: no cream strip, as no name is written.
+    ///
+    /// Drawn on a canvas, not as an image view: in the bag screen's backdrop the figure is scaled up behind the list,
+    /// and an image view there, although decorative and hidden, came after the list in the accessibility tree and
+    /// took every accessibility hit of the screen (the title, the photo button and the swipe area were "not
+    /// hittable" in the UI tests). A canvas is no element at all.
     private func frontLabel(front: CGImage) -> some View {
         let frame = layout.frontLabelFrame
-        return Image(decorative: front, scale: 1)
-            .resizable()
-            .scaledToFill()
-            .frame(width: frame.width, height: frame.height)
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-            .offset(x: frame.minX, y: frame.minY)
-            .allowsHitTesting(false)
+        return Canvas { context, size in
+            let width = CGFloat(front.width), height = CGFloat(front.height)
+            guard width > 0, height > 0 else {
+                return
+            }
+            // Fills the frame, cut at the middle, like `scaledToFill`.
+            let scale = max(size.width / width, size.height / height)
+            let drawn = CGSize(width: width * scale, height: height * scale)
+            let origin = CGPoint(x: (size.width - drawn.width) / 2, y: (size.height - drawn.height) / 2)
+            context.draw(Image(decorative: front, scale: 1), in: CGRect(origin: origin, size: drawn))
+        }
+        .frame(width: frame.width, height: frame.height)
+        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .offset(x: frame.minX, y: frame.minY)
+        .allowsHitTesting(false)
     }
 
     /// The name has the strip's full width and up to two lines (M2-T167); the score is on a small cream plate in the

@@ -5,8 +5,8 @@ import XCTest
 /// bag (`-CupmarkUITestPackageLook`; the picture requests are stood in for, since the foreground mask may not work in
 /// a simulator): the bag takes the package's colour, its front is the label with name and score on a cream strip, the
 /// bag screen has the blurred package behind it, and VoiceOver reads the shelf as before. Checked on the drawn pixels.
-/// Where no name is written on a bag (the bag screen's top box, a "New today" card) there is no empty cream label:
-/// the front alone, or no label (follow-up of the owner's phone check, 2026-12-08).
+/// The bag screen's bag looks exactly like the shelf's, name and score included (owner, 2026-12-08). Where no name is
+/// written on a bag (a "New today" card, the backdrop) there is no empty cream label: the front alone, or no label.
 final class BagLookUITests: XCTestCase {
     private static let lookArguments = ["-CupmarkUITestLabelPhoto", "-CupmarkUITestPackageLook"]
 
@@ -94,18 +94,18 @@ final class BagLookUITests: XCTestCase {
         let graphic = UITestKit.element("shelf-entry-bag-graphic", in: app)
         XCTAssertTrue(graphic.waitForExistence(timeout: 10), "no bag graphic in the top box")
         XCTAssertTrue(try hasThePackagesColour(graphic), "the graphic did not take the package's colour")
-        // The bag looks like the bag (M7-T108): the package's front is on it, as on the shelf (the top box drew the
-        // plain coloured bag before). No name is written on this bag, so there is no cream strip for one: the front
-        // stands alone (owner's phone check, 2026-12-08: no empty cream label).
+        // The bag looks exactly like the shelf's bag (M7-T108; owner 2026-12-08): the package's front with the cream
+        // strip for the name under it (the top box drew the plain coloured bag before).
         let bagPicture = graphic.screenshot().image
-        XCTAssertFalse(try isCream(bagPicture, x: 0.25, y: 0.895), "an empty cream strip on the bag screen's bag")
+        XCTAssertTrue(try isCream(bagPicture, x: 0.25, y: 0.895), "no cream strip on the bag screen's bag")
         XCTAssertTrue(try hasTheRedBand(bagPicture), "no package front on the bag screen's bag")
         XCTAssertTrue(try hasTheRedBand(picture), "no package front on the shelf's bag")
         XCTAssertFalse(UITestKit.element("shelf-entry-package-photo-own", in: app).exists, "no photo view")
         // The margin beside the cards is the blurred bag as the shelf draws it, label included (M7-T108): the middle
         // of the bag is its label, so the margin has the package's own colours (its blue or its red band; before
         // M7-T108 the plain blue bag), not the brown marble, whose red, green and blue lie close together.
-        // The front stands lower on a bag without a name (no strip under it), so the margin is the front's blue here.
+        // The backdrop is the bag without a name: the front stands lower there (no strip under it), so the margin is
+        // the front's blue.
         let margin = try colour(of: screen.image, x: 0.012, y: 0.3)
         let isBlue: Bool = margin.blue > margin.red + 20 && margin.blue > margin.green + 20
         XCTAssertTrue(isBlue || margin.red > 2 * margin.green, "no package background: \(margin)")
@@ -158,25 +158,71 @@ final class BagLookUITests: XCTestCase {
         return graphic
     }
 
-    /// A bag whose look has a front: the bag screen draws the front on the bag, and no cream strip or plate.
+    /// Whether the photo button on the bag is clear of the bag's texts: above the label of a bag without a front
+    /// (which starts at 0.36 of the bag's height) and so above the name's strip, and left of the score in the
+    /// front's top trailing corner.
     @MainActor
-    func testTheBagScreenDrawsTheFrontOfALookAndNoEmptyLabel() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: BagLookUITests.lookArguments + [BagLookUITests.markers])
-        let graphic = openFirstBag(app)
-        let front = UITestKit.element("shelf-entry-bag-label-front", in: app)
-        XCTAssertTrue(front.waitForExistence(timeout: 30), "the bag screen's bag has no front: \(labelsDrawn("shelf-entry-bag", in: app))")
-        XCTAssertEqual(labelsDrawn("shelf-entry-bag", in: app), ["front": 1], "one bag, with its front and no paper for a name")
-        keepScreenshot(app.screenshot(), "bag-screen-front-no-strip")
-        let picture = graphic.screenshot().image
-        XCTAssertTrue(try hasTheRedBand(picture), "the front is not drawn")
-        XCTAssertFalse(try isCream(picture, x: 0.25, y: 0.895), "an empty cream strip under the front")
+    private func assertThePhotoButtonIsClearOfTheTexts(_ button: XCUIElement, on graphic: XCUIElement) {
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "no photo button on the bag")
+        XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01)
+        XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01)
+        XCTAssertTrue(button.isHittable, "the photo button cannot be tapped")
+        // The round badge is the middle 30 points of the button.
+        let badge = button.frame.insetBy(dx: 7, dy: 7)
+        XCTAssertLessThanOrEqual(badge.maxY, graphic.frame.minY + graphic.frame.height * 0.36, "the button reaches the label: \(badge) on \(graphic.frame)")
+        XCTAssertLessThanOrEqual(badge.maxX, graphic.frame.midX, "the button reaches the score's corner: \(badge) on \(graphic.frame)")
     }
 
-    /// A bag whose look has no front (no words found on the package): the bag screen draws the bag in the package's
-    /// colour with no label; the shelf keeps its cream label, where the name is written. A bag without a look is the
-    /// stock art on both.
+    /// Whether two pictures of a bag have the same kind of colour at a place (both cream, or both not).
+    private func sameCream(_ first: UIImage, _ second: UIImage, x: CGFloat, y: CGFloat) throws -> Bool {
+        try isCream(first, x: x, y: y) == isCream(second, x: x, y: y)
+    }
+
+    /// A bag whose look has a front (owner, 2026-12-08): the bag screen's bag looks exactly like the shelf's, the
+    /// front with the score at its top and the name on the cream strip under it; the photo button covers neither.
     @MainActor
-    func testTheBagScreenDrawsNoEmptyCreamLabelForALookWithoutAFront() throws {
+    func testTheBagScreensBagLooksLikeTheShelfBagWithItsFrontNameAndScore() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: BagLookUITests.lookArguments + [BagLookUITests.markers])
+        let first = tiles(app).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 30), "the shelf has no bag")
+        let deadline = Date().addingTimeInterval(20)
+        while try !hasTheRedBand(first.screenshot().image), Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        let shelf = first.screenshot().image
+        let graphic = openFirstBag(app)
+        let photo = UITestKit.element("shelf-entry-bag-label-photo", in: app)
+        XCTAssertTrue(photo.waitForExistence(timeout: 30), "the bag screen's bag: \(labelsDrawn("shelf-entry-bag", in: app))")
+        XCTAssertEqual(labelsDrawn("shelf-entry-bag", in: app), ["photo": 1], "the front with the strip for the name, as on the shelf")
+        keepScreenshot(app.screenshot(), "bag-screen-like-the-shelf-front")
+        let picture = graphic.screenshot().image
+        XCTAssertTrue(try hasTheRedBand(picture), "the front is not drawn")
+        XCTAssertTrue(try isCream(picture, x: 0.25, y: 0.895), "no cream strip for the name under the front")
+        // The score's cream plate in the front's top trailing corner, and the same picture as the shelf's tile at
+        // the strip's edge, in the front, on the bag's body and at the plate.
+        for place in [(0.25, 0.895), (0.3, 0.3), (0.5, 0.12), (0.3, 0.6)] {
+            XCTAssertTrue(try sameCream(shelf, picture, x: place.0, y: place.1), "the bag differs from the shelf's at \(place)")
+        }
+        var plate = false
+        for step in 60...88 {
+            for row in 21...30 {
+                if try isCream(picture, x: CGFloat(step) / 100, y: CGFloat(row) / 100) {
+                    plate = true
+                }
+            }
+        }
+        XCTAssertTrue(plate, "no score at the top of the front")
+        assertThePhotoButtonIsClearOfTheTexts(app.buttons["bag-photo-menu"], on: graphic)
+        // The backdrop behind the list draws the same front, scaled up: nothing of it may lie over the screen for
+        // the accessibility hit test (an image view there once made the whole title area "not hittable").
+        XCTAssertTrue(UITestKit.element("shelf-entry-bean", in: app).isHittable, "something lies over the bag's name")
+        XCTAssertTrue(app.buttons["shelf-entry-brew"].isHittable, "something lies over the actions")
+    }
+
+    /// A bag whose look has no front (no words found on the package): the bag screen's bag has the cream label with
+    /// the name and the score, exactly as on the shelf. A bag without a look is the stock art with its name on both.
+    @MainActor
+    func testTheBagScreensBagLooksLikeTheShelfBagWithoutAFront() throws {
         let arguments = BagLookUITests.lookArguments + [BagLookUITests.markers, BagLookUITests.noLabelText]
         let app = UITestKit.launch(screen: "shelf", extraArguments: arguments)
         let first = tiles(app).firstMatch
@@ -189,21 +235,31 @@ final class BagLookUITests: XCTestCase {
         }
         XCTAssertTrue(coloured, "the first bag did not take the package's colour")
         // The shelf: the cream label with the name on it, at its left edge, where no letter is.
-        XCTAssertTrue(try isCream(first.screenshot().image, x: 0.29, y: 0.5), "the shelf bag lost its cream label")
+        let shelf = first.screenshot().image
+        XCTAssertTrue(try isCream(shelf, x: 0.29, y: 0.5), "the shelf bag lost its cream label")
 
         let graphic = openFirstBag(app)
-        let bare = UITestKit.element("shelf-entry-bag-label-bare", in: app)
-        XCTAssertTrue(bare.waitForExistence(timeout: 30), "the bag screen's bag: \(labelsDrawn("shelf-entry-bag", in: app))")
-        XCTAssertEqual(labelsDrawn("shelf-entry-bag", in: app), ["bare": 1], "no label, and above all no empty cream one")
-        keepScreenshot(app.screenshot(), "bag-screen-no-front-no-label")
+        let colour = UITestKit.element("shelf-entry-bag-label-colour", in: app)
+        XCTAssertTrue(colour.waitForExistence(timeout: 30), "the bag screen's bag: \(labelsDrawn("shelf-entry-bag", in: app))")
+        XCTAssertEqual(labelsDrawn("shelf-entry-bag", in: app), ["colour": 1], "the cream label with the name, as on the shelf")
+        keepScreenshot(app.screenshot(), "bag-screen-like-the-shelf-no-front")
         let picture = graphic.screenshot().image
         XCTAssertTrue(try hasThePackagesColour(graphic), "the graphic did not take the package's colour")
-        // Where the cream label was: its left edge, its middle and its top band.
-        for place in [(0.29, 0.5), (0.45, 0.55), (0.45, 0.37)] {
-            XCTAssertFalse(try isCream(picture, x: place.0, y: place.1), "an empty cream label at \(place)")
-            let found = try colour(of: picture, x: place.0, y: place.1)
-            XCTAssertGreaterThan(found.blue, found.red + 30, "not the bag's own colour at \(place): \(found)")
+        for place in [(0.29, 0.5), (0.29, 0.8), (0.5, 0.2), (0.45, 0.37)] {
+            XCTAssertTrue(try sameCream(shelf, picture, x: place.0, y: place.1), "the bag differs from the shelf's at \(place)")
         }
+        XCTAssertTrue(try isCream(picture, x: 0.29, y: 0.5), "no cream label for the name")
+        assertThePhotoButtonIsClearOfTheTexts(app.buttons["bag-photo-menu"], on: graphic)
+
+        // The second bag has no photo: the stock art with its name on the label, on the shelf and on its screen.
+        app.navigationBars.buttons.firstMatch.tap()
+        let second = tiles(app).allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }.last
+        let stock = try XCTUnwrap(second)
+        XCTAssertTrue(stock.waitForExistence(timeout: 15), "back on the shelf")
+        XCTAssertTrue(UITestKit.openBag(fromTile: stock, in: app), "the second bag did not open")
+        let plain = UITestKit.element("shelf-entry-bag-label-plain", in: app)
+        XCTAssertTrue(plain.waitForExistence(timeout: 30), "the second bag's screen: \(labelsDrawn("shelf-entry-bag", in: app))")
+        keepScreenshot(app.screenshot(), "bag-screen-like-the-shelf-stock")
     }
 
     @MainActor

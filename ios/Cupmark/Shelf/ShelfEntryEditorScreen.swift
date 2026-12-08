@@ -39,6 +39,7 @@ struct ShelfEntryEditorScreen: View {
     private let paging: BagPaging?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.apiClient) private var apiClient
+    @Environment(\.locale) private var locale
     @State private var confirmingDelete = false
     /// A tap on the greyed-out removal shows why it is off (M2-T147).
     @State private var explainingDelete = false
@@ -361,6 +362,14 @@ struct ShelfEntryEditorScreen: View {
         return BagGraphicChoice.choose(look: model.store.bagLookLibrary.look(of: localID), localID: localID)
     }
 
+    /// The score the shelf writes on this bag (`HomeBagScore`): the bag's own mean overall, nil without a rated brew.
+    private var bagScore: String? {
+        guard let mean = model.averages.summaryOverall else {
+            return nil
+        }
+        return HomeBagScore.text(OverallAverage(mean: mean, ratedBrews: model.averages.ratedBrews), locale: locale)
+    }
+
     private func refreshLook() {
         guard case .edit(let localID) = model.mode else {
             return
@@ -442,13 +451,22 @@ struct ShelfEntryEditorScreen: View {
             if brewRoute != nil, let graphic = graphicChoice {
                 // No accessibility modifier on the stack: one there gives the button the frame of the whole graphic, and a
                 // tap in its middle misses the badge. The button carries its own (the name is read before it).
-                ZStack(alignment: .bottomTrailing) {
-                    BagGraphicView(choice: graphic, layout: BagPackagePhotoSize.layout(screen: wholeScreen))
-                        .overlay(alignment: .topLeading) {
-                            // UI tests only: which label the bag is drawn with.
-                            BagFigureMarker(choice: graphic, prefix: "shelf-entry-bag")
-                        }
+                // The button stands on the bag's top leading corner, a little outside it (owner, 2026-12-08): the name and
+                // the score are written on the bag as on the shelf, and the button covers neither (the score is at the
+                // top trailing corner of a front, the name below).
+                ZStack(alignment: .topLeading) {
+                    BagGraphicView(
+                        choice: graphic,
+                        layout: BagPackagePhotoSize.layout(screen: wholeScreen),
+                        title: model.titleSummary.title(vocabulary: vocabulary, language: language),
+                        score: bagScore
+                    )
+                    .overlay(alignment: .bottomLeading) {
+                        // UI tests only: which label the bag is drawn with.
+                        BagFigureMarker(choice: graphic, hasText: true, prefix: "shelf-entry-bag")
+                    }
                     ownPhotoButton
+                        .offset(x: -BagOwnPhotoButton.cornerOverhang, y: -BagOwnPhotoButton.cornerOverhang)
                 }
             }
         } details: {

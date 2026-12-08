@@ -55,20 +55,19 @@ final class BagFigureTests: XCTestCase {
     }
 
     /// The shelf makes its choice from the look and the bag's art, the bag screen from the look and the bag's id: for
-    /// the same bag both are the same choice, so the same picture, and the same front where there is one.
-    func testTheShelfAndTheBagScreenChooseTheSameForTheSameLook() throws {
+    /// the same bag both are the same choice, and both write the name and the score on the bag (owner, 2026-12-08: the
+    /// bag screen's bag looks exactly like the shelf's), so the same composition.
+    func testTheShelfAndTheBagScreenComposeTheSameForTheSameLook() throws {
         let id = UUID()
         let withFront = try look()
         let colourOnly = try look(words: [])
         for look in [withFront, colourOnly, nil] {
             let shelf = BagGraphicChoice.choose(look: look, art: HomeBagArt.name(for: id))
             let bagScreen = BagGraphicChoice.choose(look: look, localID: id)
-            for hasText in [true, false] {
-                XCTAssertEqual(BagFigureComposition(shelf, hasText: hasText), BagFigureComposition(bagScreen, hasText: hasText))
-            }
-            XCTAssertEqual(BagFigureComposition(shelf, hasText: true).picture, BagFigureComposition(bagScreen, hasText: false).picture)
+            XCTAssertEqual(BagFigureComposition(shelf, hasText: true), BagFigureComposition(bagScreen, hasText: true))
         }
-        XCTAssertEqual(BagFigureComposition(.look(withFront), hasText: false).label, .front, "the bag screen draws the package front too")
+        XCTAssertEqual(BagFigureComposition(.look(withFront), hasText: true).label, .photo, "the front with the name on the strip under it")
+        XCTAssertEqual(BagFigureComposition(.look(colourOnly), hasText: true).label, .colour)
     }
 
     // MARK: - What is drawn (the pixels)
@@ -156,6 +155,67 @@ final class BagFigureTests: XCTestCase {
         XCTAssertTrue(band, "the package's front is not on the bag")
         let shelf = try drawn(.look(look), title: "Name", score: "3.2")
         XCTAssertTrue(isCream(shelf.colour(63, 300).0), "the shelf bag keeps its cream strip: \(shelf.colour(63, 300).0)")
+    }
+
+    // MARK: - The bag screen's bag is the shelf's bag
+
+    /// The top box of the bag screen draws what the shelf draws for the same bag, name and score included: with a
+    /// front, without one, and for the stock art.
+    @MainActor
+    func testTheBagScreensGraphicIsDrawnExactlyLikeTheShelfBag() throws {
+        let layout = HomeSceneLayout(bagWidth: 125)
+        func picture(_ view: some View) throws -> PixelImage {
+            func draw() throws -> PixelImage {
+                let renderer = ImageRenderer(content: view)
+                renderer.scale = 2
+                return try XCTUnwrap(PixelImage(try XCTUnwrap(renderer.cgImage), width: 250, height: 340))
+            }
+            var last = try draw()
+            for _ in 0..<4 {
+                let next = try draw()
+                if next.bytes == last.bytes {
+                    return next
+                }
+                last = next
+            }
+            return last
+        }
+        let choices: [BagGraphicChoice] = [.look(try appLook()), .look(try appLook(words: [])), .art(Theme.Art.bagKraft)]
+        for choice in choices {
+            for score in ["3.2", nil] {
+                let shelf = try picture(BagFigure(choice: choice, layout: layout, title: "Kaffee Crema", score: score))
+                let screen = try picture(BagGraphicView(choice: choice, layout: layout, title: "Kaffee Crema", score: score))
+                XCTAssertEqual(screen.bytes, shelf.bytes, "the bag screen's bag differs from the shelf's")
+                let bare = try picture(BagFigure(choice: choice, layout: layout))
+                XCTAssertNotEqual(screen.bytes, bare.bytes, "the name is not written on the bag screen's bag")
+            }
+        }
+        // With a front: the cream strip with the name under it, as on the shelf.
+        let withFront = try picture(BagGraphicView(choice: choices[0], layout: layout, title: "Kaffee Crema", score: "3.2"))
+        XCTAssertTrue(isCream(withFront.colour(63, 300).0), "no cream strip for the name: \(withFront.colour(63, 300).0)")
+    }
+
+    /// The photo button stands on the bag's top leading corner: its round badge is clear of the front's score (top
+    /// trailing), of the name's strip and of the label of a bag without a front, on a small and a large phone.
+    func testThePhotoButtonCoversNeitherTheNameNorTheScore() {
+        for screen in [CGSize(width: 320, height: 568), CGSize(width: 393, height: 852), CGSize(width: 440, height: 956)] {
+            let layout = BagPackagePhotoSize.layout(screen: screen)
+            let overhang = BagOwnPhotoButton.cornerOverhang
+            // The badge: a circle of about 30 points in the middle of the 44 point button.
+            let badge = CGRect(x: -overhang, y: -overhang, width: 44, height: 44).insetBy(dx: 7, dy: 7)
+            let strip = CGRect(
+                x: layout.photoLabelFrame.minX, y: layout.photoLabelFrame.maxY - layout.photoStripHeight,
+                width: layout.photoLabelFrame.width, height: layout.photoStripHeight
+            )
+            let scoreCorner = CGRect(
+                x: layout.photoLabelFrame.midX, y: layout.photoLabelFrame.minY,
+                width: layout.photoLabelFrame.width / 2, height: layout.photoSize.height / 2
+            )
+            let name = CGRect(origin: layout.labelOrigin, size: layout.labelSize)
+            for (what, area) in [("the name's strip", strip), ("the score on the front", scoreCorner), ("the label's texts", name), ("the colour label", layout.colourLabelFrame)] {
+                XCTAssertFalse(badge.intersects(area), "the photo button covers \(what) on \(screen): \(badge) and \(area)")
+            }
+        }
     }
 
     // MARK: - The numbers of the front alone

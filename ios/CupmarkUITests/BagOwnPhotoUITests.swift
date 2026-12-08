@@ -93,6 +93,9 @@ final class BagOwnPhotoUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(add.frame.height, 44 - 0.01)
         XCTAssertGreaterThanOrEqual(add.frame.width, 44 - 0.01)
         XCTAssertTrue(graphic.frame.insetBy(dx: -22, dy: -22).contains(add.frame), "the button is on the graphic")
+        // On its top leading corner (owner, 2026-12-08), clear of the name and the score written on the bag.
+        XCTAssertLessThanOrEqual(add.frame.insetBy(dx: 7, dy: 7).maxY, graphic.frame.minY + graphic.frame.height * 0.36, "the button reaches the label")
+        XCTAssertLessThanOrEqual(add.frame.insetBy(dx: 7, dy: 7).maxX, graphic.frame.midX, "the button reaches the score's corner")
         XCTAssertLessThan(add.frame.width, graphic.frame.width * 0.6, "the button does not cover most of the graphic")
         XCTAssertFalse(element("bag-photo-instruction", in: app).exists, "no photo rows in Information")
         XCTAssertFalse(app.buttons["bag-photo-remove"].exists)
