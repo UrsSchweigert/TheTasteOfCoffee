@@ -5437,7 +5437,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - acceptance:
   - For an entitled user the section "Community" shows, above the row "Rankings and community numbers", a shelf of up to five bags in rank order from `GET /rankings` with no filter, each with name, roaster and overall mean; a tap opens the coffee's community page.
   - A user without the subscription sees no shelf and no community number, only the row with its locked state; the app sends no rankings request for them (test).
-  - No shelf, and no error on the home screen, when the page is empty, `not_available`, offline or failing. Only beans the server ranks appear (at least 5 raters).
+  - No shelf, and no error on the home screen, when the page is empty, `not_available`, offline or failing. Only beans the server ranks appear (the server's minimum of distinct raters: 3 once M2-T184 to T186 are done, owner 2026-12-07).
   - Blocked coffees do not appear. The home screen does not wait for the shelf to load.
   - Unit and UI tests cover entitled, not entitled and empty; targets are 44 pt and nothing is cut at the largest Dynamic Type size; strings through the catalogue; `scripts/check-no-free-text.sh` passes.
 
@@ -8012,3 +8012,30 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 - acceptance:
   - A `human` issue holds the ticked checklist and the decision.
 
+### M15-T16 Docs and contract: the coach helps choose a coffee in a shop
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M15-T4
+- implements: owner request of 2026-12-08 ("help the user in a supermarket choose a coffee"); owner choice of 2026-12-08: by scanning barcodes, not a shelf photo; extends ADR 0078 (point 3 allowed one button on the dial-in card only)
+- acceptance:
+  - An addendum to ADR 0078 and docs/04 describe it: the person scans 2 to 5 bags; fixed rules on the phone rank them against the coffees the person rated well; the model only explains the ranking and never changes it. An unknown barcode is shown as unknown and never guessed. No photo is sent. Paid, same consent, same switch and same monthly caps.
+  - The contract gets a request of ids and numbers only: candidates by position (no bean id, name or roaster), their vocabulary attributes, the rule result and a taste summary; `additionalProperties: false`; `scripts/check-no-free-text.sh` passes. Response text under the rules of ADR 0078 point 6.
+
+### M15-T17 Backend: the shop explanation
+- status: todo
+- owner: backend-engineer
+- batch: alone
+- depends: M15-T7, M15-T16
+- acceptance:
+  - Same check order, prompt rules, output checks, caps and no-logging rule as M15-T5 to T7, with tests using the fake model client; the quality set of M15-T10 gains shop cases in en and de before it is switched on.
+
+### M15-T18 iOS: "Help me choose" with barcode scanning
+- status: todo
+- owner: ios-engineer
+- batch: alone
+- depends: M15-T13, M15-T17
+- acceptance:
+  - A pure ranking rule over the person's own ratings, with tests; with too few rated brews it says so and ranks nothing.
+  - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or over the cap the ranked list still works. Scanning here adds nothing to the shelf.
+  - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
