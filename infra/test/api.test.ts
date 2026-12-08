@@ -367,6 +367,12 @@ describe.each(STAGES)('stage %s', (stage) => {
                 Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/pictures-enabled`]] },
               },
               {
+                Sid: 'DescriptionsSwitch',
+                Effect: 'Allow',
+                Action: 'ssm:GetParameter',
+                Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/descriptions-enabled`]] },
+              },
+              {
                 Sid: 'CataloguePictures',
                 Effect: 'Allow',
                 Action: ['s3:GetObject', 's3:PutObject'],
@@ -503,6 +509,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         COFFEEDB_DAILY_SWITCH_PARAMETER: `/cupmark/${stage}/coffeedb-daily-enabled`,
         PICTURES_BUCKET: { Ref: picturesBucketId },
         PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/pictures-enabled`,
+        DESCRIPTIONS_SWITCH_PARAMETER: `/cupmark/${stage}/descriptions-enabled`,
         PHOTO_BUCKET: { Ref: photoBucketId },
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },

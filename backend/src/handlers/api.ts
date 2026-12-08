@@ -14,7 +14,10 @@
 // beans from a catalogue coffee keep their kept name. The pictures of CoffeeDB
 // coffees (M7-T93) are off unless PICTURES_BUCKET is a usable bucket and
 // PICTURES_SWITCH_PARAMETER names a parameter whose value is exactly `on`; off,
-// `image_id` is left out and GET /catalogue_pictures/{image_id} is 404. "New today"
+// `image_id` is left out and GET /catalogue_pictures/{image_id} is 404. The
+// roaster's description on the coffee page (M7-T116) is off unless
+// DESCRIPTIONS_SWITCH_PARAMETER (read by the lookup) names a parameter whose
+// value is exactly `on`. "New today"
 // (M7-T100, GET /catalogue_daily) is off (503) unless COFFEEDB_DAILY_SWITCH_PARAMETER
 // names a parameter whose value is exactly `on` and the lookup is on too.
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
