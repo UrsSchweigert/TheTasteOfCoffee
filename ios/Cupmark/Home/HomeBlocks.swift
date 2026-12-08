@@ -9,11 +9,12 @@ enum HomeBlock: Hashable, Sendable {
     case shelf
     /// The Add Brew pill, with the Brew Shot pill while a brew is recent.
     case addBrew
-    /// The nearby strips, or the tile that offers them.
+    /// The nearby strips, or the tile that offers them, with "More Artisans" and the globe (M7-T124).
     case nearby
     /// The day's coffees (ADR 0073); the section shows nothing while there are none.
     case newToday
-    case explore
+    /// "Community": the rankings and community numbers (M7-T124).
+    case community
     /// "Your bags" with its finished sub-group, or the note of an empty shelf.
     case yourBags
     /// "Your Brew Shots" with the Gallery link.
@@ -22,12 +23,12 @@ enum HomeBlock: Hashable, Sendable {
 
 /// Which blocks the home screen shows, as a pure function of what the person has (M14-T13).
 ///
-/// With no bag and no brew the screen is one invitation and "New today": Add Brew, the nearby strips, Explore, "Your
+/// With no bag and no brew the screen is one invitation and "New today": Add Brew, the nearby strips, the community, "Your
 /// bags", the Brew Shots and their explanatory notes have nothing to act on yet, so they are not in the layout. With
 /// the first bag everything appears as before.
 enum HomeBlocks {
     /// Every block of a home screen in use, in order.
-    static let all: [HomeBlock] = [.shelf, .addBrew, .nearby, .newToday, .explore, .yourBags, .brewShots]
+    static let all: [HomeBlock] = [.shelf, .addBrew, .nearby, .newToday, .community, .yourBags, .brewShots]
 
     /// The first-run home screen: the invitation and "New today".
     static let firstRun: [HomeBlock] = [.firstBagInvitation, .newToday]

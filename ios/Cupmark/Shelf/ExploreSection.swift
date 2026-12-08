@@ -4,19 +4,17 @@ import SwiftUI
 /// Pushes "Browse roasters" (M7-T85, M7-T86): the pick flow's country and roaster lists in a read-only mode.
 struct BrowseRoastersRoute: Hashable {}
 
-/// Which rows of the title screen's Explore section show (M7-T85, ADR 0070 points 2.2 and 2.4).
+/// What the title screen shows of the roaster lookup and the community (M7-T124, ADR 0070 addendum of 2026-12-08 point 7;
+/// it replaced the Explore section of M7-T85).
 ///
-/// - "Browse roasters" and "Artisan Roasters" need the CoffeeDB lookup: they show only while `GET /roaster_countries`
-///   answered `ok` with at least one country, the pick flow's rule (`CataloguePickEntry`) and its session answer, so no
-///   second request is made. `not_available`, an error, no network or no answer within 8 seconds hide them, and
-///   nothing waits for the answer: the section starts with the community row only.
-/// - "Rankings and community numbers" is always shown; its locked state for free and expired users is Explore's own.
+/// - "More Artisans" is always shown: its list works from Apple Maps alone.
+/// - The globe needs the CoffeeDB lookup: it shows only while `GET /roaster_countries` answered `ok` with at least one
+///   country, the pick flow's rule (`CataloguePickEntry`) and its session answer. Nothing waits for the answer.
+/// - "Rankings and community numbers", in its own "Community" section, is always shown; its locked state for free and
+///   expired users is the screen's own.
 @MainActor
 @Observable
 final class ExploreSectionModel {
-    /// Whether the "Artisan Roasters" screen exists in this build (M7-T88 built it).
-    static let hasNearMeScreen = true
-
     private let entry: CataloguePickEntry
 
     init(entry: CataloguePickEntry = CataloguePickEntry()) {
@@ -28,11 +26,11 @@ final class ExploreSectionModel {
     }
 
     var showsNearMe: Bool {
-        entry.isOffered && ExploreSectionModel.hasNearMeScreen
+        true
     }
 
-    /// The parts of the one lookup row (M7-T97): "Artisan Roasters" and the globe "Explore all". The row hides when
-    /// neither shows; a part that does not show leaves the full width to the other.
+    /// The parts of the one lookup row (M7-T97): "More Artisans" and the globe "Explore all". A part that does not show
+    /// leaves the full width to the other.
     var rowParts: ExploreRowParts {
         ExploreRowParts(showsNearMe: showsNearMe, showsAll: showsBrowse)
     }
@@ -66,8 +64,8 @@ final class ExploreSectionModel {
     }
 }
 
-/// The two parts of the lookup row in the Explore section (M7-T97, owner request of 2026-12-07): about 80% of the
-/// width for "Artisan Roasters", about 20% for the globe "Explore all", each at least 44 pt wide.
+/// The two parts of the lookup row of the title screen (M7-T97, owner request of 2026-12-07): about 80% of the
+/// width for "More Artisans", about 20% for the globe "Explore all", each at least 44 pt wide.
 struct ExploreRowParts: Equatable {
     static let nearShare: CGFloat = 0.8
     static let minimumSide: CGFloat = 44
@@ -128,38 +126,21 @@ private struct ExploreRowLayout: Layout {
     }
 }
 
-/// The Explore section of the title screen (M7-T85): a header and card rows, between the nearby strips and "Your bags".
-/// Identifiers: `home-explore-header`, `home-explore-near` (the 80% part), `home-explore-browse` (the globe),
-/// `home-explore-community`.
-struct ExploreSection: View {
+/// "More Artisans" and the globe (M7-T97, M7-T124), directly under the roaster strip. Identifiers: `home-explore-near`
+/// (the 80% part), `home-explore-browse` (the globe).
+struct RoasterLookupRow: View {
     let model: ExploreSectionModel
     @Environment(\.rootNavigationPath) private var rootPath
 
     var body: some View {
         Section {
-            ThemeSectionHeader(title: L10n.homeExploreHeader, titleStyle: .title3, singleLine: true)
-                .accessibilityIdentifier("home-explore-header")
-                .marbleRow(horizontal: 0)
-        }
-        if model.rowParts.isShown {
-            Section {
-                lookupRow
-            }
-            .cardRow()
-            .listRowInsets(EdgeInsets())
-        }
-        Section {
-            // Paid: the community's numbers and the rankings. Open to everyone; the screen shows the locked state with
-            // the paywall entry to a user without paid access (M4-T25, unchanged).
-            NavigationLink(value: ExploreRoute()) {
-                row(title: L10n.homeExploreCommunity, icon: Theme.Art.iconGroup)
-            }
-            .accessibilityIdentifier("home-explore-community")
+            lookupRow
         }
         .cardRow()
+        .listRowInsets(EdgeInsets())
     }
 
-    /// One row, two buttons (M7-T97): "Artisan Roasters" and the globe "Explore all", a thin divider between them.
+    /// One row, two buttons (M7-T97), a thin divider between them.
     private var lookupRow: some View {
         ExploreRowLayout(parts: model.rowParts) {
             if model.rowParts.showsNearMe {
@@ -211,5 +192,32 @@ struct ExploreSection: View {
             ThemeRowIcon(icon: icon)
         }
         .frame(minHeight: 44)
+    }
+}
+
+/// The "Community" section of the title screen (M7-T124, owner 2026-12-08): the paid community numbers and rankings.
+/// Identifiers: `home-community-header`, `home-explore-community`.
+struct CommunitySection: View {
+    var body: some View {
+        Section {
+            ThemeSectionHeader(title: L10n.homeCommunityHeader, titleStyle: .title3, singleLine: true)
+                .accessibilityIdentifier("home-community-header")
+                .marbleRow(horizontal: 0)
+        }
+        Section {
+            // Paid: open to everyone; the screen shows the locked state with the paywall entry to a user without paid
+            // access (M4-T25, unchanged).
+            NavigationLink(value: ExploreRoute()) {
+                Label {
+                    Text(L10n.homeExploreCommunity)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } icon: {
+                    ThemeRowIcon(icon: Theme.Art.iconGroup)
+                }
+                .frame(minHeight: 44)
+            }
+            .accessibilityIdentifier("home-explore-community")
+        }
+        .cardRow()
     }
 }

@@ -6,6 +6,9 @@ import Foundation
 enum UITestNearbyMode: String, CaseIterable, Sendable {
     /// Location allowed; three roasters and three coffee shops.
     case places
+    /// Location allowed; as `places`, plus an Apple place that is the CoffeeDB fixture's Potsdam roaster under a German
+    /// legal name (M7-T122): shown once, as the CoffeeDB entry.
+    case mixed
     /// Location allowed; the searches find nothing: both strips are gone and the section shows nothing.
     case empty
     /// Location allowed; only roasters are found: the coffee shop strip is gone.
@@ -95,6 +98,17 @@ struct FakeNearbySearch: NearbyPlaceSearching {
         ],
     ], error: nil)
 
+    /// Berlin is the launch's position; the Potsdam place's pin is in Potsdam, so it matches the CoffeeDB roaster there.
+    static let mixed = FakeNearbySearch(places: [
+        .roaster: [
+            place(.roaster, "Fixture Roastery A", 1_200),
+            NearbyPlace(
+                id: "mixed-potsdam", kind: .roaster, name: "Cupmark Potsdam Kaffeer\u{00F6}sterei GmbH", address: "Fixture Street 2", city: "Potsdam",
+                coordinate: NearbyCoordinate(latitude: 52.40, longitude: 13.06), distanceMeters: 27_000, mapItemIdentifier: "FIXTUREMixedPotsdam"
+            ),
+        ],
+    ], error: nil)
+
     /// A short name and a long one that wraps (M2-T99).
     static let uneven = FakeNearbySearch(places: [
         .roaster: [
@@ -152,6 +166,9 @@ extension NearbyServices {
         switch mode {
         case .places, .none:
             search = .fixture
+            authorization = .allowed
+        case .mixed:
+            search = .mixed
             authorization = .allowed
         case .empty:
             search = FakeNearbySearch(places: [:], error: nil)

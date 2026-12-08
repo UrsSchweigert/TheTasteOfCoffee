@@ -563,7 +563,7 @@ enum UITestFixtures {
         )
     }
 
-    // "Artisan Roasters" (M7-T88): the near-me read is the only one that asks for `limit=200`, so only it gets this list of
+    // "More Artisans" (M7-T88): the near-me read is the only one that asks for `limit=200`, so only it gets this list of
     // the German country; the browse and pick lists above are unchanged. The position of the launch is Berlin.
     static let nearMeLimit = "200"
     static let nearMePotsdamRoasterID = "01JD00000000000000000000R7"
@@ -658,9 +658,13 @@ enum UITestFixtures {
             vocabularyVersion: coffee.vocabularyVersion,
             prefillAttributes: coffee.prefillAttributes,
             imageId: coffee.imageId,
-            coffeedbUrl: coffee.coffeedbUrl
+            coffeedbUrl: coffee.coffeedbUrl,
+            // Only the offered coffee has the roaster's own words (M7-T119).
+            roasterDescription: coffee.catalogueCoffeeId == pickCoffeeID ? pickCoffeeDescription : nil
         )
     }
+
+    static let pickCoffeeDescription = "A made-up lot, picked by a made-up farm. This text stands for the words of the roaster."
 
     /// The three coffees of the day (M7-T102, ADR 0073): the first is the pick flow's coffee (so "Add to shelf" can read
     /// its detail and `POST /beans` answers its bean), the others are made-up. The day ends in 24 hours, so the answer

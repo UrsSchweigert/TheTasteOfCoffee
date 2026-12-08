@@ -8,13 +8,13 @@ final class HomeBlocksTests: XCTestCase {
         let blocks = HomeBlocks.list(bagCount: 0, brewCount: 0)
         XCTAssertEqual(blocks, [.firstBagInvitation, .newToday])
         XCTAssertEqual(blocks.count, 2, "two blocks, where five grey blocks stood")
-        for absent in [HomeBlock.shelf, .addBrew, .nearby, .explore, .yourBags, .brewShots] {
+        for absent in [HomeBlock.shelf, .addBrew, .nearby, .community, .yourBags, .brewShots] {
             XCTAssertFalse(blocks.contains(absent), "\(absent) is not in the first-run layout")
         }
     }
 
     func testWithTheFirstBagTheBlocksAppearAsBefore() {
-        let expected: [HomeBlock] = [.shelf, .addBrew, .nearby, .newToday, .explore, .yourBags, .brewShots]
+        let expected: [HomeBlock] = [.shelf, .addBrew, .nearby, .newToday, .community, .yourBags, .brewShots]
         XCTAssertEqual(HomeBlocks.list(bagCount: 1, brewCount: 0), expected, "one bag, no brew")
         XCTAssertEqual(HomeBlocks.list(bagCount: 1, brewCount: 1), expected, "one bag, one brew")
         XCTAssertEqual(HomeBlocks.all, expected)

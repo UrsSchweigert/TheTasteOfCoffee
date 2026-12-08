@@ -1,6 +1,6 @@
 import XCTest
 
-/// The "New today" section of the title screen (M7-T102, ADR 0073): up to three bag cards between Nearby and Explore,
+/// The "New today" section of the title screen (M7-T102, ADR 0073): up to three bag cards between Nearby and Community,
 /// a tap opens the coffee page, "Add to shelf" there puts a bag on the shelf, and the section is gone when the lookup is
 /// off. The stub API answers `GET /catalogue_daily` with three made-up coffees (`-CupmarkUITestCataloguePick ok`);
 /// nothing is typed (invariant 1).
@@ -20,10 +20,10 @@ final class NewTodayUITests: XCTestCase {
         UITestKit.element(identifier, in: app)
     }
 
-    /// Three cards under the "New today" header, above Explore, each a button of at least 44 points that
+    /// Three cards under the "New today" header, above Community, each a button of at least 44 points that
     /// VoiceOver reads as "<coffee>, <roaster>, new today".
     @MainActor
-    func testThreeCardsShowAboveExploreWithTheirSpokenLabels() throws {
+    func testThreeCardsShowAboveCommunityWithTheirSpokenLabels() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
         let header = element("home-new-today-header", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no New today header on the title screen")
@@ -49,10 +49,10 @@ final class NewTodayUITests: XCTestCase {
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "catalogue-picture-placeholder").count, 0, "no placeholder tile on a card")
         XCTAssertEqual(cards.element(boundBy: 0).label, "\(firstCoffee), \(firstRoaster), new today", "the look changes nothing VoiceOver reads")
 
-        // Explore is the section right under it (and above "Your bags": ExploreSectionUITests).
-        let explore = element("home-explore-header", in: app)
-        XCTAssertTrue(explore.waitForExistence(timeout: 10), "Explore")
-        XCTAssertLessThan(cards.element(boundBy: 2).frame.maxY, explore.frame.minY, "New today sits above Explore")
+        // Community is the section right under it (and above "Your bags": ExploreSectionUITests).
+        let community = element("home-community-header", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(community, in: app), "Community")
+        XCTAssertLessThan(cards.element(boundBy: 2).frame.maxY, community.frame.minY, "New today sits above Community")
     }
 
     /// A tap opens the coffee page (picture, name, credit); its "Add to shelf" and one more tap on Save put the bag on
@@ -69,6 +69,13 @@ final class NewTodayUITests: XCTestCase {
         let name = element("catalogue-coffee-page-name", in: app)
         XCTAssertTrue(name.waitForExistence(timeout: 15), "the coffee page did not open")
         XCTAssertTrue(name.label.hasPrefix(firstCoffee), "the page shows the coffee: \(name.label)")
+        // The roaster's own words (M7-T119), read when the page opens, named and credited.
+        let words = element("catalogue-coffee-page-description", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(words, in: app), "no text from the roaster")
+        XCTAssertTrue(words.label.hasPrefix("A made-up lot"), "VoiceOver reads the text: \(words.label)")
+        XCTAssertEqual(element("catalogue-coffee-page-description-header", in: app).label, "From the roaster: \(firstRoaster)")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(element("catalogue-coffee-page-credit", in: app), in: app), "Data by coffeeDB with the text")
+        XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
         XCTAssertTrue(UITestKit.scrollUntilHittable(element("catalogue-coffee-page-credit", in: app), in: app), "Data by coffeeDB")
         let add = app.buttons["catalogue-coffee-page-add"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(add, in: app), "Add to shelf at the end of the page")
@@ -90,7 +97,7 @@ final class NewTodayUITests: XCTestCase {
     func testTheSectionIsGoneWhileTheLookupIsOff() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "off"])
         let community = app.buttons["home-explore-community"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(community, in: app), "Explore is shown")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(community, in: app), "Community is shown")
         XCTAssertFalse(element("home-new-today-header", in: app).waitForExistence(timeout: 3), "no New today header")
         XCTAssertEqual(app.buttons.matching(identifier: "home-new-today-card").count, 0)
     }

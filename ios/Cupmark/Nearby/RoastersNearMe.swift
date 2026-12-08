@@ -1,19 +1,33 @@
 import Foundation
 import Observation
 
-/// Pushes "Artisan Roasters" (M7-T88, ADR 0070 point 3).
+/// Pushes "More Artisans" (M7-T88, ADR 0070 point 3; renamed by M7-T124).
 struct NearMeRoute: Hashable {}
 
-/// One roaster of the near-me screen. `distanceMeters` is the distance from the person to the roaster's town centre; it is
-/// nil for a roaster whose town was not recognised. The position itself is never part of a row.
+/// One CoffeeDB roaster of "More Artisans" or of the home strip. `distanceMeters` is the distance from the person to the
+/// nearest matched Apple pin (M7-T121), else to the roaster's town centre; it is nil for a roaster whose town was not
+/// recognised. The position itself is never part of a row.
 struct NearMeRow: Identifiable, Hashable, Sendable {
     let roaster: API.RoasterSummary
     let country: RoasterCountryRow
     /// The town as shown: the roaster's own text from CoffeeDB when it has one, else the matched place's name.
     let city: String?
     let distanceMeters: Double?
+    /// The Apple Maps places that are this roaster, nearest first (M7-T121): in memory only, used for the distance and to
+    /// keep a private note of such a place reachable.
+    var places: [NearbyPlace] = []
 
     var id: String { roaster.roasterId }
+    var name: String { roaster.name }
+    /// The distance is to a shop's pin, not to the town centre.
+    var isPinned: Bool { !places.isEmpty }
+}
+
+/// What the screen says when one of its two sources gave nothing (M7-T123).
+enum NearMeNote: Equatable, Sendable {
+    case catalogueOff
+    case catalogueFailed
+    case appleFailed
 }
 
 /// What one country read gave: the country and every roaster read (to the end of the list, or to the cap).
@@ -26,12 +40,13 @@ struct NearMeCountryRead: Sendable {
 
 /// What the loaded screen shows (ADR 0070 point 3.7).
 struct NearMeContent: Equatable, Sendable {
-    /// Matched roasters within the chosen distance (50 or 100 km), nearest first.
-    let within: [NearMeRow]
+    /// CoffeeDB roasters and Apple Maps places within the chosen distance, mixed (M7-T121), nearest first.
+    let within: [NearbyRoasterEntry]
     /// The own country's roasters whose town did not match or that have none, A to Z.
     let unrecognised: [NearMeRow]
     /// A country's list was cut at the server's 1,000-result cap.
     let isIncomplete: Bool
+    var note: NearMeNote? = nil
 }
 
 /// One town to place: the roaster's own town text and its country code. Nothing about the person.
@@ -52,7 +67,7 @@ extension TownLocating {
     func isCached(_ town: TownQuery) -> Bool { false }
 }
 
-/// The pure rules of "Artisan Roasters": which countries to read, how to arrange them and how to write the distance.
+/// The pure rules of "More Artisans": which countries to read, how to arrange them and how to write the distance.
 enum NearMeRules {
     /// CoffeeDB lists stop at 1,000 results; a list that reached it may be incomplete (ADR 0070 point 3.4).
     static let listCap = 1000
@@ -68,12 +83,16 @@ enum NearMeRules {
         return listed.filter { row in codes.contains(row.countryCode.uppercased()) }
     }
 
-    /// Arranges what was read. Matching runs only inside a roaster's own country. `ownCountryCode` is the country of the
-    /// place nearest to the position: only its roasters can be "not recognised".
-    static func arrange(reads: [NearMeCountryRead], table: CityTable, position: NearbyCoordinate, ownCountryCode: String?, radiusMeters: Double, resolved: [String: NearbyCoordinate] = [:]) -> NearMeContent {
-        var within: [NearMeRow] = []
+    /// Arranges what was read and mixes in the Apple Maps places (M7-T121). Matching runs only inside a roaster's own
+    /// country. `ownCountryCode` is the country of the place nearest to the position: only its roasters can be
+    /// "not recognised". Every Apple place that is a CoffeeDB roaster is dropped; the CoffeeDB entry takes its distance
+    /// from the nearest such pin.
+    static func arrange(reads: [NearMeCountryRead], table: CityTable, position: NearbyCoordinate, ownCountryCode: String?, radiusMeters: Double, resolved: [String: NearbyCoordinate] = [:], apple: [NearbyPlace] = [], limit: Int? = nil) -> NearMeContent {
+        var within: [NearbyRoasterEntry] = []
         var unrecognised: [NearMeRow] = []
         var incomplete = false
+        var matched = Set<String>()
+        let byName = Dictionary(grouping: apple, by: { RoasterMatching.nameKey($0.name) })
         for read in reads {
             let code = read.country.countryCode.uppercased()
             if read.isCut || read.roasters.count >= listCap {
@@ -92,25 +111,32 @@ enum NearMeRules {
                     // A town the table cannot place, found by the phone's map service (M7-T106).
                     coordinate = resolved[townKey(countryCode: code, city: own)]
                 }
-                guard let coordinate else {
+                let key = RoasterMatching.nameKey(roaster.name)
+                var pins: [NearbyPlace] = []
+                if !key.isEmpty, let sameName = byName[key] {
+                    pins = sameName
+                        .filter { RoasterMatching.isSameTown(place: $0, town: own, townPlace: place, centre: coordinate, matcher: matcher) }
+                        .sorted { ($0.distanceMeters, $0.id) < ($1.distanceMeters, $1.id) }
+                }
+                for pin in pins {
+                    matched.insert(pin.id)
+                }
+                guard let meters = pins.first?.distanceMeters ?? coordinate.map({ NearbyRules.distance(from: position, to: $0) }) else {
                     if isOwn {
                         unrecognised.append(NearMeRow(roaster: roaster, country: read.country, city: own, distanceMeters: nil))
                     }
                     continue
                 }
-                let meters = NearbyRules.distance(from: position, to: coordinate)
                 if meters <= radiusMeters {
-                    within.append(NearMeRow(roaster: roaster, country: read.country, city: own ?? place?.name, distanceMeters: meters))
+                    within.append(.catalogue(NearMeRow(roaster: roaster, country: read.country, city: own ?? place?.name, distanceMeters: meters, places: pins)))
                 }
             }
         }
-        within.sort { left, right in
-            let leftMeters = left.distanceMeters ?? 0
-            let rightMeters = right.distanceMeters ?? 0
-            if leftMeters != rightMeters {
-                return leftMeters < rightMeters
-            }
-            return alphabetical(left, right)
+        let others = apple.filter { !matched.contains($0.id) }
+        within += NearbyRules.arranged(others, radiusMeters: Int(radiusMeters), limit: Int.max).map(NearbyRoasterEntry.apple)
+        within.sort(by: NearbyRoasterEntry.isBefore)
+        if let limit {
+            within = Array(within.prefix(max(limit, 0)))
         }
         unrecognised.sort { left, right in alphabetical(left, right) }
         return NearMeContent(within: within, unrecognised: unrecognised, isIncomplete: incomplete)
@@ -229,17 +255,20 @@ enum NearMeRules {
     }
 }
 
-/// The model of the screen: one position when it opens, then the lists of the countries around it, then the display model.
-/// Everything is held in memory for the screen; nothing is written to disk, nothing is read in the background or ahead, and
-/// the position never leaves this object (the requests carry only a `country_id`, a `limit` and a `cursor`).
+/// The model of the screen: one position when it opens, then the lists of the countries around it and the Apple Maps
+/// searches, then the display model. Everything is held in memory for the screen (the country lists for the session);
+/// nothing is written to disk, nothing is read in the background or ahead, and the position never reaches our server (its
+/// requests carry only a `country_id`, a `limit` and a `cursor`). It goes to Apple for the map search only.
 @MainActor
 @Observable
 final class RoastersNearMeModel {
     enum Problem: Equatable, Sendable {
         /// No position could be taken.
         case position
-        /// A list could not be read.
+        /// A list could not be read and Apple Maps gave nothing either.
         case lists(CataloguePickProblem)
+        /// Apple Maps could not be searched and CoffeeDB is not available.
+        case search
     }
 
     enum Phase: Equatable, Sendable {
@@ -249,33 +278,35 @@ final class RoastersNearMeModel {
         case loading
         case loaded(NearMeContent)
         case failed(Problem)
-        /// The city table cannot be read, or the lookup is off: near me is not available.
+        /// Without an Apple Maps search only: the city table cannot be read, or the lookup is off.
         case unavailable
     }
 
-    /// `GET /roasters?country_id=&cursor=&limit=200`, one page.
-    typealias RoasterRead = @MainActor (ResourceID, String?) async throws -> API.RoasterPage
-    typealias CountryRead = @MainActor () async throws -> API.RoasterCountryList
+    /// What the CoffeeDB side of one run gave.
+    private enum Catalogue {
+        case read(reads: [NearMeCountryRead], table: CityTable, ownCountryCode: String?)
+        case off
+        case failed(CataloguePickProblem)
+    }
+
+    typealias RoasterRead = NearbyRoasterDirectory.RoasterRead
+    typealias CountryRead = NearbyRoasterDirectory.CountryRead
 
     private(set) var phase: Phase = .locating
 
     private let makeLocation: @MainActor () -> NearbyLocationProviding
     private var location: NearbyLocationProviding?
-    private let tables: CityTableStore
-    private let readCountries: CountryRead
-    private let readRoasters: RoasterRead
-    private let townLocator: TownLocating?
+    private let directory: NearbyRoasterDirectory
+    private let search: NearbyPlaceSearching?
     private var isResolving = false
-    private let session: CatalogueSession
-    private let locale: Locale
     private var task: Task<Void, Never>?
     private var arrangeTask: Task<Void, Never>?
-    private var lastTable: CityTable?
-    /// The distance on (M7-T105): 50 km, the standard, or 100 km. The lists are always read for the larger one, so a switch
-    /// arranges what is held again and reads nothing.
+    /// The distance on (M7-T105): 50 km, the standard, or 100 km. The CoffeeDB lists are always read for the larger one.
     private(set) var distance: Vocabulary.RoasterRadius
-    /// What the last read gave, kept in memory for the screen so a switch of the distance needs no new read.
-    private var held: (reads: [NearMeCountryRead], position: NearbyCoordinate, ownCountryCode: String?, resolved: [String: NearbyCoordinate])?
+    /// What the last run gave, kept in memory for the screen so a switch of the distance reads no list again.
+    private var held: (catalogue: Catalogue, position: NearbyCoordinate, resolved: [String: NearbyCoordinate])?
+    /// The Apple Maps search of each radius, in metres: each is made at most once per opening.
+    private var appleSearches: [Int: Task<[NearbyPlace]?, Never>] = [:]
 
     init(
         makeLocation: @escaping @MainActor () -> NearbyLocationProviding,
@@ -285,23 +316,27 @@ final class RoastersNearMeModel {
         distance: Vocabulary.RoasterRadius = Vocabulary.RoasterRadius.nearMeDefault,
         readCountries: @escaping CountryRead,
         readRoasters: @escaping RoasterRead,
-        townLocator: TownLocating? = nil
+        townLocator: TownLocating? = nil,
+        search: NearbyPlaceSearching? = nil
     ) {
-        self.townLocator = townLocator
+        self.directory = NearbyRoasterDirectory(
+            session: session,
+            locale: locale,
+            readCountries: readCountries,
+            readRoasters: readRoasters,
+            tables: tables,
+            townLocator: townLocator
+        )
+        self.search = search
         self.distance = distance
         self.makeLocation = makeLocation
-        self.tables = tables
-        self.session = session
-        self.locale = locale
-        self.readCountries = readCountries
-        self.readRoasters = readRoasters
     }
 
     /// The screen opened: takes the position (the system prompt first when it is not determined) and reads the lists.
     func open() {
         // A result that was read stays when the screen comes back (a roaster page closed): no new position, no new reads.
         switch phase {
-        case .loaded, .failed(.lists), .unavailable:
+        case .loaded, .failed(.lists), .failed(.search), .unavailable:
             return
         default:
             break
@@ -330,31 +365,25 @@ final class RoastersNearMeModel {
         location?.requestWhenInUseAuthorization()
     }
 
-    /// The one-tap switch between the two distances: arranges what is held again for the new one (no new position, no new
-    /// read). Before anything is held it only keeps the choice for the run that is going.
+    /// The one-tap switch between the two distances: arranges what is held again for the new one (no new position, no list
+    /// read; an Apple Maps search not made yet is made once). Before anything is held it only keeps the choice.
     func select(distance newDistance: Vocabulary.RoasterRadius) {
         guard newDistance != distance else {
             return
         }
         distance = newDistance
-        guard let held, case .loaded = phase else {
+        guard held != nil, case .loaded = phase else {
             return
         }
-        let table = lastTable
-        let radius = Double(newDistance.meters)
         arrangeTask?.cancel()
         arrangeTask = Task { [weak self] in
-            guard let table else { return }
-            let content = await Task.detached(priority: .userInitiated) {
-                NearMeRules.arrange(reads: held.reads, table: table, position: held.position, ownCountryCode: held.ownCountryCode, radiusMeters: radius, resolved: held.resolved)
-            }.value
-            guard let self, !Task.isCancelled, self.distance == newDistance else { return }
-            self.phase = .loaded(content)
+            await self?.show()
         }
     }
 
     /// "Try Again".
     func retry() {
+        appleSearches = [:]
         start()
     }
 
@@ -375,6 +404,7 @@ final class RoastersNearMeModel {
         }
         task?.cancel()
         phase = .locating
+        held = nil
         task = Task { [weak self] in
             await self?.run(location)
         }
@@ -392,127 +422,96 @@ final class RoastersNearMeModel {
         }
         if Task.isCancelled { return }
         phase = .loading
-        guard let table = await tables.table() else {
-            phase = .unavailable
-            return
+        // Apple's searches start beside the lists.
+        for radius in radii(for: distance) {
+            _ = appleSearch(radius, around: position)
         }
-        lastTable = table
-        let listed: API.RoasterCountryList
-        do {
-            listed = try await countryList()
-        } catch {
-            if !Task.isCancelled {
-                phase = .failed(.lists(CataloguePickProblem(error)))
-            }
-            return
-        }
-        guard CataloguePickEntry.offers(listed) else {
-            phase = .unavailable
-            return
-        }
-        let rows = listed.items.compactMap { item in RoasterCountryRows.row(item, locale: locale) }
-        // The lists are read for the larger distance whichever is on; the arranging below uses the one on.
-        let radius = Double(NearbyRules.roasterListRadiusMeters)
-        let near = await Task.detached(priority: .userInitiated) {
-            NearMeRules.countriesToRead(listed: rows, table: table, position: position, radiusMeters: radius)
-        }.value
-        var reads: [NearMeCountryRead] = []
-        for country in near {
-            if Task.isCancelled { return }
-            do {
-                let read = try await roasters(of: country)
-                reads.append(NearMeCountryRead(country: country, roasters: read.items, isCut: read.isCut))
-            } catch {
-                if !Task.isCancelled {
-                    phase = .failed(.lists(CataloguePickProblem(error)))
-                }
-                return
-            }
-        }
-        let snapshot = reads
-        let shown = Double(distance.meters)
-        let (content, own) = await Task.detached(priority: .userInitiated) {
-            let own = table.nearestCountryCode(to: position)
-            let content = NearMeRules.arrange(reads: snapshot, table: table, position: position, ownCountryCode: own, radiusMeters: shown)
-            return (content, own)
-        }.value
+        let catalogue = await readCatalogue(around: position)
         if Task.isCancelled { return }
-        held = (snapshot, position, own, [:])
-        // The distance may have been switched while the lists were read: arrange for the one on now.
-        if Double(distance.meters) != shown {
-            let latest = Double(distance.meters)
-            let again = NearMeRules.arrange(reads: snapshot, table: table, position: position, ownCountryCode: own, radiusMeters: latest)
-            phase = .loaded(again)
-        } else {
-            phase = .loaded(content)
-        }
-        await resolveTowns(reads: snapshot, table: table, position: position, ownCountryCode: own)
-    }
-
-    /// The towns the table cannot place go to the phone's map service one by one (only town text and country code); what it
-    /// finds is arranged in at the end. Offline or without an answer, the roaster stays in the unrecognised group.
-    private func resolveTowns(reads: [NearMeCountryRead], table: CityTable, position: NearbyCoordinate, ownCountryCode: String?) async {
-        guard let townLocator else { return }
-        let queries = await Task.detached(priority: .userInitiated) {
-            NearMeRules.unplaced(reads: reads, table: table, ownCountryCode: ownCountryCode, isCached: { townLocator.isCached($0) })
-        }.value
-        guard !queries.isEmpty else { return }
+        held = (catalogue, position, [:])
+        await show()
+        guard !Task.isCancelled, case .read(let reads, let table, let own) = catalogue, case .loaded = phase else { return }
         isResolving = true
         defer { isResolving = false }
-        var resolved: [String: NearbyCoordinate] = [:]
-        for query in queries {
-            if Task.isCancelled { return }
-            if let found = await townLocator.coordinate(of: query) {
-                resolved[NearMeRules.townKey(countryCode: query.countryCode, city: query.city)] = found
+        let resolved = await directory.resolveTowns(reads: reads, table: table, ownCountryCode: own)
+        guard !resolved.isEmpty, !Task.isCancelled else { return }
+        held = (catalogue, position, resolved)
+        await show()
+    }
+
+    private func readCatalogue(around position: NearbyCoordinate) async -> Catalogue {
+        // The lists are read for the larger distance whichever is on; the arranging uses the one on.
+        do {
+            guard let result = try await directory.read(around: position, radiusMeters: Double(NearbyRules.roasterListRadiusMeters)) else {
+                return .off
             }
+            return .read(reads: result.reads, table: result.table, ownCountryCode: result.ownCountryCode)
+        } catch {
+            return .failed(CataloguePickProblem(error))
         }
-        guard !resolved.isEmpty, !Task.isCancelled, case .loaded = phase else { return }
-        held = (reads, position, ownCountryCode, resolved)
-        let radius = Double(distance.meters)
-        let content = await Task.detached(priority: .userInitiated) {
-            NearMeRules.arrange(reads: reads, table: table, position: position, ownCountryCode: ownCountryCode, radiusMeters: radius, resolved: resolved)
-        }.value
-        guard !Task.isCancelled, Double(distance.meters) == radius else { return }
+    }
+
+    /// The searches a distance needs: its own radius, and for the larger one the smaller too, so near places are not
+    /// pushed out by Apple's cap on results.
+    private func radii(for distance: Vocabulary.RoasterRadius) -> [Int] {
+        Vocabulary.RoasterRadius.nearMeChoices.map(\.meters).filter { $0 <= distance.meters }.sorted()
+    }
+
+    private func appleSearch(_ radius: Int, around position: NearbyCoordinate) -> Task<[NearbyPlace]?, Never>? {
+        guard let search else { return nil }
+        if let made = appleSearches[radius] {
+            return made
+        }
+        let made = Task { () -> [NearbyPlace]? in
+            try? await search.search(kind: .roaster, around: position, radiusMeters: radius)
+        }
+        appleSearches[radius] = made
+        return made
+    }
+
+    /// Arranges what is held for the distance on now.
+    private func show() async {
+        guard let held else { return }
+        let shown = distance
+        var places: [NearbyPlace] = []
+        var seen = Set<String>()
+        var succeeded = 0
+        var failed = 0
+        for radius in radii(for: shown) {
+            guard let search = appleSearch(radius, around: held.position) else { continue }
+            guard let found = await search.value else {
+                failed += 1
+                continue
+            }
+            succeeded += 1
+            places += found.filter { seen.insert($0.id).inserted }
+        }
+        if Task.isCancelled || distance != shown { return }
+        let appleOK = succeeded > 0
+        let radius = Double(shown.meters)
+        let position = held.position
+        let resolved = held.resolved
+        var content: NearMeContent
+        switch held.catalogue {
+        case .read(let reads, let table, let own):
+            content = await Task.detached(priority: .userInitiated) { [places] in
+                NearMeRules.arrange(reads: reads, table: table, position: position, ownCountryCode: own, radiusMeters: radius, resolved: resolved, apple: places)
+            }.value
+            content.note = failed > 0 ? .appleFailed : nil
+        case .off:
+            guard appleOK else {
+                phase = search == nil ? .unavailable : .failed(.search)
+                return
+            }
+            content = NearMeContent(within: NearbyRules.arranged(places, radiusMeters: shown.meters, limit: Int.max).map(NearbyRoasterEntry.apple), unrecognised: [], isIncomplete: false, note: .catalogueOff)
+        case .failed(let problem):
+            guard appleOK else {
+                phase = .failed(.lists(problem))
+                return
+            }
+            content = NearMeContent(within: NearbyRules.arranged(places, radiusMeters: shown.meters, limit: Int.max).map(NearbyRoasterEntry.apple), unrecognised: [], isIncomplete: false, note: .catalogueFailed)
+        }
+        if Task.isCancelled || distance != shown { return }
         phase = .loaded(content)
-    }
-
-    /// The session's answer when it holds one (the title screen's check), else one `GET /roaster_countries`.
-    private func countryList() async throws -> API.RoasterCountryList {
-        if let held = session.roasterCountries, CataloguePickEntry.offers(held) {
-            return held
-        }
-        let list = try await readCountries()
-        if CataloguePickEntry.offers(list) {
-            session.hold(list)
-        }
-        return list
-    }
-
-    /// One country's roasters to the end of the list, page by page, but not past the cap. Held in memory by the caller only.
-    private func roasters(of country: RoasterCountryRow) async throws -> (items: [API.RoasterSummary], isCut: Bool) {
-        guard let id = ResourceID(country.countryID) else {
-            return ([], false)
-        }
-        var items: [API.RoasterSummary] = []
-        var isCut = false
-        var known = Set<String>()
-        var readCursors = Set<String>()
-        var cursor: String?
-        let maximumPages = NearMeRules.listCap / NearMeRules.pageSize + 2
-        for pageNumber in 0..<maximumPages {
-            let page = try await readRoasters(id, cursor)
-            for item in page.items where known.insert(item.roasterId).inserted {
-                items.append(item)
-            }
-            guard let next = page.nextCursor, !readCursors.contains(next), next != cursor, items.count < NearMeRules.listCap else {
-                break
-            }
-            readCursors.insert(next)
-            cursor = next
-            if pageNumber == maximumPages - 1 {
-                isCut = true
-            }
-        }
-        return (items, isCut)
     }
 }

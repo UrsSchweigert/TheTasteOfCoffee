@@ -80,7 +80,9 @@ final class DenseListsUITests: XCTestCase {
         near.tap()
         XCTAssertTrue(UITestKit.element("near-me-within-header", in: app).waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["near-me-roaster-\(roasterID)"].waitForExistence(timeout: 10))
-        let rows = visibleRows("near-me-roaster-", in: app)
+        // The CoffeeDB rows and the Apple Maps rows between them (M7-T123) are the list's rows.
+        let apple = app.buttons.matching(identifier: "near-me-apple").allElementsBoundByIndex.filter { app.windows.firstMatch.frame.contains($0.frame) }.count
+        let rows = visibleRows("near-me-roaster-", in: app) + apple
         report("near-me", rows)
         XCTAssertGreaterThanOrEqual(rows, 12, "roasters near me on a screen")
         let screenshot = XCTAttachment(screenshot: app.screenshot())

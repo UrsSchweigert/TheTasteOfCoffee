@@ -429,8 +429,8 @@ enum L10n {
     static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
     static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
     static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
-    // The Explore section of the title screen (M7-T85).
-    static var homeExploreHeader: LocalizedStringKey { "home.explore.header" }
+    // The roaster row and "Community" on the title screen (M7-T85, M7-T124).
+    static var homeCommunityHeader: LocalizedStringKey { "home.community.header" }
     static var homeExploreBrowse: LocalizedStringKey { "home.explore.browse" }
     static var homeExploreNear: LocalizedStringKey { "home.explore.near" }
     static var homeExploreAll: LocalizedStringKey { "home.explore.all" }
@@ -843,6 +843,10 @@ enum L10n {
     static var nearbyPermissionButton: LocalizedStringKey { "nearby.permission.button" }
     static var nearbyPermissionHintAsk: LocalizedStringKey { "nearby.permission.hint_ask" }
     static var nearbyPermissionHintSettings: LocalizedStringKey { "nearby.permission.hint_settings" }
+    static var nearbyNoteButton: LocalizedStringKey { "nearby.note.button" }
+    static var nearbyRoasterTileHint: LocalizedStringKey { "nearby.roaster_tile.hint" }
+    static func nearbyRoasterSource(_ distance: String, bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_tile.source \(distance)", bundle: bundle) }
+    static func nearbyRoasterSourceTown(_ distance: String, bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_tile.source_town \(distance)", bundle: bundle) }
     static var nearbyTileHint: LocalizedStringKey { "nearby.tile.hint" }
     static var nearbyTileHintSheet: LocalizedStringKey { "nearby.tile.hint_sheet" }
     /// The fixed roaster search phrase in the app's language (not typed by the user).
@@ -891,6 +895,7 @@ enum L10n {
     static var catalogueRoasterHeader: LocalizedStringKey { "catalogue.header.roaster" }
     static var catalogueCoffee: LocalizedStringKey { "catalogue.coffee" }
     /// The per-record credit CoffeeDB's terms ask for, linked to the record's page on coffeedb.pro.
+    static func catalogueDescriptionHeader(_ roaster: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.description.header \(roaster)", bundle: bundle) }
     static var catalogueCredit: LocalizedStringKey { "catalogue.credit" }
     static var catalogueCoffeeCreditHint: LocalizedStringKey { "catalogue.coffee_credit.hint" }
     static var catalogueRoasterCreditHint: LocalizedStringKey { "catalogue.roaster_credit.hint" }
@@ -1050,12 +1055,16 @@ enum L10n {
     static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
     static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }
     static var shelfEntryLastBrew: LocalizedStringKey { "shelf.entry.last_brew" }
-    // Artisan Roasters, the CoffeeDB roasters near the person (M7-T88; named so by M7-T112) and the GeoNames credit on the Sources page.
+    // "More Artisans", the roasters near the person (M7-T88; named so by M7-T124) and the GeoNames credit on the Sources page.
     static var nearMeWithinHeader: LocalizedStringKey { "near.within.header" }
     static func nearMeRowDistance(_ city: String, _ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.row.distance \(city) \(distance)", bundle: bundle) }
     static func nearMeRowClose(_ city: String, bundle: Bundle = .main) -> String { String(localized: "near.row.close \(city)", bundle: bundle) }
     static func nearMeRowSpoken(_ name: String, _ city: String, _ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.row.spoken \(name) \(city) \(distance)", bundle: bundle) }
     static func nearMeRowSpokenClose(_ name: String, _ city: String, bundle: Bundle = .main) -> String { String(localized: "near.row.spoken_close \(name) \(city)", bundle: bundle) }
+    static func nearMeSourceApple(bundle: Bundle = .main) -> String { String(localized: "near.source.apple", bundle: bundle) }
+    static var nearMeNoteCatalogueOff: LocalizedStringKey { "near.note.catalogue_off" }
+    static var nearMeNoteCatalogueFailed: LocalizedStringKey { "near.note.catalogue_failed" }
+    static var nearMeNoteAppleFailed: LocalizedStringKey { "near.note.apple_failed" }
     static var nearMeCentre: LocalizedStringKey { "near.centre" }
     static var nearMeUnrecognisedHeader: LocalizedStringKey { "near.unrecognised.header" }
     static var nearMeUnrecognisedExplain: LocalizedStringKey { "near.unrecognised.explain" }

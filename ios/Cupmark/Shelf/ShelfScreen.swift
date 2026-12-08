@@ -137,7 +137,7 @@ struct ShelfScreen: View {
     @State private var trialBanner = TrialBannerModel()
     /// The names Explore read in this session (M4-T25): kept for as long as the title screen (one per sign-in), never stored.
     @State private var exploreNames = ExploreNames()
-    /// Which rows of the Explore section show (M7-T85): the free ones follow the CoffeeDB lookup's answer.
+    /// What of the roaster row shows (M7-T85, M7-T124): the globe follows the CoffeeDB lookup's answer.
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State private var newToday = NewTodayModel()
@@ -158,7 +158,7 @@ struct ShelfScreen: View {
     /// The logo beside the app's name in the top row (M2-T123).
     @ScaledMetric(relativeTo: .title3) private var scaledLogoSide: CGFloat = 24
 
-    /// The position, for "Artisan Roasters" (M7-T88): made only when that screen opens.
+    /// The position, the map search and the town cache, for the nearby section and "More Artisans" (M7-T88).
     private let nearbyServices: NearbyServices
 
     init(store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage, nearby services: NearbyServices? = nil) {
@@ -174,7 +174,7 @@ struct ShelfScreen: View {
         _recentPhotos = State(initialValue: RecentPhotosModel(store: store, vocabulary: vocabulary, language: language))
     }
 
-    /// "Browse roasters" and "Artisan Roasters": read-only lists whose coffees can be added to the shelf (M7-T95, ADR
+    /// "Browse roasters" and "More Artisans": read-only lists whose coffees can be added to the shelf (M7-T95, ADR
     /// 0072 point 4). The add path is the pick flow's own; once the bag is saved the whole browse stack closes to this
     /// screen, where the new bag shows with the same effect as after a scan.
     private func browsingContext(client: APIClient) -> CatalogueListContext {
@@ -193,6 +193,19 @@ struct ShelfScreen: View {
             return BeanEntryModel(barcode: nil, client: client, picks: picks, labelPhotos: labelPhotos, offlineStore: store)
         }
         return CatalogueListContext.browsing(client: client, store: store, vocabulary: vocabulary, language: language, addToShelf: flow)
+    }
+
+    /// The nearby section, with the CoffeeDB side of its roaster strip (M7-T122).
+    private func startNearby() {
+        nearby.catalogue = apiClient.map { client in
+            NearbyRoasterDirectory.live(
+                client: client,
+                session: store.catalogueSession,
+                locale: BeanEntryScreen.locale(for: language),
+                townLocator: nearbyServices.townLocator
+            )
+        }
+        nearby.screenAppeared()
     }
 
     /// Reads the day's coffees once per sign-in and day (M7-T102); a held answer makes no request.
@@ -346,18 +359,18 @@ struct ShelfScreen: View {
             // Nearby roasters and coffee shops (M2-T73b): two strips of tiles between the pills and the bag
             // section ("Your bags"), or one permission tile, or nothing when Settings hides it.
             if blocks.contains(.nearby) {
-                NearbySection(model: nearby, vocabulary: vocabulary, language: language)
+                NearbySection(model: nearby, lookup: exploreSection, vocabulary: vocabulary, language: language)
             }
             // "New today" (M7-T102, ADR 0073 point 5): up to three coffees of the day, under the nearby strips and above
-            // Explore; nothing at all while there are none.
+            // the community; nothing at all while there are none.
             NewTodaySection(
                 model: newToday,
                 pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
                 looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
             )
-            // Explore (M7-T85, ADR 0070 point 2): under "New today", above "Your bags".
-            if blocks.contains(.explore) {
-                ExploreSection(model: exploreSection)
+            // "Community" (M7-T124): under "New today", above "Your bags".
+            if blocks.contains(.community) {
+                CommunitySection()
             }
             // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.
             // The empty and error notes below are not part of the group: they are always shown.
@@ -428,13 +441,20 @@ struct ShelfScreen: View {
                 RoasterCountryListScreen(context: browsingContext(client: apiClient))
             }
         }
-        // "Artisan Roasters" (M7-T88): one position on the phone, the lists of the countries around it, nothing stored.
+        // The CoffeeDB page of a roaster tile of the home strip (M7-T122).
+        .navigationDestination(for: NearbyRoasterRoute.self) { route in
+            if let apiClient {
+                CatalogueRoasterPageScreen(context: browsingContext(client: apiClient), country: route.row.country, roaster: route.row.roaster)
+            }
+        }
+        // "More Artisans" (M7-T88): one position on the phone, the lists of the countries around it, nothing stored.
         .navigationDestination(for: NearMeRoute.self) { _ in
             if let apiClient {
                 RoastersNearMeScreen(
                     context: browsingContext(client: apiClient),
                     services: nearbyServices
                 )
+                .environment(\.noteStore, store)
             }
         }
         // The coffee page of a "New today" card (M7-T102): the day's answer is its value, so it makes no request; its
@@ -452,6 +472,7 @@ struct ShelfScreen: View {
                         addToShelf: context.addToShelf,
                         pictures: context.pictures,
                         looks: context.looks,
+                        description: CatalogueDescriptionSource.live(client: apiClient, session: store.catalogueSession),
                         // The stock bag of the card that was tapped, so the page starts with the same bag.
                         bagArt: newToday.cards.first { card in card.id == route.coffeeID }?.artName
                     )
@@ -512,7 +533,7 @@ struct ShelfScreen: View {
             reloadHome()
             offerWelcomeIfDue()
             askForConfirmationIfDue()
-            nearby.screenAppeared()
+            startNearby()
             Task {
                 await checkExploreSection(again: true)
             }
@@ -561,7 +582,7 @@ struct ShelfScreen: View {
                 store.bagLookLibrary.retryFailed()
                 reloadHome()
                 askForConfirmationIfDue()
-                nearby.screenAppeared()
+                startNearby()
                 Task {
                     await checkExploreSection(again: true)
                     // Only a day that has passed asks again (the held answer is current until `next_change_at`).

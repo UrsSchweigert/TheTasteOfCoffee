@@ -6,7 +6,7 @@ enum NearbyRules {
     /// At most this many tiles in a strip (MapKit returns about 25 at most).
     static let maximumPlaces = 25
 
-    /// The radius of "Artisan Roasters" (ADR 0070): 100 km. Pinned by a test to `km_100` of `roaster_radii` in the vocabulary.
+    /// The radius of "More Artisans" (ADR 0070): 100 km. Pinned by a test to `km_100` of `roaster_radii` in the vocabulary.
     static let roasterListRadiusMeters = 100_000
 
     /// Mean earth radius in metres (haversine).
@@ -140,6 +140,11 @@ enum NearbyRules {
         }
         let miles = metres / 1609.344
         return number(miles, decimals: miles < 10 ? 1 : 0) + nonBreaking + "mi"
+    }
+
+    /// The parts that are there, separated by commas.
+    static func joined(_ parts: [String]) -> String {
+        parts.filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// The VoiceOver label of a tile: name, city, address and distance (the tile shows only name and city).

@@ -5304,7 +5304,8 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - Setting the parameter to `off` removes the field within 60 seconds; the check is recorded, then it is set to `on` again.
 
 ### M7-T119 iOS: the roaster's description on the coffee page
-- status: todo
+- status: done (reviewed 2026-12-09)
+- note for the reviewer: `Catalogue/CatalogueDescription.swift`; the page reads once, session first. Tests `CatalogueDescriptionTests`, `NewTodayUITests`.
 - owner: ios-engineer
 - batch: ios-nearby (the first app batch after M7-T118, after ios-methods)
 - depends: M7-T115, M7-T118, M7-T114
@@ -5354,7 +5355,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 | alone (human) | M7-T126 | phone check, #242, #37 |
 
 ### M7-T121 iOS: one roaster from two sources, the matching and mixing rules (pure)
-- status: todo
+- status: done (reviewed 2026-12-09)
+- note for the reviewer: `Nearby/RoasterMixing.swift`, `NearMeRules.arrange`. One rule is stricter than written: a matching town text counts only while the pin is within 50 km of the CoffeeDB town (same-named towns far apart). Tests `RoasterMixingTests`.
 - owner: ios-engineer
 - batch: ios-nearby
 - depends: M7-T112
@@ -5366,7 +5368,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Unit tests with made-up fixtures: same name and town; legal form and generic word differences; diacritics; same name in towns far apart (both shown); generic-only names; two branches; no CoffeeDB town; the radius edge at 50 and 100 km.
 
 ### M7-T122 iOS: the strip "Roasters near you" shows both sources
-- status: todo
+- status: done (reviewed 2026-12-09)
+- note for the reviewer: `NearbyRoasterDirectory`, `NearbyModel.mix`, `NearbyCatalogueTile`. Country lists are cached per session; two reads of one country can overlap if "More Artisans" is opened while the strip is still reading. A failed CoffeeDB read is tried again with the next Apple search (10 minutes), not at once.
 - owner: ios-engineer
 - batch: ios-nearby
 - depends: M7-T121, M7-T113
@@ -5381,7 +5384,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - UI test with stub search and stub API: mixed strip, one duplicate shown once, lookup off.
 
 ### M7-T123 iOS: Apple Maps results in the 50/100 km list
-- status: todo
+- status: done (reviewed 2026-12-09)
+- note for the reviewer: `RoastersNearMeModel`; Apple rows `near-me-apple`. The note button of a matched place is on the list rows too.
 - owner: ios-engineer
 - batch: ios-nearby
 - depends: M7-T121
@@ -5394,7 +5398,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Unit tests of the model for each source state, the request counts and the distance switch; UI test with a mixed list.
 
 ### M7-T124 iOS: "More Artisans" and the globe; the Explore section goes
-- status: todo
+- status: done (reviewed 2026-12-09)
+- note for the reviewer: `RoasterLookupRow`, `CommunitySection`. Identifiers `home-explore-*` are kept. The browse country list keeps its title "Browse roasters".
 - owner: ios-engineer
 - batch: ios-nearby
 - depends: M7-T112, M7-T122, M7-T123
@@ -5408,7 +5413,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Both labels are not cut at the largest Dynamic Type size; 44 pt targets. `ExploreSectionUITests`, `CatalogueBrowseUITests`, `DenseListsUITests`, `RoastersNearMeUITests`, `ExploreUITests`, `NewTodayUITests`, `FirstRunHomeUITests` and the block-list unit tests follow, not weakened.
 
 ### M7-T125 Docs and privacy texts for the mixed roaster results
-- status: todo
+- status: done (reviewed 2026-12-09)
+- note for the reviewer: docs/04, title-screen-look, site (en, de), lawyer checklist, ios/README. Permission prompt, App Privacy answers and manifest unchanged.
 - owner: ios-engineer
 - batch: ios-nearby
 - depends: M7-T122, M7-T123, M7-T124

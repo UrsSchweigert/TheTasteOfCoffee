@@ -13,6 +13,8 @@ struct CatalogueCoffeePageContext {
     /// The session's bag looks (M7-T108, M7-T111): the bag at the top is drawn from them, so it is the bag of the
     /// "New today" card that opened the page. Nil shows the stock bag only.
     var looks: NewTodayLooks? = nil
+    /// Where the roaster's description comes from (M7-T119); nil shows none.
+    var description: CatalogueDescriptionSource? = nil
     /// The stock bag to start with (a "New today" card's own); nil takes one by the coffee's id.
     var bagArt: String? = nil
 
@@ -183,8 +185,8 @@ struct CatalogueAddToShelfLabel: View {
     }
 }
 
-/// The coffee page (M7-T95, ADR 0072 point 3): one read-only screen for a coffee the list already read. It makes no
-/// request of its own; everything shown is in the values it is given. "Add to shelf" at the end starts the pick flow's
+/// The coffee page (M7-T95, ADR 0072 point 3): one read-only screen for a coffee the list already read. The page shows at
+/// once from the values it is given and makes one read of its own for the roaster's description (M7-T119, ADR 0076). "Add to shelf" at the end starts the pick flow's
 /// steps (a request only after the tap). Reused by the roaster page and, later, by "New today" (M7-T98) and the
 /// community cards (M4-T45). Every CoffeeDB text is shown verbatim.
 struct CatalogueCoffeePageScreen: View {
@@ -192,6 +194,8 @@ struct CatalogueCoffeePageScreen: View {
     let roaster: API.RoasterSummary?
     let context: CatalogueCoffeePageContext
     @State private var choice: CatalogueCoffeeChoice?
+    /// The roaster's own words about the coffee, in memory only; nil until read, and without one.
+    @State private var roasterText: String?
 
     init(coffee: API.CatalogueCoffee, roaster: API.RoasterSummary?, context: CatalogueCoffeePageContext) {
         self.coffee = coffee
@@ -209,12 +213,16 @@ struct CatalogueCoffeePageScreen: View {
             bagSection
             nameSection
             factsSection
+            descriptionSection
             creditSection
             addSection
         }
         .marbleScreen()
         .navigationTitle(screenTitle)
         .navigationBarTitleDisplayMode(.inline)
+        .task {
+            roasterText = await context.description?.text(of: coffee.catalogueCoffeeId)
+        }
         .modifier(PageDestination(choice: choice, flow: context.addToShelf, roaster: roaster, countryCode: context.countryCode))
     }
 
@@ -325,9 +333,39 @@ struct CatalogueCoffeePageScreen: View {
         .accessibilityIdentifier("catalogue-coffee-page-\(String(describing: fact.field))")
     }
 
+    private var shownDescription: (heading: String, text: String)? {
+        guard let roasterText, CatalogueRecord.creditURL(coffee.coffeedbUrl) != nil, let heading = CatalogueDescriptionSource.heading(roaster: roaster?.name) else { return nil }
+        return (heading, roasterText)
+    }
+
+    /// "From the roaster: <name>" with the text, as it is (not translated, no links, no Markdown) and its credit. No
+    /// section without a text or without the roaster's name.
+    @ViewBuilder
+    private var descriptionSection: some View {
+        if let (heading, roasterText) = shownDescription {
+            Section {
+                Text(verbatim: heading)
+                    .font(.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("catalogue-coffee-page-description-header")
+                Text(verbatim: roasterText)
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("catalogue-coffee-page-description")
+                if let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
+                    CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "catalogue-coffee-page-credit")
+                }
+            }
+            .surfaceRow()
+        }
+    }
+
     @ViewBuilder
     private var creditSection: some View {
-        if let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
+        // With the roaster's text the record's one credit stands with it, directly below.
+        if shownDescription == nil, let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
             Section {
                 CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "catalogue-coffee-page-credit")
             }

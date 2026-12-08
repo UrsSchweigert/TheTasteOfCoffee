@@ -758,8 +758,16 @@ The audits run in `.github/workflows/ios-audits.yml` (workflow "iOS accessibilit
 - **Tests.** `BrewMethodChoicesTests`, `BrewMethodRulesTests`, `BrewReferenceSeedTests`, `MachineStepsTests`; UI: `BrewMethodsUITests` (the switch and V60; one test per machine method, on the fixture's bag without a brew).
 - **Taps.** The repeat path is unchanged: Add Brew, Save, last rating, Save, four taps (`BrewPathUITests`), also for a machine brew, whose wheels are copied.
 
-## Artisan Roasters, the roaster mark and the explanations (M7-T112 to M7-T114, ADR 0076)
+## The roaster mark, the names and the explanations (M7-T112 to M7-T114, ADR 0076)
 
 - **Names (M7-T112).** CoffeeDB's nearby roasters are "Artisan Roasters" / "Artisan Röstereien": the Explore row and the screen's title (`home.explore.near`), the distance setting and its row in Settings. Only catalogue values changed; keys and identifiers stay. `RetiredWordsTests` retires "Roasters near me" / "Röstereien in meiner Nähe" and pins the new words.
 - **The mark (M7-T113).** `CatalogueSourceMark` draws `IconRoasterMark` (`Assets.xcassets`, an own 24 pt vector drawing of a drum roaster, template-rendered and tinted by the theme; decorative, VoiceOver reads the row). `CatalogueSourceMarkTests` loads it in both appearances and checks it has ink at 20 pt.
 - **Explanations (M7-T114).** `Cupmark/AttributeExplanations.xcstrings` is a String Catalog table of its own with one text per origin, variety and process id (key `<list>.<id>`, built by `AttributeExplanations.key(for:)` from the item's namespace and id). `AttributeExplanations.text(for:language:)` reads it in the vocabulary language of the screen and gives nil for an id without a text. `CatalogueBrowse.facts` puts the text on the fact (`CatalogueCoffeeFact.explanation`) and adds the "Variety" row; `CatalogueCoffeePageScreen` shows `InfoButton(verbatim:)` at the row's right end (`catalogue-coffee-page-<field>-info`, its text `-info-text`). A row without a text is unchanged. `AttributeExplanationsTests` holds the table to the vocabulary (every id but `other`, `unknown`, `mixed` in both languages, at most 280 characters, no key without an id); `scripts/check-ios-strings.mjs` applies the catalogue rules. Changing a text is a string change; a new vocabulary id fails the unit test until it has a text.
+
+## Roasters near you, More Artisans and the roaster's description (M7-T119, M7-T121 to M7-T125)
+
+- **Matching and mixing (pure).** `Nearby/RoasterMixing.swift` (`NearbyRoasterEntry`, `RoasterMatching`) and `NearMeRules.arrange(..., apple:, limit:)`. Everything is built in memory; nothing of one source is written onto the other.
+- **Shared lists.** `Nearby/NearbyRoasterDirectory.swift` reads the countries' roaster lists for the home strip and "More Artisans" and holds each in `CatalogueSession` (24 hours, memory only). Requests carry `country_id`, `limit` and `cursor`.
+- **Home screen.** `NearbyModel.roasterEntries` is the strip; `RoasterLookupRow` and `CommunitySection` (`Shelf/ExploreSection.swift`) replace the Explore section. A CoffeeDB tile is `NearbyCatalogueTile`.
+- **Description.** `Catalogue/CatalogueDescription.swift`: one read per coffee page, session first, silent on failure, memory only.
+- **Tests.** `RoasterMixingTests`, `CatalogueDescriptionTests`; UI: `RoastersNearMeUITests`, `ExploreSectionUITests`, `NewTodayUITests` (the description). `-CupmarkUITestNearby mixed` has an Apple place that is a CoffeeDB fixture roaster.

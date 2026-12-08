@@ -1,10 +1,10 @@
 import XCTest
 
-/// "Artisan Roasters" (M7-T88, ADR 0070 point 3): from the title screen's Explore section, with a fake position in Berlin
+/// "More Artisans" (M7-T88, ADR 0070 point 3; M7-T123): from the title screen's row, with a fake position in Berlin
 /// (`-CupmarkUITestNearby places`) and made-up roasters (`-CupmarkUITestCataloguePick ok`; the near-me read, the only one
 /// that asks for 200 a page, gets its own list). No real location and no CoffeeDB are used; nothing is typed (invariant 1).
 ///
-/// Taps from the title screen: Artisan Roasters (1), a roaster (2).
+/// Taps from the title screen: More Artisans (1), a roaster (2).
 final class RoastersNearMeUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -20,8 +20,8 @@ final class RoastersNearMeUITests: XCTestCase {
     @MainActor
     private func openNearMe(_ app: XCUIApplication) {
         let row = app.buttons["home-explore-near"]
-        // The "New today" cards sit above Explore (M7-T102), so on a long shelf the row is not built until it is scrolled to.
-        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "Artisan Roasters is offered once the server answered ok, and the row is in reach")
+        // On a long shelf the row is not built until it is scrolled to.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "More Artisans is in reach")
         row.tap()
     }
 
@@ -55,7 +55,7 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertFalse(unplaced.label.contains("about"), "no distance: '\(unplaced.label)'")
         let honest = UITestKit.element("near-me-honest", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(honest, in: app))
-        XCTAssertEqual(honest.label, "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section.")
+        XCTAssertEqual(honest.label, "Apple Maps shows only some places, and not all of them need be roasters.")
         XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "near-me-list"
@@ -77,14 +77,14 @@ final class RoastersNearMeUITests: XCTestCase {
     }
 
     /// The distance switch (M7-T105): 50 km is on first; one tap on "100 km" shows the roaster 80 km away without a new
-    /// read, one tap back hides it; Settings shows and keeps the same choice. Taps: Artisan Roasters (1), "100 km" (2).
+    /// read, one tap back hides it; Settings shows and keeps the same choice. Taps: More Artisans (1), "100 km" (2).
     @MainActor
     func testTheDistanceSwitchChangesTheListAndIsKeptInSettings() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
         openNearMe(app)
         let control = app.segmentedControls["near-me-distance"]
         XCTAssertTrue(control.waitForExistence(timeout: 20), "the distance control is at the top")
-        XCTAssertEqual(control.label, "Distance for Artisan Roasters")
+        XCTAssertEqual(control.label, "Distance for More Artisans")
         let fifty = control.buttons["50 km"]
         let hundred = control.buttons["100 km"]
         XCTAssertTrue(fifty.exists && hundred.exists)
@@ -109,5 +109,56 @@ final class RoastersNearMeUITests: XCTestCase {
         let picker = UITestKit.element("settings-nearby-near-me-distance", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(picker, in: app), "the Settings row is out of reach")
         XCTAssertEqual(picker.value as? String, "100 km")
+    }
+
+    /// M7-T122, M7-T123, M7-T124: the strip "Roasters near you" holds both sources and shows the Potsdam roaster once, as
+    /// the CoffeeDB tile with its credit; "More Artisans" under it lists both too.
+    @MainActor
+    func testTheStripAndTheListMixBothSourcesAndShowADuplicateOnce() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "mixed", "-CupmarkUITestCataloguePick", "ok"])
+        let berlin = app.buttons["nearby-roaster-\(berlinRoaster)"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(berlin, in: app, attempts: 25), "the CoffeeDB tile")
+        let apple = app.buttons.matching(identifier: "nearby-tile")
+        XCTAssertEqual(apple.count, 1, "the Apple place that is the Potsdam roaster is not shown on its own")
+        XCTAssertTrue(apple.firstMatch.label.hasPrefix("Fixture Roastery A"))
+        let potsdam = app.buttons["nearby-roaster-\(potsdamRoaster)"]
+        XCTAssertTrue(potsdam.exists)
+        XCTAssertTrue(potsdam.label.contains("data from coffeeDB"), "VoiceOver reads '\(potsdam.label)'")
+        XCTAssertFalse(potsdam.label.contains("to the town"), "matched: the distance is the pin's")
+        XCTAssertTrue(berlin.label.contains("to the town"), "VoiceOver reads '\(berlin.label)'")
+        let credit = UITestKit.element("nearby-roaster-\(berlinRoaster)-credit", in: app)
+        XCTAssertTrue(credit.exists, "Data by coffeeDB on the tile")
+        XCTAssertGreaterThanOrEqual(credit.frame.height, 44 - 0.01)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "roasters-near-you-mixed"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+
+        berlin.tap()
+        XCTAssertTrue(UITestKit.element("catalogue-browse-roaster", in: app).waitForExistence(timeout: 15), "the tile opens the roaster page")
+        app.navigationBars.buttons.firstMatch.tap()
+
+        openNearMe(app)
+        XCTAssertTrue(app.buttons["near-me-roaster-\(potsdamRoaster)"].waitForExistence(timeout: 20))
+        XCTAssertEqual(app.buttons.matching(identifier: "near-me-apple").count, 1)
+        XCTAssertTrue(app.buttons["near-me-apple"].label.contains("Apple Maps"), "the source: '\(app.buttons["near-me-apple"].label)'")
+        let list = XCTAttachment(screenshot: app.screenshot())
+        list.name = "more-artisans-mixed"
+        list.lifetime = .keepAlways
+        add(list)
+    }
+
+    /// With the lookup off the strip is Apple's alone, and "More Artisans" works from Apple with one note.
+    @MainActor
+    func testWithTheLookupOffTheStripAndTheListUseAppleAlone() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "mixed", "-CupmarkUITestCataloguePick", "off"])
+        openNearMe(app)
+        XCTAssertTrue(UITestKit.element("near-me-note", in: app).waitForExistence(timeout: 20), "one short note")
+        XCTAssertEqual(app.buttons.matching(identifier: "near-me-apple").count, 2)
+        XCTAssertFalse(app.buttons["near-me-roaster-\(potsdamRoaster)"].exists)
+        app.navigationBars.buttons.firstMatch.tap()
+        let tiles = app.buttons.matching(identifier: "nearby-tile")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["nearby-roaster-\(potsdamRoaster)"].exists)
     }
 }

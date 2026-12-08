@@ -7,7 +7,7 @@ enum NearbyKind: String, CaseIterable, Sendable {
 }
 
 /// A position on the device, as plain numbers (no CoreLocation type in the pure logic).
-struct NearbyCoordinate: Equatable, Sendable {
+struct NearbyCoordinate: Hashable, Sendable {
     let latitude: Double
     let longitude: Double
 }
@@ -16,7 +16,7 @@ struct NearbyCoordinate: Equatable, Sendable {
 /// map data; invariant 1: no place string is ever in the API). `name` and `address` are untrusted
 /// text from the map service: they are shown with `Text(verbatim:)` and nothing else. `city` (M2-T89) is the same
 /// kind of text, the placemark's locality.
-struct NearbyPlace: Identifiable, Equatable, Sendable {
+struct NearbyPlace: Identifiable, Hashable, Sendable {
     /// Only for the list of one screen; made from the position and the name, so not stored anywhere.
     let id: String
     let kind: NearbyKind
