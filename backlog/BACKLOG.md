@@ -5428,6 +5428,19 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - acceptance:
   - A GitHub issue with the label `human` lists these four items; answers are recorded in the ADR addendum.
 
+### M7-T127 iOS: a small shelf of the best community coffees in "Community"
+- status: todo
+- owner: ios-engineer
+- depends: M7-T124
+- implements: owner request of 2026-12-08 ("this section can also hold a small shelf with the best community coffees"); F4 (paid rankings, ADR 0046); invariant 4
+- notes: not part of ios-nearby, which already has six tasks; it joins the next app batch. No contract or server change: `GET /rankings` without a filter gives bean ids and the overall mean, and names and pictures come from the reads the rankings screen already uses. The size (up to five bags) and the hidden states are the lead's defaults.
+- acceptance:
+  - For an entitled user the section "Community" shows, above the row "Rankings and community numbers", a shelf of up to five bags in rank order from `GET /rankings` with no filter, each with name, roaster and overall mean; a tap opens the coffee's community page.
+  - A user without the subscription sees no shelf and no community number, only the row with its locked state; the app sends no rankings request for them (test).
+  - No shelf, and no error on the home screen, when the page is empty, `not_available`, offline or failing. Only beans the server ranks appear (at least 5 raters).
+  - Blocked coffees do not appear. The home screen does not wait for the shelf to load.
+  - Unit and UI tests cover entitled, not entitled and empty; targets are 44 pt and nothing is cut at the largest Dynamic Type size; strings through the catalogue; `scripts/check-no-free-text.sh` passes.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
