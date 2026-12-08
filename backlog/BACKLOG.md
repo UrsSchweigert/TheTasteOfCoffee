@@ -5731,9 +5731,9 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tests: `BagOwnPhotoUITests` changed to the button and menu; the string audit and the accessibility audit pass.
 
 ### M2-T198 iOS: the criteria diagram stands first under the button bar, not inside the collapsed "My brews"
-- status: todo
+- status: needs-mac-verification (2026-12-08, branch `task/m2-t198-ios-bag-3`; reviewed; tests: BagDiagramUITests and the CriteriaDiagramPlacement unit tests)
 - owner: ios-engineer
-- batch: ios-bag-3 (with M7-T108 bag look fix, M14-T36, M14-T37, M2-T196, M2-T174)
+- batch: ios-bag-3 (M7-T108 follow-up, M2-T198, M14-T36, M14-T37, M2-T196, M14-T8)
 - depends: M2-T182
 - implements: owner phone check of M2-T182, 2026-12-08: "it shows collapsed in my brews. i would expect that first thing under the button bar."
 - acceptance:
@@ -5742,9 +5742,9 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tests: unit test of the placement rule; UI test: a bag with 3 scored criteria shows the diagram without opening any group, a bag with only an overall score shows none.
 
 ### M14-T36 iOS: the brew form is seeded when it opens, not only when the method is changed
-- status: todo
+- status: needs-mac-verification (2026-12-08, branch `task/m2-t198-ios-bag-3`; reviewed; tests: the blank-form unit tests and the Dose-tap test in BrewPathUITests)
 - owner: ios-engineer
-- batch: ios-bag-3 (with the M7-T108 bag look fix, M2-T198, M14-T37, M2-T196, M2-T174)
+- batch: ios-bag-3 (M7-T108 follow-up, M2-T198, M14-T36, M14-T37, M2-T196, M14-T8)
 - depends: M14-T33
 - implements: owner phone check of M14-T33, 2026-12-08: "when i open it is it not set, when i change the method is it set"
 - acceptance:
@@ -5752,9 +5752,9 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tests: opening with the default method gives the seeded values; choosing another method re-seeds only untouched fields; a form with a copied brew keeps the copy; UI test: open the form, one Dose tap shows the reference plus one step without choosing a method.
 
 ### M14-T37 iOS: Brew Shot picks one brew, not several
-- status: todo
+- status: needs-mac-verification (2026-12-08, branch `task/m2-t198-ios-bag-3`; reviewed; tests: BrewShotUITests and the unit tests with zero, one and three recent brews. Why two ticked brews showed one picture: M14-T34 wrote one photo record per ticked brew for one file, and the home row, "Photos of this Bag" and the gallery show such a file once per bag. The shared-file code stays because older pictures and the delete path need it)
 - owner: ios-engineer
-- batch: ios-bag-3
+- batch: ios-bag-3 (M7-T108 follow-up, M2-T198, M14-T36, M14-T37, M2-T196, M14-T8)
 - depends: M14-T34
 - implements: owner phone check of M14-T34, 2026-12-08: a picture was saved to one brew although two were selected; "please make the shot selection a single selection"
 - acceptance:
@@ -5763,9 +5763,9 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tests: the choice with one, three and zero recent brews; the picture links to exactly the chosen brew; UI test with three recent brews.
 
 ### M2-T196 iOS: remove the dead UI-side code left by the bag-screen redesign
-- status: todo
+- status: needs-mac-verification (2026-12-08, branch `task/m2-t198-ios-bag-3`; reviewed; tests: the unit tests of the touched classes; change_bean, stageCoffeeChange and the pull are unchanged)
 - owner: ios-engineer
-- batch: next app batch
+- batch: ios-bag-3 (M7-T108 follow-up, M2-T198, M14-T36, M14-T37, M2-T196, M14-T8)
 - depends: M2-T189
 - implements: reviewer finding on M2-T177 to M2-T189
 - acceptance:
@@ -7101,7 +7101,7 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
   - Nothing is stored for a card beyond what the shelf look cache keeps; no free text; tests for the choice (picture, no picture, look failed, retry after failure).
   - Mac: the touched UI tests.
   - Note, 2026-12-08 (acceptance narrowed): "Same on the shelf and the bag screen for bags of a catalogue coffee" is taken out of this task and is M7-T110. A stored bag of a CoffeeDB coffee keeps the stock bag for now: the store holds no picture id for it, and ADR 0072 keeps CoffeeDB pictures off the phone's disk (the shelf's look cache would hold a crop of one). This task covers: one shared view for the shelf, the bag screen and the backdrop (bags with an own photo or an Open Food Facts picture), the "New today" cards (look in memory only), and the retry after a failed load.
-  - Follow-up, 2026-12-08 (status: needs-mac-verification; branch `task/m7-t108-bag-look-fix`): the owner's phone check found (1) a "New today" card with a bag that has an empty cream label and (2) "all bags are plain" on the bag screen. Cause, read in the code and reproduced in the simulator: `BagFigure` drew the paper for the name also where no name is written (the bag screen's top box and backdrop, a card): for a look without a front the cream label with the two bands, empty, and for a look with a front an empty cream strip under the front. On a phone most looks have no front (the cut is conservative, `PackageFront`), so most bags with a look were a coloured bag with an empty cream label. The look itself reaches the bag screen (`BagLookLibrary`, `refreshLook()`, observation): with a fixture look the front shows there, for an own photo and for an Open Food Facts picture; no fault of that kind was found or reproduced. Fix: a bag drawn without texts has no cream paper (`BagFigureComposition(_:hasText:)`): the front alone (`.front`, `HomeSceneLayout.frontLabelFrame`), or no label (`.bare`: the printed label of the black art takes the colour of the bag's body, `BagLook.body`, `hasPrintedLabel`). The shelf is unchanged. Not changed: a bag without a look keeps the stock art, whose printed cream label is empty on the bag screen and on a card without a picture (the name is beside it); bags of CoffeeDB coffees have no look until M7-T110. Tests: `BagFigureTests` (composition, drawn pixels with `ImageRenderer`, the front's frame), `NewTodayLooksTests`, UI `BagLookUITests` (markers `shelf-entry-bag-label-*` and `home-new-today-label-*` with `-CupmarkUITestBagMarkers`; a look with and without a front on the bag screen and on a card). Open: the review, the full UI run, and the owner's phone check. Owner decision, 2026-12-08 (after the first report): the bag screen's bag looks exactly like the shelf's, so `BagGraphicView` passes the bag's name and score to `BagFigure` (the front with the score at its top and the name on the cream strip; the cream label or the stock art's label with name and score otherwise); the text-less drawing stays for the "New today" cards and the backdrop; the own-photo button moved to the bag's top leading corner (`BagOwnPhotoButton.cornerOverhang`), clear of name and score. This replaces "The name, score and maker are not drawn on it" of M2-T177. The front alone is drawn on a `Canvas`: as an image view in the scaled backdrop it lay over the list for the accessibility hit test, so the title, the photo button and the action row were "not hittable" (the first commit of this follow-up had that fault; found by `SmallPhoneLayoutUITests` and fixed in the second). `BagSwipeUITests.testAChangeIsKeptAcrossASwipeAndAVerticalSwipeScrolls` fails on this Mac's fresh iPhone 16 simulator also on unchanged `main` (7d984fb): not from this change, to be looked at in the full run.
+  - Follow-up, 2026-12-08 (status: needs-mac-verification; branch `task/m2-t198-ios-bag-3`): the owner's phone check found (1) a "New today" card with a bag that has an empty cream label and (2) "all bags are plain" on the bag screen. Cause, read in the code and reproduced in the simulator: `BagFigure` drew the paper for the name also where no name is written (the bag screen's top box and backdrop, a card): for a look without a front the cream label with the two bands, empty, and for a look with a front an empty cream strip under the front. On a phone most looks have no front (the cut is conservative, `PackageFront`), so most bags with a look were a coloured bag with an empty cream label. The look itself reaches the bag screen (`BagLookLibrary`, `refreshLook()`, observation): with a fixture look the front shows there, for an own photo and for an Open Food Facts picture; no fault of that kind was found or reproduced. Fix: a bag drawn without texts has no cream paper (`BagFigureComposition(_:hasText:)`): the front alone (`.front`, `HomeSceneLayout.frontLabelFrame`), or no label (`.bare`: the printed label of the black art takes the colour of the bag's body, `BagLook.body`, `hasPrintedLabel`). The shelf is unchanged. Not changed: a bag without a look keeps the stock art, whose printed cream label is empty on the bag screen and on a card without a picture (the name is beside it); bags of CoffeeDB coffees have no look until M7-T110. Tests: `BagFigureTests` (composition, drawn pixels with `ImageRenderer`, the front's frame), `NewTodayLooksTests`, UI `BagLookUITests` (markers `shelf-entry-bag-label-*` and `home-new-today-label-*` with `-CupmarkUITestBagMarkers`; a look with and without a front on the bag screen and on a card). Reviewed 2026-12-08; open: the Mac UI run. Owner decision, 2026-12-08 (after the first report): the bag screen's bag looks exactly like the shelf's, so `BagGraphicView` passes the bag's name and score to `BagFigure` (the front with the score at its top and the name on the cream strip; the cream label or the stock art's label with name and score otherwise); the text-less drawing stays for the "New today" cards and the backdrop; the own-photo button moved to the bag's top leading corner (`BagOwnPhotoButton.cornerOverhang`), clear of name and score. This replaces "The name, score and maker are not drawn on it" of M2-T177. The front alone is drawn on a `Canvas`: as an image view in the scaled backdrop it lay over the list for the accessibility hit test, so the title, the photo button and the action row were "not hittable" (the first commit of this follow-up had that fault; found by `SmallPhoneLayoutUITests` and fixed in the second). `BagSwipeUITests.testAChangeIsKeptAcrossASwipeAndAVerticalSwipeScrolls` fails on this Mac's fresh iPhone 16 simulator also on unchanged `main` (7d984fb): not from this change, to be looked at in the full run.
 
 ### M7-T110 iOS: a stored bag of a catalogue coffee looks like its bag
 - status: blocked (owner decision needed, see "decision")
@@ -7245,9 +7245,9 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ## Quick wins, batch ios-design-2: home entry and wording
 
 ### M14-T8 iOS: ask for location on demand
-- status: todo
+- status: needs-mac-verification (2026-12-08, branch `task/m2-t198-ios-bag-3`; reviewed; tests: NearbyUITests (real system prompt) and the shouldAsk unit tests)
 - owner: ios-engineer
-- batch: ios-design-2 (with M14-T9 to T13)
+- batch: ios-bag-3 (M7-T108 follow-up, M2-T198, M14-T36, M14-T37, M2-T196, M14-T8)
 - depends: M14-T1
 - implements: review Q9; ADR 0045 and the ADR of M14-T1 (e); `Nearby/NearbyRules.swift` (`shouldAsk`)
 - taps: first launch to first rated brew about 23 before, 22 after (the location prompt is no longer in the path); the nearby tile costs 1 extra tap only for people who want it.
