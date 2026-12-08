@@ -343,7 +343,11 @@ struct ShelfScreen: View {
             NearbySection(model: nearby, vocabulary: vocabulary, language: language)
             // "New today" (M7-T102, ADR 0073 point 5): up to three coffees of the day, under the nearby strips and above
             // Explore; nothing at all while there are none.
-            NewTodaySection(model: newToday, pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) })
+            NewTodaySection(
+                model: newToday,
+                pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
+                looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
+            )
             // Explore (M7-T85, ADR 0070 point 2): under "New today", above "Your bags".
             ExploreSection(model: exploreSection)
             // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.

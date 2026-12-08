@@ -398,6 +398,14 @@ final class BagLookPictureTests: XCTestCase {
 /// photo, a store that closes and the account. It is no part of sync.
 @MainActor
 final class BagLookLibraryTests: XCTestCase {
+    /// A clock a test moves by hand.
+    private final class Clock: @unchecked Sendable {
+        var now: Date
+        init(_ now: Date) {
+            self.now = now
+        }
+    }
+
     private let root = LabelPhotoFixtures.temporaryDirectory()
     private var servers: [AnyObject] = []
     private let masks = Counter()
@@ -594,6 +602,44 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertEqual(requests.value, 2)
         XCTAssertNotNil(library.look(of: entry.localID))
         XCTAssertTrue(isKept(entry.localID))
+    }
+
+    /// M7-T108: the pictures may be switched off on the server and come on while the app stays open. A picture that
+    /// did not load is asked again by a refresh once the pause is over, with no return to the foreground.
+    func testACataloguePictureThatFailedIsAskedAgainWhenThePauseIsOver() async throws {
+        let store = try makeStore()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let picture = try BagLookFixtures.jpeg()
+        let requests = Counter()
+        let server = try StubServer { _ in
+            requests.add()
+            return requests.value == 1 ? StubResponse(status: 503, body: Data()) : StubResponse(status: 200, body: picture)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        let clock = Clock(Date(timeIntervalSince1970: 1_796_000_000))
+        let library = BagLookLibrary(store: store, files: looks, maker: BagLookFixtures.maker(store.packageVision), now: { clock.now })
+
+        await refresh(library, entry.localID, client: client)
+        XCTAssertEqual(requests.value, 1)
+        XCTAssertNil(library.look(of: entry.localID))
+
+        // Within the pause no refresh asks again.
+        clock.now = clock.now.addingTimeInterval(BagLookLibrary.loadRetryPause - 1)
+        await refresh(library, entry.localID, client: client)
+        XCTAssertEqual(requests.value, 1)
+
+        // The pause is over and the pictures are on: the look is made.
+        clock.now = clock.now.addingTimeInterval(2)
+        await refresh(library, entry.localID, client: client)
+        XCTAssertEqual(requests.value, 2)
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertTrue(isKept(entry.localID))
+
+        // And it is not asked again once it is there.
+        clock.now = clock.now.addingTimeInterval(10 * BagLookLibrary.loadRetryPause)
+        await refresh(library, entry.localID, client: client)
+        XCTAssertEqual(requests.value, 2)
     }
 
     func testAMakeThatCannotRunIsTriedAgainOnlyAfterARetry() async throws {

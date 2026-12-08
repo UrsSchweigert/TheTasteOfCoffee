@@ -443,7 +443,7 @@ struct ShelfEntryEditorScreen: View {
                 // No accessibility modifier on the stack: one there gives the button the frame of the whole graphic, and a
                 // tap in its middle misses the badge. The button carries its own (the name is read before it).
                 ZStack(alignment: .bottomTrailing) {
-                    BagGraphicView(choice: graphic, size: BagPackagePhotoSize.bagSize(screen: wholeScreen))
+                    BagGraphicView(choice: graphic, layout: BagPackagePhotoSize.layout(screen: wholeScreen))
                     ownPhotoButton
                 }
             }

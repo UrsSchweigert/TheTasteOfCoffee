@@ -376,19 +376,18 @@ private struct BagBackdrop: ViewModifier {
         }
     }
 
-    /// Stretched to the screen, so the colours stay where they are on the bag.
-    @ViewBuilder
+    /// The bag as the shelf draws it, label included (`BagFigure`, M7-T108), stretched to the screen, so the colours
+    /// stay where they are on the bag.
     private func picture(of choice: BagGraphicChoice) -> some View {
-        switch choice {
-        case .look(let image):
-            Image(decorative: image, scale: 1)
-                .resizable()
-                .allowsHitTesting(false)
-        case .art(let name):
-            Image(decorative: name)
-                .resizable()
-                .allowsHitTesting(false)
+        GeometryReader { proxy in
+            let layout = HomeSceneLayout(bagWidth: proxy.size.width)
+            if layout.bagHeight > 0 {
+                BagFigure(choice: choice, layout: layout)
+                    .scaleEffect(x: 1, y: proxy.size.height / layout.bagHeight, anchor: .top)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            }
         }
+        .allowsHitTesting(false)
     }
 }
 

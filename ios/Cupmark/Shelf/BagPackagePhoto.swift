@@ -44,9 +44,14 @@ enum BagPackagePhotoSource: Equatable, Hashable, Sendable {
 enum BagPackagePhotoSize {
     /// `screen` is the size of the screen (the safe areas included), as the title screen measures it.
     static func bagSize(screen: CGSize) -> CGSize {
-        let rowWidth = max(screen.width - 2 * HomeRecentPhotosLayout.listMargin, 0)
-        let layout = HomeSceneLayout(width: rowWidth, screenHeight: screen.height)
+        let layout = layout(screen: screen)
         return CGSize(width: layout.bagWidth, height: layout.bagHeight)
+    }
+
+    /// The shelf's numbers for a screen of this size: the bag screen draws its bag with them (M7-T108).
+    static func layout(screen: CGSize) -> HomeSceneLayout {
+        let rowWidth = max(screen.width - 2 * HomeRecentPhotosLayout.listMargin, 0)
+        return HomeSceneLayout(width: rowWidth, screenHeight: screen.height)
     }
 
     /// The pixels to decode for a bag of `size` at `displayScale`: its longest side.
