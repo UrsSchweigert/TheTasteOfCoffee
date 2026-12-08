@@ -179,4 +179,19 @@ describe.skipIf(!local.reachable)('CoffeeDB store on DynamoDB Local', () => {
     clock.now += 24 * 3600 * 1000;
     expect(await store.readCoffee(id)).toStrictEqual({ cache: undefined, source: undefined });
   });
+
+  it('the description is stored in the one-coffee item only, comes back as written and not after its 24 hours (M7-T116)', async () => {
+    const at = { now: Date.parse('2026-12-08T09:00:00.000Z') };
+    const own = new CoffeeDbStore({ client: documentClient, tableName, now: () => new Date(at.now) });
+    const id = catalogueCoffeeId(COFFEE_ID);
+    const coffee = { id: COFFEE_ID, roasterSlug: ROASTER_SLUG, name: 'Example Coffee', available: true, archived: false, countryCode: undefined, varietyId: undefined, processId: undefined, roastLevel: undefined, imageUrl: undefined };
+    for (const description of ['Made up.\n\nSecond paragraph.', null, undefined]) {
+      await own.writeCoffee(id, { kind: 'ok', value: { ...coffee, ...(description === undefined ? {} : { description }) } }, new Date(at.now));
+      const stored = (await own.readCoffee(id)).cache;
+      expect(stored?.kind === 'ok' ? stored.value.description : 'missing').toBe(description);
+    }
+    await own.writeCoffee(id, { kind: 'ok', value: { ...coffee, description: 'Made up.' } }, new Date(at.now));
+    at.now += 24 * 3600 * 1000;
+    expect((await own.readCoffee(id)).cache).toBeUndefined();
+  });
 });

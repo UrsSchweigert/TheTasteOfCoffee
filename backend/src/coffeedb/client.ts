@@ -33,6 +33,7 @@ import {
   errorEnvelope,
   pageEnvelope,
   parseCoffee,
+  parseCoffeeWithDescription,
   parseCountry,
   parsePoolLot,
   parseRoaster,
@@ -56,6 +57,8 @@ export const FIELDS = {
   roaster: 'slug,name,city,country_code,website',
   coffeeList: 'id,name,available,archived,country_code,variety_id,process_id,roast_level,image_url',
   coffee: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url',
+  /** The one-coffee read of the coffee page while the descriptions switch is on (M7-T116; ADR 0076): the coffee fields and `description`. */
+  coffeeWithDescription: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url,description',
   /** "New today" (M7-T100): the coffee fields plus `released_at` and the roaster the lot carries. The exact name of the roaster's country field is confirmed by one live read (ADR 0073). */
   newestLots: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url,released_at,roaster',
 } as const;
@@ -106,8 +109,8 @@ export interface CoffeeDbClient {
   coffeesOfRoaster(roasterSlug: string, position: PagePosition): Promise<CoffeeDbResult<CoffeeDbPage<CoffeeDbCoffee>>>;
   /** `GET /v1/coffee-lots?available=true&order=-released`: one page of the newest offered coffees of all roasters ("New today", ADR 0073). Records the pick cannot use are skipped. */
   newestOfferedLots(position: PagePosition): Promise<CoffeeDbResult<CoffeeDbPage<CoffeeDbPoolLot>>>;
-  /** `GET /v1/coffee-lots/{id}`: one coffee. */
-  coffee(coffeeId: string): Promise<CoffeeDbResult<CoffeeDbCoffee>>;
+  /** `GET /v1/coffee-lots/{id}`: one coffee; its description only when asked for. */
+  coffee(coffeeId: string, options?: { readonly description?: boolean }): Promise<CoffeeDbResult<CoffeeDbCoffee>>;
   /** `GET /v1/roasters/{slug}`: one roaster. */
   roaster(roasterSlug: string): Promise<CoffeeDbResult<CoffeeDbRoaster>>;
 }
@@ -323,10 +326,12 @@ export function createCoffeeDbClient(options: CoffeeDbClientOptions): CoffeeDbCl
       const url = requestUrl('/coffee-lots', { available: 'true', order: '-released', fields: FIELDS.newestLots, ...page(position) });
       return get(url, (payload) => poolPageOf(payload, position.limit));
     },
-    coffee(coffeeId) {
+    coffee(coffeeId, options) {
       if (!COFFEEDB_UUID.test(coffeeId)) return invalidRequest();
-      const url = requestUrl(`/coffee-lots/${coffeeId}`, { fields: FIELDS.coffee });
-      return get(url, (payload) => sameRecord(recordOf(payload, parseCoffee), (coffee) => coffee.id === coffeeId));
+      const description = options?.description === true;
+      const url = requestUrl(`/coffee-lots/${coffeeId}`, { fields: description ? FIELDS.coffeeWithDescription : FIELDS.coffee });
+      const parse = description ? parseCoffeeWithDescription : parseCoffee;
+      return get(url, (payload) => sameRecord(recordOf(payload, parse), (coffee) => coffee.id === coffeeId));
     },
     roaster(roasterSlug) {
       if (!ROASTER_SLUG.test(roasterSlug)) return invalidRequest();

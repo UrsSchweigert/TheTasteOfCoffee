@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.27.0
+  version: 0.28.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -13,7 +13,10 @@ info:
     server looked up at CoffeeDB, and, since 0.23.0, a published curated
     entry's name and maker (ADR 0060, ADR 0069), each length-limited and marked
     x-free-text-from with its source (ADR 0005, ADR 0053, ADR 0067, source
-    curated). The other is request-only: the feedback
+    curated). Since 0.28.0 (ADR 0076) it also names the roaster's own
+    description of a catalogue coffee (roaster_description on
+    CatalogueCoffeeDetail only, from CoffeeDB, at most 2,000 characters,
+    never in a list, a request or the export). The other is request-only: the feedback
     message of POST /feedback (ADR 0043), length-limited and marked
     x-free-text: feedback, and, since 0.23.0, the product name and maker a
     trusted contributor types in POST /contributions, marked x-free-text:
@@ -2964,7 +2967,9 @@ components:
           $ref: '#/components/schemas/CoffeeDbUrl'
 
     CatalogueCoffeeDetail:
-      description: The fields of CatalogueCoffee, plus bean_id.
+      description: >-
+        The fields of CatalogueCoffee, plus bean_id and, since 0.28.0 (ADR
+        0076), roaster_description.
       type: object
       additionalProperties: false
       required: [catalogue_coffee_id, name, available, vocabulary_version, prefill_attributes, coffeedb_url]
@@ -2999,6 +3004,20 @@ components:
         bean_id:
           description: The bean made from this coffee. Left out when there is none, or it was rejected.
           $ref: '#/components/schemas/Id'
+        roaster_description:
+          description: >-
+            Since 0.28.0 (ADR 0076): the roaster's own description of the
+            coffee, from CoffeeDB. Plain text with line breaks only, in the
+            roaster's own language, cleaned and cut by the server; the app
+            shows it verbatim, without links or Markdown. Never logged. Left
+            out when there is none or the server's descriptions switch is off.
+            Shown only with the coffee and the roaster named, with the credit
+            "Data by coffeeDB". Response only, and in no other schema.
+          type: string
+          minLength: 1
+          maxLength: 2000
+          readOnly: true
+          x-free-text-from: coffeedb
 
     CatalogueCoffeePage:
       type: object

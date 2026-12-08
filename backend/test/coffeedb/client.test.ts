@@ -100,9 +100,12 @@ describe('requests', () => {
   });
 
   it('asks for no price, logo, note or description field, and for a picture address on coffees only', () => {
-    for (const list of Object.values(FIELDS)) {
-      expect(list).not.toMatch(/price|logo|note|description|instagram|(?<!image_)url/);
+    for (const [name, list] of Object.entries(FIELDS)) {
+      expect(list).not.toMatch(/price|logo|note|instagram|(?<!image_)url/);
+      // The description is asked for by the one coffee-page read only (M7-T116).
+      expect(list.includes('description')).toBe(name === 'coffeeWithDescription');
     }
+    expect(FIELDS.coffeeWithDescription).toBe(`${FIELDS.coffee},description`);
     expect(FIELDS.coffee.split(',')).toContain('image_url');
     expect(FIELDS.coffeeList.split(',')).toContain('image_url');
     for (const list of [FIELDS.probe, FIELDS.roasterList, FIELDS.roaster]) expect(list).not.toContain('image');

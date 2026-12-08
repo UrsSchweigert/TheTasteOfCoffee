@@ -8,6 +8,8 @@
 //   a source 404. They hold only the parsed fields (src/coffeedb/schemas.ts).
 //   A read compares `expires_at` with the clock, because the TTL delete comes
 //   later: an expired item is never served. Overwritten by the next fetch.
+//   The one-coffee item alone may also hold the roaster's description
+//   (M7-T116, ADR 0076): plain text, `null` for none, absent when not asked.
 // - The way back (`REF`) from our id to the source's slug or UUID: ids only,
 //   with `expires_at` 24 h after the record was last listed. Writing the same
 //   record twice, also in parallel, writes the same ids.
@@ -33,6 +35,7 @@ import { z } from 'zod';
 import { UserId } from '../auth/user-id.ts';
 import { IdSchema } from '../generated/contract.ts';
 import { pictureId } from '../coffeedb/ids.ts';
+import { DESCRIPTION_MAX_CODE_POINTS } from '../coffeedb/description.ts';
 import { COFFEEDB_UUID, COFFEE_NAME_MAX_CODE_POINTS, COUNTRY_CODE, ROASTER_SLUG, parseImageUrl } from '../coffeedb/schemas.ts';
 import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbPoolLot, CoffeeDbRoaster } from '../coffeedb/schemas.ts';
 import { newUlid } from '../ids/ulid.ts';
@@ -217,7 +220,7 @@ const roasterValue = z
   })
   .strict()
   .transform((r): CoffeeDbRoaster => ({ slug: r.slug, name: r.name, city: r.city, countryCode: r.countryCode, website: r.website }));
-const coffeeValue = z
+const coffeeFields = z
   .object({
     id: z.string().regex(COFFEEDB_UUID),
     roasterSlug: z.string().regex(ROASTER_SLUG).optional(),
@@ -230,21 +233,34 @@ const coffeeValue = z
     roastLevel: optionalText,
     imageUrl: z.string().refine((value) => parseImageUrl(value) === value).optional(),
   })
-  .strict()
-  .transform(
-    (c): CoffeeDbCoffee => ({
-      id: c.id,
-      roasterSlug: c.roasterSlug,
-      name: c.name,
-      available: c.available,
-      archived: c.archived,
-      countryCode: c.countryCode,
-      varietyId: c.varietyId,
-      processId: c.processId,
-      roastLevel: c.roastLevel,
-      imageUrl: c.imageUrl,
-    }),
-  );
+  .strict();
+function coffeeFrom(c: z.infer<typeof coffeeFields>): CoffeeDbCoffee {
+  return {
+    id: c.id,
+    roasterSlug: c.roasterSlug,
+    name: c.name,
+    available: c.available,
+    archived: c.archived,
+    countryCode: c.countryCode,
+    varietyId: c.varietyId,
+    processId: c.processId,
+    roastLevel: c.roastLevel,
+    imageUrl: c.imageUrl,
+  };
+}
+/** A coffee in a list or a pool page: no description can be in it. */
+const coffeeValue = coffeeFields.transform(coffeeFrom);
+/** The one-coffee item (M7-T116): it may also hold the description. */
+const coffeeRecordValue = coffeeFields
+  .extend({
+    description: z
+      .string()
+      .min(1)
+      .refine((value) => Array.from(value).length <= DESCRIPTION_MAX_CODE_POINTS)
+      .nullable()
+      .optional(),
+  })
+  .transform(({ description, ...c }): CoffeeDbCoffee => ({ ...coffeeFrom(c), ...(description === undefined ? {} : { description }) }));
 const poolLotValue = z
   .object({ coffee: coffeeValue, releasedAtMs: z.number().int().optional(), roasterCountryCode: z.string().regex(COUNTRY_CODE).optional() })
   .strict()
@@ -466,11 +482,11 @@ export class CoffeeDbStore {
     ]);
     const live = coffeeRefItem.safeParse(ref);
     if (live.success && this.#fresh(live.data.expires_at)) {
-      return { cache: this.#cacheOf(cache, coffeeValue), source: { coffeeId: live.data.coffee_id, roasterSlug: live.data.roaster_slug } };
+      return { cache: this.#cacheOf(cache, coffeeRecordValue), source: { coffeeId: live.data.coffee_id, roasterSlug: live.data.roaster_slug } };
     }
     const keptRecord = keptItem.safeParse(kept);
     return {
-      cache: this.#cacheOf(cache, coffeeValue),
+      cache: this.#cacheOf(cache, coffeeRecordValue),
       source: keptRecord.success ? { coffeeId: keptRecord.data.coffee_id, roasterSlug: keptRecord.data.roaster_slug } : undefined,
     };
   }
