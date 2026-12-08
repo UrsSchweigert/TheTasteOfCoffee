@@ -5237,7 +5237,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - `scripts/check-no-free-text.sh` passes, with a test that fails if the field appears in a request or loses its marker. Lints and tests pass; the generated backend and iOS types follow, and an app built on the previous version still decodes.
 
 ### M7-T116 Backend: read, clean and serve the roaster's description, behind its own switch
-- status: in-progress (2026-12-08, built, review open: `npm test`, lint and the DynamoDB Local integration tests pass; switch `DESCRIPTIONS_SWITCH_PARAMETER`; the CoffeeDB field name `description` is confirmed only in M7-T118)
+- status: done (2026-12-08; reviewed: approved)
 - owner: backend-engineer
 - batch: server
 - depends: M7-T115
@@ -5252,7 +5252,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
   - docs/05 and the backend README updated; the existing comment in `schemas.ts` that descriptions are not read is corrected; `npm test` passes.
 
 ### M7-T117 Infra: the descriptions switch for the API function
-- status: in-progress (2026-12-08, built, review open: infra `npm test` and `cdk synth` pass; not deployed, that is M7-T118)
+- status: done (2026-12-08; reviewed: approved)
 - owner: infra-engineer
 - batch: server
 - depends: M7-T116
