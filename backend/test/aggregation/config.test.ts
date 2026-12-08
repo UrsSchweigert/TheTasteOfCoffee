@@ -12,7 +12,7 @@ describe('rebuild configuration (ADR 0035)', () => {
   it('holds the starting values of the ADR', () => {
     expect(config.WEIGHT_DENOMINATOR).toBe(2520);
     expect(config.DAILY_CAP).toBe(10);
-    expect(config.MIN_RATERS).toBe(5);
+    expect(config.MIN_RATERS).toBe(3);
     expect(config.FUTURE_SKEW_MS).toBe(300_000);
     expect(config.BURST_WINDOW_MS).toBe(60_000);
     expect(config.BURST_COUNT).toBe(5);

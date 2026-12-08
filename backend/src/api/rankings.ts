@@ -12,7 +12,7 @@
 //    with no body, before any ranking or aggregate is read.
 // 3. The list and the numbers, only through `AggregateRepository.readRanking`,
 //    which reads the stored list and then every listed bean through
-//    `readAggregate`: a bean below 5 raters or older than MAX_AGE_DAYS is not
+//    `readAggregate`: a bean below MIN_RATERS raters or older than MAX_AGE_DAYS is not
 //    listed. A stale list is `not_available`; no list (nothing ranks yet, or a
 //    facet value that is never ranked) is an `ok` page with no items.
 //

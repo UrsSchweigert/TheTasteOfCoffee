@@ -6119,7 +6119,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Needs the owner's wording of invariant 4 to match the decision above; no cost, no deploy.
 
 ### M2-T185 Contract and backend: one minimum-raters constant, set to 3
-- status: todo
+- status: done (reviewed 2026-12-08. As ADR 0035 point 10 says, items below the minimum are still stored and never served; ranking entries are not written below it. `RaterTotal.minimum` changed from 5 to 3 in the patch version.)
 - owner: contract-keeper first (contract text and generated files), then backend-engineer
 - batch: alone (changes the contract text and the server behaviour)
 - depends: M2-T184
