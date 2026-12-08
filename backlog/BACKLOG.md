@@ -5176,6 +5176,125 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 - acceptance:
   - A private S3 bucket `cupmark-catalogue-pictures-<stage>` (tag `project=cupmark`, no public access, server-side encryption with the default key, a lifecycle rule that expires objects after 1 day, retained in every stage like the other buckets, versioned as the stateful guard requires), the API function's read and write permission on it, the route `GET /catalogue_pictures/{image_id}` (token required) in `infra/src/routes.ts`, a `pictures-enabled` parameter statement like the CoffeeDB switch; no fixed monthly cost; `cdk synth` and infra tests pass; docs/05 and docs/06 updated. A dev deploy follows as its own task (read-only `cdk diff` first, ADR 0054).
 
+### Owner phone check of 2026-12-08: names, mark and texts (M7-T112 to T120)
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| ios-methods (the next app batch) | M9-T5, M9-T6, M9-T7, M7-T112, M7-T113, M7-T114 | six tasks; M14-T17 moves to the batch after, with M14-T21 and M2-T174 |
+| alone (contract) | M7-T115 | runs in parallel with iOS work |
+| server (backend, infra) | M7-T116, M7-T117 | stands alone; runs in parallel with iOS work |
+| alone (deploy) | M7-T118 | dev deploy by the Mac lead |
+| an app batch after the deploy | M7-T119 | the roaster's text on the coffee page |
+| alone (human) | M7-T120 | phone check; release stays gated on #242 |
+
+### M7-T112 iOS: CoffeeDB's nearby roasters are called "Artisan Roasters" / "Artisan Röstereien"
+- status: todo
+- owner: ios-engineer
+- batch: ios-methods
+- depends: none
+- implements: owner phone check of 2026-12-08 ("the roasters nearby from coffeedb, call them Artisan Roasters und Artisan Röstereien"); ADR 0070 point 3; docs/04 "One word per action"
+- acceptance:
+  - Every user-visible string that names the CoffeeDB "Roasters near me" feature says "Artisan Roasters" (en) and "Artisan Röstereien" (de, the owner's spelling): `home.explore.near`, the screen's title, its distance control and unavailable sentence, the Settings distance row and any VoiceOver label with the old name. The PR lists the changed keys.
+  - Unchanged: the Apple Maps strip (`nearby.roasters.header`, "Roasters nearby"), the location permission prompt, "Explore all" and "Browse roasters" (all countries, not nearby), and the identifiers and type names in code.
+  - The line "Only roasters that CoffeeDB lists. Apple Maps finds others in the Nearby section." still tells the two sources apart. The credit lines are unchanged.
+  - `RetiredWordsTests` and the word table of docs/04 follow (the kept examples "Roasters near me" / "Röstereien in meiner Nähe" are replaced, not removed); "Roasters near me" appears in no catalogue value in either language (test). docs/04 and the two pages under `site/` that name the feature follow.
+  - Both names fit the Explore row without being cut at the largest Dynamic Type size; the touched UI tests (`ExploreSectionUITests`, the near-me tests, Settings) pass.
+
+### M7-T113 iOS: a roaster mark instead of the database symbol
+- status: todo
+- owner: ios-engineer
+- batch: ios-methods
+- depends: none
+- implements: owner phone check of 2026-12-08; M7-T107; ADR 0072 point 7 and addendum of 2026-12-07 (lead: the credit is text, a badge is optional)
+- acceptance:
+  - `CatalogueSourceMark` shows a roaster-like glyph instead of `cylinder.split.1x2`: our own monochrome vector drawing of a drum roaster in the asset catalogue (template rendering, drawn by us, no paid generation, no third-party file). If it does not read at 20 pt, `flame.fill` is used and the PR says so. Not CoffeeDB's logo or badge, and not the amber bean of the local places.
+  - Colours, size, scaling and both places of use (`CatalogueBrowse`, `CataloguePickScreens`) are unchanged; it stays hidden from VoiceOver.
+  - "Data by coffeeDB" next to each record and "Powered by coffeeDB" stay as they are (the mark is decoration, not the credit); the existing credit tests pass. The doc comment and `ios/README.md` are updated.
+  - A test shows that the asset exists and loads; the PR shows light and dark screenshots.
+
+### M7-T114 iOS: short explanations of origin, variety and process on the coffee page
+- status: todo
+- owner: ios-engineer
+- batch: ios-methods
+- depends: none
+- implements: owner decision "Both" of 2026-12-08, part C2; ADR 0076 point 7; invariants 1 and 2
+- acceptance:
+  - The app's string catalogue holds one explanation in en and de for every origin, variety and process id of the app's pinned vocabulary except `other`, `unknown` and `mixed`. Keys are built from the vocabulary id; no second list of ids is kept. Our own wording (nothing copied or translated from CoffeeDB or another guide), at most 280 characters, no brand names.
+  - On the CoffeeDB coffee page, "Origin" and "Process", and "Variety" when `prefill_attributes` has one (a new row), can be opened to read the explanation; an id without a text shows the row as today, with nothing to tap.
+  - App only: no server, contract or network change; works offline.
+  - Tests: every id except the three has both languages and stays within the limit; no explanation key names an unknown id; a UI test opens one explanation; VoiceOver and Dynamic Type.
+  - The PR says how the facts were checked; the reviewer checks them. The owner reads a sample at the phone check.
+
+### M7-T115 Contract: the roaster's description of a catalogue coffee
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: owner decision "Both" of 2026-12-08, part C1; ADR 0076; invariant 1
+- acceptance:
+  - `CatalogueCoffeeDetail` gains an optional `roaster_description`: string, 1 to 2,000 characters, `readOnly: true`, `x-free-text-from: coffeedb`. The text says: plain text with line breaks only, in the roaster's own language, never logged, left out when there is none or the switch is off, shown only with the coffee and the roaster named.
+  - It is on no other schema (not `CatalogueCoffee`, lists, "New today", beans or export) and on no request. The `info` text on response-only third-party text names it; the minor API version is raised.
+  - `scripts/check-no-free-text.sh` passes, with a test that fails if the field appears in a request or loses its marker. Lints and tests pass; the generated backend and iOS types follow, and an app built on the previous version still decodes.
+
+### M7-T116 Backend: read, clean and serve the roaster's description, behind its own switch
+- status: todo
+- owner: backend-engineer
+- batch: server
+- depends: M7-T115
+- implements: ADR 0076; ADR 0067; ADR 0053 (terms: descriptions belong to the roasters)
+- acceptance:
+  - Only `GET /catalogue_coffees/{id}` asks CoffeeDB for `description` and answers `roaster_description`. Lists, the daily job and `POST /beans` neither ask for it nor store it.
+  - Plain text: tags, script and style content removed, entities decoded once and the result stripped again, control and bidirectional override characters removed, whitespace collapsed (paragraph breaks kept), cut at a word boundary to at most 2,000 characters including the ellipsis. Empty after cleaning means no field. Tests with hostile and odd fixtures (made up, no CoffeeDB text).
+  - Stored only in the record's cache item with the existing TTL of at most 24 hours; an expired item that DynamoDB has not yet deleted is not served. Never written to a saved coffee, a bean, the outbox, an export, S3 or a log or error line (test over the captured log).
+  - A cached coffee item written before this change, or while the switch was off, is handled without error and without extra calls beyond the existing budget and per-user caps.
+  - Switch: `DESCRIPTIONS_SWITCH_PARAMETER` names `/cupmark/<stage>/descriptions-enabled`, built like the pictures switch: on only when exactly `on`, off by default, at most 60 s old. Off: the field is not asked for and is not served, including from the cache (tests). The CoffeeDB lookup switch off still turns everything off.
+  - The response carrying the field is sent with `Cache-Control: no-store`.
+  - docs/05 and the backend README updated; the existing comment in `schemas.ts` that descriptions are not read is corrected; `npm test` passes.
+
+### M7-T117 Infra: the descriptions switch for the API function
+- status: todo
+- owner: infra-engineer
+- batch: server
+- depends: M7-T116
+- implements: ADR 0076; invariants 5, 6 and 9
+- acceptance:
+  - The API function gets `DESCRIPTIONS_SWITCH_PARAMETER=/cupmark/<stage>/descriptions-enabled` and `ssm:GetParameter` on exactly that ARN, as for `pictures-enabled`. No other resource or permission; no fixed fee.
+  - Infra tests check the variable and the statement for both stages; `cdk synth` succeeds; docs/06 says how to switch it off (the take-down path).
+
+### M7-T118 Dev: deploy the descriptions and switch them on
+- status: todo
+- owner: infra-engineer (run by the Mac lead)
+- batch: alone (deploy)
+- depends: M7-T116, M7-T117
+- implements: ADR 0054; ADR 0076
+- acceptance:
+  - Read-only `cdk diff` first; dev deploy only; the parameter `/cupmark/dev/descriptions-enabled` is set to `on`. Prod is not touched.
+  - One coffee read confirms the field name at CoffeeDB and that the text is clean; only counts and lengths are recorded (the repository is public).
+  - Setting the parameter to `off` removes the field within 60 seconds; the check is recorded, then it is set to `on` again.
+
+### M7-T119 iOS: the roaster's description on the coffee page
+- status: todo
+- owner: ios-engineer
+- batch: the first app batch after M7-T118 (after ios-methods)
+- depends: M7-T115, M7-T118, M7-T114
+- implements: ADR 0076; amends ADR 0072 point 3 (the page now makes one read)
+- acceptance:
+  - The coffee page reads `GET /catalogue_coffees/{id}` when it opens (the session's held answer first) and shows the page at once; the text appears below the details when it arrives. No answer, an error or no field means no section and no error message.
+  - Heading "From the roaster: <roaster name>" / "Von der Rösterei: <name>"; without a roaster name the text is not shown. "Data by coffeeDB" stands with it. Not translated.
+  - Shown with `Text(verbatim:)`, no links or Markdown, no text input; wraps at all Dynamic Type sizes; VoiceOver reads it.
+  - Never on the device disk: kept in memory only; not in the store, outbox, export or any file, and the request's URL session writes no disk cache (tests). It appears on no other screen.
+  - Tests with made-up fixtures: with text, without, without roaster, failure; a UI test with the stub API; the smoke set passes.
+
+### M7-T120 Human: check the names, the mark and the texts on the phone
+- status: blocked (owner action; waits for M7-T112 to T114 and M7-T119)
+- owner: human
+- depends: M7-T112, M7-T113, M7-T114, M7-T118, M7-T119
+- implements: owner phone check of 2026-12-08; ADR 0076
+- needs: human: check on the phone; and, before any release with the roaster's text on in prod, CoffeeDB's written answer on commercial use (issue #242), which is the open licence risk.
+- acceptance:
+  - A GitHub issue with the label `human` lists: the two new names; the new mark; some explanations in German and English; the roaster's text on a few coffees (original language, readable, roaster named).
+  - The question to CoffeeDB on #242 names the descriptions. Prod keeps `descriptions-enabled` off until the answer is there (part of M7-T77).
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
@@ -5621,7 +5740,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 ### M2-T174 iOS: photos are stored small (JPEG at a sensible size), the bag look is no longer a large PNG
 - status: todo
 - owner: ios-engineer
-- batch: ios-images (with M2-T172, M2-T173) or the next app batch; store format change: check with the store and sync rules before batching
+- batch: ios-images (with M2-T172, M2-T173) or the next app batch; store format change: check with the store and sync rules before batching (2026-12-08: not in ios-methods; the app batch after it)
 - depends: none
 - implements: owner request of 2026-12-07 ("photos taken get stored and sized efficiently rather than as large pngs")
 - acceptance:
@@ -7363,7 +7482,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T17 iOS: a result moment after a rating
 - status: todo
 - owner: ios-engineer
-- batch: ios-design-3
+- batch: the app batch after ios-methods (with M14-T21 and M2-T174; the limit stays six)
 - depends: M14-T5
 - implements: review N1; M12-T22 (the dial-in card will use the same view, not built here); CLAUDE.md invariant 4 (community numbers only from the server rules)
 - taps: the repeat path stays 4: the card never needs a tap, it closes by itself after 5 seconds or by a swipe or a tap anywhere; with VoiceOver on it does not time out and has one "Done" button.
@@ -7411,7 +7530,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T21 iOS: onboarding on one page and a short consent page
 - status: todo
 - owner: ios-engineer
-- batch: ios-design-4
+- batch: ios-design-4 (2026-12-08: goes in the app batch after ios-methods)
 - depends: M14-T10
 - implements: review N8; `Onboarding/OnboardingScreen.swift`; `docs/design/privacy-lawyer-checklist.md`
 - taps: onboarding 3 (Next, Next, Get Started) before, 2 after (Get started, then the consent page's Continue), plus the consent switch if the person wants it; first launch to first rated brew about 23 before, 21 after together with M14-T8.
