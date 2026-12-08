@@ -2456,13 +2456,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brew erfassen"
+            "value" : "Brew hinzufügen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Log a Brew"
+            "value" : "Add Brew"
           }
         }
       }
@@ -2798,13 +2798,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neuer Brew"
+            "value" : "Brew hinzufügen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Brew"
+            "value" : "Add Brew"
           }
         }
       }
@@ -3542,7 +3542,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brew photos, %1$@ of %2$@"
+            "value" : "Photos of this brew, %1$@ of %2$@"
           }
         }
       }
@@ -3698,13 +3698,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Brews"
+            "value" : "Deine Brews"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My brews"
+            "value" : "Your brews"
           }
         }
       }
@@ -4058,13 +4058,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Daten exportieren"
+            "value" : "Deine Daten exportieren"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Export My Data"
+            "value" : "Export Your Data"
           }
         }
       }
@@ -4202,13 +4202,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch keine Fotos"
+            "value" : "Noch keine Brew Shots"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Brew Photos Yet"
+            "value" : "No Brew Shots Yet"
           }
         }
       }
@@ -4382,13 +4382,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos der Brews"
+            "value" : "Brew Shots"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brew photos"
+            "value" : "Brew Shots"
           }
         }
       }
@@ -5300,13 +5300,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nicht mein Kaffee"
+            "value" : "Nicht dieser Kaffee"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not My Coffee"
+            "value" : "Not This Coffee"
           }
         }
       }
@@ -7910,13 +7910,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos von Brews bleiben nur auf diesem iPhone. Bei einem neuen iPhone werden sie nicht aus einer Sicherung geholt."
+            "value" : "Brew Shots bleiben nur auf diesem iPhone. Bei einem neuen iPhone werden sie nicht aus einer Sicherung geholt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brew photos stay on this phone only. If the phone is replaced, they are not restored from a backup."
+            "value" : "Brew Shots stay on this phone only. If the phone is replaced, they are not restored from a backup."
           }
         }
       }
@@ -7928,13 +7928,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos von Brews sind Teil der Sicherung dieses iPhones bei Apple, in iCloud oder auf einem Computer."
+            "value" : "Brew Shots sind Teil der Sicherung dieses iPhones bei Apple, in iCloud oder auf einem Computer."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brew photos are part of this phone's backup with Apple, in iCloud or on a computer."
+            "value" : "Brew Shots are part of this phone's backup with Apple, in iCloud or on a computer."
           }
         }
       }
@@ -7946,13 +7946,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Fotos von Brews in die Gerätesicherung einbeziehen"
+            "value" : "Brew Shots in die Gerätesicherung einbeziehen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Include brew photos in the device backup"
+            "value" : "Include Brew Shots in the device backup"
           }
         }
       }
@@ -9116,13 +9116,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In meine Rezepte kopieren"
+            "value" : "In deine Rezepte kopieren"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Copy to My Recipes"
+            "value" : "Copy to Your Recipes"
           }
         }
       }
@@ -9602,13 +9602,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch kein Brew. Erfasse einen Brew aus deinem Regal."
+            "value" : "Noch kein Brew. Füge einen Brew aus deinem Regal hinzu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No brews yet. Log a brew from your shelf."
+            "value" : "No brews yet. Add a brew from your shelf."
           }
         }
       }
@@ -11276,13 +11276,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erfasst einen Brew von %@."
+            "value" : "Fügt einen Brew von %@ hinzu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Logs a brew of %@."
+            "value" : "Adds a brew of %@."
           }
         }
       }
@@ -11336,7 +11336,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No brew photos of this bag yet."
+            "value" : "No photos of this bag yet."
           }
         }
       }
@@ -11402,13 +11402,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erfassen"
+            "value" : "Brew hinzufügen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Brew"
+            "value" : "Add Brew"
           }
         }
       }
@@ -11456,7 +11456,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aufgebraucht"
+            "value" : "Leer"
           }
         },
         "en" : {
@@ -11492,13 +11492,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine aufgebrauchte Packung verschwindet aus dem Regal auf dem Startbildschirm. Brews und Durchschnitte bleiben."
+            "value" : "Eine leere Packung verschwindet aus dem Regal auf Start. Brews und Durchschnitte bleiben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A finished bag leaves the shelf scene of the title screen. Its brews and averages stay."
+            "value" : "A finished bag leaves the shelf on Home. Its brews and averages stay."
           }
         }
       }
@@ -11528,7 +11528,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Als aufgebraucht markieren"
+            "value" : "Als leer markieren"
           }
         },
         "en" : {
@@ -11960,13 +11960,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Orte in der Nähe auf dem Startbildschirm zeigen"
+            "value" : "Orte in der Nähe auf Start zeigen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show nearby places on the title screen"
+            "value" : "Show nearby places on Home"
           }
         }
       }
@@ -13166,7 +13166,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tarife werden geladen"
+            "value" : "Abos werden geladen"
           }
         },
         "en" : {
@@ -13184,7 +13184,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Tarife und Preise sind gerade nicht verfügbar. Prüfe deine Verbindung und öffne diesen Bildschirm erneut."
+            "value" : "Die Abos und Preise sind gerade nicht verfügbar. Prüfe deine Verbindung und öffne diesen Bildschirm erneut."
           }
         },
         "en" : {
@@ -13472,7 +13472,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet die Abo-Tarife."
+            "value" : "Öffnet die Abos."
           }
         },
         "en" : {
@@ -13832,7 +13832,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pläne ansehen"
+            "value" : "Abos ansehen"
           }
         },
         "en" : {
@@ -13850,7 +13850,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet die Pläne. Es wird noch nichts gekauft."
+            "value" : "Öffnet die Abos. Es wird noch nichts gekauft."
           }
         },
         "en" : {
@@ -14858,13 +14858,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Kaffee wird nicht mehr angezeigt. Wähle einen anderen auf dem Startbildschirm."
+            "value" : "Dieser Kaffee wird nicht mehr angezeigt. Wähle einen anderen auf Start."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This coffee is not shown any more. Pick another one on the title screen."
+            "value" : "This coffee is not shown any more. Pick another one on Home."
           }
         }
       }

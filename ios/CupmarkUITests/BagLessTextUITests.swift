@@ -14,7 +14,7 @@ final class BagLessTextUITests: XCTestCase {
         "Species not set: showing the arabica values (most coffee is arabica).",
         "The shaded band shows what most graders gave (the middle 80 percent); the tick is the median.",
         "Rate a brew to see your averages here",
-        "No brew photos of this bag yet.",
+        "No photos of this bag yet.",
     ]
 
     @MainActor

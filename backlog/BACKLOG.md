@@ -7278,7 +7278,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: model tests for fresh install, installed with the old switch on and off, second launch; a UI test that the sheet is absent on the second launch and opens from Settings.
 
 ### M14-T11 iOS: one word per action
-- status: todo
+- status: needs-mac-verification (2026-12-08, builder: unit tests `RetiredWordsTests`, `LocalizationTests`, `BagPolishTests`, `BrewPhotosModelTests`, `BrewPhotoGalleryModelTests` and the UI classes `BagScreenUITests`, `BagLessTextUITests`, `BrewPhotoUITests`, `BrewPhotoGalleryUITests`, `BrewPhotoBackupUITests`, `HomeScreenUITests`, `FinishedBagsUITests`, `ShelfSwipeUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; every retired variant of the word table is gone from the strings in both languages; `RetiredWordsTests` lists them as patterns, checks every compiled string and `L10n.swift` outside comments and pins the replacing words; no key and no identifier changed; decided beyond the table and noted under it in docs/04: "Not This Coffee" / "Nicht dieser Kaffee", "Copy to Your Recipes" / "In deine Rezepte kopieren", "Brew Shots" for the pictures in Settings and the gallery's summary and empty state, "Photos of this brew" in the brew's own counter; the bag action caption is now "Add Brew" / "Brew hinzufügen", which makes the German caption smaller, still within `BagPolishTests`; the website's words are not part of this task)
 - owner: ios-engineer
 - batch: ios-design-2
 - depends: M14-T1, M14-T6 (the menu word disappears there), M2-T183 (bag screen strings)

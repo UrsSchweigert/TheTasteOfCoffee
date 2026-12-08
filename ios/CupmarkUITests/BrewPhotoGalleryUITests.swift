@@ -107,7 +107,7 @@ final class BrewPhotoGalleryUITests: XCTestCase {
 
         // All three fixture photos, with the count as the value.
         waitForCount(app, "value == '3'")
-        XCTAssertEqual(count.label, "Brew photos")
+        XCTAssertEqual(count.label, "Brew Shots")
         XCTAssertEqual(photoCells(app).count, 3)
         let firstLabel = photoCells(app).element(boundBy: 0).label
         XCTAssertTrue(firstLabel.contains(" bag, "), "the photo's label has method, bag and date: \(firstLabel)")
