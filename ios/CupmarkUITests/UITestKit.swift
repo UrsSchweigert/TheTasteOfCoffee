@@ -127,11 +127,13 @@ enum UITestKit {
     /// control. On iOS 27 a drag that started on a control of the rating form moved it and did not scroll the form, so a
     /// swipe from the window's centre was intermittent there; the rows of beans (M2-T140) end before the margin too.
     /// Top and bottom 0.7 and 0.3 of the height, like a swipe.
+    /// `leading` puts the drag in the left margin instead (x about 0.055), where no scroll indicator is: see `scrollDown`.
     @MainActor
-    private static func marginDrag(_ app: XCUIApplication, from: CGFloat, to: CGFloat, velocity: XCUIGestureVelocity) {
+    private static func marginDrag(_ app: XCUIApplication, from: CGFloat, to: CGFloat, velocity: XCUIGestureVelocity, leading: Bool = false) {
         let window = app.windows.firstMatch
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.945, dy: from))
-        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.945, dy: to))
+        let x: CGFloat = leading ? 0.055 : 0.945
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: from))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: to))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: velocity, thenHoldForDuration: 0)
     }
 
@@ -141,10 +143,13 @@ enum UITestKit {
         marginDrag(app, from: 0.7, to: 0.3, velocity: velocity)
     }
 
-    /// Scrolls the content down (the finger moves down), in the right margin.
+    /// Scrolls the content down (the finger moves down), in the right margin, or with `leading` in the left one.
+    /// The left one is for a screen that is near its top and was scrolled a moment ago: the scroll indicator still
+    /// shows then, at the right edge and at the height where this drag starts, and a drag that starts on it moves the
+    /// indicator, as it does for a person: the finger goes down and the screen runs to its end (iOS 27.2, 2026-12-08).
     @MainActor
-    static func scrollDown(_ app: XCUIApplication, velocity: XCUIGestureVelocity = .default) {
-        marginDrag(app, from: 0.3, to: 0.7, velocity: velocity)
+    static func scrollDown(_ app: XCUIApplication, velocity: XCUIGestureVelocity = .default, leading: Bool = false) {
+        marginDrag(app, from: 0.3, to: 0.7, velocity: velocity, leading: leading)
     }
 
     /// Swipes up and returns whether the content moved. False means the end of the scroll, and
@@ -197,14 +202,18 @@ enum UITestKit {
         }
     }
 
-    /// Scrolls back towards the top until `element` is built, then into reach (`scrollToMiddle` looks further down
-    /// for a row that is not built). For a row above the one a test just used, as the bag screen's diagram under
-    /// the action bar (M2-T198) is above the group with its chips and bars. Returns whether the element is there.
+    /// Scrolls back towards the top until `element` is built and its middle is below the top tenth of the window,
+    /// then into reach (`scrollToMiddle` looks further down for a row that is not built). For a row above the one a
+    /// test just used, as the bag screen's diagram under the action bar (M2-T198) is above the group with its chips
+    /// and bars. Returns whether the element is there.
+    /// The drags are in the left margin: this ends near the top of the screen, where a drag in the right margin took
+    /// hold of the scroll indicator and sent the screen to its end, away from the element (see `scrollDown`).
     @MainActor
     static func scrollBackUp(to element: XCUIElement, in app: XCUIApplication, attempts: Int = 12) -> Bool {
+        let height = max(app.windows.firstMatch.frame.height, 1)
         var tries = 0
-        while !element.exists && tries < attempts {
-            scrollDown(app, velocity: .slow)
+        while tries < attempts, !element.exists || element.frame.midY < 0.1 * height {
+            scrollDown(app, velocity: .slow, leading: true)
             tries += 1
         }
         guard element.exists else {
