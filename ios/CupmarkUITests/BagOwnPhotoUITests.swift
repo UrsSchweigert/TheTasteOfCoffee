@@ -54,10 +54,13 @@ final class BagOwnPhotoUITests: XCTestCase {
             )
             context?.draw(dot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
         }
-        // The backdrop is the bag as the shelf draws it, label included (M7-T108): the middle of the bag is its
-        // label, so the margin has one of the made-up package's colours, its blue or its red band. The stock art
-        // (kraft, black or cream) has its red, green and blue close together.
-        return max(Int(bytes[0]), Int(bytes[2])) > 2 * Int(bytes[1])
+        // The backdrop is the bag as the shelf draws it (M7-T108), without the name and so without a cream strip or
+        // label (follow-up of 2026-12-08): the middle of the bag is the package's front, or the bag's own colour
+        // where no front could be cut, so the margin has one of the made-up package's colours, its blue or its red
+        // band. The stock art (kraft, black or cream) has no blue above its red and green, and no red twice its green.
+        let red = Int(bytes[0]), green = Int(bytes[1]), blue = Int(bytes[2])
+        let isBlue: Bool = blue > red + 20 && blue > green + 20
+        return isBlue || red > 2 * green
     }
 
     @MainActor

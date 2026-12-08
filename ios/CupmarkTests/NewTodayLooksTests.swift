@@ -47,7 +47,7 @@ final class NewTodayLooksTests: XCTestCase {
         let card = card(image: "pic", index: 2)
         let choice = looks.choice(for: card)
         XCTAssertEqual(choice.artName, HomeBagArt.names[2], "the stock bag while the picture loads")
-        XCTAssertEqual(BagFigureComposition(choice).label, .plain)
+        XCTAssertEqual(BagFigureComposition(choice, hasText: false).label, .plain)
     }
 
     func testACardWithAPictureIsDrawnWithTheLookOnceItIsMade() async throws {
@@ -59,10 +59,25 @@ final class NewTodayLooksTests: XCTestCase {
         let choice = looks.choice(for: card)
         XCTAssertNil(choice.artName)
         XCTAssertNotNil(choice.look)
-        XCTAssertEqual(BagFigureComposition(choice).label, .photo, "the package's front is on the bag, as on the shelf")
+        XCTAssertEqual(BagFigureComposition(choice, hasText: false).label, .front, "the package's front is on the bag, with no cream strip")
         // Made once: the card appearing again asks nothing.
         await looks.load(card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 1)
+    }
+
+    /// The owner's phone check of 2026-12-08: a card whose picture gives colours but no front showed the bag with an
+    /// empty cream label. It is the bag in the package's colour with no label.
+    func testACardWhoseLookHasNoFrontIsDrawnWithoutALabelNeverAnEmptyOne() async throws {
+        let looks = looks(BagLookFixtures.vision(words: []))
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let card = card(image: "pic")
+        await looks.load(card.imageID, read: read(reader))
+        let look = try XCTUnwrap(looks.choice(for: card).look, "the picture gives a look")
+        XCTAssertNil(look.label, "no words, no front")
+        let label = BagFigureComposition(looks.choice(for: card), hasText: false).label
+        XCTAssertEqual(label, .bare)
+        XCTAssertNotEqual(label, .colour, "no empty cream label")
     }
 
     func testAPoorLookIsTheStockBagAndIsNotMadeAgain() async throws {

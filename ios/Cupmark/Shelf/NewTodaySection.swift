@@ -66,6 +66,10 @@ struct NewTodaySection: View {
         .overlay(alignment: .topLeading) {
             lookMarker(card)
         }
+        .overlay(alignment: .topTrailing) {
+            // UI tests only: which label the card's bag is drawn with (never an empty one).
+            BagFigureMarker(choice: looks.choice(for: card), prefix: "home-new-today")
+        }
     }
 
     private var pictureReader: NewTodayLooks.ReadPicture? {
@@ -94,8 +98,9 @@ struct NewTodaySection: View {
 }
 
 /// One card: a bag as the shelf draws it (`BagFigure`, M7-T108) above the coffee's name and the roaster. The bag looks
-/// like the coffee's own package once the look is made from its picture; it is the stock bag while the picture
-/// loads, when there is none and when the look is poor. CoffeeDB text, verbatim; the bag is decoration and hidden
+/// like the coffee's own package once the look is made from its picture: the package's colour with its front on it,
+/// or with no label where no front could be cut (never an empty cream label; owner's phone check, 2026-12-08). It is
+/// the stock bag while the picture loads, when there is none and when the look is poor. CoffeeDB text, verbatim; the bag is decoration and hidden
 /// from VoiceOver.
 struct NewTodayCardView: View {
     static let artHeight: CGFloat = 72

@@ -66,7 +66,8 @@ enum UITestFixtures {
     }
 
     /// Launch argument (M2-T156), used together with `labelPhotoArgument`: the first bag's own photo is a large
-    /// made-up package, so the shelf bag gets a photo label and not only colours.
+    /// made-up package, so the shelf bag gets a photo label and not only colours. With the pick flow's argument the
+    /// picture of the first "New today" coffee is that package too (`GET /catalogue_pictures/<pickPictureID>`).
     static let packageLookArgument = "-CupmarkUITestPackageLook"
 
     /// A made-up package on a white table: a blue bag with a red band. No text: the stand-in for Vision says where

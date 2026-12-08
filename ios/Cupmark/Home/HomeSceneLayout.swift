@@ -222,6 +222,13 @@ struct HomeSceneLayout: Equatable, Sendable {
     }
 
     var colourLabelFrame: CGRect { artRect(Scene.colourLabel) }
+
+    /// The package's front on a bag without texts (the bag screen, a "New today" card): as wide as the photo label
+    /// and where the colour label is, so it covers the art's printed label and no cream strip is under it. Its shape
+    /// is the photo's within a pixel or two of the art, so the front is not cut visibly.
+    var frontLabelFrame: CGRect {
+        CGRect(x: photoLabelFrame.minX, y: colourLabelFrame.minY, width: photoLabelFrame.width, height: colourLabelFrame.height)
+    }
     var colourBandTop: CGFloat { CGFloat(Scene.colourBandTop) * artScale }
     var colourBandBottom: CGFloat { CGFloat(Scene.colourBandBottom) * artScale }
 

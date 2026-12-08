@@ -111,6 +111,12 @@ struct BagLook: Sendable {
     let bag: CGImage
     let label: CGImage?
     let accent: PackageRGB
+    /// The colour of the bag's body just above and below its label, read from `bag`: a bag drawn without a label (no
+    /// front, no name to write) takes it for the art's printed label, so no empty label shows (M7-T108 follow-up).
+    let body: PackageRGB
+    /// Whether `bag` has a printed label of another colour than its body (the black art has one, the cream art has
+    /// none).
+    let hasPrintedLabel: Bool
     let backdrop: CGImage?
 
     /// Nil for a record without a look.
@@ -122,7 +128,44 @@ struct BagLook: Sendable {
         }
         self.bag = bag
         self.accent = accent
+        let colours = BagLook.artColours(of: bag)
+        body = colours?.body ?? accent
+        hasPrintedLabel = colours.map { $0.body.distance($0.label) > BagLook.printedLabelDistance } ?? false
         label = record.label.flatMap { BagLookMaker.decode($0, maxPixelSize: size) }
         backdrop = record.backdrop.flatMap { BagLookMaker.decode($0, maxPixelSize: size) }
+    }
+
+    /// A printed label is at least this far from the body's colour; the folds of a bag without one stay well below.
+    static let printedLabelDistance = 0.15
+
+    /// The mean colours of the body in a strip above and a strip below the label (the bag's shade where the label
+    /// is) and of the middle of the art's label area, on a small copy of the bag; nil when no bitmap can be made or a
+    /// part is see-through.
+    static func artColours(of bag: CGImage) -> (body: PackageRGB, label: PackageRGB)? {
+        let width = 50, height = 68
+        guard let pixels = PixelImage(bag, width: width, height: height) else {
+            return nil
+        }
+        func mean(x: Range<Int>, rows: [Range<Int>]) -> PackageRGB? {
+            var colours: [PackageRGB] = []
+            for y in rows {
+                for row in (height * y.lowerBound / 340)..<(height * y.upperBound / 340) {
+                    for column in (width * x.lowerBound / 250)..<(width * x.upperBound / 250) {
+                        let (colour, alpha) = pixels.colour(column, row)
+                        if alpha > 0.9 {
+                            colours.append(colour)
+                        }
+                    }
+                }
+            }
+            return colours.isEmpty ? nil : PackageRGB.mean(colours)
+        }
+        // In pixels of the 250 by 340 art: the body above and below the colour label's place (121 to 299), and the
+        // middle of the label area.
+        guard let body = mean(x: 70..<215, rows: [95..<118, 302..<318]),
+              let label = mean(x: 100..<180, rows: [170..<250]) else {
+            return nil
+        }
+        return (body, label)
     }
 }

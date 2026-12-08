@@ -444,6 +444,10 @@ struct ShelfEntryEditorScreen: View {
                 // tap in its middle misses the badge. The button carries its own (the name is read before it).
                 ZStack(alignment: .bottomTrailing) {
                     BagGraphicView(choice: graphic, layout: BagPackagePhotoSize.layout(screen: wholeScreen))
+                        .overlay(alignment: .topLeading) {
+                            // UI tests only: which label the bag is drawn with.
+                            BagFigureMarker(choice: graphic, prefix: "shelf-entry-bag")
+                        }
                     ownPhotoButton
                 }
             }
