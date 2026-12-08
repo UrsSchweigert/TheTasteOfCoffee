@@ -5441,6 +5441,19 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Blocked coffees do not appear. The home screen does not wait for the shelf to load.
   - Unit and UI tests cover entitled, not entitled and empty; targets are 44 pt and nothing is cut at the largest Dynamic Type size; strings through the catalogue; `scripts/check-no-free-text.sh` passes.
 
+### M7-T128 iOS: coffee explanations shown directly, in five wordings each
+- status: todo
+- owner: ios-engineer
+- depends: M7-T114
+- implements: owner request of 2026-12-08, phone check of #443 (issue #445): the texts directly on the page, not behind the "i", and five different wordings for each so they do not repeat
+- notes: the texts are ours, bundled with the app (not from CoffeeDB, not assembled from parts). No server or contract change. The next app batch after ios-nearby.
+- acceptance:
+  - On the coffee page the explanations for origin, variety and process are visible directly under their values; no tap is needed.
+  - Each of the 94 explained ids has five wordings in en and de that differ in sentence structure and in which fact leads, with the same facts and nothing new that is unchecked; at most 280 characters each (tests for count, length and no identical pair).
+  - The wording is chosen from the coffee and the attribute, so one coffee page reads the same every time and neighbouring coffees tend to differ (test). Within one page no two blocks start the same way.
+  - The reviewer checks the facts of all wordings; the owner reads a sample on the phone.
+  - Readable at the largest Dynamic Type size; `scripts/check-ios-strings.mjs` and `scripts/check-no-free-text.sh` pass.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
