@@ -252,6 +252,74 @@ test('the ios group runs the smoke set by default when the change touches ios/Cu
   assert.equal(uiAfter(committed('docs/a.md')), false);
 });
 
+// ADR 0075: xcodebuild is silent about an `-only-testing` id that names no test, so the smoke step
+// counts. Run for real in a throwaway repository, with a stub `xcodebuild` first on PATH.
+function smokeRun({ executed, list } = {}) {
+  const repo = mkdtempSync(join(tmpdir(), 'local-check-smoke-'));
+  try {
+    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
+      mkdirSync(dirname(join(repo, f)), { recursive: true });
+      copyFileSync(join(root, f), join(repo, f));
+    }
+    if (list !== undefined) writeFileSync(join(repo, 'scripts', 'ci', 'smoke-ui-tests.txt'), list);
+    mkdirSync(join(repo, 'ios'));
+    mkdirSync(join(repo, 'bin'));
+    writeFileSync(
+      join(repo, 'bin', 'xcodebuild'),
+      `#!/bin/bash
+echo "$*" >> "${repo}/xcodebuild.log"
+case "$*" in
+  -version) echo "Xcode 99" ;;
+  *-only-testing:CupmarkUITests/*) printf '\\t Executed %s tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' "$FAKE_EXECUTED" ;;
+  *-only-testing:CupmarkTests*) printf '\\t Executed 5 tests, with 0 failures (0 unexpected) in 1.0 (1.0) seconds\\n' ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    const r = spawnSync('bash', [join(repo, 'scripts', 'local-check.sh'), '--only', 'ios', '--ui-smoke'], {
+      encoding: 'utf8',
+      env: { PATH: `${join(repo, 'bin')}:${process.env.PATH}`, HOME: repo, ...GIT_ENV, CUPMARK_SIM_DESTINATION: 'platform=iOS Simulator,id=stub', LOCAL_CHECK_LOG_DIR: join(repo, 'logs'), FAKE_EXECUTED: String(executed) },
+    });
+    let calls = '';
+    try {
+      calls = readFileSync(join(repo, 'xcodebuild.log'), 'utf8');
+    } catch {
+      // nothing was run
+    }
+    return { status: r.status, out: r.stdout + r.stderr, calls };
+  } finally {
+    rmSync(repo, { recursive: true, force: true });
+  }
+}
+const smokeEntries = readFileSync(join(root, 'scripts', 'ci', 'smoke-ui-tests.txt'), 'utf8')
+  .split('\n')
+  .filter((l) => l.trim() && !l.trim().startsWith('#')).length;
+
+test('the smoke step fails when xcodebuild executed another number of tests than the list names', () => {
+  const ok = smokeRun({ executed: smokeEntries });
+  assert.equal(ok.status, 0, ok.out);
+  assert.match(ok.out, /local-check: OK .*smoke set/);
+  const fewer = smokeRun({ executed: smokeEntries - 1 });
+  assert.equal(fewer.status, 1, fewer.out);
+  assert.match(fewer.out, new RegExp(`FAILED \\[ios\\] the smoke set names ${smokeEntries} tests, xcodebuild executed ${smokeEntries - 1}\\.`));
+  assert.doesNotMatch(fewer.out, /local-check: OK/);
+  assert.equal(smokeRun({ executed: 0 }).status, 1);
+});
+
+test('an entry of the smoke list that is not a test id is refused before anything runs', () => {
+  const good = 'CupmarkUITests/HomeScreenUITests/testABagTileOpensTheBagScreen  # the reason\n';
+  for (const bad of ['CupmarkUITests/HomeScreenUITests', 'HomeScreenUITests/testA', 'CupmarkUITests/Home/testA;touch${IFS}x', 'CupmarkUITests/Home/testA$(id)', 'CupmarkTests/Home/testA', 'CupmarkUITests/Home/testA -skip-testing:x']) {
+    const r = smokeRun({ executed: 1, list: `${good}${bad}\n` });
+    assert.equal(r.status, 1, `${bad}: ${r.out}`);
+    assert.match(r.out, /smoke-ui-tests\.txt: not a test id/);
+    assert.doesNotMatch(r.calls, /test-without-building/, `${bad}: no test step ran`);
+  }
+  const empty = smokeRun({ executed: 0, list: '# nothing\n' });
+  assert.equal(empty.status, 1);
+  assert.match(empty.out, /names no test/);
+  assert.equal(smokeRun({ executed: 1, list: good }).status, 0);
+});
+
 test('the path list is the one of ci.yml, not a copy', () => {
   const text = readFileSync(SCRIPT, 'utf8');
   for (const entry of ci.jobs.changes.steps.find((s) => s.id === 'diff').env.IOS_PATHS.split(/\s+/)) {

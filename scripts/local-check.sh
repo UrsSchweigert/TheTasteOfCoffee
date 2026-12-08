@@ -212,6 +212,31 @@ if [ "$run_ios" = 1 ] && [ "$ui_mode" = none ]; then
   echo "local-check: WARNING: the UI tests are NOT run here, and CI does not run them (ADR 0056). A change to a screen needs --ui-smoke before the push." >&2
 fi
 
+# ADR 0075: the smoke set is read here, before any step runs: only the tests of the list,
+# one `-only-testing:` each. The text after a `#` on a line is the reason the test is in
+# the set.
+only_args=""
+smoke_count=0
+if [ "$ui_mode" = smoke ]; then
+  while read -r entry || [ -n "$entry" ]; do
+    entry="${entry%$'\r'}"
+    entry="${entry%%#*}"
+    entry="$(printf '%s' "$entry" | tr -d '[:space:]')"
+    [ -n "$entry" ] || continue
+    # Nothing but a test id reaches the command line (it is run through eval).
+    if ! [[ "$entry" =~ ^CupmarkUITests/[A-Za-z0-9_]+/test[A-Za-z0-9_]+$ ]]; then
+      echo "local-check: scripts/ci/smoke-ui-tests.txt: not a test id (CupmarkUITests/Class/testMethod): $entry" >&2
+      exit 1
+    fi
+    only_args="$only_args -only-testing:$entry"
+    smoke_count=$((smoke_count + 1))
+  done < scripts/ci/smoke-ui-tests.txt
+  if [ "$smoke_count" -eq 0 ]; then
+    echo "local-check: scripts/ci/smoke-ui-tests.txt names no test" >&2
+    exit 1
+  fi
+fi
+
 # ---- Steps ----
 # One folder per checkout, so two worktrees can run at once without mixing their logs.
 log_dir="${LOCAL_CHECK_LOG_DIR:-${TMPDIR:-/tmp}/cupmark-local-check/$(basename "$root")}"
@@ -371,23 +396,19 @@ if [ "$run_ios" = 1 ]; then
     fi
     ui_timeouts="-test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 300"
     if [ "$ui_mode" = smoke ]; then
-      # ADR 0075: only the tests of the list, one `-only-testing:` each. The text after a
-      # `#` on a line is the reason the test is in the set.
-      only_args=""
-      while read -r entry || [ -n "$entry" ]; do
-        entry="${entry%$'\r'}"
-        entry="${entry%%#*}"
-        entry="$(printf '%s' "$entry" | tr -d '[:space:]')"
-        [ -n "$entry" ] || continue
-        only_args="$only_args -only-testing:$entry"
-      done < scripts/ci/smoke-ui-tests.txt
-      if [ -z "$only_args" ]; then
-        echo "local-check: scripts/ci/smoke-ui-tests.txt names no test" >&2
-        exit 1
-      fi
       fail_hint="the smoke set failed: fix it, then run scripts/local-check.sh --ui-full before the push (ADR 0075)."
       step ios ios "xcodebuild test-without-building $xc_args$only_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
       fail_hint=""
+      if [ "$list_only" != 1 ]; then
+        # xcodebuild runs what it finds and says nothing about an id that names no test
+        # (a renamed test): a green run of fewer tests than the list is a failure.
+        smoke_log="$log_dir/$(printf '%02d' "$step_count")-ios.log"
+        executed="$(grep -E '^[[:space:]]*Executed [0-9]+ tests?, with' "$smoke_log" | tail -1 | sed -E 's/^[[:space:]]*Executed ([0-9]+) .*/\1/')"
+        if [ "${executed:-0}" != "$smoke_count" ]; then
+          echo "local-check: FAILED [ios] the smoke set names $smoke_count tests, xcodebuild executed ${executed:-0}. A test of scripts/ci/smoke-ui-tests.txt was renamed or removed. Full output: $smoke_log"
+          exit 1
+        fi
+      fi
     else
       step ios ios "xcodebuild test-without-building $xc_args -only-testing:CupmarkUITests -skip-testing:CupmarkUITests/AccessibilityAuditTests$skip_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
     fi

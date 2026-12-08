@@ -12,7 +12,7 @@ Nothing in the repository installs the job. The lead installs it once, with the 
 
 | File | What it is |
 | --- | --- |
-| `full-ui-run.sh` | The run. `--status` prints the newest summary, `--dry-run` says what a run would do. |
+| `full-ui-run.sh` | The run. `--status` prints the summary of the newest finished run, `--dry-run` says what a run would do. |
 | `app.cupmark.nightly-ui.plist.template` | The launchd job, with placeholders. 02:30 every night. |
 | `../nightly-full-ui-run.test.mjs` | Tests of the script against stubs (no simulator needed). |
 
@@ -24,6 +24,8 @@ Nothing in the repository installs the job. The lead installs it once, with the 
 4. It creates a new simulator named `cupmark-nightly-<date>`, runs `scripts/local-check.sh --only ios --ui-full` of that checkout on it (build, StoreKit prime, unit tests, the full UI suite), and deletes the simulator, whatever the result. It never touches another simulator.
 5. It writes the log, the summary and, on a pass, the `last-success` marker.
 
+A start that is `SKIPPED` ran no test. It is recorded apart (`last-skip`) and never replaces the summary of the newest finished run, so a skip cannot hide a failure.
+
 It never pushes, deploys, or touches AWS. Its only network use is `git fetch`.
 
 ## Where the results are
@@ -32,9 +34,11 @@ Everything is under `~/.cupmark/nightly/` (`CUPMARK_NIGHTLY_DIR`):
 
 | Path | Content |
 | --- | --- |
-| `latest-summary.txt` | The newest summary. One `cat` is enough. |
-| `summaries/summary-<date>_<time>.txt` | One per run, kept 14 days. |
-| `logs/full-ui-<date>_<time>.log` | The output of `local-check.sh`, kept 14 days. |
+| `latest-summary.txt` | The summary of the newest finished run (`PASS` or `FAIL`). One `cat` is enough. |
+| `summaries/summary-<stamp>.txt` | One per finished run, kept 14 days. The stamp is date, time with seconds, and the process id. |
+| `last-skip`, `summaries/skip-<stamp>.txt` | The newest skipped start and why; one file per skip, kept 14 days. |
+| `logs/full-ui-<stamp>.log` | The output of `local-check.sh`, kept 14 days. Every start has its own file. |
+| `lock/` | Held while a run is active: its process id and start time. |
 | `steps/` | The step logs of the newest run; the xcodebuild output of the UI tests is the last `*-ios.log`. |
 | `last-success` | Written on a pass: time, date, commit. |
 | `last-run` | Written when the tests ran, pass or fail. |
@@ -55,10 +59,10 @@ failed tests:
   PaywallUITests/testSettingsShowsTheSubscriptionRow
 note: local-check: FAILED [ios] xcodebuild test-without-building ...
 last success: 2026-12-08 02:30 9f8e7d6 Another subject (origin/main)
-log: /Users/<name>/.cupmark/nightly/logs/full-ui-2026-12-09_0230.log
+log: /Users/<name>/.cupmark/nightly/logs/full-ui-2026-12-09_023000-4711.log
 ```
 
-`result` is `PASS`, `FAIL` or `SKIPPED`. A line that starts with `!!! MISSED` says that no run finished in the last 36 hours.
+`result` is `PASS` or `FAIL` there, and `SKIPPED` in `last-skip`. A line that starts with `!!! NIGHTLY UI RUN MISSED` says that no run finished in the last 36 hours.
 
 ## The duty to check it (ADR 0075)
 
@@ -68,10 +72,16 @@ The lead runs this at the start of every session and before telling the owner to
 scripts/nightly/full-ui-run.sh --status
 ```
 
-It prints the newest summary and exits 0 only when the newest run passed and is not older than 36 hours. It says loudly (`!!! NIGHTLY UI RUN MISSED`) when no run finished in that time: the job is not installed, the Mac was off, or every night was skipped.
+It prints the summary of the newest finished run and exits 0 only when that run passed and is not older than 36 hours. It also says:
+
+- `!!! NIGHTLY UI RUN MISSED` when no run finished in that time: the job is not installed, the Mac was off or asleep, or every night was skipped;
+- `a run is in progress (pid ...)` when a run holds the lock right now (the summary below it is then the one before);
+- `the newest start was SKIPPED, after the run above`, with the reason, when the last start ran no test.
+
+What to do:
 
 - `FAIL`: tell the owner in plain words what failed, and open a GitHub issue for a real failure (the label `human` only when the owner must act). No build until `scripts/local-check.sh --ui-full` is green.
-- `MISSED` or `SKIPPED` for more than one night: find out why (below), and run `scripts/local-check.sh --ui-full` by hand before a build.
+- `!!! NIGHTLY UI RUN MISSED`, or a skipped start for more than one night: find out why (below), and run `scripts/local-check.sh --ui-full` by hand before a build.
 
 ## Install (the lead, once, after this change is on `main`)
 
@@ -124,8 +134,15 @@ To change the time or a setting: `bootout`, edit the plist, `bootstrap` again. T
 
 - `launchctl print gui/$(id -u)/app.cupmark.nightly-ui` shows the state, the last exit code (0 pass, 1 fail, 3 skipped) and the number of runs. "Could not find service" means the job is not loaded.
 - `~/.cupmark/nightly/launchd.err.log` holds what went wrong before the script could write a summary (for example `node` not found: fix `__NODE_BIN__`).
-- A Mac that is asleep at 02:30 runs the job when it next wakes; a Mac that is switched off, or a logged-out user, skips the night. The simulator needs the logged-in desktop session, so the job is a LaunchAgent of the user, not a daemon.
-- A session of the lead that builds at 02:30 makes the night `SKIPPED`. The summary says which process was in the way.
+- **A Mac that sleeps through 02:30 does not run the job at 02:30.** launchd starts it once when the Mac next wakes, which is usually when the lead or the owner starts working in the morning. Then one of two things happens: a build or a UI run is already active and the start is `SKIPPED` (no full run that day), or nothing is active yet and the full run starts and loads the Mac for about 100 minutes of the morning. Neither is what is wanted, so either keep the Mac awake at night (on power, sleep off) or let it wake itself five minutes before the job. The line for that, for the owner to run once if wanted (it changes a system setting and asks for the password; nothing here runs it):
+
+  ```
+  sudo pmset repeat wakeorpoweron MTWRFSU 02:25:00
+  ```
+
+  `pmset -g sched` shows the schedule and `sudo pmset repeat cancel` removes it. A laptop with the lid closed and no power may still not wake fully; the summary of the next morning shows whether it worked.
+- A Mac that is switched off, or a logged-out user, skips the night. The simulator needs the logged-in desktop session, so the job is a LaunchAgent of the user, not a daemon.
+- A session of the lead that builds at 02:30 makes the night `SKIPPED`. `last-skip` (shown by `--status`) says which process was in the way.
 
 ## Settings
 

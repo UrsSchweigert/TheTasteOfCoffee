@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,8 +76,8 @@ function setup({ ui = UI_PASS, checkout = true } = {}) {
       env: { PATH: `${bin}:/usr/bin:/bin`, HOME: fake, FAKE_DIR: fake, CUPMARK_NIGHTLY_DIR: dir, CUPMARK_NIGHTLY_REPO: join(fake, 'repo'), ...env },
     });
     const calls = existsSync(join(fake, 'calls.log')) ? readFileSync(join(fake, 'calls.log'), 'utf8') : '';
-    const summary = existsSync(join(dir, 'latest-summary.txt')) ? readFileSync(join(dir, 'latest-summary.txt'), 'utf8') : '';
-    return { status: r.status, out: r.stdout + r.stderr, calls, summary };
+    const read = (name) => (existsSync(join(dir, name)) ? readFileSync(join(dir, name), 'utf8') : '');
+    return { status: r.status, out: r.stdout + r.stderr, calls, summary: read('latest-summary.txt'), skip: read('last-skip') };
   };
   return { fake, dir, run };
 }
@@ -87,15 +87,15 @@ test('a pass: a clean simulator is created and deleted, the full suite runs, and
   const { dir, run } = setup();
   const r = run();
   assert.equal(r.status, 0, r.out);
-  assert.match(r.calls, /git -C .*\/checkout checkout --quiet --detach origin\/main/);
-  assert.match(r.calls, /xcrun simctl create cupmark-nightly-\d{4}-\d\d-\d\d_\d{4} iPhone 18 Pro com\.apple\.CoreSimulator\.SimRuntime\.iOS-27-2\n/, 'the newest plain iOS runtime');
+  assert.match(r.calls, /git -C .*\/checkout checkout --force --quiet --detach origin\/main/);
+  assert.match(r.calls, /xcrun simctl create cupmark-nightly-\d{4}-\d\d-\d\d_\d{6}-\d+ iPhone 18 Pro com\.apple\.CoreSimulator\.SimRuntime\.iOS-27-2\n/, 'the newest plain iOS runtime');
   assert.match(r.calls, new RegExp(`local-check --only ios --ui-full dest=platform=iOS Simulator,id=${UDID}\\n`));
   // Its own simulator goes, and the leftover of a crashed night; no other device is touched.
   assert.match(r.calls, new RegExp(`xcrun simctl delete ${UDID}`));
   assert.match(r.calls, new RegExp(`xcrun simctl delete ${OLD_UDID}`));
   assert.doesNotMatch(r.calls, /99999999|erase|delete (all|unavailable)/);
   assert.ok(r.calls.indexOf('local-check') < r.calls.lastIndexOf(`simctl delete ${UDID}`));
-  for (const line of [/^result: PASS$/m, /^date: \d{4}-\d\d-\d\d \d\d:\d\d$/m, /^commit: abc1234 The newest commit \(origin\/main\)$/m, /^duration: \d+ min$/m, /^tests: 3 run, 3 passed, 0 failed$/m, /^failed tests: none$/m, /^last success: \d{4}-.* abc1234/m, /^log: .*\/logs\/full-ui-.*\.log$/m]) {
+  for (const line of [/^result: PASS$/m, /^date: \d{4}-\d\d-\d\d \d\d:\d\d$/m, /^commit: abc1234 The newest commit \(origin\/main\)$/m, /^duration: \d+ min$/m, /^tests: 3 run, 3 passed, 0 failed$/m, /^failed tests: none$/m, /^last success: \d{4}-.* abc1234/m, /^log: .*\/logs\/full-ui-\d{4}-\d\d-\d\d_\d{6}-\d+\.log$/m]) {
     assert.match(r.summary, line);
   }
   assert.doesNotMatch(r.summary, /MISSED/, 'the first run has nothing to miss');
@@ -130,8 +130,10 @@ test('it refuses to start while an Xcode build, a UI run or the local check is a
     const { dir, run } = setup();
     const r = run([], { FAKE_BUSY: busy });
     assert.equal(r.status, 3, `${busy}: ${r.out}`);
-    assert.match(r.summary, /^result: SKIPPED$/m);
-    assert.match(r.summary, /^note: not started: /m);
+    assert.match(r.skip, /^result: SKIPPED$/m);
+    assert.match(r.skip, /^note: not started: /m);
+    assert.equal(r.summary, '', 'a skip is not a finished run');
+    assert.equal(readdirSync(join(dir, 'summaries')).filter((f) => f.startsWith('skip-')).length, 1);
     assert.doesNotMatch(r.calls, /simctl create|local-check|git/);
     assert.ok(!existsSync(join(dir, 'last-run')) && !existsSync(join(dir, 'last-success')));
   }
@@ -141,10 +143,14 @@ test('it refuses to start under a live lock or with too little disk, and takes o
   const live = setup();
   mkdirSync(join(live.dir, 'lock'), { recursive: true });
   writeFileSync(join(live.dir, 'lock', 'pid'), `${process.pid}\n`);
+  writeFileSync(join(live.dir, 'lock', 'started'), '2026-12-08 02:30\n');
   const r = live.run();
   assert.equal(r.status, 3, r.out);
-  assert.match(r.summary, /holds the lock/);
-  assert.ok(existsSync(join(live.dir, 'lock', 'pid')), "the other run's lock stays");
+  assert.match(r.skip, /holds the lock/);
+  assert.equal(readFileSync(join(live.dir, 'lock', 'pid'), 'utf8'), `${process.pid}\n`, "the other run's lock stays");
+  const inProgress = live.run(['--status']);
+  assert.match(inProgress.out, new RegExp(`a run is in progress \\(pid ${process.pid}, started 2026-12-08 02:30\\)`));
+  assert.equal(readFileSync(join(live.dir, 'lock', 'pid'), 'utf8'), `${process.pid}\n`, '--status leaves the lock alone');
 
   const stale = setup();
   mkdirSync(join(stale.dir, 'lock'), { recursive: true });
@@ -154,7 +160,7 @@ test('it refuses to start under a live lock or with too little disk, and takes o
   const full = setup();
   const low = full.run([], { FAKE_FREE_GB: '12' });
   assert.equal(low.status, 3, low.out);
-  assert.match(low.summary, /only 12 GB free on the disk, 30 GB are needed/);
+  assert.match(low.skip, /only 12 GB free on the disk, 30 GB are needed/);
   assert.doesNotMatch(low.calls, /simctl create|local-check/);
   assert.ok(!existsSync(join(full.dir, 'checkout', 'ios', 'DerivedData')), 'its own build products are freed first');
   assert.ok(!existsSync(join(full.dir, 'lock')));
@@ -169,7 +175,7 @@ test('a missed night is said loudly, in the summary and by --status, until a run
   assert.match(status.out, /^!!! NIGHTLY UI RUN MISSED: no nightly run finished in the last 7[12] hours \(the last one: 2026-12-0X 02:30 old1234/m);
   assert.doesNotMatch(status.calls, /./, '--status starts nothing');
   const skipped = run([], { FAKE_BUSY: 'xcodebuild' });
-  assert.match(skipped.summary, /^!!! MISSED: no nightly run finished in the last 7[12] hours/m);
+  assert.match(skipped.skip, /^!!! NIGHTLY UI RUN MISSED: no nightly run finished in the last 7[12] hours/m);
   const ok = run();
   assert.equal(ok.status, 0, ok.out);
   assert.doesNotMatch(ok.summary, /MISSED/);
@@ -177,7 +183,34 @@ test('a missed night is said loudly, in the summary and by --status, until a run
   // Never run at all: --status says so too.
   const fresh = setup().run(['--status']);
   assert.equal(fresh.status, 1);
-  assert.match(fresh.out, /MISSED: no nightly run has ever finished here/);
+  assert.match(fresh.out, /^!!! NIGHTLY UI RUN MISSED: no nightly run has ever finished here/m);
+});
+
+// The reviewer's case: a failure at night, then a skipped start. The failure must stay in sight.
+test('a skipped start never replaces the summary of the last finished run', () => {
+  const { dir, run } = setup({ ui: UI_FAIL });
+  assert.equal(run([], { FAKE_CODE: '1' }).status, 1);
+  const failed = readFileSync(join(dir, 'latest-summary.txt'), 'utf8');
+  const logsBefore = readdirSync(join(dir, 'logs'));
+  const failLog = readFileSync(join(dir, 'logs', logsBefore[0]), 'utf8');
+  const skipped = run([], { FAKE_BUSY: 'xcodebuild' });
+  assert.equal(skipped.status, 3);
+  assert.equal(skipped.summary, failed, 'latest-summary.txt is untouched by the skip');
+  assert.match(skipped.skip, /^result: SKIPPED$/m);
+  assert.equal(readFileSync(join(dir, 'logs', logsBefore[0]), 'utf8'), failLog, "the failed run's log is not truncated");
+  assert.equal(readdirSync(join(dir, 'logs')).length, 2, 'the skip has a log of its own');
+  const status = run(['--status']);
+  assert.equal(status.status, 1);
+  assert.match(status.out, /^result: FAIL$/m);
+  assert.match(status.out, /^ {2}HomeScreenUITests\/testB$/m);
+  assert.match(status.out, /the newest start was SKIPPED, after the run above:\n {2}Cupmark nightly full UI run\n {2}result: SKIPPED/);
+  assert.ok(status.out.indexOf('result: FAIL') < status.out.indexOf('result: SKIPPED'));
+  // A pass after it: the skip is older than the finished run and is no longer shown.
+  writeFileSync(join(dir, '..', 'ui.log'), UI_PASS);
+  assert.equal(run().status, 0);
+  const after = run(['--status']);
+  assert.equal(after.status, 0);
+  assert.doesNotMatch(after.out, /SKIPPED/);
 });
 
 test('without a checkout it adds a detached worktree; a failed fetch or a missing device is said', () => {
@@ -185,7 +218,7 @@ test('without a checkout it adds a detached worktree; a failed fetch or a missin
   const r = none.run();
   assert.match(r.calls, /git -C .*\/repo worktree add --force --quiet --detach .*\/nightly\/checkout origin\/main/);
   assert.equal(r.status, 3, 'the stub git creates nothing, so the check script is missing');
-  assert.match(r.summary, /local-check\.sh is missing/);
+  assert.match(r.skip, /local-check\.sh is missing/);
 
   const offline = setup().run([], { FAKE_FETCH_CODE: '1' });
   assert.equal(offline.status, 0);
@@ -193,7 +226,7 @@ test('without a checkout it adds a detached worktree; a failed fetch or a missin
 
   const noDevice = setup().run([], { FAKE_NO_DEVICE: '1' });
   assert.equal(noDevice.status, 3);
-  assert.match(noDevice.summary, /cannot create a "iPhone 18 Pro" simulator/);
+  assert.match(noDevice.skip, /cannot create a "iPhone 18 Pro" simulator/);
   assert.doesNotMatch(noDevice.calls, /local-check/);
 });
 
@@ -212,6 +245,12 @@ test('the script installs nothing, and the launchd template is a template', () =
   const code = readFileSync(SCRIPT, 'utf8').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
   assert.doesNotMatch(code, /launchctl|Library\/LaunchAgents|\baws\s|git push|gh |cdk |simctl (erase|delete) (all|unavailable)|killall|pkill/);
   const plist = readFileSync(join(root, 'scripts', 'nightly', 'app.cupmark.nightly-ui.plist.template'), 'utf8');
+  // One string for a missed night, in the script, the README and the ADR (with its CLAUDE.md wording).
+  for (const doc of ['scripts/nightly/full-ui-run.sh', 'scripts/nightly/README.md', 'docs/decisions/0075-ui-smoke-set-and-nightly-full-run.md']) {
+    const text = readFileSync(join(root, doc), 'utf8');
+    assert.ok(text.includes('!!! NIGHTLY UI RUN MISSED'), doc);
+    assert.doesNotMatch(text, /!!! MISSED/, doc);
+  }
   assert.match(plist, /<key>Label<\/key>\s*<string>app\.cupmark\.nightly-ui<\/string>/);
   assert.match(plist, /<key>StartCalendarInterval<\/key>/);
   assert.match(plist, /__HOME__/, 'placeholders, not a real path');

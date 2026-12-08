@@ -5426,7 +5426,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - Curated text is shown with `Text(verbatim:)` and not translated.
   - A curated coffee's bag screen has "Report a problem with this entry", which opens the feedback screen with the topic `problem` and a hint to name the coffee (ADR 0069 point 9) (test).
   - The Open Food Facts credit for a bean is shown only while a field of its `open_food_facts` group is shown (test).
-  - UI test `CuratedEntryUITests.testACuratedNameMakerAndPictureShowOnTheShelfAndTheBagScreen` with a fixture launch argument. Strings en and de. Mac: the batch's full UI run.
+  - UI test `CuratedEntryUITests.testACuratedNameMakerAndPictureShowOnTheShelfAndTheBagScreen` with a fixture launch argument. Strings en and de. Mac: the batch's UI run (smoke set, ADR 0075).
 
 ### M8-T21 iOS: the user code in Settings
 - status: todo
@@ -5656,7 +5656,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Delete the folder `ios/Cupmark/OfferPreview/` (`OfferPreviewGate.swift`, `OfferPreviewModel.swift`, `OfferPreviewViews.swift`), `ios/CupmarkTests/OfferPreviewTests.swift` and `ios/CupmarkUITests/OfferPreviewUITests.swift`.
   - Remove the wiring: in `ios/Cupmark/RootView.swift` the `offerPreview` state, `.environment(\.offerPreview, ...)`, `.offerPreviewBanner(...)` and `offerPreview.provider(over:)` (back to `.environment(\.entitlementProvider, entitlementProvider)`); in `ios/Cupmark/Shelf/ShelfScreen.swift` the `offerPreview` environment value, `.offerPreviewSwitch()`, the `.allowsHitTesting(offerPreview?.isAvailable ?? false)` (back to `false`) and `.underlyingProvider` in `serverProvider()`; in `ios/Cupmark/Welcome/WelcomeModel.swift` the `PreviewEntitlementProvider` unwrap; the keys `preview.paid`, `preview.free`, `preview.switch` in `Localizable.xcstrings` and `L10n.swift`.
   - Remove the note in docs/04 (title screen, "Offer preview") and the section in `ios/README.md`.
-  - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the full UI run.
+  - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the UI run (smoke set, ADR 0075).
 
 ### M2-T177 iOS: the top box of the bag screen shows the bag graphic, not the photo taken
 - status: done
@@ -5788,6 +5788,8 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 - result (2026-12-08, Mac, a new iPhone 18 Pro simulator on iOS 27.2, Xcode 27.2):
   - First run, `scripts/local-check.sh --only ios --ui-smoke` with 26 tests: green, 1,357 s in all (build 58 s, StoreKit prime 225 s, unit tests 225 s, smoke step 847 s with 714 s of tests), while other script tests ran on the Mac. Two tests were then taken out to keep the step clear of 15 minutes.
   - Second run, the smoke step alone with the 24 tests and nothing else running: green, 692 s (11.5 minutes; 585 s of tests). The full UI step of the last batch took 5,936 s.
+  - Third run, after the merge of `main` (with batch ios-bag-2) and the review changes, `scripts/local-check.sh --only ios --ui-smoke` on another new simulator: green, 1,402 s in all (clean build 121 s, StoreKit prime 271 s, 2,176 unit tests 319 s, smoke step 690 s with 567 s of tests; 24 executed of 24 named).
+  - Review changes: a skipped nightly start never replaces the summary of the last finished run (`last-skip`, shown by `--status`, which also says when a run is in progress); the lock is removed only when its run is dead; a log per start; one header for a missed night (`!!! NIGHTLY UI RUN MISSED`); the smoke step fails when xcodebuild executed another number of tests than the list names, and a list entry that is not a test id is refused before any step; the next-task skill and the open backlog tasks name the smoke set.
   - Not verified here: the nightly script against a real simulator and launchd (its tests use stubs; the lead's first run by hand, step 1 of the README, is that check).
 
 ### M2-T181 iOS: a spider (radar) diagram of the criteria, as a view and a pure geometry
@@ -5874,7 +5876,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - `CommunityState.minimumRaters` is 3 and is the only number in the app for this rule; every comment, string (en and de) and test that says 5 for this rule says 3; the progress text reads "x of 3 ratings" (de: "x von 3 Bewertungen"), where x is the server's count when the server gives one, else the existing sentence without a number (the app never invents a count); the identifier `explore-five-raters` is renamed to a neutral `explore-min-raters` in code and tests. The app still shows no number the server did not return: the client check against the minimum stays as a second guard (a body with 2 raters shows the sentence, with 3 the number).
   - Strings: the string audit passes (en and de complete, plural forms where a count is spoken); VoiceOver reads the new sentence; the diagram of M2-T181/T182 uses the same constant for its community shape.
   - Tests: model tests at 2, 3 and 4 raters for the bean page, the confirm screen, the give-to-get overall-only state and the recipe ranges; UI tests changed to the new number, not weakened; a search of `ios/` finds no remaining "5 raters" meaning this rule.
-  - Mac: the `ios` job and the touched UI tests; one full UI run.
+  - Mac: the `ios` job and the touched UI tests; one UI run (smoke set, ADR 0075).
 
 ### M2-T187 Privacy text and lawyer checklist: the lower threshold of 3 raters (lawyer check, not blocking)
 - status: todo
@@ -5963,7 +5965,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The "Wrong coffee?" row stays gone (M2-T189 part 2); nothing is added in its place beyond the above. The string audit passes (en and de, plural forms); no control accepts typed text; `scripts/check-no-free-text.sh` passes.
   - Tap count (tested): bag screen, "Move brews" (1), "Select all" (2), "Next" (3), the target bag (4), "Move" (5) for all brews to an existing bag; one brew chosen instead of all is the same count. The test asserts 5.
   - Tests: model tests (selection, select all, none chosen, read-only brew, a target list without the source and without removed bags, the confirmation text for one, two and many, same coffee and different coffee); UI tests for the whole path with fixtures (two bags, three brews) offline in airplane mode: the brews are on the target at once, the source shows none, Remove then works, and after the sync stub runs the fake server holds the new bags; accessibility labels and Dynamic Type at the largest size.
-  - Mac: the `ios` job and the touched UI tests; the full UI run once for the batch.
+  - Mac: the `ios` job and the touched UI tests; the UI run once for the batch (smoke set, ADR 0075).
 
 ### M2-T194 iOS: "Move to another bag" on one brew, and "New bag for another coffee" through the add flow
 - status: todo
@@ -5977,7 +5979,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Tap count (tested): one brew to an existing bag: "Move to another bag" (1), the bag (2), "Move" (3). To a new bag for a catalogue coffee: "Move to another bag" (1), "New bag" (2), then the add flow's own taps to pick the coffee, then "Move" (the add flow's count is not changed by this task).
   - Sync: the new bag is `pendingCreate` and the brew's update waits for it (M2-T192); a UI test offline: add the new bag and move, kill and relaunch the app, still there; with the sync stub: the order of requests is bag create, then brew update, and the old bag's count on the server is one lower.
   - Tests: model tests for the single-brew path and the add-flow return (including cancel); UI tests for both paths; strings en and de; no typed text; check-no-free-text passes.
-  - Mac: the `ios` job and the touched UI tests (with M2-T193 one full UI run for the batch).
+  - Mac: the `ios` job and the touched UI tests (with M2-T193 one UI run for the batch (smoke set, ADR 0075)).
 
 ### M2-T195 Device check of moving brews (owner)
 - status: todo
@@ -6158,7 +6160,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
 - implements: ADR 0071
 - acceptance:
   - docs/04 (brew logging) and the UI design notes updated; the colour, accessibility and string audits pass; the Sources and privacy texts need no change (state why in the PR).
-  - Mac: the `ios` job and the full UI run (`scripts/local-check.sh --ui-full`) for the batch.
+  - Mac: the `ios` job and the UI run (smoke set, `scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
 
 ### M9-T10 Dev: deploy the machine settings
 - status: todo
@@ -6262,7 +6264,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 - depends: M10-T7
 - implements: ADR 0075
 - acceptance:
-  - docs/04 (brew logging) and the design notes updated; Sources lists the picture tool as the art's origin only if the rights statement says so; the privacy texts need no change (state why in the PR). Mac: the `ios` job and the full UI run (`scripts/local-check.sh --ui-full`) for the batch.
+  - docs/04 (brew logging) and the design notes updated; Sources lists the picture tool as the art's origin only if the rights statement says so; the privacy texts need no change (state why in the PR). Mac: the `ios` job and the UI run (smoke set, `scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
 
 ### M10-T9 Human: check the tutorials on the phone
 - status: blocked (owner action; waits for the ios-tutorials batch)
@@ -6675,7 +6677,7 @@ ADR numbers: the next free numbers after 0076 (M11-T1) at planning time are 0077
 - depends: M12-T14
 - implements: ADR from M12-T1
 - acceptance:
-  - docs/04 and the design notes updated; the Sources page needs no change (state why); the privacy manifest and `docs/design/privacy-lawyer-checklist.md` are checked and a line added only if something changed; the colour, accessibility and string audits pass; `scripts/check-no-free-text.sh` passes. Mac: the `ios` job and the full UI run (`scripts/local-check.sh --ui-full`) for the batch.
+  - docs/04 and the design notes updated; the Sources page needs no change (state why); the privacy manifest and `docs/design/privacy-lawyer-checklist.md` are checked and a line added only if something changed; the colour, accessibility and string audits pass; `scripts/check-no-free-text.sh` passes. Mac: the `ios` job and the UI run (smoke set, `scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
 
 ### M12-T16 Human: check the dark state on the phone
 - status: blocked (owner action; waits for M12-T15 and M12-T11)
@@ -7305,7 +7307,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - acceptance:
   - With no bag and no brew: the shelf scene with one large invitation ("Add your first bag", the same action as the tile) and New today; the nearby strips, Explore, Your bags, Brew Shots, the Add Brew pill and every explanatory note are not in the layout; with the first bag the blocks appear as today (sync notes and the trial banner still show when present). Strings en and de.
   - Tests: the block list as a pure function of (bag count, brew count) at 0/0, 1/0, 1/1; UI tests for the empty and the first-bag states and that the invitation opens the add flow.
-  - Mac: one full UI run for the batch; the pull request body lists M14-T8 to T13.
+  - Mac: one UI run for the batch (smoke set, ADR 0075); the pull request body lists M14-T8 to T13.
 
 ## Next batch, rating and brew-form inputs
 
@@ -7351,7 +7353,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - acceptance:
   - After Save of a rating, a short card replaces the instant close: the overall score, "above/below your average for this bag by 0.4" (own numbers, on the phone), "brew number N of this bag", the community line only when the entitled community answer is already in memory on that screen (no new request, nothing stored, below the community threshold nothing is shown), and a "Done" button; no paywall, no offer, no ad on this card (logging flow).
   - Tests: the text model (first brew of a bag, above, below, equal, no history), the auto-close timer with a fake clock, Reduce Motion path, VoiceOver path; a UI test saves and lands on the home screen with no extra tap required.
-  - Mac: one full UI run for the batch.
+  - Mac: one UI run for the batch (smoke set, ADR 0075).
 
 ### M14-T18 iOS: rating in two layers
 - status: todo
@@ -7363,7 +7365,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - acceptance:
   - Overall is first and large; the seven other rows are prefilled from the last rating of this bag and folded as "Same as last time: change" (unfolds to the usual rows) when a last rating exists; Save is possible once Overall is set; all eight scores are stored; the first rating of a bag shows all eight rows open; the "Start from the last rating" pill is gone where the fold replaces it.
   - Tests: the model for with and without a last rating, the stored eight scores equal the prefilled ones, an edited row wins; UI tests for both layouts and the 4-tap path; existing rating UI tests follow, not weakened.
-  - Mac: the batch's one full UI run; the pull request body lists M14-T15 to T18.
+  - Mac: the batch's UI run (smoke set, ADR 0075); the pull request body lists M14-T15 to T18.
 
 ## Next batch, home structure, onboarding and settings
 
@@ -7387,7 +7389,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - acceptance:
   - The home screen follows the ADR of M14-T19 (order, one Explore card with three entries, nearby strips inside "Roasters near me", Brew Shots as a row to the Gallery, "All bags" link to the full list including Finished); the "Your week" card opens Statistics and the Statistics row leaves Settings; first-run (M14-T13) and the offers and sync notes keep working; nothing is removed that has no new way in (test: every old destination is reachable).
   - Tests: the block order as a pure function; the week numbers from fixture brews (empty week, one brew, many); UI tests for each entry, the one-tap Statistics path, the old tests updated to the new layout without weakening what they prove.
-  - Mac: the batch's one full UI run; this task may be its own pull request if it passes the soft size goal.
+  - Mac: the batch's UI run (smoke set, ADR 0075); this task may be its own pull request if it passes the soft size goal.
 
 ### M14-T21 iOS: onboarding on one page and a short consent page
 - status: todo
@@ -7478,7 +7480,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - implements: review B2; the ADR of M14-T27
 - taps: statistics 1, rankings 1, repeat brew 4: all unchanged.
 - acceptance:
-  - The bar and the three places as the ADR says; the shelf stays first and branded; every screen reachable before is reachable after (a test walks the old destinations); the repeat path is not longer; Reduce Motion, large text and small phone tests pass; UI tests follow, not weakened; one full UI run.
+  - The bar and the three places as the ADR says; the shelf stays first and branded; every screen reachable before is reachable after (a test walks the old destinations); the repeat path is not longer; Reduce Motion, large text and small phone tests pass; UI tests follow, not weakened; one UI run (smoke set, ADR 0075).
 
 ### M14-T29 ADR: saving a rating with Overall alone
 - status: dropped (owner, 2026-12-07; revisit when there is more community data)
