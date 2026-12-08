@@ -7101,7 +7101,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ## Quick wins, batch ios-design-1: the brew path and the home pill
 
 ### M14-T2 iOS: "Add Brew" repeats the last brew of the target bag
-- status: needs-mac-verification (builder's own unit and touched UI tests pass on Xcode 27.2; the batch's full UI run is open; `BrewStart.forAddBrew` and `AccountStore.addBrewStart(forBag:)` decide `.ownLastBrew` (the bag's own newest brew, blank if it is gone when the form opens, never another bag's) or `.blank`; a finished bag starts blank; tests in `AddBrewStartTests`, UI tests in `BrewPathUITests` (4 taps, stored brew has the earlier numbers; bag screen Repeat) and `ShelfSwipeUITests`; the batch's full UI run is the lead's)
+- status: done (2026-12-08: reviewer approved; full local run with all UI tests passed at 39ecc99 (2132 unit tests, 0 failures); the owner's phone check is open; builder's own unit and touched UI tests pass on Xcode 27.2; `BrewStart.forAddBrew` and `AccountStore.addBrewStart(forBag:)` decide `.ownLastBrew` (the bag's own newest brew, blank if it is gone when the form opens, never another bag's) or `.blank`; a finished bag starts blank; tests in `AddBrewStartTests`, UI tests in `BrewPathUITests` (4 taps, stored brew has the earlier numbers; bag screen Repeat) and `ShelfSwipeUITests`)
 - owner: ios-engineer
 - batch: ios-design-1 (with M14-T3 to T7)
 - depends: M14-T1
@@ -7113,7 +7113,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Mac: the `ios` job and the touched UI tests; the batch's one full UI run.
 
 ### M14-T3 iOS: "Brew Shot" shows only when usable, Add Brew shows its target bag
-- status: needs-mac-verification (builder's own unit and touched UI tests pass on Xcode 27.2; the batch's full UI run is open; `CupShotModel.showsBrewShot(brewedAt:now:)`; the pill is not built without a brew of the last 20 minutes and the old note is removed; Add Brew second line and VoiceOver label through `HomeAddBrewLabel`; tests in `CupShotModelTests`, UI tests in `BrewPathUITests` and `HomeScreenUITests`)
+- status: done (2026-12-08: reviewer approved; full local run with all UI tests passed at 39ecc99 (2132 unit tests, 0 failures); the owner's phone check is open; builder's own unit and touched UI tests pass on Xcode 27.2; `CupShotModel.showsBrewShot(brewedAt:now:)`; the pill is not built without a brew of the last 20 minutes and the old note is removed; Add Brew second line and VoiceOver label through `HomeAddBrewLabel`; tests in `CupShotModelTests`, UI tests in `BrewPathUITests` and `HomeScreenUITests`)
 - owner: ios-engineer
 - batch: ios-design-1
 - depends: M14-T1, M14-T2 (same pill)
@@ -7125,7 +7125,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: the visibility function at 0, 19, 20, 21 minutes; UI tests for the two layouts, the second line with and without an own name, the 44 pt target and a large Dynamic Type size; the existing Brew Shot UI tests set up a brew first and follow, not weakened.
 
 ### M14-T4 iOS: sensible first values in the brew form
-- status: needs-mac-verification (builder's own unit and touched UI tests pass on Xcode 27.2; the batch's full UI run is open; `Brew/BrewReferenceSeed.swift`: one seed recipe per method chosen by a fixed rule (`ReferenceRecipeSet.seedRecipe(for:)`), seeding in blank forms when the person picks a method, touched fields kept, and only for a method the phone has no brew of yet (else the person's own latest value is the start, as before); brew time is not seeded; tests in `BrewReferenceSeedTests`, UI test in `BrewPathUITests`)
+- status: done (2026-12-08: reviewer approved; full local run with all UI tests passed at 39ecc99 (2132 unit tests, 0 failures); the owner's phone check is open; builder's own unit and touched UI tests pass on Xcode 27.2; `Brew/BrewReferenceSeed.swift`: one seed recipe per method chosen by a fixed rule (`ReferenceRecipeSet.seedRecipe(for:)`), seeding in blank forms when the person picks a method, touched fields kept, and only for a method the phone has no brew of yet (else the person's own latest value is the start, as before); brew time is not seeded; tests in `BrewReferenceSeedTests`, UI test in `BrewPathUITests`)
 - owner: ios-engineer
 - batch: ios-design-1
 - depends: none
@@ -7136,7 +7136,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: seeding per method for every reference recipe in the bundle, the touched-field rule, a copied brew wins, the ranges stay respected (a seed outside a range is clamped); a UI test: first brew, method espresso, one Dose tap shows the reference value plus one step.
 
 ### M14-T5 iOS: Save at the thumb on the rating
-- status: needs-mac-verification (builder's own unit and touched UI tests pass on Xcode 27.2; the batch's full UI run is open; bottom Save pill `rating-save-pill` pinned in the bottom safe area of `RatingScreen`, label through `RatingSavePill`; the plural uses two catalogue keys, one and other, because the strings check does not allow catalogue variations; tests in `RatingSavePillTests`, UI tests in `BrewPathUITests`, audit and small-phone classes pass)
+- status: done (2026-12-08: reviewer approved; full local run with all UI tests passed at 39ecc99 (2132 unit tests, 0 failures); the owner's phone check is open; builder's own unit and touched UI tests pass on Xcode 27.2; bottom Save pill `rating-save-pill` pinned in the bottom safe area of `RatingScreen`, label through `RatingSavePill`; the plural uses two catalogue keys, one and other, because the strings check does not allow catalogue variations; tests in `RatingSavePillTests`, UI tests in `BrewPathUITests`, audit and small-phone classes pass)
 - owner: ios-engineer
 - batch: ios-design-1
 - depends: none
@@ -7147,7 +7147,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: the label for 8, 3, 1, 0 missing; the pill enables at the same moment as the top bar Save; UI test saves with the bottom pill; the audit and small-phone tests pass.
 
 ### M14-T6 iOS: one tap opens a bag
-- status: needs-mac-verification (builder's own unit and touched UI tests pass on Xcode 27.2; the batch's full UI run is open; a tap opens the bag; the tile menu and `home.bag_tile.more` are removed; `HomeBagTileAction` gives the VoiceOver and Voice Control actions; tests in `HomeShelfGesturesTests` (the action, by unit test, since XCUITest cannot run custom actions), UI tests in `BagOrderUITests`, `ShelfSwipeUITests`, `SmallPhoneLayoutUITests`)
+- status: done (2026-12-08: reviewer approved; full local run with all UI tests passed at 39ecc99 (2132 unit tests, 0 failures); the owner's phone check is open; builder's own unit and touched UI tests pass on Xcode 27.2; a tap opens the bag; the tile menu and `home.bag_tile.more` are removed; `HomeBagTileAction` gives the VoiceOver and Voice Control actions; tests in `HomeShelfGesturesTests` (the action, by unit test, since XCUITest cannot run custom actions), UI tests in `BagOrderUITests`, `ShelfSwipeUITests`, `SmallPhoneLayoutUITests`)
 - owner: ios-engineer
 - batch: ios-design-1
 - depends: M14-T1, M2-T178 ("Set as primary" on the bag screen)
@@ -7158,7 +7158,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: UI tests that opened the menu follow the new path (one tap); a test of the accessibility action; the carousel's half-bean and scan tile behaviour is unchanged (existing tests pass untouched).
 
 ### M14-T7 iOS: haptics on the moments that matter
-- status: needs-mac-verification (builder's own unit and touched UI tests pass on Xcode 27.2; the batch's full UI run is open; `Accessibility/Haptics.swift`: `Haptics`, `SystemHaptics`, `HapticsSpy`; used by the rating form, the brew form and timer, and the carousel; tests in `HapticsTests`)
+- status: done (2026-12-08: reviewer approved; full local run with all UI tests passed at 39ecc99 (2132 unit tests, 0 failures); the owner's phone check is open; builder's own unit and touched UI tests pass on Xcode 27.2; `Accessibility/Haptics.swift`: `Haptics`, `SystemHaptics`, `HapticsSpy`; used by the rating form, the brew form and timer, and the carousel; tests in `HapticsTests`)
 - owner: ios-engineer
 - batch: ios-design-1
 - depends: none
