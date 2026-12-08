@@ -2444,7 +2444,7 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/HomeCarouselView.swift`), /BagFigure\(/);
   // Brew Shot stores through the brew photos part of the store (M14-T34: one file, a record per chosen brew),
   // the photos row reads the store.
-  assert.match(masked(`${dir}/CupShotModel.swift`), /store\.addBrewPhoto\(toBrewsWithLocalIDs: brews, jpeg: jpeg/);
+  assert.match(masked(`${dir}/CupShotModel.swift`), /store\.addBrewPhoto\(toBrewsWithLocalIDs: \[brew\], jpeg: jpeg/, 'the photo is saved with one brew (M14-T37)');
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
   assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 32/);
   // The bags and the photo tiles are value links (the bags in the carousel, the photo tiles in a grid) (a link straight in a list row
