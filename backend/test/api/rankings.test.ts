@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { MAX_AGE_DAYS } from '../../src/aggregation/config.ts';
+import { MAX_AGE_DAYS, MIN_RATERS } from '../../src/aggregation/config.ts';
 import type { AggregateItem, RankFacet } from '../../src/aggregation/rebuild/types.ts';
 import { RankingPageSchema } from '../../src/generated/contract.ts';
 import type { RankingPage } from '../../src/generated/contract.ts';
@@ -115,17 +115,18 @@ describe('the entitlement (paid only, no give-to-get)', () => {
   });
 });
 
-describe.each(FACETS)('facet $name: 4 and 5 raters', ({ query, facet }) => {
-  it('lists a bean with 5 raters and never one with 4', async () => {
+describe.each(FACETS)('facet $name: 2, 3 and 4 raters', ({ query, facet }) => {
+  it('lists a bean with 3 or 4 raters and never one with 2', async () => {
     const w = world();
     w.entitle('trial');
-    w.list(facet, [bean(1), bean(2), bean(3)]);
-    w.agg(bean(1), 5);
-    w.agg(bean(2), 4);
+    w.list(facet, [bean(1), bean(2), bean(3), bean(4)]);
+    w.agg(bean(1), MIN_RATERS);
+    w.agg(bean(2), MIN_RATERS - 1);
+    w.agg(bean(4), MIN_RATERS + 1);
     // bean(3): no aggregate item at all
     const response = await w.get(query);
     expect(response.status).toBe(200);
-    expect(page(response)).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4 }] });
+    expect(page(response)).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4 }, { bean_id: bean(4), overall: 4 }] });
   });
 
   it('an empty facet is an ok page with no items', async () => {
@@ -283,12 +284,12 @@ describe('paging with the cursor', () => {
     expect(ids(response)).toEqual(beans);
   });
 
-  it('a bean below 5 raters or stale in the middle is skipped, and paging goes on across it', async () => {
+  it('a bean below the minimum or stale in the middle is skipped, and paging goes on across it', async () => {
     const w = world();
     w.entitle('trial');
     w.list({ kind: 'method', value: 'v60' }, beans);
     w.agg(beans[0] ?? '', 5);
-    w.agg(beans[1] ?? '', 4);
+    w.agg(beans[1] ?? '', MIN_RATERS - 1);
     w.agg(beans[2] ?? '', 5, day(-MAX_AGE_DAYS - 1));
     w.agg(beans[3] ?? '', 5, day(-MAX_AGE_DAYS));
     w.agg(beans[4] ?? '', 5);

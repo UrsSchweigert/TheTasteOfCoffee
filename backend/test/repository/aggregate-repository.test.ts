@@ -1,6 +1,6 @@
 // The aggregate repository on an in-memory table (DynamoDB Local runs the same
 // scenarios in test/integration/aggregates.test.ts): the paged Scan, the write
-// and `readAggregate` with the 5-rater threshold (ADR 0035, M3-T7).
+// and `readAggregate` with the 3-rater threshold (ADR 0035, M3-T7).
 import { describe, expect, it } from 'vitest';
 import { MAX_AGE_DAYS, MIN_RATERS } from '../../src/aggregation/config.ts';
 import { BUCKET_IDS } from '../../src/aggregation/rebuild/buckets.ts';
@@ -338,9 +338,9 @@ describe('replaceAggregates', () => {
       const repo = repoOf(table, { now: NOW });
       const empty = (await repo.scanForRebuild()).existing;
       expect(empty.aggregateCount).toBe(30);
-      // The new night: every bean fell to 4 raters (must not be served), written in two batches; the second fails.
+      // The new night: every bean fell to 2 raters (must not be served), written in two batches; the second fails.
       table.failBatchOnCall = 2;
-      const next = beans.map((bean) => aggItem({ bean, raters: 4 }));
+      const next = beans.map((bean) => aggItem({ bean, raters: MIN_RATERS - 1 }));
       await expect(repo.replaceAggregates({ aggregates: next, rankings: [], tops: [] }, empty, RUN_DAY)).rejects.toThrow('injected batch failure');
       const reads: AggregateRead['kind'][] = [];
       for (const bean of beans) reads.push((await repo.readAggregate(bean)).kind);
@@ -349,8 +349,8 @@ describe('replaceAggregates', () => {
       expect(reads.filter((r) => r === 'served')).toHaveLength(5);
       for (const bean of beans) {
         const stored = table.get(`BEAN#${bean}`, 'AGG#ALL');
-        expect([4, 6]).toContain(stored?.raters);
-        expect(stored?.run_day).toBe(stored?.raters === 4 ? RUN_DAY : '2026-11-26');
+        expect([2, 6]).toContain(stored?.raters);
+        expect(stored?.run_day).toBe(stored?.raters === 2 ? RUN_DAY : '2026-11-26');
       }
       // The next night repairs it.
       table.failBatchOnCall = undefined;
@@ -377,19 +377,19 @@ describe('readAggregate', () => {
     return { repo: repoOf(table, { now }), table };
   }
 
-  it('gives "not enough raters" at 4 raters, with nothing else, even though the item holds sums', async () => {
-    const { repo } = withItem(aggItem({ raters: 4, over: parts() }));
+  it('gives "not enough raters" at 2 raters, with nothing else, even though the item holds sums', async () => {
+    const { repo } = withItem(aggItem({ raters: MIN_RATERS - 1, over: parts() }));
     const read = await repo.readAggregate(BEAN);
     expect(read).toEqual({ kind: 'not_enough_raters' });
     expect(JSON.stringify(read)).toBe('{"kind":"not_enough_raters"}');
   });
 
-  it('serves the data at exactly 5 raters', async () => {
-    const { repo } = withItem(aggItem({ raters: 5 }));
+  it.each([3, 4])('serves the data at %i raters', async (raters) => {
+    const { repo } = withItem(aggItem({ raters }));
     const read = await repo.readAggregate(BEAN);
     expect(read.kind).toBe('served');
     if (read.kind !== 'served') return;
-    expect(read.aggregate.raters).toBe(5);
+    expect(read.aggregate.raters).toBe(raters);
     expect(read.aggregate.run_day).toBe(RUN_DAY);
     expect(read.aggregate.criteria.overall).toEqual({ mean_tenths: 40, spread_tenths: 0 });
   });
@@ -426,7 +426,7 @@ describe('readAggregate', () => {
     expect(read.aggregate.histograms).toEqual({ ratio: { [BUCKET_IDS.ratio[0] ?? '']: 40, [BUCKET_IDS.ratio[1] ?? '']: 60 } });
   });
 
-  describe('withholds each optional part below 5 raters of its own, and returns the rest', () => {
+  describe('withholds each optional part below 3 raters of its own, and returns the rest', () => {
     const only = (part: 'buy_again' | 'notes' | 'acidity' | 'body' | 'ratio', count: number): AggregateItem => {
       const base = parts();
       const by = base.raters_by_part;
@@ -448,8 +448,8 @@ describe('readAggregate', () => {
     } as const;
 
     for (const part of ['buy_again', 'notes', 'acidity', 'body', 'ratio'] as const) {
-      it(`${part}: withheld at 1 and at 4 raters, served at 5; the other parts stay`, async () => {
-        for (const count of [1, 4]) {
+      it(`${part}: withheld at 1 and at 2 raters, served at 3 and 4; the other parts stay`, async () => {
+        for (const count of [1, MIN_RATERS - 1]) {
           const read = await withItem(only(part, count)).repo.readAggregate(BEAN);
           if (read.kind !== 'served') throw new Error('expected served');
           expect(present[part](read.aggregate)).toBe(false);
@@ -459,9 +459,11 @@ describe('readAggregate', () => {
           expect(read.aggregate.raters).toBe(5);
           expect(Object.keys(read.aggregate.criteria)).toHaveLength(8);
         }
-        const read = await withItem(only(part, MIN_RATERS)).repo.readAggregate(BEAN);
-        if (read.kind !== 'served') throw new Error('expected served');
-        expect(present[part](read.aggregate)).toBe(true);
+        for (const count of [MIN_RATERS, MIN_RATERS + 1]) {
+          const read = await withItem(only(part, count)).repo.readAggregate(BEAN);
+          if (read.kind !== 'served') throw new Error('expected served');
+          expect(present[part](read.aggregate)).toBe(true);
+        }
       });
     }
 
@@ -509,8 +511,8 @@ describe('readAggregate', () => {
       expect((await withItem(aggItem({ runDay: '2026-11-28' })).repo.readAggregate(BEAN)).kind).toBe('not_available');
     });
 
-    it('answers the threshold before the age: a stale item below 5 raters is "not enough raters"', async () => {
-      expect(await withItem(aggItem({ raters: 4, runDay: '2026-11-01' })).repo.readAggregate(BEAN)).toEqual({ kind: 'not_enough_raters' });
+    it('answers the threshold before the age: a stale item below 3 raters is "not enough raters"', async () => {
+      expect(await withItem(aggItem({ raters: MIN_RATERS - 1, runDay: '2026-11-01' })).repo.readAggregate(BEAN)).toEqual({ kind: 'not_enough_raters' });
     });
 
     it('the last success on day D, the scan failing on the nights between: D+3 served, D+4 gone', async () => {
@@ -566,23 +568,25 @@ describe('readAggregate', () => {
     expect(table.getCalls).toBe(0);
   });
 
-  it('end to end: a bean with 4 raters gives nothing, with 5 gives data, whatever the number of cups', async () => {
+  it('end to end: a bean with 2 raters gives nothing, with 3 and 4 gives data, whatever the number of cups', async () => {
     const table = new FakeTable();
-    seedCrowd(table, 4, { brewsEach: 10 });
+    seedCrowd(table, 2, { brewsEach: 10 });
     const repo = repoOf(table, { now: NOW });
     await runNight(repo);
     // The item exists (stored, not served) and holds the sums.
-    expect(table.get(`BEAN#${BEAN}`, 'AGG#ALL')?.raters).toBe(4);
+    expect(table.get(`BEAN#${BEAN}`, 'AGG#ALL')?.raters).toBe(2);
     expect(await repo.readAggregate(BEAN)).toEqual({ kind: 'not_enough_raters' });
-    seedCrowd(table, 1, { first: 5 });
+    seedCrowd(table, 1, { first: 3 });
     await runNight(repo, RUN_MS + 3_600_000);
-    const read = await repo.readAggregate(BEAN);
-    expect(read.kind).toBe('served');
+    expect((await repo.readAggregate(BEAN)).kind).toBe('served');
+    seedCrowd(table, 1, { first: 4 });
+    await runNight(repo, RUN_MS + 7_200_000);
+    expect((await repo.readAggregate(BEAN)).kind).toBe('served');
   });
 
   it('end to end: a withdrawn rater takes the bean back below the threshold at the next run', async () => {
     const table = new FakeTable();
-    seedCrowd(table, 5);
+    seedCrowd(table, MIN_RATERS);
     const repo = repoOf(table, { now: NOW });
     await runNight(repo);
     expect((await repo.readAggregate(BEAN)).kind).toBe('served');

@@ -128,7 +128,7 @@ function serveFrom(item: FoundAggregateItem): ServedAggregate {
 
 /**
  * The aggregate of one bean (all methods) or of one bean and method, behind the
- * 5-rater threshold. `now` is the read time (injected for tests).
+ * MIN_RATERS threshold. `now` is the read time (injected for tests).
  */
 export async function readAggregate(client: DynamoDBDocumentClient, table: string, now: Date, beanId: string, method?: Method): Promise<AggregateRead> {
   const key = method === undefined ? aggregateAllKey(beanId) : aggregateMethodKey(beanId, method);

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.28.0
+  version: 0.28.1
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -177,14 +177,14 @@ paths:
       summary: Read the community numbers of one bean (paid; give-to-get for a bean the caller rated).
       description: >-
         Paid (Explore, ADR 0046). Reads only through readAggregate, so every
-        number comes from at least 5 distinct raters (invariant 4). The
+        number comes from at least 3 distinct raters (invariant 4). The
         status says what the body holds. ok: the full view; every part with
-        its own rater count below 5 (buy_again, an intensity, the notes, a
+        its own rater count below 3 (buy_again, an intensity, the notes, a
         method of the breakdown) is left out and the response does not say
         which or why. overall_only: the caller is not entitled but has a rated
         brew of this bean (derived by the server from the caller's own items,
         never sent), so the body holds the overall and the rater count only.
-        not_enough_ratings: the bean has fewer than 5 raters; the body holds
+        not_enough_ratings: the bean has fewer than 3 raters; the body holds
         no number at all. not_available: the stored numbers are too old
         (ADR 0035 point 7a). A caller who is not entitled and has not rated
         the bean gets 403 entitlement_required, whatever the bean holds. 404
@@ -221,12 +221,12 @@ paths:
         caller who is not trial or subscribed gets 403 entitlement_required,
         whatever the bean holds. method is a vocabulary id and required; a
         missing or unknown method is 400. Reads only through readAggregate,
-        so every part comes from at least 5 distinct raters of the top group
+        so every part comes from at least 3 distinct raters of the top group
         (invariant 4). The status says what the body holds. ok: at least one
         part is present; each of ratio, water_temp_c, grind_normalised and
-        brew_time_s is its own part and is left out when it has fewer than 5
+        brew_time_s is its own part and is left out when it has fewer than 3
         raters, and the response does not say which or why. not_enough_ratings:
-        no top group, fewer than 5 raters, every part withheld, or the top
+        no top group, fewer than 3 raters, every part withheld, or the top
         group was never written because a tie swallowed the quarter; the body
         holds no number. not_available: the stored numbers are too old (ADR
         0035 point 7a). A range is the middle half of the top group's cups,
@@ -277,7 +277,7 @@ paths:
         origin, and other and unknown process or roast level, are not ranked
         and return an ok page with no items. A bean can appear under several
         price bands. Items are in rank order, each with a bean id and the
-        overall mean, only for beans with at least 5 raters; the page continues
+        overall mean, only for beans with at least 3 raters; the page continues
         with the cursor. overall is the bean's overall mean over all methods
         (the all-methods aggregate), also for the method and price band
         facets; the order follows the stored list of the facet. An empty list
@@ -3671,8 +3671,8 @@ components:
 
     CommunityStatus:
       description: >-
-        ok: the full view, parts below 5 raters left out. overall_only: give-to-get,
-        the overall and the rater count only. not_enough_ratings: fewer than 5
+        ok: the full view, parts below 3 raters left out. overall_only: give-to-get,
+        the overall and the rater count only. not_enough_ratings: fewer than 3
         raters, no number. not_available: the stored numbers are too old. A
         ranking page has its own status, RankingStatus.
       type: string
@@ -3709,9 +3709,9 @@ components:
       maximum: 1
 
     RaterTotal:
-      description: Distinct users behind the numbers, never cups. Served only when 5 or more.
+      description: Distinct users behind the numbers, never cups. Served only when 3 or more.
       type: integer
-      minimum: 5
+      minimum: 3
       maximum: 10000000
 
     CriterionStats:
@@ -3766,7 +3766,7 @@ components:
           $ref: '#/components/schemas/Share'
 
     CommunityIntensities:
-      description: Level shares per intensity dimension; a dimension below 5 raters is left out.
+      description: Level shares per intensity dimension; a dimension below 3 raters is left out.
       type: object
       additionalProperties: false
       x-vocabulary-keys: intensity_dimensions
@@ -3827,7 +3827,7 @@ components:
             $ref: '#/components/schemas/FlavourNote'
         methods:
           description: >-
-            The overall mean per method, best first; a method below 5 raters is
+            The overall mean per method, best first; a method below 3 raters is
             left out. At most one per method of vocabulary v7 (13).
           type: array
           uniqueItems: true
@@ -3925,13 +3925,13 @@ components:
       description: >-
         The answer of GET /beans/{bean_id}/recipes/top. Only status is always
         present. With ok: at least one part, each optional because each is its
-        own part with its own 5-rater minimum. With not_enough_ratings and
+        own part with its own 3-rater minimum. With not_enough_ratings and
         not_available: nothing else. Never a count, a rater number, a score
         cut or a bucket id (ADR 0047 point 7). Since 0.25.0 (ADR 0071 point
         6.3) a machine method (fully_automatic, pod_machine) answers in steps:
         machine_strength and machine_amount are the step chosen by the largest
         weighted count of the top group, a tie going to the smaller step
-        order of the vocabulary; each is its own part with its own 5-rater
+        order of the vocabulary; each is its own part with its own 3-rater
         minimum and is left out below it. A machine method never returns
         ratio or grind_normalised for steps, and steps are never mixed with
         grams; a fully_automatic bean that holds only old gram cups keeps

@@ -1,6 +1,6 @@
 // The stored ranking list of one facet (ADR 0035 points 8 and 14; M4-T12). It
 // returns bean ids only, never a number: every figure a ranking shows comes from
-// `readAggregate` (AggregateRepository.readRanking), so the 5-rater threshold and
+// `readAggregate` (AggregateRepository.readRanking), so the MIN_RATERS threshold and
 // the age limit hold for each listed bean.
 //
 // The nightly write keys a list by the day of its run and deletes yesterday's, so

@@ -1491,7 +1491,7 @@ test('community answer: only status is required, the outcomes are a closed list,
   // Decimals have bounds; the rater count is served from 5; a status outside the list or an extra field fails.
   for (const bad of [
     { status: 'ok', overall: 5.1 }, { status: 'ok', overall: 7.5 }, { status: 'ok', overall: 0.5 },
-    { status: 'ok', criteria: { ...criteria, aroma: { mean: 7.5, spread: 0.6 } } }, { status: 'ok', criteria: { ...criteria, aroma: { mean: 3.8, spread: 2.1 } } }, { status: 'ok', raters: 4 }, { status: 'ok', buy_again_share: 1.1 },
+    { status: 'ok', criteria: { ...criteria, aroma: { mean: 7.5, spread: 0.6 } } }, { status: 'ok', criteria: { ...criteria, aroma: { mean: 3.8, spread: 2.1 } } }, { status: 'ok', raters: 2 }, { status: 'ok', buy_again_share: 1.1 },
     { status: 'ok', intensities: { acidity: 2.4 } }, { status: 'ok', intensities: { acidity: { low: 1.1, medium: 0, high: 0 } } },
     { status: 'ok', intensities: { acidity: { low: 0.5, medium: 0.5 } } }, { status: 'ok', intensities: { acidity: { low: 0.5, medium: 0.5, high: 0, extra: 0 } } },
     { status: 'ok', intensities: { sweetness: { low: 1, medium: 0, high: 0 } } }, { status: 'ok', flavour_notes: ['berry', 'berry'] },
@@ -1522,7 +1522,7 @@ test('no response schema serves a raw aggregate: sum, count, weighted_count and 
     assert.ok(['number', 'integer'].includes(n.type) && typeof n.minimum === 'number' && typeof n.maximum === 'number', name);
   }
   assert.equal(schemas(doc).Community.properties.raters.$ref, '#/components/schemas/RaterTotal');
-  assert.equal(schemas(doc).RaterTotal.minimum, 5);
+  assert.equal(schemas(doc).RaterTotal.minimum, 3);
   for (const name of ['sum', 'count', 'weighted_count', 'sum_squares']) {
     for (const where of ['Community', 'CriterionStats', 'RankingItem', 'RankingPage', 'MethodOverall']) {
       const problems = findAggregateCounters(broken((d) => { schemas(d)[where].properties[name] = { $ref: '#/components/schemas/RaterTotal' }; }));
@@ -2004,7 +2004,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2750,7 +2750,7 @@ test('account deletion names the submissions, their photos and the contributor c
 // ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
 
 test('0.24.0 is kept by later minors: the version is at least 0.24.0', () => {
-  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
+  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
@@ -2826,7 +2826,7 @@ test('0.24.0 keeps the lint and the counter check clean', () => {
 // ---- 0.25.0: vocabulary v7, method tiers and machine brews (M9-T2, ADR 0071) ----
 
 test('0.25.0 is kept by later minors: the version is at least 0.25.0', () => {
-  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
+  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.25.0: the method list gains pod_machine, and the two wheels are bound to the v7 lists', () => {
@@ -2886,7 +2886,7 @@ test('0.25.0 keeps the lint and the counter check clean', () => {
 // ---- 0.26.0: the picture of catalogue coffees (M7-T92, ADR 0072 option A2) ----
 
 test('0.26.0 is kept by later minors: the version is at least 0.26.0', () => {
-  assert.ok(['0.26.0', '0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
+  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.26.0: CatalogueCoffee and its detail carry an optional image_id, a server id, never required', () => {
@@ -2919,7 +2919,7 @@ test('0.26.0 keeps the lint and the counter check clean', () => {
 // ---- 0.27.0: the coffees of the day (M7-T99, ADR 0073) ----
 
 test('0.27.0: the version is 0.27.0 or later', () => {
-  assert.ok(['0.27.0', '0.28.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.0 test below
+  assert.ok(['0.27.0', '0.28.0', '0.28.1'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.27.0: GET /catalogue_daily needs the token, takes nothing and answers 200, 400, 401, 429, 503', () => {
@@ -2958,8 +2958,7 @@ test('0.27.0 keeps the lint and the counter check clean', () => {
 
 const description = (d) => schemas(d).CatalogueCoffeeDetail.properties.roaster_description;
 
-test('0.28.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.28.0');
+test('0.28.0: the description names roaster_description', () => {
   assert.match(doc.info.description, /roaster_description/);
 });
 
@@ -3001,3 +3000,16 @@ test('0.28.0 lint fails: the long limit or the field anywhere else', () => {
   assertProblem(checkRoasterDescription(broken((d) => { schemas(d).CatalogueCoffee.properties.roaster_description = clone(description(d)); })), 'allowed only on CatalogueCoffeeDetail');
   assertProblem(checkRoasterDescription(broken((d) => { schemas(d).CatalogueDailyItem.properties.coffee = { $ref: '#/components/schemas/CatalogueCoffeeDetail' }; })), 'is only the answer of GET');
 });
+
+// ---- 0.28.1: the minimum of 3 distinct raters (M2-T185, ADR 0079) ----
+
+test('0.28.1: the version is pinned and RaterTotal starts at the minimum of 3', () => {
+  assert.equal(doc.info.version, '0.28.1');
+  assert.equal(schemas(doc).RaterTotal.minimum, 3);
+});
+
+test('0.28.1: no description names 5 raters for the privacy rule', () => {
+  const text = JSON.stringify(doc).replace(/\\n/g, ' ');
+  assert.doesNotMatch(text, /\b(5|five)[- ](distinct )?raters?\b|(below|fewer than) 5\b|when 5 or more/i);
+});
+

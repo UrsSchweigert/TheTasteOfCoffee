@@ -11,8 +11,8 @@ export const WEIGHT_DENOMINATOR = 2520;
 /** At most this many cups of one bean per user per UTC day count (owner decision, 2026-11-26). Also the largest group size n. */
 export const DAILY_CAP = 10;
 
-/** Distinct raters an aggregate needs before any endpoint returns it (CLAUDE.md invariant 4). */
-export const MIN_RATERS = 5;
+/** Distinct raters an aggregate needs before any endpoint returns it (CLAUDE.md invariant 4, ADR 0079). */
+export const MIN_RATERS = 3;
 
 /** Rule 3: a brew more than this long after the run time is in the future (clock skew). */
 export const FUTURE_SKEW_MS = 5 * 60 * 1000;

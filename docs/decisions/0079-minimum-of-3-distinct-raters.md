@@ -23,8 +23,11 @@ Keeping 5: hides each rater better, but fewer coffees have community numbers. Th
 More coffees show community numbers, and each number protects its raters less and rests on fewer cups. No cloud cost and no new resource.
 
 ## Transition
-This ADR and the product documents say 3 before everything else does. Until each item below is done, the old value is what actually applies:
+This ADR and the product documents said 3 before everything else did.
 
-- `contracts/openapi.yaml`, `contracts/lib/admin.mjs`, `contracts/README.md`, `backend/README.md`, the backend (`MIN_RATERS = 5`) and its tests: M2-T185. Stored aggregate items follow at the first rebuild after the deploy.
-- The app (`CommunityState.minimumRaters`, its texts and tests, `ios/README.md`, the generated `API.swift` comments): M2-T186 (generated comments: M2-T185).
-- The privacy and web pages in `site/` (and `scripts/site.test.mjs`, which asserts "at least five different people") and the lawyer checklist: M2-T187.
+Done with M2-T185 (2026-12-08): `contracts/openapi.yaml` (API 0.28.1, `RaterTotal.minimum` 3), `contracts/README.md`, the generated schemas and `ios/Cupmark/Generated/API.swift`, `backend/README.md`, the backend (`MIN_RATERS = 3`) and its tests. `contracts/lib/admin.mjs` states no number and is unchanged. This is in the code only: a deployed stage keeps 5 until the backend is deployed. The read paths apply the threshold when they read, so stored bean and method items with 3 or 4 raters are served right after the deploy; ranking lists include such beans only after the next nightly rebuild (or a manual run).
+
+Still open. Until each item below is done, the old value is what actually applies there:
+
+- The app (`CommunityState.minimumRaters`, its texts and tests, `ios/README.md`): M2-T186.
+- The privacy and web pages in `site/` (and `scripts/site.test.mjs`, which asserts "at least five different people") and the lawyer checklist: M2-T187. The `site/` pages are deferred to the website rework before launch (owner, 2026-12-08).

@@ -255,9 +255,9 @@ describe('hide, block and show a bean (POST /admin/bean_states)', () => {
     expect(await ranked()).toEqual([BEAN, OTHER_BEAN]);
   });
 
-  it('a bean with too few raters is still "not enough raters" when hidden: the moderation check follows the 5-rater rule, it does not replace it', async () => {
+  it('a bean with too few raters is still "not enough raters" when hidden: the moderation check follows the 3-rater rule, it does not replace it', async () => {
     const w = world();
-    w.table.put(storedAggregate(aggItem({ bean: BEAN, raters: 4 })));
+    w.table.put(storedAggregate(aggItem({ bean: BEAN, raters: 2 })));
     await w.post('/admin/bean_states', { ...hide, confirmation_id: await w.dry('/admin/bean_states', hide) });
     expect((await w.aggregates.readAggregate(BEAN)).kind).toBe('not_enough_raters');
   });

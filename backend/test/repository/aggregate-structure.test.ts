@@ -1,10 +1,12 @@
-// Structural tests (M3-T7, ADR 0035 points 10 and 11, ADR 0034): the 5-rater
+// Structural tests (M3-T7, ADR 0035 points 10 and 11, ADR 0034): the rater
 // threshold holds because there is one read path, and that is checked on the
 // source text, so a new reader of aggregate keys fails a test before it ships.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { MIN_RATERS } from '../../src/aggregation/config.ts';
+import { RaterTotalSchema } from '../../src/generated/contract.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
 
@@ -81,6 +83,31 @@ describe('one read path for aggregates', () => {
   it('the origin ranking facet is in keys.ts', () => {
     expect(read(join(SRC, 'repository', 'keys.ts'))).toContain("`${tag}#${parsed.data}`");
     expect(read(join(SRC, 'repository', 'keys.ts'))).toContain("pick(OriginSchema, 'ORIGIN')");
+  });
+});
+
+describe('one minimum of raters (M2-T185, ADR 0079)', () => {
+  const code = (file: string): string => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  const handWritten = sourceFiles(SRC).filter((f) => !rel(f).startsWith('generated/') && rel(f) !== 'aggregation/config.ts');
+
+  it('no hand-written source compares a rater count with a number or declares a second minimum', () => {
+    for (const file of handWritten) {
+      const text = code(file);
+      // `raters`, `.raters_by_part...` or `parts.<name>` against a literal other than 0.
+      expect(text, rel(file)).not.toMatch(/(\braters\b|\.size|raters_by_part|\bparts\.)[^;&|\n]{0,60}?(<=?|>=?)\s*[1-9]/i);
+      expect(text, rel(file)).not.toMatch(/\b\w*MIN\w*RATERS\w*\s*=\s*\d/i);
+    }
+  });
+
+  it('the read path and the rebuild import the constant', () => {
+    for (const name of ['repository/aggregate-read.ts', 'aggregation/rebuild/rebuild.ts']) {
+      expect(read(join(SRC, name)), name).toMatch(/import \{[^}]*\bMIN_RATERS\b[^}]*\} from '[^']*config\.ts'/);
+    }
+  });
+
+  it('the lowest rater count the contract lets a response carry is the constant', () => {
+    expect(RaterTotalSchema.safeParse(MIN_RATERS).success).toBe(true);
+    expect(RaterTotalSchema.safeParse(MIN_RATERS - 1).success).toBe(false);
   });
 });
 

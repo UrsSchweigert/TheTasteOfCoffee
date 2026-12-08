@@ -316,14 +316,15 @@ describe('plausibility, orphans and counts', () => {
 });
 
 describe('rankings', () => {
-  const five = (over: Parameters<typeof crowd>[1] = {}) => crowd(MIN_RATERS, over);
+  const atMinimum = (over: Parameters<typeof crowd>[1] = {}) => crowd(MIN_RATERS, over);
 
-  it('a bean with 4 raters has its aggregate item but no ranking; with 5 it is ranked', () => {
-    const four = rebuild(input(crowd(MIN_RATERS - 1)));
-    expect(four.aggregates).toHaveLength(2);
-    expect(four.rankings).toEqual([]);
-    expect(four.counts.beans_ranked).toBe(0);
-    const ok = rebuild(input(five()));
+  it('a bean with 2 raters has its aggregate item but no ranking, however many cups each has; with 3 and 4 it is ranked', () => {
+    const two = rebuild(input(crowd(MIN_RATERS - 1, { perUser: 3 })));
+    expect(two.aggregates.map((i) => i.raters)).toEqual([2, 2]);
+    expect(two.rankings).toEqual([]);
+    expect(two.counts.beans_ranked).toBe(0);
+    expect(rebuild(input(crowd(MIN_RATERS + 1))).counts.beans_ranked).toBe(1);
+    const ok = rebuild(input(atMinimum()));
     expect(ok.rankings).toEqual([
       { facet: { kind: 'all' }, run_day: '2026-11-27', bean_ids: ['bean1'] },
       { facet: { kind: 'method', value: 'v60' }, run_day: '2026-11-27', bean_ids: ['bean1'] },
@@ -379,7 +380,7 @@ describe('rankings', () => {
     expect(list('price_band')).toEqual(['beanX', 'beanY']);
   });
 
-  it('the 5-rater boundary holds per method facet: 5 raters split 3 and 2 give no method list, 5 in one method do', () => {
+  it('the minimum holds per method facet: 3 raters split 2 and 1 give no method list, 3 in one method do', () => {
     const split = (v60: number, espresso: number) => {
       const users = v60 + espresso;
       const base = crowd(users);
@@ -387,20 +388,21 @@ describe('rankings', () => {
       return rebuild(input({ ...base, brews }));
     };
     const kinds = (r: ReturnType<typeof split>) => r.rankings.map((x) => (x.facet.kind === 'method' ? `method/${x.facet.value}` : x.facet.kind));
-    expect(kinds(split(3, 2))).toEqual(['all']);
-    expect(kinds(split(4, 1))).toEqual(['all']);
-    expect(kinds(split(5, 0))).toEqual(['all', 'method/v60']);
-    expect(find(split(3, 2).aggregates, 'bean1').raters).toBe(5);
+    expect(kinds(split(2, 1))).toEqual(['all']);
+    expect(kinds(split(2, 2))).toEqual(['all']);
+    expect(kinds(split(3, 0))).toEqual(['all', 'method/v60']);
+    expect(find(split(2, 1).aggregates, 'bean1').raters).toBe(3);
   });
 
-  it('the 5-rater boundary holds per price band: 4 in a band give no band list, 5 do', () => {
+  it('the minimum holds per price band: 2 in a band give no band list, 3 and 4 do', () => {
     const run = (inBand: number) => {
-      const base = crowd(5);
+      const base = crowd(4);
       const shelfEntries = base.shelfEntries.map((e, i) => entry({ user: e.userId, priceBand: i < inBand ? 'under_15' : 'from_80' }));
       return rebuild(input({ brews: base.brews, shelfEntries })).rankings.flatMap((r) => (r.facet.kind === 'price_band' ? [r.facet.value] : []));
     };
-    expect(run(4)).toEqual([]);
-    expect(run(5)).toEqual(['under_15']);
+    expect(run(2)).toEqual([]);
+    expect(run(3)).toEqual(['under_15']);
+    expect(run(4)).toEqual(['under_15']);
   });
 
   it('ranks origin, process and roast level only for operator-verified beans, using the operator values', () => {
@@ -434,7 +436,7 @@ describe('rankings', () => {
     }
   });
 
-  it('builds the price band facet from its own weight groups and its own 5 raters', () => {
+  it('builds the price band facet from its own weight groups and its own minimum of raters', () => {
     // Users 1 to 5 bought in the band under_15; user 6 bought in from_15_to_30 only.
     const base = crowd(6, { perUser: 2 });
     const shelfEntries = base.shelfEntries.map((e) => entry({ user: e.userId, bean: 'bean1', priceBand: e.userId === 'u6' ? 'from_15_to_30' : 'under_15' }));

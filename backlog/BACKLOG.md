@@ -6119,7 +6119,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Needs the owner's wording of invariant 4 to match the decision above; no cost, no deploy.
 
 ### M2-T185 Contract and backend: one minimum-raters constant, set to 3
-- status: todo
+- status: done
 - owner: contract-keeper first (contract text and generated files), then backend-engineer
 - batch: alone (changes the contract text and the server behaviour)
 - depends: M2-T184

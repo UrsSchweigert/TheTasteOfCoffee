@@ -337,16 +337,16 @@ function histogramsOf(input: Partial<Record<HistogramParameterId, Record<string,
   return input;
 }
 
-// Rankings. Only beans with at least 5 distinct raters IN THAT FACET, best mean of `overall` first (exact fractions, ties by bean id).
+// Rankings. Only beans with at least 3 distinct raters IN THAT FACET, best mean of `overall` first (exact fractions, ties by bean id).
 //
-//   all:   A 273,840 / 17,640 = 15.52 (quarter beans),  B 189,000 / 12,600 = 15.00,  D 178,080 / 12,600 = 14.13.  C has 4 raters: not listed.
-//          Cross-check A against B: 273,840 x 12,600 = 3,450,384,000 > 189,000 x 17,640 = 3,333,960,000.   -> [A, B, D]
-//   method v60:  A 224,280 / 15,120 = 14.83,  B 15.00,  D 14.13.  C has 3 v60 raters: not listed.            -> [B, A, D]
+//   all:   A 273,840 / 17,640 = 15.52 (quarter beans),  B 189,000 / 12,600 = 15.00,  D 178,080 / 12,600 = 14.13,  C 141,120 / 10,080 = 14.00 (4 raters).
+//          Cross-check A against B: 273,840 x 12,600 = 3,450,384,000 > 189,000 x 17,640 = 3,333,960,000.   -> [A, B, D, C]
+//   method v60:  A 224,280 / 15,120 = 14.83,  B 15.00,  D 14.13,  C 100,800 / 7,560 = 13.33 (3 raters).   -> [B, A, D, C]
 //          (A leads at bean level but trails B in v60, because u1's two v60 cups weigh 1,260 each at the method level.
 //           With the bean-level weights of 840 for u1's two v60 cups, A's v60 sums would be V = 12,600 + 1,680 = 14,280 and
 //           P = 201,600 + 840 x 18 = 216,720, mean 15.18, ahead of B (15.00): a wrong method weight changes this order. The
 //           test shows it with the oracle's deliberately wrong option.)
-//   method espresso: A has 2 raters, C 1: no list.
+//   method espresso: A has 2 raters, C 1: below 3, no list.
 //   price band X (from_15_to_30), groups (user, bean, band, day):
 //          A: all its cups are in X, same groups as bean level: 15.52, 6 raters.
 //          B: all in X: 15.00, 5 raters.
@@ -360,8 +360,8 @@ function histogramsOf(input: Partial<Record<HistogramParameterId, Record<string,
 //   roast level light: A and D (verified), A first by the means above.                      -> [A, D]
 //   origin: A's origin sumatra is a region of indonesia -> indonesia: [A];  D: ethiopia: [D].  B's picked ethiopia is ignored.
 export const expectedRankings: readonly RankingItem[] = [
-  rank({ kind: 'all' }, ['beanA', 'beanB', 'beanD']),
-  rank({ kind: 'method', value: 'v60' }, ['beanB', 'beanA', 'beanD']),
+  rank({ kind: 'all' }, ['beanA', 'beanB', 'beanD', 'beanC']),
+  rank({ kind: 'method', value: 'v60' }, ['beanB', 'beanA', 'beanD', 'beanC']),
   rank({ kind: 'origin', value: 'ethiopia' }, ['beanD']),
   rank({ kind: 'origin', value: 'indonesia' }, ['beanA']),
   rank({ kind: 'price_band', value: X }, ['beanA', 'beanD', 'beanB']),
@@ -376,7 +376,7 @@ function rank(facet: RankFacet, beanIds: readonly string[]): RankingItem {
 
 // Counts. 39 brews seen, from 8 users. Rejections: no_consent b13, b14, b15 (3); unrated b21; brewed_in_future b29; brewed_before_roast b11;
 // burst b27; bag_dose_exceeded b04. The orphan b39 is counted apart. 39 - 3 - 1 - 1 - 1 - 1 - 1 - 1 = 30 counted.
-// Beans with aggregates: A, B, C, D = 4. Beans ranked: A, B, D = 3.
+// Beans with aggregates: A, B, C, D = 4. Beans ranked: A, B, D, C = 4.
 export const expectedCounts = {
   users_seen: 8,
   brews_seen: 39,
@@ -384,7 +384,7 @@ export const expectedCounts = {
   brews_orphaned: 1,
   reasons: { no_consent: 3, unrated: 1, brewed_in_future: 1, brewed_before_roast: 1, burst: 1, bag_dose_exceeded: 1, straight_lining: 0, daily_cap_exceeded: 0 },
   beans_with_aggregates: 4,
-  beans_ranked: 3,
+  beans_ranked: 4,
   // No method has the 20 raters a top item needs (8 users), so there is no top item (ADR 0047 point 5).
   top_items: 0,
   top_skipped_tie: 0,

@@ -838,7 +838,7 @@ export type ScoreSpread = z.infer<typeof ScoreSpreadSchema>;
 export const ShareSchema = z.number().min(0).max(1);
 export type Share = z.infer<typeof ShareSchema>;
 
-export const RaterTotalSchema = z.int().min(5).max(10000000);
+export const RaterTotalSchema = z.int().min(3).max(10000000);
 export type RaterTotal = z.infer<typeof RaterTotalSchema>;
 
 export const CriterionStatsSchema = z.strictObject({
