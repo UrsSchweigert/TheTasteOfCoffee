@@ -5180,7 +5180,7 @@ The owner's three requests of 2026-12-06, after the pick flow on his phone in de
 
 | Batch | Tasks | Notes |
 | --- | --- | --- |
-| ios-methods (the next app batch) | M9-T5, M9-T6, M9-T7, M14-T17, M7-T112, M7-T113, M7-T114 | seven tasks, one more than ADR 0063 allows: the lead gets the owner's yes for this batch, or M7-T114 goes to the batch after. M9-T6 waits for M9-T4 (alone, store and sync). M14-T21 and M2-T174 move to the batch after. |
+| ios-methods (the next app batch) | M9-T5, M9-T6, M9-T7, M7-T112, M7-T113, M7-T114 | six tasks; M14-T17 moves to the batch after, with M14-T21 and M2-T174 |
 | alone (contract) | M7-T115 | runs in parallel with iOS work |
 | server (backend, infra) | M7-T116, M7-T117 | stands alone; runs in parallel with iOS work |
 | alone (deploy) | M7-T118 | dev deploy by the Mac lead |
