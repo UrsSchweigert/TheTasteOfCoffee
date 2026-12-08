@@ -242,6 +242,26 @@ struct PlaceNoteStates: Equatable {
     var sheetPlaces: Set<String> = []
     /// The ids of the places that have a note.
     var notedPlaces: Set<String> = []
+
+    /// The sheet opens when the user may write notes, or the place already has a note.
+    @MainActor
+    static func make(places: [NearbyPlace], store: AccountStore?, entitlement: Entitlement) -> PlaceNoteStates {
+        var result = PlaceNoteStates()
+        for place in places {
+            guard let subject = PlaceNoteSubject.subject(forMapItemIdentifier: place.mapItemIdentifier), let store else {
+                continue
+            }
+            let note = try? store.privateNote(for: subject, entitlement: entitlement)
+            let hasNote = note != nil
+            if hasNote {
+                result.notedPlaces.insert(place.id)
+            }
+            if PlaceNoteSubject.opensSheet(mapItemIdentifier: place.mapItemIdentifier, entitlement: entitlement, hasNote: hasNote) {
+                result.sheetPlaces.insert(place.id)
+            }
+        }
+        return result
+    }
 }
 
 /// Keeps `PlaceNoteStates` current for `places`: when they change, when the entitlement changes and after a save.
@@ -268,27 +288,13 @@ private struct PlaceNoteStatesModifier: ViewModifier {
             }
     }
 
-    /// The sheet opens when the user may write notes, or the place already has a note.
     @MainActor
     private func update() async {
         var entitlement = Entitlement.free
         if let entitlementProvider {
             entitlement = await entitlementProvider.current()
         }
-        var result = PlaceNoteStates()
-        for place in places {
-            guard let subject = PlaceNoteSubject.subject(forMapItemIdentifier: place.mapItemIdentifier), let noteStore else {
-                continue
-            }
-            let note = try? noteStore.privateNote(for: subject, entitlement: entitlement)
-            let hasNote = note != nil
-            if hasNote {
-                result.notedPlaces.insert(place.id)
-            }
-            if PlaceNoteSubject.opensSheet(mapItemIdentifier: place.mapItemIdentifier, entitlement: entitlement, hasNote: hasNote) {
-                result.sheetPlaces.insert(place.id)
-            }
-        }
+        let result = PlaceNoteStates.make(places: places, store: noteStore, entitlement: entitlement)
         if result != states {
             states = result
         }

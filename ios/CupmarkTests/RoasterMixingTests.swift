@@ -131,6 +131,22 @@ final class RoasterMixingTests: XCTestCase {
         XCTAssertEqual(content.within.map(\.name), ["Alpha", "Beta", "Zeta"], "all at no distance go by name")
     }
 
+    /// A matched place with a private note (M4-T20) stays reachable from the CoffeeDB entry, also for a user who may no
+    /// longer write notes, and also when it is not the nearest branch.
+    func testTheNoteOfAMatchedPlaceStaysReachableFromTheCoffeeDBEntry() throws {
+        let store = try AccountStore.inMemory()
+        let noted = place("Isar", north: 7000, identifier: "FIXTUREIsarFar")
+        let plain = place("Isar Coffee", north: 2000, identifier: "FIXTUREIsarNear")
+        let subject = try XCTUnwrap(PlaceNoteSubject.subject(forMapItemIdentifier: noted.mapItemIdentifier))
+        _ = try store.savePrivateNote("made-up note", for: subject, entitlement: Entitlement(state: .subscribed))
+        let content = try arrange([roaster(11, "Isar", city: "München")], [noted, plain])
+        guard case .catalogue(let row)? = content.within.first, content.within.count == 1 else { return XCTFail("one CoffeeDB row") }
+        for state in [API.EntitlementState.subscribed, .expired, .free] {
+            let states = PlaceNoteStates.make(places: row.places, store: store, entitlement: Entitlement(state: state))
+            XCTAssertEqual(row.places.filter { states.notedPlaces.contains($0.id) }.map(\.id), [noted.id], "\(state)")
+        }
+    }
+
     // MARK: - The strip (M7-T122)
 
     private final class Counter {
