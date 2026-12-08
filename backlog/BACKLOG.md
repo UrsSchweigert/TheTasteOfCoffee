@@ -5466,6 +5466,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The bundle id, the `cupmark-` AWS resources and the repository name stay unchanged (an ADR records this).
   - The website follows in its pre-launch rework; the store texts and keywords are drafted for en and de.
 
+### M7-T130 iOS: see-through cards on the bag screen
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: owner choice of 2026-12-08 from a mock-up ("B: see-through"): the card backgrounds were too dark and did not tie in; the page background stays
+- notes: next app batch after ios-nearby, with M7-T127 and T128.
+- acceptance:
+  - On the bag screen and the confirm screen the cards are a darker shade of what lies behind them (the bag's colour), partly see-through, with a thin light edge, instead of the solid brown surface; the page backdrop is unchanged.
+  - Text keeps at least the contrast the audits require on light and dark bags, in light and dark appearance (test over the lightest and darkest package colours).
+  - With Reduce Transparency or Increase Contrast the cards are solid as today.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
