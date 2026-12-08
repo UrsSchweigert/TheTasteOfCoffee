@@ -70,6 +70,10 @@ enum UITestFixtures {
     /// picture of the first "New today" coffee is that package too (`GET /catalogue_pictures/<pickPictureID>`).
     static let packageLookArgument = "-CupmarkUITestPackageLook"
 
+    /// Launch argument (M7-T111), with the pick flow's argument: the picture work finds no package in a picture (a
+    /// plain product shot), so the look is poor and a "New today" card is the stock bag with the whole picture on it.
+    static let plainProductShotArgument = "-CupmarkUITestPlainProductShot"
+
     /// A made-up package on a white table: a blue bag with a red band. No text: the stand-in for Vision says where
     /// words would be.
     static func packageJPEG() -> Data {
@@ -109,6 +113,10 @@ enum UITestFixtures {
     /// one (M2-T156): the middle of the photo is the package, with two lines of text on it and no flat front found.
     private static let packageVision = PackageVision(
         mask: { image in
+            if ProcessInfo.processInfo.arguments.contains(plainProductShotArgument) {
+                // No package found in the picture.
+                return nil
+            }
             var mask = PixelImage(width: image.width, height: image.height)
             let marginX: CGFloat = CGFloat(image.width) * 0.1
             let marginY: CGFloat = CGFloat(image.height) * 0.08

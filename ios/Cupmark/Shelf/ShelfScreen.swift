@@ -450,7 +450,10 @@ struct ShelfScreen: View {
                         language: language,
                         countryCode: NewTodayModel.countryCode,
                         addToShelf: context.addToShelf,
-                        pictures: context.pictures
+                        pictures: context.pictures,
+                        looks: context.looks,
+                        // The stock bag of the card that was tapped, so the page starts with the same bag.
+                        bagArt: newToday.cards.first { card in card.id == route.coffeeID }?.artName
                     )
                 )
             } else {

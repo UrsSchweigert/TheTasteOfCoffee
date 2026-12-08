@@ -41,10 +41,20 @@ struct CatalogueListContext {
     var isBrowsing: Bool { pick == nil }
     /// The session's coffee pictures (M7-T94, ADR 0072 point 2), loaded from our API only.
     var pictures: CataloguePictureLoader { session.pictures(reading: client) }
+    /// The session's bag looks (M7-T108, M7-T111), for the bag at the top of the coffee page; nil shows the stock bag.
+    var looks: NewTodayLooks? = nil
 
     /// "Browse roasters": read-only lists on the account's session.
     static func browsing(client: APIClient, store: AccountStore, vocabulary: VocabularyStore, language: VocabularyLanguage, addToShelf: CataloguePickFlow? = nil) -> CatalogueListContext {
-        CatalogueListContext(client: client, session: store.catalogueSession, vocabulary: vocabulary, language: language, pick: nil, addToShelf: addToShelf)
+        CatalogueListContext(
+            client: client,
+            session: store.catalogueSession,
+            vocabulary: vocabulary,
+            language: language,
+            pick: nil,
+            addToShelf: addToShelf,
+            looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
+        )
     }
 }
 

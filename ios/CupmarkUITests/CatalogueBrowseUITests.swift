@@ -148,7 +148,7 @@ final class CatalogueBrowseUITests: XCTestCase {
     /// coffee page. The row's text and its two buttons stay as they were.
     @MainActor
     func testThePictureShowsOnTheRowAndOnTheCoffeePage() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok", "-CupmarkUITestBagMarkers"])
         openRoasterPage(app)
         let picture = element("catalogue-picture", in: app)
         XCTAssertTrue(picture.waitForExistence(timeout: 20), "the picture on the coffee row")
@@ -160,7 +160,10 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertTrue(learn.exists)
         learn.tap()
         XCTAssertTrue(element("catalogue-coffee-page-name", in: app).waitForExistence(timeout: 15), "the coffee page did not open")
-        XCTAssertTrue(element("catalogue-page-picture", in: app).waitForExistence(timeout: 20), "the picture at the top of the coffee page")
+        // The coffee page shows the coffee as a bag with its picture on it (M7-T111), not a plain picture.
+        let onTheBag = NSPredicate(format: "identifier IN %@", ["catalogue-coffee-page-bag-label-front", "catalogue-coffee-page-bag-label-picture"])
+        XCTAssertTrue(app.descendants(matching: .any).matching(onTheBag).firstMatch.waitForExistence(timeout: 30), "the picture on the bag at the top of the coffee page")
+        XCTAssertFalse(element("catalogue-page-picture", in: app).exists, "no plain picture beside the bag")
         XCTAssertTrue(element("catalogue-coffee-page-credit", in: app).exists, "Data by coffeeDB stays")
     }
 }

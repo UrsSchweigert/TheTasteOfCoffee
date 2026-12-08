@@ -54,6 +54,67 @@ final class BagFigureTests: XCTestCase {
         }
     }
 
+    // MARK: - The whole picture on the bag (M7-T111)
+
+    /// A "New today" card and the coffee page give the coffee's whole picture: it stands where the label is whenever
+    /// no front could be cut, on the tinted bag and on the stock bag. A cut front always comes first.
+    func testTheWholePictureIsOnABagWithoutAFrontAndTheFrontComesFirst() throws {
+        let withFront = try look()
+        let colourOnly = try look(words: [])
+        XCTAssertEqual(BagFigureComposition(.look(withFront), hasText: false, hasPhoto: true).label, .front)
+        let tinted = BagFigureComposition(.look(colourOnly), hasText: false, hasPhoto: true)
+        XCTAssertEqual(tinted.picture, .tinted)
+        XCTAssertEqual(tinted.label, .picture)
+        let stock = BagFigureComposition(.art(HomeBagArt.names[0]), hasText: false, hasPhoto: true)
+        XCTAssertEqual(stock.picture, .art(HomeBagArt.names[0]))
+        XCTAssertEqual(stock.label, .picture)
+        XCTAssertEqual(BagFigureComposition.Label.picture.marker, "picture")
+    }
+
+    /// The shelf and the bag screen give no picture and write a name: they draw what they drew before, also if a
+    /// picture were given.
+    func testTheShelfAndTheBagScreenAreUnchangedByTheWholePicture() throws {
+        let withFront = try look()
+        let colourOnly = try look(words: [])
+        let choices: [BagGraphicChoice] = [.look(withFront), .look(colourOnly), .art(HomeBagArt.names[1])]
+        for choice in choices {
+            for hasText in [true, false] {
+                XCTAssertEqual(
+                    BagFigureComposition(choice, hasText: hasText),
+                    BagFigureComposition(choice, hasText: hasText, hasPhoto: false),
+                    "no picture given: as before"
+                )
+            }
+            let named = BagFigureComposition(choice, hasText: true, hasPhoto: true).label
+            XCTAssertNotEqual(named, .picture, "a bag with a name keeps its label for the name")
+            XCTAssertEqual(named, BagFigureComposition(choice, hasText: true).label)
+        }
+    }
+
+    /// The picture is shown whole and keeps its shape: a wide one has the box's width, a tall one its height, both
+    /// centred; nothing is drawn for a picture or a box without a size.
+    func testTheWholePictureIsFittedNotStretchedOrCut() {
+        let box = CGSize(width: 100, height: 80)
+        let wide = BagFigure.fitted(CGSize(width: 400, height: 200), in: box)
+        XCTAssertEqual(wide, CGRect(x: 0, y: 15, width: 100, height: 50))
+        let tall = BagFigure.fitted(CGSize(width: 300, height: 600), in: box)
+        XCTAssertEqual(tall, CGRect(x: 30, y: 0, width: 40, height: 80))
+        let small = BagFigure.fitted(CGSize(width: 10, height: 10), in: box)
+        XCTAssertEqual(small, CGRect(x: 10, y: 0, width: 80, height: 80), "a small picture is scaled up, with its shape")
+        for fitted in [wide, tall, small] {
+            XCTAssertTrue(CGRect(origin: .zero, size: box).contains(fitted), "inside the label")
+        }
+        XCTAssertEqual(wide.width / wide.height, 2, accuracy: 0.001)
+        XCTAssertEqual(tall.width / tall.height, 0.5, accuracy: 0.001)
+        // On a look the picture has the front's place; on the stock art it stands inside the art's own label.
+        let layout = HomeSceneLayout(bagWidth: 100)
+        let onArt = BagFigure.pictureFrame(for: .art(HomeBagArt.names[0]), layout: layout)
+        XCTAssertEqual(onArt, CGRect(origin: layout.labelOrigin, size: layout.labelSize))
+        XCTAssertTrue(CGRect(x: 0, y: 0, width: layout.bagWidth, height: layout.bagHeight).contains(onArt))
+        XCTAssertEqual(BagFigure.fitted(.zero, in: box), .zero)
+        XCTAssertEqual(BagFigure.fitted(CGSize(width: 10, height: 10), in: .zero), .zero)
+    }
+
     /// The shelf makes its choice from the look and the bag's art, the bag screen from the look and the bag's id: for
     /// the same bag both are the same choice, and both write the name and the score on the bag (owner, 2026-12-08: the
     /// bag screen's bag looks exactly like the shelf's), so the same composition.

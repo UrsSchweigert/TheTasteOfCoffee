@@ -62,6 +62,9 @@ struct BagFigureComposition: Equatable {
         case front
         /// No label: where the tinted art has a printed one, it takes the colour of the bag's body.
         case bare
+        /// The coffee's whole picture where the label is, shown whole and not distorted (M7-T111): a "New today"
+        /// card and the coffee page, where no front could be cut or the picture gives no look at all.
+        case picture
 
         /// What a UI test reads (`BagFigureMarker`).
         var marker: String {
@@ -71,6 +74,7 @@ struct BagFigureComposition: Equatable {
             case .photo: return "photo"
             case .front: return "front"
             case .bare: return "bare"
+            case .picture: return "picture"
             }
         }
     }
@@ -78,19 +82,20 @@ struct BagFigureComposition: Equatable {
     let picture: Picture
     let label: Label
 
-    /// `hasText`: a name or a score is written on the bag.
-    init(_ choice: BagGraphicChoice, hasText: Bool) {
+    /// `hasText`: a name or a score is written on the bag. `hasPhoto`: the caller has the coffee's whole picture to
+    /// put on a bag without texts (M7-T111); a cut front always comes first, and a bag with texts never takes it.
+    init(_ choice: BagGraphicChoice, hasText: Bool, hasPhoto: Bool = false) {
         switch choice {
         case .art(let name):
             picture = .art(name)
-            label = .plain
+            label = hasPhoto && !hasText ? .picture : .plain
         case .look(let look):
             picture = .tinted
             switch (look.label != nil, hasText) {
             case (true, true): label = .photo
             case (true, false): label = .front
             case (false, true): label = .colour
-            case (false, false): label = .bare
+            case (false, false): label = hasPhoto ? .picture : .bare
             }
         }
     }
@@ -111,6 +116,10 @@ struct BagFigure: View {
     let layout: HomeSceneLayout
     var title: String? = nil
     var score: String? = nil
+    /// The coffee's whole picture (M7-T111), for a bag without texts whose look has no front or that has no look:
+    /// drawn where the label is. Only a "New today" card and the coffee page give one; the shelf and the bag screen
+    /// never do. Held in memory by the caller, never written anywhere (ADR 0072).
+    var photo: CGImage? = nil
     /// The name on a bag (M2-T90): 12 pt, scaled with the text size; the cap is `HomeSceneLayout.bagNameLargestSize`.
     @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = HomeSceneLayout.bagNameBaseSize
 
@@ -118,7 +127,7 @@ struct BagFigure: View {
     static let scoreSize: CGFloat = 11
 
     var body: some View {
-        let composition = BagFigureComposition(choice, hasText: title != nil || score != nil)
+        let composition = BagFigureComposition(choice, hasText: title != nil || score != nil, hasPhoto: photo != nil)
         picture
             .frame(width: layout.bagWidth, height: layout.bagHeight)
             .allowsHitTesting(false)
@@ -142,6 +151,16 @@ struct BagFigure: View {
                 case .bare:
                     if let look = choice.look, look.hasPrintedLabel {
                         bareLabel(body: look.body)
+                    }
+                case .picture:
+                    ZStack(alignment: .topLeading) {
+                        // Under the picture a tinted bag's printed label takes the body's colour, as without one.
+                        if let look = choice.look, look.hasPrintedLabel {
+                            bareLabel(body: look.body)
+                        }
+                        if let photo {
+                            pictureLabel(photo)
+                        }
                     }
                 case .plain:
                     plainLabel
@@ -257,6 +276,46 @@ struct BagFigure: View {
         .allowsHitTesting(false)
     }
 
+    /// The coffee's whole picture where the label is (M7-T111): shown whole inside the label's frame, as large as it
+    /// fits, never stretched and never cut. A canvas, like `frontLabel`, so it is no accessibility element.
+    private func pictureLabel(_ picture: CGImage) -> some View {
+        let frame = BagFigure.pictureFrame(for: choice, layout: layout)
+        return Canvas { context, size in
+            let fitted = BagFigure.fitted(CGSize(width: picture.width, height: picture.height), in: size)
+            guard fitted.width > 0, fitted.height > 0 else {
+                return
+            }
+            var clipped = context
+            clipped.clip(to: Path(roundedRect: fitted, cornerRadius: 3, style: .continuous))
+            clipped.draw(Image(decorative: picture, scale: 1), in: fitted)
+        }
+        .frame(width: frame.width, height: frame.height)
+        .offset(x: frame.minX, y: frame.minY)
+        .allowsHitTesting(false)
+    }
+
+    /// The room the whole picture has on the bag: on a look, where the front would be (it covers the art's printed
+    /// label); on the stock art, inside the art's own label, where a name would be written, so the label frames it.
+    static func pictureFrame(for choice: BagGraphicChoice, layout: HomeSceneLayout) -> CGRect {
+        switch choice {
+        case .look:
+            return layout.frontLabelFrame
+        case .art:
+            return CGRect(origin: layout.labelOrigin, size: layout.labelSize)
+        }
+    }
+
+    /// Where a picture of `size` is drawn in a box of `box`: whole, centred, with its own proportions (aspect fit).
+    /// Empty for a picture or a box without a size.
+    static func fitted(_ size: CGSize, in box: CGSize) -> CGRect {
+        guard size.width > 0, size.height > 0, box.width > 0, box.height > 0 else {
+            return .zero
+        }
+        let scale = min(box.width / size.width, box.height / size.height)
+        let drawn = CGSize(width: size.width * scale, height: size.height * scale)
+        return CGRect(x: (box.width - drawn.width) / 2, y: (box.height - drawn.height) / 2, width: drawn.width, height: drawn.height)
+    }
+
     /// The name has the strip's full width and up to two lines (M2-T167); the score is on a small cream plate in the
     /// photo's top trailing corner, so it never takes room from the name. Drawn only with a name or a score.
     private func photoLabel(front: CGImage) -> some View {
@@ -290,7 +349,7 @@ struct BagFigure: View {
 }
 
 /// UI tests only (a Debug build's UI-test launch with `BagFigureMarker.argument`): an element that says which label
-/// a bag is drawn with, `<prefix>-label-<photo|front|colour|bare|plain>`. The bag itself is decoration and stays
+/// a bag is drawn with, `<prefix>-label-<photo|front|colour|bare|picture|plain>`. The bag itself is decoration and stays
 /// hidden from VoiceOver, so a test could not tell an empty label from a front otherwise. Nothing in a launch
 /// without the argument, and nothing in a Release build.
 struct BagFigureMarker: View {
@@ -300,12 +359,14 @@ struct BagFigureMarker: View {
 
     let choice: BagGraphicChoice
     var hasText = false
+    /// The caller draws the bag with the coffee's whole picture (`BagFigure.photo`, M7-T111).
+    var hasPhoto = false
     let prefix: String
 
     var body: some View {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains(BagFigureMarker.argument) {
-            let identifier = "\(prefix)-label-\(BagFigureComposition(choice, hasText: hasText).label.marker)"
+            let identifier = "\(prefix)-label-\(BagFigureComposition(choice, hasText: hasText, hasPhoto: hasPhoto).label.marker)"
             Color.clear
                 .frame(width: 1, height: 1)
                 .allowsHitTesting(false)

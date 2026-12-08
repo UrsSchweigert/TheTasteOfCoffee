@@ -7121,6 +7121,21 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
   - No free text; the look is retried after a failed load (as M7-T108); tests for the choice (own photo, catalogue picture, none, failed, retry) and a UI test with the stub API.
   - Mac: the `ios` job and the touched UI tests.
 
+### M7-T111 iOS: a "New today" card and its coffee page always show the coffee's picture
+- status: needs-mac-verification (2026-12-08, builder: unit tests `NewTodayLooksTests`, `BagFigureTests`, `BagLookTests`, `NewTodayTests`, `CataloguePictureLoaderTests` and the UI classes `BagLookUITests`, `NewTodayUITests`, `CatalogueBrowseUITests`, `CatalogueCoffeeUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; `BagFigure` takes the coffee's whole picture (`photo`) and draws it aspect-fit where the label is (`BagFigureComposition.Label.picture`) whenever the bag has no texts and no cut front, on the tinted bag and on the stock bag; `NewTodayLooks` keeps that picture in memory (at most 640 px) only for those two cases; the coffee page's plain picture is replaced by `CatalogueCoffeeBag`, the same figure 200 pt high, from "New today" and from the roaster page; the shelf and the bag screen pass no picture and draw as before)
+- owner: ios-engineer
+- batch: ios-design-2 (M14-T9 to T13, M14-T16, M7-T111; added by the owner's decision of 2026-12-08)
+- depends: M7-T108
+- implements: owner decision "Photo on the bag" (2026-12-08); ADR 0073 addendum of 2026-12-08 (M7-T111); ADR 0072 (memory only, credit line)
+- finding: the server delivered all three pictures (200), but the cards showed only coloured bags: where `PackageFront` cuts no front the card drew a bare tinted bag, and with a poor look the stock bag, so the photo was never seen.
+- taps: unchanged (card 1, Add to shelf 2, Save 3).
+- acceptance:
+  - Where no front can be cut, the whole picture (aspect fit, not distorted) stands where the label is on the bag in the package's colour; where the look is poor, the same on the stock bag. The bare stock bag only while the picture loads, without a picture and for unreadable data.
+  - Memory only: nothing of the picture or the look is written to disk (ADR 0072).
+  - Applies to the "New today" cards; the shelf and the bag screen are unchanged.
+  - Owner addition (2026-12-08): the screen a card opens (`CatalogueCoffeePageScreen`) shows the same bag, bigger, through the shared `BagFigure` (the cut front as the label, else the whole picture on the bag; the stock bag only while loading or without a picture). It replaces the plain picture there (no second plain picture); the same on the page reached from the roaster page. The credit line "Data by coffeeDB" stays.
+  - Tests: unit tests for the choice (front, no front, poor look, unreadable data, no picture, the page's bag equal to the card's) and for the fit; a UI test with a plain product shot in which no package is found that fails without the fix, and the card-to-page path.
+
 ### M7-T106 iOS: "Roasters near me" places towns the city table does not know
 - status: done
 - owner: ios-engineer
@@ -7143,9 +7158,9 @@ Source: the designer and HCI review of 2026-12-07 (26 proposals: quick wins Q1 t
 | --- | --- | --- |
 | alone (design) | M14-T1 | one ADR with the addenda for Q1, Q4, Q5, Q6, Q7, Q9 |
 | ios-design-1 (brew path and home pill) | M14-T2 to T7 | Q1, Q4, Q2, Q3, Q5, Q8; one full UI run |
-| ios-design-2 (home entry, wording) | M14-T8 to T13 | Q9, Q10, Q6, Q7, N9, N7; one full UI run |
+| ios-design-2 (home entry, wording) | M14-T9 to T13, M14-T16, M7-T111 | Q10, Q6, Q7, N9, N7, N6 and the "New today" picture; seven tasks by the owner's decision of 2026-12-08 (more than the six of ADR 0063; to be recorded by the lead); M14-T8 went out with ios-bag-3 (#430); smoke set (ADR 0075) |
 | alone (design) | M14-T14 | N5 rating in two layers (ADR) |
-| ios-design-3 (brew form and rating) | M14-T15 to T18 | N4, N6, N1, N5; one full UI run |
+| ios-design-3 (brew form and rating) | M14-T15, T17, T18 | N4, N1, N5; M14-T16 (N6) moved to ios-design-2; one full UI run |
 | alone (design, decided) | M14-T19 | N2 with N3 (home diet); unblocked 2026-12-07 |
 | ios-design-4 (home structure, onboarding, settings) | M14-T20 to T22 | N2 with N3, N8, N10; T20 alone in its pull request if it grows past the soft goal; T21 and T22 unblocked 2026-12-07, T20 waits for T19 |
 | alone | M14-T23 | B1 "Same again" |
@@ -7258,7 +7273,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T9 iOS: "Add a bag" is the visible way in, with and without a barcode
 - status: needs-mac-verification (2026-12-08, builder: unit tests `ScannerEntriesTests`, `ThemeBlocksTests`, `LocalizationTests` and the UI classes `CataloguePickUITests`, the two add-flow confirm tests of `AddBagFlowUITests` and the home read-only test pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; the tile and the scanner's title read "Add a bag" / "Packung hinzufügen" (keys `root.scan_bag`, `scanner.title`); the pills are `ScannerEntries.pills(offersPickRoaster:overCamera:)`: the pick flow first and amber while offered, describing second and dark; the identifiers `shelf-scan`, `scanner-pick-roaster`, `scanner-pick-list` stay; the sentences that said "scan a bag" as the way in say "add a bag" (`shelf.empty`, `home.add_brew.no_bag`, `home.add_brew.all_finished`); the camera's bar itself cannot be seen in the simulator, so its order is covered by the unit test and the fallback card by the UI test)
 - owner: ios-engineer
-- batch: ios-design-2
+- batch: ios-design-2 (M14-T9 to T13, M14-T16, M7-T111)
 - depends: M14-T1
 - implements: review Q10; `Scanner/ScannerScreen.swift`; the word table of the ADR of M14-T1 (f)
 - taps: scan a bag: unchanged (2 plus the scan); a bag without a barcode: unchanged count, but the path is the visible primary pill instead of a hidden one.
@@ -7269,7 +7284,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T10 iOS: the welcome sheet shows once
 - status: needs-mac-verification (2026-12-08, builder: unit tests `WelcomeTests`, `AccountDeletionTests`, `LocalizationTests` and the UI classes `WelcomeUITests` and `PaywallUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; `WelcomeModel.offerIfDue()` is true once per account on the device and keeps "seen" at once in the existing list `welcomeHiddenAccounts` (no store, sync or key change), so an account that had switched the sheet off stays off and one that had not sees it once more; the switch and its two strings are removed; the row `settings-welcome` ("What is free and what a subscription adds") ends the subscription group of Settings and opens the same sheet; the lawyer checklist has the entry)
 - owner: ios-engineer
-- batch: ios-design-2
+- batch: ios-design-2 (M14-T9 to T13, M14-T16, M7-T111)
 - depends: M14-T1
 - implements: review Q6; M2-T124; `Welcome/WelcomeModel.swift`; ADR of M14-T1 (d)
 - taps: 1 tap (Close) at every start before, 0 after the first start.
@@ -7280,7 +7295,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T11 iOS: one word per action
 - status: needs-mac-verification (2026-12-08, builder: unit tests `RetiredWordsTests`, `LocalizationTests`, `BagPolishTests`, `BrewPhotosModelTests`, `BrewPhotoGalleryModelTests` and the UI classes `BagScreenUITests`, `BagLessTextUITests`, `BrewPhotoUITests`, `BrewPhotoGalleryUITests`, `BrewPhotoBackupUITests`, `HomeScreenUITests`, `FinishedBagsUITests`, `ShelfSwipeUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; every retired variant of the word table is gone from the strings in both languages; `RetiredWordsTests` lists them as patterns, checks every compiled string and `L10n.swift` outside comments and pins the replacing words; no key and no identifier changed; decided beyond the table and noted under it in docs/04: "Not This Coffee" / "Nicht dieser Kaffee", "Copy to Your Recipes" / "In deine Rezepte kopieren", "Brew Shots" for the pictures in Settings and the gallery's summary and empty state, "Photos of this brew" in the brew's own counter; the bag action caption is now "Add Brew" / "Brew hinzufügen", which makes the German caption smaller, still within `BagPolishTests`; the website's words are not part of this task)
 - owner: ios-engineer
-- batch: ios-design-2
+- batch: ios-design-2 (M14-T9 to T13, M14-T16, M7-T111)
 - depends: M14-T1, M14-T6 (the menu word disappears there), M2-T183 (bag screen strings)
 - implements: review Q7; the word table of M14-T1
 - taps: none.
@@ -7291,7 +7306,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T12 iOS: swipe actions get a visible twin
 - status: needs-mac-verification (2026-12-08, builder: unit tests `ShelfRowActionsTests`, `ShelfModelTests` and the UI tests `BrewPathUITests.testRepeatFromYourBagsIsFiveTapsWithTheRepeatIcon`, `ShelfSwipeUITests`, `FinishedBagsUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; a current bag row of "Your bags" with a brew to repeat ends in a 44 pt Repeat icon button (`shelf-row-repeat`, label "Repeat" / "Nochmal", the swipe's own action and hint); the rule is `ShelfRowActions.offersRepeat(isFinished:canRepeatLastBrew:)`; the swipes stay; a finished bag's row has no icon; taps for a repeat from "Your bags": 5)
 - owner: ios-engineer
-- batch: ios-design-2
+- batch: ios-design-2 (M14-T9 to T13, M14-T16, M7-T111)
 - depends: none
 - implements: review N9; M2-T123 (swipes), M2-T173
 - taps: repeat from "Your bags": unfold, swipe, Repeat, Save, last rating, Save (6, one hidden gesture) before; unfold, Repeat icon, Save, last rating, Save (5) after.
@@ -7302,7 +7317,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T13 iOS: a first-run home screen with one invitation
 - status: needs-mac-verification (2026-12-08, builder: unit tests `HomeBlocksTests`, `HomeScreenTests`, `ShelfModelTests`, `UITestSupportTests` and the UI classes `FirstRunHomeUITests`, `HomeScreenUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; the blocks of the home screen are `HomeBlocks.list(bagCount:brewCount:)`: with no bag and no brew only the shelf scene with one large invitation ("Add your first bag" / "Füge deine erste Packung hinzu", identifier `shelf-scan`, the tile's action) and New today; with the first bag or brew every block as before; sync notes and the trial banner are not blocks and show when present; the list is applied only once the store was read, so nothing flashes at launch; UI-test launch argument `-CupmarkUITestEmptyShelf`; taps unchanged)
 - owner: ios-engineer
-- batch: ios-design-2
+- batch: ios-design-2 (M14-T9 to T13, M14-T16, M7-T111)
 - depends: M14-T8, M14-T9, M14-T3
 - implements: review N7; `Shelf/ShelfScreen.swift`; ADR 0073 (New today stays)
 - taps: unchanged; blocks on the first-run home screen 5 grey blocks before, 2 after (the shelf with one large invitation, and New today).
@@ -7326,7 +7341,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T15 iOS: a wheel or chips for numbers
 - status: todo
 - owner: ios-engineer
-- batch: ios-design-3 (with M14-T16 to T18)
+- batch: ios-design-3 (with M14-T17 and T18)
 - depends: M14-T4 (reference values), M9-T6 (machine methods keep their own wheels; this task touches only gram and degree fields)
 - implements: review N4; docs/04 ("stepper or wheel"); `Brew/BrewDraft.swift`
 - taps: a first brew's dose to 18 g: 345 steps (hold-repeat) before; 3 taps after (tap the value, tap the chip "18 g", Done); a copied brew needs none.
@@ -7337,7 +7352,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T16 iOS: "your usual notes" as one-tap chips
 - status: needs-mac-verification (2026-12-08, builder: unit tests `UsualNotesTests`, `PersonalStatisticsTests`, `RatingTests` and the UI classes `UsualNotesUITests`, `RatingStableLayoutUITests` pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; moved into batch ios-design-2 by the owner's decision of 2026-12-08; the rating screen's flavour notes section starts with "Your usual notes" / "Deine üblichen Aromen": up to 8 chips (`UsualNotes.notes(of:)`, the statistics' own ranking `PersonalStatistics.rankedFlavourNotes`, a note once per rating, ties in vocabulary order) from the person's other rated, not removed brews, absent below 3 of them; a chip toggles its note in the draft, the others are disabled at five; nothing is stored or sent for the chips; the chips stand on the rating screen above the link to the category list, so five usual notes are 5 taps)
 - owner: ios-engineer
-- batch: ios-design-2 (moved from ios-design-3, owner 2026-12-08)
+- batch: ios-design-2 (M14-T9 to T13, M14-T16, M7-T111; moved from ios-design-3, owner 2026-12-08)
 - depends: none
 - implements: review N6; the statistics already computing the most-picked notes
 - taps: five flavour notes: category, note, back for each note, so up to 10 or more taps before; 5 after when all five are usual notes.

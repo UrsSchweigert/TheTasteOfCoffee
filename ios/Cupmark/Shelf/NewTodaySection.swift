@@ -53,7 +53,7 @@ struct NewTodaySection: View {
         Button {
             rootPath?.wrappedValue.append(NewTodayRoute(coffeeID: card.id))
         } label: {
-            NewTodayCardView(card: card, choice: looks.choice(for: card))
+            NewTodayCardView(card: card, choice: looks.choice(for: card), photo: looks.photo(for: card))
                 .minimumTapTarget()
         }
         .buttonStyle(.plain)
@@ -68,7 +68,7 @@ struct NewTodaySection: View {
         }
         .overlay(alignment: .topTrailing) {
             // UI tests only: which label the card's bag is drawn with (never an empty one).
-            BagFigureMarker(choice: looks.choice(for: card), prefix: "home-new-today")
+            BagFigureMarker(choice: looks.choice(for: card), hasPhoto: looks.photo(for: card) != nil, prefix: "home-new-today")
         }
     }
 
@@ -99,13 +99,16 @@ struct NewTodaySection: View {
 
 /// One card: a bag as the shelf draws it (`BagFigure`, M7-T108) above the coffee's name and the roaster. The bag looks
 /// like the coffee's own package once the look is made from its picture: the package's colour with its front on it,
-/// or with no label where no front could be cut (never an empty cream label; owner's phone check, 2026-12-08). It is
-/// the stock bag while the picture loads, when there is none and when the look is poor. CoffeeDB text, verbatim; the bag is decoration and hidden
-/// from VoiceOver.
+/// or, where no front could be cut, with the whole picture where the label is (M7-T111; never an empty cream label,
+/// never a bare coloured bag). Where the look is poor it is the stock bag with the whole picture on it. It is the
+/// bare stock bag only while the picture loads, when there is none and when it cannot be read. CoffeeDB text,
+/// verbatim; the bag is decoration and hidden from VoiceOver.
 struct NewTodayCardView: View {
     static let artHeight: CGFloat = 72
     let card: NewTodayCard
     let choice: BagGraphicChoice
+    /// The coffee's whole picture, where the bag has no front to show (`NewTodayLooks.photo(for:)`).
+    var photo: CGImage? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -126,7 +129,7 @@ struct NewTodayCardView: View {
     private var art: some View {
         let scene = HomeSceneLayout.Scene.self
         let layout = HomeSceneLayout(bagWidth: NewTodayCardView.artHeight * CGFloat(scene.tileWidth / scene.tileHeight))
-        return BagFigure(choice: choice, layout: layout)
+        return BagFigure(choice: choice, layout: layout, photo: photo)
             .accessibilityHidden(true)
     }
 

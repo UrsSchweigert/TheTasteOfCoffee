@@ -99,7 +99,14 @@ struct CatalogueRoasterPageScreen: View {
     }
 
     private var pageContext: CatalogueCoffeePageContext {
-        CatalogueCoffeePageContext(vocabulary: context.vocabulary, language: context.language, countryCode: country.countryCode, addToShelf: context.addToShelf, pictures: context.pictures)
+        CatalogueCoffeePageContext(
+            vocabulary: context.vocabulary,
+            language: context.language,
+            countryCode: country.countryCode,
+            addToShelf: context.addToShelf,
+            pictures: context.pictures,
+            looks: context.looks
+        )
     }
 
     /// The roaster's name, CoffeeDB text, verbatim.
