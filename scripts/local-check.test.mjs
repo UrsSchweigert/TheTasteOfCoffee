@@ -99,6 +99,14 @@ test('the ios group runs the CI unit step, and the UI suites only when asked', (
   assert.equal(pr.cmd.match(/-skip-testing:/g).length, entries.length + 1);
   const full = list(['--only', 'ios', '--ui-full']).steps.find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
   assert.equal(full.cmd.match(/-skip-testing:/g).length, 1, 'the full suite skips only the report-only audits');
+  assert.match(full.cmd, /-only-testing:CupmarkUITests /, 'the full suite names the whole target');
+  // ADR 0075: the smoke set names its tests one by one (scripts/ci/smoke-ui-tests.test.mjs checks the list).
+  const smoke = list(['--only', 'ios', '--ui-smoke']).steps.find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
+  assert.ok(smoke, '--ui-smoke implies the ios group');
+  const ids = smoke.cmd.match(/-only-testing:CupmarkUITests\/\w+\/test\w+/g);
+  assert.ok(ids.length >= 20 && ids.length <= 30, `${ids.length} smoke tests`);
+  assert.doesNotMatch(smoke.cmd, /-only-testing:CupmarkUITests |-skip-testing:/);
+  assert.match(smoke.cmd, /-test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 300 CODE_SIGNING_ALLOWED=NO$/);
 });
 
 test('the StoreKit prime of CI runs before the unit tests when the branch has it', () => {
@@ -150,7 +158,7 @@ test('the UI tests are Mac-only: no CI job runs CupmarkUITests, the local check 
 });
 
 test('usage errors exit 2 and run nothing', () => {
-  for (const args of [['--nope'], ['--only', 'everything'], ['--only'], ['--base'], ['--ui', '--no-ios'], ['--ui', '--no-ui']]) {
+  for (const args of [['--nope'], ['--only', 'everything'], ['--only'], ['--base'], ['--ui', '--no-ios'], ['--ui', '--no-ui'], ['--ui-smoke', '--no-ui'], ['--ui-smoke', '--no-ios'], ['--ui-smoke', '--ui-full'], ['--ui', '--ui-smoke']]) {
     const r = list(args);
     assert.equal(r.status, 2, args.join(' '));
     assert.deepEqual(r.steps, []);
@@ -184,7 +192,7 @@ function stepsAfter(change, { base = 'main', args = [] } = {}) {
     writeFileSync(join(repo, path), text, { flag: 'a' });
   };
   try {
-    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/pr-skipped-ui-tests.txt', '.nvmrc']) {
+    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/pr-skipped-ui-tests.txt', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
       mkdirSync(dirname(join(repo, f)), { recursive: true });
       copyFileSync(join(root, f), join(repo, f));
     }
@@ -228,8 +236,12 @@ test('without --ios the ios group runs exactly when the change would start the m
   assert.equal(iosAfter(committed('docs/a.md'), { base: 'no-such-ref' }), true);
 });
 
-// ADR 0056: CI has no UI step, so a change to a screen or a UI test runs them locally by default.
-test('the ios group runs the UI tests by default when the change touches ios/Cupmark/ or ios/CupmarkUITests/', () => {
+// ADR 0056: CI has no UI step, so a change to a screen or a UI test runs UI tests locally by default.
+// ADR 0075: that default is the smoke set, not the lighter suite and not the full one.
+test('the ios group runs the smoke set by default when the change touches ios/Cupmark/ or ios/CupmarkUITests/', () => {
+  const auto = stepsAfter(committed('ios/Cupmark/RootView.swift')).find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
+  assert.match(auto.cmd, /-only-testing:CupmarkUITests\/\w+\/test\w+ /);
+  assert.doesNotMatch(auto.cmd, /-only-testing:CupmarkUITests |-skip-testing:/);
   assert.equal(uiAfter(committed('ios/Cupmark/RootView.swift')), true);
   assert.equal(uiAfter(committed('ios/CupmarkUITests/HomeScreenUITests.swift')), true);
   assert.equal(uiAfter(({ write }) => write('ios/Cupmark/New.swift')), true, 'an untracked file');
