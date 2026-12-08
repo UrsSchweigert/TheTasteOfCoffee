@@ -5759,7 +5759,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 ### M2-T182 iOS: "My brews" shows the diagram first and the bars as an unfoldable "Details" group
 - status: todo
 - owner: ios-engineer
-- batch: ios-bag-2 (with M2-T181, M2-T183)
+- batch: ios-bag-2 (with M2-T181, M2-T183, M7-T108, M14-T33, M14-T34, M14-T35)
 - depends: M2-T181, M2-T180
 - implements: owner request of 2026-12-07 ("a spider diagram and the sliders as details to unfold"); docs/04 bag screen, ADR 0027 addendum
 - acceptance:
@@ -7039,6 +7039,7 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 ### M7-T108 iOS: a bag with a coffee picture looks like that bag everywhere, "New today" included
 - status: todo
 - owner: ios-engineer
+- batch: ios-bag-2 (with M2-T182, M2-T183, M14-T33, M14-T34, M14-T35)
 - depends: M7-T102, M2-T156 (bag look), M7-T104 (pictures live; the lead switched `pictures-enabled` on in dev, 2026-12-07)
 - implements: owner, 2026-12-07: "of course i want the bag to look like the bag"; on coffees with a good bag the bag screen shows the plain stock bag.
 - acceptance:
@@ -7454,3 +7455,36 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - A "Recent" section at the top of each list shows the roasters and coffees the person last opened or used for a bag (at most a constant number, newest first), built from ids already in the local store (no new store schema; if one is needed, stop and split); empty until there is a first use, then the section does not show; recents are never sent, logged or exported beyond what the store already does.
   - No typed text anywhere: no text field, search bar or `searchable` in these lists; `scripts/check-no-free-text.sh` passes unchanged.
   - Tests: the pure sectioning function (letters, diacritics and case folding, umlauts, digits to `#`, empty, one item), the recents function (order, cap, duplicates, ids no longer in the vocabulary dropped), a UI test of the letter jump and of a recent entry, the string audit and the accessibility audit.
+### M14-T33 iOS: reference first values for every blank form, also for the common methods
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-2 (with M2-T182, M2-T183, M7-T108, M14-T34, M14-T35)
+- depends: M14-T4
+- implements: owner phone check of M14-T4, 2026-12-08: "the jump to reference recipe is not yet done? ... moka, siebträger, vollautomat do not seem to have a reference. please infer"
+- cause: M14-T4 seeds only a method the phone has never brewed (a review change); the owner's earlier brews hold untouched defaults (52.5 g), so their "own latest value" is no help and the three common methods are never seeded.
+- acceptance:
+  - In a blank form (no brew to copy for that bag), choosing a method always seeds dose, water, temperature and grind from the reference recipe (the original M14-T4 rule); a field the person touched or a copied brew is never overwritten. The "only when never brewed" rule goes; docs/04 F2 follows.
+  - Check that espresso (Siebträger) and moka pot really seed from the bundle (the bundle has recipes for both); if a value is missing, infer it from the method's typical range and say so in the ADR 0034 addendum. Fully automatic (Vollautomat): no dose or water, so seed the machine fields (strength, amount) with a sensible middle value from the vocabulary; a pod machine likewise. Reference stays apart from community data (no "recommended").
+  - Tests: seeding per method including espresso, moka pot, fully automatic; a phone with earlier brews of that method is seeded in a blank form; the touched-field and copied-brew rules; UI test for espresso (one Dose tap shows the reference plus one step).
+
+### M14-T34 iOS: Brew Shot can take several brews
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-2
+- depends: M14-T3
+- implements: owner phone check of M14-T3, 2026-12-08: "i do not have the option to select the brew. i am thinking of the durian that i sit with people and make three brews and afterwards want to take a picture of all of them"
+- acceptance:
+  - Brew Shot shows which brews of the last 20 minutes it will attach the picture to (default: all of them) as a short checklist the person can change before the photo; one picture, stored once and linked to each chosen brew; with one recent brew it behaves as today (no extra step).
+  - Photo rules of the existing Brew Shot stay (local, no upload beyond what exists today); no free text; VoiceOver and 44 pt targets.
+  - Tests: the choice with one, three and zero recent brews; the picture links to exactly the chosen brews; delete of one brew keeps the picture for the others; UI test with three brews. Store change: stands alone in review if the store schema changes (the lead decides; prefer no schema change).
+
+### M14-T35 iOS: no jump of the rating screen on the first bean tap
+- status: todo
+- owner: ios-engineer
+- batch: ios-bag-2
+- depends: M14-T5
+- implements: owner phone check of M14-T5, 2026-12-08: "when i tap a bean rating for the first time the screen below seems to jump briefly; afterwards the adjustment is very smooth"
+- acceptance:
+  - Find the cause (likely the Save pill label or its height changing from "3 still to score" to another text, or the first haptic or layout pass) and remove the jump: the pill keeps one stable height and place; the first bean tap and later taps move nothing below.
+  - Tests: a UI test that records the frames of the criteria rows and the pill before and after the first tap (unchanged except the tapped control), at the default and a large text size.
+
