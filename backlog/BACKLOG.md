@@ -5729,6 +5729,17 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - "Wrong coffee?" (M2-T148) is removed too (owner, 2026-12-07): the row, the coffee list, the scan-or-describe route and the strings. The store, sync and outbox code of the coffee change stays (ios/README.md, addendum of ADR 0064).
   - Tests: `BagOwnPhotoUITests` changed to the button and menu; the string audit and the accessibility audit pass.
 
+### M2-T198 iOS: the criteria diagram stands first under the button bar, not inside the collapsed "My brews"
+- status: todo
+- owner: ios-engineer
+- batch: with M2-T196 (bag screen) and the next free slots of the next app batch; never a seventh task of a full batch
+- depends: M2-T182
+- implements: owner phone check of M2-T182, 2026-12-08: "it shows collapsed in my brews. i would expect that first thing under the button bar."
+- acceptance:
+  - On the bag screen of a stored bag with a rated brew (3 or more criteria with a value), the spider diagram (own, reference range, community) is drawn directly under the action button bar (Capture / Again / Empty / Remove), outside any collapsed group; the group "My brews" keeps the counts and the "Details" bars. With fewer than 3 criteria no diagram, as today.
+  - The diagram keeps its info (i), its accessibility summary and its numbers equal to the bars'; text amount on the screen does not grow (M2-T183 count stays); docs/04 follows.
+  - Tests: unit test of the placement rule; UI test: a bag with 3 scored criteria shows the diagram without opening any group, a bag with only an overall score shows none.
+
 ### M2-T196 iOS: remove the dead UI-side code left by the bag-screen redesign
 - status: todo
 - owner: ios-engineer
