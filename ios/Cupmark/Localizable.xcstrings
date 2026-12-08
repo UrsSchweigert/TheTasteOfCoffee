@@ -7472,19 +7472,19 @@
       }
     },
     "root.scan_bag" : {
-      "comment" : "Row on the root screen that opens the barcode scanner.",
+      "comment" : "The tile on the home shelf, and the row, that starts the add flow for a bag: the scanner first, with the ways in for a bag without a barcode under it (M14-T9).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Packung scannen"
+            "value" : "Packung hinzufügen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan a bag"
+            "value" : "Add a bag"
           }
         }
       }
@@ -7712,13 +7712,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scannen"
+            "value" : "Packung hinzufügen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan"
+            "value" : "Add a bag"
           }
         }
       }
@@ -8054,13 +8054,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Noch nichts im Regal. Scanne eine Packung, um sie hinzuzufügen."
+            "value" : "Noch nichts im Regal. Füge eine Packung hinzu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing on your shelf yet. Scan a bag to add it."
+            "value" : "Nothing on your shelf yet. Add a bag to start."
           }
         }
       }
@@ -10934,13 +10934,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lege eine Packung zurück ins Regal oder scanne eine neue."
+            "value" : "Lege eine Packung zurück ins Regal oder füge eine neue hinzu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Put a bag back on the shelf or scan a new one."
+            "value" : "Put a bag back on the shelf or add a new one."
           }
         }
       }
@@ -10952,13 +10952,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scanne zuerst eine Packung."
+            "value" : "Füge zuerst eine Packung hinzu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scan a bag first."
+            "value" : "Add a bag first."
           }
         }
       }

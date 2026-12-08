@@ -7256,7 +7256,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: `shouldAsk` is false until the tap in every state; a UI test (location prompt interruption monitor) on first launch sees no prompt and one after the tap; strings en and de.
 
 ### M14-T9 iOS: "Add a bag" is the visible way in, with and without a barcode
-- status: todo
+- status: needs-mac-verification (2026-12-08, builder: unit tests `ScannerEntriesTests`, `ThemeBlocksTests`, `LocalizationTests` and the UI classes `CataloguePickUITests`, the two add-flow confirm tests of `AddBagFlowUITests` and the home read-only test pass on Xcode 27.2, iOS 27.2 simulator; the smoke run and the review are open; the tile and the scanner's title read "Add a bag" / "Packung hinzufügen" (keys `root.scan_bag`, `scanner.title`); the pills are `ScannerEntries.pills(offersPickRoaster:overCamera:)`: the pick flow first and amber while offered, describing second and dark; the identifiers `shelf-scan`, `scanner-pick-roaster`, `scanner-pick-list` stay; the sentences that said "scan a bag" as the way in say "add a bag" (`shelf.empty`, `home.add_brew.no_bag`, `home.add_brew.all_finished`); the camera's bar itself cannot be seen in the simulator, so its order is covered by the unit test and the fallback card by the UI test)
 - owner: ios-engineer
 - batch: ios-design-2
 - depends: M14-T1

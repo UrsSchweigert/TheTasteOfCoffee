@@ -54,7 +54,7 @@ final class HomeScreenUITests: XCTestCase {
     private func stepTheScanTileIsFirstAndTheArrowsPageTheCarousel(_ app: XCUIApplication) throws {
         let scan = app.buttons["shelf-scan"]
         XCTAssertTrue(scan.waitForExistence(timeout: 10))
-        XCTAssertEqual(scan.label, "Scan a bag", "the tile keeps the label of the old row")
+        XCTAssertEqual(scan.label, "Add a bag", "the tile names the way in, with and without a barcode (M14-T9)")
         XCTAssertGreaterThanOrEqual(scan.frame.height, Self.minimumTarget)
 
         let pages = UITestKit.element("home-carousel-pages", in: app)

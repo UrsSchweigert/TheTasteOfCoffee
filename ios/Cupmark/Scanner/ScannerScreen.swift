@@ -8,8 +8,10 @@ import UIKit
 /// `onScanned` gets the first valid barcode, once (M2-T14 connects the lookup).
 /// `onPickListEntry` opens the pick-list entry (`BeanEntryScreen`, M2-T22). The camera stops
 /// while that screen covers the scanner.
-/// `onPickRoaster` (M7-T27) opens the pick flow (country, roaster, coffee); it stands beside "Describe the coffee
-/// instead" only while it is set, which the caller does once the server offers the flow (`CataloguePickEntry`).
+/// `onPickRoaster` (M7-T27) opens the pick flow (country, roaster, coffee); it is offered only while it is set, which
+/// the caller does once the server offers the flow (`CataloguePickEntry`). While it is offered it is the primary pill
+/// under the camera and on the fallback card, above "Describe the coffee instead" (M14-T9): a bag without a barcode
+/// has a visible way in. The order and the look of the pills are `ScannerEntries`.
 struct ScannerScreen: View {
     @State private var model: ScannerViewModel
     @State private var source: DataScannerBarcodeSource?
@@ -66,8 +68,7 @@ struct ScannerScreen: View {
             ThemeMessageCard(icon: Theme.Art.iconScan, title: Self.title(for: reason)) {
                 Text(Self.message(for: reason))
             } actions: {
-                pickListPill
-                pickRoasterButton(kind: .dark)
+                entryPills(overCamera: false)
                 settingsPill
             }
         case .scanned(let barcode):
@@ -93,8 +94,7 @@ struct ScannerScreen: View {
                     .font(.body)
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.center)
-                pickListButton
-                pickRoasterButton(kind: .dark)
+                entryPills(overCamera: true)
             }
             .padding()
             .frame(maxWidth: .infinity)
@@ -103,30 +103,35 @@ struct ScannerScreen: View {
         }
     }
 
-    /// The pick-list entry in the camera's bar: the dark pill with the list picture (M2-T80).
-    /// The fallback card has the amber pill.
-    private var pickListButton: some View {
+    /// The ways in without a scan, in the order and look of `ScannerEntries` (M14-T9).
+    @ViewBuilder
+    private func entryPills(overCamera: Bool) -> some View {
+        ForEach(ScannerEntries.pills(offersPickRoaster: onPickRoaster != nil, overCamera: overCamera)) { pill in
+            switch pill.entry {
+            case .pickRoaster:
+                pickRoasterButton(kind: pill.kind)
+            case .describe:
+                pickListButton(kind: pill.kind, showsIcon: overCamera)
+            }
+        }
+    }
+
+    /// "Describe the coffee instead": the pick-list entry. In the camera's bar it carries the list picture (M2-T80).
+    private func pickListButton(kind: TitlePillKind, showsIcon: Bool) -> some View {
         Button {
             onPickListEntry()
         } label: {
-            ThemePillLabel(kind: .dark, icon: Theme.Art.iconList, title: L10n.scannerPickListEntry)
+            if showsIcon {
+                ThemePillLabel(kind: kind, icon: Theme.Art.iconList, title: L10n.scannerPickListEntry)
+            } else {
+                ThemePillLabel(kind: kind, title: L10n.scannerPickListEntry)
+            }
         }
-        .buttonStyle(.titlePill(.dark))
+        .buttonStyle(.titlePill(kind))
         .accessibilityIdentifier("scanner-pick-list")
     }
 
-    /// The fallback's main action: the amber pill.
-    private var pickListPill: some View {
-        Button {
-            onPickListEntry()
-        } label: {
-            ThemePillLabel(kind: .amber, title: L10n.scannerPickListEntry)
-        }
-        .buttonStyle(.titlePill(.amber))
-        .accessibilityIdentifier("scanner-pick-list")
-    }
-
-    /// "No barcode? Pick the roaster" (M7-T27), beside the describe entry; nothing while the flow is not offered.
+    /// "No barcode? Pick the roaster" (M7-T27); nothing while the flow is not offered.
     @ViewBuilder
     private func pickRoasterButton(kind: TitlePillKind) -> some View {
         if let onPickRoaster {
