@@ -72,6 +72,10 @@ final class BrewFormModel {
     private let appVersion: Int
     /// The reference recipes a blank form takes its first values from (M14-T4): the bundled set.
     private let referenceRecipes: ReferenceRecipeSet
+    /// Settings > Brewing methods on this phone (M9-T5): which advanced methods the picker offers.
+    private let methodSettings: BrewMethodSettings
+    /// The method the form opened with (a repeat's, a recipe's, the bag's last one): the picker always lists it.
+    private let openedMethod: Vocabulary.Method?
     /// The fields the person set or cleared with their own hand; a reference seed never changes them again.
     private var touchedFields: Set<BrewSeedField> = []
     /// Success when the brew is written, a tick when the timer starts and stops (M14-T7).
@@ -92,6 +96,7 @@ final class BrewFormModel {
         timer: BrewTimerModel? = nil,
         haptics: any Haptics = SystemHaptics(),
         referenceRecipes: ReferenceRecipeSet = .bundled,
+        methodSettings: BrewMethodSettings = .standard,
         appVersion: Int = Vocabulary.version,
         addBrew: @escaping (AccountStore, StoredBrew, StoredShelfEntry, () throws -> Void) throws -> Void = { store, brew, entry, stageMore in
             try store.addBrew(brew, shelfEntry: entry, then: stageMore)
@@ -104,6 +109,7 @@ final class BrewFormModel {
         self.timer = timer ?? BrewTimerModel()
         self.haptics = haptics
         self.referenceRecipes = referenceRecipes
+        self.methodSettings = methodSettings
         self.appVersion = appVersion
         self.addBrew = addBrew
         let brews = (try? store.brewsNewestFirst()) ?? []
@@ -115,7 +121,9 @@ final class BrewFormModel {
             let copy = BrewFormModel.startingDraft(start, entry: entry, store: store, appVersion: appVersion)
             // A blank form that opens with a method already chosen (the bag's last used one) has that method's
             // first values at once, not only after the method is changed (M14-T36).
-            draft = copy?.draft ?? BrewFormModel.blankDraft(method: entry.liveBrewsNewestFirst.first?.method, recipes: referenceRecipes, appVersion: appVersion)
+            let opened = copy?.draft ?? BrewFormModel.blankDraft(method: entry.liveBrewsNewestFirst.first?.method, recipes: referenceRecipes, appVersion: appVersion)
+            draft = opened
+            openedMethod = opened.method
             // A copy of the bag's own last brew is a copy of the last brew to everything that asks (the note, the
             // rating's offer); without one it is the blank form, and that is not a failure (M14-T2).
             startedFrom = copy == nil ? .blank : (start == .ownLastBrew ? .lastBrew : start)
@@ -126,12 +134,21 @@ final class BrewFormModel {
             bean = ShelfBeanSummary(nil)
             roastDate = nil
             draft = BrewDraft(appVersion: appVersion)
+            openedMethod = nil
             startedFrom = .blank
             replacesStartedRecipe = false
             copiedBrewID = nil
             failure = .notFound
         }
         updateCanChangeBag()
+    }
+
+    /// The methods the picker offers (M9-T5, ADR 0071 point 2), by the vocabulary's `order`: the basic ones, the
+    /// advanced ones switched on in Settings > Brewing methods, and always the method the form opened with and the
+    /// one picked now, so a brew of an advanced method is repeated and shown with its method whatever the switches
+    /// say. Read from the setting each time, so a change in Settings shows at once.
+    var methodChoices: [Vocabulary.Method] {
+        methodSettings.offered(always: [openedMethod, draft.method])
     }
 
     /// The draft a repeat starts from, with whether it is a recipe this build may replace;
@@ -164,8 +181,9 @@ final class BrewFormModel {
     }
 
     /// The draft of a blank form with `method` chosen and nothing touched (M14-T36): the method's reference first
-    /// values, exactly what choosing that method in a blank form gives (`seedFromReference`). A method without
-    /// reference recipes (batch filter, the machine methods until M9-T6) and no method give the bare draft.
+    /// values, exactly what choosing that method in a blank form gives (`seedFromReference`); for a machine method
+    /// the two wheels at their middle step (M9-T6). A method without first values (batch filter) and no method give
+    /// the bare draft.
     private static func blankDraft(method: Vocabulary.Method?, recipes: ReferenceRecipeSet, appVersion: Int) -> BrewDraft {
         var draft = BrewDraft(method: method, appVersion: appVersion)
         if let method, let seed = recipes.seed(for: method) {
@@ -219,9 +237,9 @@ final class BrewFormModel {
     /// touched: a value they set or cleared stays (unless the new method does not allow the field at all, M2-T26). A
     /// form that copies a brew or a recipe is never seeded: the copy wins. Earlier brews of the method on the phone
     /// do not hold the seed back (M14-T33: they often hold the old untouched start, 52.5 g, so they are no help); the
-    /// person's own latest value is still where a stepper starts that the seed left unset (`seed(for:)`). A method
-    /// without reference recipes (batch filter, fully automatic) seeds nothing, and the steppers start where they
-    /// always did.
+    /// person's own latest value is still where a stepper starts that the seed left unset (`seed(for:)`). A machine
+    /// method (fully automatic, pod machine) has its two wheels at their middle step (M9-T6). A method without
+    /// reference recipes (batch filter) seeds nothing, and the steppers start where they always did.
     var method: Vocabulary.Method? {
         get { draft.method }
         set {
@@ -271,6 +289,27 @@ final class BrewFormModel {
         set {
             touchedFields.insert(.temperature)
             draft.chooseTemperature(newValue, seed: seed(for: .temperature))
+        }
+    }
+
+    // MARK: - Machine wheels (M9-T6, ADR 0071)
+
+    /// The strength wheel of a machine method. A pick (also "not set") is the person's own: a later method change
+    /// seeds it no more.
+    var machineStrength: Vocabulary.MachineStrength? {
+        get { draft.machineStrength }
+        set {
+            touchedFields.insert(.machineStrength)
+            draft.setMachineStrength(newValue)
+        }
+    }
+
+    /// The amount wheel of a machine method; as `machineStrength`.
+    var machineAmount: Vocabulary.MachineAmount? {
+        get { draft.machineAmount }
+        set {
+            touchedFields.insert(.machineAmount)
+            draft.setMachineAmount(newValue)
         }
     }
 

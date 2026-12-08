@@ -26,3 +26,13 @@ CoffeeDB's terms (ADR 0053): descriptions and images belong to the roasters; sho
 ## Not decided here
 
 A take-down list for a single roaster.
+
+## Addendum M7-T112 to M7-T114 (2026-12-08): how the app tasks were built
+
+Decided by the builder within this ADR (ADR 0014); app only, no cost.
+
+1. **The texts have their own String Catalog table** (`ios/Cupmark/AttributeExplanations.xcstrings`), not the main one: the main catalogue's check requires every key to be named in `L10n.swift`, and these keys are built from vocabulary ids (`origins.ethiopia`, `varieties.geisha`, `processes.washed`). `scripts/check-ios-strings.mjs` applies the catalogue rules (both languages, translated, not empty) to it; the app's unit tests compare its keys with the generated vocabulary in both directions and hold each text to 280 characters.
+2. **94 texts**: 54 origins (the regions and `blend` included), 33 varieties, 7 processes. `other`, `unknown` and `mixed` have none. Species and roast level are not part of point 7 and have none.
+3. **How the facts were checked.** They are general coffee knowledge, written for this app from the builder's own knowledge. They were not checked against a source online and no guide was copied or translated. Contested points are worded as such (the ancestry of Pink Bourbon and Sidra). The reviewer checks them; the owner reads a sample at the phone check (M7-T120). A wrong text is a string change, no release of the vocabulary.
+4. **On the page** the explanation opens from the info icon at the right end of the row (the app's one component for explanations, `InfoButton`), not from a tap on the whole row: the row stays a plain fact for VoiceOver ("Origin, Ethiopia") and the icon is "More about Origin". "Variety" is a new row after "Origin".
+5. **The mark of M7-T113** is an own drawing of a drum roaster (a vector template image, tinted by the theme), not an SF Symbol.

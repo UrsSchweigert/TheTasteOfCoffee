@@ -72,7 +72,8 @@ final class BeanRatingSwitchTests: XCTestCase {
 
     /// Decided in the task: converted, then onto the half step with halves up (3.75 gives 4, 3.25 gives 3.5).
     func testAnOlderScoreIsConvertedAndRoundedToTheHalfStepHalvesUp() throws {
-        XCTAssertEqual(Vocabulary.version, beanVersion, "the app bundles v6")
+        // The bundled vocabulary (v7 since M9-T6) rates in beans, as v6 does.
+        XCTAssertTrue(RatingScale.sameScale(Vocabulary.version, beanVersion), "the app rates on the bean scale")
         XCTAssertEqual(RatingDraft.scale, RatingScale.of(version: beanVersion))
         let cases: [(Double, Double)] = [(8, 4), (7.5, 4), (6.5, 3.5), (1, 1), (10, 5), (1.5, 1), (2.5, 1.5), (9.5, 5), (5.5, 3)]
         for (score, expected) in cases {
@@ -143,13 +144,13 @@ final class BeanRatingSwitchTests: XCTestCase {
         if let index = Vocabulary.Criterion.allCases.firstIndex(of: .overall) {
             expected[index] = 2.5
         }
-        XCTAssertEqual(brew.vocabularyVersion, beanVersion)
+        XCTAssertEqual(brew.vocabularyVersion, Vocabulary.version, "a rating moves the brew to the bundled version")
         XCTAssertEqual(brew.rating?.scores, scoreIDs(expected), "all eight, on the bean scale")
         XCTAssertEqual(brew.rating?.buyAgain, true, "the rest of the rating is kept")
         XCTAssertNoThrow(try brew.checkRatingScale())
         XCTAssertEqual(try queue(store), ["update brew"])
         let input = try brew.apiInput()
-        XCTAssertEqual(input.vocabularyVersion, beanVersion)
+        XCTAssertEqual(input.vocabularyVersion, Vocabulary.version)
         XCTAssertEqual(input.rating.map { rating in RatingValues(rating).scores }, scoreIDs(expected))
     }
 
@@ -162,7 +163,7 @@ final class BeanRatingSwitchTests: XCTestCase {
         model.draft.buyAgain = false
         XCTAssertTrue(model.save())
 
-        XCTAssertEqual(brew.vocabularyVersion, beanVersion)
+        XCTAssertEqual(brew.vocabularyVersion, Vocabulary.version, "a rating moves the brew to the bundled version")
         XCTAssertEqual(brew.rating?.scores, scoreIDs(beanScores))
         XCTAssertEqual(brew.rating?.buyAgain, false)
         XCTAssertEqual(try queue(store), ["update brew"])
@@ -192,7 +193,7 @@ final class BeanRatingSwitchTests: XCTestCase {
         XCTAssertTrue(model.canSave)
         XCTAssertTrue(model.save())
         XCTAssertEqual(current.rating?.scores, scoreIDs(beanScores))
-        XCTAssertEqual(current.vocabularyVersion, beanVersion)
+        XCTAssertEqual(current.vocabularyVersion, Vocabulary.version)
         XCTAssertEqual(earlier.ratingData, earlierBytes, "the offered rating is a copy")
         XCTAssertEqual(earlier.vocabularyVersion, tenPointVersion)
     }
@@ -249,15 +250,15 @@ final class BeanRatingSwitchTests: XCTestCase {
     }
 
     /// A new shelf entry (made as `ShelfEntryEditorModel` makes one) and a new recipe (saved from a brew's parameters)
-    /// carry version 6, and so does the recipe's queued body.
-    func testANewShelfEntryAndANewRecipeCarryVersion6() throws {
+    /// carry the bundled version (6 at M2-T140, 7 since M9-T6), and so does the recipe's queued body.
+    func testANewShelfEntryAndANewRecipeCarryTheBundledVersion() throws {
         let entry = StoredShelfEntry(purchaseDate: try XCTUnwrap(API.CalendarDate("2026-12-01")))
-        XCTAssertEqual(entry.vocabularyVersion, beanVersion)
+        XCTAssertEqual(entry.vocabularyVersion, Vocabulary.version)
 
         let store = try AccountStore.inMemory()
         let recipe = try store.saveRecipe(try StoreFixtures.parameters())
-        XCTAssertEqual(recipe.vocabularyVersion, beanVersion)
-        XCTAssertEqual(try recipe.apiInput().vocabularyVersion, beanVersion)
+        XCTAssertEqual(recipe.vocabularyVersion, Vocabulary.version)
+        XCTAssertEqual(try recipe.apiInput().vocabularyVersion, Vocabulary.version)
     }
 
     /// `RatingValues.apiRating` checks that all eight criteria are scored against the bundled criteria (v6). That is

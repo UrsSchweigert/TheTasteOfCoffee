@@ -278,6 +278,11 @@ enum L10n {
     static var brewGrindSetting: LocalizedStringKey { "brew.grind_setting" }
     static var brewGrindSettingClear: LocalizedStringKey { "brew.grind_setting.clear" }
     static var brewMilk: LocalizedStringKey { "brew.milk" }
+    /// The two wheels of a machine method (M9-T6, ADR 0071): the labels of their pick lists.
+    static var brewMachineStrength: LocalizedStringKey { "brew.machine.strength" }
+    static var brewMachineAmount: LocalizedStringKey { "brew.machine.amount" }
+    /// The wheel steps of a machine brew as one text, strength then amount: "Strong, Long" (M9-T7).
+    static func brewMachineSteps(_ strength: String, _ amount: String, bundle: Bundle = .main) -> String { String(localized: "brew.machine.steps \(strength) \(amount)", bundle: bundle) }
     static var brewOfflineNote: LocalizedStringKey { "brew.offline_note" }
     static var brewNotFound: LocalizedStringKey { "brew.not_found" }
     static var brewSaveFailed: LocalizedStringKey { "brew.save_failed" }
@@ -677,6 +682,9 @@ enum L10n {
     static var viewerDetailsHeader: LocalizedStringKey { "viewer.details.header" }
     static func viewerDetailMethod(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.method", bundle: bundle) }
     static func viewerDetailDose(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.dose", bundle: bundle) }
+    /// The wheel steps of a machine brew in the viewer (M9-T7).
+    static func viewerDetailStrength(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.strength", bundle: bundle) }
+    static func viewerDetailAmount(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.amount", bundle: bundle) }
     static func viewerDetailRatio(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.ratio", bundle: bundle) }
     static func viewerDetailTemperature(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.temperature", bundle: bundle) }
     static func viewerDetailGrind(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.grind", bundle: bundle) }
@@ -839,6 +847,10 @@ enum L10n {
     static var nearbyTileHintSheet: LocalizedStringKey { "nearby.tile.hint_sheet" }
     /// The fixed roaster search phrase in the app's language (not typed by the user).
     static func nearbyRoasterPhrase(bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_phrase", bundle: bundle) }
+    /// Settings > Brewing methods (M9-T5, ADR 0071): the row and title, the master switch and what it means.
+    static var settingsMethodsTitle: LocalizedStringKey { "settings.methods.title" }
+    static var settingsMethodsAllAdvanced: LocalizedStringKey { "settings.methods.all_advanced" }
+    static var settingsMethodsFooter: LocalizedStringKey { "settings.methods.footer" }
     static var settingsNearbyToggle: LocalizedStringKey { "settings.nearby.toggle" }
     static var settingsNearbyRoasterRadius: LocalizedStringKey { "settings.nearby.roaster_radius" }
     static var settingsNearbyNearMeDistance: LocalizedStringKey { "settings.nearby.near_me_distance" }
@@ -1038,7 +1050,7 @@ enum L10n {
     static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
     static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }
     static var shelfEntryLastBrew: LocalizedStringKey { "shelf.entry.last_brew" }
-    // Roasters near me (M7-T88) and the GeoNames credit on the Sources page.
+    // Artisan Roasters, the CoffeeDB roasters near the person (M7-T88; named so by M7-T112) and the GeoNames credit on the Sources page.
     static var nearMeWithinHeader: LocalizedStringKey { "near.within.header" }
     static func nearMeRowDistance(_ city: String, _ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.row.distance \(city) \(distance)", bundle: bundle) }
     static func nearMeRowClose(_ city: String, bundle: Bundle = .main) -> String { String(localized: "near.row.close \(city)", bundle: bundle) }

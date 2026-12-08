@@ -124,14 +124,14 @@ final class BrewReferenceSeedTests: XCTestCase {
             temperature: .celsius(Int(BrewNumberField.temperature.range.maximum) + 40),
             grind: BrewNumberField.grind.range.maximum + 3
         )
-        for field in BrewSeedField.allCases {
+        for field in BrewSeedField.stepperFields {
             XCTAssertTrue(draft.apply(high, to: field), "\(field)")
         }
         for field in BrewNumberField.allCases {
             XCTAssertEqual(draft.value(of: field), field.range.maximum, "\(field)")
         }
         let low = BrewReferenceSeed(dose: -3, water: -1, temperature: .celsius(-20), grind: -0.2)
-        for field in BrewSeedField.allCases {
+        for field in BrewSeedField.stepperFields {
             XCTAssertTrue(draft.apply(low, to: field), "\(field)")
         }
         for field in BrewNumberField.allCases {
@@ -184,8 +184,8 @@ final class BrewReferenceSeedTests: XCTestCase {
     func testAFieldTheRecipeDoesNotDefineStaysUnsetAndStartsAtTheMiddleAsBefore() throws {
         let set = try bundled()
         // A method whose recipe has no temperature (moka pot, cezve) keeps it unset; a method without any recipe
-        // (batch filter, the machine methods) seeds nothing at all.
-        let without = try XCTUnwrap(Vocabulary.Method.allCases.first { method in set.seedRecipe(for: method) == nil })
+        // or other first values (batch filter; a machine method has its wheels, M9-T6) seeds nothing at all.
+        let without = try XCTUnwrap(Vocabulary.Method.allCases.first { method in set.seed(for: method) == nil })
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let model = try model(entry, store)
@@ -248,7 +248,7 @@ final class BrewReferenceSeedTests: XCTestCase {
     func testAnUntouchedSeedOfTheOldMethodGoesWhenTheNewMethodHasNone() throws {
         let set = try bundled()
         let seeded = try XCTUnwrap(seededMethods(set).first)
-        let without = try XCTUnwrap(Vocabulary.Method.allCases.first { method in set.seedRecipe(for: method) == nil })
+        let without = try XCTUnwrap(Vocabulary.Method.allCases.first { method in set.seed(for: method) == nil })
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let model = try model(entry, store)
@@ -347,7 +347,7 @@ final class BrewReferenceSeedTests: XCTestCase {
 
     func testAFormThatOpensWithAMethodWithoutReferenceRecipesIsNotSeeded() throws {
         let set = try bundled()
-        let without = try XCTUnwrap(Vocabulary.Method.allCases.first { method in set.seedRecipe(for: method) == nil })
+        let without = try XCTUnwrap(Vocabulary.Method.allCases.first { method in set.seed(for: method) == nil })
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         var input = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: false)
@@ -355,7 +355,7 @@ final class BrewReferenceSeedTests: XCTestCase {
         let earlier = try StoredBrew(input)
         try store.addBrew(earlier, shelfEntry: entry)
         let model = try model(entry, store)
-        XCTAssertEqual(model.draft, BrewDraft(method: without), "unchanged for a method without reference recipes (the machine methods until M9-T6)")
+        XCTAssertEqual(model.draft, BrewDraft(method: without), "unchanged for a method without first values (batch filter; the machine methods have their wheels, M9-T6)")
     }
 
     func testAFormWithACopiedBrewKeepsTheCopyOnOpening() throws {
@@ -409,9 +409,13 @@ final class BrewReferenceSeedTests: XCTestCase {
         let model = try model(entry, store)
         model.method = .espresso
         let seed = try XCTUnwrap(set.seed(for: .espresso))
-        for field in BrewSeedField.allCases {
+        for field in BrewSeedField.stepperFields {
             XCTAssertTrue(seed.defines(field), "espresso has a first value for \(field)")
         }
+        XCTAssertFalse(seed.defines(.machineStrength), "the wheels are a machine method's")
+        XCTAssertFalse(seed.defines(.machineAmount))
+        XCTAssertNil(model.draft.machineStrength)
+        XCTAssertNil(model.draft.machineAmount)
         XCTAssertEqual(model.draft.value(of: .dose), seed.dose)
         XCTAssertEqual(model.draft.value(of: .water), seed.water)
         XCTAssertEqual(model.draft.value(of: .grind), seed.grind)
@@ -440,19 +444,112 @@ final class BrewReferenceSeedTests: XCTestCase {
         XCTAssertTrue(model.canSave)
     }
 
-    /// Fully automatic has no reference recipes, and its own fields (strength, amount) come with M9-T6: nothing is
-    /// seeded, nothing is invented, and the form still saves.
-    func testFullyAutomaticSeedsNothingUntilItsOwnFieldsExist() throws {
+    // MARK: - The machine methods (M9-T6, ADR 0071 addendum M9-T6)
+
+    private var machineMethods: [Vocabulary.Method] {
+        Vocabulary.Method.allCases.filter { method in method.allows(.machineStrength) && method.allows(.machineAmount) }
+    }
+
+    /// The middle step of each wheel is the middle of the vocabulary's list by `order`, whatever the file order.
+    func testTheMiddleStepIsTheMiddleOfTheWheelByOrder() throws {
+        let strengths = Vocabulary.MachineStrength.allCases.sorted { first, second in first.order < second.order }
+        let amounts = Vocabulary.MachineAmount.allCases.sorted { first, second in first.order < second.order }
+        XCTAssertEqual(Vocabulary.MachineStrength.steps, strengths)
+        XCTAssertEqual(Vocabulary.MachineAmount.steps, amounts)
+        XCTAssertEqual(Vocabulary.MachineStrength.middleStep, strengths[(strengths.count - 1) / 2])
+        XCTAssertEqual(Vocabulary.MachineAmount.middleStep, amounts[(amounts.count - 1) / 2])
+        // Five steps each in the bundled vocabulary: the third.
+        XCTAssertEqual(strengths.count, 5)
+        XCTAssertEqual(amounts.count, 5)
+        XCTAssertEqual(Vocabulary.MachineStrength.middleStep?.order, 3)
+        XCTAssertEqual(Vocabulary.MachineAmount.middleStep?.order, 3)
+    }
+
+    /// The set has no recipe of a machine method (nothing is invented from grams); the first values are the two
+    /// wheels at their middle step, and no number of the method chosen before stays.
+    func testAMachineMethodStartsWithBothWheelsAtTheirMiddleStep() throws {
         let set = try bundled()
-        XCTAssertNil(set.seedRecipe(for: .fullyAutomatic))
-        XCTAssertNil(set.seed(for: .fullyAutomatic))
+        XCTAssertEqual(machineMethods.count, 2, "fully automatic and pod machine")
+        for method in machineMethods {
+            XCTAssertNil(set.seedRecipe(for: method), "\(method): the bundle has no recipe of a machine method")
+            XCTAssertEqual(set.seed(for: method), .machineMiddle, "\(method)")
+            let store = try AccountStore.inMemory()
+            let entry = try StoreFixtures.syncedShelfEntry(in: store)
+            let model = try model(entry, store)
+            model.method = .espresso
+            model.method = method
+            XCTAssertEqual(model.draft.machineStrength, Vocabulary.MachineStrength.middleStep, "\(method)")
+            XCTAssertEqual(model.draft.machineAmount, Vocabulary.MachineAmount.middleStep, "\(method)")
+            var expected = BrewDraft(method: method)
+            expected.setMachineStrength(Vocabulary.MachineStrength.middleStep)
+            expected.setMachineAmount(Vocabulary.MachineAmount.middleStep)
+            XCTAssertEqual(model.draft, expected, "\(method): no number of espresso stays and none is made up")
+            XCTAssertNil(model.draft.waterTemperature, "\(method): no temperature is invented")
+            XCTAssertTrue(model.canSave)
+            // Back to a gram method: the wheels go, its reference values come.
+            model.method = .espresso
+            XCTAssertNil(model.draft.machineStrength)
+            XCTAssertNil(model.draft.machineAmount)
+            XCTAssertEqual(model.draft.value(of: .dose), try XCTUnwrap(set.seed(for: .espresso)).dose)
+        }
+    }
+
+    /// A blank form that opens with a machine method (the bag's last one, M14-T36) has the wheels at once.
+    func testABlankFormThatOpensWithAMachineMethodHasTheWheelsAtOnce() throws {
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        var input = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: false)
+        input.parameters = API.BrewParameters(method: .podMachine)
+        try store.addBrew(try StoredBrew(input), shelfEntry: entry)
+        let model = try model(entry, store)
+        XCTAssertEqual(model.startedFrom, .blank)
+        XCTAssertEqual(model.draft.method, .podMachine)
+        XCTAssertEqual(model.draft.machineStrength, Vocabulary.MachineStrength.middleStep)
+        XCTAssertEqual(model.draft.machineAmount, Vocabulary.MachineAmount.middleStep)
+    }
+
+    /// A wheel the person set, or cleared, is theirs: another method change does not put the middle step back.
+    func testATouchedWheelIsNeverOverwritten() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let model = try model(entry, store)
-        model.method = .espresso
         model.method = .fullyAutomatic
-        XCTAssertEqual(model.draft, BrewDraft(method: .fullyAutomatic), "no number of espresso stays and none is made up")
-        XCTAssertTrue(model.canSave)
+        let strong = try XCTUnwrap(Vocabulary.MachineStrength.steps.last)
+        XCTAssertNotEqual(strong, Vocabulary.MachineStrength.middleStep)
+        model.machineStrength = strong
+        model.machineAmount = nil
+        model.method = .podMachine
+        XCTAssertEqual(model.draft.machineStrength, strong, "the person's own step stays")
+        XCTAssertNil(model.draft.machineAmount, "a wheel the person cleared stays cleared")
+        // A method without wheels drops them (its rules), and coming back does not seed over the person's choice.
+        model.method = .espresso
+        XCTAssertNil(model.draft.machineStrength)
+        model.method = .fullyAutomatic
+        XCTAssertNil(model.draft.machineStrength, "touched: not seeded again")
+        XCTAssertNil(model.draft.machineAmount)
+    }
+
+    /// A repeat copies the previous brew's wheel positions; the middle step never replaces them, and a copied brew
+    /// without wheels gets none.
+    func testACopiedMachineBrewKeepsItsWheelsAndIsNeverSeeded() throws {
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let mild = try XCTUnwrap(Vocabulary.MachineStrength.steps.first)
+        let long = try XCTUnwrap(Vocabulary.MachineAmount.steps.last)
+        var input = try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:30:00.123Z", rated: false)
+        input.parameters = API.BrewParameters(method: .fullyAutomatic, machineStrength: mild, machineAmount: long)
+        try store.addBrew(try StoredBrew(input), shelfEntry: entry)
+        let repeated = try model(entry, store, start: .lastBrew)
+        XCTAssertEqual(repeated.draft.machineStrength, mild)
+        XCTAssertEqual(repeated.draft.machineAmount, long)
+        XCTAssertEqual(repeated.draft.vocabularyVersion, Vocabulary.version)
+
+        var bare = try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:30:00.123Z", rated: false)
+        bare.parameters = API.BrewParameters(method: .fullyAutomatic)
+        try store.addBrew(try StoredBrew(bare), shelfEntry: entry)
+        let copy = try model(entry, store, start: .lastBrew)
+        XCTAssertNil(copy.draft.machineStrength, "the copy wins: nothing is seeded into a repeat")
+        XCTAssertNil(copy.draft.machineAmount)
     }
 
     // MARK: - A value the recipe does not publish (M14-T33)

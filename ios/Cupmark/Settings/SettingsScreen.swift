@@ -58,6 +58,7 @@ struct SettingsScreen: View {
             privacySection
             nearbySection
             brewPhotoBackupSection
+            methodsSection
             subscriptionSection
             notesSection
             feedbackSection
@@ -199,6 +200,31 @@ struct SettingsScreen: View {
         }
     }
 
+    /// Brewing methods (M9-T5, ADR 0071): one row that pushes the page with the switch for the advanced methods and
+    /// one switch per method. Left out where there is no vocabulary (previews), as the method labels come from it.
+    @ViewBuilder
+    private var methodsSection: some View {
+        if let vocabulary {
+            Section {
+                NavigationLink {
+                    BrewMethodsScreen(vocabulary: vocabulary, language: language)
+                } label: {
+                    Label {
+                        Text(L10n.settingsMethodsTitle)
+                    } icon: {
+                        ThemeGlyph(Theme.Art.iconList)
+                            .foregroundStyle(Theme.accent)
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Theme.textPrimary)
+                }
+                .minimumTapTarget()
+                .accessibilityIdentifier("settings-methods-row")
+            }
+            .cardRow()
+        }
+    }
+
     /// Brew photos in the device backup (M2-T45, ADR 0033 addendum): per device, off by default,
     /// not synced. The footer says what the current state means.
     private var brewPhotoBackupSection: some View {
@@ -255,7 +281,7 @@ struct SettingsScreen: View {
                             .tag(radius)
                     }
                 }
-                // The distance of "Roasters near me" (M7-T105): 50 km (the standard) or 100 km, the two entries of the
+                // The distance of "Artisan Roasters" (M7-T105): 50 km (the standard) or 100 km, the two entries of the
                 // roaster radii that screen offers; the same choice as the control at the top of that screen.
                 MenuPickerRow(
                     title: L10n.settingsNearbyNearMeDistance,

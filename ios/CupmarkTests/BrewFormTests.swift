@@ -68,7 +68,11 @@ final class BrewFormTests: XCTestCase {
 
     func testDraftMapsEveryValueToBrewInput() throws {
         var draft = BrewDraft()
-        draft.method = try StoreFixtures.last(Vocabulary.Method.self)
+        // A method that takes every value set below (not a machine method, M9-T6).
+        let method = try XCTUnwrap(Vocabulary.Method.allCases.last { method in
+            method.allows(.doseDg) && method.allows(.waterG) && method.allows(.waterTempC) && method.allows(.grindNormalised)
+        })
+        draft.method = method
         draft.setValue(18.5, of: .dose)
         draft.setValue(300, of: .water)
         draft.setValue(94, of: .temperature)
@@ -84,7 +88,7 @@ final class BrewFormTests: XCTestCase {
             shelfEntryId: StoreFixtures.shelfEntryID,
             brewedAt: brewedAt,
             parameters: API.BrewParameters(
-                method: try StoreFixtures.last(Vocabulary.Method.self),
+                method: method,
                 doseDg: 185,
                 waterG: 300,
                 waterTemperature: .celsius(94),

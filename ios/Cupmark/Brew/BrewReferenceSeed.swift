@@ -6,6 +6,11 @@ import Foundation
 // of it. A value the recipe does not publish is inferred from the method's typical range, where the set has one
 // (ADR 0034, addendum M14-T33). The numbers are a start, not advice: the form's labels are unchanged, nothing says
 // "recommended", and the reference stays apart from community data.
+//
+// The machine methods (M9-T6, ADR 0071, addendum M9-T6): the bundled set has no recipe of a fully automatic or a pod
+// machine, and no published source gives one that would hold for every machine. Their two wheels start at the middle
+// step of their vocabulary lists (inferred, by the owner's request of 2026-12-08), through the same seed and the same
+// rules: a touched wheel and a copied brew are never overwritten.
 
 /// A field of the brew form that a reference recipe can give its first value.
 enum BrewSeedField: CaseIterable, Sendable {
@@ -13,6 +18,16 @@ enum BrewSeedField: CaseIterable, Sendable {
     case water
     case temperature
     case grind
+    /// The strength wheel of a machine method (M9-T6).
+    case machineStrength
+    /// The amount wheel of a machine method (M9-T6).
+    case machineAmount
+
+    /// The fields a stepper sets (dose, water, temperature, grind): what a reference recipe gives. The other two are
+    /// the wheels of a machine method.
+    static var stepperFields: [BrewSeedField] {
+        BrewNumberField.allCases.map { field in BrewSeedField(field) }
+    }
 
     /// The seed field a stepper belongs to.
     init(_ field: BrewNumberField) {
@@ -35,12 +50,31 @@ struct BrewReferenceSeed: Equatable, Sendable {
     let temperature: API.WaterTemperature?
     /// The normalised grind.
     let grind: Double?
+    /// The step of the strength wheel (a machine method).
+    let machineStrength: Vocabulary.MachineStrength?
+    /// The step of the amount wheel (a machine method).
+    let machineAmount: Vocabulary.MachineAmount?
 
-    init(dose: Double? = nil, water: Double? = nil, temperature: API.WaterTemperature? = nil, grind: Double? = nil) {
+    init(
+        dose: Double? = nil,
+        water: Double? = nil,
+        temperature: API.WaterTemperature? = nil,
+        grind: Double? = nil,
+        machineStrength: Vocabulary.MachineStrength? = nil,
+        machineAmount: Vocabulary.MachineAmount? = nil
+    ) {
         self.dose = dose
         self.water = water
         self.temperature = temperature
         self.grind = grind
+        self.machineStrength = machineStrength
+        self.machineAmount = machineAmount
+    }
+
+    /// The first values of a method whose rules allow the machine wheels: both at the middle step of their
+    /// vocabulary lists (M9-T6). Inferred, not a published recipe: the set has none for a machine method.
+    static var machineMiddle: BrewReferenceSeed {
+        BrewReferenceSeed(machineStrength: Vocabulary.MachineStrength.middleStep, machineAmount: Vocabulary.MachineAmount.middleStep)
     }
 
     /// The values of `recipe`, as the form shows them.
@@ -65,7 +99,9 @@ struct BrewReferenceSeed: Equatable, Sendable {
             dose: dose ?? typical.doseG.median,
             water: water ?? typical.waterG.median,
             temperature: temperature ?? typical.waterTempC.map { spread in API.WaterTemperature.celsius(Int(spread.median.rounded())) },
-            grind: grind ?? typical.grindNormalised?.median
+            grind: grind ?? typical.grindNormalised?.median,
+            machineStrength: machineStrength,
+            machineAmount: machineAmount
         )
     }
 
@@ -76,6 +112,8 @@ struct BrewReferenceSeed: Equatable, Sendable {
         case .water: water != nil
         case .temperature: temperature != nil
         case .grind: grind != nil
+        case .machineStrength: machineStrength != nil
+        case .machineAmount: machineAmount != nil
         }
     }
 }
@@ -122,6 +160,18 @@ extension BrewDraft {
             case .none:
                 return false
             }
+        case .machineStrength:
+            guard let step = seed.machineStrength, allows(.machineStrength) else {
+                return false
+            }
+            setMachineStrength(step)
+            return machineStrength != nil
+        case .machineAmount:
+            guard let step = seed.machineAmount, allows(.machineAmount) else {
+                return false
+            }
+            setMachineAmount(step)
+            return machineAmount != nil
         }
     }
 
@@ -137,21 +187,30 @@ extension BrewDraft {
             setValue(nil, of: .grind)
         case .temperature:
             chooseTemperature(.notSet, seed: nil)
+        case .machineStrength:
+            setMachineStrength(nil)
+        case .machineAmount:
+            setMachineAmount(nil)
         }
     }
 }
 
 extension ReferenceRecipeSet {
     /// The first values of `method` (M14-T33): those of its seed recipe and, for a field that recipe does not publish,
-    /// the method's typical value. Nil for a method without reference recipes (batch filter, fully automatic).
+    /// the method's typical value. A machine method (one whose bundled rules allow the wheels) has both wheels at
+    /// their middle step instead (M9-T6): the set holds no recipe of one. Nil for any other method without reference
+    /// recipes (batch filter).
     func seed(for method: Vocabulary.Method) -> BrewReferenceSeed? {
-        seedRecipe(for: method).map { recipe in
+        if method.allows(.machineStrength) || method.allows(.machineAmount) {
+            return .machineMiddle
+        }
+        return seedRecipe(for: method).map { recipe in
             BrewReferenceSeed(recipe).inferring(from: typicalRange(for: method))
         }
     }
 
     /// The one reference recipe a method's first values come from (M14-T4), nil for a method without reference
-    /// recipes (batch filter, the machine methods of M9). The set has many recipes per method, so the choice is a
+    /// recipes (batch filter, the machine methods). The set has many recipes per method, so the choice is a
     /// rule, not a list: the recipes with the method's most common published dose (a tie goes to the dose nearer the
     /// method's median dose, then the smaller one); among them the one whose water is nearest the method's median
     /// water; then the one with fewer inferred fields; then the first by id. For espresso that is 18 g in, 36 g out.

@@ -1,0 +1,1604 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "origins.ethiopia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Heimat des Arabica: In den Wäldern des Hochlands wächst Kaffee noch wild. Viele lokale Varietäten, gewaschen oder natural aufbereitet. Oft blumig, mit Zitrus- oder Beerennoten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The home of arabica: coffee still grows wild in its highland forests. Many local varieties, processed washed or natural. Cups are often floral, citrus-like or berry-like."
+          }
+        }
+      }
+    },
+    "origins.kenya" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hochlandarabica von den Hängen rund um den Mount Kenya, meist gewaschen und über Kooperativen und Auktionen verkauft. Bekannt für lebhafte Säure und Frucht, die an schwarze Johannisbeere erinnert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "High-grown arabica from the slopes around Mount Kenya, mostly washed and sold through cooperatives and auctions. Known for bright acidity and fruit that recalls blackcurrant."
+          }
+        }
+      }
+    },
+    "origins.rwanda" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kleine Höfe auf hohen Hügeln bringen ihre Kirschen zu gemeinsamen Waschstationen. Meist Bourbon, in der Regel gewaschen. Oft klar und süß, mit roten Früchten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Small farms on high hills bring their cherries to shared washing stations. Mostly Bourbon, usually washed. Cups tend to be clean and sweet, with red fruit."
+          }
+        }
+      }
+    },
+    "origins.burundi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleines, hoch gelegenes Land neben Ruanda. Kleinbauern bauen vor allem Bourbon an und bringen ihn zu Waschstationen. Der Kaffee ist meist gewaschen, süß und lebhaft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small, high country next to Rwanda. Smallholders grow mostly Bourbon and bring it to washing stations. The coffee is typically washed, sweet and bright."
+          }
+        }
+      }
+    },
+    "origins.tanzania" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica wächst an den Hängen von Kilimandscharo und Mount Meru und im südlichen Hochland, Robusta am Victoriasee. Gewaschener Arabica von hier ist meist lebhaft und fruchtig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica grows on the slopes of Kilimanjaro and Mount Meru and in the southern highlands, robusta near Lake Victoria. Washed arabica from here is usually bright and fruity."
+          }
+        }
+      }
+    },
+    "origins.uganda" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einer der größten Kaffeeproduzenten Afrikas und eine Heimat des Robusta, der dort wild wächst. Arabica kommt aus hohen Lagen wie dem Mount Elgon und dem Ruwenzori-Gebirge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of Africa's largest coffee producers and a home of robusta, which grows wild there. Arabica comes from high areas such as Mount Elgon and the Rwenzori mountains."
+          }
+        }
+      }
+    },
+    "origins.democratic_republic_of_the_congo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica wächst im Osten, im Hochland rund um den Kivusee, Robusta im Tiefland. Kleine Höfe liefern an Waschstationen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica grows in the east, in the highlands around Lake Kivu, and robusta in the lowlands. Small farms deliver to washing stations."
+          }
+        }
+      }
+    },
+    "origins.malawi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner Produzent im Südosten Afrikas. Arabica wächst auf Plantagen und in Kleinbauern-Kooperativen im Hochland und wird meist gewaschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small producer in south-east Africa. Arabica grows on estates and in smallholder cooperatives in the highlands and is mostly washed."
+          }
+        }
+      }
+    },
+    "origins.zambia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner Arabica-Produzent. Der Kaffee wächst vor allem auf Plantagen in den höheren Landesteilen und wird meist gewaschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small producer of arabica, grown mostly on estates in the higher parts of the country and usually washed."
+          }
+        }
+      }
+    },
+    "origins.zimbabwe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica wächst in den Eastern Highlands nahe der Grenze zu Mosambik. Die Menge ist heute klein; der Kaffee wird meist gewaschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica grows in the Eastern Highlands, near the border with Mozambique. Production is small today; the coffee is mostly washed."
+          }
+        }
+      }
+    },
+    "origins.madagascar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Insel baut vor allem Robusta an, im Tiefland der Ostküste. Etwas Arabica kommt aus dem zentralen Hochland."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The island grows mainly robusta, in the lowlands of the east coast. A little arabica comes from the central highlands."
+          }
+        }
+      }
+    },
+    "origins.cameroon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baut beide Arten an: Robusta in den tieferen, feuchten Regionen und Arabica im westlichen Hochland auf vulkanischem Boden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grows both species: robusta in the lower, humid regions and arabica in the western highlands, on volcanic soil."
+          }
+        }
+      }
+    },
+    "origins.cote_d_ivoire" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein westafrikanischer Robusta-Produzent; der Kaffee wächst in niedrigen Lagen. Das meiste geht in Mischungen und löslichen Kaffee."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A West African producer of robusta, grown at low altitude. Most of it goes into blends and instant coffee."
+          }
+        }
+      }
+    },
+    "origins.togo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner westafrikanischer Produzent. Fast der gesamte Kaffee ist Robusta und wächst im Hügelland des Südwestens."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small West African producer. Almost all of its coffee is robusta, grown in the hills of the south-west."
+          }
+        }
+      }
+    },
+    "origins.yemen" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einer der ältesten Orte des Kaffeeanbaus, Äthiopien gegenüber am Roten Meer. Der Kaffee wächst auf steilen Terrassen und trocknet in der Kirsche; das gibt Noten von Trockenfrüchten und Gewürzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of the oldest places where coffee has been farmed, across the Red Sea from Ethiopia. It grows on steep terraces and is dried in the cherry, which gives dried-fruit and spice notes."
+          }
+        }
+      }
+    },
+    "origins.brazil" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der größte Kaffeeproduzent der Welt. Arabica und etwas Robusta (Conilon) wachsen in mittleren Höhen, oft auf großen Farmen; vieles ist natural oder pulped natural. Typisch nussig, schokoladig, wenig Säure."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The world's largest coffee producer. Arabica and some robusta (conilon) grow at moderate altitude, often on large farms; much is natural or pulped natural. Typically nutty, chocolatey and low in acidity."
+          }
+        }
+      }
+    },
+    "origins.colombia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fast nur Arabica, angebaut an steilen Andenhängen, meist auf kleinen Höfen. In der Regel gewaschen, geerntet über weite Teile des Jahres. Ausgewogen, mit Karamellsüße und Frucht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almost only arabica, grown on steep Andean slopes, mostly on small farms. Usually washed, and harvested through much of the year. Balanced cups with caramel sweetness and fruit."
+          }
+        }
+      }
+    },
+    "origins.peru" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica von kleinen Höfen an den Osthängen der Anden, vieles davon aus Bio-Anbau. Meist gewaschen; mild und süß."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica from small farms on the eastern slopes of the Andes, much of it grown organically. Mostly washed; mild, sweet cups."
+          }
+        }
+      }
+    },
+    "origins.ecuador" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baut Arabica in den Anden und Robusta in tieferen Regionen an; eine kleine Menge kommt auch von den Galápagos-Inseln. Meist gewaschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grows arabica in the Andes and robusta in lower regions; a small amount also comes from the Galápagos Islands. Mostly washed."
+          }
+        }
+      }
+    },
+    "origins.bolivia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner Produzent von Hochlandarabica, vor allem aus den Yungas-Tälern nordöstlich von La Paz. Meist gewaschen; süß und klar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small producer of high-grown arabica, mainly from the Yungas valleys north-east of La Paz. Mostly washed; sweet and clean."
+          }
+        }
+      }
+    },
+    "origins.venezuela" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einst ein großer Exporteur, heute ein kleiner. Der meiste Arabica, angebaut in den Anden im Westen, wird im Land selbst getrunken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once a major exporter, today a small one. Most of its arabica, grown in the Andes in the west, is drunk in the country itself."
+          }
+        }
+      }
+    },
+    "origins.guatemala" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica aus vulkanischem Hochland, mit eigenen Anbaugebieten wie Antigua und Huehuetenango. Meist gewaschen; von schokoladig bis lebhaft und fruchtig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica from volcanic highlands, with distinct growing regions such as Antigua and Huehuetenango. Mostly washed; cups range from chocolatey to bright and fruity."
+          }
+        }
+      }
+    },
+    "origins.honduras" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der größte Kaffeeproduzent Mittelamerikas. Arabica von kleinen Höfen in den Bergen, meist gewaschen; oft süß, mit Karamell und Frucht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The largest coffee producer in Central America. Arabica from small farms in the mountains, mostly washed; often sweet, with caramel and fruit."
+          }
+        }
+      }
+    },
+    "origins.el_salvador" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleines Land mit Kaffee an Vulkanhängen. Bekannt für alte Bourbon-Bestände und für Pacas und Pacamara, zwei Varietäten, die hier entstanden sind. Meist gewaschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small country with coffee on volcanic slopes. Known for old Bourbon trees and for Pacas and Pacamara, two varieties that arose here. Mostly washed."
+          }
+        }
+      }
+    },
+    "origins.nicaragua" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica aus den Bergen des Nordens, um Jinotega, Matagalpa und Nueva Segovia. Meist gewaschen, daneben auch natural und honey; mild bis fruchtig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica from the northern mountains, around Jinotega, Matagalpa and Nueva Segovia. Mostly washed, with natural and honey coffees as well; mild to fruity."
+          }
+        }
+      }
+    },
+    "origins.costa_rica" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica aus vulkanischem Hochland, oft in kleinen, hofeigenen Aufbereitungsanlagen verarbeitet. Bekannt für gewaschene und Honey-Kaffees; klar, süß und lebhaft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica from volcanic highlands, often processed at small mills owned by the farms. Known for washed and honey coffees; clean, sweet and bright."
+          }
+        }
+      }
+    },
+    "origins.panama" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner Produzent im Hochland am Vulkan Barú, um Boquete und Volcán. Bekannt für die Varietät Geisha, die hier berühmt wurde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small producer in the highlands near the Barú volcano, around Boquete and Volcán. Known for the Geisha variety, which became famous here."
+          }
+        }
+      }
+    },
+    "origins.mexico" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica vor allem von kleinen Höfen im Süden: Chiapas, Veracruz und Oaxaca. Ein großer Teil stammt aus Bio-Anbau. Meist gewaschen; mild, nussig und schokoladig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica mostly from small farms in the south: Chiapas, Veracruz and Oaxaca. A large share is grown organically. Mostly washed; mild, nutty and chocolatey."
+          }
+        }
+      }
+    },
+    "origins.jamaica" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner Inselproduzent. Der bekannteste Kaffee wächst in den Blue Mountains im Osten; er wird gewaschen und ist für eine milde, ausgewogene Tasse bekannt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small island producer. Its best-known coffee grows in the Blue Mountains in the east; it is washed and known for a mild, balanced cup."
+          }
+        }
+      }
+    },
+    "origins.dominican_republic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica aus mehreren Gebirgszügen der Insel Hispaniola. Vieles wird im Land selbst getrunken; meist gewaschen und mild."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica grown in several mountain ranges of the island of Hispaniola. Much of it is drunk in the country; mostly washed and mild."
+          }
+        }
+      }
+    },
+    "origins.cuba" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee wird hier seit dem 18. Jahrhundert angebaut, vor allem Arabica in der Sierra Maestra im Osten. Die Menge ist heute klein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee has been grown here since the 18th century, mainly arabica in the Sierra Maestra in the east. Production is small today."
+          }
+        }
+      }
+    },
+    "origins.haiti" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im 18. Jahrhundert einer der größten Kaffeeproduzenten der Welt, heute ein kleiner. Arabica, oft von alten Typica-Bäumen, wächst auf kleinen Parzellen in den Bergen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In the 18th century one of the biggest coffee producers in the world, today a small one. Arabica, often from old Typica trees, grows on small mountain plots."
+          }
+        }
+      }
+    },
+    "origins.puerto_rico" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Karibikinsel mit langer Kaffeegeschichte. Arabica wächst in den zentralen Bergen; das meiste wird auf der Insel selbst getrunken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Caribbean island with a long coffee history. Arabica grows in the central mountains; most of it is drunk on the island itself."
+          }
+        }
+      }
+    },
+    "origins.usa" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den USA wird Kaffee nur an wenigen Orten gewerblich angebaut: vor allem auf Hawaii, außerdem in Puerto Rico und auf einigen kleinen Farmen in Kalifornien. Hawaii und Puerto Rico haben eigene Einträge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee is grown commercially in few parts of the United States: mainly Hawaii, also Puerto Rico and a few small farms in California. Hawaii and Puerto Rico have their own entries."
+          }
+        }
+      }
+    },
+    "origins.hawaii" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica von Vulkanhängen, am bekanntesten aus dem Distrikt Kona auf der Insel Hawaii. Kleine Farmen und hohe Lohnkosten; meist gewaschen, mild und süß."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica from volcanic slopes, best known from the Kona district on the island of Hawaii. Small farms and high labour costs; mostly washed, mild and sweet."
+          }
+        }
+      }
+    },
+    "origins.india" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baut Arabica und Robusta im Hügelland des Südens an, meist unter Schattenbäumen und oft neben Gewürzen wie Pfeffer. Bekannt auch für Monsun-Kaffee, der feuchten Monsunwinden ausgesetzt wird."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grows arabica and robusta in the hills of the south, mostly under shade trees and often beside spices such as pepper. Also known for monsooned coffee, which is exposed to moist monsoon winds."
+          }
+        }
+      }
+    },
+    "origins.indonesia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Inselkette mit sehr unterschiedlichen Kaffees; Sumatra, Java, Sulawesi, Bali und Flores haben eigene Einträge. Der größte Teil der Ernte ist Robusta; der Arabica ist oft nass geschält (wet-hulled)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A chain of islands with very different coffees; Sumatra, Java, Sulawesi, Bali and Flores have their own entries. Most of the crop is robusta; the arabica is often wet-hulled."
+          }
+        }
+      }
+    },
+    "origins.sumatra" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica aus dem Hochland des Nordens, rund um den Tobasee und in Aceh. Meist nass geschält (wet-hulled); das gibt viel Körper, wenig Säure und erdige, kräuterige Noten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica from the highlands of the north, around Lake Toba and in Aceh. Usually wet-hulled, which gives a heavy body, low acidity and earthy, herbal notes."
+          }
+        }
+      }
+    },
+    "origins.java" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einer der ersten Orte außerhalb Arabiens und Afrikas mit Kaffeeanbau, ab etwa 1700 unter niederländischer Herrschaft. Arabica wächst auf Plantagen im Osten; ein großer Teil des Kaffees der Insel ist Robusta."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of the first places outside Arabia and Africa where coffee was farmed, from about 1700 under Dutch rule. Arabica grows on estates in the east; much of the island's coffee is robusta."
+          }
+        }
+      }
+    },
+    "origins.sulawesi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica aus dem Hochland von Toraja im Süden der Insel. Oft nass geschält (wet-hulled); viel Körper, mit Gewürz und dunkler Frucht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica from the highlands of Toraja in the south of the island. Often wet-hulled; full-bodied, with spice and dark fruit."
+          }
+        }
+      }
+    },
+    "origins.bali" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica aus dem Hochland von Kintamani zwischen Vulkanen, wo Kaffee oft neben Zitrusbäumen wächst. Gewaschen oder natural aufbereitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica from the highlands of Kintamani, between volcanoes, where coffee often grows beside citrus trees. Processed washed or natural."
+          }
+        }
+      }
+    },
+    "origins.flores" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine kleine Vulkaninsel östlich von Bali. Arabica kommt aus dem Hochland um Bajawa und Ruteng und wird meist gewaschen oder nass geschält (wet-hulled)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small volcanic island east of Bali. Arabica comes from the highlands around Bajawa and Ruteng and is usually washed or wet-hulled."
+          }
+        }
+      }
+    },
+    "origins.papua_new_guinea" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica aus dem Hochland, meist von Kleinbauern in Gartenparzellen angebaut. In der Regel gewaschen; oft lebhaft und fruchtig, mit viel Körper."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arabica from the highlands, grown mostly by smallholders in garden plots. Usually washed; often bright and fruity, with a full body."
+          }
+        }
+      }
+    },
+    "origins.vietnam" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der zweitgrößte Kaffeeproduzent der Welt und der größte von Robusta, der vor allem im Zentralen Hochland wächst. Etwas Arabica kommt aus höheren Lagen wie Da Lat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The world's second-largest coffee producer and the largest of robusta, grown mainly in the Central Highlands. A small amount of arabica comes from higher areas such as Da Lat."
+          }
+        }
+      }
+    },
+    "origins.laos" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee wächst vor allem auf dem Bolaven-Plateau im Süden, auf vulkanischem Boden. Angebaut werden Robusta und Arabica."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee grows mainly on the Bolaven Plateau in the south, on volcanic soil. Both robusta and arabica are grown."
+          }
+        }
+      }
+    },
+    "origins.thailand" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Robusta wächst im Süden, Arabica im Bergland des Nordens um Chiang Mai und Chiang Rai, wo er als Ersatz für Schlafmohn gefördert wurde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Robusta grows in the south, arabica in the northern hills around Chiang Mai and Chiang Rai, where it was promoted as a replacement for opium poppies."
+          }
+        }
+      }
+    },
+    "origins.myanmar" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner Produzent. Arabica wächst im Hochland des Shan-Staats und um Pyin Oo Lwin; gewaschene und Natural-Kaffees."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small producer. Arabica grows in the highlands of Shan State and around Pyin Oo Lwin; washed and natural coffees."
+          }
+        }
+      }
+    },
+    "origins.china" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der meiste Kaffee des Landes ist Arabica aus der Provinz Yunnan im Südwesten, wo die Varietät Catimor weit verbreitet ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Most of the country's coffee is arabica from Yunnan province in the south-west, where the variety Catimor is widely planted."
+          }
+        }
+      }
+    },
+    "origins.timor_leste" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffee ist das wichtigste Exportgut dieses kleinen Inselstaats. Arabica wächst auf kleinen Parzellen in den Bergen, vieles in Bio-Anbau. Der Timor-Hybrid, eine natürliche Kreuzung aus Arabica und Robusta, wurde hier entdeckt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee is the main export crop of this small island nation. Arabica grows on small mountain plots, much of it organically. The Timor Hybrid, a natural cross of arabica and robusta, was found here."
+          }
+        }
+      }
+    },
+    "origins.philippines" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Baut alle vier gehandelten Kaffeearten an: Arabica, Robusta, Liberica und Excelsa. Liberica, vor Ort Barako genannt, ist eine Spezialität der Provinz Batangas."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grows all four traded coffee species: arabica, robusta, liberica and excelsa. Liberica, locally called barako, is a speciality of the province of Batangas."
+          }
+        }
+      }
+    },
+    "origins.nepal" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner Arabica-Produzent. Kleinbauern bauen den Kaffee auf Terrassen im Hügelland unterhalb des Himalaya an. Meist gewaschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small producer of arabica, grown by smallholders on terraces in the hills below the Himalaya. Mostly washed."
+          }
+        }
+      }
+    },
+    "origins.taiwan" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner Produzent. Arabica wächst in den Bergen, etwa um Alishan, oft neben Tee. Das meiste wird auf der Insel getrunken."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small producer. Arabica grows in the mountains, for example around Alishan, often beside tea. Most of it is drunk on the island."
+          }
+        }
+      }
+    },
+    "origins.australia" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein kleiner Produzent. Arabica wächst im Norden von New South Wales und in Queensland, teils auf flachem Land, auf dem Maschinen ernten können."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A small producer. Arabica grows in northern New South Wales and in Queensland, partly on flat land where machines can do the harvest."
+          }
+        }
+      }
+    },
+    "origins.blend" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bohnen aus mehr als einem Land, vom Röster gemischt. Eine Mischung soll über das Jahr gleich schmecken oder zu einer Zubereitung wie Espresso passen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beans from more than one country, mixed by the roaster. A blend aims for a taste that stays the same through the year or that suits a brewing method such as espresso."
+          }
+        }
+      }
+    },
+    "varieties.typica" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine der beiden alten Arabica-Linien, von denen die meisten anderen Varietäten abstammen. Hohe Bäume mit geringem Ertrag und guter Tassenqualität; anfällig für die wichtigsten Kaffeekrankheiten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of the two old arabica lines from which most other varieties descend. Tall trees with low yield and good cup quality; susceptible to the main coffee diseases."
+          }
+        }
+      }
+    },
+    "varieties.bourbon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die andere alte Arabica-Linie, benannt nach der Insel Bourbon, heute Réunion. Etwas mehr Ertrag als Typica; bekannt für Süße. Ausgangspunkt vieler Varietäten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The other old arabica line, named after the island of Bourbon, today Réunion. Somewhat higher yield than Typica; known for sweetness. Parent of many varieties."
+          }
+        }
+      }
+    },
+    "varieties.red_bourbon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bourbon mit rot reifenden Kirschen, die übliche Form. Verbreitet in Ruanda, Burundi und Teilen Lateinamerikas; süß und ausgewogen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bourbon with cherries that ripen red, the usual form. Common in Rwanda, Burundi and parts of Latin America; sweet, balanced cups."
+          }
+        }
+      }
+    },
+    "varieties.yellow_bourbon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Bourbon, dessen Kirschen gelb statt rot reifen. Er entstand in Brasilien und wird vor allem dort angebaut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Bourbon whose cherries ripen yellow instead of red. It arose in Brazil and is mostly grown there."
+          }
+        }
+      }
+    },
+    "varieties.pink_bourbon" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird in Kolumbien angebaut, vor allem in Huila; die Kirschen reifen rosa bis orange. Trotz des Namens deuten Gentests darauf hin, dass er von äthiopischem Kaffee abstammt und nicht von Bourbon. Oft blumig und fruchtig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grown in Colombia, mainly in Huila; the cherries ripen pink to orange. Despite its name, genetic tests suggest it descends from Ethiopian coffee rather than from Bourbon. Often floral and fruity."
+          }
+        }
+      }
+    },
+    "varieties.caturra" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine natürliche Mutation des Bourbon, entdeckt in Brasilien. Die Bäume bleiben klein, lassen sich dicht pflanzen und leicht ernten. In Lateinamerika weit verbreitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A natural mutation of Bourbon found in Brazil. The trees stay small, so they can be planted closely and picked easily. Widespread in Latin America."
+          }
+        }
+      }
+    },
+    "varieties.catuai" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Kreuzung aus Mundo Novo und Caturra, gezüchtet in Brasilien. Kleine, ertragreiche Bäume, deren Kirschen gut am Zweig halten. Es gibt rote und gelbe Formen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cross of Mundo Novo and Caturra, bred in Brazil. Small, productive trees whose cherries hold on the branch well. There are red and yellow forms."
+          }
+        }
+      }
+    },
+    "varieties.catucai" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus Brasilien: eine Kreuzung aus Icatu und Catuaí. Icatu trägt Robusta-Gene, die eine gewisse Resistenz gegen Kaffeerost geben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From Brazil: a cross between Icatu and Catuaí. Icatu carries robusta genes, which give some resistance to leaf rust."
+          }
+        }
+      }
+    },
+    "varieties.mundo_novo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine natürliche Kreuzung aus Typica und Bourbon, entdeckt in Brasilien. Hoch, wüchsig und ertragreich; dort weit verbreitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A natural cross of Typica and Bourbon found in Brazil. Tall, vigorous and productive; widely grown there."
+          }
+        }
+      }
+    },
+    "varieties.pacas" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine natürliche Mutation des Bourbon, entdeckt in El Salvador auf einer Farm der Familie Pacas. Die Bäume bleiben klein, wie bei Caturra."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A natural mutation of Bourbon found in El Salvador, on a farm of the Pacas family. The trees stay small, as with Caturra."
+          }
+        }
+      }
+    },
+    "varieties.villa_sarchi" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine natürliche Zwergmutation des Bourbon, entdeckt in Costa Rica nahe der Stadt Sarchí. Kleine Bäume, die sich für hohe Lagen eignen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A natural dwarf mutation of Bourbon found in Costa Rica, near the town of Sarchí. Small trees that suit high altitudes."
+          }
+        }
+      }
+    },
+    "varieties.maragogipe" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Mutation der Typica, entdeckt in Brasilien nahe der Stadt Maragogipe. Sehr große Bohnen, Blätter und Bäume; geringer Ertrag."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mutation of Typica found in Brazil, near the town of Maragogipe. Very large beans, leaves and trees; low yield."
+          }
+        }
+      }
+    },
+    "varieties.pacamara" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Kreuzung aus Pacas und Maragogipe, gezüchtet in El Salvador. Große Bohnen; die Tasse kann sehr vielschichtig, blumig und fruchtig sein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A cross of Pacas and Maragogipe, bred in El Salvador. Large beans; cups can be very complex, floral and fruity."
+          }
+        }
+      }
+    },
+    "varieties.geisha" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den 1930er-Jahren im Südwesten Äthiopiens nahe einem Ort namens Gesha gesammelt und später nach Mittelamerika gebracht. Wurde in den 2000er-Jahren in Panama berühmt: blumig, an Jasmin und Zitrus erinnernd. Auch Gesha geschrieben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collected in the 1930s in south-west Ethiopia, near a place called Gesha, and later brought to Central America. It became famous in Panama in the 2000s for floral, jasmine-like and citrus cups. Also written Gesha."
+          }
+        }
+      }
+    },
+    "varieties.java" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Auslese aus einer äthiopischen Landsorte, die auf die Insel Java und später nach Kamerun und Mittelamerika gebracht wurde. Lange Bohnen und gute Tassenqualität."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A selection from an Ethiopian landrace that was brought to the island of Java and later to Cameroon and Central America. Long beans and good cup quality."
+          }
+        }
+      }
+    },
+    "varieties.sl14" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den 1930er-Jahren in den Scott Laboratories in Kenia ausgelesen. Verträgt Trockenheit; angebaut in Kenia und Uganda."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected in the 1930s at Scott Laboratories in Kenya. Tolerates drought; grown in Kenya and Uganda."
+          }
+        }
+      }
+    },
+    "varieties.sl28" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den 1930er-Jahren in den Scott Laboratories in Kenia aus einem trockenheitsverträglichen Bestand ausgelesen. Wenig Ertrag, aber berühmt für die Tasse: lebhafte Säure und Frucht, die an schwarze Johannisbeere erinnert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected in the 1930s at Scott Laboratories in Kenya from a drought-tolerant population. Low yield, but famous for its cup: bright acidity and fruit that recalls blackcurrant."
+          }
+        }
+      }
+    },
+    "varieties.sl34" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den 1930er-Jahren in den Scott Laboratories in Kenia aus einem einzelnen Baum einer Plantage bei Nairobi ausgelesen. Passt zu hohen, regenreichen Lagen; feine Tassenqualität."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected in the 1930s at Scott Laboratories in Kenya from a single tree on an estate near Nairobi. Suits high, rainy areas; fine cup quality."
+          }
+        }
+      }
+    },
+    "varieties.ruiru_11" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1985 in Kenia freigegeben, als kompakte Varietät mit Resistenz gegen Kaffeekirschenkrankheit und Kaffeerost. Benannt nach der Forschungsstation in Ruiru."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Released in Kenya in 1985 as a compact variety resistant to coffee berry disease and leaf rust. Named after the research station at Ruiru."
+          }
+        }
+      }
+    },
+    "varieties.batian" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "2010 in Kenia freigegeben und nach dem höchsten Gipfel des Mount Kenya benannt. Hohe Bäume, resistent gegen Kaffeekirschenkrankheit und Kaffeerost, in der Tasse nahe an SL28."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Released in Kenya in 2010 and named after the highest peak of Mount Kenya. Tall trees, resistant to coffee berry disease and leaf rust, with a cup close to SL28."
+          }
+        }
+      }
+    },
+    "varieties.castillo" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vom kolumbianischen Kaffeeforschungszentrum gezüchtet und 2005 freigegeben. Resistent gegen Kaffeerost; heute eine der meistgepflanzten Varietäten Kolumbiens."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bred by Colombia's coffee research centre and released in 2005. Resistant to leaf rust; today among the most planted varieties in Colombia."
+          }
+        }
+      }
+    },
+    "varieties.catimor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Gruppe von Varietäten aus Kreuzungen von Caturra mit dem Timor-Hybrid, der Robusta-Gene trägt. Kompakt, ertragreich und resistent gegen Kaffeerost."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A group of varieties from crosses of Caturra and the Timor Hybrid, which carries robusta genes. Compact, productive and resistant to leaf rust."
+          }
+        }
+      }
+    },
+    "varieties.sarchimor" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Gruppe von Varietäten aus Kreuzungen von Villa Sarchi mit dem Timor-Hybrid. Kompakte Bäume mit Resistenz gegen Kaffeerost."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A group of varieties from crosses of Villa Sarchi and the Timor Hybrid. Compact trees with resistance to leaf rust."
+          }
+        }
+      }
+    },
+    "varieties.parainema" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Sarchimor-Auslese, freigegeben in Honduras. Resistent gegen Kaffeerost und einige Nematoden; lange Bohnen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Sarchimor selection released in Honduras. Resistant to leaf rust and to some nematodes; long beans."
+          }
+        }
+      }
+    },
+    "varieties.obata" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Varietät der Sarchimor-Gruppe, in Brasilien gezüchtet und später auch in Costa Rica gepflanzt. Ertragreich und resistent gegen Kaffeerost."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A variety of the Sarchimor group bred in Brazil and later also planted in Costa Rica. Productive and resistant to leaf rust."
+          }
+        }
+      }
+    },
+    "varieties.marsellesa" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Sarchimor-Auslese, entwickelt für Mittelamerika und Mexiko. Resistent gegen Kaffeerost, mit für ihre Gruppe deutlicher Säure."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Sarchimor selection developed for Central America and Mexico. Resistant to leaf rust, with noticeable acidity for its group."
+          }
+        }
+      }
+    },
+    "varieties.heirloom" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Handelsbegriff für die vielen lokalen Arabica-Typen Äthiopiens, die nicht nach Varietät getrennt werden. Eine so bezeichnete Packung enthält eine Mischung traditioneller Landsorten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A trade word for the many local arabica types of Ethiopia that are not sorted by variety. A bag marked this way holds a mix of traditional landraces."
+          }
+        }
+      }
+    },
+    "varieties.ethiopia_74110" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1974 vom äthiopischen Forschungszentrum in Jimma aus einem Baum im Südwesten des Landes ausgelesen und wegen der Resistenz gegen die Kaffeekirschenkrankheit freigegeben. In Äthiopien weit verbreitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected in 1974 by Ethiopia's research centre in Jimma from a tree in the south-west of the country and released for its resistance to coffee berry disease. Widely grown in Ethiopia."
+          }
+        }
+      }
+    },
+    "varieties.ethiopia_74112" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie 74110 im Jahr 1974 vom äthiopischen Forschungszentrum in Jimma wegen der Resistenz gegen die Kaffeekirschenkrankheit ausgelesen. Kompakte Bäume; in Äthiopien weit verbreitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Like 74110, selected in 1974 by Ethiopia's research centre in Jimma for resistance to coffee berry disease. Compact trees; widely grown in Ethiopia."
+          }
+        }
+      }
+    },
+    "varieties.s795" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In den 1940er-Jahren in Indien aus einer Kreuzung mit etwas Liberica-Erbgut ausgelesen, das Resistenz gegen Kaffeerost gibt. In Indien und Indonesien weit verbreitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected in India in the 1940s from a cross with some liberica ancestry, which gives resistance to leaf rust. Widely grown in India and Indonesia."
+          }
+        }
+      }
+    },
+    "varieties.wush_wush" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine äthiopische Varietät, benannt nach einem Ort im Südwesten des Landes. In kleinen Mengen auch in Kolumbien angebaut; oft blumig und fruchtig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An Ethiopian variety named after a place in the south-west of the country. Also grown in small amounts in Colombia; often floral and fruity."
+          }
+        }
+      }
+    },
+    "varieties.sidra" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird in Ecuador und Kolumbien angebaut. Die Herkunft ist umstritten; Gentests deuten auf äthiopische Abstammung. Oft sehr süß und fruchtig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Grown in Ecuador and Colombia. Where it comes from is debated; genetic tests point to Ethiopian ancestry. Cups are often very sweet and fruity."
+          }
+        }
+      }
+    },
+    "varieties.laurina" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Mutation des Bourbon von der Insel Réunion, auch Bourbon Pointu genannt. Kleine Bäume und spitze Bohnen, mit deutlich weniger Koffein als anderer Arabica."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A mutation of Bourbon from the island of Réunion, also called Bourbon Pointu. Small trees and pointed beans, with clearly less caffeine than other arabica."
+          }
+        }
+      }
+    },
+    "processes.washed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Fruchtfleisch wird kurz nach der Ernte entfernt; die klebrige Schicht auf der Bohne löst sich durch Fermentation und wird vor dem Trocknen abgewaschen. Die Tasse ist meist klar und lebhaft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The fruit flesh is removed soon after picking; the sticky layer left on the bean is loosened by fermentation and washed off before drying. Cups tend to be clean and bright."
+          }
+        }
+      }
+    },
+    "processes.natural" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ganze Kirsche trocknet mit der Bohne im Inneren, die getrocknete Frucht wird danach entfernt. Die älteste Methode; sie gibt mehr Körper und reife, manchmal weinige Frucht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The whole cherry is dried with the bean inside, and the dried fruit is removed afterwards. The oldest method; it gives more body and ripe, sometimes wine-like fruit."
+          }
+        }
+      }
+    },
+    "processes.honey" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schale wird entfernt, aber die klebrige Fruchtschicht bleibt ganz oder teilweise an der Bohne, während sie trocknet. Liegt zwischen gewaschen und natural: süß, mit runderem Körper. Honig ist nicht im Spiel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The skin is removed, but some or all of the sticky fruit layer stays on the bean while it dries. It sits between washed and natural: sweet, with a rounder body. No honey is involved."
+          }
+        }
+      }
+    },
+    "processes.pulped_natural" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schale wird entfernt und die Bohne trocknet mit ihrer klebrigen Fruchtschicht, ohne Fermentation im Wasser. Die Methode stammt aus Brasilien und ähnelt dem, was anderswo Honey heißt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The skin is removed and the bean is dried with its sticky fruit layer, without fermentation in water. The method comes from Brazil and is close to what is elsewhere called honey."
+          }
+        }
+      }
+    },
+    "processes.wet_hulled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üblich in Indonesien, wo das Verfahren Giling Basah heißt. Die Pergamenthaut wird entfernt, solange die Bohne noch feucht ist; getrocknet wird danach. Gibt viel Körper und wenig Säure."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Common in Indonesia, where it is called giling basah. The parchment layer is removed while the bean is still moist, and the bean is dried afterwards. Gives a heavy body and low acidity."
+          }
+        }
+      }
+    },
+    "processes.anaerobic" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kirschen oder die entpulpten Bohnen fermentieren vor dem Trocknen in verschlossenen Tanks ohne Sauerstoff. Das verändert, welche Aromen entstehen; oft intensiv, fruchtig oder würzig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The cherries or the pulped beans ferment in sealed tanks without oxygen before drying. This changes which flavours develop; cups are often intense, fruity or spicy."
+          }
+        }
+      }
+    },
+    "processes.carbonic_maceration" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Weinherstellung übernommen: Ganze Kirschen fermentieren vor dem Trocknen in einem verschlossenen Tank voller Kohlendioxid. Gibt oft lebhafte, weinige Frucht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrowed from winemaking: whole cherries ferment in a sealed tank filled with carbon dioxide before drying. Often gives vivid, wine-like fruit."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
