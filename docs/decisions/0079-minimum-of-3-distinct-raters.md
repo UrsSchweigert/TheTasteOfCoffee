@@ -25,7 +25,6 @@ More coffees show community numbers, and each number protects its raters less an
 ## Transition
 This ADR and the product documents say 3 before everything else does. Until each item below is done, the old value is what actually applies:
 
-- `CLAUDE.md` invariant 4, `.claude/agents/backend-engineer.md` and `.claude/agents/reviewer.md` still say 5 (M2-T184, needs the owner).
 - `contracts/openapi.yaml`, `contracts/lib/admin.mjs`, `contracts/README.md`, `backend/README.md`, the backend (`MIN_RATERS = 5`) and its tests: M2-T185. Stored aggregate items follow at the first rebuild after the deploy.
 - The app (`CommunityState.minimumRaters`, its texts and tests, `ios/README.md`, the generated `API.swift` comments): M2-T186 (generated comments: M2-T185).
 - The privacy and web pages in `site/` (and `scripts/site.test.mjs`, which asserts "at least five different people") and the lawyer checklist: M2-T187.
