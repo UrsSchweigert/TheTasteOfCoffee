@@ -35,16 +35,17 @@ scripts/       repo checks and operator tools
 ## How work happens
 
 - The queue is `backlog/BACKLOG.md`. Take the first task whose status is `todo` and whose dependencies are `done`. Run `/next-task` to do that.
-- One branch (`task/<id>-<slug>`, named for the first task) and one pull request per batch of up to six related tasks (owner, 2026-11-29: fewer macOS runs; raised from three to six on 2026-12-04, ADR 0063). Each task keeps its own acceptance criteria, owner agent, tests and backlog status; every task in the batch gets the `reviewer`'s approval; the pull request body lists each task id. Batch only tasks that are unblocked, touch different files or one area, and can be reviewed together (typically iOS tasks that share one macOS run); never batch a task that needs a human decision, spends money or touches a real account, and keep a task that changes the store, sync or the contract on its own. Never commit to `main`.
+- One branch (`task/<id>-<slug>`, named for the first task) and one pull request per batch of up to six related tasks (owner, 2026-11-29: fewer macOS runs; raised from three to six on 2026-12-04, ADR 0063). The UI check of a batch is the smoke set (`scripts/local-check.sh --ui-smoke`, about 25 tests; ADR 0075, owner 2026-12-08), plus the UI tests of what the batch changed. The full UI suite (`scripts/local-check.sh --ui-full`) runs only when the smoke set fails, before every build the owner is told to create, and every night on the Mac (`scripts/nightly/`). Each task keeps its own acceptance criteria, owner agent, tests and backlog status; every task in the batch gets the `reviewer`'s approval; the pull request body lists each task id. Batch only tasks that are unblocked, touch different files or one area, and can be reviewed together (typically iOS tasks that share one macOS run); never batch a task that needs a human decision, spends money or touches a real account, and keep a task that changes the store, sync or the contract on its own. Never commit to `main`.
 - The lead session delegates to the specialist agent named in the task, then to `reviewer`. The agent that wrote the code never reviews it.
 - Contract first: if a task changes the API or the vocabulary, `contract-keeper` changes `contracts/` first, then the engineers follow.
 - Tests are written with the code. A task without passing tests is not done.
 - Update the task status in `backlog/BACKLOG.md` in the same pull request.
+- The nightly full UI run is checked: at the start of every session and before telling the owner to create a build, run `scripts/nightly/full-ui-run.sh --status` and read the summary. Report a failure to the owner in plain words and open a GitHub issue for a real failure (label `human` only when the owner must act). A missed night (`!!! NIGHTLY UI RUN MISSED`) is looked into, and replaced by `scripts/local-check.sh --ui-full` before a build. No build is requested while the newest full run failed.
 
 ## Definition of done
 
 - Acceptance criteria in the task are met and demonstrated by tests.
-- `npm test` passes in `backend/` and `infra/`; `cdk synth` succeeds; iOS tests pass where the task touched `ios/`.
+- `npm test` passes in `backend/` and `infra/`; `cdk synth` succeeds; where the task touched `ios/`: the unit tests, the UI tests of what it changed and the smoke set pass (`scripts/local-check.sh --ui-smoke`; ADR 0075). The full UI suite is not part of a task's definition of done; it must be green before a build is requested.
 - `scripts/check-no-free-text.sh` passes.
 - `reviewer` has approved, with no open blocking findings.
 - Docs updated if behaviour changed; an ADR added if a decision was made.

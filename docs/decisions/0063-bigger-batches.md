@@ -4,6 +4,7 @@
 - Date: 2026-12-04
 - Decided by: owner (the 2,000-line figure was the lead's proposal)
 - Changes: the batch size of 2026-11-29 (CLAUDE.md, "How work happens")
+- Superseded in part by: [ADR 0075](0075-ui-smoke-set-and-nightly-full-run.md) (2026-12-08): the full UI run per batch is replaced by the smoke set; the batch size stays
 
 ## Context
 
