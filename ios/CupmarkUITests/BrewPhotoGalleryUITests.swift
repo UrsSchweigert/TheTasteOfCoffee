@@ -92,16 +92,15 @@ final class BrewPhotoGalleryUITests: XCTestCase {
     @MainActor
     func testTheGalleryFromTheShelfIsFilteredByMethodAndTheCountChanges() throws {
         let app = launchShelf()
-        // "Your bags" starts collapsed (M2-T82): the shelf is shown once its bag cards are.
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
-        requireExists(app.buttons.matching(identifier: "shelf-entry-row").firstMatch, "the shelf", in: app, timeout: 30)
+        // The title screen is the shelf (M14-T20: the Brew Shots row is on it, the bag cards are behind "All bags").
+        requireExists(app.buttons["shelf-scan"], "the shelf", in: app, timeout: 30)
 
         // Open the gallery from the link in the header of the photo section, at the bottom of the
         // scrolling list (M2-T59: the toolbar icon is gone).
         let open = element("shelf-photo-gallery", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(open, in: app), "the gallery link did not come into view")
         requireExists(open, "the gallery link", in: app)
-        XCTAssertEqual(open.label, "Photo Gallery", "the button has a VoiceOver label")
+        XCTAssertEqual(open.label, "Your Brew Shots", "the row's label is its visible title")
         let count = element("gallery-count", in: app)
         tap(open, in: app) { count.waitForExistence(timeout: 5) }
 

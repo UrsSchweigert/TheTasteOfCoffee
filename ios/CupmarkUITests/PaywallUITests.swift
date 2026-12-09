@@ -67,7 +67,7 @@ final class PaywallUITests: XCTestCase {
         let gear = app.buttons["shelf-settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 30), "the shelf did not appear")
         gear.tap()
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         let state = UITestKit.element("settings-subscription-state", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(state, in: app, attempts: 25), "the state row")
         let subscribed = NSPredicate(format: "label CONTAINS %@", "Subscribed")
@@ -114,7 +114,7 @@ final class PaywallUITests: XCTestCase {
     func testSettingsShowsTheSubscriptionRow() throws {
         let app = UITestKit.launch(screen: "settings", extraArguments: [entitlementArgument, "free"])
         let state = UITestKit.element("settings-subscription-state", in: app)
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         XCTAssertTrue(UITestKit.scrollUntilHittable(state, in: app, attempts: 25), "the state row")
         XCTAssertTrue(state.label.hasPrefix("Subscription Status"), "the row names the subscription, with no heading (M2-T122): \(state.label)")
         XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["settings-subscription-manage"], in: app, attempts: 25), "Manage subscription")
@@ -126,7 +126,7 @@ final class PaywallUITests: XCTestCase {
     @MainActor
     func testViewPlansInSettingsOpensThePaywallForATrialUser() throws {
         let app = UITestKit.launch(screen: "settings", extraArguments: [entitlementArgument, "trial"])
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         let plans = app.buttons["settings-subscription-plans"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(plans, in: app, attempts: 25), "View plans")
         plans.tap()

@@ -105,7 +105,13 @@ final class RatingStableLayoutUITests: XCTestCase {
         AccessibilityVoiceOverTests.tap(bean: 2, of: UITestKit.element("rating-score-aroma", in: app))
         Thread.sleep(forTimeInterval: 1)
         XCTAssertEqual(frames(app), before, "a later tap moved something")
-        try checkTheFirstTapMovesNothing(app, criterion: "overall", band: 0.25...0.6, context: "default size")
+        // Overall is the one exception (M7-T138): while it has no score it leads the first section with no header above
+        // it. Its row keeps its place and identity; the first value brings the score header in above it, so the rows
+        // below it move down by the header's height by design (the row itself is not replaced).
+        XCTAssertTrue(UITestKit.element("rating-score-overall", in: app).waitForExistence(timeout: 5))
+        XCTAssertFalse(UITestKit.element("rating-header-score", in: app).exists, "Overall leads: no score header above it")
+        UITestKit.scoreOverall(in: app)
+        XCTAssertTrue(UITestKit.element("rating-header-score", in: app).waitForExistence(timeout: 10), "the score header came in above Overall with its first score")
     }
 
     /// A large text size (the largest of the accessibility sizes): the same, with the pill's two lines stacked.

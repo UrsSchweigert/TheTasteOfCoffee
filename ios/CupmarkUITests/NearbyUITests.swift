@@ -25,7 +25,7 @@ final class NearbyUITests: XCTestCase {
     func testWithoutTheArgumentTheSectionIsOff() throws {
         let app = launch(nil)
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-all-bags"], in: app, attempts: 25), "the end of the list is reachable")
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists)
         XCTAssertFalse(app.buttons["nearby-permission-button"].exists)
     }
@@ -59,8 +59,8 @@ final class NearbyUITests: XCTestCase {
 
         // Above the bag sections: with the bags header in reach, the coffee shop strip's heading is above it and
         // the roaster strip's heading above that (the list builds only the rows near the window).
-        let bags = app.buttons["shelf-bags-header"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(bags, in: app), "the bag section header is not in reach")
+        let bags = app.buttons["shelf-all-bags"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(bags, in: app), "the All bags row is not in reach")
         let shopHeader = UITestKit.element("nearby-coffee-shops-header", in: app)
         XCTAssertTrue(shopHeader.exists, "the coffee shop heading is not near the bags header")
         XCTAssertLessThan(shopHeader.frame.minY, bags.frame.minY)
@@ -89,7 +89,8 @@ final class NearbyUITests: XCTestCase {
     func testWhenBothSearchesFindNothingTheSectionIsGone() throws {
         let app = launch("empty")
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-all-bags"], in: app, attempts: 25), "the end of the list is reachable")
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         // The searching card goes away when the searches are done; then nothing of the section is left.
         let searching = UITestKit.element("nearby-searching", in: app)
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: searching)
@@ -291,7 +292,7 @@ final class NearbyUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-all-bags"], in: app, attempts: 25), "the end of the list is reachable")
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "the switch hides the section")
     }
 

@@ -117,20 +117,20 @@ final class BrewPathUITests: XCTestCase {
 
     // MARK: - M14-T12: the Repeat icon of a bag's row
 
-    /// Repeat from "Your bags" without the hidden swipe: unfold the group, the Repeat icon of the bag's row, Save,
-    /// "start from the last rating", Save: five taps (it was six with the swipe). Every current bag's row has the
+    /// Repeat from "All bags" without the hidden swipe: the All bags row, the Repeat icon of the bag's row, Save,
+    /// Overall, Save: five taps (M14-T20: the list moved behind a row; it was the unfold of "Your bags"). Every current bag's row has the
     /// icon (label "Repeat", at least 44 points), and a tap on the rest of the row still opens the bag.
     @MainActor
-    func testRepeatFromYourBagsIsFiveTapsWithTheRepeatIcon() throws {
+    func testRepeatFromAllBagsIsFiveTapsWithTheRepeatIcon() throws {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the home screen did not appear")
-        let header = app.buttons["shelf-bags-header"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app, attempts: 25), "the Your bags header is out of reach")
-        XCTAssertEqual(header.value as? String, "Collapsed")
-        XCTAssertFalse(app.buttons["shelf-row-repeat"].exists, "no icon while the group is closed")
+        let link = app.buttons["shelf-all-bags"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app, attempts: 25), "the All bags row is out of reach")
+        XCTAssertFalse(app.buttons["shelf-row-repeat"].exists, "no icon on the title screen")
 
-        // Tap 1: unfold "Your bags".
-        tap(header)
+        // Tap 1: All bags.
+        tap(link)
+        XCTAssertTrue(app.navigationBars["All bags"].waitForExistence(timeout: 15), "the list did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "the bag cards did not appear")
         let icons = app.buttons.matching(identifier: "shelf-row-repeat")
@@ -143,7 +143,7 @@ final class BrewPathUITests: XCTestCase {
         let row = rows.firstMatch
         XCTAssertGreaterThanOrEqual(icon.frame.minX, row.frame.midX, "the icon stands at the row's trailing end")
         XCTAssertLessThanOrEqual(icon.frame.maxX, app.windows.firstMatch.frame.maxX)
-        attach(app, "your bags with the repeat icon")
+        attach(app, "all bags with the repeat icon")
 
         // Tap 2: the Repeat icon. The prefilled form of the last brew opens (the same as the swipe's action).
         XCTAssertTrue(icon.isHittable || UITestKit.scrollUntilHittable(icon, in: app), "the Repeat icon is out of reach")
@@ -164,7 +164,7 @@ final class BrewPathUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "Overall did not enable Save")
         tap(pill)
         XCTAssertTrue(pill.waitForNonExistence(timeout: 15), "the rating did not close")
-        XCTAssertEqual(taps, 5, "unfold, Repeat, Save, Overall, Save")
+        XCTAssertEqual(taps, 5, "All bags, Repeat, Save, Overall, Save")
 
         // The rest of the row is still the link to the bag.
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "back on the list")

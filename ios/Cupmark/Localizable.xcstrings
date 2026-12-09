@@ -17054,6 +17054,384 @@
           }
         }
       }
+    },
+    "home.week.title" : {
+      "comment" : "Header of the \"Your week\" card on the title screen (M14-T20).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Woche"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your week"
+          }
+        }
+      }
+    },
+    "home.week.brews" : {
+      "comment" : "Name of the number of brews in the \"Your week\" card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brews"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brews"
+          }
+        }
+      }
+    },
+    "home.week.average" : {
+      "comment" : "Name of the average Overall score in the \"Your week\" card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ø Gesamteindruck"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Average overall"
+          }
+        }
+      }
+    },
+    "home.week.top_note" : {
+      "comment" : "Name of the most used flavour note in the \"Your week\" card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Häufigste Note"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top note"
+          }
+        }
+      }
+    },
+    "home.week.none" : {
+      "comment" : "Spoken in place of a number that does not exist yet in the \"Your week\" card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch keine"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "none yet"
+          }
+        }
+      }
+    },
+    "home.week.empty" : {
+      "comment" : "The invitation of the \"Your week\" card when there is no brew in the last seven days.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Woche noch keine Brews. Starte einen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No brews this week yet. Start one."
+          }
+        }
+      }
+    },
+    "home.week.hint" : {
+      "comment" : "VoiceOver hint of the \"Your week\" card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet deine Statistik"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens your statistics"
+          }
+        }
+      }
+    },
+    "home.all_bags" : {
+      "comment" : "Row of the title screen that opens the full list of bags, including the finished ones (M14-T20).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Packungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All bags"
+          }
+        }
+      }
+    },
+    "settings.group.your_data" : {
+      "comment" : "Heading of the first group of Settings (M14-T22): methods, nearby places, photos, export.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data"
+          }
+        }
+      }
+    },
+    "settings.group.privacy" : {
+      "comment" : "Heading of the second group of Settings (M14-T22): consent, notes, sign out, delete account.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
+          }
+        }
+      }
+    },
+    "settings.group.subscription" : {
+      "comment" : "Heading of the third group of Settings (M14-T22): the subscription.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription"
+          }
+        }
+      }
+    },
+    "settings.group.about" : {
+      "comment" : "Heading of the fourth group of Settings (M14-T22): video, sources, feedback.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über die App"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
+          }
+        }
+      }
+    },
+    "whats_new.title" : {
+      "comment" : "Title of the screen that says what is new after an update (M7-T136).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist neu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's new"
+          }
+        }
+      }
+    },
+    "whats_new.got_it" : {
+      "comment" : "Button that closes the \"What's new\" sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        }
+      }
+    },
+    "settings.whats_new" : {
+      "comment" : "Row in the About group of Settings that opens \"What's new\" again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist neu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's new"
+          }
+        }
+      }
+    },
+    "whats_new.v0_1_0.line1" : {
+      "comment" : "What's new, line 1 of version 0.1.0: the rating in two layers. Plain words, no technical terms.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schneller bewerten: Zuerst dein Gesamteindruck, die Details können folgen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate faster: your overall score comes first, the details can follow."
+          }
+        }
+      }
+    },
+    "whats_new.v0_1_0.line2" : {
+      "comment" : "What's new, line 2 of version 0.1.0: chips and wheels for the brew numbers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge, Wasser, Temperatur und Mahlgrad wählst du mit Chips und Rädern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dose, water, temperature and grind: pick them with chips and wheels."
+          }
+        }
+      }
+    },
+    "whats_new.v0_1_0.line3" : {
+      "comment" : "What's new, line 3 of version 0.1.0: the roaster's text and the Highlight of the day.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dem Namen eines Kaffees steht jetzt, was die Rösterei dazu sagt, und jeden Tag gibt es ein Highlight des Tages."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under a coffee's name you now read what the roaster says, and each day brings a Highlight of the day."
+          }
+        }
+      }
+    },
+    "whats_new.v0_1_0.line4" : {
+      "comment" : "What's new, line 4 of version 0.1.0: numbers of other people from three raters, see-through cards.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen von anderen erscheinen, sobald drei Personen einen Kaffee bewertet haben. Die Karten sind jetzt durchsichtig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numbers from other people appear once three of them have rated a coffee. Cards are see-through now."
+          }
+        }
+      }
+    },
+    "home.week.spoken %@ %@ %@" : {
+      "comment" : "What VoiceOver reads for the Your week card: the three numbers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Woche. Brews: %1$@. Durchschnitt Gesamteindruck: %2$@. Häufigste Note: %3$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your week. Brews: %1$@. Average overall: %2$@. Top note: %3$@."
+          }
+        }
+      }
+    },
+    "home.week.empty_spoken" : {
+      "comment" : "What VoiceOver reads for the Your week card without brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Woche. Diese Woche noch keine Brews. Starte einen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your week. No brews this week yet. Start one."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

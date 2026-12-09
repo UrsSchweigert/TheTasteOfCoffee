@@ -72,7 +72,7 @@ final class WelcomeUITests: XCTestCase {
 
         // 0 taps to reach the home screen; the welcome is in Settings.
         app.buttons["shelf-settings"].tap()
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 15), "Settings")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 15), "Settings")
         let row = app.buttons["settings-welcome"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "the welcome's row")
         XCTAssertEqual(row.label, "What is free and what a subscription adds")
@@ -132,7 +132,7 @@ final class WelcomeUITests: XCTestCase {
     @MainActor
     func testSettingsHasTheVideoRowOnlyWhileThereIsAVideo() throws {
         var app = UITestKit.launch(screen: "settings", extraArguments: [video])
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings")
         let row = UITestKit.element("settings-explainer-video", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "the video row")
         XCTAssertTrue(row.label.contains("Watch how it works"), row.label)
@@ -140,7 +140,7 @@ final class WelcomeUITests: XCTestCase {
         app.terminate()
 
         app = UITestKit.launch(screen: "settings")
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings")
         let sources = UITestKit.element("settings-sources", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(sources, in: app, attempts: 25), "the row below it")
         XCTAssertFalse(UITestKit.element("settings-explainer-video", in: app).exists, "no video, no row")

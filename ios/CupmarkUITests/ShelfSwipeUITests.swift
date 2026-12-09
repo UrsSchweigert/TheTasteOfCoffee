@@ -110,8 +110,7 @@ final class ShelfSwipeUITests: XCTestCase {
     @MainActor
     func testAVerticalSwipeThatStartsOnTheSceneStillScrollsTheList() throws {
         let app = requireShelf()
-        // Open "Your bags", so the list is long enough to scroll.
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
+        // The title screen is long enough to scroll with "Your week", the strips and the rows at its end (M14-T20).
         let pages = UITestKit.element("home-carousel-pages", in: app)
         let scan = app.buttons["shelf-scan"]
         let bag = app.buttons.matching(identifier: "home-bag-tile").firstMatch

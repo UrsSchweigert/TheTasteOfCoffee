@@ -20,7 +20,8 @@ CupmarkUITests/AccessibilityVoiceOverTests/testOnboardingAppears  # the first st
 CupmarkUITests/WelcomeUITests/testTheTrialWelcomeOffersThePlansTheVideoAndClosesToTheTitleScreen  # the welcome of the trial closes to the title screen
 CupmarkUITests/HomeScreenUITests/testTheTitleScreenReadOnlyChecksOnOneLaunch  # the title screen: shelf scene, carousel paging, Add Brew opens the brew form
 CupmarkUITests/HomeScreenUITests/testABagTileOpensTheBagScreen  # one tap from the shelf to a bag
-CupmarkUITests/HomeScreenUITests/testTheGearOpensSettingsAndStatisticsIsARowInSettings  # the gear opens Settings, and Statistics from there
+CupmarkUITests/HomeScreenUITests/testTheGearOpensSettingsAndStatisticsIsNotARowInSettings  # the gear opens Settings; the Your week card opens Statistics in one tap
+CupmarkUITests/HomeScreenUITests/testYourWeekIsUnderAddBrewAndOpensStatisticsInOneTap  # Your week opens Statistics
 CupmarkUITests/AddBagFlowUITests/testAFoundBagIsAddedOnOneConfirmScreen  # the add flow: a looked-up coffee is confirmed and lands on the shelf
 CupmarkUITests/ExploreUITests/testTheTitleScreenRowOpensExplore  # the Explore entry of the title screen
 

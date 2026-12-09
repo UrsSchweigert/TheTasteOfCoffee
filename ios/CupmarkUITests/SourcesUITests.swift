@@ -12,7 +12,7 @@ final class SourcesUITests: XCTestCase {
     func testSettingsHasASourcesPageThatNamesBothLicences() throws {
         let app = UITestKit.launch(screen: "settings")
         let row = UITestKit.element("settings-sources", in: app)
-        XCTAssertTrue(app.buttons["shelf-statistics"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, attempts: 25), "the Sources row is not in reach")
         XCTAssertEqual(row.label, "Sources")
         row.tap()

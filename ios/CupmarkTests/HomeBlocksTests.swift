@@ -2,22 +2,30 @@ import XCTest
 @testable import Cupmark
 
 /// The blocks of the home screen as a pure function of what the person has (M14-T13): with no bag and no brew, one
-/// invitation and "New today"; with the first bag, everything as before.
+/// invitation and "New today" (now "Highlight of the day"); with the first bag, everything in the fixed order of ADR 0089 (M14-T20).
 final class HomeBlocksTests: XCTestCase {
     func testWithNoBagAndNoBrewTheHomeScreenIsTheInvitationAndNewToday() {
         let blocks = HomeBlocks.list(bagCount: 0, brewCount: 0)
         XCTAssertEqual(blocks, [.firstBagInvitation, .newToday])
         XCTAssertEqual(blocks.count, 2, "two blocks, where five grey blocks stood")
-        for absent in [HomeBlock.shelf, .addBrew, .nearby, .community, .yourBags, .brewShots] {
+        for absent in [HomeBlock.shelf, .addBrew, .yourWeek, .nearby, .community, .brewShots, .allBags] {
             XCTAssertFalse(blocks.contains(absent), "\(absent) is not in the first-run layout")
         }
     }
 
-    func testWithTheFirstBagTheBlocksAppearAsBefore() {
-        let expected: [HomeBlock] = [.shelf, .addBrew, .nearby, .newToday, .community, .yourBags, .brewShots]
+    func testWithTheFirstBagTheBlocksStandInTheFixedOrderOfTheADR() {
+        // ADR 0089: shelf, Add Brew, Your week, roasters near you, Highlight of the day, Community, Brew Shots row, All bags row.
+        let expected: [HomeBlock] = [.shelf, .addBrew, .yourWeek, .nearby, .newToday, .community, .brewShots, .allBags]
         XCTAssertEqual(HomeBlocks.list(bagCount: 1, brewCount: 0), expected, "one bag, no brew")
         XCTAssertEqual(HomeBlocks.list(bagCount: 1, brewCount: 1), expected, "one bag, one brew")
         XCTAssertEqual(HomeBlocks.all, expected)
+    }
+
+    /// The bags are one row now, not a list: the home screen has no block for the list or the photo grid.
+    func testTheTitleScreenHasEightBlocksAndTheBagListAndPhotoGridAreBehindRows() {
+        XCTAssertEqual(HomeBlocks.all.count, 8)
+        XCTAssertEqual(HomeBlocks.all.last, .allBags, "All bags is the last row")
+        XCTAssertEqual(HomeBlocks.all.firstIndex(of: .yourWeek), 2, "Your week is right under Add Brew")
     }
 
     func testTheInvitationIsOnlyForAPersonWithNothingYet() {

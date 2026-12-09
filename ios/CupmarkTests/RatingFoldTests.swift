@@ -109,6 +109,60 @@ final class RatingFoldTests: XCTestCase {
         XCTAssertNil(RatingFormModel.prefilledOthers(from: partial))
     }
 
+    // MARK: - M7-T138: Overall leads the first section while it has no score
+
+    func testOverallLeadsOnARepeatRatingUntilItIsSet() throws {
+        let (store, _, brew) = try bagWithARating()
+        let model = RatingFormModel(brew: brew.localID, store: store, layers: true)
+        XCTAssertTrue(model.overallLeads, "no Overall score yet")
+        XCTAssertEqual(model.scoresSectionCriteria, [], "Overall is in the first section, the folded seven are behind the fold")
+        model.setScore(4, for: .overall)
+        XCTAssertTrue(model.overallLeads, "the Overall row keeps its place and identity for the life of the screen")
+        XCTAssertTrue(model.showsScoreHeaderAboveOverall, "the score header of ADR 0080 comes back at the top, above the row")
+        XCTAssertEqual(model.scoresSectionCriteria, [], "nothing moves between the sections")
+        XCTAssertTrue(model.canSave, "Save still needs Overall and nothing more")
+        XCTAssertEqual(model.draft.score(for: .overall), 4, "no stored value changed")
+    }
+
+    func testOverallLeadsOnAFirstRatingWithAllEightRowsOpen() throws {
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let first = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
+        try store.addBrew(first, shelfEntry: entry)
+        let model = RatingFormModel(brew: first.localID, store: store, layers: true)
+        XCTAssertTrue(model.overallLeads)
+        XCTAssertEqual(model.scoresSectionCriteria, others, "the other seven stay in the scores section, in vocabulary order")
+        XCTAssertFalse(model.shownCriteria.isEmpty)
+        model.setScore(3, for: .overall)
+        XCTAssertTrue(model.overallLeads)
+        XCTAssertEqual(model.scoresSectionCriteria, others, "the same rows in the same sections after the first value")
+    }
+
+    /// A drag or a VoiceOver increment sets a value several times in a row: the place of the row (the layout decision)
+    /// is the same before, between and after, so the row under the finger is never replaced and focus stays on it.
+    func testTheOverallRowNeverChangesPlaceWhileValuesAreSet() throws {
+        let (store, _, brew) = try bagWithARating()
+        let model = RatingFormModel(brew: brew.localID, store: store, layers: true)
+        let place = (model.overallLeads, model.scoresSectionCriteria)
+        XCTAssertFalse(model.showsScoreHeaderAboveOverall, "no header above the row before the first value")
+        for value in [3.0, 3.5, 4.0, 4.5, 4.0, 3.5] {
+            model.setScore(value, for: .overall)
+            XCTAssertEqual(model.overallLeads, place.0)
+            XCTAssertEqual(model.scoresSectionCriteria, place.1)
+            XCTAssertTrue(model.showsScoreHeaderAboveOverall)
+        }
+    }
+
+    func testARatedBrewDoesNotPutOverallFirst() throws {
+        let (store, _, brew) = try bagWithARating()
+        let first = RatingFormModel(brew: brew.localID, store: store, layers: true)
+        first.setScore(4, for: .overall)
+        XCTAssertTrue(first.save())
+        let reopened = RatingFormModel(brew: brew.localID, store: store, layers: true)
+        XCTAssertFalse(reopened.overallLeads, "an earlier rating has its Overall, the usual layout")
+        XCTAssertEqual(reopened.scoresSectionCriteria, Vocabulary.Criterion.allCases)
+    }
+
     func testTheFoldTextsExistInBothLanguages() {
         let bundle = Bundle(for: AppBundleToken.self)
         for key in ["rating.fold", "rating.fold.hint"] {

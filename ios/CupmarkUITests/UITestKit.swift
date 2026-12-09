@@ -82,19 +82,44 @@ enum UITestKit {
         return XCTWaiter().wait(for: [open], timeout: 10) == .completed
     }
 
-    /// "Your bags" on the title screen, open (the bag cards `shelf-entry-row` are built only then).
+    /// "All bags" (M14-T20, ADR 0089): the full list of bags is one tap behind a row of the title screen, and the bag cards
+    /// `shelf-entry-row` are on that screen. Opens it from the title screen (scrolling to the row); already on it, nothing
+    /// is tapped, so it can be called again after coming back from a bag. Returns whether the list is open.
     @MainActor
     @discardableResult
     static func expandBags(in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
-        expandSection("shelf-bags-header", in: app, timeout: timeout)
+        let title = app.navigationBars["All bags"]
+        if title.exists {
+            return true
+        }
+        let link = app.buttons["shelf-all-bags"]
+        if !link.exists {
+            _ = app.buttons["shelf-scan"].waitForExistence(timeout: timeout)
+        }
+        guard scrollUntilHittable(link, in: app, attempts: 25) else {
+            return false
+        }
+        link.tap()
+        return title.waitForExistence(timeout: 15)
     }
 
-    /// "Finished" on the title screen, open (the `shelf-finished-row` cards are built only then); the header
-    /// exists only while a bag is finished.
+    /// "Finished" on the list of all bags, open (the `shelf-finished-row` cards are built only then); the header
+    /// exists only while a bag is finished. Opens "All bags" first.
     @MainActor
     @discardableResult
     static func expandFinished(in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
-        expandSection("shelf-finished-header", in: app, timeout: timeout)
+        guard expandBags(in: app, timeout: timeout) else {
+            return false
+        }
+        let header = app.buttons["shelf-finished-header"]
+        guard scrollUntilHittable(header, in: app, attempts: 25) else {
+            return false
+        }
+        if (header.value as? String) == "Collapsed" {
+            header.tap()
+        }
+        let open = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Expanded"), object: header)
+        return XCTWaiter().wait(for: [open], timeout: 10) == .completed
     }
 
     /// Opens a bag from its tile on the shelf with one tap (M14-T6, ADR 0074 c; until then a tap opened a small menu

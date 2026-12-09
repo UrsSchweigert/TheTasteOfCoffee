@@ -1686,7 +1686,7 @@ test('the rating has no typed text, takes its lists, scale and limit from the vo
   // Every list is the generated one, in vocabulary order.
   const screen = read('ios/Cupmark/Rating/RatingScreen.swift');
   // M14-T18: the screen shows the criteria the model says (all of them, or Overall behind the fold); the model's list is the generated one.
-  assert.match(screen, /ForEach\(model\.shownCriteria\)/);
+  assert.match(screen, /ForEach\(model\.scoresSectionCriteria\)/); // shownCriteria less Overall while it leads (M7-T138)
   assert.match(read('ios/Cupmark/Rating/RatingFormModel.swift'), /Vocabulary\.Criterion\.allCases/);
   assert.match(screen, /ForEach\(Vocabulary\.IntensityDimension\.allCases\)/);
   assert.match(screen, /ForEach\(Vocabulary\.IntensityLevel\.allCases\)/);
@@ -1799,9 +1799,11 @@ test('navigation: every NavigationLink value type in ios/Cupmark has its destina
   for (const source of Object.values(sources)) {
     for (const match of lexSwift(source).masked.matchAll(/\bNavigationLink\(\s*value:\s*([A-Z]\w*)\s*\(/g)) linkedTypes.add(match[1]);
   }
-  for (const type of ['ShelfEntryRoute', 'BrewListRoute', 'BrewRatingRoute', 'StatisticsRoute', 'SettingsRoute', 'BrewPhotoRoute']) {
+  for (const type of ['ShelfEntryRoute', 'BrewListRoute', 'BrewRatingRoute', 'SettingsRoute', 'BrewPhotoRoute']) {
     assert.ok(linkedTypes.has(type), `${type} is not linked any more; update this list`);
   }
+  // Statistics is pushed from the "Your week" card through the root path (M14-T20): one tap from the title screen.
+  assert.match(lexSwift(sources['Home/YourWeekSection.swift']).masked, /rootPath\?\.wrappedValue\.append\(StatisticsRoute\(\)\)/);
   // The gallery and the viewer are value routes registered in ShelfScreen.swift. The gallery is pushed from the
   // photo section's header through the root path; never with `isPresented`, which cannot push value links (the
   // gallery's cells did nothing in macOS run 46267056641).
@@ -1979,7 +1981,7 @@ test('recipes: no name, no typed text, written through AccountStore, and one tap
     assert.match(rating, new RegExp(`L10n\\.${key}\\b`), `the offer can say ${key}`);
   }
   // A repeat is one tap: on the shelf row and on the entry's screen.
-  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /BrewRoute\(shelfEntryLocalID: row\.id, start: \.lastBrew\)/);
+  assert.match(masked('ios/Cupmark/Shelf/ShelfBagRowView.swift'), /BrewRoute\(shelfEntryLocalID: row\.id, start: \.lastBrew\)/);
   assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /BrewStartSection\(model: repeats/);
   const views = masked('ios/Cupmark/Brew/RecipeViews.swift');
   assert.match(views, /onStart\(model\.route\(\.lastBrew\)\)/);
@@ -2019,9 +2021,10 @@ test('onboarding and settings: no typed text, opt-in by default, written through
   const shelf = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
   assert.match(shelf, /OnboardingGate\(store: store, sync: sync\)\s*\{\s*ShelfScreen\(/);
   // Since M2-T59 the link is the gear in the title screen's toolbar (the bottom bar is gone), registered
-  // here at the stack root; Statistics is a row of Settings.
+  // here at the stack root; Statistics is the "Your week" card of the title screen (M14-T20).
   assert.match(shelf, /NavigationLink\(value: SettingsRoute\(\)\)/);
-  assert.match(masked('ios/Cupmark/Settings/SettingsScreen.swift'), /NavigationLink\(value: StatisticsRoute\(\)\)/);
+  assert.match(masked('ios/Cupmark/Home/YourWeekSection.swift'), /append\(StatisticsRoute\(\)\)/);
+  assert.doesNotMatch(masked('ios/Cupmark/Settings/SettingsScreen.swift'), /StatisticsRoute/);
   assert.match(shelf, /\.navigationDestination\(for: SettingsRoute\.self\)/);
   assert.match(shelf, /SettingsScreen\(account: sync\?\.account, store: store/);
   // A profile made before the server answered is checked first and merged: consent only if
@@ -2141,8 +2144,9 @@ test('sign-out is in Settings only, not on any toolbar (M2-T51)', () => {
   assert.match(raw('ios/Cupmark/Settings/SettingsScreen.swift'), /accessibilityIdentifier\("settings-sign-out"\)/);
   assert.match(settings, /\.alert\(L10n\.accountSignOutConfirmTitle/);
   // Sign-out sits in the account section, before the account deletion.
-  const account = settings.slice(settings.indexOf('private var accountSection'));
-  assert.ok(account.includes('isConfirmingSignOut'), 'the account section holds the sign-out row');
+  // (Privacy group since M14-T22: signOutRows, then deleteAccountRows.)
+  const account = settings.slice(settings.indexOf('private var signOutRows'));
+  assert.ok(account.includes('isConfirmingSignOut'), 'the privacy group holds the sign-out row');
   assert.ok(account.indexOf('isConfirmingSignOut') < account.indexOf('AccountDeletionDestination'), 'sign-out before deletion');
 });
 
@@ -2472,6 +2476,9 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Brew', 'BrewMethodChoices.swift'),
     // M2-T124: the welcome's throwaway suite of the UI tests (test support).
     join('UITestSupport', 'UITestWelcome.swift'),
+    // M7-T136: the version the "What's new" screen was last shown for, on this phone only (reason CA92.1), and its UI-test throwaway suite.
+    join('WhatsNew', 'WhatsNew.swift'),
+    join('UITestSupport', 'UITestWhatsNew.swift'),
     // M9-T5: the throwaway suite of Settings > Brewing methods of the UI tests (test support).
     join('UITestSupport', 'UITestBrewMethods.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
@@ -2576,8 +2583,8 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // The grid's tiles are buttons that push the viewer's route onto the root path (several links in one list row make the whole row
   // the link: the macOS run of M2-T90 opened the wrong photo); only the one-per-row accessibility layout keeps a NavigationLink.
   assert.match(masked(`${dir}/HomeViews.swift`), /Button \{\s*open\(tile\)/);
-  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /append\(BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
-  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles, fallbackWidth: screenWidth\)/);
+  // M14-T20: the title screen has no photo grid any more, a "Your Brew Shots" row opens the gallery.
+  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /append\(BrewPhotoGalleryRoute\(\)\)/);
   // M2-T59: nothing floats over the list any more: no bottom inset, no bottom bar, no pinned strip, no gallery icon in the bar.
   const shelfCode = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
   // The only inset is the top row with the gear (M2-T60); none at the bottom.
@@ -2586,6 +2593,7 @@ test('the title screen: no typed text, no network, device photos only, the old i
   const all = files.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
   assert.doesNotMatch(all, /HomeBottomBar|ThemeBottomBar|CremaPlate|cremaPill/);
   const shelfFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
+  const shelfRowFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfBagRowView.swift'), 'utf8');
   const settingsFile = readFileSync(join(repoRoot, 'ios/Cupmark/Settings/SettingsScreen.swift'), 'utf8');
   for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot']) assert.ok(all.includes(`"${id}"`), id);
   // M14-T3 (ADR 0074 b): the Brew Shot pill is built only while a brew of the last 20 minutes exists, and the permanent
@@ -2598,9 +2606,10 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(actions, /\.accessibilityLabel\(addBrewLabel\)/, 'VoiceOver reads Add Brew and the bag');
   assert.match(masked(`${dir}/CupShotModel.swift`), /static func showsBrewShot\(brewedAt brewTimes: \[Date\], now: Date\) -> Bool \{\s*brewTimes\.contains \{ brewedAt in isRecent\(brewedAt, now: now\) \}/, 'one pure function, the 20-minute rule');
   for (const id of ['shelf-settings', 'shelf-entry-row', 'shelf-entry-brew', 'shelf-entry-repeat', 'shelf-sync-issues', 'shelf-pending-beans']) {
-    assert.ok(shelfFile.includes(`"${id}"`), id);
+    // The bag rows moved to Shelf/ShelfBagRowView.swift with "All bags" (M14-T20).
+    assert.ok(shelfFile.includes(`"${id}"`) || shelfRowFile.includes(`"${id}"`), id);
   }
-  assert.ok(settingsFile.includes('"shelf-statistics"'), 'the Statistics row of Settings keeps the old identifier');
+  assert.ok(!settingsFile.includes('"shelf-statistics"'), 'Statistics left Settings (M14-T20): the Your week card opens it');
   // M2-T60: no brew menu before the picture; the brew is asked for after it, among the brews of the last 20 minutes.
   assert.ok(!all.includes('home-cup-shot-target'), 'the brew menu under the pills is gone');
   const cupShot = masked(`${dir}/CupShotModel.swift`);
@@ -2797,7 +2806,7 @@ const T56C_IDENTIFIERS = {
     'statistics-note', 'statistics-best-method', 'statistics-best-bean', 'statistics-buy-again',
   ],
   'Settings/SettingsScreen.swift': [
-    'settings', 'shelf-statistics', 'settings-consent', 'settings-photo-backup', 'settings-export', 'settings-sign-out', 'settings-delete-account',
+    'settings', 'settings-consent', 'settings-photo-backup', 'settings-export', 'settings-sign-out', 'settings-delete-account',
     'settings-remove-local-data',
   ],
   'Export/ExportScreen.swift': ['export-start', 'export-share', 'export-done', 'export-failure'],
@@ -2862,9 +2871,7 @@ test('recipes, statistics, settings and sync issues use the shared blocks (M2-T5
   const stats = read('Statistics/StatisticsScreen.swift');
   assert.match(stats, /hasEnoughRatedBrews/, 'the 5-rater/threshold rule is still applied');
   const settings = read('Settings/SettingsScreen.swift');
-  const statisticsAt = settings.indexOf('statisticsSection\n');
-  const privacyAt = settings.indexOf('privacySection\n');
-  assert.ok(statisticsAt >= 0 && privacyAt >= 0 && statisticsAt < privacyAt, 'the Statistics row stays first');
+  assert.doesNotMatch(settings, /statisticsSection|StatisticsRoute/, 'Statistics left Settings (M14-T20)');
   const gallery = read('BrewPhoto/BrewPhotoGalleryScreen.swift');
   const label = gallery.slice(gallery.indexOf('private func filterLabel'), gallery.indexOf('private var grid'));
   assert.doesNotMatch(label, /lineLimit|minimumScaleFactor/, 'the filter value is user data: it wraps, never truncates');
@@ -3054,6 +3061,7 @@ const MARBLE_EXEMPT = {
   'Auth/AuthGate.swift': 'a transient spinner while the sign-in is restored; it briefly shows the system background, SignInView is on the marble',
   'Lookup/PendingBeanConfirmation.swift': 'wraps screens that carry the marble (the entry form and ThemeMessageCard)',
   'UITestSupport/UITestRootView.swift': 'test support, not a screen',
+  'Shelf/ShelfBagRowView.swift': 'one bag row of a list (title screen and All bags), not a screen; its lists carry the marble',
   'Brew/BrewSheet.swift': 'a sheet that wraps the brew form, which is on the marble',
   'Home/HomeCarouselView.swift': 'a part of the title screen (ShelfScreen is on the marble)',
   'Home/HomeViews.swift': 'parts of the title screen (ShelfScreen is on the marble)',
@@ -3075,6 +3083,10 @@ const SCREEN_STRUCTS = {
   'UITestSupport/UITestBeanRatingScreen.swift': ['UITestBeanRatingScreen'],
   // M2-T124: the welcome sheet over the title screen.
   'Welcome/WelcomeScreen.swift': ['WelcomeScreen'],
+  // M14-T20: the list of every bag, pushed from the title screen's "All bags" row.
+  'Shelf/AllBagsScreen.swift': ['AllBagsScreen'],
+  // M7-T136: the "What's new" screen, in a sheet and from Settings.
+  'WhatsNew/WhatsNewScreen.swift': ['WhatsNewScreen'],
   // M14-T15: the number sheet of the brew form, a sheet on the marble.
   'Brew/BrewNumberSheet.swift': ['BrewNumberSheet'],
   'AccountDeletion/AccountDeletionScreen.swift': ['AccountDeletionScreen', 'AccountDeletionProgressView'],
@@ -3316,7 +3328,6 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   }
   // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
   // M2-T122: Settings has no header with the gear any more (M2-T81 put it there); the navigation title names the screen.
-  assert.match(sources['Settings/SettingsScreen.swift'], /ThemeRowIcon\(icon: Theme\.Art\.iconStatistics\)/);
   assert.match(sources['Statistics/StatisticsScreen.swift'], /icon: Theme\.Art\.iconStatistics/);
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconBeanAmber/);
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconCupShot/);
@@ -3609,30 +3620,27 @@ test('the app root sets the accent tint, and links, buttons and icons name their
 
 // ---- A calmer title screen (M2-T82) ----
 
-test('the bag groups of the title screen are collapsible, collapsed by default, and the notes stay visible (M2-T82)', () => {
+test('the bag groups are collapsible, collapsed by default, and the notes stay visible (M2-T82; M14-T20 moved the bags to All bags)', () => {
   const sources = iosCupmarkSources();
   const shelf = stripSwiftComments(sources['Shelf/ShelfScreen.swift']);
+  const allBags = stripSwiftComments(sources['Shelf/AllBagsScreen.swift']);
   const collapse = stripSwiftComments(sources['Shelf/SectionCollapse.swift']);
   // The pure state: collapsed when made, one toggle.
   // M2-T120: no initialiser that could start a group open is left (its one user went with M2-T117).
   assert.match(collapse, /struct SectionCollapse: Equatable \{\s*private\(set\) var isExpanded = false\s*\n\s*mutating func toggle\(\)/);
   // Per screen instance, never stored or synced.
-  assert.match(shelf, /@State private var bagsGroup = SectionCollapse\(\)/);
-  assert.match(shelf, /@State private var finishedGroup = SectionCollapse\(\)/);
+  assert.match(allBags, /@State private var finishedGroup = SectionCollapse\(\)/);
   assert.doesNotMatch(collapse, /UserDefaults|AppStorage|SceneStorage/, 'the state is not stored');
-  // Two header buttons with their identifiers; the cards are built only when open.
-  assert.match(shelf, /CollapsibleSectionHeader\(\s*title: L10n\.shelfHeader,\s*isExpanded: bagsGroup\.isExpanded,[^)]*identifier: "shelf-bags-header"/);
-  // M2-T173: "Finished" is a sub-header inside "Your bags" (a lighter row, with the count), not a section header of its own.
-  assert.match(shelf, /FinishedSubheader\(count: model\.finishedRows\.count, isExpanded: finishedGroup\.isExpanded\)/);
+  // The title screen lists no bags any more (M14-T20, ADR 0089): a row opens "All bags", where the current bags are cards.
+  assert.doesNotMatch(shelf, /bagsGroup|finishedGroup|ForEach\(model\.currentRows\)/);
+  assert.match(shelf, /shelf-all-bags/);
+  // "Finished" is a sub-header (a lighter row, with the count) after the current bags; its cards are built only when open.
+  assert.match(allBags, /FinishedSubheader\(count: model\.finishedRows\.count, isExpanded: finishedGroup\.isExpanded\)/);
   assert.match(collapse, /\.accessibilityIdentifier\("shelf-finished-header"\)/);
-  // M14-T13: the bags are one view of their own, shown by the home block list before the cup shots.
-  assert.match(shelf, /finishedSubsection\s*\}\s*\}\s*\}/, 'the finished subsection is the last part of the open bags');
-  assert.match(shelf, /if blocks\.contains\(\.yourBags\) \{\s*yourBagsSections\s*\}\s*if blocks\.contains\(\.brewShots\) \{\s*photoSection\(/, 'the bags stand before the cup shots');
-  assert.match(shelf, /if bagsGroup\.isExpanded \{\s*ForEach\(model\.currentRows\)/);
-  assert.match(shelf, /if finishedGroup\.isExpanded \{\s*ForEach\(model\.finishedRows\)/);
-  // The empty and error notes sit outside both groups.
-  assert.match(shelf, /if model\.loadFailed \{\s*Section \{\s*Text\(L10n\.shelfStoreErrorTitle\)/);
-  assert.match(shelf, /else if model\.rows\.isEmpty \{\s*Section \{\s*Text\(L10n\.shelfEmpty\)/);
+  assert.match(allBags, /if finishedGroup\.isExpanded \{\s*ForEach\(model\.finishedRows\)/);
+  // The empty and error notes sit outside the groups.
+  assert.match(allBags, /if model\.loadFailed \{\s*Section \{\s*Text\(L10n\.shelfStoreErrorTitle\)/);
+  assert.match(allBags, /else if model\.rows\.isEmpty \{\s*Section \{\s*Text\(L10n\.shelfEmpty\)/);
   // The header: a 44 pt button, the chevron a template symbol with an explicit accent colour (no implicit tint), a value for VoiceOver.
   assert.match(collapse, /Image\(systemName: "chevron\.down"\)\s*\n\s*\.font\([^\n]*\)\s*\n\s*\.foregroundStyle\(Theme\.accent\)/);
   assert.match(collapse, /\.accessibilityHidden\(true\)/);
@@ -3760,13 +3768,20 @@ test('a header puts the info icon to the right of its glyph, in both shared head
   assert.ok(artAt >= 0 && slotAt > artAt && chevronAt > slotAt, 'collapsible header: art, info icon, chevron');
 });
 
-test('Settings has no section headings and every info icon is at the end of a row (M2-T122)', () => {
+test('Settings has exactly four headed groups from SettingsLayout and every info icon is at the end of a row (M2-T122, M14-T22)', () => {
   const sources = iosCupmarkSources();
   for (const rel of ['Settings/SettingsScreen.swift', 'Subscription/SubscriptionSettingsSection.swift']) {
     const source = stripSwiftComments(sources[rel]);
-    assert.doesNotMatch(source, /\bheader:|FormHeader\(|\bSection\(\s*L10n|HeaderInfoButton|InfoButton\(/, `${rel}: no heading, no loose icon`);
+    assert.doesNotMatch(source, /\bSection\(\s*L10n|HeaderInfoButton|InfoButton\(/, `${rel}: no heading of its own, no loose icon`);
   }
+  // M14-T22: the four headings come from one list, never typed per screen; the headers carry no info icon.
   const settings = stripSwiftComments(sources['Settings/SettingsScreen.swift']);
+  assert.match(settings, /ForEach\(SettingsLayout\.groups, id: \\\.self\)/);
+  assert.equal((settings.match(/ThemeFormHeader\(/g) ?? []).length, 1, 'one header, made from the group');
+  const layout = stripSwiftComments(sources['Settings/SettingsLayout.swift']);
+  for (const id of ['settings-heading-your-data', 'settings-heading-privacy', 'settings-heading-subscription', 'settings-heading-about']) {
+    assert.ok(layout.includes(`"${id}"`), id);
+  }
   // Consent, nearby, photo backup, notes, delete account, other accounts' data; the subscription has its own file.
   assert.equal((settings.match(/RowWithInfo\(/g) ?? []).length, 6);
   assert.equal((stripSwiftComments(sources['Subscription/SubscriptionSettingsSection.swift']).match(/RowWithInfo\(/g) ?? []).length, 1);
@@ -3778,7 +3793,7 @@ test('Settings has no section headings and every info icon is at the end of a ro
   for (const [rel, source] of Object.entries(sources)) {
     if (rel === 'Theme/InfoButton.swift') continue;
     // M14-T12: a bag row of "Your bags" holds a link and the Repeat icon button, which needs its own tap too.
-    if (rel === 'Shelf/ShelfScreen.swift') {
+    if (rel === 'Shelf/ShelfBagRowView.swift') {
       assert.equal((source.match(/\.ownTapInSharedRow\(\)/g) ?? []).length, 1, `${rel}: only the Repeat button`);
       continue;
     }
