@@ -29,3 +29,27 @@ The lead session on the Mac may, for Cupmark's **dev stage** only:
 ## Consequences
 
 CLAUDE.md (invariant 9 note, stop-and-ask list) and the `next-task` skill say this. App Store Connect, signing, certificates, prod and everything outside the `cupmark-` resources remain owner-only.
+
+## Addendum 2026-12-09: the lead uses a scoped IAM user, not root
+
+The lead's Mac used the account's root credentials. Owner request (issue #475): use a limited identity. `scripts/aws/create-operator-user.sh` (run once by the owner or the lead as root with `ALLOW_ROOT=1`, or by an admin) creates the IAM user `CupmarkOperator` (tag `project=cupmark`) with two managed policies, `CupmarkOperatorDeploy` and `CupmarkOperatorChecks` (`scripts/aws/cupmark-operator-*-policy.json`). Its access key goes straight into the AWS profile `cupmark-operator` (never printed, never in the repo; the default profile is not changed).
+
+What the user may do:
+
+- assume only `cdk-cupmark-deploy-role-*`, `cdk-cupmark-file-publishing-role-*` and `cdk-cupmark-image-publishing-role-*` (deploys go through the CDK roles and the guarded CloudFormation execution role). The lookup role is not assumable, so deploys use `--no-lookups`: the default bootstrap gives that role account-wide ReadOnlyAccess;
+- describe `cupmark-*` and `CDKToolkit-cupmark` stacks; read (Get, List only) the policies `CupmarkBoundary` and `CupmarkCfnExecution`; read the `/cdk-bootstrap/cupmark/*` version parameter;
+- read and write `cupmark-dev-*` tables and bucket objects (no object version deletes), `/cupmark/dev/*` parameters; read `cupmark-dev-*` functions and dev logs; invoke `cupmark-dev-nightly-aggregates`; read metrics, cost data and `cupmark-*` budgets;
+- administer Cognito pools tagged both `project=cupmark` and `stage=dev` (stage.ts tags every stack that way).
+
+What the user cannot do: change the guardrail policies, re-bootstrap, or create IAM users, keys, roles or policy versions. `scripts/aws/apply-guardrails.sh` and `cdk bootstrap` stay an owner or admin action, run as an admin identity, not with this user. Explicit denies on the user: every region but eu-central-1 (except iam, sts, budgets, ce, CloudFront reads), assuming any other role, creating users, keys or groups, fixed-fee services, and deleting stacks, tables, buckets, object versions or user pools. (A `SetDefaultPolicyVersion` deny was dropped: the user has no policy-version rights, so it did nothing.)
+
+**What IAM cannot express (honest limits).**
+
+- The Deny statements belong to the user. They do not carry into an assumed-role session: once the user assumes the CDK deploy role, only that role's own policy applies. The default CDK deploy role allows `CreateChangeSet`, `ExecuteChangeSet`, `UpdateStack` and `DeleteStack` on Resource `*`. So "cupmark stacks only" and "dev only" for deploys are rules of this ADR, not enforced, and a known escalation path exists through other stacks' service roles in the shared account. The same is true today of `CupmarkGitHubDeploy`. Follow-up tasks in the backlog: M17-T1 (re-bootstrap with a custom template that limits the deploy role to `stack/cupmark-*` and `stack/CDKToolkit-cupmark/*`, owner approval needed) and M17-T2 (the lookup-role reach of `CupmarkGitHubDeploy`, `scripts/smoke/health.sh`).
+- `ListStacks`, `ValidateTemplate`, CloudWatch metrics and Cost Explorer reads allow Resource `*`: read-only, but they expose other projects' metric and cost data in the shared account.
+- Cognito pool ARNs carry random ids, so pools are matched by tags, which works only if the stack tags them. The budget ARN `budget/cupmark-*` assumes the stage prefix names.
+- The CDK bootstrap roles and bucket are named `cdk-cupmark-*`, not `cupmark-*`.
+- MFA on the user is recommended, not enforced (it would break CLI keys).
+- `aws configure set` passes the secret as an argument, visible to same-user process listings for a moment; the AWS CLI has no stdin form.
+
+The owner or lead runs the script once, tests the profile, switches over, then deletes the root access keys. A rotation (`--new-key`) is followed by deleting the old key.
