@@ -196,13 +196,22 @@ struct RoasterLookupRow: View {
 }
 
 /// The "Community" section of the title screen (M7-T124, owner 2026-12-08): the paid community numbers and rankings.
-/// Identifiers: `home-community-header`, `home-explore-community`.
+/// Above the row stands the small shelf of the best community coffees when there is one (M7-T127).
+/// Identifiers: `home-community-header`, `home-community-bag`, `home-explore-community`.
 struct CommunitySection: View {
+    let shelf: CommunityShelfModel
+    let pictures: CataloguePictureLoader?
+    let looks: NewTodayLooks
+
     var body: some View {
         Section {
             ThemeSectionHeader(title: L10n.homeCommunityHeader, titleStyle: .title3, singleLine: true)
                 .accessibilityIdentifier("home-community-header")
                 .marbleRow(horizontal: 0)
+            if !shelf.bags.isEmpty {
+                CommunityShelfRow(bags: shelf.bags, pictures: pictures, looks: looks)
+                    .marbleRow(horizontal: 0)
+            }
         }
         Section {
             // Paid: open to everyone; the screen shows the locked state with the paywall entry to a user without paid

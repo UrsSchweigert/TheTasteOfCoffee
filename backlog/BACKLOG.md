@@ -5435,7 +5435,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - A GitHub issue with the label `human` lists these four items; answers are recorded in the ADR addendum.
 
 ### M7-T127 iOS: a small shelf of the best community coffees in "Community"
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: `Explore/CommunityShelf.swift`. Hidden and blocked coffees are dropped by the server's ranking (`aggregate-repository.readRanking`), the app has no block list of its own. Coffees picked from CoffeeDB have no picture in `GET /beans`, so they show a stock bag; as on the rankings and "New today" cards there is no per-card credit.
 - owner: ios-engineer
 - depends: M7-T124
 - implements: owner request of 2026-12-08 ("this section can also hold a small shelf with the best community coffees"); F4 (paid rankings, ADR 0046); invariant 4
