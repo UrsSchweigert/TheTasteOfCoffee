@@ -1,5 +1,6 @@
 import { startApp } from './app.ts';
 import { canvasEncoder } from './capture/images.ts';
+import { browserDecoder } from './capture/decoder.ts';
 import { setLanguage } from './labels.ts';
 
 const root = document.getElementById('app');
@@ -20,6 +21,7 @@ if (root !== null) {
       },
       objectUrl: (blob) => URL.createObjectURL(blob),
       newId: () => crypto.randomUUID(),
+      decode: browserDecoder,
     },
     fetchFn: (input, init) => fetch(input, init),
     storage: window.sessionStorage,

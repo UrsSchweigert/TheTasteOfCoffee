@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const IDS_FILE = join(DIR, 'src', 'contract-ids.json');
 const SPEC = join(DIR, '..', 'contracts', 'admin.openapi.yaml');
-const NAMES = ['angle', 'photo_state', 'capture_state'] as const;
+const NAMES = ['angle', 'photo_state', 'capture_state', 'barcode_source'] as const;
 
 export function extractIds(spec: string = readFileSync(SPEC, 'utf8')): Record<string, string[]> {
   const out: Record<string, string[]> = {};

@@ -52,6 +52,7 @@ export class CaptureQueue {
   private acknowledged = false;
   private running: Promise<PumpResult> | undefined;
   private readonly bagRetry = new Map<string, { attempts: number; at: number }>();
+  private readonly eanRetry = new Map<string, { attempts: number; at: number }>();
 
   private readonly deps: QueueDeps;
 
@@ -159,6 +160,15 @@ export class CaptureQueue {
     return { kind: 'added', photoId: photo.id };
   }
 
+  /** Keeps a scanned code on a bag; it goes to the server when it can (offline it waits in the queue). */
+  public async setEan(bagLocal: string, code: string): Promise<void> {
+    const bag = await this.deps.store.get('bags', bagLocal);
+    if (bag === undefined || bag.deleted) return;
+    const { eanSent: _sent, ...rest } = bag;
+    this.eanRetry.delete(bagLocal);
+    await this.deps.store.put('bags', { ...rest, ean: code });
+  }
+
   /** The optional angle choice; undefined skips it. Either way the photo may now upload. */
   public async setAngle(photoLocal: string, angle: string | undefined): Promise<void> {
     const photo = await this.deps.store.get('photos', photoLocal);
@@ -212,6 +222,7 @@ export class CaptureQueue {
   /** After a reload or when the connection is back: nothing is "uploading" any more, wait times are void. */
   public async resume(): Promise<void> {
     this.bagRetry.clear();
+    this.eanRetry.clear();
     for (const photo of await this.deps.store.all('photos')) {
       if (photo.deleted) await this.deps.store.put('photos', { ...photo, nextAt: 0 });
       else if (photo.status === 'uploading') await this.deps.store.put('photos', { ...photo, status: 'waiting', nextAt: 0 });
@@ -244,7 +255,7 @@ export class CaptureQueue {
   private async nextWake(): Promise<{ nextAt?: number }> {
     const photos = await this.deps.store.all('photos');
     const times = photos.filter((p) => (p.deleted || (p.status === 'waiting' && p.ready)) && p.nextAt > this.deps.now()).map((p) => p.nextAt);
-    for (const retry of this.bagRetry.values()) if (retry.at > this.deps.now()) times.push(retry.at);
+    for (const retry of [...this.bagRetry.values(), ...this.eanRetry.values()]) if (retry.at > this.deps.now()) times.push(retry.at);
     return times.length === 0 ? {} : { nextAt: Math.min(...times) };
   }
 
@@ -288,6 +299,12 @@ export class CaptureQueue {
       return 'did';
     }
 
+    // 2b. A bag's barcode the server has not stored yet.
+    const visitsNow = new Map((await this.deps.store.all('visits')).map((v) => [v.id, v]));
+    for (const bag of bags.filter((b) => !b.deleted && b.ean !== undefined && b.eanSent !== true && (this.eanRetry.get(b.id)?.at ?? 0) <= now).sort(bySeq)) {
+      return this.sendEan(bag, visitsNow.get(bag.visitLocal));
+    }
+
     // 3. The next photo to upload, in the order it was taken.
     const visits = new Map((await this.deps.store.all('visits')).map((v) => [v.id, v]));
     const order = (p: PhotoRecord): number[] => {
@@ -315,24 +332,10 @@ export class CaptureQueue {
       return 'did';
     };
 
-    let visitId = visitStart.visitId;
-    if (visitId === undefined) {
-      const started = await api.startVisit(visitStart.shopKind);
-      if (started.kind === 'unauthorized' || started.kind === 'forbidden') return this.paused(photo);
-      if (started.kind !== 'ok') return fail(started.kind === 'bad');
-      visitId = started.value;
-      const fresh = await store.get('visits', visitStart.id);
-      if (fresh !== undefined) await store.put('visits', { ...fresh, visitId });
-    }
-    let captureId = bagStart.captureId;
-    if (captureId === undefined) {
-      const created = await api.createCapture(visitId);
-      if (created.kind === 'unauthorized' || created.kind === 'forbidden') return this.paused(photo);
-      if (created.kind !== 'ok') return fail(created.kind === 'notfound' || created.kind === 'bad');
-      captureId = created.value;
-      const fresh = await store.get('bags', bagStart.id);
-      if (fresh !== undefined) await store.put('bags', { ...fresh, captureId });
-    }
+    const ids = await this.ensureCapture(bagStart, visitStart);
+    if (ids.kind === 'unauthorized') return this.paused(photo);
+    if (ids.kind === 'fail') return fail(ids.hard);
+    const captureId = ids.captureId;
     const finish = async (photoId: string): Promise<'done' | 'unauthorized' | WriteKind> => {
       const done = await api.completePhoto(captureId, photoId);
       return done.kind === 'ok' ? 'done' : done.kind === 'unauthorized' || done.kind === 'forbidden' ? 'unauthorized' : done.kind;
@@ -372,6 +375,64 @@ export class CaptureQueue {
     if (done === 'unauthorized') return this.paused(photo);
     if (done !== 'done') return fail(done === 'conflict' || done === 'notfound' || done === 'bad');
     return this.confirmed(photo.id);
+  }
+
+  /** The server's visit and capture ids of a bag, made now when they do not exist yet. */
+  private async ensureCapture(bagStart: BagRecord, visitStart: VisitRecord): Promise<{ kind: 'ok'; captureId: string } | { kind: 'unauthorized' } | { kind: 'fail'; hard: boolean }> {
+    const { api, store } = this.deps;
+    let visitId = visitStart.visitId;
+    if (visitId === undefined) {
+      const started = await api.startVisit(visitStart.shopKind);
+      if (started.kind === 'unauthorized' || started.kind === 'forbidden') return { kind: 'unauthorized' };
+      if (started.kind !== 'ok') return { kind: 'fail', hard: started.kind === 'bad' };
+      visitId = started.value;
+      const fresh = await store.get('visits', visitStart.id);
+      if (fresh !== undefined) await store.put('visits', { ...fresh, visitId });
+    }
+    let captureId = bagStart.captureId;
+    if (captureId === undefined) {
+      const created = await api.createCapture(visitId);
+      if (created.kind === 'unauthorized' || created.kind === 'forbidden') return { kind: 'unauthorized' };
+      if (created.kind !== 'ok') return { kind: 'fail', hard: created.kind === 'notfound' || created.kind === 'bad' };
+      captureId = created.value;
+      const fresh = await store.get('bags', bagStart.id);
+      if (fresh !== undefined) await store.put('bags', { ...fresh, captureId });
+    }
+    return { kind: 'ok', captureId };
+  }
+
+  /** Sends one bag's barcode to the server (it is queued like a photo and waits while offline). */
+  private async sendEan(bag: BagRecord, visit: VisitRecord | undefined): Promise<'did' | 'unauthorized'> {
+    const { store } = this.deps;
+    const code = bag.ean;
+    if (code === undefined || visit === undefined) return 'did';
+    const later = (): 'did' => {
+      const attempts = (this.eanRetry.get(bag.id)?.attempts ?? 0) + 1;
+      this.eanRetry.set(bag.id, { attempts, at: this.deps.now() + backoffMs(attempts) });
+      return 'did';
+    };
+    const drop = async (): Promise<'did'> => {
+      // The server refused this code (or the bag): keep nothing the server will not take.
+      const fresh = await store.get('bags', bag.id);
+      if (fresh !== undefined && fresh.ean === code) {
+        const { ean: _gone, eanSent: _sent, ...rest } = fresh;
+        await store.put('bags', rest);
+      }
+      this.eanRetry.delete(bag.id);
+      return 'did';
+    };
+    const ids = await this.ensureCapture(bag, visit);
+    if (ids.kind === 'unauthorized') return 'unauthorized';
+    if (ids.kind === 'fail') return ids.hard ? drop() : later();
+    const result = await this.deps.api.setCaptureEan(ids.captureId, code);
+    if (result.kind === 'unauthorized' || result.kind === 'forbidden') return 'unauthorized';
+    if (result.kind === 'bad' || result.kind === 'notfound') return drop();
+    if (result.kind !== 'ok') return later();
+    const fresh = await store.get('bags', bag.id);
+    // A newer scan may have replaced the code while this one was on its way: leave it to be sent.
+    if (fresh !== undefined && fresh.ean === code) await store.put('bags', { ...fresh, ean: result.value, eanSent: true });
+    this.eanRetry.delete(bag.id);
+    return 'did';
   }
 
   /** Confirmed: the JPEG leaves the browser (the thumbnail stays for the strip). */

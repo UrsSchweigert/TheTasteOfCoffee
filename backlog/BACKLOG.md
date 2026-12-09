@@ -7082,7 +7082,7 @@ Later batches (after the walk; the analysis half):
   - The result is an addendum line in ADR 0088 with the chosen library, version pinned by lockfile, and the decision about the CSP; no decoder is fetched at runtime (the build bundles it; a test that the built page loads no external script). A decoder that cannot read the photos reliably leaves the page without scanning (the capture path does not depend on it).
 
 ### M11-T28 Admin page: scan a bag's barcode
-- status: todo (waits for T26, T27 and T12)
+- status: done (admin page, 2026-12-09, not deployed: "Scan barcode" per bag decodes the still photo of the same camera input on the phone, BarcodeDetector first, else the bundled @zxing/library 0.23.0 UPC/EAN reader (deep imports, about 80 KB added to app.js, 38.6 to 118.7 KB); GS1 check on the phone; the code is queued with the bag and sent by PUT /admin/captures/{id}/ean; known codes show the coffee and source; CSP and infra untouched)
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
 - depends: M11-T26, M11-T27, M11-T12 (and M11-T30 if the wasm decoder is chosen)
 - implements: ADR 0088 addendum 3

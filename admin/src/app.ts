@@ -11,6 +11,7 @@ import { createCaptureView } from './views/capture.ts';
 import type { CaptureView } from './views/capture.ts';
 import { CaptureQueue } from './capture/queue.ts';
 import { IdbStore } from './capture/store.ts';
+import type { BarcodeDecoder } from './capture/decoder.ts';
 import type { Encoder } from './capture/images.ts';
 import { t } from './capture/strings.ts';
 
@@ -24,6 +25,8 @@ export interface CaptureEnv {
   readonly clearTimer: (handle: unknown) => void;
   readonly objectUrl: (blob: Blob) => string | undefined;
   readonly newId: () => string;
+  /** Reads a barcode from a still photo (BarcodeDetector or the bundled ZXing port); optional in tests. */
+  readonly decode?: BarcodeDecoder;
 }
 
 export interface AppDeps {
@@ -118,6 +121,8 @@ export async function startApp(deps: AppDeps): Promise<void> {
         clearTimer: env?.clearTimer ?? (() => undefined),
         objectUrl: env?.objectUrl ?? (() => undefined),
         onUnauthorized: expired,
+        ...(env?.decode === undefined ? {} : { decode: env.decode }),
+        lookup: (code) => api.lookupBarcode(code),
       });
     })();
     void captureView.then((view) => {

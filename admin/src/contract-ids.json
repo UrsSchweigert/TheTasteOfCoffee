@@ -16,5 +16,10 @@
     "uploaded",
     "analysed",
     "failed"
+  ],
+  "barcode_source": [
+    "catalogue",
+    "curated",
+    "open_food_facts"
   ]
 }

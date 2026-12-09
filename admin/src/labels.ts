@@ -11,7 +11,7 @@ export function idsOf(list: AuditList): readonly string[] {
 }
 
 /** Ids of a closed list of the admin contract (angle, photo_state, capture_state), bundled from it. */
-export function contractIdsOf(list: 'angle' | 'photo_state' | 'capture_state'): readonly string[] {
+export function contractIdsOf(list: 'angle' | 'photo_state' | 'capture_state' | 'barcode_source'): readonly string[] {
   return contractIds[list];
 }
 
@@ -78,6 +78,12 @@ export const CAPTURE_STATE_LABELS: Readonly<Record<string, Texts>> = {
   uploaded: { en: 'Uploaded', de: 'Hochgeladen' },
   analysed: { en: 'Analysed', de: 'Analysiert' },
   failed: { en: 'Failed', de: 'Fehlgeschlagen' },
+};
+
+export const BARCODE_SOURCE_LABELS: Readonly<Record<string, Texts>> = {
+  catalogue: { en: 'catalogue', de: 'Katalog' },
+  curated: { en: 'curated entry', de: 'kuratierter Eintrag' },
+  open_food_facts: { en: 'Open Food Facts', de: 'Open Food Facts' },
 };
 
 export function pick(table: Readonly<Record<string, Texts>>, id: string): string {
