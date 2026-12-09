@@ -28,6 +28,7 @@ import {
   TransactionConflictException,
 } from '@aws-sdk/client-dynamodb';
 import {
+  BatchGetCommand,
   BatchWriteCommand,
   DeleteCommand,
   GetCommand,
@@ -82,6 +83,7 @@ import {
   BeanNotUnverifiedError,
   CatalogueCoffeeTakenError,
   CorruptItemError,
+  CuratedRevisionsUnavailableError,
   DeletionIncompleteError,
   InvalidKeyError,
   InvalidValuesError,
@@ -119,6 +121,7 @@ import {
   placementCounterKey,
   moderatedBeanKey,
   placementRegistryKey,
+  parseBeanPk,
   parseBrewSortKey,
   parseRecipeSortKey,
   parseReviewQueueSortKey,
@@ -260,6 +263,11 @@ export const ITEM_TYPE = {
  */
 export const TOMBSTONE_TTL_SECONDS = 2 * 60 * 60;
 
+/** BatchGetItem takes at most 100 keys. */
+export const CURATED_REVISION_BATCH = 100;
+/** Requests of one batch of curated revisions, the first one included, before the read fails (ADR 0069 point 7). */
+export const CURATED_REVISION_ATTEMPTS = 8;
+
 /** BatchWriteItem takes at most 25 requests. */
 export const BATCH_WRITE_SIZE = 25;
 /**
@@ -392,6 +400,7 @@ export const BeanItem = KeyAttributes.extend({
     .optional(),
 });
 const BarcodeItem = KeyAttributes.extend({ beanId: IdSchema });
+const CuratedRevisionItem = z.object({ pk: z.string(), curated: z.object({ revision: z.number().int().min(1).max(1000000) }).optional() });
 /** Epoch seconds, as the table's TTL attribute `expires_at` holds them. */
 const EpochSeconds = z.number().int().nonnegative();
 const OpenFoodFactsCacheItem = z.discriminatedUnion('result', [
@@ -1167,6 +1176,42 @@ export class Repository {
       throw error;
     }
     return beanOf(item);
+  }
+
+  /**
+   * The revision of the published curated entry of each bean, for the beans that have one (ADR 0069 points 1 and 7). A shelf page
+   * carries it as `curated_revision`. One eventually consistent `BatchGetItem` per 100 distinct beans, projected to the key and the
+   * revision (about 0.5 read request units a bean). Keys DynamoDB leaves unprocessed are asked again with a growing, jittered wait,
+   * up to CURATED_REVISION_ATTEMPTS requests; then the read fails (CuratedRevisionsUnavailableError) rather than answer a shelf that
+   * silently lacks a revision. A bean that is missing, or has no published entry, is not in the map.
+   */
+  public async curatedRevisions(beanIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const distinct = [...new Set(beanIds)];
+    const found = new Map<string, number>();
+    for (let start = 0; start < distinct.length; start += CURATED_REVISION_BATCH) {
+      let keys: Key[] = distinct.slice(start, start + CURATED_REVISION_BATCH).map((beanId) => beanMetaKey(beanId));
+      for (let attempt = 1; keys.length > 0; attempt += 1) {
+        if (attempt > CURATED_REVISION_ATTEMPTS) throw new CuratedRevisionsUnavailableError('curated revisions were left unprocessed after retries');
+        if (attempt > 1) await this.#sleep(Math.min(1000, 25 * 2 ** (attempt - 1)) * (0.5 + Math.random() / 2));
+        const result = await this.#client.send(
+          new BatchGetCommand({
+            RequestItems: { [this.#table]: { Keys: keys, ProjectionExpression: 'pk, curated.#revision', ExpressionAttributeNames: { '#revision': 'revision' } } },
+          }),
+        );
+        for (const item of result.Responses?.[this.#table] ?? []) {
+          const parsed = CuratedRevisionItem.safeParse(item);
+          const beanId = parsed.success ? parseBeanPk(parsed.data.pk) : undefined;
+          if (!parsed.success || beanId === undefined) throw new CorruptItemError('a curated revision read returned something other than a bean');
+          if (parsed.data.curated !== undefined) found.set(beanId, parsed.data.curated.revision);
+        }
+        keys = (result.UnprocessedKeys?.[this.#table]?.Keys ?? []).map((key) => {
+          const parsed = KeyAttributes.safeParse(key);
+          if (!parsed.success || parseBeanPk(parsed.data.pk) === undefined) throw new CorruptItemError('an unprocessed key is not a bean');
+          return { pk: parsed.data.pk, sk: parsed.data.sk };
+        });
+      }
+    }
+    return found;
   }
 
   /** The bean made from a catalogue coffee (M7-T23), or undefined when there is none or it was rejected (the reject frees the pointer). */

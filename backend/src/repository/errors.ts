@@ -111,3 +111,8 @@ export class AggregateWriteIncompleteError extends RepositoryError {
 export class CoffeeDbWriteIncompleteError extends RepositoryError {
   public override readonly name = 'CoffeeDbWriteIncompleteError';
 }
+
+/** The curated revisions of a page of beans were still unprocessed after the retries (API: 500; the app asks again; ADR 0069 point 7). */
+export class CuratedRevisionsUnavailableError extends RepositoryError {
+  public override readonly name = 'CuratedRevisionsUnavailableError';
+}

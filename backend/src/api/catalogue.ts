@@ -55,7 +55,13 @@ export function acceptsBeanCreate(input: BeanCreate): boolean {
 
 /** The record as users may see it, or undefined for a rejected bean or one with only a curated draft (404; ADR 0069 point 1). */
 function visible(record: BeanRecord | undefined): BeanRecord | undefined {
-  return record === undefined || record.status === 'rejected' || record.status === 'draft' ? undefined : record;
+  if (record === undefined || record.status === 'rejected' || record.status === 'draft') return undefined;
+  // CoffeeDB stays apart (ADR 0061, ADR 0069 point 1): an entry is never made on a catalogue-coffee bean, and if one were stored
+  // anyway it would never be answered, so a curated value can never replace or sit beside a CoffeeDB one.
+  if (record.catalogueCoffee !== undefined && record.bean.curated !== undefined) {
+    return { ...record, bean: Object.fromEntries(Object.entries(record.bean).filter(([name]) => name !== 'curated')) as Bean };
+  }
+  return record;
 }
 
 /** GET /barcodes/{barcode}: the record the canonical EAN-13 points to; undefined is 404. The router joins catalogue_coffee (M7-T13). */

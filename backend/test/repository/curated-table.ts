@@ -148,8 +148,8 @@ export class CuratedTable {
         let keys = request.Keys ?? [];
         if (this.unprocessedRounds > 0 && keys.length > 0) {
           this.unprocessedRounds -= 1;
-          unprocessed[table] = { Keys: keys.slice(Math.ceil(keys.length / 2)) };
-          keys = keys.slice(0, Math.ceil(keys.length / 2));
+          unprocessed[table] = { Keys: keys.slice(Math.floor(keys.length / 2)) };
+          keys = keys.slice(0, Math.floor(keys.length / 2));
         }
         for (const key of keys) {
           const item = this.items.get(id(key));

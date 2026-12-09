@@ -207,6 +207,21 @@ export class FakeStore implements ApiStore {
     return Promise.resolve(structuredClone(entry));
   }
 
+  /** The revision of each bean's published curated entry (set by tests); absent when none. Records the calls. */
+  public readonly curatedRevisionByBean = new Map<string, number>();
+  public readonly curatedRevisionCalls: string[][] = [];
+
+  public curatedRevisions(beanIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const distinct = [...new Set(beanIds)];
+    this.curatedRevisionCalls.push(distinct);
+    const found = new Map<string, number>();
+    for (const beanId of distinct) {
+      const revision = this.curatedRevisionByBean.get(beanId) ?? this.catalogue.get(beanId)?.bean.curated?.revision;
+      if (revision !== undefined) found.set(beanId, revision);
+    }
+    return Promise.resolve(found);
+  }
+
   public deleteShelfEntry(user: UserId, id: string): Promise<void> {
     this.calls.push('deleteShelfEntry');
     return this.#write(user, () => this.#deleteShelfEntry(user, id));
