@@ -3713,7 +3713,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Check: `grep -rnE "(2|19)[.,]99 ?(EUR|€)" docs/03-project-brief.md docs/06-cost-estimate.md docs/07-open-questions.md site/` finds nothing.
 
 ### M4-T54 iOS: the StoreKit test configuration and price fixtures
-- status: in-progress (built; the StoreKit configuration and the unit-test fixtures hold 29.99 and 3.99; no source file or catalogue string gains a price; waits for the reviewer)
+- status: done (reviewed 2026-12-09)
 - note for the reviewer: only `ios/StoreKit/Cupmark.storekit`, `SubscriptionStoreTests` fixtures and the README line changed; the product ids are unchanged.
 - owner: ios-engineer
 - batch: prices
@@ -6468,7 +6468,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Tests over the display model, en and de.
 
 ### M9-T8 iOS: top settings for machine methods
-- status: in-progress (built; tests run at the end of the batch; waits for the reviewer)
+- status: done (reviewed 2026-12-09)
 - note for the reviewer: `RecipeRangesDisplay.machineSteps` (`Explore/ExploreRecipeRanges.swift`) carries the most chosen strength and amount of the server's `TopRecipes` for a method that allows the machine wheels; steps replace the gram rows (never mixed), a fully automatic bean with only old gram cups keeps its gram ranges; nothing new is requested, paid tier only as before (the section is locked on 403). Tests: `ExploreMachineStepsTests`. Strings `explore.recipe.most_chosen`, `.machine_strength`, `.machine_amount` en and de.
 - owner: ios-engineer
 - batch: ios-methods
@@ -6479,7 +6479,7 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Tests over the display model; strings en and de.
 
 ### M9-T9 iOS: audits and docs for the methods batch
-- status: in-progress (docs/04 and ios/README.md updated; the colour, accessibility and string audits pass; the Mac run is the batch's smoke run; waits for the reviewer)
+- status: done (reviewed 2026-12-09)
 - note for the reviewer: the Sources and privacy texts need no change: the bean page reads the same `GET /beans/{bean_id}/recipes/top` answer as before (its two machine parts are already in the contract since 0.25.0), the app sends nothing new, and no text names the fields; the machine wheels, the number sheet and the fold are local screens over closed ids. The UI design notes of this repo are `docs/04-specification.md` (F2, F3) and `ios/README.md`; both are updated.
 - owner: ios-engineer
 - batch: ios-methods
@@ -7655,7 +7655,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ## Next batch, rating and brew-form inputs
 
 ### M14-T14 ADR: the rating in two layers
-- status: in-progress (ADR 0080 written; no owner decision needed: no cost, no invariant changed, no contract, backend or store change; waits for the reviewer)
+- status: done (reviewed 2026-12-09)
 - note for the reviewer: the straight-lining check is point 6 of `docs/decisions/0080-rating-in-two-layers.md`, read against `backend/src/aggregation/plausibility/rules.ts`.
 - owner: planner (the lead writes it under ADR 0014)
 - batch: alone (design)
@@ -7666,7 +7666,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - States invariant checks 1 to 9 and no cost.
 
 ### M14-T15 iOS: a wheel or chips for numbers
-- status: in-progress (built; tests run at the end of the batch; waits for the reviewer)
+- status: done (reviewed 2026-12-09)
 - note for the reviewer: a tap on the title or value of a dose, water, temperature or grind row opens `Brew/BrewNumberSheet.swift` (chips from `ReferenceRecipeSet.chipValues`, wheel from `BrewNumberWheel`, both in `BrewNumberWheel.swift`); a VoiceOver action "Choose Value" does the same. The stepper rows keep their identifiers. Tests: `BrewNumberWheelTests`, `BrewNumberSheetUITests` (3 taps to 18 g). No store, contract or catalogue change beyond three strings.
 - owner: ios-engineer
 - batch: ios-design-3 (with M14-T17 and T18)
@@ -7702,7 +7702,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Mac: one UI run for the batch (smoke set, ADR 0075).
 
 ### M14-T18 iOS: rating in two layers
-- status: in-progress (built; tests run at the end of the batch; waits for the reviewer; M14-T17 is built and waits for the reviewer too, its code is on this branch's base)
+- status: done (reviewed 2026-12-09)
 - note for the reviewer: `RatingFormModel(layers:)`, `shownCriteria`, `prefilledOthers`, the fold row in `RatingScreen`; the screen asks for the fold, the model does not by default, so the rows' own UI tests launch with `-CupmarkUITestRatingRowsOpen` (DEBUG, added by `UITestKit.launch` for every "rating" screen) and the fold has its own tests (`RatingFoldTests`, `RatingFoldUITests`); the repeat-path UI tests in `BrewPathUITests` follow the new path (Add Brew, Save, Overall, Save: still 4 taps; Repeat from Your bags: still 5) and `RatingResultUITests.rateARepeat` too. The pill stays where the offer is of another bag or a repeated brew (ADR 0080 point 5). No store, contract or backend change.
 - owner: ios-engineer
 - batch: ios-design-3
