@@ -5581,6 +5581,16 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Tests: node tests with a fake AWS (apply, refusals, remove never touches other items); a backend test through the item decoders and `rebuild()` (every cup counts, 3 raters give aggregates, 20 give top items); every id from `contracts/vocabulary/`.
   - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
 
+### M7-T140 iOS: a source mark on every row of More Artisans (roaster icon for Apple rows, CoffeeDB logo for CoffeeDB rows)
+- status: blocked (the CoffeeDB logo needs CoffeeDB's written permission and the terms read first; the Apple rows can go ahead)
+- owner: ios-engineer
+- depends: M7-T132, M7-T125
+- implements: owner phone check #462, 2026-12-09 (check 1: "those do - all other roasters do not")
+- acceptance:
+  - Apple Maps rows get the roaster icon (the same artwork as today's CoffeeDB mark, so every row has a mark); CoffeeDB rows get the CoffeeDB logo in a colour that fits the app, only if CoffeeDB allows it in writing (its terms of 2 December 2026, ADR 0067, forbid copying; a human issue asks them); until then CoffeeDB rows keep the roaster icon.
+  - Where the credit is shown, the Apple Maps credit appears for Apple rows ("Apple Maps"), the "Data by coffeeDB" credit for CoffeeDB rows; no row is left without its source.
+  - Wraps at all text sizes; hidden from VoiceOver as decoration with the credit read in the row label; tests (pixel test like M7-T132 for the icon) and a UI test. No new SDK, no network fetch of the logo (bundled image only).
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
