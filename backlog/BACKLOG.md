@@ -5607,7 +5607,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
 
 ### M7-T140 iOS: a source mark on every row of More Artisans (roaster icon for Apple rows, CoffeeDB logo for CoffeeDB rows)
-- status: todo
+- status: done (2026-12-09; unit, smoke and UI tests ran on the Mac; the owner checks the marks on the phone)
 - owner: ios-engineer
 - depends: M7-T132, M7-T125
 - implements: owner phone check #462, 2026-12-09 (check 1: "those do - all other roasters do not"); owner 2026-12-09: no permission needed, CoffeeDB's brand page says its assets are free to use without asking; the logo is bundled inside the app
@@ -5615,6 +5615,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Apple Maps rows get the roaster icon (the same artwork as today's mark, so every row has a mark); CoffeeDB rows get the CoffeeDB logo mark in the white colourway (the app is dark). The brand rules allow only the supplied ink, black and white files: no recolouring, redrawing, stretching or effects; clear space of the height of the "C" mark; contrast with the background. The files come from CoffeeDB's brand pack and are bundled in the asset catalogue (never fetched at run time, nothing cached from the network).
   - Credits: where a CoffeeDB record is shown, "Data by coffeeDB" (badge or the text credit of M7-T135) linked to the record's coffeedb_url; "Powered by coffeeDB" once in Settings or About, linked to coffeedb.pro; Apple Maps rows show the "Apple Maps" credit. The logo is never used as the app's own logo or in a way that suggests coffeeDB endorses the app, and never on screens unrelated to coffee.
   - Wraps at all text sizes; decoration hidden from VoiceOver, credit in the row label; tests (pixel test like M7-T132 for both marks) and a UI test; docs/04 and the README updated; the licence note of the bundled files is in ios/README.md.
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): coffeeDB rows (More Artisans, matched and unrecognised, and the roaster list of a country) show the white coffeeDB mark from the brand pack, Apple Maps rows the roaster icon, both in one 42 pt espresso tile (clear space of the mark height, white on espresso in `check-ios-colours`); the strip tiles and the roaster page header keep the roaster icon. Credits already stood as text ("Data by coffeeDB", "Apple Maps" in the row, "Powered by coffeeDB" on the Sources page in Settings). The licence note is in `ios/README.md`. Tests: `CatalogueSourceMarkTests`, `RoastersNearMeUITests.testEveryRowShowsItsSourceMark`.
 
 ### M7-T141 iOS: the roaster's text moves into the first section of the coffee page, without its own header
 - status: done (2026-12-09; unit, smoke and UI tests ran on the Mac)
@@ -5624,8 +5625,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - acceptance:
   - On the coffee page the roaster's text sits inside the first section (the card with the name), under the name, with no separate "From the roaster" header; "(Data by coffeeDB)" stays as the bracketed tappable credit at its end and is never missing while the text shows (ADR 0076 point 4).
   - Without a text nothing changes; wraps at all text sizes; VoiceOver reads name, text and credit in order; docs/04 and the README updated; tests and a UI test (the text is inside the first section and there is no header).
-
 - note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): the text and its bracketed credit moved into `nameSection`; the header and its string `catalogue.description.header` are gone; the text still shows only with the roaster's name and the credit URL (`CatalogueDescriptionSource.shownText`). Tests: `CatalogueDescriptionTests`, `NewTodayUITests`.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
@@ -8234,9 +8235,9 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 | alone (docs) | M15-T11 | privacy, terms, lawyer list |
 | ios-coach | M15-T12, T13 | consent and card; settings, paywall, audits |
 | alone (human) | M15-T14, T15 | lawyer and App Privacy; sign-off and switch-on |
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): deleted `RecentPhotosModel`, `HomeRecentPhotosView`, `HomeRecentPhotoRow`, `HomePhotosHeader`, their unit tests, and the strings `home.photos.empty`, `home.photos.gallery`, `shelf.header`. `home.photos.header` stays (the Brew Shots row reads it) and `HomeRecentPhotosLayout` keeps its `listMargin` (read by `BagPackagePhoto`). Script tests updated.
 
 ### M15-T1 Verify: Claude Haiku 5.5 on Bedrock, region, price and data terms
-- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): deleted `RecentPhotosModel`, `HomeRecentPhotosView`, `HomeRecentPhotoRow`, `HomePhotosHeader`, their unit tests, and the strings `home.photos.empty`, `home.photos.gallery`, `shelf.header`. `home.photos.header` stays (the Brew Shots row reads it) and `HomeRecentPhotosLayout` keeps its `listMargin` (read by `BagPackagePhoto`). Script tests updated.
 - status: done (2026-12-08, public AWS sources: Haiku 5.5 has no in-region option in eu-central-1; the profile `eu.anthropic.claude-haiku-5-5` routes within the EU (Frankfurt, Stockholm, Milan, Spain, Ireland, Paris); about 0.11 / 0.55 USD per million tokens. The owner accepted EU-wide processing for the coach. Open for the deploy: confirm the destination regions with GetInferenceProfile and the account quota)
 - owner: planner (the lead, from current AWS documentation and price pages)
 - batch: alone (verify)

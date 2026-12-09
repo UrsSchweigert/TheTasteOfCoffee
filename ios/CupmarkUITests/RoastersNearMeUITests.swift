@@ -76,33 +76,50 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["near-me-roaster-\(potsdamRoaster)"].exists || UITestKit.scrollUntilHittable(app.buttons["near-me-roaster-\(potsdamRoaster)"], in: app))
     }
 
-    /// The roaster mark (M7-T113) stands left of the name on every CoffeeDB row of the list, matched and unrecognised
-    /// (M7-T132). The mark is decoration and hidden from VoiceOver, so the test looks at the pixels: the 32 pt badge area at the start of the
-    /// row holds nothing but the badge (the text starts after it), and the cream glyph must show there.
+    /// Every row of the list has a source mark at its start (M7-T140): a CoffeeDB row coffeeDB's white logo mark (matched
+    /// and unrecognised rows alike), an Apple Maps row the cream roaster icon. The mark is decoration and hidden from
+    /// VoiceOver, so the test looks at the pixels: the 42 pt tile at the start of the row holds nothing but the mark
+    /// (the text starts after it).
     @MainActor
-    func testEveryCoffeeDBRowShowsTheRoasterMark() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+    func testEveryRowShowsItsSourceMark() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "mixed", "-CupmarkUITestCataloguePick", "ok"])
         openNearMe(app)
-        let berlin = app.buttons["near-me-roaster-\(berlinRoaster)"]
-        XCTAssertTrue(berlin.waitForExistence(timeout: 20))
-        XCTAssertGreaterThan(creamPixelsInBadge(of: berlin), 15, "the Berlin row has no roaster mark")
         let potsdam = app.buttons["near-me-roaster-\(potsdamRoaster)"]
-        XCTAssertTrue(potsdam.exists)
-        XCTAssertGreaterThan(creamPixelsInBadge(of: potsdam), 15, "the Potsdam row has no roaster mark")
+        XCTAssertTrue(potsdam.waitForExistence(timeout: 20))
+        XCTAssertGreaterThan(markPixels(in: potsdam, white: true), 15, "the CoffeeDB row has no coffeeDB mark")
+        XCTAssertEqual(markPixels(in: potsdam, white: false), 0, "the CoffeeDB row shows the roaster icon")
+        let apple = app.buttons["near-me-apple"]
+        XCTAssertTrue(apple.exists)
+        XCTAssertGreaterThan(markPixels(in: apple, white: false), 15, "the Apple Maps row has no roaster icon")
+        XCTAssertEqual(markPixels(in: apple, white: true), 0, "the Apple Maps row shows the coffeeDB mark")
+        XCTAssertTrue(apple.label.contains("Apple Maps"), "the credit is in the row: '\(apple.label)'")
         let unrecognisedHeader = UITestKit.element("near-me-unrecognised-header", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(unrecognisedHeader, in: app))
         let cityless = app.buttons["near-me-roaster-\(citylessRoaster)"]
         XCTAssertTrue(cityless.exists)
-        XCTAssertGreaterThan(creamPixelsInBadge(of: cityless), 15, "the unrecognised row has no roaster mark")
+        XCTAssertGreaterThan(markPixels(in: cityless, white: true), 15, "the unrecognised row has no coffeeDB mark")
     }
 
-    /// Cream pixels (Theme.cream, 243/227/200) inside the espresso badge only: the badge is 32 x 32 pt (20 pt glyph and 6 pt
-    /// padding), at the leading edge of the row and centred on its height. Nothing else of the row is in this box, and a
-    /// light background or light text elsewhere does not match the tight colour window.
-    private func creamPixelsInBadge(of element: XCUIElement) -> Int {
+    /// The same at the largest text size: the tile grows with the text, never beyond 1.6 times, and the row still wraps.
+    @MainActor
+    func testTheSourceMarkSurvivesTheLargestTextSize() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "mixed", "-CupmarkUITestCataloguePick", "ok", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        openNearMe(app)
+        let potsdam = app.buttons["near-me-roaster-\(potsdamRoaster)"]
+        // The rows are taller at this size: the list builds the row only when it is scrolled to.
+        XCTAssertTrue(potsdam.waitForExistence(timeout: 20) || UITestKit.scrollUntilHittable(potsdam, in: app, attempts: 25), "the row is in reach")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(potsdam, in: app, attempts: 25), "the row is in reach")
+        XCTAssertGreaterThan(markPixels(in: potsdam, white: true, tile: 68), 15, "no coffeeDB mark at the largest text size")
+    }
+
+    /// Pixels of the mark colour inside the 42 pt tile at the leading edge of a row, centred on its height: white
+    /// (255/255/255, coffeeDB's mark) or cream (Theme.cream, 243/227/200, the roaster icon). The tile is 42 pt at the default
+    /// text size and grows with it (at most 1.6 times), so the box is `tile` points square; the colour windows are tight enough
+    /// that light text or a light background elsewhere does not match.
+    private func markPixels(in element: XCUIElement, white: Bool, tile: Double = 42) -> Int {
         guard let cgImage = element.screenshot().image.cgImage else { return 0 }
         let scale = Double(cgImage.width) / Double(max(element.frame.width, 1))
-        let side = Int(32 * scale)
+        let side = Int(tile * scale)
         let top = max((cgImage.height - side) / 2, 0)
         let box = CGRect(x: 0, y: top, width: min(side, cgImage.width), height: min(side, cgImage.height - top))
         guard box.width > 0, box.height > 0, let cropped = cgImage.cropping(to: box) else { return 0 }
@@ -115,7 +132,9 @@ final class RoastersNearMeUITests: XCTestCase {
         var count = 0
         for index in stride(from: 0, to: pixels.count, by: 4) {
             let red = Int(pixels[index]), green = Int(pixels[index + 1]), blue = Int(pixels[index + 2])
-            if abs(red - 243) <= 12, abs(green - 227) <= 14, abs(blue - 200) <= 15 {
+            if white {
+                if red >= 245, green >= 245, blue >= 245 { count += 1 }
+            } else if abs(red - 243) <= 12, abs(green - 227) <= 14, abs(blue - 200) <= 15 {
                 count += 1
             }
         }
