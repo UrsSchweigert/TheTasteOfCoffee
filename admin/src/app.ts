@@ -8,7 +8,7 @@ import { clear, el } from './dom.ts';
 import { showAudit } from './views/audit.ts';
 import { showHealth } from './views/health.ts';
 import { createCaptureView } from './views/capture.ts';
-import type { CaptureView } from './views/capture.ts';
+import type { CaptureView, PositionSource } from './views/capture.ts';
 import { CaptureQueue } from './capture/queue.ts';
 import { IdbStore } from './capture/store.ts';
 import type { BarcodeDecoder } from './capture/decoder.ts';
@@ -27,6 +27,8 @@ export interface CaptureEnv {
   readonly newId: () => string;
   /** Reads a barcode from a still photo (BarcodeDetector or the bundled ZXing port); optional in tests. */
   readonly decode?: BarcodeDecoder;
+  /** The browser's position (`navigator.geolocation`); optional in tests. Never read before a tap. */
+  readonly position?: PositionSource;
 }
 
 export interface AppDeps {
@@ -123,6 +125,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
         onUnauthorized: expired,
         ...(env?.decode === undefined ? {} : { decode: env.decode }),
         lookup: (code) => api.lookupBarcode(code),
+        ...(env?.position === undefined ? {} : { position: env.position, nearby: (lat: number, lon: number) => api.nearbyShops(lat, lon) }),
       });
     })();
     void captureView.then((view) => {
