@@ -156,14 +156,14 @@ final class TrialBannerModel {
     /// Hidden for good (before the last days), read from `TrialChoice`.
     private(set) var hidden = false
     /// Hidden in the last days: only until the next launch, so it lives in memory, not in the defaults.
-    /// Static, so a title screen built again in the same launch does not bring the banner back.
-    private static var hiddenThisLaunch = false
-    /// The launch's flag as this model sees it: observed, so the view redraws when it changes.
-    private(set) var hiddenForLaunch = TrialBannerModel.hiddenThisLaunch
+    /// Kept per trial end date in `TrialChoice` (static, so a title screen built again in the same launch
+    /// does not bring the banner back, and sign-out clears it). This is the model's observed copy, so the
+    /// view redraws when it changes.
+    private(set) var hiddenForLaunchAt: API.CalendarDate? = TrialChoice.hiddenThisLaunchEndsOn
 
     /// For tests: a new launch.
     static func startNewLaunch() {
-        hiddenThisLaunch = false
+        TrialChoice.hideForThisLaunch(endsOn: nil)
     }
     private let choice: TrialChoice
 
@@ -180,7 +180,7 @@ final class TrialBannerModel {
         switch state {
         case .trial where hidden:
             return .hidden
-        case .trialEnding where hiddenForLaunch:
+        case .trialEnding where hiddenForLaunchAt != nil && hiddenForLaunchAt == entitlement.trialEndsOn:
             return .hidden
         default:
             return state
@@ -195,7 +195,7 @@ final class TrialBannerModel {
         }
         stayedFree = choice.hasStayedFree(for: entitlement.trialEndsOn)
         hidden = choice.isHidden(for: entitlement.trialEndsOn)
-        hiddenForLaunch = TrialBannerModel.hiddenThisLaunch
+        hiddenForLaunchAt = TrialChoice.hiddenThisLaunchEndsOn
     }
 
     /// "Hide" on `today`: remembered against the trial's end date before the last days; in them the
@@ -208,8 +208,8 @@ final class TrialBannerModel {
             choice.hide(endsOn: endsOn)
             hidden = true
         } else {
-            TrialBannerModel.hiddenThisLaunch = true
-            hiddenForLaunch = true
+            TrialChoice.hideForThisLaunch(endsOn: endsOn)
+            hiddenForLaunchAt = endsOn
         }
     }
 

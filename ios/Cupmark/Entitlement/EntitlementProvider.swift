@@ -142,6 +142,7 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
         defaults.removeObject(forKey: TrialChoice.defaultsKey)
         // So is the hidden banner (M4-T44, M4-T57).
         defaults.removeObject(forKey: TrialChoice.hiddenKey)
+        TrialChoice.hideForThisLaunch(endsOn: nil)
     }
 
     /// The cached answer, if it is this account's.

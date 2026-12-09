@@ -181,6 +181,46 @@ final class PaywallTests: XCTestCase {
         XCTAssertEqual(next.state(today: today), .trialEnding(daysLeft: 3), "back at the next launch")
     }
 
+    @MainActor
+    func testAHideFromBeforeTheLastDaysDoesNotHideTheLastDaysBanner() async throws {
+        TrialBannerModel.startNewLaunch()
+        let suite = "cupmark-trial-model-migrate-\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let provider = FixedEntitlementProvider(try trial(endsOn: "2026-12-30"))
+        let model = TrialBannerModel(choice: TrialChoice(suiteName: suite))
+        await model.reload(from: provider)
+        model.hide(today: try day("2026-12-10"))
+        XCTAssertEqual(model.state(today: try day("2026-12-10")), .hidden)
+        // The stored key holds the end date, as a choice of M4-T44 does.
+        XCTAssertEqual(UserDefaults(suiteName: suite)?.string(forKey: TrialChoice.hiddenKey), "2026-12-30")
+        let later = TrialBannerModel(choice: TrialChoice(suiteName: suite))
+        await later.reload(from: provider)
+        XCTAssertEqual(later.state(today: try day("2026-12-28")), .trialEnding(daysLeft: 3), "the last days show it again")
+    }
+
+    @MainActor
+    func testSignOutForgetsTheHideOfTheLastDays() async throws {
+        TrialBannerModel.startNewLaunch()
+        defer { TrialBannerModel.startNewLaunch() }
+        let suite = "cupmark-trial-model-signout-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let provider = FixedEntitlementProvider(try trial(endsOn: "2026-12-30"))
+        let today = try day("2026-12-28")
+        let model = TrialBannerModel(choice: TrialChoice(suiteName: suite))
+        await model.reload(from: provider)
+        model.hide(today: today)
+        XCTAssertEqual(model.state(today: today), .hidden)
+        ServerEntitlementProvider.forgetCachedEntitlement(in: defaults)
+        await model.reload(from: provider)
+        XCTAssertEqual(model.state(today: today), .trialEnding(daysLeft: 3), "sign-in in the same launch starts open")
+        // Another trial end is another choice.
+        model.hide(today: today)
+        let other = TrialBannerModel(choice: TrialChoice(suiteName: suite))
+        await other.reload(from: FixedEntitlementProvider(try trial(endsOn: "2027-01-02")))
+        XCTAssertEqual(other.state(today: try day("2026-12-30")), .trialEnding(daysLeft: 4))
+    }
+
     func testForgettingTheCachedEntitlementForgetsTheHiddenBanner() throws {
         let suite = "cupmark-trial-forget-hide-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))

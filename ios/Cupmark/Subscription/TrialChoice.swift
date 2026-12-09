@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The user's choices about the trial banner, kept on this device in the app's defaults (privacy
 /// manifest reason `CA92.1`): "Stay free" at the end of the trial (hides the banner) and, since
@@ -49,6 +50,20 @@ struct TrialChoice: Sendable {
             return false
         }
         return defaults.string(forKey: TrialChoice.hiddenKey).flatMap { API.CalendarDate($0) } == endsOn
+    }
+
+    // MARK: - Hidden until the next launch (M4-T57)
+
+    private static let hiddenThisLaunchEnd = OSAllocatedUnfairLock<API.CalendarDate?>(initialState: nil)
+
+    /// The trial end the banner was hidden at for this launch only (the last 5 days); in memory, so a
+    /// new launch starts open. Forgotten at sign-out with the cached entitlement.
+    static var hiddenThisLaunchEndsOn: API.CalendarDate? {
+        hiddenThisLaunchEnd.withLock { $0 }
+    }
+
+    static func hideForThisLaunch(endsOn: API.CalendarDate?) {
+        hiddenThisLaunchEnd.withLock { $0 = endsOn }
     }
 
     func hide(endsOn: API.CalendarDate) {
