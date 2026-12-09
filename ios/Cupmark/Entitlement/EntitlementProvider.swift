@@ -140,8 +140,9 @@ final class ServerEntitlementProvider: EntitlementProvider, @unchecked Sendable 
         defaults.removeObject(forKey: ServerEntitlementProvider.cacheKey)
         // The "Stay free" choice of the trial banner (M4-T22) belongs to the same account.
         defaults.removeObject(forKey: TrialChoice.defaultsKey)
-        // So is the collapsed banner (M4-T44).
-        defaults.removeObject(forKey: TrialChoice.collapsedKey)
+        // So is the hidden banner (M4-T44, M4-T57).
+        defaults.removeObject(forKey: TrialChoice.hiddenKey)
+        TrialChoice.hideForThisLaunch(endsOn: nil)
     }
 
     /// The cached answer, if it is this account's.
