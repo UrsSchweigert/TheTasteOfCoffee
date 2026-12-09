@@ -5639,6 +5639,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Without a text nothing changes; wraps at all text sizes; VoiceOver reads name, text and credit in order; docs/04 and the README updated; tests and a UI test (the text is inside the first section and there is no header).
 - note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): the text and its bracketed credit moved into `nameSection`; the header and its string `catalogue.description.header` are gone; the text still shows only with the roaster's name and the credit URL (`CatalogueDescriptionSource.shownText`). Tests: `CatalogueDescriptionTests`, `NewTodayUITests`.
 
+### M7-T142 iOS: one 503 from the picture route no longer stops every coffee picture (regression)
+- status: done (2026-12-09; unit tests ran on the Mac)
+- owner: ios-engineer
+- depends: M7-T94
+- implements: owner report 2026-12-09 (CoffeeDB coffees no longer show pictures in the newest build)
+- acceptance:
+  - A 503 from `GET /catalogue_pictures/{image_id}` (for example `image_too_big`) hides only that picture for 10 minutes (no request for it meanwhile); every other picture still loads. No number of 503s pauses all loading. 429 (Retry-After) and a lost network pause as before; 404 is remembered for the session.
+  - Both paths (`image(for:maxPixelSize:)` and `data(for:)`) follow the rule; expired entries are dropped; docs/04 point 4 says so.
+  - Unit tests: `CataloguePictureLoaderTests` (one 503 hides one picture, a mix shows the good ones, many 503s never pause, the bytes path, 404 and 429 unchanged).
+- note (2026-12-09, ios-engineer, branch `task/m7-picture-regression`): the loader paused everything for 30 s to 10 min after any 503, so with about 44% of pictures answering 503 almost none showed.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
@@ -7781,6 +7792,7 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 ### M7-T109 Backend: accept the larger pictures real shops serve
 - status: in-progress
 - note (backend, 2026-12-07): code and review fixes are in; done only after the lead's dev deploy and phone check. Limits are 8 MiB and 9 million pixels; measured, a 9-megapixel decode needs 300 to 500 MB, more than the API function's 256 MB, so a memory guard refuses from the header what would not fit (at 256 MB about 4.5 million pixels for a PNG and 3.5 million for a 4:2:0 JPEG: the reported 1705 x 2557 PNG passes, by 3 %; 2500 x 3000 does not until the function has 512 to 1024 MB, an infra and cost question for the lead; ADR 0072 addendum).
+- note (backend, 2026-12-09, follow-up of M7-T109; the lead called it M7-T108, which is the unrelated iOS bag-look task): 27 of 61 dev `getCataloguePicture` calls in 24 h were 503 `image_too_big` (the tile guard at 256 MB; a fetch over the limit logs `fetch_too_large`). Owner decision 2026-12-09: CoffeeDB pictures are accepted at any size; sharp (libvips, LGPL part unmodified and dynamic) is approved for the picture function only. Done in code, not deployed: `GET /catalogue_pictures/{image_id}` is served by its own function `cupmark-<stage>-pictures` (arm64, 1024 MB, 20 s, own role), 50 MiB and 8 s fetch, up to 200 million pixels from the header, tile by sharp (shrink-on-load) and the same encoder and stripper; the API function stays at 256 MB. ADR 0090 (and the ADR 0072 addendum of 2026-12-09), docs/05 and docs/06, `scripts/licence-policy.json` (14 exceptions), `backend/scripts/picture-modules.ts` (the linux-arm64 binaries from the lockfile, integrity checked). Needs the lead's dev deploy; then check on the phone, and in the log `Max Memory Used`, `Duration` p99 and the share of `image_too_big` of `cupmark-dev-pictures`, including a WebP followed by a JPEG in the same warm instance, a progressive 4:4:4 JPEG near the limit (about 100 million pixels), a large 16-bit PNG (time risk) and a CMYK JPEG (acceptance of this note); before prod, check that the reserved concurrency of all functions leaves the account at least 100 unreserved executions (the picture function reserves 10 in prod). Review fix, 2026-12-09: a progressive JPEG costs 2 bytes a pixel for each unit of load (measured 1208 MB for 196 MP at 4:4:4), so `sharpPixelBudget` refuses from the header what does not fit the function's memory: at 1024 MB about 108 million pixels at 4:4:4 and 81 million with four components; every other kind 200 million (ADR 0090). The pull request body must name M7-T109.
 - owner: backend-engineer
 - depends: M7-T93, M7-T104
 - implements: ADR 0072 (addendum); owner, 2026-12-07: a "New today" card had no picture.

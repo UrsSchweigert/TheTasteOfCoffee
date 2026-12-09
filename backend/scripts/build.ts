@@ -8,6 +8,7 @@ import { basename, join } from 'node:path';
 import { build } from 'esbuild';
 import type { Plugin } from 'esbuild';
 import { BACKEND_DIR } from './codegen/paths.ts';
+import { assemblePictureModules } from './picture-modules.ts';
 
 const handlersDir = join(BACKEND_DIR, 'src', 'handlers');
 const distDir = join(BACKEND_DIR, 'dist');
@@ -65,6 +66,8 @@ for (const file of entries) {
     banner: { js: "import { createRequire as __cupmarkCreateRequire } from 'node:module';const require = __cupmarkCreateRequire(import.meta.url);" },
     metafile: true,
     logLevel: 'warning',
+    // sharp is native (libvips inside): never bundled, carried as node_modules next to the picture function's bundle (scripts/picture-modules.ts, ADR 0090).
+    external: ['sharp'],
   });
   // Guard: an external package must only ever be imported, never required.
   for (const [input, meta] of Object.entries(result.metafile.inputs)) {
@@ -77,4 +80,8 @@ for (const file of entries) {
     }
   }
   console.log(`build: dist/${name}/index.mjs`);
+  if (name === 'pictures') {
+    await assemblePictureModules(join(distDir, name));
+    console.log(`build: dist/${name}/node_modules (sharp, linux arm64)`);
+  }
 }

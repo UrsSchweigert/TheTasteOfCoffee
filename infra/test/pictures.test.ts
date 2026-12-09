@@ -1,6 +1,9 @@
 /* eslint-disable @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unnecessary-condition */
 // M7-T104 (ADR 0072 addendum, option A2): the picture copy bucket, its route, and what the
 // API function may do with it and with the pictures switch.
+import { existsSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { picturesSwitchParameter } from '../src/api.ts';
@@ -67,10 +70,10 @@ describe.each(STAGES)('stage %s', (stage) => {
     }
   });
 
-  it('gives the API function the bucket name and the switch parameter name, and no other function', () => {
+  it('gives the API function and the picture function the bucket name and the switch parameter name, and no other function', () => {
     for (const [, fn] of ofType('AWS::Lambda::Function')) {
       const variables = (fn.Properties.Environment?.Variables ?? {}) as Json;
-      if (fn.Properties.FunctionName === `cupmark-${stage}-api`) {
+      if (fn.Properties.FunctionName === `cupmark-${stage}-api` || fn.Properties.FunctionName === `cupmark-${stage}-pictures`) {
         expect(variables.PICTURES_BUCKET).toEqual({ Ref: bucketId });
         expect(variables.PICTURES_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/pictures-enabled`);
       } else {
@@ -87,7 +90,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect(touching[0]).toMatchObject({ Sid: 'CataloguePictures', Effect: 'Allow', Action: ['s3:GetObject', 's3:PutObject'] });
     expect(touching[0]?.Resource).toEqual({ 'Fn::Join': ['', [{ 'Fn::GetAtt': [bucketId, 'Arn'] }, '/*']] });
     for (const [id, r] of ofType('AWS::IAM::Role')) {
-      if (id === undefined || r.Properties.RoleName === `cupmark-${stage}-api`) continue;
+      if (id === undefined || r.Properties.RoleName === `cupmark-${stage}-api` || r.Properties.RoleName === `cupmark-${stage}-pictures`) continue;
       expect(JSON.stringify(r.Properties.Policies), String(r.Properties.RoleName)).not.toContain(String(bucketId));
     }
   });
@@ -101,10 +104,44 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect(JSON.stringify(template)).not.toMatch(/resolve:ssm/);
   });
 
-  it('serves GET /catalogue_pictures/{image_id} from the API function behind the JWT authorizer', () => {
+  it('serves GET /catalogue_pictures/{image_id} from the picture function behind the JWT authorizer', () => {
     const route = ofType('AWS::ApiGatewayV2::Route').find(([, r]) => r.Properties.RouteKey === 'GET /catalogue_pictures/{image_id}')?.[1];
     expect(route?.Properties.AuthorizationType).toBe('JWT');
     expect(route?.Properties.AuthorizerId).toBeDefined();
+  });
+
+  describe('the picture function (M7-T109, ADR 0090)', () => {
+    const [fnId, fn] = ofType('AWS::Lambda::Function').find(([, r]) => r.Properties.FunctionName === `cupmark-${stage}-pictures`) ?? [];
+    const role = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-pictures`)?.[1];
+    const picStatements = (role?.Properties.Policies[0].PolicyDocument.Statement ?? []) as Json[];
+
+    it("is its own function on arm64, 1024 MB, 20 s (inside API Gateway's 30 s), with a concurrency cap, tagged project=cupmark", () => {
+      expect(fn?.Properties).toMatchObject({ Runtime: 'nodejs22.x', Architectures: ['arm64'], MemorySize: 1024, Timeout: 20, Handler: 'index.handler' });
+      expect(fn?.Properties.ReservedConcurrentExecutions).toBeGreaterThan(0);
+      expect(fn?.Properties.Tags).toEqual(expect.arrayContaining([{ Key: 'project', Value: 'cupmark' }]));
+    });
+
+    it('gets the table, the bucket and the switch name, and nothing else', () => {
+      expect(Object.keys((fn?.Properties.Environment.Variables ?? {}) as Json).sort()).toEqual(['NODE_OPTIONS', 'PICTURES_BUCKET', 'PICTURES_SWITCH_PARAMETER', 'TABLE_NAME']);
+    });
+
+    it('may only read the way back, count the cap, read the switch and read and write the copies: no put, no delete, no query, no other parameter or bucket', () => {
+      expect(picStatements.map((st) => st.Sid).sort()).toEqual(['CataloguePictures', 'Logs', 'PicturesSwitch', 'Table']);
+      expect(picStatements.find((st) => st.Sid === 'Table')?.Action).toEqual(['dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem']);
+      expect(picStatements.find((st) => st.Sid === 'CataloguePictures')?.Action).toEqual(['s3:GetObject', 's3:PutObject']);
+      expect(picStatements.find((st) => st.Sid === 'PicturesSwitch')?.Action).toBe('ssm:GetParameter');
+      expect(JSON.stringify(picStatements)).not.toMatch(/Delete/);
+      expect(fnId).toBeDefined();
+    });
+
+    it("is the bundle with sharp's node_modules (the Linux arm64 binaries), not the API bundle", () => {
+      expect(JSON.stringify(fn?.Properties.Code)).toContain('cdk-cupmark-assets-');
+      const dist = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'backend', 'dist', 'pictures');
+      expect(existsSync(join(dist, 'index.mjs'))).toBe(true);
+      expect(existsSync(join(dist, 'node_modules', '@img', 'sharp-linux-arm64', 'lib'))).toBe(true);
+      expect(existsSync(join(dist, 'node_modules', '@img', 'sharp-libvips-linux-arm64', 'lib'))).toBe(true);
+      expect(existsSync(join(dist, 'node_modules', 'sharp', 'package.json'))).toBe(true);
+    });
   });
 
   it('adds no fixed-fee resource', () => {

@@ -64,10 +64,11 @@ final class NetworkConstraint: @unchecked Sendable {
 /// - Memory only: bytes and decoded images sit in `NSCache`s that the system may empty at any time; nothing is written to
 ///   disk, the store, the outbox or an export. A cached picture makes no request.
 /// - At most `maximumLoads` requests run at once; a row that goes off screen cancels its load, queued or running.
-/// - A 404 is remembered for the session (the placeholder stays, no second request). A 429 or a 503 pauses all loading:
-///   a 429 for its `Retry-After` (a day when it says nothing, the cap is per day), a 503 or a lost network for 30
-///   seconds, doubling to 10 minutes while it keeps failing. During a pause a call answers the placeholder without a
-///   request, so there is no retry storm and nothing loops: a row asks once each time it appears.
+/// - A 503 (a picture the server cannot make now) hides only that picture for 10 minutes, with no request; the others still load.
+/// - A 404 is remembered for the session (the placeholder stays, no second request). A 429 pauses all loading for its
+///   `Retry-After` (a day when it says nothing, the cap is per day); a lost network (a thrown error) pauses it for 30
+///   seconds, doubling to 10 minutes while it keeps failing. A 503 never pauses loading.
+///   During a pause a call answers the placeholder without a request, so there is no retry storm and nothing loops: a row asks once each time it appears.
 /// - One request per `image_id` at a time: a second row (or the coffee page) asking for the same picture waits for the
 ///   running one, and the request is cancelled only when no one waits for it any more. A picture that arrived is cached
 ///   even if the row that asked has gone.
@@ -79,6 +80,9 @@ final class CataloguePictureLoader {
     static let maximumLoads = 3
     static let failurePause: TimeInterval = 30
     static let maximumFailurePause: TimeInterval = 10 * 60
+    /// A 503 is about one picture (for example too big to shrink, and such pictures come in clusters): that picture is
+    /// left alone for this long, and the others still load. No number of 503s pauses all loading.
+    static let pictureRetryDelay: TimeInterval = 10 * 60
     static let defaultThrottlePause: TimeInterval = 24 * 60 * 60
     static let maximumThrottlePause: TimeInterval = 24 * 60 * 60
 
@@ -101,6 +105,8 @@ final class CataloguePictureLoader {
     private let bytes = NSCache<NSString, NSData>()
     private let images = NSCache<NSString, UIImage>()
     private var unknown: Set<String> = []
+    /// Pictures the server could not make (503, for example `image_too_big`) and until when they are not asked again.
+    private var failedUntil: [String: Date] = [:]
     private var pausedUntil: Date?
     private var failurePause: TimeInterval = CataloguePictureLoader.failurePause
     private var active = 0
@@ -124,7 +130,7 @@ final class CataloguePictureLoader {
         images.countLimit = 200
     }
 
-    /// True while loading is paused by a 429, a 503 or a lost network.
+    /// True while loading is paused by a 429 or a lost network (a 503 never pauses).
     var isPaused: Bool {
         if let pausedUntil, pausedUntil > now() {
             return true
@@ -148,7 +154,7 @@ final class CataloguePictureLoader {
     }
 
     /// The picture at most `maxPixelSize` pixels on its longer side, or nil for the placeholder (no id, an unknown id, a
-    /// pause, a failure, or this call cancelled).
+    /// pause, a 503 for this picture in the last 10 minutes, a failure, or this call cancelled).
     func image(for imageID: String?, maxPixelSize: Int) async -> UIImage? {
         guard let imageID, let id = ResourceID(imageID), maxPixelSize > 0 else {
             return nil
@@ -161,7 +167,7 @@ final class CataloguePictureLoader {
         if let data = bytes.object(forKey: key as NSString) {
             return decoded(data as Data, key: sizedKey, maxPixelSize: maxPixelSize)
         }
-        guard !unknown.contains(key), !isPaused, !isConstrained() else {
+        guard !unknown.contains(key), !isFailed(key), !isPaused, !isConstrained() else {
             return nil
         }
         guard let data = await sharedLoad(id) else {
@@ -180,7 +186,7 @@ final class CataloguePictureLoader {
         if let data = bytes.object(forKey: id.rawValue as NSString) {
             return data as Data
         }
-        guard !unknown.contains(id.rawValue), !isPaused, !isConstrained() else {
+        guard !unknown.contains(id.rawValue), !isFailed(id.rawValue), !isPaused, !isConstrained() else {
             return nil
         }
         return await sharedLoad(id)
@@ -271,9 +277,18 @@ final class CataloguePictureLoader {
             let wait = seconds.map { value in TimeInterval(value) } ?? CataloguePictureLoader.defaultThrottlePause
             pausedUntil = now().addingTimeInterval(min(wait, CataloguePictureLoader.maximumThrottlePause))
         case .unavailable:
-            pauseAfterFailure()
+            let current = now()
+            failedUntil = failedUntil.filter { _, until in until > current }
+            failedUntil[id.rawValue] = current.addingTimeInterval(CataloguePictureLoader.pictureRetryDelay)
         }
         return nil
+    }
+
+    private func isFailed(_ key: String) -> Bool {
+        if let until = failedUntil[key], until > now() {
+            return true
+        }
+        return false
     }
 
     private func pauseAfterFailure() {
