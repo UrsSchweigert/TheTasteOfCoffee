@@ -73,6 +73,14 @@ final class CatalogueDescriptionTests: XCTestCase {
         }
     }
 
+    /// The credit text of the paragraph is the same words as the credit row's key, in both languages.
+    func testTheInlineCreditTextEqualsTheCreditRowsText() throws {
+        for language in ["en", "de"] {
+            let bundle = try XCTUnwrap(Bundle(for: AppBundleToken.self).path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+            XCTAssertEqual(L10n.catalogueCreditText(bundle: bundle), String(localized: "catalogue.credit", bundle: bundle))
+        }
+    }
+
     func testTheApiSessionWritesNoDiskCache() {
         let configuration = APIClient.makeSession().configuration
         XCTAssertNil(configuration.urlCache)

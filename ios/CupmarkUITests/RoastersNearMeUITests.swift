@@ -77,8 +77,7 @@ final class RoastersNearMeUITests: XCTestCase {
     }
 
     /// The roaster mark (M7-T113) stands left of the name on every CoffeeDB row of the list, matched and unrecognised
-    /// (M7-T132). The mark is decoration and hidden from VoiceOver, so the test looks at the pixels: the first 36 pt of the
-    /// row hold nothing but the badge (the text starts after it), and the cream glyph must show there.
+    /// (M7-T132). The mark is decoration and hidden from VoiceOver, so the test looks at the pixels:     /// row hold nothing but the badge (the text starts after it), and the cream glyph must show there.
     @MainActor
     func testEveryCoffeeDBRowShowsTheRoasterMark() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
@@ -96,12 +95,16 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertGreaterThan(creamPixelsInBadge(of: cityless), 15, "the unrecognised row has no roaster mark")
     }
 
-    /// Light pixels in the first 36 pt of a row's picture.
+    /// Cream pixels (Theme.cream, 243/227/200) inside the espresso badge only: the badge is 32 x 32 pt (20 pt glyph and 6 pt
+    /// padding), at the leading edge of the row and centred on its height. Nothing else of the row is in this box, and a
+    /// light background or light text elsewhere does not match the tight colour window.
     private func creamPixelsInBadge(of element: XCUIElement) -> Int {
         guard let cgImage = element.screenshot().image.cgImage else { return 0 }
         let scale = Double(cgImage.width) / Double(max(element.frame.width, 1))
-        let width = min(Int(36 * scale), cgImage.width)
-        guard width > 0, let cropped = cgImage.cropping(to: CGRect(x: 0, y: 0, width: width, height: cgImage.height)) else { return 0 }
+        let side = Int(32 * scale)
+        let top = max((cgImage.height - side) / 2, 0)
+        let box = CGRect(x: 0, y: top, width: min(side, cgImage.width), height: min(side, cgImage.height - top))
+        guard box.width > 0, box.height > 0, let cropped = cgImage.cropping(to: box) else { return 0 }
         var pixels = [UInt8](repeating: 0, count: cropped.width * cropped.height * 4)
         guard let context = CGContext(
             data: &pixels, width: cropped.width, height: cropped.height, bitsPerComponent: 8, bytesPerRow: cropped.width * 4,
@@ -109,8 +112,11 @@ final class RoastersNearMeUITests: XCTestCase {
         ) else { return 0 }
         context.draw(cropped, in: CGRect(x: 0, y: 0, width: cropped.width, height: cropped.height))
         var count = 0
-        for index in stride(from: 0, to: pixels.count, by: 4) where pixels[index] > 200 && pixels[index + 1] > 180 && pixels[index + 2] > 150 {
-            count += 1
+        for index in stride(from: 0, to: pixels.count, by: 4) {
+            let red = Int(pixels[index]), green = Int(pixels[index + 1]), blue = Int(pixels[index + 2])
+            if abs(red - 243) <= 12, abs(green - 227) <= 14, abs(blue - 200) <= 15 {
+                count += 1
+            }
         }
         return count
     }

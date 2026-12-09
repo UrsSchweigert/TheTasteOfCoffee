@@ -292,7 +292,9 @@ enum UITestKit {
     static func coffeePageCreditShown(in app: XCUIApplication) -> Bool {
         let row = element("catalogue-coffee-page-credit", in: app)
         let words = element("catalogue-coffee-page-description", in: app)
-        _ = row.waitForExistence(timeout: 5) || words.waitForExistence(timeout: 5)
+        let either = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ["catalogue-coffee-page-credit", "catalogue-coffee-page-description"])).firstMatch
+        _ = either.waitForExistence(timeout: 10)
         if words.exists {
             return scrollUntilHittable(words, in: app) && words.label.hasSuffix("(Data by coffeeDB)")
         }

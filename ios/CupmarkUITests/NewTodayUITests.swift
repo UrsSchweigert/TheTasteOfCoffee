@@ -1,6 +1,6 @@
 import XCTest
 
-/// The "New today" section of the title screen (M7-T102, ADR 0073): up to three bag cards between Nearby and Community,
+/// The "Highlight of the day" section (was "New today", M7-T137) of the title screen (M7-T102, ADR 0073): up to three bag cards between Nearby and Community,
 /// a tap opens the coffee page, "Add to shelf" there puts a bag on the shelf, and the section is gone when the lookup is
 /// off. The stub API answers `GET /catalogue_daily` with three made-up coffees (`-CupmarkUITestCataloguePick ok`);
 /// nothing is typed (invariant 1).
@@ -20,19 +20,19 @@ final class NewTodayUITests: XCTestCase {
         UITestKit.element(identifier, in: app)
     }
 
-    /// Three cards under the "New today" header, above Community, each a button of at least 44 points that
-    /// VoiceOver reads as "<coffee>, <roaster>, new today".
+    /// Three cards under the "Highlight of the day" header, above Community, each a button of at least 44 points that
+    /// VoiceOver reads as "<coffee>, <roaster>, highlight of the day".
     @MainActor
     func testThreeCardsShowAboveCommunityWithTheirSpokenLabels() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
         let header = element("home-new-today-header", in: app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no New today header on the title screen")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no Highlight of the day header on the title screen")
 
         let cards = app.buttons.matching(identifier: "home-new-today-card")
         XCTAssertEqual(cards.count, 3, "three cards")
-        XCTAssertEqual(cards.element(boundBy: 0).label, "\(firstCoffee), \(firstRoaster), new today")
-        XCTAssertEqual(cards.element(boundBy: 1).label, "Cupmark Daily Lot Two, Cupmark Second Roastery, new today")
-        XCTAssertEqual(cards.element(boundBy: 2).label, "Cupmark Daily Lot Three, Cupmark Third Roasters, new today")
+        XCTAssertEqual(cards.element(boundBy: 0).label, "\(firstCoffee), \(firstRoaster), highlight of the day")
+        XCTAssertEqual(cards.element(boundBy: 1).label, "Cupmark Daily Lot Two, Cupmark Second Roastery, highlight of the day")
+        XCTAssertEqual(cards.element(boundBy: 2).label, "Cupmark Daily Lot Three, Cupmark Third Roasters, highlight of the day")
         for index in 0..<3 {
             XCTAssertGreaterThanOrEqual(cards.element(boundBy: index).frame.height, 44 - 0.01, "a 44 point target")
         }
@@ -47,12 +47,12 @@ final class NewTodayUITests: XCTestCase {
         XCTAssertTrue(firstCard.insetBy(dx: -2, dy: -2).contains(lookMarkers.firstMatch.frame.origin), "the look is on the first card")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "catalogue-picture").count, 0, "no picture tile on a card")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "catalogue-picture-placeholder").count, 0, "no placeholder tile on a card")
-        XCTAssertEqual(cards.element(boundBy: 0).label, "\(firstCoffee), \(firstRoaster), new today", "the look changes nothing VoiceOver reads")
+        XCTAssertEqual(cards.element(boundBy: 0).label, "\(firstCoffee), \(firstRoaster), highlight of the day", "the look changes nothing VoiceOver reads")
 
         // Community is the section right under it (and above "Your bags": ExploreSectionUITests).
         let community = element("home-community-header", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(community, in: app), "Community")
-        XCTAssertLessThan(cards.element(boundBy: 2).frame.maxY, community.frame.minY, "New today sits above Community")
+        XCTAssertLessThan(cards.element(boundBy: 2).frame.maxY, community.frame.minY, "Highlight of the day sits above Community")
     }
 
     /// A tap opens the coffee page (picture, name, credit); its "Add to shelf" and one more tap on Save put the bag on
@@ -77,6 +77,10 @@ final class NewTodayUITests: XCTestCase {
         // M7-T135: the text stands directly under the coffee's name, and the credit follows it in brackets, a link in the
         // same paragraph (no separate credit row while the text shows).
         XCTAssertLessThan(name.frame.maxY, element("catalogue-coffee-page-description-header", in: app).frame.minY, "the text is under the name")
+        let firstFact = element("catalogue-coffee-page-origin", in: app)
+        if firstFact.exists {
+            XCTAssertLessThan(words.frame.maxY, firstFact.frame.minY, "the text is above the facts")
+        }
         XCTAssertTrue(words.label.hasSuffix("(Data by coffeeDB)"), "the credit follows the text in brackets: \(words.label)")
         XCTAssertTrue(words.links["Data by coffeeDB"].exists || app.links["Data by coffeeDB"].exists, "the credit is a link")
         XCTAssertFalse(element("catalogue-coffee-page-credit", in: app).exists, "the credit is not a second row")
@@ -102,7 +106,7 @@ final class NewTodayUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "off"])
         let community = app.buttons["home-explore-community"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(community, in: app), "Community is shown")
-        XCTAssertFalse(element("home-new-today-header", in: app).waitForExistence(timeout: 3), "no New today header")
+        XCTAssertFalse(element("home-new-today-header", in: app).waitForExistence(timeout: 3), "no Highlight of the day header")
         XCTAssertEqual(app.buttons.matching(identifier: "home-new-today-card").count, 0)
     }
 }

@@ -265,7 +265,7 @@ final class BagLookUITests: XCTestCase {
     @MainActor
     private func firstCard(_ app: XCUIApplication) -> XCUIElement {
         let header = UITestKit.element("home-new-today-header", in: app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no New today header on the title screen")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no Highlight of the day header on the title screen")
         let card = app.buttons.matching(identifier: "home-new-today-card").element(boundBy: 0)
         XCTAssertTrue(card.waitForExistence(timeout: 30), "the cards did not appear")
         XCTAssertTrue(UITestKit.element("home-new-today-look", in: app).waitForExistence(timeout: 30), "the first card did not get its bag look")
@@ -324,7 +324,7 @@ final class BagLookUITests: XCTestCase {
         let arguments = ["-CupmarkUITestCataloguePick", "ok", BagLookUITests.markers, "-CupmarkUITestPlainProductShot"]
         let app = UITestKit.launch(screen: "shelf", extraArguments: arguments)
         let header = UITestKit.element("home-new-today-header", in: app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no New today header on the title screen")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no Highlight of the day header on the title screen")
         let card = app.buttons.matching(identifier: "home-new-today-card").element(boundBy: 0)
         XCTAssertTrue(card.waitForExistence(timeout: 30), "the cards did not appear")
         let marker = UITestKit.element("home-new-today-label-picture", in: app)
