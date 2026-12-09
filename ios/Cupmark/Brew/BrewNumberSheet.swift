@@ -49,6 +49,7 @@ struct BrewNumberSheet: View {
                 }
                 .padding()
             }
+            .marbleScreen()
             .navigationTitle(Text(title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

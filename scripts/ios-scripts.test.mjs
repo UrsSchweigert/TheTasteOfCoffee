@@ -1685,7 +1685,9 @@ test('the rating has no typed text, takes its lists, scale and limit from the vo
   }
   // Every list is the generated one, in vocabulary order.
   const screen = read('ios/Cupmark/Rating/RatingScreen.swift');
-  assert.match(screen, /ForEach\(Vocabulary\.Criterion\.allCases\)/);
+  // M14-T18: the screen shows the criteria the model says (all of them, or Overall behind the fold); the model's list is the generated one.
+  assert.match(screen, /ForEach\(model\.shownCriteria\)/);
+  assert.match(read('ios/Cupmark/Rating/RatingFormModel.swift'), /Vocabulary\.Criterion\.allCases/);
   assert.match(screen, /ForEach\(Vocabulary\.IntensityDimension\.allCases\)/);
   assert.match(screen, /ForEach\(Vocabulary\.IntensityLevel\.allCases\)/);
   // M2-T140: one row of beans per criterion on the draft's scale, no slider.
@@ -3073,6 +3075,8 @@ const SCREEN_STRUCTS = {
   'UITestSupport/UITestBeanRatingScreen.swift': ['UITestBeanRatingScreen'],
   // M2-T124: the welcome sheet over the title screen.
   'Welcome/WelcomeScreen.swift': ['WelcomeScreen'],
+  // M14-T15: the number sheet of the brew form, a sheet on the marble.
+  'Brew/BrewNumberSheet.swift': ['BrewNumberSheet'],
   'AccountDeletion/AccountDeletionScreen.swift': ['AccountDeletionScreen', 'AccountDeletionProgressView'],
   'Auth/SignInView.swift': ['SignInView'],
   'BeanEntry/BeanEntryScreen.swift': ['BeanEntryScreen'],
