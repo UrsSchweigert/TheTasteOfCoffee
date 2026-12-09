@@ -6,13 +6,14 @@
 // What its role may do, and nothing more:
 // - the table: items of visits, bags, photos and their audit records;
 // - `uploads/operator/*`: PutObject (the presigned POST target is signed with the role)
-//   and GetObject (read the raw upload, check it, strip it). No delete: the 1-day
-//   lifecycle rule of `uploads/` removes the raw object;
+//   and GetObject (read the raw upload, check it, strip it), DeleteObject and
+//   DeleteObjectVersion (the backend removes the raw upload with every version; the 1-day
+//   lifecycle rule of `uploads/` is the backstop);
 // - `operator-captures/*`: read, write and delete of objects and of versions (the stripped
 //   copies; ADR 0088 point 7);
 // - `catalogue/*`: PutObject, DeleteObject and DeleteObjectVersion (the fallback picture,
 //   addendum 2 points 3 and 5); no read, no list;
-// - `s3:ListBucketVersions` on the photo bucket for those two delete prefixes only.
+// - `s3:ListBucketVersions` on the photo bucket for those three prefixes only.
 // The delete actions are outside the guardrail boundary of ADR 0016 until the owner has
 // approved the change (ADR 0088 Open item 2): scripts/aws/cupmark-boundary-policy.json.
 //
@@ -37,7 +38,6 @@ export const CAPTURE_PICTURE_PREFIX = 'catalogue/';
 
 /** Actions on the table: the capture items and their audit records, no scan, no other index. */
 export const CAPTURE_TABLE_ACTIONS = [
-  'dynamodb:BatchWriteItem',
   'dynamodb:DeleteItem',
   'dynamodb:GetItem',
   'dynamodb:PutItem',
@@ -72,7 +72,7 @@ export const CAPTURE_ROUTES: readonly CaptureRoute[] = [
 ];
 
 /** Prefixes whose object versions this function may list and delete (ADR 0017's pattern). */
-export const CAPTURE_VERSION_PREFIXES = [OPERATOR_CAPTURE_PREFIX, CAPTURE_PICTURE_PREFIX] as const;
+export const CAPTURE_VERSION_PREFIXES = [OPERATOR_UPLOAD_PREFIX, OPERATOR_CAPTURE_PREFIX, CAPTURE_PICTURE_PREFIX] as const;
 
 export interface CupmarkAdminCaptureProps {
   readonly stage: StageName;
@@ -115,7 +115,9 @@ export class CupmarkAdminCapture extends Construct {
         // The presigned POST is signed with this role, and completion reads the raw upload.
         new iam.PolicyStatement({
           sid: 'OperatorRawUploads',
-          actions: ['s3:GetObject', 's3:PutObject'],
+          // Delete and DeleteObjectVersion: completion and the delete routes remove the raw upload,
+          // every version and delete marker (covered by the boundary's existing `uploads/*` delete).
+          actions: ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:GetObject', 's3:PutObject'],
           resources: [photos.arnForObjects(`${OPERATOR_UPLOAD_PREFIX}*`)],
         }),
         new iam.PolicyStatement({

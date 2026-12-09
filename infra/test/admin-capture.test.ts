@@ -88,7 +88,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   });
 
   describe('the role', () => {
-    it('allows exactly: the table, raw operator uploads (get, put), operator captures (get, put, delete, delete version), catalogue copies (put, delete, delete version) and the version listing of those two prefixes', () => {
+    it('allows exactly: the table, raw operator uploads (get, put, delete, delete version), operator captures (get, put, delete, delete version), catalogue copies (put, delete, delete version) and the version listing of those three prefixes', () => {
       const byId = Object.fromEntries(statements(role).map((s) => [s.Sid ?? '', s]));
       expect(Object.keys(byId).sort()).toEqual([
         'CapturePictureCopies',
@@ -102,7 +102,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(JSON.stringify(byId.Table?.Resource)).not.toContain('/index/');
       expect(byId.OperatorRawUploads).toMatchObject({
         Effect: 'Allow',
-        Action: ['s3:GetObject', 's3:PutObject'],
+        Action: ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:GetObject', 's3:PutObject'],
         Resource: objects('uploads/operator/'),
       });
       expect(byId.OperatorCaptures).toMatchObject({
@@ -119,11 +119,11 @@ describe.each(STAGES)('stage %s', (stage) => {
         Effect: 'Allow',
         Action: 's3:ListBucketVersions',
         Resource: { 'Fn::GetAtt': [photosId, 'Arn'] },
-        Condition: { StringLike: { 's3:prefix': ['operator-captures/*', 'catalogue/*'] } },
+        Condition: { StringLike: { 's3:prefix': ['uploads/operator/*', 'operator-captures/*', 'catalogue/*'] } },
       });
     });
 
-    it('has no delete on uploads/, no read of catalogue/, no Deny, no wildcard resource and no action wildcard', () => {
+    it('has no grant on the rest of uploads/, no read of catalogue/, no Deny, no wildcard resource and no action wildcard', () => {
       for (const s of statements(role)) {
         expect(s.Effect).toBe('Allow');
         for (const a of list(s.Action)) expect(a, a).not.toContain('*');
