@@ -103,9 +103,9 @@ final class SubscriptionStoreTests: XCTestCase {
     func testProductsLoadByIDInPlanOrderWithStoreKitsPrices() async {
         let service = FakeStoreKitService()
         service.setListings([
-            StoreListing(id: monthly, displayName: "Monthly", description: "M", displayPrice: "2,99 €"),
+            StoreListing(id: monthly, displayName: "Monthly", description: "M", displayPrice: "3,99 €"),
             StoreListing(id: "other.product", displayName: "Other", description: "O", displayPrice: "1,00 €"),
-            StoreListing(id: annual, displayName: "Yearly", description: "Y", displayPrice: "19,99 €"),
+            StoreListing(id: annual, displayName: "Yearly", description: "Y", displayPrice: "29,99 €"),
         ])
         let store = launch(service)
         XCTAssertEqual(store.products, [])
@@ -114,7 +114,7 @@ final class SubscriptionStoreTests: XCTestCase {
 
         XCTAssertEqual(store.products.map(\.id), [annual, monthly])
         XCTAssertEqual(store.products.map(\.plan), [.exploreAnnual, .exploreMonthly])
-        XCTAssertEqual(store.products.map(\.displayPrice), ["19,99 €", "2,99 €"])
+        XCTAssertEqual(store.products.map(\.displayPrice), ["29,99 €", "3,99 €"])
     }
 
     // MARK: - Purchase

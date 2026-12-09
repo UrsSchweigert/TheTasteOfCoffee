@@ -1999,6 +1999,60 @@
         }
       }
     },
+    "brew.number.done" : {
+      "comment" : "Brew form, number sheet: the button that closes the sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "brew.number.typical" : {
+      "comment" : "Brew form, number sheet: heading of the chips of values that published recipes of the method use.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üblich für diese Methode"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typical for this method"
+          }
+        }
+      }
+    },
+    "brew.number.choose" : {
+      "comment" : "Brew form: VoiceOver action of a number row that opens the sheet with the wheel and the chips.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wert wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Value"
+          }
+        }
+      }
+    },
     "brew.dose.clear" : {
       "comment" : "Accessibility label of the button that clears the dose.",
       "extractionState" : "manual",
@@ -15481,6 +15535,60 @@
         }
       }
     },
+    "explore.recipe.most_chosen" : {
+      "comment" : "Bean page, recipe section: label of the step most chosen by the community's top group for a machine method (ADR 0071). The server sends no rater count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community, am häufigsten gewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community, most chosen"
+          }
+        }
+      }
+    },
+    "explore.recipe.machine_strength" : {
+      "comment" : "Bean page, recipe section: name of the strength wheel of a machine method.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stärke"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength"
+          }
+        }
+      }
+    },
+    "explore.recipe.machine_amount" : {
+      "comment" : "Bean page, recipe section: name of the amount wheel of a machine method.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        }
+      }
+    },
     "explore.recipe.community" : {
       "comment" : "Bean page, recipe section: label of a range from the community's top-scoring quarter of cups (ADR 0047). The server sends no rater count for it.",
       "extractionState" : "manual",
@@ -16673,6 +16781,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "From the roaster: %@"
+          }
+        }
+      }
+    },
+    "rating.fold" : {
+      "comment" : "Rating screen: the row that stands for the seven scores besides Overall, which are prefilled from the last rating of this bag; a tap opens them.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie beim letzten Mal: ändern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same as last time: change"
+          }
+        }
+      }
+    },
+    "rating.fold.hint" : {
+      "comment" : "Rating screen: VoiceOver hint of the fold row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die sieben anderen Bewertungen mit den Werten vom letzten Mal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the seven other scores with the values from last time."
           }
         }
       }

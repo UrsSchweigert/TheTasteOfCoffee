@@ -72,6 +72,10 @@ class AccessibilityUITestCase: XCTestCase {
         if size != .standard {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size.rawValue]
         }
+        // The audits look at all eight rows of a rating (M14-T18 folds seven of them when the bag has a rating).
+        if screen.rawValue.hasPrefix("rating") {
+            app.launchArguments.append(UITestKit.ratingRowsOpenArgument)
+        }
         app.launch()
         return app
     }

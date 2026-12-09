@@ -103,3 +103,4 @@ What this costs, what it rules out, when to revisit.
 - [0077 Prices: 3.99 EUR a month, 29.99 EUR a year](0077-prices-3-99-a-month-29-99-a-year.md)
 - [0078 An AI coach that explains the dial-in advice, with Claude Haiku on Amazon Bedrock](0078-ai-coach-with-claude-haiku.md)
 - [0079 Minimum of 3 distinct raters](0079-minimum-of-3-distinct-raters.md)
+- [0080 The rating in two layers](0080-rating-in-two-layers.md)

@@ -25,6 +25,12 @@ import Observation
 ///   an earlier brew of the same bag; else of the same bean on any bag; else, for a brew
 ///   started as a repeat of the last brew, that brew's rating (ADR 0026, Addendum M2-T27).
 ///   A later brew's rating is never offered.
+/// - The rating in two layers (M14-T18, ADR 0080): when the screen asks for it (`layers`) and the brew is unrated and
+///   its bag has an earlier rating (`.sameBag`) with all seven other scores, the seven criteria besides Overall are
+///   prefilled from that rating and folded behind "Same as last time: change"; Overall is first and the rating can be
+///   saved once it is set. All eight scores are stored as with any rating, and a row that is changed wins. The first
+///   rating of a bag, and a brew whose offer comes from another bag or a repeated brew, keep all eight rows open and
+///   the "Start from the last rating" pill. Intensities, notes and buy again are never prefilled.
 /// - Averages in context (M2-T48): `markers(for:)` gives a criterion's bean row the mean of the
 ///   user's OTHER rated, not removed brews of the same shelf entry (this brew is left out,
 ///   `StatisticsRules.coffeeAverages(excluding:)`), and the optional community value (M4). It
@@ -91,6 +97,12 @@ final class RatingFormModel {
     /// Empty before enough brews are rated. Never stored or sent.
     private(set) var usualNotes: [Vocabulary.FlavourNote] = []
 
+    /// Whether the seven criteria besides Overall were prefilled from the bag's last rating and are folded (M14-T18,
+    /// ADR 0080). Fixed when the screen opens.
+    private(set) var usesFold = false
+    /// Whether the folded rows were opened ("Same as last time: change").
+    private(set) var isFoldOpen = false
+
     /// Stores the rating and saves (`AccountStore.rateBrew`). Tests replace it to make the
     /// write fail.
     private let rate: (AccountStore, StoredBrew, RatingValues) throws -> Void
@@ -103,6 +115,7 @@ final class RatingFormModel {
         store: AccountStore,
         repeatedFrom: UUID? = nil,
         haptics: any Haptics = SystemHaptics(),
+        layers: Bool = false,
         rate: @escaping (AccountStore, StoredBrew, RatingValues) throws -> Void = { store, brew, rating in
             try store.rateBrew(brew, rating: rating)
         }
@@ -130,6 +143,12 @@ final class RatingFormModel {
             lastRating = offer?.rating
             lastRatingSource = offer?.source
             failure = nil
+            if layers, offer?.source == .sameBag, let rating = offer?.rating,
+               let prefilled = RatingFormModel.prefilledOthers(from: rating) {
+                draft = prefilled
+                openedDraft = prefilled
+                usesFold = true
+            }
         } else {
             bean = ShelfBeanSummary(nil)
             method = nil
@@ -144,6 +163,43 @@ final class RatingFormModel {
         otherBrews = RatingFormModel.averagesOfOthers(brewLocalID: localID, store: store)
         reference = RatingReferenceLine.match(for: brew?.shelfEntry)
         usualNotes = failure == .notFound ? [] : UsualNotes.notes(excluding: localID, store: store)
+    }
+
+    /// The criteria besides Overall, in vocabulary order: the seven rows the fold hides.
+    static var foldedCriteria: [Vocabulary.Criterion] {
+        Vocabulary.Criterion.allCases.filter { criterion in criterion != .overall }
+    }
+
+    /// A draft with the seven other scores of `rating` and no Overall, nil when one of the seven is missing (then
+    /// nothing is folded and all eight rows stay open).
+    static func prefilledOthers(from rating: RatingValues) -> RatingDraft? {
+        var draft = RatingDraft()
+        for criterion in foldedCriteria {
+            guard let score = rating.score(for: criterion) else {
+                return nil
+            }
+            draft.setScore(score, for: criterion)
+        }
+        return draft
+    }
+
+    /// The criteria whose rows the screen shows, in order: Overall first with the seven others behind the fold, or all
+    /// in vocabulary order.
+    var shownCriteria: [Vocabulary.Criterion] {
+        guard usesFold else {
+            return Vocabulary.Criterion.allCases
+        }
+        return isFoldOpen ? [.overall] + RatingFormModel.foldedCriteria : [.overall]
+    }
+
+    /// Whether the fold row "Same as last time: change" is shown.
+    var showsFold: Bool {
+        usesFold && !isFoldOpen
+    }
+
+    /// Opens the seven prefilled rows with their values.
+    func openFold() {
+        isFoldOpen = true
     }
 
     /// The averages of the other rated brews of `brewLocalID`'s shelf entry; empty when the
@@ -229,6 +285,12 @@ final class RatingFormModel {
     /// repeated brew; ADR 0026, addendum M2-T27).
     var offersLastRating: Bool {
         lastRating != nil && failure != .notFound && !isReadOnly
+    }
+
+    /// Whether the screen shows the "Start from the last rating" pill: the offer exists and the fold does not replace it
+    /// (ADR 0080).
+    var showsLastRatingPill: Bool {
+        offersLastRating && !usesFold
     }
 
     /// Whether `brew` was stored with a newer vocabulary than this build bundles.

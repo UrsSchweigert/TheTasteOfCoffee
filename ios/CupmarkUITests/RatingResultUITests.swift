@@ -15,9 +15,8 @@ final class RatingResultUITests: XCTestCase {
         let save = app.buttons["brew-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 15), "the brew form")
         save.tap()
-        let useLast = app.buttons["rating-use-last"]
-        XCTAssertTrue(useLast.waitForExistence(timeout: 15), "the last rating")
-        useLast.tap()
+        XCTAssertTrue(app.buttons["rating-fold"].waitForExistence(timeout: 15), "the folded last rating")
+        UITestKit.scoreOverall(in: app)
         let pill = app.buttons["rating-save-pill"]
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: pill)
         XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed)
