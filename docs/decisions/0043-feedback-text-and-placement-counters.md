@@ -40,4 +40,4 @@ The owner asked for (1) a way to see how often placed and affiliate entries (pre
 - Held in one defaults key (`placementEventsHeld`, privacy manifest reason CA92.1), not in the SwiftData store; "Remove local data" and account deletion forget it. No placement surface is built and the batcher is not wired into the app yet: the first placement surface records through it and calls its send on the foreground.
 
 ## Addendum (2026-12-09): ADR 0087
-The consent that this ADR relies on may become on by default and switchable off by anyone, if the lawyer approves (ADR 0087, pending, built dark). Until then the opt-in described here is unchanged.
+ADR 0087 concerns the aggregates consent (and the shelf statistics flag); the consent line of this ADR is unchanged.

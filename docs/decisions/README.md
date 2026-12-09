@@ -108,5 +108,6 @@ What this costs, what it rules out, when to revisit.
 - [0082 Brew tutorials](0082-brew-tutorials.md)
 - [0083 Early appeal, paid personal features and the empty state](0083-early-appeal-and-paid-personal-features.md)
 - [0084 Owner answers on operator text, picture budget and the free tutorial](0084-owner-answers-offers-text-picture-cap.md)
+- [0085 Made-up raters may be written into the dev stage with one tool](0085-made-up-raters-in-the-dev-stage.md)
 - [0086 Operator-only shelf statistics per coffee](0086-operator-shelf-statistics.md)
 - [0087 Sharing consent on by default, switchable off by anyone (planned, pending the lawyer)](0087-sharing-consent-on-by-default-pending-lawyer.md)
