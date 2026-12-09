@@ -150,7 +150,6 @@ enum L10n {
     static var labelPhotoNoMorePhotos: LocalizedStringKey { "label_photo.no_more_photos" }
     static var labelPhotoDailyLimit: LocalizedStringKey { "label_photo.daily_limit" }
     // Shelf, shelf entries and sync issues (M2-T18).
-    static var shelfHeader: LocalizedStringKey { "shelf.header" }
     static var shelfEmpty: LocalizedStringKey { "shelf.empty" }
     // A bag can be finished (M2-T68, ADR 0038).
     static var shelfFinishedHeader: LocalizedStringKey { "shelf.finished.header" }
@@ -867,8 +866,6 @@ enum L10n {
     /// What VoiceOver reads for the "Your week" card: the three numbers with their names, or the invitation.
     static func homeWeekSpoken(_ brews: String, _ average: String, _ note: String, bundle: Bundle = .main) -> String { String(localized: "home.week.spoken \(brews) \(average) \(note)", bundle: bundle) }
     static func homeWeekEmptySpoken(bundle: Bundle = .main) -> String { String(localized: "home.week.empty_spoken", bundle: bundle) }
-    static var homePhotosGallery: LocalizedStringKey { "home.photos.gallery" }
-    static var homePhotosEmpty: LocalizedStringKey { "home.photos.empty" }
     static func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String { String(localized: "home.photo.caption \(method) \(day)", bundle: bundle) }
     static func homeAddBrewHint(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.add_brew.hint \(bag)", bundle: bundle) }
     // The Add Brew pill names its bag (M14-T3): what VoiceOver reads, "Add Brew, <bag>" (without a bag `homeAddBrew` alone).

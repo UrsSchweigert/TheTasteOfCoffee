@@ -8209,7 +8209,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: a UI test that records the frames of the criteria rows and the pill before and after the first tap (unchanged except the tapped control), at the default and a large text size.
 
 ### M14-T38 iOS: remove the dead code of the old photo grid and the "Your bags" header
-- status: todo
+- status: done (2026-12-09; unit tests and the smoke set ran on the Mac)
 - owner: ios-engineer
 - depends: M14-T20
 - implements: review of the batch ios-home (M14-T20 left the code of the title screen's photo grid and its strings unused)
@@ -8235,6 +8235,7 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 | alone (human) | M15-T14, T15 | lawyer and App Privacy; sign-off and switch-on |
 
 ### M15-T1 Verify: Claude Haiku 5.5 on Bedrock, region, price and data terms
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): deleted `RecentPhotosModel`, `HomeRecentPhotosView`, `HomeRecentPhotoRow`, `HomePhotosHeader`, their unit tests, and the strings `home.photos.empty`, `home.photos.gallery`, `shelf.header`. `home.photos.header` stays (the Brew Shots row reads it) and `HomeRecentPhotosLayout` keeps its `listMargin` (read by `BagPackagePhoto`). Script tests updated.
 - status: done (2026-12-08, public AWS sources: Haiku 5.5 has no in-region option in eu-central-1; the profile `eu.anthropic.claude-haiku-5-5` routes within the EU (Frankfurt, Stockholm, Milan, Spain, Ireland, Paris); about 0.11 / 0.55 USD per million tokens. The owner accepted EU-wide processing for the coach. Open for the deploy: confirm the destination regions with GetInferenceProfile and the account quota)
 - owner: planner (the lead, from current AWS documentation and price pages)
 - batch: alone (verify)
