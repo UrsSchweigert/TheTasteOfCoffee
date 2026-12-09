@@ -3036,6 +3036,8 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 
 ## M4 Paid tier
 
+Admin chain (owner, 2026-12-09, "start going out and scan coffees"): the admin hosting and page (M4-T39, M4-T56, M4-T40) are moved up as the first half of the phone-first shop capture path; the order, batches and owner approvals are in the "Queue order" block at the top of M11.
+
 Goal: subscribers see Explore; free users see the give-to-get teaser. Planned 2026-11-30 into M4-T1 to M4-T42 below (the owner's cost decisions come first); the first free tasks are T1 to T9.
 
 ### Decisions for the owner (M4 planning, 2026-11-30)
@@ -3555,7 +3557,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A separate user pool `cupmark-<stage>-operator` (sign-up disabled, admin-created users, one per admin, a group the owner or a named deputy changes (ADR 0060 addendum), TOTP required, no SMS) and an authorizer for the admin routes that accepts only that pool's tokens; template tests: no fixed-fee resource, tags and prefix present, the app pool untouched.
 
 ### M4-T39 Infra: admin page hosting
-- status: blocked (decision 1 approved by the owner 2026-12-01; waits for T33 and T38; the deploy still needs the owner's approval)
+- status: todo (2026-12-09: T33 and T38 are done, so the build and `cdk synth` can start; decision 1 approved by the owner 2026-12-01; the deploy itself is M11-T17 and needs the owner's yes, see the Queue order of M11)
 - owner: infra-engineer
 - needs: human to deploy (the owner approves the cost and the deploy; expected 0 to 1 EUR a month).
 - depends: M4-T33, M4-T38
@@ -3563,11 +3565,23 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - acceptance:
   - A private S3 bucket and a CloudFront distribution with origin access control on the default CloudFront domain, response headers for a strict content security policy (no inline script from other origins), no WAF, no custom domain, no Route 53; bucket and distribution `cupmark-` prefixed and tagged; template tests assert no WAF, no fixed-fee resource and that the bucket is not public.
   - Deploys the files of T40 from `admin/` through the existing pipeline's rules (no new deploy role; if one is needed it is an owner action, ADR 0009).
+  - Added 2026-12-09 for the shop capture (M11): the content security policy `connect-src` names only the admin API origin, the operator pool's Cognito endpoint in eu-central-1 and the photo bucket's regional S3 endpoint (the presigned PUT of M11-T5), nothing else; the policy allows a same-origin service worker (`worker-src 'self'`); the admin API's CORS allows only the distribution's origin. The distribution's domain is known only after it exists, so the hosting is created first and the CORS values follow from its output in the same stack (no circular reference; template test).
+
+### M4-T56 Admin page: shell, sign-in and the first view (the base of the shop capture)
+- status: todo (added 2026-12-09, a first cut of M4-T40 so the phone-first page can be built and deployed before every view exists)
+- owner: backend-engineer (plain HTML and TypeScript compiled by the existing toolchain; no framework or third-party script loaded at run time, invariant 7)
+- depends: M4-T36, M4-T39 (built and synthesised; no deploy needed to start)
+- implements: ADR 0048; owner request of 2026-11-30; owner request of 2026-12-09 (walk into shops with it)
+- acceptance:
+  - A static page in `admin/` with sign-in through the operator pool (TOTP), a bottom menu that fits a thumb and one first view that is read-only: nightly health and the audit log from the T36 routes. A signed-out visitor sees only the sign-in; a token of the app's pool never signs in.
+  - All the phone-first rules of M4-T40's third bullet, as tests: viewport tag, one column, 44 px tap targets, no fixed width over 360 px in the built CSS, 16 px inputs, light and dark mode, safe areas, no horizontal scroll at 360 px.
+  - Vitest with jsdom for the sign-in and the first view from fixed responses; the built page loads no external script or style; text is `textContent` only (a test with markup). `scripts/check-no-free-text.sh` passes with no allowance in `admin/`; the sign-in code field is an exception only if the check already allows the operator login (otherwise raise it, do not change the check).
+  - Not deployed by this task. The views of M4-T40 and the capture view of M11-T12 are added on top of this shell.
 
 ### M4-T40 Admin web page
-- status: blocked (waits for T36, T39)
+- status: todo (2026-12-09: T36 and T37 are done; builds after M4-T56 and keeps the other views below; the shop capture does not wait for it)
 - owner: backend-engineer (plain HTML and TypeScript compiled by the existing toolchain; no framework or third-party script loaded at run time, invariant 7)
-- depends: M4-T36, M4-T37, M4-T39
+- depends: M4-T56, M4-T36, M4-T37, M4-T39
 - implements: ADR 0048; owner request of 2026-11-30
 - acceptance:
   - A failed audit write raises a metric and an alarm on the existing alerts topic (deferred from M4-T35 by the owner on 2026-12-04; ADR 0048 addendum). The log metric filter is a billed custom metric: state the cost in the pull request.
@@ -3577,7 +3591,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Not deployed by this task.
 
 ### M4-T41 On-demand bean validation (rules first, optional model)
-- status: blocked (owner chose rules only first on 2026-12-01: build the rules part when T35 and T37 are done; the optional model step stays unapproved and is not built)
+- status: todo (T35 and T37 are done, 2026-12-09; owner chose rules only first on 2026-12-01: build the rules part; the optional model step stays unapproved and is not built)
 - owner: backend-engineer
 - needs: human. If the owner wants the model: enable model access in the AWS console for the chosen model in the EU region, confirm the EU inference profile counts as inside the EU, set the per-run item cap and the monthly cost ceiling. The rules part needs no approval and can be built first.
 - depends: M4-T35, M4-T37
@@ -5925,6 +5939,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - batch: alone (human)
 - needs: human. The owner approves the cost (0 to 1 EUR a month, ADR 0048) and the first dev deploy of the admin page hosting (M4-T39) with the files of M4-T40 and M8-T16 to T18; the owner, or the deputy the owner named, creates one login per admin in `cupmark-dev-operator` (TOTP). A `human` issue is opened when this is actionable.
 - depends: M4-T39, M8-T16, M8-T17, M8-T18, M8-T26
+- note (2026-12-09): the hosting deploy, its cost approval and the first admin logins now come earlier through M11-T17 and M11-T18 (the shop capture path); this task then only adds the M8 views to that deploy and the check of them.
 - implements: ADR 0048; ADR 0060 addendum (admins are a group)
 - acceptance:
   - The owner reports that each admin signs in with TOTP and the queue view loads. Prod is not touched.
@@ -6716,28 +6731,51 @@ Design rules the ADR (T1) must keep (from the owner's request and CLAUDE.md):
 
 Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by the first dev bill). Per bag: photo only, one small-model call, about 0.003 to 0.02 EUR; photo plus web search (several model turns, search results read, 2 to 5 search queries), about 0.05 to 0.30 EUR. One shop visit of 60 bags: about 0.2 to 1.2 EUR photo only, 3 to 18 EUR with search. Proposed cap: 15 EUR a month per stage, a hard stop in the code (T6), an alarm at 80 per cent (T11), and a per-run cap of 100 photos; the owner sets the numbers in T2. No fixed monthly fee (invariant 5): S3 storage, SQS requests, Lambda, per-token model use and per-query search only.
 
+**Queue order (owner, 2026-12-09: "I would like to start going out and scan coffees").** The fastest honest path to a working phone-first capture page in dev, WITHOUT any model or search step (those need the owner's console work and cost; T4, T6, T8, T9, T11, T13 and T14 follow later). Everything in steps 1 to 5 is Node work: no Mac and no macOS run, so it runs in parallel with the iOS home batch. Batches of up to six; contract, deploy and human tasks stand alone.
+
+| Step | Batch | Tasks | Needs the owner? |
+| --- | --- | --- | --- |
+| 1 | alone (design) | M11-T1 | no. The lead writes the ADR; the answers of M11-T2 are already in |
+| 1 (parallel) | admin-host | M4-T39, M4-T56 | no to build; cost 0 to 1 EUR a month, see M11-T17 |
+| 2 | alone (contract) | M11-T3 | no |
+| 3 | capture-server | M11-T5, M11-T10 | no to build |
+| 4 | capture-page | M11-T12 | no to build |
+| 5 | alone (deploy) | M11-T17 | yes: approvals 1 and 2 below; run by the Mac lead (ADR 0054) |
+| 6 | alone (human) | M11-T18 | yes: logins and the walk |
+
+Steps 1 (both batches) and 2 can run at the same time; 3 needs 2; 4 needs the admin-host batch and 3; 5 needs 4; 6 needs 5. Five build batches, one deploy, one human check: seven in all, of which the first two build batches and the contract batch can run today.
+
+What the owner must approve or do, as separate `human` items (the lead opens one GitHub issue per item when its step becomes actionable; none is needed before step 5 except item 1, which can be asked now):
+1. Cost approval for the admin hosting (S3 and CloudFront on the default domain, no WAF, no custom domain; expected 0 to 1 EUR a month; ADR 0048 decision 1 was approved on 2026-12-01, this is the yes to the first deploy) and for the capture storage (S3 and requests only, cents for a shop visit).
+2. Approval of the dev deploy of the operator pool, the admin API, the hosting and the capture routes (`cdk diff` shows only `cupmark-` resources; ADR 0054; dev only, no prod).
+3. Create the admin logins with TOTP in `cupmark-dev-operator` (the owner or the deputy; credentials are never the lead's).
+4. The phone check and the first shop walk (M11-T18); photograph packaging only, no people.
+Not needed for this path: model access, a search key, any spend cap (M11-T14), the lawyer (M8-T29; capture alone publishes nothing).
+
+Minimum viable path to photograph on a shop visit: M11-T1, M4-T39, M4-T56, M11-T3, M11-T5, M11-T10, M11-T12, then deploy (M11-T17) and the walk (M11-T18). The page signs in, starts a visit with a closed shop kind, takes photo after photo, queues them in the phone's browser and uploads them to the private prefix, also after a lost connection. The photos then sit in `operator-captures/` for 90 days (lifecycle of T10) until the analysis tasks (T4, T6, T8, T9, T11, T13, T14) exist; analyse a visit within that time or the photos expire. M4-T40's other views, M4-T50 and M4-T51 are not on this path.
+
+Later batches (after the walk; the analysis half): 
+
 | Batch | Tasks | Notes |
 | --- | --- | --- |
-| alone (design) | M11-T1 | the ADR; amends ADR 0048 point 9 |
-| alone (human) | M11-T2 | the owner's decisions; blocks T6 onward |
-| alone (contract) | M11-T3, then M11-T4 | contract-keeper first, one PR each |
-| backend-1 | M11-T5, T6, T8 | upload, job runner, proposal store (fake model client in tests) |
-| alone (backend) | M11-T7 | web search step, only after the owner's choice |
+| alone (contract) | M11-T4 | start analysis, proposals, audit v4 |
+| backend-1 | M11-T6, T8 | job runner (fake model client in tests), proposal store |
+| infra-2 | M11-T19, M11-T11 | queue, worker and analysis routes; then model permission and the spend alarm |
 | alone (backend) | M11-T9 | writes to the catalogue path, so on its own |
-| infra | M11-T10, T11 | storage and queue; then model permissions and the spend alarm |
-| admin-page | M11-T12, T13 | capture view, then review view |
-| alone (human) | M11-T14, T15 | model access and dev deploy; the phone check in a shop |
+| admin-page-2 | M11-T13 | the analysis button and the review view |
+| alone (human) | M11-T14, T15 | model access and dev deploy of the analysis; the phone check of the analysis in a shop |
+| removed | M11-T7, T16 | no web search, no typed note (owner, 2026-12-07) |
 
 ### M11-T1 ADR: operator shop capture and AI proposals
 - status: todo
-- owner: planner (the lead writes it under ADR 0014; the ADR number is the next free one, 0076 at the time of planning, as 0073 to 0075 are reserved)
+- owner: planner (the lead writes it under ADR 0014; the ADR number is the next free one in `docs/decisions/` at writing, 0088 at 2026-12-09)
 - depends: M4-T33, M4-T34 (done), M8-T1 (done, ADR 0069)
 - implements: owner request of 2026-12-07; ADR 0048 (amended: point 9 allowed no photo input to a model); ADR 0060; ADR 0069; ADR 0016 and 0011 (photo handling, metadata strip); CLAUDE.md invariants 1, 5, 6, 7, 8, 9
 - acceptance:
   - The ADR records the design: (a) capture on the phone-first admin page with the phone camera, many photos in a row, a local queue in the browser (IndexedDB) and a resumable, retrying upload by presigned PUT to a private operator prefix `operator-captures/` of the existing photo bucket (no new bucket), and what happens with no signal in the shop; (b) a visit: a server-generated visit id plus a closed `shop_kind` id list (for example supermarket, discounter, roaster shop, cafe; a new list in `contracts/audit/` or the vocabulary as the contract-keeper decides), no typed shop name, no location; (c) "use Claude": one button per visit, a dry run first (photo count and the estimated cost range), then a server-side job with a per-run cap, a per-photo cap on model turns and queries, and a deadline; (d) what the job returns: proposals only, each with a reason id, a rule or model version and an audit record `mode = proposed`; the operator confirms or rejects on the page, which writes the `decided` record (ADR 0048 points 3 and 4); (e) the mapping rule: every field of a proposal is a vocabulary id or dropped; unknown values become vocabulary proposals (`contracts/` change reviewed by the operator, never applied by the job); the name and maker read from the package are text and follow the owner's answer in T2 (default: held only on the review item, shown as text, never in the app API; the operator types them into the entry form of M8-T17); (f) people and bystanders: the page tells the operator to photograph packaging only; the model call also returns a closed flag for a person visible or a barcode of a person, a photo with that flag is deleted at once and counted; no face is ever stored or analysed beyond that flag; no GPS or other metadata survives (strip on upload, test); (g) retention: photos deleted 30 days after the visit is fully decided, 90 days as a lifecycle backstop, proposals 90 days, audit 24 months.
   - The ADR lists every resource (`cupmark-` prefix, tag `project=cupmark`), its cost model, the estimate range per bag and per visit above as ESTIMATES, the monthly cap with the hard stop (a month-to-date spend counter in the table, refused jobs past the cap) and the alarm, and states that no resource has a fixed fee. It states how the job's model call and any search call stay in eu-central-1 or an EU-only inference profile, or that the search step is off until the owner chooses.
   - It states the invariant checks (1 to 9) one by one, the new audit ids (`audit/v4`), what happens when the model, the search or the budget fails (the item stays unanalysed, the operator can retry, nothing is lost), and amends ADR 0048 point 9 explicitly (photo input is allowed for this job only; the other limits of point 9 stay).
-  - It lists the owner's decisions of M11-T2 with the lead's recommendation for each.
+  - It records the owner's answers of M11-T2 (done, issue #397) as decided, not as open questions, and says the capture path (points a, b, f, g) is built and deployed before and without the analysis (points c, d, e).
 
 ### M11-T2 Human: owner decisions for shop capture and AI proposals
 - status: done (owner answered all seven questions on 2026-12-07, issue #397: (1) money: costs acceptable, our own cap of 15 EUR a month with a hard stop, warning at 80 percent, at most 100 photos per run; (2) EU: Claude through Amazon Bedrock in eu-central-1 or an EU-only route; DeepSeek was offered by the owner and declined after the lead pointed out that it breaks invariants 6 and 7; (3) no web search at first; (4) packaging only, photos with people are deleted and counted, never shown to app users; once the lawyer (M8-T29) has said packaging photos are fine and the operator approves each one, a photo may become the catalogue picture copy of a bag in the lookup (ADR 0072 server copy); (5) no typed note; (6) the name and maker read off the pack are shown as text on the operator's review card only; (7) photos deleted 30 days after a visit is decided (90 days at the latest), proposals kept 90 days; the waits of T1 and the ADR text still apply)
@@ -6755,7 +6793,7 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - The issue shows each answer ticked; T1's ADR gets an addendum with the answers; tasks that depend on an answer are unblocked or dropped (T7 for A; T16 for no note).
 
 ### M11-T3 Contract: operator capture routes (visits and photos)
-- status: todo (can start after T1; no model involved)
+- status: todo (can start after T1; no model involved; first contract of the shop capture path, stands alone)
 - owner: contract-keeper
 - depends: M11-T1, M4-T34 (done)
 - implements: M11-T1's ADR points (a), (b), (f), (g); ADR 0051 (dry run as a sibling route); CLAUDE.md invariants 1 and 2
@@ -6777,9 +6815,9 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - Tests: `contracts/test/admin.test.mjs`; the existing audit tests pass for v1 to v3 unchanged.
 
 ### M11-T5 Backend: visits, photo upload and the private prefix
-- status: todo (waits for T3)
+- status: todo (waits for T3; first backend task of the shop capture path, no model)
 - owner: backend-engineer
-- batch: backend-1
+- batch: capture-server
 - depends: M11-T3, M4-T36, M4-T37
 - implements: M11-T1's ADR points (a), (b), (f), (g); ADR 0016; CLAUDE.md invariants 1, 3 and 9
 - acceptance:
@@ -6839,22 +6877,32 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - The name and maker (if present) are not applied by the route: the operator enters them in the entry form of M8-T17 (test: the confirm body has no text field).
   - Tests: `backend/test/admin/capture-decisions.test.ts`; the existing M8-T10 tests pass unchanged.
 
-### M11-T10 Infra: capture prefix, analysis queue and routes
-- status: todo (waits for T3 and T4; deploy later)
+### M11-T10 Infra: capture prefix and capture routes
+- status: todo (waits for T3; deploy is M11-T17)
 - owner: infra-engineer
-- batch: infra
-- depends: M11-T3, M11-T4, M4-T38, M8-T15
+- batch: capture-server
+- depends: M11-T3, M4-T38 (done; the former dependency on M8-T15 is dropped on 2026-12-09: the capture routes need the admin API and the photo bucket, not the own-database routes; if both tasks touch `infra/src/admin.ts`, the later one rebases)
 - implements: M11-T1's ADR (resources); CLAUDE.md invariants 5, 6, 9
 - acceptance:
-  - The new admin routes use the operator authorizer only (template test: none on the app authorizer). Captures go to the `operator-captures/` prefix of the existing photo bucket with a lifecycle rule (90 days, noncurrent versions 1 day later) and no public or app-role access (template test: the app functions have no permission on the prefix; only the admin functions read, write and delete it).
-  - A standard SQS queue and a dead-letter queue `cupmark-<stage>-capture-analysis` (pay per request, retention and a visibility timeout set to the worker's deadline, a small maximum receive count), a worker Lambda `cupmark-<stage>-admin-capture-worker` with reserved concurrency of a small number (no provisioned concurrency), log group retention set. Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the app pool and routes unchanged, no other project's resource referenced.
-  - docs/05 (components) and docs/06 (cost lines: S3, SQS, Lambda as estimates) updated; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
+  - The capture routes of T3 (visits, photo upload targets, completion, listing, delete) on the admin HTTP API behind the operator authorizer only (template test: none on the app authorizer), served by a function `cupmark-<stage>-admin-capture` from T5's entry with reserved concurrency (no provisioned concurrency), a log group with retention set, its own role (never a widened read or write role).
+  - Captures go to the `operator-captures/` prefix of the existing photo bucket with a lifecycle rule (90 days, noncurrent versions 1 day later) and no public or app-role access (template test: the app functions have no permission on the prefix; only the capture function reads, writes and deletes it; it needs no other prefix). A CORS rule on the photo bucket allows `PUT` from the admin hosting's origin only (from M4-T39's output), nothing else added.
+  - Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the app pool and routes unchanged, no other project's resource referenced. docs/05 (components) and docs/06 (cost lines: S3, Lambda as estimates) updated; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
+  - The analysis queue, its dead-letter queue, the worker and the analysis routes are not here: they are M11-T19.
+
+### M11-T19 Infra: analysis queue, worker and analysis routes
+- status: todo (added 2026-12-09, split out of T10 so the capture path is not held by the analysis half; waits for T4, T6 and T10)
+- owner: infra-engineer
+- batch: infra-2
+- depends: M11-T4, M11-T6, M11-T10
+- implements: M11-T1's ADR (resources); CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - A standard SQS queue and a dead-letter queue `cupmark-<stage>-capture-analysis` (pay per request, retention and a visibility timeout set to the worker's deadline, a small maximum receive count), a worker Lambda `cupmark-<stage>-admin-capture-worker` with a small reserved concurrency (no provisioned concurrency), log group retention set; the analysis, run and proposal routes of T4 on the operator authorizer only; the worker role reads and deletes under `operator-captures/` only. Template tests as in T10 (no NAT, VPC, WAF, fixed fee; names and tags; app pool and routes unchanged). docs/05 and docs/06 updated; `cdk synth` and `npm test` pass. Not deployed.
 
 ### M11-T11 Infra: model permission and the spend alarm
 - status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
 - owner: infra-engineer
 - batch: infra
-- depends: M11-T10, M11-T6, M11-T2
+- depends: M11-T19, M11-T6, M11-T2
 - needs: human. The owner's answers to M11-T2 items 1 and 2 (cap value, region or EU profile); model access enabled in the console is M11-T14.
 - implements: M11-T1's ADR; ADR 0048 point 9 conditions; CLAUDE.md invariants 5, 6, 7, 8
 - acceptance:
@@ -6863,10 +6911,10 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - `cdk synth` and `npm test` pass. Not deployed.
 
 ### M11-T12 Admin page: the capture view (phone first)
-- status: blocked (waits for M4-T40 and T39 and for T5; no model needed)
+- status: todo (2026-12-09: builds after M4-T56 (the page shell), M11-T5 and M11-T10 are merged; no model needed)
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40; no framework, no third-party script, invariant 7)
-- batch: admin-page
-- depends: M4-T40, M11-T5, M11-T10
+- batch: capture-page
+- depends: M4-T56, M11-T5, M11-T10 (M4-T40's other views are not needed)
 - implements: M11-T1's ADR points (a), (b), (f); ADR 0048 (page rules); M4-T40's phone-first requirement
 - acceptance:
   - A "Shop visit" view reached from the bottom menu: pick a shop kind from the closed list (large buttons, no typed field), start a visit, then one large capture button that opens the phone camera (`<input type="file" accept="image/*" capture="environment">`) and takes photo after photo in a row without leaving the view; a counter and a strip of thumbnails; a first-time notice "packaging only, no people" that must be acknowledged once per session (test).
@@ -6877,7 +6925,7 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
 ### M11-T13 Admin page: the analysis button and the review view
 - status: blocked (waits for T12 and T9; the owner's answers of T2)
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40)
-- batch: admin-page
+- batch: admin-page-2
 - depends: M11-T12, M11-T9, M8-T17
 - implements: M11-T1's ADR points (c), (d), (e); ADR 0048 point 8; ADR 0069 point 5
 - acceptance:
@@ -6886,20 +6934,40 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - A photo flagged as a person is not shown (placeholder with its reason id). Every decision appears in the audit log view.
   - Tests: Vitest with jsdom from fixed responses (`admin/test/capture-review.test.ts`): the dry-run and confirm flow, budget stop display, markup in a name, the vocabulary section; the page still loads no external script. Not deployed by this task.
 
-### M11-T14 Human: model access, search key and dev deploy
-- status: blocked (owner action; waits for M11-T2, T6, T10, T11 and T13)
+### M11-T14 Human: model access, search key and dev deploy of the analysis
+- status: blocked (owner action; waits for M11-T2, T6, T19, T11 and T13; the capture path deploys earlier through M11-T17)
 - owner: human
-- depends: M11-T2, M11-T11, M11-T13
+- depends: M11-T2, M11-T11, M11-T13, M11-T18
 - needs: human. In the AWS console (dev account, eu-central-1): enable model access for the chosen Claude model or EU inference profile (and fill in any use-case form the model maker requires); confirm the chosen region or profile shows only EU regions; with search option B or C create the key parameter (never in the repo, chat or an issue); confirm the cap numbers. The lead may then deploy the dev stage under ADR 0054 with the job switch still off and turn it on for the phone check; no prod deploy. A GitHub issue with the label `human` lists these steps.
 - acceptance:
   - A one-photo dry run in dev (the owner's own packaging photo) returns a proposal; the audit record and the spend counter are written; with the cap set to zero the job refuses with `budget_stopped`. The first dev bill line for the model is noted in docs/06 against the estimate.
 
-### M11-T15 Human: shop walk and phone check
-- status: blocked (owner action; waits for M11-T14)
+### M11-T15 Human: phone check of the analysis in a shop
+- status: blocked (owner action; waits for M11-T14; the first capture-only walk is M11-T18)
 - owner: human
 - depends: M11-T14
 - acceptance:
   - A GitHub issue with the label `human` lists, one at a time on the phone in a shop: sign in with the code; start a visit; photograph at least 20 bags in a row (the page stays fast); switch the phone to flight mode for five photos and back (they upload by themselves); a photo with a person in it is removed and counted; press "Analyse with Claude", read the cost range, confirm; review the proposals (right bag? right picks? anything invented?); confirm one and reject one; the confirmed one is a draft and not in the app until published; the cost of the visit against the estimate. Findings become fix tasks.
+
+### M11-T17 Dev: deploy the admin page hosting, operator login and capture routes
+- status: blocked (waits for M4-T39, M4-T56, M11-T10, M11-T12 merged; the owner's approvals 1 and 2 of the Queue order)
+- owner: infra-engineer (run by the Mac lead under ADR 0054)
+- batch: alone (deploy)
+- depends: M4-T39, M4-T56, M11-T10, M11-T12
+- needs: human. The owner's yes to the cost (0 to 1 EUR a month for hosting, cents for capture storage) and to the dev deploy; a `human` issue is opened when the dependencies are merged. Any deploy hold the lead has recorded applies.
+- implements: ADR 0054; ADR 0048 point 1; CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - `cdk diff` of the dev stage shows only `cupmark-` changes (the operator pool, the admin API with its read function and capture function, the hosting bucket and distribution, the capture prefix rule and CORS); anything else, a WAF, a fixed-fee resource or a resource of another project, stops the task. The admin write function of M4-T50 is not part of it.
+  - After the deploy the admin routes answer 401 without a token and refuse an app-pool token; the page's address (the distribution's default domain) loads over HTTPS with the strict content security policy; the existing smoke checks pass. The task note records the commit, the time and the result. Prod is not touched.
+
+### M11-T18 Human: operator logins and the first capture-only shop walk
+- status: blocked (owner action; waits for M11-T17)
+- owner: human
+- batch: alone (human)
+- depends: M11-T17
+- needs: human. Create one login per admin in `cupmark-dev-operator` with TOTP (the owner or the deputy; credentials never go through the lead). Then on the phone, one step at a time: open the page, sign in, start a visit with a shop kind, photograph at least 20 bags in a row, put the phone in flight mode for five photos and back (they upload by themselves), reload the page mid-queue (nothing lost), delete one capture. Packaging only, no people. A `human` issue with this checklist is opened when T17 is done. Findings become fix tasks.
+- acceptance:
+  - The owner reports the sign-in works and the photos are counted as uploaded in the visit list. No analysis is run: the analysis button does not exist yet (M11-T13).
 
 ### M11-T16 Admin page: operator note (only if the owner approves the exception)
 - status: removed (owner, 2026-12-07: no typed note, invariant 1 stays intact)
