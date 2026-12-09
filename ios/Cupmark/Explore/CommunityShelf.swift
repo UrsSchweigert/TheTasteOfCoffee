@@ -133,7 +133,7 @@ struct CommunityShelfRow: View {
 
     private func button(_ bag: CommunityShelfBag) -> some View {
         let overall = bag.overall.formatted(StatisticsRules.meanStyle().locale(locale))
-        let name = [bag.title, bag.maker].compactMap { $0 }.joined(separator: ", ")
+        let spokenCoffee = [bag.title, bag.maker].compactMap { $0 }.joined(separator: ", ")
         return Button {
             rootPath?.wrappedValue.append(ExploreBeanRoute(beanID: bag.beanID, title: bag.title))
         } label: {
@@ -143,7 +143,7 @@ struct CommunityShelfRow: View {
         .buttonStyle(.borderless)
         .accessibilityLabel(Text(verbatim: L10n.exploreRankSpoken(
             bag.rank.formatted(.number.locale(locale)),
-            name,
+            spokenCoffee,
             AccessibilityValue.ofScale(overall, maximum: Vocabulary.Ranges.scale.maximum, locale: locale)
         )))
         .accessibilityIdentifier("home-community-bag")
