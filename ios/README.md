@@ -700,7 +700,7 @@ The audits run in `.github/workflows/ios-audits.yml` (workflow "iOS accessibilit
 
 ## Community numbers (M4-T23)
 
-`Community/` puts the bean's community numbers next to the user's own (ADR 0046). The numbers are the server's: the app computes none, and a body that breaks the 5-rater rule shows nothing.
+`Community/` puts the bean's community numbers next to the user's own (ADR 0046). The numbers are the server's: the app computes none, and a body that breaks the 3-rater rule shows nothing.
 
 - **Read.** `GET /beans/{bean_id}/community` through `CommunityReading` (`APIClient`), by the bean's server id; a bag whose bean has none yet asks nothing. `CommunityState.state(from:entitlement:)` maps the answer: `ok` gives every criterion the server returned, `overall_only` (give-to-get) the overall; a device that does not know the user to be in the trial or subscribed (free, expired, no provider) narrows any body to the overall; fewer than 3 raters (`CommunityState.minimumRaters`, M2-T186) and `not_enough_ratings` are both `.notEnoughRatings` (a sentence, never a number); `not_available`, a missing rater count or a mean off the scale is `.hidden`; a 403 is `.locked`; offline and every other failure is `.hidden`, and the screen works as before.
 - **Session cache.** `CommunityLoader` keeps each 200 answer in memory only, keyed by bean and by whether the device may read paid content (a purchase reads again). Nothing community goes to SwiftData, the outbox, the defaults or a file. A failed read and a 403 are not kept. `RootView` makes one loader per account and sets it with `\.communityLoader` above the navigation stack (like the entitlement provider); a screen shown on its own in a UI-test launch gets one from `UITestRootView`.
