@@ -441,6 +441,19 @@ async function pixelsOf(bytes: Uint8Array, sniffed: Sniffed & Pick<Size, 'load'>
   return decodeWebp(bytes);
 }
 
+/** The small JPEG of pixels already at most TILE_SIDE on the long side: the quality is stepped down until the size is near TARGET_BYTES; the result is passed through the ADR 0011 stripper. Shared by the pure-JavaScript path (makeTile) and the sharp path (sharp-tile.ts). */
+export function encodeTile(tile: Rgba): TileResult {
+  let best: Uint8Array | undefined;
+  for (const quality of QUALITIES) {
+    const encoded = encodeJpeg({ data: tile.data, width: tile.width, height: tile.height }, quality).data;
+    const stripped = stripJpeg(new Uint8Array(encoded));
+    if (stripped === undefined) return { kind: 'failed', reason: 'decode' };
+    if (best === undefined || stripped.byteLength < best.byteLength) best = stripped;
+    if (stripped.byteLength <= TARGET_BYTES * TOLERANCE) break;
+  }
+  return best === undefined ? { kind: 'failed', reason: 'decode' } : { kind: 'ok', jpeg: best };
+}
+
 /** The small JPEG tile of a downloaded file, or the reason it could not be made. Never throws. */
 export async function makeTile(bytes: Uint8Array, options: TileOptions = {}): Promise<TileResult> {
   const sniffed = sniff(bytes);
@@ -453,16 +466,7 @@ export async function makeTile(bytes: Uint8Array, options: TileOptions = {}): Pr
     if (pixels.width !== sniffed.width || pixels.height !== sniffed.height || pixels.data.length !== pixels.width * pixels.height * 4) {
       return { kind: 'failed', reason: 'decode' };
     }
-    const tile = shrink(pixels);
-    let best: Uint8Array | undefined;
-    for (const quality of QUALITIES) {
-      const encoded = encodeJpeg({ data: tile.data, width: tile.width, height: tile.height }, quality).data;
-      const stripped = stripJpeg(new Uint8Array(encoded));
-      if (stripped === undefined) return { kind: 'failed', reason: 'decode' };
-      if (best === undefined || stripped.byteLength < best.byteLength) best = stripped;
-      if (stripped.byteLength <= TARGET_BYTES * TOLERANCE) break;
-    }
-    return best === undefined ? { kind: 'failed', reason: 'decode' } : { kind: 'ok', jpeg: best };
+    return encodeTile(shrink(pixels));
   } catch {
     // The decoder's message may quote the file; it is dropped.
     return { kind: 'failed', reason: 'decode' };

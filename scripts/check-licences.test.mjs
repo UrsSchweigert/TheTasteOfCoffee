@@ -57,7 +57,13 @@ test('the real policy loads and allows only the permissive list, with MPL-2.0 de
   assert.deepEqual([...policy.allowed].sort(), ['0bsd', 'apache-2.0', 'blueoak-1.0.0', 'bsd-2-clause', 'bsd-3-clause', 'cc0-1.0', 'isc', 'mit', 'unlicense']);
   assert.deepEqual([...policy.devOnly.keys()], ['mpl-2.0']);
   assert.equal(policy.devOnly.get('mpl-2.0').adr, 'docs/decisions/0008-mpl-licensed-dev-tooling.md');
-  assert.deepEqual(policy.exceptions, []);
+  // The only exceptions are sharp's platform packages (libvips, LGPL), for the picture function only (ADR 0090, owner 2026-12-09).
+  assert.ok(policy.exceptions.length > 0);
+  for (const e of policy.exceptions) {
+    assert.match(e.package, /^@img\/sharp-/);
+    assert.equal(e.adr, 'docs/decisions/0090-sharp-in-the-picture-function.md');
+    assert.match(e.licence, /LGPL-3\.0-or-later/);
+  }
 });
 
 test('permissive packages pass', (t) => {

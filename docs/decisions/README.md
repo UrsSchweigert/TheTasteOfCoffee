@@ -113,3 +113,4 @@ What this costs, what it rules out, when to revisit.
 - [0087 Sharing consent on by default, switchable off by anyone (planned, pending the lawyer)](0087-sharing-consent-on-by-default-pending-lawyer.md)
 - [0088 Operator shop capture and AI proposals](0088-operator-shop-capture-and-ai-proposals.md) (addendum 2: a shop photo as the fallback picture, built dark; addendum 3: scanning a bag's barcode; addendum 5: detect the shop kind and chain from the position)
 - [0089 The home screen diet and "Your week"](0089-home-screen-diet-and-your-week.md)
+- [0090 sharp (libvips) in the picture function, so CoffeeDB pictures of any size get a tile](0090-sharp-in-the-picture-function.md)

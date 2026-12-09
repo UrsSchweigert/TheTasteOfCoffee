@@ -47,6 +47,7 @@ import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, dailySwitch, picturesSwitch } from
 import { createPictureFetcher } from '../pictures/fetcher.ts';
 import { functionMemoryMb } from '../pictures/image.ts';
 import { createPictureService } from '../pictures/service.ts';
+import type { PictureServiceOptions } from '../pictures/service.ts';
 import { s3PictureStorage } from '../pictures/store.ts';
 import { CoffeeDbStore } from '../repository/coffeedb-store.ts';
 import { AggregateRepository, AuditRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
@@ -76,7 +77,13 @@ function accountDeletion(s3: S3Client): AccountDeletionConfig {
   };
 }
 
-function build(): typeof api {
+/** What the picture function (pictures.ts, ADR 0090) changes: the fetcher and the tile maker. */
+export interface PictureOverrides {
+  readonly fetch?: PictureServiceOptions['fetch'];
+  readonly makeTile?: PictureServiceOptions['makeTile'];
+}
+
+function build(overrides: PictureOverrides): typeof api {
   const tableName = process.env[ENV.tableName] ?? '';
   if (tableName === '') return undefined;
   const s3 = new S3Client({});
@@ -90,7 +97,8 @@ function build(): typeof api {
     switchOn: picturesSwitch({ parameterName: process.env[ENV.picturesSwitchParameter], client: ssm }),
     store: coffeeDbStore,
     storage: s3PictureStorage(s3, process.env[ENV.picturesBucket]),
-    fetch: createPictureFetcher(),
+    fetch: overrides.fetch ?? createPictureFetcher(),
+    ...(overrides.makeTile === undefined ? {} : { makeTile: overrides.makeTile }),
     // The picture copies of the "New today" build count against the job's own cap (M7-T100).
     jobStore: coffeeDbStore,
     // Set by the Lambda runtime: a picture whose decode would not fit this function is refused (M7-T109).
@@ -140,11 +148,18 @@ function build(): typeof api {
   });
 }
 
-export async function handler(event: APIGatewayProxyEventV2WithJWTAuthorizer): Promise<APIGatewayProxyStructuredResultV2> {
-  api ??= build();
-  if (api === undefined) {
-    console.log(JSON.stringify({ operation: 'configuration', status: 500, error: 'TableNameMissing' }));
-    return empty(500);
-  }
-  return api(event);
+export type ApiHandler = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>;
+
+/** The Lambda handler; the picture function builds its own with other picture limits (pictures.ts). */
+export function createHandler(overrides: PictureOverrides = {}): ApiHandler {
+  return async (event) => {
+    api ??= build(overrides);
+    if (api === undefined) {
+      console.log(JSON.stringify({ operation: 'configuration', status: 500, error: 'TableNameMissing' }));
+      return empty(500);
+    }
+    return api(event);
+  };
 }
+
+export const handler: ApiHandler = createHandler();

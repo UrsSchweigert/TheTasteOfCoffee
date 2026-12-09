@@ -5,7 +5,7 @@
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 /** Which Lambda serves a route. */
-export type RouteTarget = 'api' | 'health';
+export type RouteTarget = 'api' | 'health' | 'pictures';
 
 export interface ApiRoute {
   readonly method: RouteMethod;
@@ -43,7 +43,7 @@ export const API_ROUTES: readonly ApiRoute[] = [
   api('POST', '/label_photos/{photo_id}/complete'),
   api('GET', '/catalogue_images/{image_id}'),
   // ADR 0072 addendum (M7-T104): the server copy of a CoffeeDB picture.
-  api('GET', '/catalogue_pictures/{image_id}'),
+  { method: 'GET', path: '/catalogue_pictures/{image_id}', target: 'pictures', auth: 'jwt' },
   // ADR 0073 (M7-T101): the daily coffees.
   api('GET', '/catalogue_daily'),
   api('GET', '/shelf'),

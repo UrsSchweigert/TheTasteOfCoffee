@@ -22,6 +22,7 @@
 import type { UserId } from '../auth/user-id.ts';
 import type { PictureStore } from '../repository/coffeedb-store.ts';
 import { makeTile } from './image.ts';
+import type { TileResult } from './image.ts';
 import type { PictureFetcher } from './fetcher.ts';
 import type { PictureStorage } from './store.ts';
 
@@ -69,6 +70,8 @@ export interface PictureServiceOptions {
   /** The "New today" job's picture counter; without it `warm` does nothing. */
   readonly jobStore?: JobPictureStore;
   readonly jobCap?: number;
+  /** Makes the tile from the fetched bytes. Default: the pure-JavaScript `makeTile` within `functionMemoryMb`; the picture function passes the sharp one (sharp-tile.ts, ADR 0090). */
+  readonly makeTile?: (bytes: Uint8Array) => Promise<TileResult>;
   /** The function's memory in MB (image.ts, functionMemoryMb): a picture whose decode would not fit is refused, not tried. Undefined: no such limit. */
   readonly functionMemoryMb?: number | undefined;
   /** Clock in milliseconds, for tests. */
@@ -85,7 +88,7 @@ export function createPictureService(options: PictureServiceOptions): PictureSer
   const makeCopy = async (storage: PictureStorage, imageId: string, imageUrl: string): Promise<PictureOutcome> => {
     const fetched = await options.fetch(imageUrl);
     if (fetched.kind === 'failed') return { kind: 'unavailable', reason: `fetch_${fetched.reason}` };
-    const tile = await makeTile(fetched.bytes, { memoryMb: options.functionMemoryMb });
+    const tile = await (options.makeTile ?? ((bytes: Uint8Array) => makeTile(bytes, { memoryMb: options.functionMemoryMb })))(fetched.bytes);
     if (tile.kind === 'failed') return { kind: 'unavailable', reason: `image_${tile.reason}` };
     try {
       await storage.put(imageId, tile.jpeg);

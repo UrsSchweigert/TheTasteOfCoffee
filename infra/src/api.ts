@@ -99,6 +99,8 @@ export const API_TABLE_ACTIONS = [
   'dynamodb:Query',
   'dynamodb:UpdateItem',
 ] as const;
+/** The picture function (ADR 0090) reads the way back and counts the daily cap in one transaction with the tombstone check: no put, no delete. */
+export const PICTURES_TABLE_ACTIONS = ['dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem'] as const;
 /** On the review-queue index only reads. */
 export const API_INDEX_ACTIONS = ['dynamodb:Query'] as const;
 
@@ -111,6 +113,10 @@ export const ACCOUNT_DELETION_PHOTO_PREFIXES = [LABEL_PHOTO_PREFIX, UPLOAD_PHOTO
 /** The only Cognito action the API may call, on the stage pool only (ADR 0017). */
 export const API_COGNITO_ACTIONS = ['cognito-idp:AdminDeleteUser'] as const;
 
+/** The picture function (ADR 0090): memory in MB and timeout in seconds. API Gateway cuts an integration at 30 s. */
+export const PICTURES_MEMORY_MB = 1024;
+export const PICTURES_TIMEOUT_S = 20;
+
 export interface StageLimits {
   /** HTTP API stage throttling: steady requests per second, and burst. */
   readonly throttleRate: number;
@@ -118,6 +124,8 @@ export interface StageLimits {
   /** Reserved concurrency caps (free; they bound the cost of a request flood). */
   readonly apiConcurrency: number;
   readonly healthConcurrency: number;
+  /** The picture function (M7-T109, ADR 0090). */
+  readonly picturesConcurrency: number;
 }
 
 /**
@@ -125,8 +133,8 @@ export interface StageLimits {
  * requests per second on average. These caps leave ample room and bound a flood.
  */
 export const STAGE_LIMITS: Readonly<Record<StageName, StageLimits>> = {
-  dev: { throttleRate: 10, throttleBurst: 20, apiConcurrency: 5, healthConcurrency: 1 },
-  prod: { throttleRate: 25, throttleBurst: 50, apiConcurrency: 10, healthConcurrency: 2 },
+  dev: { throttleRate: 10, throttleBurst: 20, apiConcurrency: 5, healthConcurrency: 1, picturesConcurrency: 5 },
+  prod: { throttleRate: 25, throttleBurst: 50, apiConcurrency: 10, healthConcurrency: 2, picturesConcurrency: 10 },
 };
 
 /**
@@ -189,6 +197,8 @@ export class CupmarkApi extends Construct {
   public readonly stage: apigwv2.HttpStage;
   public readonly apiFunction: lambda.Function;
   public readonly healthFunction: lambda.Function;
+  /** The picture function: GET /catalogue_pictures/{image_id} only (M7-T109, ADR 0090). */
+  public readonly picturesFunction: lambda.Function;
 
   public constructor(scope: Construct, id: string, props: CupmarkApiProps) {
     super(scope, id);
@@ -211,8 +221,7 @@ export class CupmarkApi extends Construct {
       part: 'api',
       id: 'Api',
       description: 'Cupmark API (contracts/openapi.yaml)',
-      // M7-T108: 1024 MB so every picture a shop serves (up to 9 megapixels) can be made into a tile; pay per use, no fixed fee (ADR 0072 addendum 2026-12-09).
-      memorySize: 1024,
+      memorySize: 256,
       timeout: Duration.seconds(10),
       concurrency: limits.apiConcurrency,
       environment: {
@@ -352,6 +361,43 @@ export class CupmarkApi extends Construct {
       ],
     });
 
+    // M7-T109, ADR 0090: the picture tile work has its own function so that a CoffeeDB picture of any
+    // realistic size (up to 200 megapixels, 50 MiB) gets its tile with sharp, while the API function stays
+    // at 256 MB. It costs only on a cache miss (a copy is kept a day). 1024 MB: a 100-megapixel decode
+    // measured 130 to 380 MB, and the CPU share follows the memory. 20 s: the fetch has 8 s, the rest is the
+    // tile and the keep. Its role has what the picture route reads and writes and nothing else.
+    this.picturesFunction = cupmarkFunction(this, {
+      stage,
+      part: 'pictures',
+      id: 'Pictures',
+      description: 'Cupmark picture tiles of CoffeeDB pictures (ADR 0072, ADR 0090)',
+      memorySize: PICTURES_MEMORY_MB,
+      timeout: Duration.seconds(PICTURES_TIMEOUT_S),
+      concurrency: limits.picturesConcurrency,
+      environment: {
+        TABLE_NAME: data.table.tableName,
+        PICTURES_BUCKET: data.picturesBucket.bucketName,
+        PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
+      },
+      statements: [
+        new iam.PolicyStatement({
+          sid: 'Table',
+          actions: [...PICTURES_TABLE_ACTIONS],
+          resources: [data.table.tableArn],
+        }),
+        new iam.PolicyStatement({
+          sid: 'PicturesSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(picturesSwitchParameter(stage))],
+        }),
+        new iam.PolicyStatement({
+          sid: 'CataloguePictures',
+          actions: ['s3:GetObject', 's3:PutObject'],
+          resources: [data.picturesBucket.arnForObjects('*')],
+        }),
+      ],
+    });
+
     this.healthFunction = cupmarkFunction(this, {
       stage,
       part: 'health',
@@ -395,6 +441,9 @@ export class CupmarkApi extends Construct {
 
     const integrations: Record<RouteTarget, HttpLambdaIntegration> = {
       api: new HttpLambdaIntegration('ApiIntegration', this.apiFunction, {
+        payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
+      }),
+      pictures: new HttpLambdaIntegration('PicturesIntegration', this.picturesFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
       }),
       health: new HttpLambdaIntegration('HealthIntegration', this.healthFunction, {
