@@ -20,12 +20,14 @@ import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations
 import * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
+import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { NAME_PREFIX, REGION } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { REVIEW_QUEUE_INDEX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
+import { CupmarkAdminCapture } from './admin-capture.ts';
 import { CupmarkAdminSite } from './admin-site.ts';
 import { ACCESS_TOKEN_VALIDITY, ID_TOKEN_VALIDITY } from './identity.ts';
 
@@ -96,6 +98,8 @@ export class CupmarkAdmin extends Construct {
   public readonly client: cognito.UserPoolClient;
   public readonly group: cognito.CfnUserPoolGroup;
   public readonly readFunction: lambda.Function;
+  /** The shop capture routes (ADR 0088, M11-T10). */
+  public readonly capture: CupmarkAdminCapture;
   public readonly httpApi: apigwv2.HttpApi;
   public readonly stage: apigwv2.HttpStage;
   public readonly site: CupmarkAdminSite;
@@ -204,7 +208,13 @@ export class CupmarkAdmin extends Construct {
       // CORS names exactly the page's origin (ADR 0048 point 5): no other origin, no wildcard.
       corsPreflight: {
         allowOrigins: [this.site.siteOrigin],
-        allowMethods: [apigwv2.CorsHttpMethod.GET, apigwv2.CorsHttpMethod.OPTIONS],
+        allowMethods: [
+          apigwv2.CorsHttpMethod.GET,
+          apigwv2.CorsHttpMethod.POST,
+          apigwv2.CorsHttpMethod.PUT,
+          apigwv2.CorsHttpMethod.DELETE,
+          apigwv2.CorsHttpMethod.OPTIONS,
+        ],
         allowHeaders: ['authorization', 'content-type', 'accept'],
         maxAge: Duration.hours(1),
       },
@@ -228,6 +238,24 @@ export class CupmarkAdmin extends Construct {
         authorizer,
       });
     }
+
+    this.capture = new CupmarkAdminCapture(this, 'Capture', {
+      stage,
+      data,
+      httpApi: this.httpApi,
+      authorizer,
+      operatorClientId: this.client.userPoolClientId,
+      concurrency: limits.concurrency,
+    });
+
+    // The page uploads a photo straight to the photo bucket with a presigned POST (ADR 0088
+    // point 4), which needs POST in a CORS rule for the page's origin: this one origin, this
+    // one method, nothing else.
+    data.photoBucket.addCorsRule({
+      allowedOrigins: [this.site.siteOrigin],
+      allowedMethods: [s3.HttpMethods.POST],
+      maxAge: 3600,
+    });
 
     const out = (name: string, value: string, description: string): void => {
       new CfnOutput(this, name, { value, description }).overrideLogicalId(name);

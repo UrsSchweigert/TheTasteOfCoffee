@@ -14,6 +14,8 @@ The roaster's description (ADR 0076, M7-T117) adds one standard Parameter Store 
 
 The admin infrastructure (ADR 0048, M4-T38) adds no fixed fee: a second Cognito pool on the Lite plan with a handful of monthly active users (inside the free allowance; ESTIMATE, the allowance was not re-checked), a separate HTTP API and one Lambda billed per request at a few hundred requests a month, and the Lambda's 14-day log group (cents). No WAF, CloudFront, KMS key, Secrets Manager secret, provisioned concurrency or advanced security feature. At most a few cents a month; the cost to check against the first dev bill is the pool's price on the Lite plan for the first user.
 
+The operator shop capture infrastructure (ADR 0088, M11-T10 and M11-T29) adds no fixed fee: one more Lambda billed per request (a few hundred requests a visit; ESTIMATE, cents a month), its 14-day log group, S3 storage for the stripped photos under `operator-captures/` (a visit of about 180 photos at 0.2 to 0.5 MB is 36 to 90 MB, kept at most 90 days: a fraction of a cent) and S3 requests (a few cents at most per visit), and one CORS rule and one lifecycle rule (free). The raw uploads live about 2 days. No queue, no model, no new table, no new bucket.
+
 Assumptions: each active user makes 60 API calls and logs 8 brews a month; a brew causes about four write units in one transaction (the brew, its pointer and the shelf entry count; ADR 0010, ADR 0012) and no aggregate writes, because community aggregates are rebuilt by the nightly job (ADR 0035); label photos average 300 KB.
 
 | Line item | 1,000 users | 10,000 users | 50,000 users |

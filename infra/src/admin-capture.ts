@@ -1,0 +1,154 @@
+// The operator shop capture side of a stage (ADR 0088 and its addenda 2 and 3; M11-T10,
+// M11-T29): one Lambda function `cupmark-<stage>-admin-capture` with its own role, behind
+// the operator authorizer of the admin API and nowhere else. It is a function of its own,
+// so the admin read role never gets a photo bucket permission (ADR 0048 point 2).
+//
+// What its role may do, and nothing more:
+// - the table: items of visits, bags, photos and their audit records;
+// - `uploads/operator/*`: PutObject (the presigned POST target is signed with the role)
+//   and GetObject (read the raw upload, check it, strip it). No delete: the 1-day
+//   lifecycle rule of `uploads/` removes the raw object;
+// - `operator-captures/*`: read, write and delete of objects and of versions (the stripped
+//   copies; ADR 0088 point 7);
+// - `catalogue/*`: PutObject, DeleteObject and DeleteObjectVersion (the fallback picture,
+//   addendum 2 points 3 and 5); no read, no list;
+// - `s3:ListBucketVersions` on the photo bucket for those two delete prefixes only.
+// The delete actions are outside the guardrail boundary of ADR 0016 until the owner has
+// approved the change (ADR 0088 Open item 2): scripts/aws/cupmark-boundary-policy.json.
+//
+// The app's functions get no permission on `operator-captures/`, and an explicit Deny on
+// `uploads/operator/*` (api.ts), so a raw operator upload is never within their reach
+// although their ADR 0016 grant on `uploads/*` is unchanged.
+
+import { Duration } from 'aws-cdk-lib';
+import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import type { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
+import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import type * as lambda from 'aws-cdk-lib/aws-lambda';
+import { Construct } from 'constructs';
+import type { StageName } from './config.ts';
+import { OPERATOR_CAPTURE_PREFIX, OPERATOR_UPLOAD_PREFIX } from './data.ts';
+import type { CupmarkData } from './data.ts';
+import { cupmarkFunction } from './functions.ts';
+
+/** The fallback picture copies (ADR 0088 addendum 2 point 3); the prefix of the other catalogue images. */
+export const CAPTURE_PICTURE_PREFIX = 'catalogue/';
+
+/** Actions on the table: the capture items and their audit records, no scan, no other index. */
+export const CAPTURE_TABLE_ACTIONS = [
+  'dynamodb:BatchWriteItem',
+  'dynamodb:DeleteItem',
+  'dynamodb:GetItem',
+  'dynamodb:PutItem',
+  'dynamodb:Query',
+  'dynamodb:UpdateItem',
+] as const;
+
+export interface CaptureRoute {
+  readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  readonly path: string;
+}
+
+/**
+ * The operations of contracts/admin.openapi.yaml that this function serves: the capture
+ * routes (T3, T26 and the barcode lookup) and the fallback picture routes of addendum 2 (T21).
+ * test/admin-capture.test.ts fails if one is missing from the contract.
+ */
+export const CAPTURE_ROUTES: readonly CaptureRoute[] = [
+  { method: 'GET', path: '/admin/visits' },
+  { method: 'POST', path: '/admin/visits' },
+  { method: 'GET', path: '/admin/visits/{visit_id}/captures' },
+  { method: 'POST', path: '/admin/visits/{visit_id}/captures' },
+  { method: 'GET', path: '/admin/barcodes/{barcode}' },
+  { method: 'POST', path: '/admin/captures/{capture_id}/photos' },
+  { method: 'POST', path: '/admin/captures/{capture_id}/photos/{photo_id}/complete' },
+  { method: 'DELETE', path: '/admin/captures/{capture_id}/photos/{photo_id}' },
+  { method: 'DELETE', path: '/admin/captures/{capture_id}' },
+  { method: 'PUT', path: '/admin/captures/{capture_id}/ean' },
+  { method: 'POST', path: '/admin/curated_entries/{entry_id}/capture_picture' },
+  { method: 'DELETE', path: '/admin/curated_entries/{entry_id}/capture_picture' },
+  { method: 'POST', path: '/admin/curated_entries/{entry_id}/capture_picture/dry_run' },
+];
+
+/** Prefixes whose object versions this function may list and delete (ADR 0017's pattern). */
+export const CAPTURE_VERSION_PREFIXES = [OPERATOR_CAPTURE_PREFIX, CAPTURE_PICTURE_PREFIX] as const;
+
+export interface CupmarkAdminCaptureProps {
+  readonly stage: StageName;
+  readonly data: CupmarkData;
+  readonly httpApi: apigwv2.HttpApi;
+  readonly authorizer: HttpUserPoolAuthorizer;
+  readonly operatorClientId: string;
+  /** Reserved concurrency cap (no provisioned concurrency). */
+  readonly concurrency: number;
+}
+
+export class CupmarkAdminCapture extends Construct {
+  public readonly captureFunction: lambda.Function;
+
+  public constructor(scope: Construct, id: string, props: CupmarkAdminCaptureProps) {
+    super(scope, id);
+    const { stage, data } = props;
+    const photos = data.photoBucket;
+
+    this.captureFunction = cupmarkFunction(this, {
+      stage,
+      part: 'admin-capture',
+      id: 'AdminCapture',
+      description: 'Cupmark operator shop capture routes (contracts/admin.openapi.yaml, ADR 0088)',
+      // Strips a JPEG of up to 8 MiB in memory.
+      memorySize: 512,
+      timeout: Duration.seconds(25),
+      concurrency: props.concurrency,
+      environment: {
+        TABLE_NAME: data.table.tableName,
+        OPERATOR_CLIENT_ID: props.operatorClientId,
+        PHOTO_BUCKET: photos.bucketName,
+      },
+      statements: [
+        new iam.PolicyStatement({
+          sid: 'Table',
+          actions: [...CAPTURE_TABLE_ACTIONS],
+          resources: [data.table.tableArn],
+        }),
+        // The presigned POST is signed with this role, and completion reads the raw upload.
+        new iam.PolicyStatement({
+          sid: 'OperatorRawUploads',
+          actions: ['s3:GetObject', 's3:PutObject'],
+          resources: [photos.arnForObjects(`${OPERATOR_UPLOAD_PREFIX}*`)],
+        }),
+        new iam.PolicyStatement({
+          sid: 'OperatorCaptures',
+          actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject', 's3:DeleteObjectVersion'],
+          resources: [photos.arnForObjects(`${OPERATOR_CAPTURE_PREFIX}*`)],
+        }),
+        // The fallback picture copy (addendum 2): write, and remove with every version.
+        new iam.PolicyStatement({
+          sid: 'CapturePictureCopies',
+          actions: ['s3:PutObject', 's3:DeleteObject', 's3:DeleteObjectVersion'],
+          resources: [photos.arnForObjects(`${CAPTURE_PICTURE_PREFIX}*`)],
+        }),
+        // ListObjectVersions with the exact key as prefix, to find the version ids.
+        new iam.PolicyStatement({
+          sid: 'CaptureVersions',
+          actions: ['s3:ListBucketVersions'],
+          resources: [photos.bucketArn],
+          conditions: { StringLike: { 's3:prefix': CAPTURE_VERSION_PREFIXES.map((p) => `${p}*`) } },
+        }),
+      ],
+    });
+
+    const integration = new HttpLambdaIntegration('AdminCaptureIntegration', this.captureFunction, {
+      payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
+    });
+    for (const route of CAPTURE_ROUTES) {
+      new apigwv2.HttpRoute(this, `Route ${route.method} ${route.path}`, {
+        httpApi: props.httpApi,
+        routeKey: apigwv2.HttpRouteKey.with(route.path, apigwv2.HttpMethod[route.method]),
+        integration,
+        authorizer: props.authorizer,
+      });
+    }
+  }
+}
