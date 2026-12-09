@@ -6468,7 +6468,8 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Tests over the display model, en and de.
 
 ### M9-T8 iOS: top settings for machine methods
-- status: todo
+- status: in-progress (built; tests run at the end of the batch; waits for the reviewer)
+- note for the reviewer: `RecipeRangesDisplay.machineSteps` (`Explore/ExploreRecipeRanges.swift`) carries the most chosen strength and amount of the server's `TopRecipes` for a method that allows the machine wheels; steps replace the gram rows (never mixed), a fully automatic bean with only old gram cups keeps its gram ranges; nothing new is requested, paid tier only as before (the section is locked on 403). Tests: `ExploreMachineStepsTests`. Strings `explore.recipe.most_chosen`, `.machine_strength`, `.machine_amount` en and de.
 - owner: ios-engineer
 - batch: ios-methods
 - depends: M9-T3, M9-T7

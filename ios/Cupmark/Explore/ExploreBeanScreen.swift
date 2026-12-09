@@ -362,6 +362,9 @@ struct ExploreBeanScreen: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .accessibilityIdentifier("explore-recipes-none")
             }
+            ForEach(display.machineSteps) { step in
+                machineStepRow(step)
+            }
             ForEach(display.parameters) { row in
                 if let community = row.community {
                     recipeRow(row.parameter, community, source: .community)
@@ -397,6 +400,39 @@ struct ExploreBeanScreen: View {
         .accessibilityLabel(Text(verbatim: L10n.exploreRecipeRowSpoken(parameterLabel, sourceLabel)))
         .accessibilityValue(Text(verbatim: RecipeRangeFormat.text(range, of: parameter, spoken: true, locale: locale)))
         .accessibilityIdentifier("\(identifier)-\(parameter.rawValue)")
+    }
+
+    /// "Strength" over "Community, most chosen", and the step's name ("Strong"); a machine method shows steps, not grams.
+    private func machineStepRow(_ step: MachineStepRow) -> some View {
+        let parameterLabel: String
+        let valueLabel: String
+        switch step {
+        case .strength(let strength):
+            parameterLabel = L10n.exploreRecipeMachineStrength()
+            valueLabel = VocabularyLabels.label(for: strength, in: vocabulary, language: language)
+        case .amount(let amount):
+            parameterLabel = L10n.exploreRecipeMachineAmount()
+            valueLabel = VocabularyLabels.label(for: amount, in: vocabulary, language: language)
+        }
+        let sourceLabel = L10n.exploreRecipeMostChosen()
+        return LabeledContent {
+            Text(verbatim: valueLabel)
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(Theme.textPrimary)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: parameterLabel)
+                    .foregroundStyle(Theme.textPrimary)
+                Text(verbatim: sourceLabel)
+                    .font(.footnote)
+                    .secondaryText()
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: L10n.exploreRecipeRowSpoken(parameterLabel, sourceLabel)))
+        .accessibilityValue(Text(verbatim: valueLabel))
+        .accessibilityIdentifier("explore-recipe-machine-\(step.id)")
     }
 
     private func parameterName(_ parameter: RecipeParameter) -> String {

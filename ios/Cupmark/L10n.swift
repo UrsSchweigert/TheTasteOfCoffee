@@ -487,6 +487,10 @@ enum L10n {
     static var exploreRecipesFailed: LocalizedStringKey { "explore.recipes.failed" }
     static func exploreRecipeCommunity(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.community", bundle: bundle) }
     static func exploreRecipeReference(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.reference", bundle: bundle) }
+    /// A machine method's most chosen steps on the bean page (M9-T8, ADR 0071).
+    static func exploreRecipeMostChosen(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.most_chosen", bundle: bundle) }
+    static func exploreRecipeMachineStrength(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.machine_strength", bundle: bundle) }
+    static func exploreRecipeMachineAmount(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.machine_amount", bundle: bundle) }
     static func exploreRecipeRange(_ low: String, _ high: String, bundle: Bundle = .main) -> String {
         String(localized: "explore.recipe.range \(low) \(high)", bundle: bundle)
     }

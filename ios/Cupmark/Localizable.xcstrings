@@ -15481,6 +15481,60 @@
         }
       }
     },
+    "explore.recipe.most_chosen" : {
+      "comment" : "Bean page, recipe section: label of the step most chosen by the community's top group for a machine method (ADR 0071). The server sends no rater count.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community, am häufigsten gewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community, most chosen"
+          }
+        }
+      }
+    },
+    "explore.recipe.machine_strength" : {
+      "comment" : "Bean page, recipe section: name of the strength wheel of a machine method.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stärke"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strength"
+          }
+        }
+      }
+    },
+    "explore.recipe.machine_amount" : {
+      "comment" : "Bean page, recipe section: name of the amount wheel of a machine method.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amount"
+          }
+        }
+      }
+    },
     "explore.recipe.community" : {
       "comment" : "Bean page, recipe section: label of a range from the community's top-scoring quarter of cups (ADR 0047). The server sends no rater count for it.",
       "extractionState" : "manual",
