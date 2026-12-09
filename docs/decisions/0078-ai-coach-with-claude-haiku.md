@@ -27,11 +27,11 @@ The owner wants an AI coach. M12-T20 to T22 already plan a rule-based dial-in on
 
 ## Invariant checks
 
-1: no free input or request string; the answer is response-only text, like ADR 0076 (see Open). 2: ids from the vocabulary and the reference file. 3: user id from the token. 4: no aggregate is read. 5: pay per use. 6: point 8. 7: AWS SDK only. 8: IAM, no secret. 9: own `cupmark-` resources; point 9.
+1: no free input or request string; the answer is response-only text, like ADR 0076 (see Open; decided in the addendum of 2026-12-09, section 4). 2: ids from the vocabulary and the reference file. 3: user id from the token. 4: no aggregate is read. 5: pay per use. 6: point 8. 7: AWS SDK only. 8: IAM, no secret. 9: own `cupmark-` resources; point 9.
 
 ## Cost (estimate, not measured)
 
-About 1,500 input and 300 output tokens an answer. At Anthropic's list price for Haiku 5.5 as given in the planning request (0.10 and 0.50 USD per million tokens, up to 100K) an answer costs about 0.0003 USD. The Bedrock price is not verified (M15-T1). At 10 answers per subscriber a month: about 0.90 USD at 300 subscribers (3% of 10,000 users) and 4.50 USD at 1,500; with every one of 1,500 at a cap of 30: 13.50 USD. Trial users come on top and are bounded by the global cap. One spend alarm adds a few cents. The goal of docs/03 (under 5 USD a month up to 10,000 users) has little room left.
+About 1,500 input and 300 output tokens an answer. At Anthropic's list price for Haiku 5.5 as given in the planning request (0.10 and 0.50 USD per million tokens, up to 100K) an answer costs about 0.0003 USD. The Bedrock price is not verified (M15-T1). At 10 answers per subscriber a month: about 0.90 USD at 300 subscribers (3% of 10,000 users) and 4.50 USD at 1,500; with every one of 1,500 at a cap of 30: 13.50 USD (the cap of 30 answers was replaced by coaching credits in the addendum of 2026-12-09, sections 1 and 2, which gives the cost at full use). Trial users come on top and are bounded by the global cap. One spend alarm adds a few cents. The goal of docs/03 (under 5 USD a month up to 10,000 users) has little room left.
 
 ## Open for the owner (M15-T3; recommendation first) — closed 2026-12-09, see the addendum of that date
 
@@ -67,7 +67,7 @@ Owner: "do 30 and the trial gets a 10. however, i do not want it to be a number 
 - **Allowance per calendar month (UTC).** Paying user: 500 credits (at most about 0.05 to 0.055 USD a month, well inside the 50 cents the owner named). Trial: 150 credits. Unused credits do not carry over. A deleted and re-created account starts a new allowance (bounded by the global cap, as before).
 - **Shown in the app.** The app shows the credits left this month (whole credits, rounded down). There is no purchase of credits.
 - **Reserve, then settle.** Before the call the server reserves the worst case for the request (its input bound plus 5 x the output cap of 400 tokens, so about 3.5 credits for a request without a picture) with a conditional write; a request whose worst case does not fit the remaining month allowance is refused. After the call it settles the real token units. The server stores token units (integers), not rounded credits.
-- **Who is not charged.** A refused request (any check before the model call) is not charged. A model error, a timeout and an answer the server drops (section 6) release the user's reservation, so the person is not charged; the global spending counter keeps the reservation in those cases, because Bedrock may still bill. A "not coffee" answer (section 6) is a real answer and is charged at its real usage.
+- **Who is not charged.** A refused request (any check before the model call) is not charged. A model error, a timeout and an answer the server drops (section 6) release the reservation on the person's month allowance, so the person is not charged; the global spending counter keeps the reservation in those cases, because Bedrock may still bill, and the account's 3-minute and day windows count the real units (or, where none are known, the reserved worst case) of such a call, so that repeating a failing or dropped request is still bounded by the windows (section 5). A "not coffee" answer (section 6) is a real answer and is charged at its real usage.
 
 ### 2. Global spending cap (closes "Global cap"; point 11)
 
@@ -96,9 +96,9 @@ Owner: yes. CLAUDE.md invariant 1 names a fifth exception, edited with this adde
 | Global | The spending cap of section 2 and the stage kill switch of point 12. |
 | Error brake | After repeated model failures (5 errors, timeouts or throttles within 1 minute in a stage) the server makes no model call for 5 minutes and the app says the coach is not available right now. |
 | Input | Ids and numbers only, no typed text (point 4). |
-| Charging | Refused requests are not charged (section 1). |
+| Charging | Refused requests are not charged (section 1). Failed and dropped calls are not charged to the month allowance but count in the 3-minute and day windows. |
 
-Window rules (the lead's choice under ADR 0014, no cost effect): the 3-minute and day windows count settled credits plus open reservations, and a request is admitted while the window is under its limit; with one request in flight the overshoot is at most one answer. The month allowance and the global cap need the full worst-case reservation to fit (section 1). The lock for "one in flight" expires by itself after the API timeout, so a crashed call cannot block an account.
+Window rules (the lead's choice under ADR 0014, no cost effect): the 3-minute and day windows count settled credits, open reservations, and the real units (or the reserved worst case where none are known) of failed, timed-out and dropped calls, although these are not charged to the month allowance; a request is admitted while the window is under its limit; with one request in flight the overshoot is at most one answer. The month allowance and the global cap need the full worst-case reservation to fit (section 1). The lock for "one in flight" expires by itself after the API timeout, so a crashed call cannot block an account. The error brake is stage-wide: failures caused from one account can pause the coach for everyone for 5 minutes; this is accepted, since the per-account windows bound how often one account can call.
 
 Pictures: the current coach requests (point 4, and M15-T16 "No photo is sent") carry no picture. The picture limits are recorded now so that every coach request that ever carries a picture obeys them; which coach request may carry a picture, and for what, is not designed and needs its own owner decision (with the consent text, the lawyer and the App Privacy answers) before any task adds one.
 
