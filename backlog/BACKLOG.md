@@ -5617,7 +5617,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Wraps at all text sizes; decoration hidden from VoiceOver, credit in the row label; tests (pixel test like M7-T132 for both marks) and a UI test; docs/04 and the README updated; the licence note of the bundled files is in ios/README.md.
 
 ### M7-T141 iOS: the roaster's text moves into the first section of the coffee page, without its own header
-- status: todo
+- status: done (2026-12-09; unit, smoke and UI tests ran on the Mac)
 - owner: ios-engineer
 - depends: M7-T135
 - implements: owner phone check #462, 2026-12-09 ("include the text in the first section without header")
@@ -5625,6 +5625,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - On the coffee page the roaster's text sits inside the first section (the card with the name), under the name, with no separate "From the roaster" header; "(Data by coffeeDB)" stays as the bracketed tappable credit at its end and is never missing while the text shows (ADR 0076 point 4).
   - Without a text nothing changes; wraps at all text sizes; VoiceOver reads name, text and credit in order; docs/04 and the README updated; tests and a UI test (the text is inside the first section and there is no header).
 
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): the text and its bracketed credit moved into `nameSection`; the header and its string `catalogue.description.header` are gone; the text still shows only with the roaster's name and the credit URL (`CatalogueDescriptionSource.shownText`). Tests: `CatalogueDescriptionTests`, `NewTodayUITests`.
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.

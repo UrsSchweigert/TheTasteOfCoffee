@@ -16732,23 +16732,6 @@
         }
       }
     },
-    "catalogue.description.header %@" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von der Rösterei: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "From the roaster: %@"
-          }
-        }
-      }
-    },
     "rating.fold" : {
       "comment" : "Rating screen: the row that stands for the seven scores besides Overall, which are prefilled from the last rating of this bag; a tap opens them.",
       "extractionState" : "manual",

@@ -937,7 +937,6 @@ enum L10n {
     static var catalogueRoasterHeader: LocalizedStringKey { "catalogue.header.roaster" }
     static var catalogueCoffee: LocalizedStringKey { "catalogue.coffee" }
     /// The per-record credit CoffeeDB's terms ask for, linked to the record's page on coffeedb.pro.
-    static func catalogueDescriptionHeader(_ roaster: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.description.header \(roaster)", bundle: bundle) }
     static var catalogueCredit: LocalizedStringKey { "catalogue.credit" }
     static func catalogueCreditText(bundle: Bundle = .main) -> String { String(localized: "catalogue.credit.inline", bundle: bundle) }
     static var catalogueCoffeeCreditHint: LocalizedStringKey { "catalogue.coffee_credit.hint" }

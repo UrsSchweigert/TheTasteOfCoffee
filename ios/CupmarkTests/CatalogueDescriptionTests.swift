@@ -47,13 +47,15 @@ final class CatalogueDescriptionTests: XCTestCase {
         XCTAssertNil(failed)
     }
 
-    func testTheHeadingNamesTheRoasterAndThereIsNoneWithoutAName() throws {
-        for (language, expected) in [("en", "From the roaster: Made-up Roastery"), ("de", "Von der Rösterei: Made-up Roastery")] {
-            let bundle = try XCTUnwrap(Bundle(for: AppBundleToken.self).path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
-            XCTAssertEqual(CatalogueDescriptionSource.heading(roaster: "Made-up Roastery", bundle: bundle), expected)
-        }
-        XCTAssertNil(CatalogueDescriptionSource.heading(roaster: nil))
-        XCTAssertNil(CatalogueDescriptionSource.heading(roaster: "  "))
+    /// M7-T141: there is no heading; the text shows only with the roaster's name above it and the record's credit link.
+    func testTheTextShowsOnlyWithTheRoastersNameAndTheCredit() throws {
+        let url = try XCTUnwrap(URL(string: "https://coffeedb.pro/coffees/made-up"))
+        XCTAssertEqual(CatalogueDescriptionSource.shownText("A made-up lot", roaster: "Made-up Roastery", credit: url), "A made-up lot")
+        XCTAssertNil(CatalogueDescriptionSource.shownText("A made-up lot", roaster: nil, credit: url))
+        XCTAssertNil(CatalogueDescriptionSource.shownText("A made-up lot", roaster: "  ", credit: url))
+        XCTAssertNil(CatalogueDescriptionSource.shownText("A made-up lot", roaster: "Made-up Roastery", credit: nil), "never without the credit")
+        XCTAssertNil(CatalogueDescriptionSource.shownText(nil, roaster: "Made-up Roastery", credit: url))
+        XCTAssertNil(CatalogueDescriptionSource.shownText("", roaster: "Made-up Roastery", credit: url))
     }
 
     /// M7-T135: the credit follows the text in brackets on the same paragraph, as the only link; the roaster's own text is
