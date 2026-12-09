@@ -101,7 +101,7 @@ What this costs, what it rules out, when to revisit.
 - [0074 Design review quick wins: repeat on Add Brew, Brew Shot only when usable, one tap opens a bag, welcome once, location on demand, one word per action](0074-design-review-quick-wins.md)
 - [0075 A smoke set of UI tests per batch; the full suite before a build and every night on the Mac](0075-ui-smoke-set-and-nightly-full-run.md)
 - [0077 Prices: 3.99 EUR a month, 29.99 EUR a year](0077-prices-3-99-a-month-29-99-a-year.md)
-- [0078 An AI coach that explains the dial-in advice, with Claude Haiku on Amazon Bedrock](0078-ai-coach-with-claude-haiku.md)
+- [0078 An AI coach that explains the dial-in advice, with Claude Haiku on Amazon Bedrock](0078-ai-coach-with-claude-haiku.md) (addendum 2026-12-08: EU inference profile; addendum 2026-12-09: coaching credits, caps, protection set, topic limit, opt-in session review)
 - [0079 Minimum of 3 distinct raters](0079-minimum-of-3-distinct-raters.md)
 - [0080 The rating in two layers](0080-rating-in-two-layers.md)
 - [0081 Affiliate and roaster offers](0081-affiliate-and-roaster-offers.md)
