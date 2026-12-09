@@ -5582,14 +5582,14 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
 
 ### M7-T140 iOS: a source mark on every row of More Artisans (roaster icon for Apple rows, CoffeeDB logo for CoffeeDB rows)
-- status: blocked (the CoffeeDB logo needs CoffeeDB's written permission and the terms read first; the Apple rows can go ahead)
+- status: todo
 - owner: ios-engineer
 - depends: M7-T132, M7-T125
-- implements: owner phone check #462, 2026-12-09 (check 1: "those do - all other roasters do not")
+- implements: owner phone check #462, 2026-12-09 (check 1: "those do - all other roasters do not"); owner 2026-12-09: no permission needed, CoffeeDB's brand page says its assets are free to use without asking; the logo is bundled inside the app
 - acceptance:
-  - Apple Maps rows get the roaster icon (the same artwork as today's CoffeeDB mark, so every row has a mark); CoffeeDB rows get the CoffeeDB logo in a colour that fits the app, only if CoffeeDB allows it in writing (its terms of 2 December 2026, ADR 0067, forbid copying; a human issue asks them); until then CoffeeDB rows keep the roaster icon.
-  - Where the credit is shown, the Apple Maps credit appears for Apple rows ("Apple Maps"), the "Data by coffeeDB" credit for CoffeeDB rows; no row is left without its source.
-  - Wraps at all text sizes; hidden from VoiceOver as decoration with the credit read in the row label; tests (pixel test like M7-T132 for the icon) and a UI test. No new SDK, no network fetch of the logo (bundled image only).
+  - Apple Maps rows get the roaster icon (the same artwork as today's mark, so every row has a mark); CoffeeDB rows get the CoffeeDB logo mark in the white colourway (the app is dark). The brand rules allow only the supplied ink, black and white files: no recolouring, redrawing, stretching or effects; clear space of the height of the "C" mark; contrast with the background. The files come from CoffeeDB's brand pack and are bundled in the asset catalogue (never fetched at run time, nothing cached from the network).
+  - Credits: where a CoffeeDB record is shown, "Data by coffeeDB" (badge or the text credit of M7-T135) linked to the record's coffeedb_url; "Powered by coffeeDB" once in Settings or About, linked to coffeedb.pro; Apple Maps rows show the "Apple Maps" credit. The logo is never used as the app's own logo or in a way that suggests coffeeDB endorses the app, and never on screens unrelated to coffee.
+  - Wraps at all text sizes; decoration hidden from VoiceOver, credit in the row label; tests (pixel test like M7-T132 for both marks) and a UI test; docs/04 and the README updated; the licence note of the bundled files is in ios/README.md.
 
 ### M7-T141 iOS: the roaster's text moves into the first section of the coffee page, without its own header
 - status: todo
