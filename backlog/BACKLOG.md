@@ -6835,7 +6835,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `contracts/test/admin.test.mjs` extended; the app's `openapi.yaml` and its lint untouched (test). Version bump noted in `contracts/README.md`.
 
 ### M11-T4 Contract: start analysis and review proposals; audit ids
-- status: todo (can start after T1 and T3; the routes are contract only, no model is called by the contract)
+- status: in-progress (built on `task/m11-t4-contract-analysis-shops`, waits for the reviewer; admin 0.6.0, audit/v5 with the T32 chains in one version because v4 is published; `web_supported` not added, ADR 0088 has no web search; the name and maker carry `x-free-text-from: open_food_facts` as the nearest shared source)
 - owner: contract-keeper
 - depends: M11-T3
 - implements: ADR 0088 points 9 to 13; ADR 0048 points 3, 4, 6; ADR 0051
@@ -7130,7 +7130,7 @@ Later batches (after the walk; the analysis half):
 - implements: ADR 0088 addendum 5
 
 ### M11-T32 Contract: nearby shops, the chain list and `chain_id` on the visit
-- status: todo
+- status: in-progress (built on `task/m11-t4-contract-analysis-shops`, waits for the reviewer; `GET /admin/nearby_shops` with `lat_milli` and `lon_milli` as integers, because the lint refuses a fractional `multipleOf`; GET chosen as the admin stage has no access log, pinned by an infra test)
 - owner: contract-keeper
 - depends: M11-T31
 - implements: ADR 0088 addendum 5 points 2, 3, 7; ADR 0051; CLAUDE.md invariants 1 and 2

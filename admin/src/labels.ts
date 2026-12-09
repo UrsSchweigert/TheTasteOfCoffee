@@ -1,17 +1,17 @@
-// Labels for ids of the closed audit lists (contracts/audit/v4/audit.json). The lists are
+// Labels for ids of the closed audit lists (contracts/audit/v5/audit.json). The lists are
 // not repeated here: the vocabulary file is bundled and is the only definition. A label is
 // the id with spaces for underscores; an id that is not in its list is not shown as an id.
-import audit from '../../contracts/audit/v4/audit.json';
+import audit from '../../contracts/audit/v5/audit.json';
 import contractIds from './contract-ids.json';
 
-export type AuditList = 'actors' | 'processes' | 'subject_kinds' | 'modes' | 'decisions' | 'reasons' | 'count_keys' | 'shop_kinds';
+export type AuditList = 'actors' | 'processes' | 'subject_kinds' | 'modes' | 'decisions' | 'reasons' | 'count_keys' | 'shop_kinds' | 'chains';
 
 export function idsOf(list: AuditList): readonly string[] {
   return audit.lists[list].map((entry) => entry.id);
 }
 
 /** Ids of a closed list of the admin contract (angle, photo_state, capture_state), bundled from it. */
-export function contractIdsOf(list: 'angle' | 'photo_state' | 'capture_state' | 'barcode_source'): readonly string[] {
+export function contractIdsOf(list: 'angle' | 'photo_state' | 'capture_state' | 'barcode_source' | 'distance_band'): readonly string[] {
   return contractIds[list];
 }
 
@@ -33,7 +33,7 @@ export function formatTime(iso: string): string {
 
 // ---- Language and the labels of the capture view (ADR 0088) ----
 // German and English. The ids of the lists below are defined by contracts/admin.openapi.yaml
-// (angle, capture_state, photo_state) and audit v4 (shop_kinds); test/capture-labels.test.ts
+// (angle, capture_state, photo_state) audit v4 (shop_kinds) and audit v5 (chains); test/capture-labels.test.ts
 // compares them with the contract so a new id without a label fails.
 export type Lang = 'de' | 'en';
 let current: Lang = 'en';
@@ -54,6 +54,35 @@ export const SHOP_KIND_LABELS: Readonly<Record<string, Texts>> = {
   roaster_shop: { en: 'Roastery shop', de: 'Rösterei-Laden' },
   cafe: { en: 'Cafe', de: 'Café' },
   other: { en: 'Other shop', de: 'Anderer Laden' },
+};
+
+// The brand names are proper names, the same in both languages (ADR 0088 addendum 5 point 3).
+export const CHAIN_LABELS: Readonly<Record<string, Texts>> = {
+  aldi: { en: 'Aldi', de: 'Aldi' },
+  lidl: { en: 'Lidl', de: 'Lidl' },
+  rewe: { en: 'Rewe', de: 'Rewe' },
+  edeka: { en: 'Edeka', de: 'Edeka' },
+  kaufland: { en: 'Kaufland', de: 'Kaufland' },
+  penny: { en: 'Penny', de: 'Penny' },
+  netto: { en: 'Netto', de: 'Netto' },
+  dm: { en: 'dm', de: 'dm' },
+  rossmann: { en: 'Rossmann', de: 'Rossmann' },
+  tegut: { en: 'tegut', de: 'tegut' },
+  denns: { en: 'denn\'s Biomarkt', de: 'denn\'s Biomarkt' },
+  alnatura: { en: 'Alnatura', de: 'Alnatura' },
+  globus: { en: 'Globus', de: 'Globus' },
+  real: { en: 'real', de: 'real' },
+  marktkauf: { en: 'Marktkauf', de: 'Marktkauf' },
+  nahkauf: { en: 'Nahkauf', de: 'Nahkauf' },
+  budni: { en: 'Budni', de: 'Budni' },
+  mueller: { en: 'Müller', de: 'Müller' },
+  other: { en: 'Other chain', de: 'Andere Kette' },
+};
+
+export const DISTANCE_BAND_LABELS: Readonly<Record<string, Texts>> = {
+  under_50m: { en: 'about 50 m', de: 'etwa 50 m' },
+  under_100m: { en: 'about 100 m', de: 'etwa 100 m' },
+  under_250m: { en: 'about 250 m', de: 'etwa 250 m' },
 };
 
 export const ANGLE_LABELS: Readonly<Record<string, Texts>> = {

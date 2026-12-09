@@ -21,7 +21,7 @@ export const GENERATED_VOCABULARY_FILE = join(BACKEND_DIR, 'src', 'generated', '
 export const AGGREGATION_DIR = join(BACKEND_DIR, '..', 'contracts', 'aggregation', 'v1');
 export const GENERATED_AGGREGATION_FILE = join(BACKEND_DIR, 'src', 'generated', 'aggregation.ts');
 /** The audit lists version the backend builds against (M4-T35). */
-export const AUDIT_DIR = join(BACKEND_DIR, '..', 'contracts', 'audit', 'v4');
+export const AUDIT_DIR = join(BACKEND_DIR, '..', 'contracts', 'audit', 'v5');
 export const GENERATED_AUDIT_FILE = join(BACKEND_DIR, 'src', 'generated', 'audit.ts');
 export const GENERATED_VOCABULARY_FACTS_FILE = join(BACKEND_DIR, 'src', 'generated', 'vocabulary-facts.ts');
 export const GENERATED_EXPORT_FILE = join(BACKEND_DIR, 'src', 'generated', 'export.ts');
@@ -65,7 +65,7 @@ export function generateVocabularyFactsFromContract(): string {
   return generateVocabularyFactsSource(readVocabularyDir(VOCABULARY_DIR));
 }
 
-/** Generated source for the audit lists of contracts/audit/v4 (M4-T35), as on disk now. */
+/** Generated source for the audit lists of contracts/audit/v5 (M4-T35), as on disk now. */
 export function generateAuditFromContract(): string {
   return generateAuditFromDir(AUDIT_DIR);
 }
