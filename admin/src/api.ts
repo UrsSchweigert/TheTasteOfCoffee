@@ -131,6 +131,59 @@ export function parseAuditPage(value: unknown): AuditPage | undefined {
   return { items, next_cursor: value.next_cursor };
 }
 
+// ---- Capture writes (ADR 0088, contracts/admin.openapi.yaml 0.5.0) ----
+
+export type WriteResult<T> =
+  | { readonly kind: 'ok'; readonly value: T }
+  | { readonly kind: 'unauthorized' }
+  | { readonly kind: 'forbidden' }
+  | { readonly kind: 'notfound' }
+  | { readonly kind: 'conflict' }
+  | { readonly kind: 'bad' }
+  | { readonly kind: 'limited' }
+  | { readonly kind: 'error' };
+
+export interface UploadTarget {
+  readonly photo_id: string;
+  readonly url: string;
+  /** The S3 form fields in the order of the form, names as S3 expects them. */
+  readonly fields: readonly (readonly [string, string])[];
+}
+
+const BUCKET_URL = /^https:\/\/cupmark-[a-z0-9-]{1,55}\.s3\.eu-central-1\.amazonaws\.com\/$/;
+const FIELD_NAMES: readonly (readonly [string, string, RegExp, boolean])[] = [
+  ['key', 'key', /^uploads\/operator\/[0-9A-HJKMNP-TV-Z]{26}\.jpg$/, true],
+  ['bucket', 'bucket', /^cupmark-[a-z0-9-]{1,55}$/, true],
+  ['content_type', 'Content-Type', /^image\/jpeg$/, true],
+  ['policy', 'Policy', /^[A-Za-z0-9+/=]{1,8192}$/, true],
+  ['x_amz_algorithm', 'X-Amz-Algorithm', /^AWS4-HMAC-SHA256$/, true],
+  ['x_amz_credential', 'X-Amz-Credential', /^[A-Z0-9]{16,128}\/[0-9]{8}\/eu-central-1\/s3\/aws4_request$/, true],
+  ['x_amz_date', 'X-Amz-Date', /^[0-9]{8}T[0-9]{6}Z$/, true],
+  ['x_amz_security_token', 'X-Amz-Security-Token', /^[A-Za-z0-9+/=]{1,4096}$/, false],
+  ['x_amz_signature', 'X-Amz-Signature', /^[0-9a-f]{64}$/, true],
+];
+
+export function parseUploadTarget(value: unknown): UploadTarget | undefined {
+  if (!isObj(value) || typeof value.photo_id !== 'string' || !ULID.test(value.photo_id) || !isObj(value.upload)) return undefined;
+  const { url, fields } = value.upload;
+  if (typeof url !== 'string' || !BUCKET_URL.test(url) || !isObj(fields)) return undefined;
+  const out: (readonly [string, string])[] = [];
+  for (const [name, formName, pattern, required] of FIELD_NAMES) {
+    const field = fields[name];
+    if (field === undefined) {
+      if (required) return undefined;
+      continue;
+    }
+    if (typeof field !== 'string' || !pattern.test(field)) return undefined;
+    out.push([formName, field]);
+  }
+  return { photo_id: value.photo_id, url, fields: out };
+}
+
+function parseId(field: string): (v: unknown) => string | undefined {
+  return (v) => (isObj(v) && typeof v[field] === 'string' && ULID.test(v[field]) ? v[field] : undefined);
+}
+
 export class AdminApi {
   private readonly fetchFn: typeof fetch;
   private readonly token: string;
@@ -170,5 +223,73 @@ export class AdminApi {
     for (const [key, value] of Object.entries(filter)) if (typeof value === 'string' && value !== '') query[key] = value;
     if (cursor !== undefined) query.cursor = cursor;
     return this.get('/admin/audit', query, parseAuditPage);
+  }
+
+  private async send<T>(method: string, path: string, body: unknown, parse: (v: unknown) => T | undefined): Promise<WriteResult<T>> {
+    try {
+      const headers: Record<string, string> = { Authorization: `Bearer ${this.token}`, Accept: 'application/json' };
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      const response = await this.fetchFn(`${this.base}${path}`, {
+        method,
+        headers,
+        cache: 'no-store',
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      if (response.status === 401) return { kind: 'unauthorized' };
+      if (response.status === 403) return { kind: 'forbidden' };
+      if (response.status === 404) return { kind: 'notfound' };
+      if (response.status === 409) return { kind: 'conflict' };
+      if (response.status === 400) return { kind: 'bad' };
+      if (response.status === 429) return { kind: 'limited' };
+      if (!response.ok) return { kind: 'error' };
+      if (response.status === 204) {
+        const nothing = parse(undefined);
+        return nothing === undefined ? { kind: 'error' } : { kind: 'ok', value: nothing };
+      }
+      const value = parse(await response.json());
+      return value === undefined ? { kind: 'error' } : { kind: 'ok', value };
+    } catch {
+      return { kind: 'error' };
+    }
+  }
+
+  public startVisit(shopKind: string): Promise<WriteResult<string>> {
+    return this.send('POST', '/admin/visits', { shop_kind: shopKind }, parseId('visit_id'));
+  }
+
+  public createCapture(visitId: string): Promise<WriteResult<string>> {
+    return this.send('POST', `/admin/visits/${visitId}/captures`, undefined, parseId('capture_id'));
+  }
+
+  public createPhotoTarget(captureId: string, angle: string | undefined, photoId: string | undefined): Promise<WriteResult<UploadTarget>> {
+    const body: Record<string, string> = {};
+    if (angle !== undefined) body.angle = angle;
+    if (photoId !== undefined) body.photo_id = photoId;
+    return this.send('POST', `/admin/captures/${captureId}/photos`, body, parseUploadTarget);
+  }
+
+  public completePhoto(captureId: string, photoId: string): Promise<WriteResult<true>> {
+    return this.send('POST', `/admin/captures/${captureId}/photos/${photoId}/complete`, undefined, (v) => (isObj(v) ? true : undefined));
+  }
+
+  public deletePhoto(captureId: string, photoId: string): Promise<WriteResult<true>> {
+    return this.send('DELETE', `/admin/captures/${captureId}/photos/${photoId}`, undefined, () => true);
+  }
+
+  public deleteCapture(captureId: string): Promise<WriteResult<true>> {
+    return this.send('DELETE', `/admin/captures/${captureId}`, undefined, (v) => (isObj(v) ? true : undefined));
+  }
+
+  /** The presigned POST to the photo bucket: every field first, the file last. No token goes along. */
+  public async uploadToTarget(target: UploadTarget, photo: Blob): Promise<boolean> {
+    try {
+      const form = new FormData();
+      for (const [name, value] of target.fields) form.append(name, value);
+      form.append('file', photo, 'photo.jpg');
+      const response = await this.fetchFn(target.url, { method: 'POST', body: form, cache: 'no-store', credentials: 'omit' });
+      return response.status === 204 || response.status === 201 || response.status === 200;
+    } catch {
+      return false;
+    }
   }
 }

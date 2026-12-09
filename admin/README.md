@@ -15,5 +15,5 @@ esbuild into `admin/dist/` (`index.html`, `app.css`, `app.js`). Hosted by `infra
 
 - The API is called directly at `apiUrl` (the regional address; its CORS allows this page's origin only).
 - Views today: nightly health (`GET /admin/rebuild_status`) and the audit log (`GET /admin/audit`),
-  both read-only. More views and the capture view are added on top of this shell (M4-T40, M11-T12).
+  both read-only. The shop visit (capture) view of M11-T12 is built on this shell: `src/views/capture.ts`, the IndexedDB queue in `src/capture/`, and the same-origin service worker `src/sw.ts` (the build writes `sw.js` next to `app.js`; upload it with the other files). More views are added by M4-T40.
 - Labels are the ids of `contracts/audit/v3/audit.json`, bundled at build time.

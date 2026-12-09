@@ -7,8 +7,27 @@ import { loadConfig } from './config.ts';
 import { clear, el } from './dom.ts';
 import { showAudit } from './views/audit.ts';
 import { showHealth } from './views/health.ts';
+import { createCaptureView } from './views/capture.ts';
+import type { CaptureView } from './views/capture.ts';
+import { CaptureQueue } from './capture/queue.ts';
+import { IdbStore } from './capture/store.ts';
+import type { Encoder } from './capture/images.ts';
+import { t } from './capture/strings.ts';
+
+/** What the shop visit view needs from the browser; absent in tests of the other views. */
+export interface CaptureEnv {
+  readonly indexedDB: IDBFactory | undefined;
+  readonly encode: Encoder;
+  readonly events: EventTarget;
+  readonly isOnline: () => boolean;
+  readonly setTimer: (run: () => void, ms: number) => unknown;
+  readonly clearTimer: (handle: unknown) => void;
+  readonly objectUrl: (blob: Blob) => string | undefined;
+  readonly newId: () => string;
+}
 
 export interface AppDeps {
+  readonly capture?: CaptureEnv;
   readonly root: HTMLElement;
   readonly fetchFn: typeof fetch;
   readonly storage: Storage;
@@ -21,10 +40,11 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit';
-const VIEWS: readonly { readonly name: ViewName; readonly title: string }[] = [
-  { name: 'health', title: 'Health' },
-  { name: 'audit', title: 'Audit' },
+type ViewName = 'health' | 'audit' | 'capture';
+const VIEWS: readonly { readonly name: ViewName; readonly title: () => string }[] = [
+  { name: 'health', title: () => 'Health' },
+  { name: 'audit', title: () => 'Audit' },
+  { name: 'capture', title: () => t('menu') },
 ];
 
 export async function startApp(deps: AppDeps): Promise<void> {
@@ -74,6 +94,31 @@ export async function startApp(deps: AppDeps): Promise<void> {
   const content = el('div', { class: 'content', id: 'view' });
   const nav = el('nav', { class: 'menu', 'aria-label': 'Views' });
   const buttons = new Map<ViewName, HTMLButtonElement>();
+  let captureView: Promise<CaptureView> | undefined;
+  const openCapture = (into: HTMLElement): void => {
+    const env = deps.capture;
+    captureView ??= (async () => {
+      const store = env?.indexedDB === undefined ? undefined : await IdbStore.open(env.indexedDB).catch(() => undefined);
+      const queue =
+        env === undefined || store === undefined
+          ? undefined
+          : new CaptureQueue({ store, api, encode: env.encode, now: deps.now, newId: env.newId });
+      return createCaptureView({
+        queue,
+        storage: deps.storage,
+        events: env?.events ?? new EventTarget(),
+        isOnline: env?.isOnline ?? (() => true),
+        now: deps.now,
+        setTimer: env?.setTimer ?? (() => undefined),
+        clearTimer: env?.clearTimer ?? (() => undefined),
+        objectUrl: env?.objectUrl ?? (() => undefined),
+        onUnauthorized: expired,
+      });
+    })();
+    void captureView.then((view) => {
+      if (into.isConnected) view.show(into);
+    });
+  };
   const open = (name: ViewName): void => {
     if (!isOperatorAccessToken(token, config, deps.now()) || secondsLeft(token, deps.now()) === 0) {
       expired();
@@ -85,10 +130,11 @@ export async function startApp(deps: AppDeps): Promise<void> {
     }
     clear(content);
     if (name === 'health') void showHealth(api, content).then((outcome) => outcome === 'unauthorized' && expired());
+    else if (name === 'capture') openCapture(content);
     else showAudit(api, content, expired);
   };
   for (const view of VIEWS) {
-    const button = el('button', { type: 'button', class: 'menu-item' }, view.title);
+    const button = el('button', { type: 'button', class: 'menu-item' }, view.title());
     button.addEventListener('click', () => {
       open(view.name);
     });
