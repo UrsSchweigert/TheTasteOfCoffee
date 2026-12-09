@@ -65,10 +65,10 @@ final class CommunityNumbersTests: XCTestCase {
 
     func testABeanUnderThreeRatersSaysNotEnoughRatingsAndNeverShowsANumber() {
         XCTAssertEqual(CommunityState.state(from: API.Community(status: .notEnoughRatings), entitlement: entitled), .notEnoughRatings)
-        // A body that says 2 raters with numbers breaks invariant 4: the app shows none of them, only the server's count.
+        // A body that says 2 raters with numbers breaks invariant 4: the app shows none of them.
         for entitlement: Entitlement? in [entitled, .free] {
             let state = CommunityState.state(from: okBody(raters: 2), entitlement: entitlement)
-            XCTAssertEqual(state, .fewRatings(raters: 2))
+            XCTAssertEqual(state, .notEnoughRatings)
             XCTAssertTrue(state.values.isEmpty)
         }
         XCTAssertEqual(CommunityState.minimumRaters, 3)
@@ -78,8 +78,13 @@ final class CommunityNumbersTests: XCTestCase {
         }
     }
 
-    func testTheProgressTextNamesTheServersCountAgainstTheMinimum() {
-        XCTAssertEqual(L10n.communityProgress(seen: "2", needed: String(CommunityState.minimumRaters)), "2 of 3 ratings")
+    func testTheGiveToGetOverallOnlyAnswerNeedsThreeRatersToo() {
+        for raters in [3, 4] {
+            let body = API.Community(status: .overallOnly, verified: true, overall: 3.2, raters: raters)
+            XCTAssertEqual(CommunityState.state(from: body, entitlement: .free).values, [.overall: CommunityValue(mean: 3.2, raters: raters)])
+        }
+        let two = API.Community(status: .overallOnly, verified: true, overall: 3.2, raters: 2)
+        XCTAssertEqual(CommunityState.state(from: two, entitlement: .free), .notEnoughRatings)
     }
 
     func testStaleNumbersAndAMeanOffTheScaleShowNothing() {

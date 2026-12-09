@@ -153,12 +153,6 @@ struct CoffeeAveragesSection: View {
                 .secondaryText()
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("coffee-averages-community-not-enough")
-        case .fewRatings(let n):
-            Text(verbatim: L10n.communityProgress(seen: String(n), needed: String(CommunityState.minimumRaters)))
-                .font(.footnote)
-                .secondaryText()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .accessibilityIdentifier("coffee-averages-community-not-enough")
         case .locked:
             UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .allowed, identifier: "coffee-averages-community-upgrade")
         case .hidden, .numbers:

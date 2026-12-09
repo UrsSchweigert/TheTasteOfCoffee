@@ -13,9 +13,6 @@ enum CommunityState: Equatable, Sendable {
     case locked
     /// The bean has fewer than the minimum of raters: the sentence, never a number.
     case notEnoughRatings
-    /// The same, and the answer itself held the count of raters (below the minimum): "x of 3 ratings". The count
-    /// is the server's; the app never invents one.
-    case fewRatings(raters: Int)
     /// The numbers the server returned, by criterion.
     case numbers(CommunityNumbers)
 
@@ -47,7 +44,7 @@ enum CommunityState: Equatable, Sendable {
             return .hidden
         }
         guard raters >= minimumRaters else {
-            return raters >= 0 ? .fewRatings(raters: raters) : .notEnoughRatings
+            return .notEnoughRatings
         }
         let fullView = body.status == .ok && entitlement?.canAddOrEditPaidContent() == true
         var values: [Vocabulary.Criterion: CommunityValue] = [:]

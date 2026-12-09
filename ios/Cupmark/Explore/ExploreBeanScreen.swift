@@ -88,8 +88,6 @@ struct ExploreBeanScreen: View {
             }
         case .notEnoughRatings:
             messageSection(L10n.coffeeAveragesCommunityNotEnough, identifier: "explore-bean-not-enough")
-        case .fewRatings(let n):
-            messageSection(Text(verbatim: L10n.communityProgress(seen: String(n), needed: String(CommunityState.minimumRaters))), identifier: "explore-bean-not-enough")
         case .notAvailable:
             messageSection(L10n.exploreNotAvailable, identifier: "explore-bean-not-available")
         case .locked:
@@ -118,12 +116,8 @@ struct ExploreBeanScreen: View {
     }
 
     private func messageSection(_ text: LocalizedStringKey, identifier: String) -> some View {
-        messageSection(Text(text), identifier: identifier)
-    }
-
-    private func messageSection(_ text: Text, identifier: String) -> some View {
         Section {
-            text
+            Text(text)
                 .secondaryText()
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)

@@ -14707,24 +14707,6 @@
         }
       }
     },
-    "community.progress %@ %@" : {
-      "comment" : "Community line of a bean whose answer held a rater count below the minimum: the server's count of raters against the minimum, for example 2 of 3 ratings (M2-T186). Both numbers are passed in.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ von %2$@ Bewertungen"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ of %2$@ ratings"
-          }
-        }
-      }
-    },
     "community.rows_caption %@" : {
       "comment" : "Above the community's rows in My brews of this coffee before the user's first rated brew (M4-T24); %1$@ is the number of raters the server sent.",
       "extractionState" : "manual",

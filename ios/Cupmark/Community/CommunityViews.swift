@@ -101,12 +101,6 @@ struct CommunityConfirmSection: View {
                 .secondaryText()
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("confirm-community-not-enough")
-        case .fewRatings(let n):
-            Text(verbatim: L10n.communityProgress(seen: String(n), needed: String(CommunityState.minimumRaters)))
-                .font(.footnote)
-                .secondaryText()
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("confirm-community-not-enough")
         case .locked:
             UpgradeEntry(text: L10n.coffeeAveragesCommunityUpgrade, access: .notInLoggingFlow, identifier: "confirm-community-teaser")
         case .hidden:

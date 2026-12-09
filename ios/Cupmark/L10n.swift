@@ -449,7 +449,6 @@ enum L10n {
     static var exploreFacetAll: LocalizedStringKey { "explore.facet.all" }
     static var exploreMinRaters: LocalizedStringKey { "explore.min_raters" }
     /// "x of 3 ratings": the server's count against the minimum (M2-T186); both numbers are passed in, none is typed here.
-    static func communityProgress(seen: String, needed: String) -> String { String(localized: "community.progress \(seen) \(needed)") }
     static var exploreFreshness: LocalizedStringKey { "explore.freshness" }
     static var exploreLoading: LocalizedStringKey { "explore.loading" }
     static var explorePickValue: LocalizedStringKey { "explore.pick_value" }

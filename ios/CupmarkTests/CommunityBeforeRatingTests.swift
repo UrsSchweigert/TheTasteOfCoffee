@@ -58,9 +58,9 @@ final class CommunityBeforeRatingTests: XCTestCase {
         for entitlement in [subscribed, trial, .free, expired] {
             let notEnough = await state(.success(API.Community(status: .notEnoughRatings)), entitlement)
             XCTAssertEqual(notEnough, .notEnoughRatings)
-            // A body that breaks invariant 4 is refused as a whole (the server's count stays, no number).
+            // A body that breaks invariant 4 is refused as a whole .
             let two = await state(.success(okBody(raters: 2)), entitlement)
-            XCTAssertEqual(two, .fewRatings(raters: 2))
+            XCTAssertEqual(two, .notEnoughRatings)
             XCTAssertNil(two.overall)
             let four = await state(.success(okBody(raters: 4)), entitlement)
             XCTAssertNotNil(four.overall)

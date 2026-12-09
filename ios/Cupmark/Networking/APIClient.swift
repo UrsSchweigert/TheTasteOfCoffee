@@ -167,7 +167,7 @@ final class APIClient: Sendable {
     }
 
     /// `GET /beans/{bean_id}/recipes/top?method=<id>`. `notFound` when the bean is not in the
-    /// catalogue; `403` when the caller has no paid access. Each part is optional (its own 5-rater
+    /// catalogue; `403` when the caller has no paid access. Each part is optional (its own 3-rater
     /// minimum); a bean below the minimum answers status `notEnoughRatings` with no part.
     func getBeanTopRecipes(_ beanID: ResourceID, method: Vocabulary.Method) async throws -> API.TopRecipes {
         let data = try await send(

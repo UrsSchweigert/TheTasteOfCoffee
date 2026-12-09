@@ -55,8 +55,6 @@ enum BeanPageState: Equatable, Sendable {
     case numbers(BeanPageNumbers)
     /// Fewer than the minimum of raters: the sentence, never a number.
     case notEnoughRatings
-    /// The same, with the server's count of raters (below the minimum): "x of 3 ratings".
-    case fewRatings(raters: Int)
     /// The numbers are too old (`not_available`).
     case notAvailable
     /// 403: not entitled and the bean is not one the user rated.
@@ -80,7 +78,7 @@ enum BeanPageState: Equatable, Sendable {
             return .failed
         }
         guard raters >= CommunityState.minimumRaters else {
-            return raters >= 0 ? .fewRatings(raters: raters) : .notEnoughRatings
+            return .notEnoughRatings
         }
         guard let overall = body.overall ?? body.criteria?.overall.mean, onScale(overall) else {
             return .failed
