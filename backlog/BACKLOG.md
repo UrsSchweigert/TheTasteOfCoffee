@@ -7654,7 +7654,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ## Next batch, rating and brew-form inputs
 
 ### M14-T14 ADR: the rating in two layers
-- status: todo
+- status: in-progress (ADR 0080 written; no owner decision needed: no cost, no invariant changed, no contract, backend or store change; waits for the reviewer)
+- note for the reviewer: the straight-lining check is point 6 of `docs/decisions/0080-rating-in-two-layers.md`, read against `backend/src/aggregation/plausibility/rules.ts`.
 - owner: planner (the lead writes it under ADR 0014)
 - batch: alone (design)
 - depends: none
