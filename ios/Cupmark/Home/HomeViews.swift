@@ -147,7 +147,7 @@ struct HomeActionsView: View {
             .foregroundStyle(isError ? Theme.errorText : Theme.textPrimary)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, HomeColumn.contentPadding)
             .padding(.vertical, 8)
             .themeCard(cornerRadius: HomeColumn.cornerRadius)
             .accessibilityElement(children: .combine)

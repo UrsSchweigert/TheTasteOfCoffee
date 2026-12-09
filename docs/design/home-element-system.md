@@ -47,6 +47,8 @@ Everything on the title screen sits in one column. New tokens, in one enum `Home
 | `HomeColumn.tileGap` | 8 pt | between tiles |
 | `HomeColumn.rowMinHeight` | 52 pt, `@ScaledMetric(relativeTo: .body)` | least height of a navigation row |
 
+**Status after M14-T40:** `itemGap` and `blockGap` are defined in `HomeColumn` but not applied yet; the vertical spacing is still the 6 pt row insets and the compact section spacing. M14-T45 applies them.
+
 Two vertical lines result: outer edges at 16 pt, content at 32 pt (head text, row icons, card text). Nothing on the page starts anywhere else, except the tiles of a strip while it is scrolled.
 
 The system margin must stop taking part: the list's own side margin is set to 0 (for example `.contentMargins(.horizontal, 0, for: .scrollContent)`, or a plain list; the builder picks what works on iOS 17 to 26 and keeps the top gap of M2-T64), and every row places itself with `marbleRow(horizontal: HomeColumn.inset)`, or `marbleRow(horizontal: 0)` for a strip. No `cardRow()` and no `surfaceRow()` on this screen any more: a system cell brings the system's margin and radius back. The spacing tokens are fixed (they do not grow with the text); heights and icons grow (`@ScaledMetric`).

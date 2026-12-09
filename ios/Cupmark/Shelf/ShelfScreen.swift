@@ -135,8 +135,9 @@ struct ShelfScreen: View {
     @State private var trialBanner = TrialBannerModel()
     /// The names Explore read in this session (M4-T25): kept for as long as the title screen (one per sign-in), never stored.
     @State private var exploreNames = ExploreNames()
-    /// What of the roaster row shows (M7-T85, M7-T124): the globe follows the CoffeeDB lookup's answer.
+    /// The row of sync issues is open.
     @State private var isShowingSyncIssues = false
+    /// What of the roaster row shows (M7-T85, M7-T124): the globe follows the CoffeeDB lookup's answer.
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State private var newToday = NewTodayModel()
@@ -392,29 +393,30 @@ struct ShelfScreen: View {
                         .marbleRow(horizontal: HomeColumn.inset)
                 }
             }
-            // "Your collection" (M14-T40): one head over the two rows below, so every row stands under a head.
+            // "Your collection" (M14-T40): one head over the two rows below, in one section so the head stands at the
+            // same distance as the others and every row stands under a head.
             if blocks.contains(.brewShots) || blocks.contains(.allBags) {
                 Section {
                     HomeSectionHead(title: L10n.homeCollectionHeader, identifier: "home-collection-header")
                         .marbleRow(horizontal: HomeColumn.inset)
-                }
-            }
-            if blocks.contains(.brewShots) {
-                HomeLinkRowSection(
-                    title: L10n.homePhotosHeader,
-                    icon: Theme.Art.iconCupShot,
-                    identifier: "shelf-photo-gallery"
-                ) {
-                    rootPath?.wrappedValue.append(BrewPhotoGalleryRoute())
-                }
-            }
-            if blocks.contains(.allBags) {
-                HomeLinkRowSection(
-                    title: L10n.homeAllBags,
-                    icon: Theme.Art.iconBeanAmber,
-                    identifier: "shelf-all-bags"
-                ) {
-                    rootPath?.wrappedValue.append(AllBagsRoute())
+                    if blocks.contains(.brewShots) {
+                        HomeLinkRow(
+                            title: L10n.homePhotosHeader,
+                            icon: Theme.Art.iconCupShot,
+                            identifier: "shelf-photo-gallery"
+                        ) {
+                            rootPath?.wrappedValue.append(BrewPhotoGalleryRoute())
+                        }
+                    }
+                    if blocks.contains(.allBags) {
+                        HomeLinkRow(
+                            title: L10n.homeAllBags,
+                            icon: Theme.Art.iconBeanAmber,
+                            identifier: "shelf-all-bags"
+                        ) {
+                            rootPath?.wrappedValue.append(AllBagsRoute())
+                        }
+                    }
                 }
             }
         }

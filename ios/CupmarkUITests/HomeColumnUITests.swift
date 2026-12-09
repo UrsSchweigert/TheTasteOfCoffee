@@ -133,12 +133,13 @@ final class HomeColumnUITests: XCTestCase {
         }
 
         // The community shelf starts on the column at rest (stacked at accessibility sizes: on the column).
-        for frame in frames["home-community-bag"] ?? [] {
-            if large {
-                onColumn(frame, "home-community-bag")
-            } else if frame.minX > window.minX, frame.minX < left + 1 {
-                XCTAssertEqual(frame.minX, left, accuracy: Self.tolerance, "\(context): the first community tile starts on the column")
-            }
+        let bags = frames["home-community-bag"] ?? []
+        XCTAssertFalse(bags.isEmpty, "\(context): the community shelf")
+        if large {
+            bags.forEach { onColumn($0, "home-community-bag") }
+        } else {
+            // At rest the shelf's first tile is the leftmost one seen.
+            XCTAssertEqual(bags.map(\.minX).min() ?? 0, left, accuracy: Self.tolerance, "\(context): the first community tile starts on the column")
         }
 
         // The nearby strip: starts on the column at rest, runs to the window's edge when scrolled.

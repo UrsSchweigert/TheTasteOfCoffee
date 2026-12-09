@@ -83,13 +83,7 @@ struct HomeRowContent: View {
         let large = dynamicTypeSize.isAccessibilitySize
         HStack(alignment: .center, spacing: 12) {
             iconView
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(Theme.textPrimary)
-                .multilineTextAlignment(.leading)
-                .lineLimit(large ? nil : 2)
-                .minimumScaleFactor(large ? 1 : 0.85)
-                .fixedSize(horizontal: false, vertical: true)
+            titleText(large: large)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let value {
                 Text(verbatim: value)
@@ -108,6 +102,28 @@ struct HomeRowContent: View {
         .padding(.vertical, 10)
         .frame(minHeight: minHeight)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// One line where it fits, shrunk to 85 % where that makes it fit, then a second line (no limit at accessibility sizes).
+    @ViewBuilder
+    private func titleText(large: Bool) -> some View {
+        if large {
+            styled(Text(title))
+        } else {
+            ViewThatFits(in: .horizontal) {
+                styled(Text(title)).lineLimit(1)
+                styled(Text(title)).lineLimit(1).minimumScaleFactor(0.85)
+                styled(Text(title)).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func styled(_ text: Text) -> some View {
+        text
+            .font(.headline)
+            .foregroundStyle(Theme.textPrimary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder

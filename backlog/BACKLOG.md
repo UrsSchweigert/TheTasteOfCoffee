@@ -8399,6 +8399,18 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Changes go back to M14-T43 part 1 and a new sheet, and this task stays open until the owner approves.
   - The lead closes the issue when the owner approves; only then does M14-T43 part 2 start.
 
+### M14-T45 iOS: the title screen's vertical gaps (itemGap and blockGap applied)
+- status: todo
+- owner: ios-engineer
+- batch: alone, or with M14-T42 (same files)
+- depends: M14-T40
+- implements: `docs/design/home-element-system.md` (tokens `itemGap` 8 and `blockGap` 24); review of M14-T40, which defined both and applied neither
+- acceptance:
+  - `HomeColumn.itemGap` is the gap between a head and its content and between two rows of one block; `HomeColumn.blockGap` is the gap above each head and above a block that has none; the "Your collection" head and its two rows are one section (done in M14-T40). The row insets and list spacing that stand in for them today are removed, not stacked.
+  - The small phone keeps its fit: on 375 by 667 nothing is cut, and the shelf scene and Add Brew stay as high as before (`SmallPhoneLayoutUITests`, `HomeSceneLayoutTests`).
+  - UI test on a 375 pt wide phone (an SE-class simulator): the distance above every head is `blockGap` and between a head and its first row is `itemGap` (0.5 pt tolerance); `HomeColumnUITests` still passes.
+  - Docs: the "defined but not applied yet" notes in `docs/design/title-screen-look.md`, `docs/design/home-element-system.md` and `ios/README.md` are removed.
+
 ## M15 AI coach
 
 Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coach with haiku". The design is ADR 0078: paid tier only; one button on the dial-in card; the rules of M12-T20 to T22 choose the changes and Claude Haiku 5.5 on Amazon Bedrock only explains them; ids and numbers in, labelled AI text out, nothing logged. The added cloud cost is accepted by the owner (estimate in ADR 0078). Order: after M12-T22, and finished (or switched off) before the release gates of M6. Built dark: the switch is off until M15-T15. If M15-T1 finds that processing would leave eu-central-1, or the model is not offered in the EU, every later task stops and the owner is asked.

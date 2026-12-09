@@ -3966,6 +3966,13 @@ test('the title screen is one column: rows use HomeColumn.inset or 0, plates and
           problems.push(`${where}: ${match[1]}(cornerRadius: ${match[2].trim()})`);
         }
       }
+      // A call that leaves the radius to its default (20, 22) is not the column's radius.
+      if (/\.(themeCard|marblePlate)\(\)/.test(code)) {
+        problems.push(`${where}: ${code.trim()} uses a default radius`);
+      }
+      if (/\bThemeSectionHeader\(/.test(code) && !/cornerRadius:\s*HomeColumn\.cornerRadius/.test(code)) {
+        problems.push(`${where}: ThemeSectionHeader without HomeColumn.cornerRadius`);
+      }
       if (/\.(cardRow|surfaceRow)\(\)/.test(code)) {
         problems.push(`${where}: a system cell brings back the system's margin and radius`);
       }
