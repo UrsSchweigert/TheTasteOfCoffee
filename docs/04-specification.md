@@ -136,6 +136,8 @@ Each brew is scored on eight criteria with five beans, 1 to 5 in half steps (voc
 
 **Two layers (M14-T18, ADR 0080).** When the bag already has a rating, the screen shows Overall first and large, and the seven other scores are prefilled from that rating and folded as "Same as last time: change" (a tap opens the usual rows with those values; a row that is changed wins). Save is possible once Overall is set; all eight scores are stored as always. Intensities, flavour notes and buy again are never prefilled. The first rating of a bag keeps all eight rows open, and where the earlier rating is of another bag (the same coffee on another bag, or a repeated brew) the pill "Start from the last rating" stays instead of the fold. Add Brew, Save, Overall, Save is four taps.
 
+**Overall first, while it has no score (M7-T138, owner phone check #456).** While the brew has no Overall score, the Overall control (large, the bean row of ADR 0080) is the first thing in the first section of the rating screen, above the bean and the brew details, and the line "Not rated" does not stand alone above it; the other rows stay in the scores section. This holds for a first rating (all eight rows open) and for a repeat rating (the seven folded). Once Overall is set the layout is the one of ADR 0080: the score header on top and the Overall row among the scores, so the first tap on Overall moves the row (the "nothing moves at the first tap" rule of M14-T35 holds for every other row). Save still needs Overall; the repeat rating stays 4 taps; nothing stored or sent changes.
+
 Three additions keep the picture complete without text:
 
 - **Intensity** of acidity, body and bitterness, each low, medium or high. This separates "how much" from "how good".

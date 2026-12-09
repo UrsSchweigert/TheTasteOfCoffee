@@ -831,7 +831,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     /// them is one line and inside the window. The screenshots are kept for a look.
     @MainActor
     private func assertSmallerSectionTitlesFit(language: String) {
-        for (screen, ready) in [("rating", "rating-header-score"), ("recipes", "recipe-row"), ("bean-entry", "bean-entry-save")] {
+        for (screen, ready) in [("rating", "rating-score-overall"), ("recipes", "recipe-row"), ("bean-entry", "bean-entry-save")] {
             let app = XCUIApplication()
             app.launchArguments = [UITestKit.screenArgument, screen, UITestKit.noAnimationsArgument, "-AppleLanguages", "(\(language))"]
             if screen == "rating" {

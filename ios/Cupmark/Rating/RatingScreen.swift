@@ -320,7 +320,13 @@ struct RatingScreen: View {
 
     private var brewSection: some View {
         Section {
-            scoreHeader
+            if model.overallLeads {
+                // No Overall score yet (M7-T138): the control itself is the first thing in the first section, and the
+                // line "Not rated" does not stand alone above it.
+                beanRow(for: .overall)
+            } else {
+                scoreHeader
+            }
             BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("rating-bean")
             if let method = model.method {
@@ -375,26 +381,31 @@ struct RatingScreen: View {
         }
     }
 
+    /// One criterion's bean row. Overall is first and large while the other seven are folded (M14-T18) and while it
+    /// leads the screen (M7-T138).
+    private func beanRow(for criterion: Vocabulary.Criterion) -> some View {
+        RatingBeanRow(
+            title: VocabularyLabels.label(for: criterion, in: vocabulary, language: language),
+            question: question(for: criterion),
+            rules: BeanRatingRules(scale: RatingDraft.scale),
+            value: scoreBinding(for: criterion),
+            markers: model.markers(for: criterion),
+            markerIdentifier: "rating-marker-\(criterion.rawValue)",
+            rowIdentifier: "rating-score-\(criterion.rawValue)",
+            reference: model.referenceLine(for: criterion),
+            referenceIdentifier: "rating-reference-\(criterion.rawValue)",
+            reservedMarkers: model.markersOnceScored(for: criterion),
+            reservedReference: model.referenceLineOnceScored(for: criterion)
+        )
+        .font((model.usesFold || model.overallLeads) && criterion == .overall ? .title3.weight(.semibold) : nil)
+    }
+
     private var scoresSection: some View {
         Section {
             // Above the bean rows, so it is read before the first one is set.
             communityLine
-            ForEach(model.shownCriteria) { criterion in
-                RatingBeanRow(
-                    title: VocabularyLabels.label(for: criterion, in: vocabulary, language: language),
-                    question: question(for: criterion),
-                    rules: BeanRatingRules(scale: RatingDraft.scale),
-                    value: scoreBinding(for: criterion),
-                    markers: model.markers(for: criterion),
-                    markerIdentifier: "rating-marker-\(criterion.rawValue)",
-                    rowIdentifier: "rating-score-\(criterion.rawValue)",
-                    reference: model.referenceLine(for: criterion),
-                    referenceIdentifier: "rating-reference-\(criterion.rawValue)",
-                    reservedMarkers: model.markersOnceScored(for: criterion),
-                    reservedReference: model.referenceLineOnceScored(for: criterion)
-                )
-                // Overall first and large when the other seven are folded (M14-T18).
-                .font(model.usesFold && criterion == .overall ? .title3.weight(.semibold) : nil)
+            ForEach(model.scoresSectionCriteria) { criterion in
+                beanRow(for: criterion)
             }
             if model.showsFold {
                 foldRow

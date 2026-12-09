@@ -8,6 +8,32 @@ final class RatingFoldUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    /// M7-T138: with no Overall score, the Overall control is the first thing of the first section: above the bean and the
+    /// brew details, with no "Not rated" score header above it, and once it is set the score header is back on top.
+    @MainActor
+    private func assertOverallLeads(_ app: XCUIApplication) {
+        let overall = UITestKit.element("rating-score-overall", in: app)
+        let bean = UITestKit.element("rating-bean", in: app)
+        XCTAssertTrue(overall.waitForExistence(timeout: 10), "no Overall control")
+        XCTAssertTrue(bean.exists, "the brew details are there")
+        XCTAssertLessThan(overall.frame.minY, bean.frame.minY, "Overall is above the brew details")
+        XCTAssertFalse(UITestKit.element("rating-header-score", in: app).exists, "no score line stands alone above Overall")
+    }
+
+    @MainActor
+    func testOverallLeadsTheFirstSectionUntilItIsSetAndThenTheLayoutReturns() throws {
+        let app = UITestKit.launch(screen: "rating", extraArguments: [UITestKit.ratingFoldedArgument])
+        XCTAssertTrue(app.buttons["rating-save-pill"].waitForExistence(timeout: 30), "the rating did not appear")
+        assertOverallLeads(app)
+        let overall = UITestKit.element("rating-score-overall", in: app)
+        XCTAssertGreaterThanOrEqual(overall.frame.height, 44, "a large control")
+        UITestKit.scoreOverall(in: app)
+        let header = UITestKit.element("rating-header-score", in: app)
+        XCTAssertTrue(header.waitForExistence(timeout: 10), "the score header is back once Overall is set")
+        XCTAssertFalse((header.value as? String ?? "").contains("Not rated"), "the header shows the score: \(header.value as? String ?? "")")
+        XCTAssertTrue(UITestKit.element("rating-score-overall", in: app).waitForExistence(timeout: 10), "the Overall row is among the scores")
+    }
+
     @MainActor
     func testTheFoldShowsOverallFirstAndOpensTheSevenOthersWithTheirValues() throws {
         let app = UITestKit.launch(screen: "rating", extraArguments: [UITestKit.ratingFoldedArgument])
@@ -17,6 +43,7 @@ final class RatingFoldUITests: XCTestCase {
         XCTAssertEqual(app.buttons["rating-fold"].label, "Same as last time: change")
         XCTAssertFalse(app.buttons["rating-use-last"].exists, "the fold replaces the pill")
         XCTAssertTrue(UITestKit.element("rating-score-overall", in: app).exists, "Overall is shown")
+        assertOverallLeads(app)
         XCTAssertFalse(UITestKit.element("rating-score-aroma", in: app).exists, "the seven others are folded")
         XCTAssertFalse(pill.isEnabled, "Overall is not scored yet")
         XCTAssertEqual(pill.label, "Save, 1 still to score")
@@ -59,8 +86,8 @@ final class RatingFoldUITests: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 15), "the rating did not open")
         XCTAssertFalse(app.buttons["rating-fold"].exists, "nothing to fold on a first rating")
         XCTAssertTrue(UITestKit.element("rating-score-aroma", in: app).waitForExistence(timeout: 10), "the rows are open")
-        // Overall is the eighth row, below the others on a first rating.
-        XCTAssertTrue(UITestKit.scrollUntilHittable(UITestKit.element("rating-score-overall", in: app), in: app), "Overall is the last of the eight rows")
+        // Overall leads the first section while it has no score (M7-T138); it was the eighth row before.
+        assertOverallLeads(app)
         XCTAssertFalse(pill.isEnabled)
         XCTAssertTrue(pill.label.hasPrefix("Save, 8"), pill.label)
     }

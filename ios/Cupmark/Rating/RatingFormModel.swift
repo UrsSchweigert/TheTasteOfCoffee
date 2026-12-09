@@ -192,6 +192,19 @@ final class RatingFormModel {
         return isFoldOpen ? [.overall] + RatingFormModel.foldedCriteria : [.overall]
     }
 
+    /// Whether the Overall control stands in the very first section of the screen, above the brew details (M7-T138,
+    /// owner phone check #456): while the brew has no Overall score yet, so it is the first thing seen and the line
+    /// "Not rated" does not stand alone above it. Once Overall is set the layout is the one of ADR 0080: the score
+    /// header on top and the Overall row among the scores. Not for a rating that can only be read.
+    var overallLeads: Bool {
+        failure != .notFound && !isReadOnly && draft.score(for: .overall) == nil
+    }
+
+    /// The criteria of the scores section: `shownCriteria`, without Overall while `overallLeads` puts it first.
+    var scoresSectionCriteria: [Vocabulary.Criterion] {
+        overallLeads ? shownCriteria.filter { criterion in criterion != .overall } : shownCriteria
+    }
+
     /// Whether the fold row "Same as last time: change" is shown.
     var showsFold: Bool {
         usesFold && !isFoldOpen
