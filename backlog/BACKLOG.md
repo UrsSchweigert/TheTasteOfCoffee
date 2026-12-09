@@ -7803,6 +7803,7 @@ Source: the designer and HCI review of 2026-12-07 (26 proposals: quick wins Q1 t
 | dropped | M14-T29 | B3 quick rating: no for now (owner, 2026-12-07); revisit with more community data |
 | dropped | M14-T30, T31 | B5 typed local filter: no for now (owner, 2026-12-07) |
 | next app batch after ios-design-3 | M14-T32 | B5 without typed text: A to Z index rail and recents in the roaster and coffee lists |
+| alone (design), then iOS | M14-T39, T40 | owner feedback of 2026-12-09 on the title screen: one column, one radius, four kinds of element (`docs/design/home-element-system.md`); T40 before M14-T28 |
 
 **Order after the owner's answers (2026-12-07):** ios-design-1, ios-design-2, M14-T14, ios-design-3 (M14-T15 to T18), then M14-T32 (next app batch), M14-T19 (design), ios-design-4 (M14-T20 to T22), M14-T23, M14-T24 then T25, M14-T26, and M14-T27 then T28 (T27 after M14-T20 is seen on the phone; the ADR settles what the home keeps once the bar exists, and both restructure navigation, so never in the same batch). M14-T21 and T22 can run once ios-design-3 is merged and M14-T10 is done (T22 also needs T20).
 
@@ -8227,6 +8228,34 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - acceptance:
   - `RecentPhotosModel`, `HomeRecentPhotosView`, `HomeRecentPhotoRow` and `HomePhotosHeader` are deleted with their unit tests; the strings `home.photos.empty` and `shelf.header` (and any `home.photos.*` string nothing else reads) leave `L10n.swift` and the catalogue; the script tests that name them are updated.
   - Nothing else changes: `check-ios-strings`, the script tests, the unit tests and the smoke set pass.
+
+### M14-T39 Design: the title screen's element system (one column, four kinds of element)
+- status: in-progress (2026-12-09: spec and ADR addendum written on branch `task/m14-t39-title-layout-design`, docs only; done once the reviewer has approved)
+- owner: planner (a designer session wrote it for the lead, ADR 0014)
+- batch: alone (design)
+- depends: M14-T20
+- implements: owner feedback of 2026-12-09 after the phone check of M14-T20: "on the new title page you are now using a variety of different elements and a few of them are buttons; the elements have a different width and some buttons are wider than section heads. have a fable ui designer have another look at it please"
+- acceptance:
+  - `docs/design/home-element-system.md` has the audit of every element (kind, edges, radius, fill, height), the element system (one column, one radius, at most four kinds, what each thing becomes, what stops looking like a button), a before and after sketch, the accessibility notes and the checks; ADR 0089 has the addendum; no Swift changed; no order, destination, identifier, store, sync or contract change.
+
+### M14-T40 iOS: the title screen in one column with four kinds of element
+- status: todo
+- owner: ios-engineer
+- batch: alone, or with M14-T38 (same files; T38 first)
+- depends: M14-T39, M14-T20
+- implements: `docs/design/home-element-system.md`; ADR 0089 addendum of 2026-12-09
+- acceptance:
+  - Tokens: an enum `HomeColumn` holds `inset` 16, `contentPadding` 16, `cornerRadius` 16, `itemGap` 8, `blockGap` 24, `tileGap` 8 and the row's least height 52 (`@ScaledMetric(relativeTo: .body)` where it is used). The list's own side margin is 0 on the title screen; the rows place themselves. `ThemeSectionHeader` takes a corner radius (default unchanged, so no other screen changes).
+  - One view `HomeNavigationRow` draws every row that opens a screen: sync issues and bags to check (with their count), "Rankings and community numbers", "Your Brew Shots", "All bags"; "Your week" and "More Artisans" with the globe use the same plate, edges, radius and chevron (the 80 to 20 split and `ExploreRowParts` stay). `.headline` title, `ThemeRowIcon`, amber chevron, the whole row one target, label = visible title, no `.isLink`.
+  - Heads, rows, state cards, the tile row and the pills are as wide as the column; the three Highlight cards fill it; the nearby strips and the community shelf start on the column and scroll to the screen's edge on both sides. Every plate, card and tile on the screen has the one radius; only the title pills are capsules and the gear a circle.
+  - Nothing else changes: order of the blocks (ADR 0089), first-run screen, destinations, identifiers (`shelf-title`, `shelf-settings`, `shelf-sync-issues`, `shelf-pending-beans`, `trial-banner*`, `home-add-brew`, `home-cup-shot`, `home-your-week-header`, `home-your-week`, `nearby-*`, `home-explore-near`, `home-explore-browse`, `home-new-today-header`, `home-new-today-card`, `home-community-header`, `home-community-bag`, `home-explore-community`, `shelf-photo-gallery`, `shelf-all-bags`), strings (except the optional head below), store, sync, contract.
+  - Optional (the lead says yes or no before the build starts; default yes): a head "Your collection" / "Deine Sammlung" (`home-collection-header`) over "Your Brew Shots" and "All bags"; one new string in the catalogue, en and de.
+  - Largest text and smallest phone as in the spec: at accessibility sizes a row's title wraps without a limit, the row with the globe becomes two rows, tiles and pills stack; on 375 by 667 nothing is cut and nothing but a strip scrolls sideways.
+  - Unit test `HomeColumnTests`: the token values; three tiles fill the column exactly at 288, 343 and 398 pt.
+  - Script test (`scripts/ios-scripts.test.mjs`): in the title screen's files `marbleRow(horizontal:` is called only with `HomeColumn.inset` or `0`, `themeCard(cornerRadius:` and `marblePlate(cornerRadius:` only with `HomeColumn.cornerRadius` (the gear's circle is the one named exception), and the title screen's rows use no `.cardRow()` or `.surfaceRow()`.
+  - UI test (frames against the window, 0.5 pt tolerance; in English, and once in German on the small phone): every head (`home-your-week-header`, `nearby-roasters-header`, `home-new-today-header`, `home-community-header`), every row (`home-your-week`, the plate around `home-explore-near` and `home-explore-browse`, `home-explore-community`, `shelf-photo-gallery`, `shelf-all-bags`) and Add Brew alone start 16 pt from the window's left edge and end 16 pt from its right edge; rows with a one-line title are equally high and at least 44 pt; the heads are equally high; the first `home-new-today-card` starts and the last ends on the column; the first `nearby-tile` starts on the column at rest and, after a swipe, a tile's frame reaches past the column to the window's edge. A head's accessibility frame is its plate. `HomeScreenUITests`, `SmallPhoneLayoutUITests`, `DenseListsUITests`, `NearbyUITests`, `NewTodayUITests`, `CommunityShelfUITests` and `AccessibilityAuditTests` pass without weakening what they prove.
+  - Docs in the same pull request: `docs/design/title-screen-look.md` (layers 4.1 to 6 and the token table) and `ios/README.md` ("Title screen") describe the new rows; `docs/04-specification.md` only if point 5 (the new head) is built.
+  - Mac: unit tests, the changed UI classes and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (edges line up; heads do not look like buttons; the rows that open a screen look alike; the strips run to the screen's edge; one look at the largest text size).
 
 ## M15 AI coach
 
