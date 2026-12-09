@@ -73,10 +73,15 @@ final class NewTodayUITests: XCTestCase {
         let words = element("catalogue-coffee-page-description", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(words, in: app), "no text from the roaster")
         XCTAssertTrue(words.label.hasPrefix("A made-up lot"), "VoiceOver reads the text: \(words.label)")
-        XCTAssertEqual(element("catalogue-coffee-page-description-header", in: app).label, "From the roaster: \(firstRoaster)")
-        // M7-T135: the text stands directly under the coffee's name, and the credit follows it in brackets, a link in the
-        // same paragraph (no separate credit row while the text shows).
-        XCTAssertLessThan(name.frame.maxY, element("catalogue-coffee-page-description-header", in: app).frame.minY, "the text is under the name")
+        // M7-T141: no header of its own ("From the roaster" is gone), and the text sits inside the first card, under the
+        // name. M7-T135: the credit follows it in brackets, a link in the same paragraph (no separate credit row).
+        XCTAssertFalse(element("catalogue-coffee-page-description-header", in: app).exists, "no header over the roaster's text")
+        XCTAssertFalse(app.staticTexts["From the roaster: \(firstRoaster)"].exists, "no header over the roaster's text")
+        XCTAssertLessThan(name.frame.maxY, words.frame.minY, "the text is under the name")
+        let firstCard = app.cells.containing(NSPredicate(format: "identifier == 'catalogue-coffee-page-name'")).firstMatch
+        if firstCard.exists {
+            XCTAssertTrue(firstCard.frame.contains(words.frame), "the text is inside the first card, the one with the name")
+        }
         let firstFact = element("catalogue-coffee-page-origin", in: app)
         if firstFact.exists {
             XCTAssertLessThan(words.frame.maxY, firstFact.frame.minY, "the text is above the facts")

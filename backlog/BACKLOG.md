@@ -5618,7 +5618,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
 
 ### M7-T140 iOS: a source mark on every row of More Artisans (roaster icon for Apple rows, CoffeeDB logo for CoffeeDB rows)
-- status: todo
+- status: done (2026-12-09; unit, smoke and UI tests ran on the Mac; the owner checks the marks on the phone)
 - owner: ios-engineer
 - depends: M7-T132, M7-T125
 - implements: owner phone check #462, 2026-12-09 (check 1: "those do - all other roasters do not"); owner 2026-12-09: no permission needed, CoffeeDB's brand page says its assets are free to use without asking; the logo is bundled inside the app
@@ -5626,15 +5626,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Apple Maps rows get the roaster icon (the same artwork as today's mark, so every row has a mark); CoffeeDB rows get the CoffeeDB logo mark in the white colourway (the app is dark). The brand rules allow only the supplied ink, black and white files: no recolouring, redrawing, stretching or effects; clear space of the height of the "C" mark; contrast with the background. The files come from CoffeeDB's brand pack and are bundled in the asset catalogue (never fetched at run time, nothing cached from the network).
   - Credits: where a CoffeeDB record is shown, "Data by coffeeDB" (badge or the text credit of M7-T135) linked to the record's coffeedb_url; "Powered by coffeeDB" once in Settings or About, linked to coffeedb.pro; Apple Maps rows show the "Apple Maps" credit. The logo is never used as the app's own logo or in a way that suggests coffeeDB endorses the app, and never on screens unrelated to coffee.
   - Wraps at all text sizes; decoration hidden from VoiceOver, credit in the row label; tests (pixel test like M7-T132 for both marks) and a UI test; docs/04 and the README updated; the licence note of the bundled files is in ios/README.md.
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): coffeeDB rows (More Artisans, matched and unrecognised, and the roaster list of a country) show the white coffeeDB mark from the brand pack, Apple Maps rows the roaster icon, both in one 42 pt espresso tile (clear space of the mark height, white on espresso in `check-ios-colours`); the strip tiles and the roaster page header keep the roaster icon. Credits already stood as text ("Data by coffeeDB", "Apple Maps" in the row, "Powered by coffeeDB" on the Sources page in Settings). The licence note is in `ios/README.md`. Tests: `CatalogueSourceMarkTests`, `RoastersNearMeUITests.testEveryRowShowsItsSourceMark`.
 
 ### M7-T141 iOS: the roaster's text moves into the first section of the coffee page, without its own header
-- status: todo
+- status: done (2026-12-09; unit, smoke and UI tests ran on the Mac)
 - owner: ios-engineer
 - depends: M7-T135
 - implements: owner phone check #462, 2026-12-09 ("include the text in the first section without header")
 - acceptance:
   - On the coffee page the roaster's text sits inside the first section (the card with the name), under the name, with no separate "From the roaster" header; "(Data by coffeeDB)" stays as the bracketed tappable credit at its end and is never missing while the text shows (ADR 0076 point 4).
   - Without a text nothing changes; wraps at all text sizes; VoiceOver reads name, text and credit in order; docs/04 and the README updated; tests and a UI test (the text is inside the first section and there is no header).
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): the text and its bracketed credit moved into `nameSection`; the header and its string `catalogue.description.header` are gone; the text still shows only with the roaster's name and the credit URL (`CatalogueDescriptionSource.shownText`). Tests: `CatalogueDescriptionTests`, `NewTodayUITests`.
 
 ## M8 Own coffee database
 
@@ -8220,13 +8222,14 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: a UI test that records the frames of the criteria rows and the pill before and after the first tap (unchanged except the tapped control), at the default and a large text size.
 
 ### M14-T38 iOS: remove the dead code of the old photo grid and the "Your bags" header
-- status: todo
+- status: done (2026-12-09; unit tests and the smoke set ran on the Mac)
 - owner: ios-engineer
 - depends: M14-T20
 - implements: review of the batch ios-home (M14-T20 left the code of the title screen's photo grid and its strings unused)
 - acceptance:
   - `RecentPhotosModel`, `HomeRecentPhotosView`, `HomeRecentPhotoRow` and `HomePhotosHeader` are deleted with their unit tests; the strings `home.photos.empty` and `shelf.header` (and any `home.photos.*` string nothing else reads) leave `L10n.swift` and the catalogue; the script tests that name them are updated.
   - Nothing else changes: `check-ios-strings`, the script tests, the unit tests and the smoke set pass.
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): deleted `RecentPhotosModel`, `HomeRecentPhotosView`, `HomeRecentPhotoRow`, `HomePhotosHeader`, their unit tests, and the strings `home.photos.empty`, `home.photos.gallery`, `shelf.header`. `home.photos.header` stays (the Brew Shots row reads it) and `HomeRecentPhotosLayout` keeps its `listMargin` (read by `BagPackagePhoto`). Script tests updated.
 
 ## M15 AI coach
 
