@@ -77,7 +77,8 @@ final class RoastersNearMeUITests: XCTestCase {
     }
 
     /// The roaster mark (M7-T113) stands left of the name on every CoffeeDB row of the list, matched and unrecognised
-    /// (M7-T132). The mark is decoration and hidden from VoiceOver, so the test looks at the pixels:     /// row hold nothing but the badge (the text starts after it), and the cream glyph must show there.
+    /// (M7-T132). The mark is decoration and hidden from VoiceOver, so the test looks at the pixels: the 32 pt badge area at the start of the
+    /// row holds nothing but the badge (the text starts after it), and the cream glyph must show there.
     @MainActor
     func testEveryCoffeeDBRowShowsTheRoasterMark() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])

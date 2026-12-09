@@ -5499,7 +5499,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
 
 ### M7-T132 iOS: the roaster mark on CoffeeDB rows of the "More Artisans" list
-- status: in-progress (reviewer pending)
+- status: done (2026-12-09; the cause on older iOS is unproven, so the owner re-checks the mark on the phone)
 - owner: ios-engineer
 - depends: none
 - implements: owner phone check #448, 2026-12-09 ("works but without roaster icon")
@@ -5530,7 +5530,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Tests for entitled, free and empty; largest text; no rankings request for free users.
 
 ### M7-T135 iOS: the roaster's text directly under the coffee's name, credit in brackets
-- status: in-progress (reviewer pending)
+- status: done (2026-12-09)
 - owner: ios-engineer
 - depends: M7-T119
 - implements: owner phone check #448, 2026-12-09; amends M7-T119 (placement)
@@ -5560,6 +5560,16 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Applies to a first rating (all eight rows open) and to a repeat rating (folded "Same as last time"). Save still needs Overall set; no stored value, contract or sync changes.
   - Wraps at all text sizes; VoiceOver reads Overall first; tap count of the repeat rating stays 4 (Add Brew, Save, Overall, Save); unit tests and a UI test.
 
+### M7-T137 iOS: rename the "New today" shelf to "Highlight of the day" / "Highlight des Tages"
+- status: done (2026-12-09)
+- owner: ios-engineer
+- batch: ios-polish
+- depends: none
+- implements: owner request, 2026-12-09 (both languages renamed: German "Highlight des Tages", English "Highlight of the day"; before: "New today" / "Neu heute")
+- acceptance:
+  - The header and the VoiceOver label of a card ("<coffee>, <roaster>, highlight of the day" / "..., Highlight des Tages") use the new names, through the String Catalog only; the keys (`home.new_today.*`) and identifiers (`home-new-today-*`) stay. docs/04, docs/design/title-screen-look.md and ios/README.md name the new title; tests that match the text follow. The texts of M7-T131 and M7-T135 and ADR 0073 keep "New today" as history.
+- note (2026-12-09, ios-engineer): reviewer note: strings only plus tests (`NewTodayTests`, `NewTodayUITests`); `check-ios-strings` and the script tests pass.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
@@ -5580,16 +5590,6 @@ Re-planned 2026-12-06 for batches of six (owner, 2026-12-06: "include 6 tasks in
 | alone (human) | M8-T27 to T29 | admin page deploy and logins, the check in dev and on the phone, the lawyer |
 
 A batch starts when every dependency outside it is done; inside it the tasks are built in id order, each with its own acceptance, tests, review and status. "As M8-T1 settles" marks a point that M8-T1's ADR decides (the user code, consent, account deletion, the no-barcode path, where picture sizes are made, how a submission travels). If that design needs a store, sync or contract change that no task below foresees, that part becomes a task of its own that stands alone and comes before its batch; it is not folded into a batch.
-
-### M7-T137 iOS: rename the "New today" shelf to "Highlight of the day" / "Highlight des Tages"
-- status: done (2026-12-09; unit and UI tests are in the pull request)
-- owner: ios-engineer
-- batch: ios-polish
-- depends: none
-- implements: owner request, 2026-12-09 (both languages renamed: German "Highlight des Tages", English "Highlight of the day"; before: "New today" / "Neu heute")
-- acceptance:
-  - The header and the VoiceOver label of a card ("<coffee>, <roaster>, highlight of the day" / "..., Highlight des Tages") use the new names, through the String Catalog only; the keys (`home.new_today.*`) and identifiers (`home-new-today-*`) stay. docs/04, docs/design/title-screen-look.md and ios/README.md name the new title; tests that match the text follow. The texts of M7-T131 and M7-T135 and ADR 0073 keep "New today" as history.
-- note (2026-12-09, ios-engineer): reviewer note: strings only plus tests (`NewTodayTests`, `NewTodayUITests`); `check-ios-strings` and the script tests pass.
 
 ### M8-T0 Review: what of M7 (CoffeeDB) is still wanted beside the own database
 - status: done (2026-12-04: `docs/design/m7-review-2026-12-04.md`; the owner's answers are ADR 0061)
