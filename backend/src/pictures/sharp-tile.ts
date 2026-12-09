@@ -30,8 +30,11 @@ import type { TileResult } from './image.ts';
  * memory of the whole process, ADR 0090). Most kinds do not depend on the
  * size: a baseline JPEG (shrunk while it is read, any sampling, CMYK too) 86
  * MB at 196 megapixels, an 8-bit PNG 149 MB, a PNG with 16 bits a sample 228
- * MB, a WebP 77 MB at the 16383 x 16383 the format allows. A progressive
- * JPEG is the exception: libjpeg keeps every coefficient (2 bytes a sample)
+ * MB, a WebP 77 MB at the 16383 x 16383 the format allows. Only an
+ * interleaved single-scan baseline JPEG is size independent. A JPEG that is
+ * not (progressive, several scans, or a first scan without every component,
+ * as `jpegtran -scans '0;1;2;'` writes: sniffPictureDetail's `progressive`)
+ * is the exception: libjpeg keeps every coefficient (2 bytes a sample)
  * until the last scan, so it costs 2 bytes a pixel for every unit of load
  * (components counted by their sampling: 3 at 4:4:4, 1.5 at 4:2:0, 4 for
  * four components): measured 6.1 bytes a pixel at 4:4:4 (651 MB at 100
@@ -43,12 +46,14 @@ import type { TileResult } from './image.ts';
 export const SHARP_MAX_PIXELS = 200_000_000;
 export const PROGRESSIVE_BYTES_PER_LOAD = 2.5;
 export const SHARP_RESERVE_MB = 250;
+/** The memory taken when it is not known: the picture function's (infra/src/api.ts, PICTURES_MEMORY_MB). */
+export const SHARP_DEFAULT_MEMORY_MB = 1024;
 const MEGABYTE = 1024 * 1024;
 
 export interface SharpBudgetInput {
   readonly type: 'jpeg' | 'png' | 'webp';
   readonly fileBytes: number;
-  /** The function's memory in MB (Lambda's AWS_LAMBDA_FUNCTION_MEMORY_SIZE); undefined: only SHARP_MAX_PIXELS limits. */
+  /** The function's memory in MB (Lambda's AWS_LAMBDA_FUNCTION_MEMORY_SIZE); undefined: SHARP_DEFAULT_MEMORY_MB (fail closed). */
   readonly memoryMb: number | undefined;
   /** JPEG only: the coefficient load; the worst (4) when absent. */
   readonly load?: number | undefined;
@@ -65,15 +70,16 @@ export interface SharpBudgetInput {
  * memory and the file's two copies fit.
  */
 export function sharpPixelBudget(input: SharpBudgetInput): number {
-  if (input.memoryMb === undefined) return SHARP_MAX_PIXELS;
-  const free = input.memoryMb * MEGABYTE - SHARP_RESERVE_MB * MEGABYTE - 2 * input.fileBytes;
+  // Fail closed: an unknown memory is taken as the picture function's own (the runtime always sets it).
+  const memoryMb = input.memoryMb ?? SHARP_DEFAULT_MEMORY_MB;
+  const free = memoryMb * MEGABYTE - SHARP_RESERVE_MB * MEGABYTE - 2 * input.fileBytes;
   if (free <= 0) return 0;
   if (input.type !== 'jpeg' || input.progressive !== true) return SHARP_MAX_PIXELS;
   return Math.min(SHARP_MAX_PIXELS, Math.floor(free / (PROGRESSIVE_BYTES_PER_LOAD * (input.load ?? 4))));
 }
 
 export interface SharpTileOptions {
-  /** The function's memory in MB (image.ts `functionMemoryMb`); undefined: no memory limit but SHARP_MAX_PIXELS. */
+  /** The function's memory in MB (image.ts `functionMemoryMb`); undefined: SHARP_DEFAULT_MEMORY_MB (fail closed). */
   readonly memoryMb?: number | undefined;
 }
 

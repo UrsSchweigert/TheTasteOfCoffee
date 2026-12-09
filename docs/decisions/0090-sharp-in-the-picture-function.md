@@ -26,11 +26,12 @@ The pure-JavaScript decoders decode the whole picture (22 to 80 bytes a pixel; 3
 
 ## Measured (development Mac, Node 24, one picture a process, peak resident memory of the whole process; not measured on Lambda)
 
-The memory depends on the kind, not on the size, except for a progressive JPEG: libjpeg keeps every coefficient (2 bytes a sample) until the last scan, so it costs 2 bytes a pixel for each unit of load (components counted by their sampling: 3 at 4:4:4, 1.5 at 4:2:0, 4 for four components). An earlier version of this ADR said 2.5 bytes a pixel in all and that 200 megapixels of the costliest kind fit 1024 MB; a review measured 1265 MB for 196 megapixels of progressive 4:4:4 (in a 1.2 to 2.3 MB file), which would have been killed by the function's memory limit.
+The memory depends on the kind, not on the size, except for a JPEG that is not one interleaved baseline scan (progressive, several scans, or a first scan that lacks a component, which a non-interleaved file written by `jpegtran -scans` has although its frame is SOF0): libjpeg keeps every coefficient (2 bytes a sample) until the last scan, so it costs 2 bytes a pixel for each unit of load (components counted by their sampling: 3 at 4:4:4, 1.5 at 4:2:0, 4 for four components). An earlier version of this ADR said 2.5 bytes a pixel in all and that 200 megapixels of the costliest kind fit 1024 MB; a review measured 1265 MB for 196 megapixels of progressive 4:4:4 (in a 1.2 to 2.3 MB file), which would have been killed by the function's memory limit.
 
 | Picture | Time | Peak memory | Per pixel over the process (about 60 MB) |
 |---|---|---|---|
-| baseline JPEG 4:4:4, 196 MP (2.3 MB) | 0.1 s | 86 MB | none |
+| interleaved single-scan baseline JPEG 4:4:4, 196 MP (2.3 MB) | 0.1 s | 86 MB | none |
+| non-interleaved baseline JPEG (SOF0, one scan a component), 4:4:4, 196 MP (5.4 MB; the re-review) | | 1269 MB | 6.1 bytes (as progressive) |
 | baseline CMYK JPEG, 196 MP | 0.24 s | 91 MB | none |
 | baseline JPEG, 100 MP, 53 MB file | 0.3 s | 129 MB | none (the file) |
 | PNG 8 bit, 196 MP | 0.16 s | 149 MB | none |
@@ -42,16 +43,16 @@ The memory depends on the kind, not on the size, except for a progressive JPEG: 
 
 (The pure-JavaScript decoders: 36 megapixels of a noisy 4:4:4 JPEG, 7.6 s and 1.5 GB; 100 megapixels, 9 s and 3.3 GB.) The pictures are flat or smooth ones, which decode faster than a photograph; the fetch's 8 s and 50 MiB bound a photograph's file. Time is not guarded for the slowest kinds (a 16-bit PNG of a photograph at 200 megapixels, whose file would be over 50 MiB anyway, is the one to watch after the deploy).
 
-**The memory guard (`sharpPixelBudget`, `pictures/sharp-tile.ts`).** For a progressive JPEG, from the header (`sniffPictureDetail` passes the frame type and the load): pixels x 2.5 x load + 250 MB for the function itself (measured 60 to 140 MB) + two copies of the file must fit the function's memory; more is refused as `too_big` (503 `image_too_big`) before sharp is called. Every other kind is bounded by 200 million pixels only (the table shows no size-dependent cost for them).
+**The memory guard (`sharpPixelBudget`, `pictures/sharp-tile.ts`).** For a JPEG that is not one interleaved baseline scan (the frame is not SOF0 or SOF1, or the file has more than one scan header, or the first scan holds fewer components than the frame; `sniffPictureDetail`, which walks the whole file to EOI where the decoder stops, so no scan is out of sight), from the header (`sniffPictureDetail` passes the frame type and the load): pixels x 2.5 x load + 250 MB for the function itself (measured 60 to 140 MB) + two copies of the file must fit the function's memory; more is refused as `too_big` (503 `image_too_big`) before sharp is called. An unknown function memory (the runtime always sets it) is taken as 1024 MB, so the guard fails closed. Every other kind is bounded by 200 million pixels only (the table shows no size-dependent cost for them).
 
 **Largest picture by kind in the 1024 MB picture function** (a file of 2 MB; the file's two copies come off, so a 50 MiB file lowers the progressive figures by about 13 million pixels at 4:4:4):
 
 | Kind | Largest |
 |---|---|
-| baseline JPEG (any sampling, CMYK too), PNG 8 or 16 bit, WebP | 200 million pixels |
+| interleaved single-scan baseline JPEG (any sampling, CMYK too), PNG 8 or 16 bit, WebP | 200 million pixels |
 | progressive JPEG 4:2:0 | 200 million pixels (the guard allows 215 million) |
-| progressive JPEG 4:4:4 | about 108 million pixels |
-| progressive JPEG, four components (CMYK) | about 81 million pixels |
+| progressive or multi-scan JPEG 4:4:4 | about 108 million pixels |
+| progressive or multi-scan JPEG, four components (CMYK) | about 81 million pixels |
 
 A larger function would lift the last two (at 2048 MB: 200 million for 4:4:4 and about 188 million for four components, at twice the price a second); at today's shops (progressive 4:4:4 and CMYK are rare, and 108 million pixels is bigger than any camera most shops use) 1024 MB was kept, to keep the cost line at what docs/06 says.
 

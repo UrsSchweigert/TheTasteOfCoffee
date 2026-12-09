@@ -100,7 +100,7 @@ interface Size {
   readonly load?: number;
   /** PNG only: 16 bits a sample (IHDR's bit depth), which costs more to decode. */
   readonly deep?: boolean;
-  /** JPEG only: not a baseline or extended-sequential frame (SOF0, SOF1); libjpeg keeps all coefficients of such a picture in memory. */
+  /** JPEG only: anything but one interleaved baseline scan (a frame other than SOF0 or SOF1, several scans, or a first scan without every component); libjpeg keeps all coefficients of such a picture in memory. */
   readonly progressive?: boolean;
 }
 
@@ -235,8 +235,20 @@ function jpegSize(bytes: Uint8Array): Size | undefined {
   let inScan = false;
   /** Where the first scan's data begins. */
   let firstScan = bytes.length;
-  /** The picture at the walk's end (`end`: its EOI, or the end of the file), unless something after the first scan looks like a frame header. */
-  const found = (end: number): Size | undefined => (frame !== undefined && frameCodeWithin(bytes, firstScan, end) ? undefined : frame);
+  /** Scan headers seen, the components of the frame and of the first scan: libjpeg buffers every coefficient of the picture unless one scan holds all the components (M7-T109, ADR 0090). */
+  let scans = 0;
+  let frameComponents = 0;
+  let firstScanComponents = 0;
+  /**
+   * The picture at the walk's end (`end`: its EOI, or the end of the file), unless something after the first scan looks like a frame header.
+   * `progressive` is true for anything that is not one interleaved baseline scan: a frame that is not SOF0 or SOF1, more than one scan header,
+   * or a first scan that does not hold every component (a non-interleaved baseline file). Only the walk's own bytes are looked at; the walk
+   * covers the file up to EOI, where the decoder stops, so no scan it could read is out of sight.
+   */
+  const found = (end: number): Size | undefined => {
+    if (frame === undefined || frameCodeWithin(bytes, firstScan, end)) return undefined;
+    return { ...frame, progressive: frame.progressive === true || scans > 1 || firstScanComponents < frameComponents };
+  };
   while (i + 1 < bytes.length) {
     const marker = bytes[i + 1] ?? 0;
     if (inScan) {
@@ -269,13 +281,18 @@ function jpegSize(bytes: Uint8Array): Size | undefined {
       const load = jpegLoad(bytes, i, length);
       if (load === undefined) return undefined;
       frame = { height: u16be(bytes, i + 5), width: u16be(bytes, i + 7), load, progressive: marker !== 0xc0 && marker !== 0xc1 };
+      frameComponents = bytes[i + 9] ?? 0;
     } else if (!lengthAsDecoded(bytes, i, marker, length)) {
       return undefined;
     }
     if (marker === 0xda) {
       // A scan with no frame header before it is no picture.
       if (frame === undefined) return undefined;
-      if (!scanned) firstScan = i + 2 + length;
+      if (!scanned) {
+        firstScan = i + 2 + length;
+        firstScanComponents = bytes[i + 4] ?? 0;
+      }
+      scans += 1;
       scanned = true;
       inScan = true;
     }
