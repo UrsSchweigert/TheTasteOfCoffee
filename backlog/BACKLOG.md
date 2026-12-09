@@ -3568,7 +3568,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Added 2026-12-09 for the shop capture (M11): the content security policy `connect-src` names only the admin API origin, the operator pool's Cognito endpoint in eu-central-1 and the photo bucket's regional S3 endpoint (the presigned PUT of M11-T5), nothing else; the policy allows a same-origin service worker (`worker-src 'self'`); the admin API's CORS allows only the distribution's origin. The distribution's domain is known only after it exists, so the hosting is created first and the CORS values follow from its output in the same stack (no circular reference; template test).
 
 ### M4-T56 Admin page: shell, sign-in and the first view (the base of the shop capture)
-- status: todo (added 2026-12-09, a first cut of M4-T40 so the phone-first page can be built and deployed before every view exists)
+- status: done (2026-12-09: `admin/` built and tested, not deployed. Sign-in is the operator pool's hosted page, so the TOTP and password are typed there and the page has no typed-text control; `scripts/check-no-free-text.sh` passes and does not yet scan `admin/`, which is T40's extension. The page reads `config.json` that the deploy step of M11-T17 writes from the stack outputs. Not wired into `ci.yml` yet: a follow-up, because scripts/check-workflows.test.mjs pins the job list)
 - owner: backend-engineer (plain HTML and TypeScript compiled by the existing toolchain; no framework or third-party script loaded at run time, invariant 7)
 - depends: M4-T36, M4-T39 (built and synthesised; no deploy needed to start)
 - implements: ADR 0048; owner request of 2026-11-30; owner request of 2026-12-09 (walk into shops with it)
