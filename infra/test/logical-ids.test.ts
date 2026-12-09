@@ -18,10 +18,12 @@ const PINNED: Readonly<Record<string, string>> = {
   IdentityUserPool96FE3B9B: 'AWS::Cognito::UserPool',
   // The admins' pool (M4-T38): retained and keyed by its users' ids like the app's.
   AdminUserPoolFA1C6C1C: 'AWS::Cognito::UserPool',
+  // The admin page's files (M4-T39): retained like every bucket.
+  AdminSiteBucket28677DC5: 'AWS::S3::Bucket',
 };
 
 describe.each(STAGES)('stage %s', (stage) => {
-  it('keeps the logical ids of the table, the four buckets and the user pool', () => {
+  it('keeps the logical ids of the table, the five buckets and the user pool', () => {
     const { stages } = testApp({ context: { stage } });
     const core = stages[0]?.core;
     if (core === undefined) throw new Error(`stage ${stage} missing`);

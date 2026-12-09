@@ -126,6 +126,14 @@ Goal: the repo builds, tests and checks itself; the shared contract exists.
   - Any compiler option or type change that TypeScript 7 requires is listed in the PR, with the strict-mode rules of CLAUDE.md kept (no `any`).
   - The licence allowlist check (M0-T10) passes on the new lockfile.
 
+### M0-T12 CI: run the admin page tests
+- status: todo (added 2026-12-09 with M4-T56, which could not add the job because scripts/check-workflows.test.mjs pins the job list)
+- owner: infra-engineer
+- depends: M4-T56
+- implements: CLAUDE.md definition of done (`npm test` in every package)
+- acceptance:
+  - `.github/workflows/ci.yml` has an `admin` job like `infra` (checkout, setup-node with `admin/package-lock.json` cache, `npm ci`, licence check `node scripts/check-licences.mjs admin`, `npm run typecheck`, `npm test`, `npm run build`) and `ci-ok` needs it; `scripts/check-workflows.mjs` and its tests are updated for the new job (pinned action SHAs, timeout, read-only token); `scripts/licence-policy.json` or the default project list covers `admin`.
+
 ---
 
 ## M1 Personal log, backend
@@ -3557,18 +3565,18 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A separate user pool `cupmark-<stage>-operator` (sign-up disabled, admin-created users, one per admin, a group the owner or a named deputy changes (ADR 0060 addendum), TOTP required, no SMS) and an authorizer for the admin routes that accepts only that pool's tokens; template tests: no fixed-fee resource, tags and prefix present, the app pool untouched.
 
 ### M4-T39 Infra: admin page hosting
-- status: todo (2026-12-09: T33 and T38 are done, so the build and `cdk synth` can start; decision 1 approved by the owner 2026-12-01; the deploy itself is M11-T17 and needs the owner's yes, see the Queue order of M11)
+- status: done (2026-12-09: built, tested and synthesised, not deployed. Deploy blocker for the lead: only `CupmarkCfnExecution` must change (`cloudfront:*` is in its `DenyFixedFeeAndForeignServices` and the region deny catches CloudFront); `CupmarkBoundary` needs no change. The proposed least-weakening change is written as text in docs/05 'Deploy blocker and proposed policy change'; `scripts/aws/` is not edited here. The page calls the regional admin API directly with CORS naming the distribution's origin only; the content security policy uses the regional API host wildcard to avoid a CloudFormation cycle (ADR 0048 addendum 2026-12-09). The upload of the files is taken over by M11-T17)
 - owner: infra-engineer
 - needs: human to deploy (the owner approves the cost and the deploy; expected 0 to 1 EUR a month).
 - depends: M4-T33, M4-T38
 - implements: ADR 0048
 - acceptance:
   - A private S3 bucket and a CloudFront distribution with origin access control on the default CloudFront domain, response headers for a strict content security policy (no inline script from other origins), no WAF, no custom domain, no Route 53; bucket and distribution `cupmark-` prefixed and tagged; template tests assert no WAF, no fixed-fee resource and that the bucket is not public.
-  - Deploys the files of T40 from `admin/` through the existing pipeline's rules (no new deploy role; if one is needed it is an owner action, ADR 0009).
-  - Added 2026-12-09 for the shop capture (M11): the content security policy `connect-src` names only the admin API origin, the operator pool's Cognito endpoint in eu-central-1 and the photo bucket's regional S3 endpoint (the presigned POST of M11-T5), nothing else; the policy allows a same-origin service worker (`worker-src 'self'`); the admin API's CORS allows only the distribution's origin. The distribution's domain is known only after it exists, so the hosting is created first and the CORS values follow from its output in the same stack (no circular reference; template test).
+  - (Taken over by M11-T17, 2026-12-09: the stack holds no file upload, so no extra Lambda and no new deploy role.) Deploying the files of `admin/` and `config.json` is the deploy step of M11-T17.
+  - Added 2026-12-09 for the shop capture (M11): the content security policy `connect-src` names only the admin API origin (ADR 0048 addendum 2026-12-09: regional host wildcard), the operator pool's Cognito endpoint in eu-central-1 and the photo bucket's regional S3 endpoint (the presigned POST of M11-T5), nothing else; the policy allows a same-origin service worker (`worker-src 'self'`); the admin API's CORS allows only the distribution's origin. The distribution's domain is known only after it exists, so the hosting is created first and the CORS values follow from its output in the same stack (no circular reference; template test).
 
 ### M4-T56 Admin page: shell, sign-in and the first view (the base of the shop capture)
-- status: todo (added 2026-12-09, a first cut of M4-T40 so the phone-first page can be built and deployed before every view exists)
+- status: done (2026-12-09: `admin/` built and tested, not deployed. Sign-in is the operator pool's hosted page, so the TOTP and password are typed there and the page has no typed-text control; `scripts/check-no-free-text.sh` passes and does not yet scan `admin/`, which is T40's extension. The page reads `config.json` that the deploy step of M11-T17 writes from the stack outputs. Not wired into `ci.yml` yet: a follow-up, because scripts/check-workflows.test.mjs pins the job list)
 - owner: backend-engineer (plain HTML and TypeScript compiled by the existing toolchain; no framework or third-party script loaded at run time, invariant 7)
 - depends: M4-T36, M4-T39 (built and synthesised; no deploy needed to start)
 - implements: ADR 0048; owner request of 2026-11-30; owner request of 2026-12-09 (walk into shops with it)
@@ -3627,6 +3635,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - acceptance:
   - A function `cupmark-<stage>-admin-write` from `backend/dist/admin-write/index.mjs` (`TABLE_NAME`, `OPERATOR_CLIENT_ID`), reserved concurrency set (not provisioned), no access logs beyond what the read function has; the ten POST routes of the admin contract (`/admin/bean_states`, `/admin/thresholds`, `/admin/placements`, `/admin/proposal_decisions`, `/admin/overrides`, each with `/dry_run`) on the admin HTTP API behind the operator authorizer; no route of another task.
   - Its own role, never the read role widened, on the table ARN only: `dynamodb:GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`; no `Query`, `UpdateItem`, `Scan`, `BatchWriteItem` or index. `dynamodb:LeadingKeys` tightening (`ForAllValues:StringLike`): `PutItem` and `DeleteItem` on `ADMIN_CONFIRM#*`, `ADMIN_CLOSED#*`, `MODERATED_BEANS`, `CONFIG#PLACEMENTS`, `CONFIG#THRESHOLDS`, `AUDIT#*`, `AUDIT_SUBJECT#*`; `GetItem` on those and `BEAN#*`; `ConditionCheckItem` on `BEAN#*` and `MODERATED_BEANS`.
+  - The admin API's CORS (`infra/src/admin.ts`, allowed methods GET and OPTIONS since M4-T39) must add POST for the write routes, still for the distribution's origin only; a template test pins it.
   - Template tests: the read function's role is unchanged and read-only, the write role has exactly these actions and keys, no fixed-fee resource, tags and prefix present.
 
 ### M4-T51 Backend and infra: the nightly rebuild reads the stored thresholds
@@ -6961,7 +6970,8 @@ Later batches (after the walk; the analysis half):
 - needs: human. The owner's yes to the cost (0 to 1 EUR a month for hosting, cents for capture storage) and to the dev deploy; a `human` issue is opened when the dependencies are merged. Any deploy hold the lead has recorded applies.
 - implements: ADR 0054; ADR 0048 point 1; CLAUDE.md invariants 5, 6, 9
 - acceptance:
-  - `cdk diff` of the dev stage shows only `cupmark-` changes (the operator pool, the admin API with its read function and capture function, the hosting bucket and distribution, the capture prefix rule and CORS); anything else, a WAF, a fixed-fee resource or a resource of another project, stops the task. The admin write function of M4-T50 is not part of it.
+  - `cdk diff` of the dev stage shows only `cupmark-` changes (the operator pool, the admin API with its read function and capture function, the hosting bucket, distribution, origin access control and response headers policy, the admin API's CORS for the distribution's origin only, and the capture function and its routes); anything else, a WAF, a fixed-fee resource or a resource of another project, stops the task. The admin write function of M4-T50 is not part of it.
+  - The deploy step builds `admin/` (`npm ci`, `npm run build`), uploads `admin/dist/*` to the bucket of the stack output `AdminSiteBucketName` and writes `config.json` next to it, `{"clientId": OperatorClientId, "userPoolId": OperatorUserPoolId, "signInDomain": OperatorHostedDomain, "apiUrl": AdminApiUrl}`, from the stack outputs (taken over from M4-T39). Caching is off, so no invalidation is needed. It also waits for the human change of `CupmarkCfnExecution` for CloudFront (docs/05, 'Deploy blocker and proposed policy change'); no deploy happens before it is applied.
   - After the deploy the admin routes answer 401 without a token and refuse an app-pool token; the page's address (the distribution's default domain) loads over HTTPS with the strict content security policy; the existing smoke checks pass. The task note records the commit, the time and the result. Prod is not touched.
 
 ### M11-T18 Human: operator logins and the first capture-only shop walk

@@ -108,7 +108,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   });
 
   it('adds no fixed-fee resource', () => {
-    const forbidden = /^AWS::(EC2::(NatGateway|VPC|VPCEndpoint)|WAFv2::|KMS::|SecretsManager::|RDS::|OpenSearch|Elasticsearch::|ElastiCache::|CloudFront::|Route53::)/;
+    const forbidden = /^AWS::(EC2::(NatGateway|VPC|VPCEndpoint)|WAFv2::|KMS::|SecretsManager::|RDS::|OpenSearch|Elasticsearch::|ElastiCache::|CloudFront::(?!Distribution$|OriginAccessControl$|ResponseHeadersPolicy$)|Route53::)/;
     expect(resources.filter(([, r]) => forbidden.test(r.Type as string)).map(([, r]) => r.Type)).toEqual([]);
     expect(JSON.stringify(template)).not.toContain('ProvisionedConcurrency');
   });
