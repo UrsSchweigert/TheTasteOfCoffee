@@ -275,9 +275,15 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(formatViolations(checkApp(testApp({ context: { stage } }).app))).toBe('');
     });
 
-    it('holds no fixed-fee resource: no WAF, CloudFront, Route 53, KMS key, Secrets Manager, NAT, VPC endpoint or provisioned concurrency', () => {
+    it('holds no fixed-fee resource: no WAF, Route 53, other CloudFront types, KMS key, Secrets Manager, NAT, VPC endpoint or provisioned concurrency', () => {
       const types = new Set(all.map(([, r]) => r.Type));
-      for (const prefix of ['AWS::WAF', 'AWS::CloudFront', 'AWS::Route53', 'AWS::KMS', 'AWS::SecretsManager', 'AWS::EC2', 'AWS::RDS', 'AWS::ElastiCache', 'AWS::OpenSearch']) {
+      // CloudFront is allowed for the page's hosting only (M4-T39, admin-site.test.ts).
+      expect([...types].filter((x) => x.startsWith('AWS::CloudFront')).sort()).toEqual([
+        'AWS::CloudFront::Distribution',
+        'AWS::CloudFront::OriginAccessControl',
+        'AWS::CloudFront::ResponseHeadersPolicy',
+      ]);
+      for (const prefix of ['AWS::WAF', 'AWS::Route53', 'AWS::KMS', 'AWS::SecretsManager', 'AWS::EC2', 'AWS::RDS', 'AWS::ElastiCache', 'AWS::OpenSearch']) {
         expect([...types].filter((x) => x.startsWith(prefix)), prefix).toEqual([]);
       }
       expect(JSON.stringify(t.Resources)).not.toContain('ProvisionedConcurrencyConfig');

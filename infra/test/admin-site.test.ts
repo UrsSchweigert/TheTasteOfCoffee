@@ -1,0 +1,297 @@
+// M4-T39: the admin page's hosting (S3 + CloudFront on the default domain).
+import { CfnResource } from 'aws-cdk-lib';
+import type { Stack } from 'aws-cdk-lib';
+import { Template } from 'aws-cdk-lib/assertions';
+import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
+import { describe, expect, it } from 'vitest';
+import { ADMIN_API_PATH_PATTERN, ADMIN_SITE_OUTPUTS, contentSecurityPolicy } from '../src/admin-site.ts';
+import { ADMIN_READ_ROUTES } from '../src/admin.ts';
+import { STAGES } from '../src/config.ts';
+import type { StageName } from '../src/config.ts';
+import { checkApp, formatViolations } from '../src/guards.ts';
+import { testApp, violationsAfter } from './helpers.ts';
+
+type Json = Record<string, unknown>;
+interface Resource {
+  Type: string;
+  Properties: Json;
+  DeletionPolicy?: string;
+  UpdateReplacePolicy?: string;
+}
+interface Tpl {
+  Resources: Record<string, Resource>;
+  Outputs: Record<string, { Value: unknown }>;
+}
+
+function templateJson(stage: StageName): Tpl {
+  const { stages } = testApp({ context: { stage } });
+  const s = stages[0];
+  if (s === undefined) throw new Error(`stage ${stage} missing`);
+  return Template.fromStack(s.core).toJSON() as Tpl;
+}
+
+const flat = (v: unknown): string => JSON.stringify(v);
+
+describe.each(STAGES)('stage %s', (stage) => {
+  const t = templateJson(stage);
+  const all = Object.entries(t.Resources);
+  const ofType = (type: string): [string, Resource][] => all.filter(([, r]) => r.Type === type);
+  const only = (type: string): [string, Resource] => {
+    const hit = ofType(type);
+    expect(hit, type).toHaveLength(1);
+    const first = hit[0];
+    if (first === undefined) throw new Error('missing');
+    return first;
+  };
+  const bucket = (): [string, Resource] => {
+    const hit = ofType('AWS::S3::Bucket').filter(([id]) => id.startsWith('AdminSite'));
+    expect(hit).toHaveLength(1);
+    const first = hit[0];
+    if (first === undefined) throw new Error('missing');
+    return first;
+  };
+  const dist = (): { config: Json; id: string } => {
+    const [id, r] = only('AWS::CloudFront::Distribution');
+    return { id, config: r.Properties.DistributionConfig as Json };
+  };
+
+  it('passes every guard', () => {
+    expect(formatViolations(checkApp(testApp({ context: { stage } }).app))).toBe('');
+  });
+
+  describe('the bucket', () => {
+    it('is private, versioned, encrypted, TLS only, retained and named cupmark-<stage>-admin-<account>', () => {
+      const [id, b] = bucket();
+      expect(b.Properties.PublicAccessBlockConfiguration).toEqual({
+        BlockPublicAcls: true,
+        BlockPublicPolicy: true,
+        IgnorePublicAcls: true,
+        RestrictPublicBuckets: true,
+      });
+      expect(b.Properties.VersioningConfiguration).toEqual({ Status: 'Enabled' });
+      expect(flat(b.Properties.BucketEncryption)).toContain('AES256');
+      expect(b.DeletionPolicy).toBe('Retain');
+      expect(b.UpdateReplacePolicy).toBe('Retain');
+      expect(flat(b.Properties.BucketName)).toContain(`cupmark-${stage}-admin-`);
+      const policy = ofType('AWS::S3::BucketPolicy').find(([, p]) => flat(p.Properties.Bucket).includes(id));
+      const statements = (policy?.[1].Properties.PolicyDocument as { Statement: Json[] }).Statement;
+      expect(statements.some((s) => s.Effect === 'Deny' && flat(s.Condition).includes('SecureTransport'))).toBe(true);
+    });
+
+    it('lets only the CloudFront service read objects, and only for this distribution', () => {
+      const [id] = bucket();
+      const policy = ofType('AWS::S3::BucketPolicy').find(([, p]) => flat(p.Properties.Bucket).includes(id));
+      const statements = (policy?.[1].Properties.PolicyDocument as { Statement: Json[] }).Statement;
+      const allows = statements.filter((s) => s.Effect === 'Allow');
+      expect(allows).toHaveLength(1);
+      expect(allows[0]?.Principal).toEqual({ Service: 'cloudfront.amazonaws.com' });
+      expect(allows[0]?.Action).toBe('s3:GetObject');
+      expect(flat(allows[0]?.Condition)).toContain(dist().id);
+    });
+  });
+
+  describe('the distribution', () => {
+    it('uses the default domain: no WAF, no alias, no custom certificate, no log bucket, no function', () => {
+      const { config } = dist();
+      for (const key of ['WebACLId', 'Aliases', 'ViewerCertificate', 'Logging']) expect(config[key], key).toBeUndefined();
+      expect(flat(config)).not.toMatch(/FunctionAssociations|LambdaFunctionAssociations|OriginShield/);
+      expect(config.PriceClass).toBe('PriceClass_100');
+      expect(config.DefaultRootObject).toBe('index.html');
+    });
+
+    it('reads the bucket through origin access control, with no origin access identity', () => {
+      const { config } = dist();
+      const origins = config.Origins as Json[];
+      const s3 = origins.find((o) => o.S3OriginConfig !== undefined);
+      expect(s3?.OriginAccessControlId).toBeDefined();
+      expect((s3?.S3OriginConfig as Json).OriginAccessIdentity).toBe('');
+      const [oacId, oac] = only('AWS::CloudFront::OriginAccessControl');
+      expect(flat(s3?.OriginAccessControlId)).toContain(oacId);
+      expect((oac.Properties.OriginAccessControlConfig as Json).Name).toBe(`cupmark-${stage}-admin-oac`);
+    });
+
+    it('serves only https, and forwards /admin/* to the admin API without caching it', () => {
+      const { config } = dist();
+      const def = config.DefaultCacheBehavior as Json;
+      expect(def.ViewerProtocolPolicy).toBe('redirect-to-https');
+      expect(def.AllowedMethods).toEqual(['GET', 'HEAD']);
+      const behaviors = config.CacheBehaviors as Json[];
+      expect(behaviors).toHaveLength(1);
+      const api: Json = behaviors[0] ?? {};
+      expect(api.PathPattern).toBe(ADMIN_API_PATH_PATTERN);
+      expect(api.ViewerProtocolPolicy).toBe('https-only');
+      // Managed policies: CachingDisabled and AllViewerExceptHostHeader (the Authorization header reaches the API).
+      expect(api.CachePolicyId).toBe(cloudfront.CachePolicy.CACHING_DISABLED.cachePolicyId);
+      expect(api.OriginRequestPolicyId).toBe(cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER.originRequestPolicyId);
+      const origins = config.Origins as Json[];
+      const apiOrigin = origins.find((o) => o.CustomOriginConfig !== undefined);
+      expect((apiOrigin?.CustomOriginConfig as Json).OriginProtocolPolicy).toBe('https-only');
+      expect(flat(apiOrigin?.DomainName)).toContain('AdminHttpApi');
+      // Every route the page can call is under /admin/ (the pattern covers all of them).
+      for (const route of ADMIN_READ_ROUTES) expect(route.startsWith('/admin/')).toBe(true);
+    });
+
+    it('has no CORS configuration on the admin API (the page and the API share one origin)', () => {
+      const apis = ofType('AWS::ApiGatewayV2::Api').filter(([, r]) => String(r.Properties.Name).endsWith('-admin-api'));
+      expect(apis).toHaveLength(1);
+      expect(apis[0]?.[1].Properties.CorsConfiguration).toBeUndefined();
+    });
+  });
+
+  describe('the response headers policy', () => {
+    const [, policy] = only('AWS::CloudFront::ResponseHeadersPolicy');
+    const config = policy.Properties.ResponseHeadersPolicyConfig as Json;
+    const security = config.SecurityHeadersConfig as Json;
+    const csp = flat((security.ContentSecurityPolicy as Json).ContentSecurityPolicy);
+
+    it('is named cupmark-<stage>-admin-headers and attached to both behaviours', () => {
+      expect(config.Name).toBe(`cupmark-${stage}-admin-headers`);
+      const { config: dc } = dist();
+      const ids = [(dc.DefaultCacheBehavior as Json).ResponseHeadersPolicyId, ...(dc.CacheBehaviors as Json[]).map((b) => b.ResponseHeadersPolicyId)];
+      expect(ids).toHaveLength(2);
+      for (const i of ids) expect(flat(i)).toContain('AdminSiteHeaders');
+    });
+
+    it('allows script and style only from the same origin: no inline code, nothing from elsewhere', () => {
+      expect(csp).toContain("default-src 'none'");
+      expect(csp).toContain("script-src 'self';");
+      expect(csp).toContain("style-src 'self';");
+      expect(csp).not.toMatch(/unsafe-inline|unsafe-eval|\*/);
+      expect(csp).toContain("frame-ancestors 'none'");
+      expect(csp).toContain("base-uri 'none'");
+    });
+
+    it('names in connect-src only this origin, the operator pool endpoint and the photo bucket regional endpoint', () => {
+      const parts = ((security.ContentSecurityPolicy as Json).ContentSecurityPolicy as { 'Fn::Join': [string, unknown[]] })['Fn::Join'][1];
+      const text = parts.map((x) => (typeof x === 'string' ? x : '<photo-bucket-domain>')).join('');
+      const connect = /connect-src ([^;]*);/.exec(text);
+      expect(connect?.[1]).toBeDefined();
+      const sources = (connect?.[1] ?? '').split(' ');
+      expect(sources[0]).toBe("'self'");
+      expect(sources[1]).toBe(`https://cupmark-${stage}-operator.auth.eu-central-1.amazoncognito.com`);
+      expect(sources[2]).toBe('https://<photo-bucket-domain>');
+      expect(sources).toHaveLength(3);
+      expect(flat(security.ContentSecurityPolicy)).toContain('DataPhotoBucket');
+      expect(flat(security.ContentSecurityPolicy)).toContain('RegionalDomainName');
+    });
+
+    it("allows a same-origin service worker (worker-src 'self')", () => {
+      expect(csp).toContain("worker-src 'self'");
+    });
+
+    it('sets HSTS, no-sniff, frame deny and no referrer', () => {
+      expect((security.StrictTransportSecurity as Json).AccessControlMaxAgeSec).toBeGreaterThanOrEqual(31536000);
+      expect(security.ContentTypeOptions).toBeDefined();
+      expect((security.FrameOptions as Json).FrameOption).toBe('DENY');
+      expect((security.ReferrerPolicy as Json).ReferrerPolicy).toBe('no-referrer');
+    });
+  });
+
+  describe('the sign-in client', () => {
+    it("returns to the page's own address, not the placeholder", () => {
+      const client = ofType('AWS::Cognito::UserPoolClient').find(([, r]) => String(r.Properties.ClientName).endsWith('-operator-web'));
+      expect(client).toBeDefined();
+      const props: Json = client?.[1].Properties ?? {};
+      for (const key of ['CallbackURLs', 'LogoutURLs']) {
+        const urls = props[key] as unknown[];
+        expect(urls).toHaveLength(1);
+        const text = flat(urls[0]);
+        expect(text).toContain('AdminSiteDistribution');
+        expect(text).toContain('DomainName');
+        expect(text).toMatch(/"\/"\]\]\}$/);
+        expect(text).not.toContain('localhost');
+      }
+    });
+  });
+
+  describe('the whole stack', () => {
+    it('adds exactly one distribution, one origin access control and one response headers policy; no WAF, certificate, Route 53 or CloudFront function', () => {
+      const types = all.map(([, r]) => r.Type);
+      expect(types.filter((x) => x.startsWith('AWS::CloudFront')).sort()).toEqual([
+        'AWS::CloudFront::Distribution',
+        'AWS::CloudFront::OriginAccessControl',
+        'AWS::CloudFront::ResponseHeadersPolicy',
+      ]);
+      for (const prefix of ['AWS::WAF', 'AWS::Route53', 'AWS::CertificateManager', 'AWS::KMS', 'AWS::SecretsManager', 'AWS::EC2', 'AWS::RDS']) {
+        expect(types.filter((x) => x.startsWith(prefix)), prefix).toEqual([]);
+      }
+    });
+
+    it('names and tags the hosting with the cupmark- prefix and project=cupmark', () => {
+      const { config, id } = dist();
+      expect(config.Comment).toBe(`cupmark-${stage}-admin`);
+      expect(id).toContain('AdminSite');
+      const tags = t.Resources[id]?.Properties.Tags as { Key: string; Value: string }[];
+      expect(tags).toContainEqual({ Key: 'project', Value: 'cupmark' });
+      const [, b] = bucket();
+      expect(b.Properties.Tags).toContainEqual({ Key: 'project', Value: 'cupmark' });
+    });
+
+    it('has outputs for the deploy step: bucket, distribution id and page address', () => {
+      for (const name of Object.values(ADMIN_SITE_OUTPUTS)) expect(t.Outputs[name], name).toBeDefined();
+      expect(flat(t.Outputs[ADMIN_SITE_OUTPUTS.url]?.Value)).toMatch(/AdminSiteDistribution.*DomainName.*"\/"\]\]\}$/);
+    });
+
+    it('shares nothing with the other stage', () => {
+      const other = STAGES.filter((s) => s !== stage);
+      for (const o of other) expect(flat(t)).not.toContain(`cupmark-${o}-`);
+    });
+  });
+});
+
+describe('contentSecurityPolicy', () => {
+  it('lists only the three connect sources it is given plus self', () => {
+    const csp = contentSecurityPolicy('https://a.example', 'https://b.example');
+    expect(csp).toContain("connect-src 'self' https://a.example https://b.example;");
+  });
+});
+
+describe('the guards around the hosting', () => {
+  const dummyDistribution = (stack: Stack, extra: Json): CfnResource =>
+    new CfnResource(stack, 'ExtraDistribution', { type: 'AWS::CloudFront::Distribution', properties: { DistributionConfig: { Enabled: true, ...extra } } });
+  const messages = (v: { message: string }[]): string => v.map((x) => x.message).join('\n');
+
+  it('rejects a web ACL, an alias, a custom certificate, a log bucket and a function association', () => {
+    const v = violationsAfter((stack) => {
+      dummyDistribution(stack, {
+        WebACLId: 'x',
+        Aliases: ['a.example'],
+        ViewerCertificate: { AcmCertificateArn: 'arn' },
+        Logging: { Bucket: 'b' },
+        DefaultCacheBehavior: { FunctionAssociations: [{ EventType: 'viewer-request' }] },
+      });
+    });
+    const text = messages(v);
+    for (const word of ['WebACLId', 'Aliases', 'ViewerCertificate', 'Logging', 'function or Lambda@Edge']) expect(text).toContain(word);
+  });
+
+  it('still rejects the other CloudFront types', () => {
+    for (const type of ['AWS::CloudFront::Function', 'AWS::CloudFront::KeyValueStore', 'AWS::CloudFront::CachePolicy', 'AWS::CloudFront::VpcOrigin']) {
+      const v = violationsAfter((stack) => {
+        new CfnResource(stack, 'Bad', { type });
+      });
+      expect(messages(v), type).toMatch(/is forbidden: CloudFront/);
+    }
+  });
+
+  it('rejects a bucket policy that allows anything but the CloudFront read of one distribution', () => {
+    const bad = (statement: Json): string =>
+      messages(
+        violationsAfter((stack) => {
+          new CfnResource(stack, 'BadPolicy', {
+            type: 'AWS::S3::BucketPolicy',
+            properties: { Bucket: 'cupmark-dev-x', PolicyDocument: { Version: '2012-10-17', Statement: [statement] } },
+          });
+        }),
+      );
+    const ok = { Effect: 'Allow', Principal: { Service: 'cloudfront.amazonaws.com' }, Action: 's3:GetObject', Resource: 'arn:aws:s3:::cupmark-dev-x/*', Condition: { StringEquals: { 'AWS:SourceArn': 'arn:aws:cloudfront::1:distribution/E1' } } };
+    expect(bad(ok)).not.toContain('a bucket policy may only');
+    expect(bad({ ...ok, Principal: '*' })).toContain('a bucket policy may only');
+    expect(bad({ ...ok, Principal: { Service: 'lambda.amazonaws.com' } })).toContain('a bucket policy may only');
+    expect(bad({ ...ok, Action: 's3:*' })).toContain('a bucket policy may only');
+    expect(bad({ ...ok, Action: ['s3:GetObject', 's3:PutObject'] })).toContain('a bucket policy may only');
+    const noCondition: Json = { ...ok };
+    delete noCondition.Condition;
+    expect(bad(noCondition)).toContain('a bucket policy may only');
+  });
+});

@@ -3,7 +3,7 @@
 // its own JWT authorizer that accepts only that pool's tokens, in front of the admin
 // read Lambda (M4-T36). The app's pool, API and functions are not touched: an app token
 // has the wrong issuer and the wrong audience here, and an admin token has them wrong
-// there. No CloudFront, bucket or CORS yet (M4-T39), and no access log: API Gateway log
+// there. The page's hosting is in admin-site.ts (M4-T39), no CORS, and no access log: API Gateway log
 // delivery needs account-wide CloudWatch Logs permissions (ADR 0048 addendum).
 //
 // Who is an admin: whoever exists in this pool. Sign-up is off, so only the owner or a
@@ -26,6 +26,7 @@ import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { REVIEW_QUEUE_INDEX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
+import { CupmarkAdminSite } from './admin-site.ts';
 import { ACCESS_TOKEN_VALIDITY, ID_TOKEN_VALIDITY } from './identity.ts';
 
 /** Physical name of the admin pool: `cupmark-<stage>-operator` (ADR 0048). */
@@ -42,9 +43,10 @@ export function operatorDomainPrefix(stage: StageName): string {
 export const ADMIN_GROUP_NAME = 'admins';
 
 /**
- * Where the hosted sign-in sends the admin page back to. A placeholder that no page
- * serves: the page's address is known only when M4-T39 creates its hosting, which
- * replaces these two values.
+ * Where the hosted sign-in sends the admin page back to, as first created. These are
+ * placeholders that no page serves: CDK needs a value when the client is made, before the
+ * distribution (M4-T39) exists. The constructor replaces both with the distribution's
+ * address (`https://<id>.cloudfront.net/`) in the template.
  */
 export const ADMIN_CALLBACK_URL = 'https://localhost/admin/callback';
 export const ADMIN_SIGN_OUT_URL = 'https://localhost/admin/';
@@ -105,6 +107,7 @@ export class CupmarkAdmin extends Construct {
   public readonly readFunction: lambda.Function;
   public readonly httpApi: apigwv2.HttpApi;
   public readonly stage: apigwv2.HttpStage;
+  public readonly site: CupmarkAdminSite;
 
   public constructor(scope: Construct, id: string, props: CupmarkAdminProps) {
     super(scope, id);
@@ -219,6 +222,20 @@ export class CupmarkAdmin extends Construct {
         authorizer,
       });
     }
+
+    // The page's hosting (M4-T39). The distribution forwards `/admin/*` to the API above, so
+    // the API needs no CORS. The sign-in's return and sign-out addresses are the page's own:
+    // CloudFormation resolves them from the distribution (the client depends on it; the
+    // distribution depends on the API, not on the client, so there is no cycle).
+    this.site = new CupmarkAdminSite(this, 'Site', {
+      stage,
+      data,
+      httpApi: this.httpApi,
+      cognitoDomainPrefix: operatorDomainPrefix(stage),
+    });
+    const cfnClient = this.client.node.defaultChild as cognito.CfnUserPoolClient;
+    cfnClient.callbackUrLs = [this.site.siteUrl];
+    cfnClient.logoutUrLs = [this.site.siteUrl];
 
     const out = (name: string, value: string, description: string): void => {
       new CfnOutput(this, name, { value, description }).overrideLogicalId(name);

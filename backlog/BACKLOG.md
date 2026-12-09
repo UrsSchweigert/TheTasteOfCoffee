@@ -3557,7 +3557,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A separate user pool `cupmark-<stage>-operator` (sign-up disabled, admin-created users, one per admin, a group the owner or a named deputy changes (ADR 0060 addendum), TOTP required, no SMS) and an authorizer for the admin routes that accepts only that pool's tokens; template tests: no fixed-fee resource, tags and prefix present, the app pool untouched.
 
 ### M4-T39 Infra: admin page hosting
-- status: todo (2026-12-09: T33 and T38 are done, so the build and `cdk synth` can start; decision 1 approved by the owner 2026-12-01; the deploy itself is M11-T17 and needs the owner's yes, see the Queue order of M11)
+- status: done (2026-12-09: built, tested and synthesised, not deployed. Deploy blocker for the lead: `CupmarkCfnExecution` and `CupmarkBoundary` deny `cloudfront:*` and anything outside eu-central-1; the policies must be changed by a human first, see docs/05 'Admin page hosting'. The page's files and `config.json` are uploaded by the deploy step of M11-T17, not by the stack. `/admin/*` is forwarded to the API by the distribution, so there is no CORS to configure)
 - owner: infra-engineer
 - needs: human to deploy (the owner approves the cost and the deploy; expected 0 to 1 EUR a month).
 - depends: M4-T33, M4-T38

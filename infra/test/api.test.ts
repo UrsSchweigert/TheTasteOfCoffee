@@ -696,8 +696,12 @@ describe.each(STAGES)('stage %s', (stage) => {
       for (const r of Object.values(template.toJSON().Resources as Record<string, { Type: string }>)) counts[r.Type] = (counts[r.Type] ?? 0) + 1;
       expect(counts).toEqual({
         'AWS::DynamoDB::Table': 1,
-        'AWS::S3::Bucket': 4,
-        'AWS::S3::BucketPolicy': 4,
+        'AWS::S3::Bucket': 5,
+        'AWS::S3::BucketPolicy': 5,
+        // The admin page's hosting (M4-T39).
+        'AWS::CloudFront::Distribution': 1,
+        'AWS::CloudFront::OriginAccessControl': 1,
+        'AWS::CloudFront::ResponseHeadersPolicy': 1,
         // Plus the admins' pool, group, client, API, function and logs (M4-T38, admin.test.ts).
         'AWS::Cognito::UserPool': 2,
         'AWS::Cognito::UserPoolDomain': 2,
