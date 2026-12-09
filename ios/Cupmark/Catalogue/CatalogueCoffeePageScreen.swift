@@ -217,7 +217,6 @@ struct CatalogueCoffeePageScreen: View {
         List {
             bagSection
             nameSection
-            descriptionSection
             factsSection
             creditSection
             addSection
@@ -258,29 +257,35 @@ struct CatalogueCoffeePageScreen: View {
         .listRowBackground(Color.clear)
     }
 
+    /// The first card: the coffee's name, the roaster and its town, and under them the roaster's text with its credit in
+    /// brackets (M7-T141, owner 2026-12-09), with no header of its own. The name block is one VoiceOver element; the
+    /// text follows as the next one, so VoiceOver reads name, text and credit in that order and the credit stays a link.
     private var nameSection: some View {
         Section {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: coffee.name)
-                    .font(.headline)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("catalogue-coffee-page-name")
-                if let roaster {
-                    Text(verbatim: roaster.name)
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: coffee.name)
+                        .font(.headline)
                         .foregroundStyle(Theme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let place = placeLine(roaster) {
-                        Text(verbatim: place)
-                            .font(.footnote)
-                            .secondaryText()
+                        .accessibilityIdentifier("catalogue-coffee-page-name")
+                    if let roaster {
+                        Text(verbatim: roaster.name)
+                            .foregroundStyle(Theme.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
+                        if let place = placeLine(roaster) {
+                            Text(verbatim: place)
+                                .font(.footnote)
+                                .secondaryText()
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                descriptionText
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(minHeight: 44)
-            .accessibilityElement(children: .combine)
         }
         .surfaceRow()
     }
@@ -338,32 +343,22 @@ struct CatalogueCoffeePageScreen: View {
         .accessibilityIdentifier("catalogue-coffee-page-\(String(describing: fact.field))")
     }
 
-    private var shownDescription: (heading: String, text: String)? {
-        guard let roasterText, CatalogueRecord.creditURL(coffee.coffeedbUrl) != nil, let heading = CatalogueDescriptionSource.heading(roaster: roaster?.name) else { return nil }
-        return (heading, roasterText)
+    private var shownDescription: String? {
+        CatalogueDescriptionSource.shownText(roasterText, roaster: roaster?.name, credit: CatalogueRecord.creditURL(coffee.coffeedbUrl))
     }
 
-    /// "From the roaster: <name>" with the text, as it is (not translated, no Markdown), directly under the coffee's name
-    /// (M7-T135, owner 2026-12-09), and its credit in brackets at the end of the same paragraph as a tappable link. No
-    /// section without a text or without the roaster's name; the credit is never missing while the text shows (ADR 0076).
+    /// The roaster's text as it is (not translated, no Markdown), and its credit in brackets at the end of the same
+    /// paragraph as a tappable link (M7-T135, ADR 0076). Part of the first card (M7-T141), nothing without a text.
     @ViewBuilder
-    private var descriptionSection: some View {
-        if let (heading, roasterText) = shownDescription, let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
-            Section {
-                Text(verbatim: heading)
-                    .font(.headline)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("catalogue-coffee-page-description-header")
-                Text(CatalogueDescriptionSource.paragraph(text: roasterText, credit: L10n.catalogueCreditText(), url: url))
-                    .foregroundStyle(Theme.textPrimary)
-                    .tint(Theme.accent)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityHint(Text(L10n.catalogueCoffeeCreditHint))
-                    .accessibilityIdentifier("catalogue-coffee-page-description")
-            }
-            .surfaceRow()
+    private var descriptionText: some View {
+        if let roasterText = shownDescription, let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
+            Text(CatalogueDescriptionSource.paragraph(text: roasterText, credit: L10n.catalogueCreditText(), url: url))
+                .foregroundStyle(Theme.textPrimary)
+                .tint(Theme.accent)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityHint(Text(L10n.catalogueCoffeeCreditHint))
+                .accessibilityIdentifier("catalogue-coffee-page-description")
         }
     }
 
