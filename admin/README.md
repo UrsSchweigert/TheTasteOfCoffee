@@ -10,10 +10,10 @@ esbuild into `admin/dist/` (`index.html`, `app.css`, `app.js`). Hosted by `infra
 - The page reads `config.json` from its own origin. The deploy step writes it from the stack outputs:
 
   ```json
-  { "clientId": "<OperatorClientId>", "userPoolId": "<OperatorUserPoolId>", "signInDomain": "<OperatorHostedDomain>" }
+  { "clientId": "<OperatorClientId>", "userPoolId": "<OperatorUserPoolId>", "signInDomain": "<OperatorHostedDomain>", "apiUrl": "<AdminApiUrl>" }
   ```
 
-- The API is called as `/admin/...` on the page's own origin; the distribution forwards it.
+- The API is called directly at `apiUrl` (the regional address; its CORS allows this page's origin only).
 - Views today: nightly health (`GET /admin/rebuild_status`) and the audit log (`GET /admin/audit`),
   both read-only. More views and the capture view are added on top of this shell (M4-T40, M11-T12).
 - Labels are the ids of `contracts/audit/v3/audit.json`, bundled at build time.

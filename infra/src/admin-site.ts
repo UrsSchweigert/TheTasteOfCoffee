@@ -3,21 +3,19 @@
 // No WAF, no custom domain or certificate, no Route 53, no access log bucket, no function
 // or Lambda@Edge. Pay per request; every name starts with `cupmark-<stage>-admin`.
 //
-// One origin for the page and the API. The distribution has a second behaviour for
-// `/admin/*` that forwards to the admin HTTP API (M4-T38), so the page calls the API on
-// its own origin. That is why there is no CORS configuration: the browser never makes a
-// cross-origin call to the API, and the API's own address answers 401 without a token.
-// The alternative (the page calling the API address directly, CORS naming the
-// distribution's domain, the content security policy naming the API address) is a cycle
-// in CloudFormation: the policy needs the API address, the API needs the distribution's
-// domain. Forwarding removes the cycle and the CORS rule together.
+// The page calls the regional admin API directly, with CORS. ADR 0048 keeps personal
+// data off CloudFront's edges (invariant 6), so the distribution serves only the static
+// files and has no behaviour for the API. The cycle (the content security policy needs the
+// API's address, the API's CORS needs the distribution's domain) is broken on the policy
+// side: `connect-src` names the host wildcard of the regional API Gateway, so the
+// distribution does not depend on the API; the API's CORS names exactly this
+// distribution's origin (the API may depend on the distribution).
 //
 // What this construct does not do: upload the page's files. They come from `admin/`
 // (M4-T56) with a deploy step that uses the stack outputs (M11-T17); no deploy role is
 // added here (ADR 0009).
 
-import { CfnOutput, Duration, Fn, RemovalPolicy } from 'aws-cdk-lib';
-import type * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
+import { CfnOutput, Duration, RemovalPolicy } from 'aws-cdk-lib';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
 import * as origins from 'aws-cdk-lib/aws-cloudfront-origins';
 import * as s3 from 'aws-cdk-lib/aws-s3';
@@ -34,8 +32,8 @@ export const ADMIN_SITE_OUTPUTS = {
   url: 'AdminSiteUrl',
 } as const;
 
-/** The path the distribution forwards to the admin API. */
-export const ADMIN_API_PATH_PATTERN = '/admin/*';
+/** Every regional API Gateway endpoint (the admin API's id is not known before the API exists). */
+export const REGIONAL_API_ORIGIN = `https://*.execute-api.${REGION}.amazonaws.com`;
 
 /** Noncurrent versions of the page's files are kept this long (the bucket is versioned for the stateful guard). */
 export const ADMIN_SITE_NONCURRENT_DAYS = 30;
@@ -46,9 +44,9 @@ export function operatorHostedOrigin(poolDomainPrefix: string): string {
 }
 
 /**
- * The content security policy. `connect-src` names only this origin, the operator pool's
- * sign-in endpoint and the photo bucket's regional endpoint (the presigned upload of
- * M11-T5). No inline script or style, nothing from another origin, a same-origin service
+ * The content security policy. `connect-src` names only this origin, the regional API
+ * Gateway host wildcard, the operator pool's sign-in endpoint and the photo bucket's
+ * regional endpoint (the presigned upload of M11-T5). No inline script or style, nothing from another origin, a same-origin service
  * worker only.
  */
 export function contentSecurityPolicy(cognitoOrigin: string, photoBucketOrigin: string): string {
@@ -58,7 +56,7 @@ export function contentSecurityPolicy(cognitoOrigin: string, photoBucketOrigin: 
     "style-src 'self'",
     "img-src 'self' data: blob:",
     "font-src 'self'",
-    `connect-src 'self' ${cognitoOrigin} ${photoBucketOrigin}`,
+    `connect-src 'self' ${REGIONAL_API_ORIGIN} ${cognitoOrigin} ${photoBucketOrigin}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "base-uri 'none'",
@@ -70,7 +68,6 @@ export function contentSecurityPolicy(cognitoOrigin: string, photoBucketOrigin: 
 export interface CupmarkAdminSiteProps {
   readonly stage: StageName;
   readonly data: CupmarkData;
-  readonly httpApi: apigwv2.HttpApi;
   /** Cognito prefix domain of the operator pool. */
   readonly cognitoDomainPrefix: string;
 }
@@ -81,10 +78,12 @@ export class CupmarkAdminSite extends Construct {
   public readonly headersPolicy: cloudfront.ResponseHeadersPolicy;
   /** `https://<id>.cloudfront.net/`: where the hosted sign-in sends the page back to. */
   public readonly siteUrl: string;
+  /** `https://<id>.cloudfront.net`: the one origin the admin API's CORS allows. */
+  public readonly siteOrigin: string;
 
   public constructor(scope: Construct, id: string, props: CupmarkAdminSiteProps) {
     super(scope, id);
-    const { stage, data, httpApi } = props;
+    const { stage, data } = props;
     const name = `${NAME_PREFIX}${stage}-admin`;
 
     this.bucket = new s3.Bucket(this, 'Bucket', {
@@ -125,17 +124,13 @@ export class CupmarkAdminSite extends Construct {
       description: `Cupmark ${stage} admin page bucket`,
     });
     const pageOrigin = origins.S3BucketOrigin.withOriginAccessControl(this.bucket, { originAccessControl: oac });
-    // `https://<id>.execute-api.<region>.amazonaws.com` without the scheme.
-    const apiHost = Fn.select(2, Fn.split('/', httpApi.apiEndpoint));
-    const apiOrigin = new origins.HttpOrigin(apiHost, { protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY });
-
     this.distribution = new cloudfront.Distribution(this, 'Distribution', {
       comment: name,
       defaultRootObject: 'index.html',
       // The narrowest class: no extra edge locations to pay for.
+      // (The default certificate fixes the minimum TLS version; it cannot be set without a custom one.)
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
       httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
-      minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
       enableLogging: false,
       defaultBehavior: {
         origin: pageOrigin,
@@ -146,20 +141,10 @@ export class CupmarkAdminSite extends Construct {
         responseHeadersPolicy: this.headersPolicy,
         compress: true,
       },
-      additionalBehaviors: {
-        [ADMIN_API_PATH_PATTERN]: {
-          origin: apiOrigin,
-          viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
-          allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
-          cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
-          // The Authorization header and the query string reach the API; the Host header does not.
-          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
-          responseHeadersPolicy: this.headersPolicy,
-        },
-      },
     });
 
-    this.siteUrl = `https://${this.distribution.distributionDomainName}/`;
+    this.siteOrigin = `https://${this.distribution.distributionDomainName}`;
+    this.siteUrl = `${this.siteOrigin}/`;
 
     const out = (outputName: string, value: string, description: string): void => {
       new CfnOutput(this, outputName, { value, description }).overrideLogicalId(outputName);

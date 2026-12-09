@@ -1,6 +1,6 @@
 // The only way the page makes elements. Text goes in through textContent, never as
 // markup: nothing in this package uses innerHTML, outerHTML or insertAdjacentHTML
-// (test/no-markup.test.ts reads the sources to keep it so).
+// (test/built-page.test.ts reads the sources to keep it so).
 
 export type Child = Node | string;
 

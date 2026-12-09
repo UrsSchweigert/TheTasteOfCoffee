@@ -180,3 +180,11 @@ Owner decision: until the admin page exists, a failed audit write is one fixed l
 - A threshold change is stored and audited by `POST /admin/thresholds` and shown by `GET /admin/thresholds`, but the nightly rebuild reads the constants of `aggregation/config.ts` until the task that wires `CONFIG#THRESHOLDS` into it lands (M4-T51). "Reversible by changing a threshold" holds from that task on.
 - The write routes are served by their own Lambda (`admin-write`) with its own role (M4-T50); the read Lambda stays read only.
 - Confirming a `suggest_verify` proposal is added with M4-T41; M4-T37 answers 400 for it.
+
+## Addendum 2026-12-09 (M4-T39: hosting built)
+
+- No personal data passes through CloudFront: the distribution serves only the static files, and the page calls the regional admin API directly (point 1 and the region note stand). A design where the distribution forwarded `/admin/*` to the API was rejected for this reason.
+- The CORS cycle (point 5, "T39 must order the stacks") is broken on the policy side: the content security policy's `connect-src` names the host wildcard `https://*.execute-api.eu-central-1.amazonaws.com` (plus this origin, the operator pool's sign-in endpoint and the photo bucket's regional endpoint), so the distribution does not depend on the API; the admin API's CORS names exactly the distribution's origin. The wildcard admits any API Gateway host of the region for script connections; the access token, not the origin, is the gate.
+- The page bucket is versioned (the stateful guard requires it for every bucket) with noncurrent versions expiring after 30 days; the cost table's "versioned off" no longer holds.
+- The origin access control and the response headers policy cannot be tagged, so `project=cupmark` is on the bucket and the distribution only; they carry the `cupmark-` name. A known limit under invariant 9.
+- CloudFront needs a human change of `CupmarkCfnExecution` before the first deploy (docs/05, "Deploy blocker and proposed policy change").

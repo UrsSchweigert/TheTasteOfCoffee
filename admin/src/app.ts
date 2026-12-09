@@ -66,7 +66,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
   }
 
   const token = result.accessToken;
-  const api = new AdminApi(deps.fetchFn, token);
+  const api = new AdminApi(deps.fetchFn, token, config.apiUrl);
   const expired = (): void => {
     showMessage('Your session ended. Sign in again.', true, auth);
   };

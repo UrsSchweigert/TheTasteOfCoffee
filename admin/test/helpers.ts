@@ -7,6 +7,7 @@ export const CONFIG: PageConfig = {
   clientId: 'abcdefghij1234567890klmnop',
   userPoolId: 'eu-central-1_AbCdEf123',
   signInDomain: 'https://cupmark-dev-operator.auth.eu-central-1.amazoncognito.com',
+  apiUrl: 'https://abc123def4.execute-api.eu-central-1.amazonaws.com',
 };
 export const PAGE_URL = 'https://d111111abcdef8.cloudfront.net/';
 export const NOW = Date.UTC(2026, 11, 9, 12, 0, 0);
@@ -71,7 +72,7 @@ export function fakeFetch(handler: Handler): { fetchFn: typeof fetch; calls: Cal
   const fetchFn = ((input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, PAGE_URL);
     calls.push({ url: url.href, init });
-    const answer = url.pathname === '/config.json' ? { status: 200, body: CONFIG } : handler(url, init);
+    const answer = url.href === new URL('config.json', PAGE_URL).href ? { status: 200, body: CONFIG } : handler(url, init);
     return Promise.resolve(new Response(answer.body === undefined ? null : JSON.stringify(answer.body), { status: answer.status }));
   }) as typeof fetch;
   return { fetchFn, calls };

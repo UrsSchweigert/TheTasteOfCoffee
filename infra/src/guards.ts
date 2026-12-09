@@ -602,23 +602,39 @@ function trustProblems(doc: unknown, resources: Json, githubOidc: boolean): stri
  */
 /**
  * M4-T39: the one Allow a bucket policy may hold is the origin access control read of the
- * admin page: the CloudFront service principal, `s3:GetObject` only, and a condition on
- * the source distribution's ARN (so no other distribution can read the bucket).
+ * admin page: the CloudFront service principal, `s3:GetObject` only, on the objects of
+ * this policy's own bucket, with a condition on the ARN of a distribution of this template
+ * (so no other distribution, and none outside the stack, can read the bucket).
  */
-function isCloudFrontReadStatement(statement: unknown): boolean {
-  if (get(statement, ['Effect']) !== 'Allow') return false;
-  if (get(statement, ['Principal', 'Service']) !== 'cloudfront.amazonaws.com') return false;
-  const action = get(statement, ['Action']);
-  if (action !== 's3:GetObject') return false;
-  return get(statement, ['Condition', 'StringEquals', 'AWS:SourceArn']) !== undefined;
+function refersTo(value: unknown, logicalId: string, resources: Json, type?: string): boolean {
+  if (Array.isArray(value)) return value.some((v) => refersTo(v, logicalId, resources, type));
+  if (!isRecord(value)) return false;
+  const ref = value.Ref;
+  if (typeof ref === 'string' && (logicalId === '' ? type !== undefined && get(resources[ref], ['Type']) === type : ref === logicalId)) return true;
+  const att = value['Fn::GetAtt'];
+  if (Array.isArray(att) && typeof att[0] === 'string' && att[0] === logicalId && logicalId !== '') return true;
+  return Object.values(value).some((v) => refersTo(v, logicalId, resources, type));
 }
 
-function bucketPolicyProblems(props: Json): string[] {
+function isCloudFrontReadStatement(statement: unknown, bucketId: string, resources: Json): boolean {
+  if (get(statement, ['Effect']) !== 'Allow') return false;
+  if (get(statement, ['Principal', 'Service']) !== 'cloudfront.amazonaws.com') return false;
+  if (get(statement, ['Action']) !== 's3:GetObject') return false;
+  // Objects of this bucket only: `<bucket arn>/*`.
+  const resource = get(statement, ['Resource']);
+  if (bucketId === '' || !refersTo(resource, bucketId, resources) || !JSON.stringify(resource).endsWith('"/*"]]}')) return false;
+  const source = get(statement, ['Condition', 'StringEquals', 'AWS:SourceArn']);
+  return source !== undefined && refersTo(source, '', resources, 'AWS::CloudFront::Distribution');
+}
+
+function bucketPolicyProblems(props: Json, resources: Json): string[] {
+  const bucket = get(props, ['Bucket', 'Ref']);
+  const bucketId = typeof bucket === 'string' ? bucket : '';
   return asList(get(props, ['PolicyDocument', 'Statement']))
     .map((s, i) =>
-      get(s, ['Effect']) === 'Deny' || isCloudFrontReadStatement(s)
+      get(s, ['Effect']) === 'Deny' || isCloudFrontReadStatement(s, bucketId, resources)
         ? undefined
-        : `Statement[${String(i)}]: a bucket policy may only Deny, or Allow s3:GetObject to the CloudFront service for one distribution (AWS:SourceArn)`,
+        : `Statement[${String(i)}]: a bucket policy may only Deny, or Allow s3:GetObject on its own bucket's objects to the CloudFront service for a distribution of this template (AWS:SourceArn)`,
     )
     .filter((p): p is string => p !== undefined);
 }
@@ -632,7 +648,7 @@ function iamProblems(type: string, props: Json, resources: Json, ownAccount: str
   if (type === 'AWS::IAM::Policy') {
     found.push(...policyDocumentProblems(props.PolicyDocument, resources, ownAccount, prefixesFor));
   }
-  if (type === 'AWS::S3::BucketPolicy') found.push(...bucketPolicyProblems(props));
+  if (type === 'AWS::S3::BucketPolicy') found.push(...bucketPolicyProblems(props, resources));
   if (type === 'AWS::IAM::Role') {
     for (const [i, policy] of asList(props.Policies).entries()) {
       const name = get(policy, ['PolicyName']);

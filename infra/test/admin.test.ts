@@ -191,7 +191,8 @@ describe.each(STAGES)('stage %s', (stage) => {
   describe('the admin API', () => {
     it('is an HTTP API with its own $default stage, throttling and automatic deploys', () => {
       expect(api.Properties.ProtocolType).toBe('HTTP');
-      expect(api.Properties.CorsConfiguration).toBeUndefined();
+      // CORS names the page's origin only (admin-site.test.ts).
+      expect((api.Properties.CorsConfiguration as Json).AllowOrigins).toHaveLength(1);
       const stages = ofType('AWS::ApiGatewayV2::Stage').filter(([, s]) => (s.Properties.ApiId as Json).Ref === apiId);
       expect(stages).toHaveLength(1);
       const props = stages[0]?.[1].Properties ?? {};

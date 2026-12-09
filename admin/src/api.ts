@@ -1,5 +1,5 @@
-// Reads of the admin API (contracts/admin.openapi.yaml). The page calls `/admin/...` on its
-// own origin; the distribution forwards that to the admin API. Answers are checked against
+// Reads of the admin API (contracts/admin.openapi.yaml), called directly at the regional
+// address from config.json (CORS allows this page's origin only). Answers are checked against
 // the contract's shapes and closed lists before anything is shown.
 import { isId } from './labels.ts';
 
@@ -134,8 +134,10 @@ export function parseAuditPage(value: unknown): AuditPage | undefined {
 export class AdminApi {
   private readonly fetchFn: typeof fetch;
   private readonly token: string;
+  private readonly base: string;
 
-  public constructor(fetchFn: typeof fetch, token: string) {
+  public constructor(fetchFn: typeof fetch, token: string, apiUrl: string) {
+    this.base = apiUrl;
     this.fetchFn = fetchFn;
     this.token = token;
   }
@@ -143,7 +145,7 @@ export class AdminApi {
   private async get<T>(path: string, query: Readonly<Record<string, string>>, parse: (v: unknown) => T | undefined): Promise<ReadResult<T>> {
     const search = new URLSearchParams(query).toString();
     try {
-      const response = await this.fetchFn(search === '' ? path : `${path}?${search}`, {
+      const response = await this.fetchFn(`${this.base}${path}${search === '' ? '' : `?${search}`}`, {
         method: 'GET',
         headers: { Authorization: `Bearer ${this.token}`, Accept: 'application/json' },
         cache: 'no-store',
