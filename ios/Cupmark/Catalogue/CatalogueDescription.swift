@@ -40,4 +40,16 @@ struct CatalogueDescriptionSource {
         }
         return L10n.catalogueDescriptionHeader(name, bundle: bundle)
     }
+
+    /// The paragraph of the coffee page: the roaster's text, a space, and the credit in brackets as a link to the record
+    /// (M7-T135). The link is the one part that opens anything, and only on a tap.
+    static func paragraph(text: String, credit: String, url: URL) -> AttributedString {
+        var result = AttributedString(text + " (")
+        var link = AttributedString(credit)
+        link.link = url
+        link.underlineStyle = .single
+        result += link
+        result += AttributedString(")")
+        return result
+    }
 }

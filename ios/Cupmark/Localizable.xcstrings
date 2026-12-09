@@ -901,6 +901,24 @@
         }
       }
     },
+    "catalogue.credit.inline" : {
+      "comment" : "The same credit as catalogue.credit, as plain text for the link inside the roaster's paragraph on the coffee page, in brackets (M7-T135). Keep both in step.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data by coffeeDB"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data by coffeeDB"
+          }
+        }
+      }
+    },
     "catalogue.coffee_credit.hint" : {
       "comment" : "VoiceOver hint of the credit link of a coffee from CoffeeDB (M7-T16).",
       "extractionState" : "manual",
@@ -14798,43 +14816,43 @@
       }
     },
     "home.new_today.header" : {
-      "comment" : "Header of the New today section on the title screen: three coffees of the day (M7-T102).",
+      "comment" : "Header of the Highlight of the day section (was New today, renamed by M7-T137) on the title screen: three coffees of the day (M7-T102).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neu heute"
+            "value" : "Highlight des Tages"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New today"
+            "value" : "Highlight of the day"
           }
         }
       }
     },
     "home.new_today.spoken %@ %@" : {
-      "comment" : "VoiceOver label of a New today card: the coffee, the roaster, then that it is new today (M7-T102).",
+      "comment" : "VoiceOver label of a Highlight of the day card: the coffee, the roaster, then that it is the highlight of the day (M7-T102).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, neu heute"
+            "value" : "%1$@, %2$@, Highlight des Tages"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@, %2$@, new today"
+            "value" : "%1$@, %2$@, highlight of the day"
           }
         }
       }
     },
     "home.new_today.gone" : {
-      "comment" : "Shown on the page of a New today card when the day's coffees are no longer held (M7-T102).",
+      "comment" : "Shown on the page of a Highlight of the day card when the day's coffees are no longer held (M7-T102).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

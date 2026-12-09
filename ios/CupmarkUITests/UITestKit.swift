@@ -286,6 +286,21 @@ enum UITestKit {
         return element.exists && element.isHittable
     }
 
+    /// "Data by coffeeDB" on the coffee page (M7-T135): its own row, or, while the roaster's text shows, in brackets at the
+    /// end of that paragraph.
+    @MainActor
+    static func coffeePageCreditShown(in app: XCUIApplication) -> Bool {
+        let row = element("catalogue-coffee-page-credit", in: app)
+        let words = element("catalogue-coffee-page-description", in: app)
+        let either = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ["catalogue-coffee-page-credit", "catalogue-coffee-page-description"])).firstMatch
+        _ = either.waitForExistence(timeout: 10)
+        if words.exists {
+            return scrollUntilHittable(words, in: app) && words.label.hasSuffix("(Data by coffeeDB)")
+        }
+        return scrollUntilHittable(row, in: app) && row.label == "Data by coffeeDB"
+    }
+
     /// Scrolls until `element` can be tapped anywhere in the window.
     @MainActor
     static func scrollUntilHittable(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 15) -> Bool {

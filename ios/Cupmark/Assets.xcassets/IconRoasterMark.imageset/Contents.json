@@ -1,16 +1,14 @@
 {
   "images" : [
-    {
-      "filename" : "icon-roaster-mark.svg",
-      "idiom" : "universal"
-    }
+    { "filename" : "icon-roaster-mark.png", "idiom" : "universal", "scale" : "1x" },
+    { "filename" : "icon-roaster-mark@2x.png", "idiom" : "universal", "scale" : "2x" },
+    { "filename" : "icon-roaster-mark@3x.png", "idiom" : "universal", "scale" : "3x" }
   ],
   "info" : {
     "author" : "xcode",
     "version" : 1
   },
   "properties" : {
-    "preserves-vector-representation" : true,
     "template-rendering-intent" : "template"
   }
 }
