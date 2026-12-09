@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.5.0
+  version: 0.6.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -23,10 +23,10 @@ info:
     same two schemas) on the review queue, maker and entry reads; and
     catalogue text marked x-free-text-from (the brand from Open Food Facts
     on GET /admin/brands, a roaster's name and city from CoffeeDB on GET
-    /admin/brands and GET /admin/roasters; ADR 0053 points 3 and 6). One
+    /admin/brands and GET /admin/roasters; ADR 0053 points 3 and 6), and, since 0.6.0, the product name and maker the analysis read off a pack, read only, on GET /admin/capture_proposals only (ADR 0088 point 12). One
     route, GET /admin/photos/{photo_id}, answers a JPEG; every other answer
     is JSON. Every other string is an id
-    from contracts/audit/v4/audit.json (or an API enum of contracts/openapi.yaml,
+    from contracts/audit/v5/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
     timestamp. Rules for this file are in contracts/README.md, "The admin API".
@@ -754,7 +754,8 @@ paths:
       operationId: adminStartVisit
       summary: Start a shop visit (ADR 0088 point 2).
       description: >-
-        Takes one closed shop_kind and returns the server-generated visit_id. The
+        Takes one closed shop_kind, an optional closed chain_id (ADR 0088 addendum 5)
+        and returns the server-generated visit_id. The
         server stores the time; there is no typed shop name, address or location.
         The operator id is the token's subject and is never sent. Audited with
         subject kind visit and decision visit_started (the audit_id is returned).
@@ -856,6 +857,99 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminBarcodeLookup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/nearby_shops:
+    get:
+      operationId: adminNearbyShops
+      summary: Shops near the operator's tapped position, as closed ids only (ADR 0088 addendum 5).
+      description: >-
+        Read only. The position travels in the query as two whole numbers (thousandths of a
+        degree, so 3 decimals; the contract states a range that covers the EU), because the
+        admin API has no access log and CloudFront logging of the admin site is off
+        (infra test: no AccessLogSettings on the admin stage), so GET is safe and needs no
+        lint exemption; a POST was not needed. The handler never logs, stores or audits the
+        query. available is false when the lookup is switched off or failed; the page then
+        shows the kind buttons only. At most 3 candidates, nearest first. Every answer value
+        is a closed id: no OpenStreetMap name, address or id ever reaches the answer.
+      parameters:
+        - $ref: '#/components/parameters/LatMilli'
+        - $ref: '#/components/parameters/LonMilli'
+      responses:
+        '200':
+          description: The candidates, or available false.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NearbyShops'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/runs/{run_id}:
+    get:
+      operationId: adminGetRun
+      summary: The state of one analysis run (ADR 0088 point 9).
+      description: >-
+        The run's state id, counts and the spend so far as a whole number of cost_unit. No
+        text. A run that stopped on its limits or the budget names the reason id.
+      parameters:
+        - $ref: '#/components/parameters/RunIdPath'
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalysisRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/capture_proposals:
+    get:
+      operationId: adminListCaptureProposals
+      summary: The proposals the analysis made, newest first (ADR 0088 points 10 to 12).
+      description: >-
+        Paged, newest first, optionally of one visit and one state. A catalogue-entry proposal
+        (decision proposed_catalogue_entry) holds a map of vocabulary ids per attribute, the
+        barcode if one was read, person_in_photo per photo and the name and maker read off
+        the pack. A vocabulary proposal (decision proposed_vocabulary_value) is a separate
+        item that names only the attribute list a value did not fit; the unknown value itself
+        is never stored. name and maker are the only free text of this route: read only,
+        shown as text content on the operator's review card, never stored in an app-facing
+        field, kept at most 90 days (ADR 0088 point 12).
+      parameters:
+        - $ref: '#/components/parameters/VisitFilter'
+        - $ref: '#/components/parameters/ProposalStateFilter'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of proposals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCaptureProposalPage'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1706,6 +1800,144 @@ paths:
           description: >-
             The photo is person_removed or not uploaded.
 
+  /admin/visits/{visit_id}/analysis:
+    post:
+      operationId: adminStartAnalysis
+      summary: Start the analysis of a visit, confirmed by a dry run (ADR 0088 point 9).
+      description: >-
+        Starts one job that reads the visit's uploaded bags (whole bags only, at most the
+        per-run photo cap) and returns the server-generated run_id as Applied.run_id. The
+        job writes proposals; it publishes nothing. 409 for a refused confirmation, and
+        also when the month's cap would be exceeded. Audited with process capture_analysis.
+      parameters:
+        - $ref: '#/components/parameters/VisitIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisStartConfirmed'
+      responses:
+        '200':
+          description: Started; the audit record written and the run_id returned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+
+  /admin/visits/{visit_id}/analysis/dry_run:
+    post:
+      operationId: adminStartAnalysisDryRun
+      summary: Dry run of an analysis; starts nothing.
+      description: >-
+        Answers in the effect: the number of bags and photos the run would take, the per-run
+        photo cap, the estimated cost range as whole numbers of cost_unit and whether the
+        month's cap would be exceeded. The confirmation_id is bound to the visit.
+      parameters:
+        - $ref: '#/components/parameters/VisitIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalysisStart'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/capture_proposals/{proposal_id}/decision:
+    post:
+      operationId: adminDecideCaptureProposal
+      summary: Confirm or reject a capture proposal, confirmed by a dry run (ADR 0088 point 10).
+      description: >-
+        confirm true writes the decided record with decision confirm_proposal, false with
+        reject_proposal (the existing ids). Confirming changes nothing in the catalogue: the
+        operator enters the coffee through the curated entry routes. The proposal's state
+        becomes confirmed or rejected; a proposal that is not pending is 409.
+      parameters:
+        - $ref: '#/components/parameters/ProposalIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptureProposalDecisionConfirmed'
+      responses:
+        '200':
+          description: Applied; the decided record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '409':
+          $ref: '#/components/responses/ConfirmationRefused'
+
+  /admin/capture_proposals/{proposal_id}/decision/dry_run:
+    post:
+      operationId: adminDecideCaptureProposalDryRun
+      summary: Dry run of a capture proposal decision; changes nothing.
+      parameters:
+        - $ref: '#/components/parameters/ProposalIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptureProposalDecision'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1857,6 +2089,44 @@ components:
       description: The curated entry, which is its bean id.
       schema:
         $ref: '#/components/schemas/Id'
+    RunIdPath:
+      name: run_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    ProposalIdPath:
+      name: proposal_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    VisitFilter:
+      name: visit_id
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/Id'
+    ProposalStateFilter:
+      name: state
+      in: query
+      required: false
+      schema:
+        $ref: '#/components/schemas/ProposalState'
+    LatMilli:
+      name: lat_milli
+      in: query
+      required: true
+      description: Latitude in thousandths of a degree (3 decimal places, about 100 m), rounded by the page.
+      schema:
+        $ref: '#/components/schemas/LatMilli'
+    LonMilli:
+      name: lon_milli
+      in: query
+      required: true
+      description: Longitude in thousandths of a degree (3 decimal places), rounded by the page.
+      schema:
+        $ref: '#/components/schemas/LonMilli'
     BarcodePath:
       name: barcode
       in: path
@@ -1953,7 +2223,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v4/audit.json settings, and the server answers
+        its own bounds in audit/v5/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -1998,7 +2268,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v4/audit.json actors.
+      description: Closed list audit/v5/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -2009,7 +2279,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v4/audit.json processes.
+      description: Closed list audit/v5/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -2024,9 +2294,10 @@ components:
         - coffeedb_import
         - brand_roaster_matching
         - capture
+        - capture_analysis
 
     SubjectKind:
-      description: Closed list audit/v4/audit.json subject_kinds.
+      description: Closed list audit/v5/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -2043,7 +2314,7 @@ components:
         - capture
 
     Mode:
-      description: Closed list audit/v4/audit.json modes.
+      description: Closed list audit/v5/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -2051,7 +2322,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v4/audit.json decisions.
+      description: Closed list audit/v5/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -2091,9 +2362,11 @@ components:
         - capture_deleted
         - capture_picture_chosen
         - capture_picture_removed
+        - proposed_catalogue_entry
+        - proposed_vocabulary_value
 
     Reason:
-      description: Closed list audit/v4/audit.json reasons.
+      description: Closed list audit/v5/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -2123,9 +2396,15 @@ components:
         - suffix_name_match
         - copied_text
         - not_coffee
+        - read_from_pack
+        - no_barcode_found
+        - unknown_value
+        - person_in_photo
+        - model_unreadable
+        - budget_stopped
 
     BeanState:
-      description: Closed list audit/v4/audit.json bean_states.
+      description: Closed list audit/v5/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -2134,7 +2413,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v4/audit.json placement_kinds.
+      description: Closed list audit/v5/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -2142,7 +2421,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v4/audit.json feedback_topics.
+      description: Closed list audit/v5/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -2152,7 +2431,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v4/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v5/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -2164,7 +2443,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v4/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v5/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -2236,6 +2515,12 @@ components:
           $ref: '#/components/schemas/Id'
         operator_id:
           $ref: '#/components/schemas/OpaqueId'
+        shop_kind:
+          description: Only on a visit_started record (ADR 0088 addendum 5 point 7); absent on every other record.
+          $ref: '#/components/schemas/ShopKind'
+        chain_id:
+          description: Only on a visit_started record, and only when the visit has a chain; absent otherwise.
+          $ref: '#/components/schemas/ChainId'
 
     AuditPage:
       type: object
@@ -2530,6 +2815,26 @@ components:
         to_revision:
           description: The revision a curated entry would have after the write.
           $ref: '#/components/schemas/Revision'
+        bag_count:
+          description: 'Analysis dry run: the whole bags this run would read (items_affected is the same number).'
+          $ref: '#/components/schemas/Counter'
+        photo_count:
+          description: 'Analysis dry run: the photos of those bags.'
+          $ref: '#/components/schemas/Counter'
+        photo_cap:
+          description: 'Analysis dry run: the most photos one run takes (ADR 0088 point 9).'
+          $ref: '#/components/schemas/PhotoCap'
+        cost_unit:
+          $ref: '#/components/schemas/CostUnit'
+        cost_low:
+          description: 'Analysis dry run: the low end of the estimated cost, a whole number of cost_unit.'
+          $ref: '#/components/schemas/Cost'
+        cost_high:
+          description: 'Analysis dry run: the high end of the estimated cost.'
+          $ref: '#/components/schemas/Cost'
+        month_cap_exceeded:
+          description: 'Analysis dry run: true if the high end would take the month past its cap (the run would then be refused).'
+          type: boolean
 
     DryRun:
       description: The answer of every dry-run route.
@@ -2554,6 +2859,9 @@ components:
           $ref: '#/components/schemas/Id'
         created_id:
           description: The id of the bean or maker the write created; absent when it created none.
+          $ref: '#/components/schemas/Id'
+        run_id:
+          description: 'Only from POST /admin/visits/{visit_id}/analysis: the server-generated id of the run it started (read with GET /admin/runs/{run_id}).'
           $ref: '#/components/schemas/Id'
 
     PlacementEdit:
@@ -3412,7 +3720,7 @@ components:
     # ---- Shop capture (ADR 0088, M11-T3, M11-T25) ----
 
     ShopKind:
-      description: Closed list audit/v4/audit.json shop_kinds. The kind of shop; never a name, address or place.
+      description: Closed list audit/v5/audit.json shop_kinds. The kind of shop; never a name, address or place.
       type: string
       x-audit-list: shop_kinds
       enum:
@@ -3491,6 +3799,9 @@ components:
       properties:
         shop_kind:
           $ref: '#/components/schemas/ShopKind'
+        chain_id:
+          description: The chain the operator chose or accepted (optional; ADR 0088 addendum 5 point 7). Never a shop name or place.
+          $ref: '#/components/schemas/ChainId'
 
     VisitStarted:
       type: object
@@ -3499,6 +3810,9 @@ components:
       properties:
         visit_id:
           $ref: '#/components/schemas/Id'
+        chain_id:
+          description: The chain stored with the visit; absent if none was sent.
+          $ref: '#/components/schemas/ChainId'
         started_at:
           $ref: '#/components/schemas/Timestamp'
         audit_id:
@@ -3528,6 +3842,8 @@ components:
           $ref: '#/components/schemas/Id'
         shop_kind:
           $ref: '#/components/schemas/ShopKind'
+        chain_id:
+          $ref: '#/components/schemas/ChainId'
         started_at:
           $ref: '#/components/schemas/Timestamp'
         captures:
@@ -3759,5 +4075,287 @@ components:
         photo_id:
           description: The capture photo to use (choose only).
           $ref: '#/components/schemas/Id'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    ChainId:
+      description: Closed list audit/v5/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
+      type: string
+      x-audit-list: chains
+      enum:
+        - aldi
+        - lidl
+        - rewe
+        - edeka
+        - kaufland
+        - penny
+        - netto
+        - dm
+        - rossmann
+        - tegut
+        - denns
+        - alnatura
+        - globus
+        - real
+        - marktkauf
+        - nahkauf
+        - budni
+        - mueller
+        - other
+
+    DistanceBand:
+      description: About how far a candidate shop is from the rounded position.
+      type: string
+      x-admin-enum: distance_band
+      enum:
+        - under_50m
+        - under_100m
+        - under_250m
+
+    CostUnit:
+      description: The unit of every cost number (whole euro cents).
+      type: string
+      x-admin-enum: cost_unit
+      enum:
+        - eurocent
+
+    RunState:
+      description: queued (accepted), running, finished (every bag read), stopped (a limit or the budget; the rest stays unanalysed) or failed.
+      type: string
+      x-admin-enum: run_state
+      enum:
+        - queued
+        - running
+        - finished
+        - stopped
+        - failed
+
+    ProposalState:
+      description: pending (waits for the operator), confirmed, rejected.
+      type: string
+      x-admin-enum: proposal_state
+      enum:
+        - pending
+        - confirmed
+        - rejected
+
+    ProposalAttribute:
+      description: The attribute list a vocabulary proposal is for (the lists of CuratedAttributes).
+      type: string
+      x-admin-enum: proposal_attribute
+      enum:
+        - process
+        - roast_level
+        - origin
+        - species
+        - variety
+
+    Cost:
+      description: A cost as a whole number of cost_unit (cents).
+      type: integer
+      minimum: 0
+      maximum: 100000000
+      multipleOf: 1
+
+    PhotoCap:
+      description: The most photos one run takes (100 at present, ADR 0088 point 9).
+      type: integer
+      minimum: 1
+      maximum: 1000
+      multipleOf: 1
+
+    LatMilli:
+      description: Latitude times 1000, from 27.000 to 72.000 degrees (the EU including its islands).
+      type: integer
+      minimum: 27000
+      maximum: 72000
+      multipleOf: 1
+
+    LonMilli:
+      description: Longitude times 1000, from -32.000 to 35.000 degrees (the EU including its islands).
+      type: integer
+      minimum: -32000
+      maximum: 35000
+      multipleOf: 1
+
+    NearbyShop:
+      type: object
+      additionalProperties: false
+      required: [shop_kind, distance_band]
+      properties:
+        shop_kind:
+          $ref: '#/components/schemas/ShopKind'
+        chain_id:
+          $ref: '#/components/schemas/ChainId'
+        distance_band:
+          $ref: '#/components/schemas/DistanceBand'
+
+    NearbyShops:
+      type: object
+      additionalProperties: false
+      required: [available, candidates]
+      properties:
+        available:
+          description: 'false when the lookup is switched off or failed; candidates is then empty.'
+          type: boolean
+        candidates:
+          type: array
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/NearbyShop'
+
+    AnalysisStart:
+      description: The dry run of an analysis takes no field; the visit is in the path.
+      type: object
+      additionalProperties: false
+      properties: {}
+
+    AnalysisStartConfirmed:
+      type: object
+      additionalProperties: false
+      required: [confirmation_id]
+      properties:
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    AnalysisRun:
+      type: object
+      additionalProperties: false
+      required: [run_id, visit_id, state, started_at, bags_total, bags_proposed, bags_failed, bags_waiting, photos_removed, spend, cost_unit]
+      properties:
+        run_id:
+          $ref: '#/components/schemas/Id'
+        visit_id:
+          $ref: '#/components/schemas/Id'
+        state:
+          $ref: '#/components/schemas/RunState'
+        started_at:
+          $ref: '#/components/schemas/Timestamp'
+        finished_at:
+          $ref: '#/components/schemas/Timestamp'
+        stop_reason:
+          description: Only for a stopped or failed run (model_unreadable, budget_stopped or run_error).
+          $ref: '#/components/schemas/Reason'
+        bags_total:
+          $ref: '#/components/schemas/Counter'
+        bags_proposed:
+          $ref: '#/components/schemas/Counter'
+        bags_failed:
+          $ref: '#/components/schemas/Counter'
+        bags_waiting:
+          $ref: '#/components/schemas/Counter'
+        photos_removed:
+          description: Photos deleted because a person was in them.
+          $ref: '#/components/schemas/Counter'
+        spend:
+          description: The spend so far, a whole number of cost_unit.
+          $ref: '#/components/schemas/Cost'
+        cost_unit:
+          $ref: '#/components/schemas/CostUnit'
+
+    CapturePhotoFlag:
+      description: The closed person flag of one photo (the server maps the model's image position to this photo_id).
+      type: object
+      additionalProperties: false
+      required: [photo_id, person_in_photo]
+      properties:
+        photo_id:
+          $ref: '#/components/schemas/Id'
+        person_in_photo:
+          description: 'true: the photo is deleted and its state is person_removed.'
+          type: boolean
+
+    AdminCaptureProposal:
+      description: >-
+        One proposal. decision_id proposed_catalogue_entry: attributes (vocabulary ids),
+        ean, photos, name and maker are set as far as they were read. decision_id
+        proposed_vocabulary_value: only attribute is set (the list a value did not fit);
+        the value is never stored.
+      type: object
+      additionalProperties: false
+      required: [proposal_id, capture_id, visit_id, state, decision_id, reason_id, version, created_at]
+      properties:
+        proposal_id:
+          $ref: '#/components/schemas/Id'
+        capture_id:
+          $ref: '#/components/schemas/Id'
+        visit_id:
+          $ref: '#/components/schemas/Id'
+        state:
+          $ref: '#/components/schemas/ProposalState'
+        decision_id:
+          $ref: '#/components/schemas/Decision'
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+        version:
+          $ref: '#/components/schemas/RuleVersion'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        attributes:
+          $ref: '#/components/schemas/CuratedAttributes'
+        attribute:
+          $ref: '#/components/schemas/ProposalAttribute'
+        ean:
+          $ref: '#/components/schemas/Ean'
+        photos:
+          type: array
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/CapturePhotoFlag'
+        name:
+          description: >-
+            The product name read off the pack by the model; untrusted text, read only, shown
+            as text content on the review card only (ADR 0088 point 12). Its source,
+            x-free-text-from: pack_reading, is a source of the admin contract only; the app's
+            contract refuses it.
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: pack_reading
+        maker:
+          description: The maker (roaster) read off the pack; the same rules as name.
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: pack_reading
+
+    AdminCaptureProposalPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminCaptureProposal'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    CaptureProposalDecision:
+      type: object
+      additionalProperties: false
+      required: [confirm, reason_id]
+      properties:
+        confirm:
+          description: true confirms the proposal, false rejects it.
+          type: boolean
+        reason_id:
+          $ref: '#/components/schemas/Reason'
+
+    CaptureProposalDecisionConfirmed:
+      type: object
+      additionalProperties: false
+      required: [confirm, reason_id, confirmation_id]
+      properties:
+        confirm:
+          description: true confirms the proposal, false rejects it.
+          type: boolean
+        reason_id:
+          $ref: '#/components/schemas/Reason'
         confirmation_id:
           $ref: '#/components/schemas/ConfirmationId'
