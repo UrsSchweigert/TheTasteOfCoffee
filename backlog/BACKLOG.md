@@ -7055,7 +7055,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A GitHub issue with the label `human` holds the checklist; findings become fix tasks.
 
 ### M12-T17 ADR: early appeal, paid personal features and the empty state
-- status: todo
+- status: done (ADR 0083; the number 0078 in the text below was taken by the coach)
 - owner: planner (the lead writes it under ADR 0014; ADR 0078 at planning time)
 - batch: alone (design)
 - depends: M12-T1, M10-T1
