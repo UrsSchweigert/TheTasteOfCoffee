@@ -59,8 +59,10 @@ struct TrialBannerSection: View {
                 banner(current, daysLeft: daysLeft)
                     .transition(transition)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(HomeColumn.contentPadding)
+                    .homeRowPlate()
+                    .marbleRow(horizontal: HomeColumn.inset)
             }
-            .cardRow()
         }
     }
 

@@ -32,6 +32,7 @@ struct HomeActionsView: View {
     var body: some View {
         VStack(spacing: 12) {
             pills
+                .homeColumnMarker("home-pills", edgeOnly: true)
             status
         }
         .task {
@@ -146,9 +147,9 @@ struct HomeActionsView: View {
             .foregroundStyle(isError ? Theme.errorText : Theme.textPrimary)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, HomeColumn.contentPadding)
             .padding(.vertical, 8)
-            .themeCard(cornerRadius: 16)
+            .themeCard(cornerRadius: HomeColumn.cornerRadius)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(identifier)
     }
@@ -177,5 +178,5 @@ enum HomeAddBrewLabel {
 /// are one row that opens the gallery.
 enum HomeRecentPhotosLayout {
     /// The list's margin on each side.
-    static let listMargin: CGFloat = 16
+    static let listMargin: CGFloat = HomeColumn.inset
 }

@@ -16561,6 +16561,24 @@
         }
       }
     },
+    "home.collection.header" : {
+      "comment" : "Head over the two rows of the title screen that open the Brew Shots and the list of all bags (M14-T40).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Sammlung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your collection"
+          }
+        }
+      }
+    },
     "home.community.header" : {
       "extractionState" : "manual",
       "localizations" : {

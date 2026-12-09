@@ -2626,7 +2626,7 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // scene row's top inset.
   assert.match(shelfCode, /\.safeAreaInset\(edge: \.top, spacing: 0\)\s*\{\s*titleRow\s*\}/);
   assert.match(shelfCode, /\.contentMargins\(\.top, 0, for: \.scrollContent\)/);
-  assert.match(shelfCode, /marbleRow\(horizontal: 0, top: HomeSceneLayout\.carouselTopInset\)/);
+  assert.match(shelfCode, /marbleRow\(horizontal: HomeColumn\.inset, top: HomeSceneLayout\.carouselTopInset\)/);
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
   assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 1, 'the name is drawn once, in the top row (M2-T123)');
   assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*Image\(decorative: Theme\.Art\.iconAppBean\)/, 'the logo and the name are at the left of the row');
@@ -3651,8 +3651,8 @@ test('the bag groups are collapsible, collapsed by default, and the notes stay v
   // M2-T86: one-line titles (two lines only when stacked), the finished header a size smaller, the photos header with the cup icon.
   const themeSrc = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/Theme.swift'), 'utf8');
   assert.match(themeSrc, /\.lineLimit\(singleLine && !stacked \? 1 : 2\)\s*\n\s*\.minimumScaleFactor\(0\.7\)[\s\S]*?\.layoutPriority\(singleLine \? 1 : 0\)[\s\S]*?\.layoutPriority\(singleLine \? -1 : 0\)/);
-  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, @ViewBuilder/);
-  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false\) \{/);
+  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, cornerRadius: CGFloat = 22, @ViewBuilder/);
+  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, cornerRadius: CGFloat = 22\) \{/);
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/SectionCollapse.swift'), 'utf8'), /titleStyle: titleStyle, singleLine: true/);
   assert.match(themeSrc, /titleStyle: Font\.TextStyle = \.title2/);
   const homeViews = readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeViews.swift'), 'utf8');
@@ -3931,4 +3931,59 @@ test('the coffee picture is decoration, loads lazily and comes only from our API
   assert.match(pick, /session\.pictures\(reading: client\)/, 'the lists read pictures through the APIClient');
   // Nothing is written to disk by the picture code.
   assert.doesNotMatch(loader, /\.write\(|FileManager|URLCache|createDirectory/, 'memory only');
+});
+
+test('the title screen is one column: rows use HomeColumn.inset or 0, plates and cards use HomeColumn.cornerRadius (M14-T40)', () => {
+  const sources = iosCupmarkSources();
+  const files = [
+    'Shelf/ShelfScreen.swift',
+    'Shelf/ExploreSection.swift',
+    'Shelf/NewTodaySection.swift',
+    'Explore/CommunityShelf.swift',
+    'Subscription/TrialBannerSection.swift',
+    'Nearby/NearbyViews.swift',
+    // The shelf scene's own tiles (the scan tile, the bag tiles, the arrows) are the picture, not rows of the column;
+    // the cup-shot sheet is a sheet.
+    ...Object.keys(sources).filter((name) => /^Home\//.test(name) && !/^Home\/(CupShotSelectionSheet|HomeCarouselView|HomePageSlide|BagAddedBurst)\.swift$/.test(name)),
+  ];
+  const problems = [];
+  for (const name of files) {
+    assert.ok(sources[name], `${name} exists`);
+    // `NewTodayGoneScreen` is a screen of its own, pushed from a card.
+    const lines = sources[name].split('struct NewTodayGoneScreen')[0].split('\n');
+    lines.forEach((line, index) => {
+      const code = line.replace(/\/\/.*$/, '');
+      const where = `${name}:${index + 1}`;
+      for (const match of code.matchAll(/marbleRow\(horizontal:\s*([^,)]+)/g)) {
+        if (!/^(HomeColumn\.inset|0)$/.test(match[1].trim())) {
+          problems.push(`${where}: marbleRow(horizontal: ${match[1].trim()})`);
+        }
+      }
+      for (const match of code.matchAll(/(themeCard|marblePlate)\(cornerRadius:\s*([^)]+)\)/g)) {
+        // The gear is a circle: the one named exception, marked on its line.
+        const exempt = /home-column-exception:/.test(line);
+        if (match[2].trim() !== 'HomeColumn.cornerRadius' && !exempt) {
+          problems.push(`${where}: ${match[1]}(cornerRadius: ${match[2].trim()})`);
+        }
+      }
+      // A call that leaves the radius to its default (20, 22) is not the column's radius.
+      if (/\.(themeCard|marblePlate)\(\)/.test(code)) {
+        problems.push(`${where}: ${code.trim()} uses a default radius`);
+      }
+      if (/\bThemeSectionHeader\(/.test(code) && !/cornerRadius:\s*HomeColumn\.cornerRadius/.test(code)) {
+        problems.push(`${where}: ThemeSectionHeader without HomeColumn.cornerRadius`);
+      }
+      if (/\.(cardRow|surfaceRow)\(\)/.test(code)) {
+        problems.push(`${where}: a system cell brings back the system's margin and radius`);
+      }
+    });
+  }
+  assert.deepEqual(problems, []);
+  // The list's own side margin is 0 on the title screen.
+  const shelf = stripSwiftComments(sources['Shelf/ShelfScreen.swift']);
+  assert.match(shelf, /\.contentMargins\(\.horizontal, 0, for: \.scrollContent\)/);
+  // One view draws every row that opens a screen; the old link-row trait is gone.
+  const row = stripSwiftComments(sources['Home/HomeColumn.swift']);
+  assert.doesNotMatch(row, /\.isLink/);
+  assert.doesNotMatch(stripSwiftComments(sources['Home/HomeLinkRow.swift']), /\.isLink/);
 });

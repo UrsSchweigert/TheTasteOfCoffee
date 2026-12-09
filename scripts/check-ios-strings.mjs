@@ -219,7 +219,7 @@ export const TITLE_KEYS = [
 export function checkHeaders(catalog, l10nSource, sources, max = HEADER_MAX_CHARS, titleKeys = TITLE_KEYS) {
   const problems = [];
   const names = new Map([...l10nNames(l10nSource)].map(([key, name]) => [name, key]));
-  const pattern = /\b(?:ThemeFormHeader|ThemeBeanFormHeader|ThemeSectionHeader|CollapsibleSectionHeader|CollapsibleFormSection|ThemeBeanHeader)\(\s*title:\s*L10n\.(\w+)/g;
+  const pattern = /\b(?:ThemeFormHeader|ThemeBeanFormHeader|ThemeSectionHeader|HomeSectionHead|CollapsibleSectionHeader|CollapsibleFormSection|ThemeBeanHeader)\(\s*title:\s*L10n\.(\w+)/g;
   const seen = new Set();
   for (const { file, text } of sources) {
     for (const match of text.matchAll(pattern)) {

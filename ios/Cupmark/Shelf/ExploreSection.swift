@@ -126,72 +126,100 @@ private struct ExploreRowLayout: Layout {
     }
 }
 
-/// "More Artisans" and the globe (M7-T97, M7-T124), directly under the roaster strip. Identifiers: `home-explore-near`
-/// (the 80% part), `home-explore-browse` (the globe).
+/// "More Artisans" and the globe (M7-T97, M7-T124), directly under the roaster strip: a navigation row with a second
+/// target (M14-T40). One plate, the column's width and radius, around the main part (icon, title, chevron) and, after
+/// a thin divider, the globe. At accessibility text sizes the two are two rows, the globe's with its text. Identifiers:
+/// `home-explore-near` (the 80% part), `home-explore-browse` (the globe).
 struct RoasterLookupRow: View {
     let model: ExploreSectionModel
     @Environment(\.rootNavigationPath) private var rootPath
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Section {
-            lookupRow
+            if dynamicTypeSize.isAccessibilitySize, model.rowParts.showsNearMe, model.rowParts.showsAll {
+                nearButton
+                    .homeRowPlate()
+                    .homeColumnMarker("home-explore-near")
+                    .marbleRow(horizontal: HomeColumn.inset)
+                globeRow
+                    .homeRowPlate()
+                    .homeColumnMarker("home-explore-browse")
+                    .marbleRow(horizontal: HomeColumn.inset)
+            } else {
+                lookupRow
+                    .homeRowPlate()
+                    .marbleRow(horizontal: HomeColumn.inset)
+            }
         }
-        .cardRow()
-        .listRowInsets(EdgeInsets())
     }
 
     /// One row, two buttons (M7-T97), a thin divider between them.
     private var lookupRow: some View {
         ExploreRowLayout(parts: model.rowParts) {
             if model.rowParts.showsNearMe {
-                Button {
-                    rootPath?.wrappedValue.append(NearMeRoute())
-                } label: {
-                    row(title: L10n.homeExploreNear, icon: Theme.Art.iconSeal)
-                        .padding(.horizontal, 16)
-                        .minimumTapTarget()
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(Theme.textPrimary)
-                .accessibilityIdentifier("home-explore-near")
+                nearButton
             }
             if model.rowParts.showsAll {
-                Button {
-                    rootPath?.wrappedValue.append(BrowseRoastersRoute())
-                } label: {
-                    Label {
-                        Text(L10n.homeExploreAll)
-                    } icon: {
-                        Image(systemName: "globe")
-                            .font(.title3)
+                globeButton
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(Theme.textSecondary.opacity(0.35))
+                            .frame(width: 1)
+                            .padding(.vertical, 8)
+                            .accessibilityHidden(true)
                     }
-                    .labelStyle(.iconOnly)
-                    .accentText()
-                    .frame(maxWidth: .infinity, minHeight: ExploreRowParts.minimumSide, maxHeight: .infinity)
-                    .minimumTapTarget()
-                }
-                .buttonStyle(.borderless)
-                .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(Theme.textSecondary.opacity(0.35))
-                        .frame(width: 1)
-                        .padding(.vertical, 8)
-                        .accessibilityHidden(true)
-                }
-                .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
-                .accessibilityIdentifier("home-explore-browse")
             }
         }
     }
 
-    private func row(title: LocalizedStringKey, icon: String) -> some View {
-        Label {
-            Text(title)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } icon: {
-            ThemeRowIcon(icon: icon)
+    private var nearButton: some View {
+        Button {
+            rootPath?.wrappedValue.append(NearMeRoute())
+        } label: {
+            HomeRowContent(title: L10n.homeExploreNear, icon: .art(Theme.Art.iconSeal))
+                .contentShape(Rectangle())
+                .minimumTapTarget()
         }
-        .frame(minHeight: 44)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(L10n.homeExploreNear))
+        .accessibilityIdentifier("home-explore-near")
+    }
+
+    /// The globe alone, in the slot of 20% (at least 44 pt).
+    private var globeButton: some View {
+        Button {
+            rootPath?.wrappedValue.append(BrowseRoastersRoute())
+        } label: {
+            Label {
+                Text(L10n.homeExploreAll)
+            } icon: {
+                Image(systemName: "globe")
+                    .font(.title3)
+            }
+            .labelStyle(.iconOnly)
+            .accentText()
+            .frame(maxWidth: .infinity, minHeight: ExploreRowParts.minimumSide, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .minimumTapTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
+        .accessibilityIdentifier("home-explore-browse")
+    }
+
+    /// The globe's own row at accessibility sizes: the globe and its text, the chevron.
+    private var globeRow: some View {
+        Button {
+            rootPath?.wrappedValue.append(BrowseRoastersRoute())
+        } label: {
+            HomeRowContent(title: L10n.homeExploreAll, icon: .symbol("globe"))
+                .contentShape(Rectangle())
+                .minimumTapTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
+        .accessibilityIdentifier("home-explore-browse")
     }
 }
 
@@ -202,31 +230,26 @@ struct CommunitySection: View {
     let shelf: CommunityShelfModel
     let pictures: CataloguePictureLoader?
     let looks: NewTodayLooks
+    @Environment(\.rootNavigationPath) private var rootPath
 
     var body: some View {
         Section {
-            ThemeSectionHeader(title: L10n.homeCommunityHeader, titleStyle: .title3, singleLine: true)
-                .accessibilityIdentifier("home-community-header")
-                .marbleRow(horizontal: 0)
+            HomeSectionHead(title: L10n.homeCommunityHeader, identifier: "home-community-header")
+                .marbleRow(horizontal: HomeColumn.inset)
             if !shelf.bags.isEmpty {
                 CommunityShelfRow(bags: shelf.bags, pictures: pictures, looks: looks)
                     .marbleRow(horizontal: 0)
             }
-        }
-        Section {
             // Paid: open to everyone; the screen shows the locked state with the paywall entry to a user without paid
             // access (M4-T25, unchanged).
-            NavigationLink(value: ExploreRoute()) {
-                Label {
-                    Text(L10n.homeExploreCommunity)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                } icon: {
-                    ThemeRowIcon(icon: Theme.Art.iconGroup)
-                }
-                .frame(minHeight: 44)
+            HomeNavigationRow(
+                title: L10n.homeExploreCommunity,
+                icon: .art(Theme.Art.iconGroup),
+                identifier: "home-explore-community"
+            ) {
+                rootPath?.wrappedValue.append(ExploreRoute())
             }
-            .accessibilityIdentifier("home-explore-community")
+            .marbleRow(horizontal: HomeColumn.inset)
         }
-        .cardRow()
     }
 }
