@@ -97,9 +97,9 @@ export class CaptureQueue {
 
   // ---- changing ----
 
-  public async startVisit(shopKind: string): Promise<VisitRecord> {
+  public async startVisit(shopKind: string, chainId?: string): Promise<VisitRecord> {
     const visits = await this.deps.store.all('visits');
-    const visit: VisitRecord = { id: this.deps.newId(), seq: Math.max(0, ...visits.map((v) => v.seq)) + 1, shopKind, personMarked: 0, finished: false };
+    const visit: VisitRecord = { id: this.deps.newId(), seq: Math.max(0, ...visits.map((v) => v.seq)) + 1, shopKind, ...(chainId === undefined ? {} : { chainId }), personMarked: 0, finished: false };
     await this.deps.store.put('visits', visit);
     await this.newBag();
     return visit;
@@ -382,7 +382,7 @@ export class CaptureQueue {
     const { api, store } = this.deps;
     let visitId = visitStart.visitId;
     if (visitId === undefined) {
-      const started = await api.startVisit(visitStart.shopKind);
+      const started = await api.startVisit(visitStart.shopKind, visitStart.chainId);
       if (started.kind === 'unauthorized' || started.kind === 'forbidden') return { kind: 'unauthorized' };
       if (started.kind !== 'ok') return { kind: 'fail', hard: started.kind === 'bad' };
       visitId = started.value;

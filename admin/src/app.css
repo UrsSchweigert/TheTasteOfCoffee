@@ -105,8 +105,8 @@ select, .button {
   cursor: pointer;
 }
 .menu-item[aria-current="page"] { color: var(--text); border-top-color: var(--accent); font-weight: 600; }
-.kinds, .bags, .shot-actions, .angles { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
-.kinds .button, .angles .button { margin-top: 0; min-height: 56px; }
+.kinds, .bags, .shot-actions, .angles, .suggestions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+.kinds .button, .angles .button, .suggestions .button { margin-top: 0; min-height: 56px; }
 .button.capture { min-height: 88px; font-size: 1.25rem; }
 .button:disabled { opacity: 0.5; cursor: not-allowed; }
 .counter { font-weight: 600; margin: 0.5rem 0; }

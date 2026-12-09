@@ -203,6 +203,35 @@ export function parseBarcodeLookup(value: unknown): BarcodeLookup | undefined {
 
 const CODE = /^[0-9]{8,14}$/;
 
+/** One suggestion of the position lookup: closed ids only (ADR 0088 addendum 5). */
+export interface NearbyCandidate {
+  readonly shopKind: string;
+  readonly chainId?: string;
+  readonly distanceBand: string;
+}
+
+export interface NearbyShops {
+  readonly available: boolean;
+  readonly candidates: readonly NearbyCandidate[];
+}
+
+/**
+ * Keeps closed ids only: a candidate whose ids are not in their lists is dropped, and any other
+ * key is ignored, so no text from the server can reach the page (even a hostile answer).
+ */
+export function parseNearbyShops(value: unknown): NearbyShops | undefined {
+  if (!isObj(value) || typeof value.available !== 'boolean' || !Array.isArray(value.candidates)) return undefined;
+  const candidates: NearbyCandidate[] = [];
+  for (const raw of value.candidates.slice(0, 3) as unknown[]) {
+    if (!isObj(raw) || !isId('shop_kinds', raw.shop_kind)) continue;
+    const band = raw.distance_band;
+    if (typeof band !== 'string' || !contractIdsOf('distance_band').includes(band)) continue;
+    if (raw.chain_id !== undefined && !isId('chains', raw.chain_id)) continue;
+    candidates.push({ shopKind: raw.shop_kind, distanceBand: band, ...(typeof raw.chain_id === 'string' ? { chainId: raw.chain_id } : {}) });
+  }
+  return { available: value.available, candidates: value.available ? candidates : [] };
+}
+
 function parseId(field: string): (v: unknown) => string | undefined {
   return (v) => (isObj(v) && typeof v[field] === 'string' && ULID.test(v[field]) ? v[field] : undefined);
 }
@@ -235,6 +264,11 @@ export class AdminApi {
     } catch {
       return { kind: 'error' };
     }
+  }
+
+  /** Shops near a position given in thousandths of a degree (already rounded by the caller). */
+  public nearbyShops(latMilli: number, lonMilli: number): Promise<ReadResult<NearbyShops>> {
+    return this.get('/admin/nearby_shops', { lat_milli: String(latMilli), lon_milli: String(lonMilli) }, parseNearbyShops);
   }
 
   public rebuildStatus(): Promise<ReadResult<RebuildStatus>> {
@@ -276,8 +310,8 @@ export class AdminApi {
     }
   }
 
-  public startVisit(shopKind: string): Promise<WriteResult<string>> {
-    return this.send('POST', '/admin/visits', { shop_kind: shopKind }, parseId('visit_id'));
+  public startVisit(shopKind: string, chainId?: string): Promise<WriteResult<string>> {
+    return this.send('POST', '/admin/visits', chainId === undefined ? { shop_kind: shopKind } : { shop_kind: shopKind, chain_id: chainId }, parseId('visit_id'));
   }
 
   public createCapture(visitId: string): Promise<WriteResult<string>> {

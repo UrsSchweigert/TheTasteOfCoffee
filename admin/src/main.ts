@@ -22,6 +22,7 @@ if (root !== null) {
       objectUrl: (blob) => URL.createObjectURL(blob),
       newId: () => crypto.randomUUID(),
       decode: browserDecoder,
+      ...(navigator.geolocation === undefined ? {} : { position: navigator.geolocation }),
     },
     fetchFn: (input, init) => fetch(input, init),
     storage: window.sessionStorage,

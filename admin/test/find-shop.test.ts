@@ -1,0 +1,228 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { AdminApi } from '../src/api.ts';
+import { CHAIN_LABELS, setLanguage } from '../src/labels.ts';
+import { createCaptureView } from '../src/views/capture.ts';
+import type { PositionSource } from '../src/views/capture.ts';
+import { jpeg, rig } from './capture-helpers.ts';
+import type { Rig } from './capture-helpers.ts';
+import { CONFIG, fakeFetch, settle } from './helpers.ts';
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+  window.localStorage.clear();
+  setLanguage('en');
+});
+
+type Answer = { status: number; body?: unknown } | 'throw';
+type Geo = { kind: 'ok'; lat: number; lon: number } | { kind: 'error'; code: number } | { kind: 'throws' };
+
+interface Setup {
+  readonly r: Rig;
+  readonly host: HTMLElement;
+  readonly getCurrentPosition: ReturnType<typeof vi.fn>;
+  readonly nearbyCalls: URL[];
+  readonly online: { value: boolean };
+}
+
+async function mount(geo: Geo, answer: Answer): Promise<Setup> {
+  const r = rig();
+  const nearbyCalls: URL[] = [];
+  const { fetchFn } = fakeFetch((url) => {
+    nearbyCalls.push(url);
+    if (answer === 'throw') throw new Error('network');
+    return answer;
+  });
+  const api = new AdminApi(fetchFn, 'token.token.token', CONFIG.apiUrl);
+  const getCurrentPosition = vi.fn((ok: PositionCallback, bad: PositionErrorCallback) => {
+    if (geo.kind === 'throws') throw new Error('blocked');
+    if (geo.kind === 'ok') ok({ coords: { latitude: geo.lat, longitude: geo.lon } } as GeolocationPosition);
+    else bad({ code: geo.code } as GeolocationPositionError);
+  });
+  const position: PositionSource = { getCurrentPosition: getCurrentPosition as unknown as Geolocation['getCurrentPosition'] };
+  const online = { value: true };
+  const view = createCaptureView({
+    queue: r.queue,
+    storage: window.sessionStorage,
+    events: new EventTarget(),
+    isOnline: () => online.value,
+    now: () => r.server.clock.now,
+    setTimer: () => 0,
+    clearTimer: () => undefined,
+    objectUrl: () => undefined,
+    onUnauthorized: () => undefined,
+    position,
+    nearby: (lat, lon) => api.nearbyShops(lat, lon),
+  });
+  const host = document.createElement('div');
+  document.body.replaceChildren(host);
+  view.show(host);
+  await settle();
+  return { r, host, getCurrentPosition, nearbyCalls, online };
+}
+
+const tap = async (host: HTMLElement, text: string): Promise<void> => {
+  const b = [...host.querySelectorAll('button')].find((x) => x.textContent === text);
+  if (b === undefined) throw new Error(`no button ${text}: ${host.textContent ?? ''}`);
+  b.click();
+  await settle();
+};
+const sentence = (host: HTMLElement): string => host.querySelector('.find-note')?.textContent ?? '';
+const HERE: Geo = { kind: 'ok', lat: 52.52049, lon: 13.40501 };
+const ok = (candidates: unknown[]): Answer => ({ status: 200, body: { available: true, candidates } });
+/** The body the server got for the visit: the visit reaches it with the first photo of the queue. */
+const visitBody = async (s: Setup): Promise<unknown> => {
+  await s.r.queue.addPhoto(jpeg());
+  await s.r.queue.releaseHeld();
+  await s.r.queue.pump();
+  const call = s.r.calls.find((c) => c.init?.method === 'POST' && c.url.endsWith('/admin/visits'));
+  return JSON.parse(String(call?.init?.body));
+};
+
+describe('Find my shop: asking for the position', () => {
+  it('does not touch geolocation or the route before the tap', async () => {
+    const s = await mount(HERE, ok([]));
+    expect(s.getCurrentPosition).not.toHaveBeenCalled();
+    expect(s.nearbyCalls).toEqual([]);
+    expect(s.host.querySelectorAll('.kind').length).toBe(5);
+    await settle();
+    expect(s.getCurrentPosition).not.toHaveBeenCalled();
+  });
+
+  it('reads once, low accuracy and short timeout, and sends only the rounded integers', async () => {
+    const s = await mount(HERE, ok([]));
+    await tap(s.host, 'Find my shop');
+    expect(s.getCurrentPosition).toHaveBeenCalledTimes(1);
+    const options = s.getCurrentPosition.mock.calls[0]?.[2] as PositionOptions;
+    expect(options.enableHighAccuracy).toBe(false);
+    expect(options.timeout).toBeLessThanOrEqual(10000);
+    expect(s.nearbyCalls.length).toBe(1);
+    expect(s.nearbyCalls[0]?.pathname).toBe('/admin/nearby_shops');
+    expect([...(s.nearbyCalls[0]?.searchParams ?? [])]).toEqual([['lat_milli', '52520'], ['lon_milli', '13405']]);
+    expect(s.nearbyCalls[0]?.href).not.toMatch(/52\.52|13\.40/);
+  });
+
+  it('leaves no position in the local store, the queue, the storages or the console', async () => {
+    const spies = (['log', 'info', 'warn', 'error', 'debug'] as const).map((m) => vi.spyOn(console, m));
+    const s = await mount(HERE, ok([{ shop_kind: 'discounter', chain_id: 'lidl', distance_band: 'under_50m' }]));
+    await tap(s.host, 'Find my shop');
+    await tap(s.host, 'Lidl · Discounter · about 50 m');
+    const dump = JSON.stringify([await s.r.store.all('visits'), await s.r.store.all('bags'), await s.r.store.all('photos'), { ...window.localStorage }, { ...window.sessionStorage }]);
+    expect(dump).not.toMatch(/52\.?52|13\.?40|latitude|longitude|lat_milli|lon_milli/);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    expect(JSON.stringify(s.r.calls.map((c) => [c.url, c.init?.body]))).not.toMatch(/52\.?52|13\.?40/);
+    vi.restoreAllMocks();
+  });
+});
+
+describe('Find my shop: what the operator sees', () => {
+  it('one match: one chip with chain, kind and "about" distance, and the credit line; one tap starts the visit with the chain', async () => {
+    const s = await mount(HERE, ok([{ shop_kind: 'discounter', chain_id: 'lidl', distance_band: 'under_50m' }]));
+    await tap(s.host, 'Find my shop');
+    const chips = [...s.host.querySelectorAll('.suggestion')];
+    expect(chips.map((c) => c.textContent)).toEqual(['Lidl · Discounter · about 50 m']);
+    expect(s.host.querySelectorAll('.kind').length).toBe(5);
+    expect(s.host.querySelector('.credit')?.textContent).toBe('© OpenStreetMap contributors');
+    (chips[0] as HTMLButtonElement).click();
+    await settle();
+    expect(await visitBody(s)).toEqual({ shop_kind: 'discounter', chain_id: 'lidl' });
+    expect((await s.r.store.all('visits'))[0]?.chainId).toBe('lidl');
+    expect(s.host.querySelector('.kind')).toBeNull();
+  });
+
+  it('a candidate without a chain shows kind and band only and sends no chain_id', async () => {
+    const s = await mount(HERE, ok([{ shop_kind: 'cafe', distance_band: 'under_250m' }]));
+    await tap(s.host, 'Find my shop');
+    expect(s.host.querySelector('.suggestion')?.textContent).toBe('Cafe · about 250 m');
+    await tap(s.host, 'Cafe · about 250 m');
+    expect(await visitBody(s)).toEqual({ shop_kind: 'cafe' });
+  });
+
+  it('three matches show three chips, nearest first', async () => {
+    const s = await mount(HERE, ok([
+      { shop_kind: 'discounter', chain_id: 'aldi', distance_band: 'under_50m' },
+      { shop_kind: 'supermarket', chain_id: 'rewe', distance_band: 'under_100m' },
+      { shop_kind: 'other', chain_id: 'dm', distance_band: 'under_250m' },
+    ]));
+    await tap(s.host, 'Find my shop');
+    expect([...s.host.querySelectorAll('.suggestion')].map((c) => c.textContent)).toEqual([
+      'Aldi · Discounter · about 50 m',
+      'Rewe · Supermarket · about 100 m',
+      'dm · Other shop · about 250 m',
+    ]);
+  });
+
+  it('shows German labels when the phone speaks German', async () => {
+    setLanguage('de');
+    const s = await mount(HERE, ok([{ shop_kind: 'roaster_shop', chain_id: 'other', distance_band: 'under_100m' }]));
+    await tap(s.host, 'Meinen Laden finden');
+    expect(s.host.querySelector('.suggestion')?.textContent).toBe(`${CHAIN_LABELS.other?.de ?? ''} · Rösterei-Laden · etwa 100 m`);
+  });
+
+  it('the override sends the kind and no chain_id', async () => {
+    const s = await mount(HERE, ok([{ shop_kind: 'discounter', chain_id: 'lidl', distance_band: 'under_50m' }]));
+    await tap(s.host, 'Find my shop');
+    await tap(s.host, 'Supermarket');
+    expect(await visitBody(s)).toEqual({ shop_kind: 'supermarket' });
+    expect((await s.r.store.all('visits'))[0]?.chainId).toBeUndefined();
+  });
+
+  it('a hostile answer cannot put server text on the page: only ids of the closed lists survive', async () => {
+    const evil = '<img src=x onerror=alert(1)>Evil Shop';
+    const s = await mount(HERE, ok([
+      { shop_kind: 'discounter', chain_id: 'lidl', distance_band: 'under_50m', name: evil, address: evil },
+      { shop_kind: evil, chain_id: 'lidl', distance_band: 'under_50m' },
+      { shop_kind: 'cafe', chain_id: evil, distance_band: 'under_50m' },
+      { shop_kind: 'cafe', distance_band: evil },
+    ]));
+    await tap(s.host, 'Find my shop');
+    expect([...s.host.querySelectorAll('.suggestion')].map((c) => c.textContent)).toEqual(['Lidl · Discounter · about 50 m']);
+    expect(s.host.innerHTML).not.toMatch(/Evil|onerror/);
+    expect(s.host.querySelector('img')).toBeNull();
+  });
+
+  it('a hostile answer with only bad candidates counts as no match', async () => {
+    const s = await mount(HERE, ok([{ shop_kind: 'Evil Shop', distance_band: 'under_50m' }]));
+    await tap(s.host, 'Find my shop');
+    expect(sentence(s.host)).toBe('No shop found nearby. Pick the kind yourself.');
+  });
+});
+
+describe('Find my shop: every failure leaves the kind buttons and one plain sentence', () => {
+  const cases: { name: string; geo: Geo; answer: Answer; text: string; asked: boolean; offline?: boolean }[] = [
+    { name: 'denied', geo: { kind: 'error', code: 1 }, answer: ok([]), text: 'The position was not allowed. Pick the kind yourself.', asked: false },
+    { name: 'timed out', geo: { kind: 'error', code: 3 }, answer: ok([]), text: 'The position took too long. Pick the kind yourself.', asked: false },
+    { name: 'unavailable', geo: { kind: 'error', code: 2 }, answer: ok([]), text: 'No position available here. Pick the kind yourself.', asked: false },
+    { name: 'a browser that throws', geo: { kind: 'throws' }, answer: ok([]), text: 'No position available here. Pick the kind yourself.', asked: false },
+    { name: 'outside the contract range', geo: { kind: 'ok', lat: 10, lon: 13 }, answer: ok([]), text: 'No position available here. Pick the kind yourself.', asked: false },
+    { name: 'offline', geo: HERE, answer: ok([]), text: 'No connection, so no shop lookup. Pick the kind yourself.', asked: false, offline: true },
+    { name: 'switched off', geo: HERE, answer: { status: 200, body: { available: false, candidates: [] } }, text: 'The shop lookup is switched off. Pick the kind yourself.', asked: true },
+    { name: 'an empty list', geo: HERE, answer: ok([]), text: 'No shop found nearby. Pick the kind yourself.', asked: true },
+    { name: 'a server error', geo: HERE, answer: { status: 500 }, text: 'The shop lookup failed. Pick the kind yourself.', asked: true },
+    { name: 'a network failure', geo: HERE, answer: 'throw', text: 'The shop lookup failed. Pick the kind yourself.', asked: true },
+    { name: 'a malformed answer', geo: HERE, answer: { status: 200, body: { nope: 1 } }, text: 'The shop lookup failed. Pick the kind yourself.', asked: true },
+  ];
+  for (const c of cases) {
+    it(`${c.name}: one sentence, no chip, the visit can still be started`, async () => {
+      const s = await mount(c.geo, c.answer);
+      if (c.offline === true) s.online.value = false;
+      await tap(s.host, 'Find my shop');
+      expect(sentence(s.host)).toBe(c.text);
+      expect(s.host.querySelector('.suggestion')).toBeNull();
+      expect(s.nearbyCalls.length).toBe(c.asked ? 1 : 0);
+      if (c.offline === true) expect(s.getCurrentPosition).not.toHaveBeenCalled();
+      await tap(s.host, 'Cafe');
+      expect(await visitBody(s)).toEqual({ shop_kind: 'cafe' });
+    });
+  }
+
+  it('shows no Find my shop button when the browser has no position source', async () => {
+    const r = rig();
+    const view = createCaptureView({ queue: r.queue, storage: window.sessionStorage, events: new EventTarget(), isOnline: () => true, now: () => 0, setTimer: () => 0, clearTimer: () => undefined, objectUrl: () => undefined, onUnauthorized: () => undefined });
+    const host = document.createElement('div');
+    document.body.replaceChildren(host);
+    view.show(host);
+    await settle();
+    expect(host.querySelector('.find-shop')).toBeNull();
+    expect(host.querySelectorAll('.kind').length).toBe(5);
+  });
+});

@@ -2,8 +2,8 @@
 // capture button that opens the phone camera (a file input, no live stream). Photos are
 // resized and queued in IndexedDB and upload one at a time. No control accepts typed text.
 import { el } from '../dom.ts';
-import { ANGLE_LABELS, BARCODE_SOURCE_LABELS, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, contractIdsOf, idsOf, pick } from '../labels.ts';
-import type { BarcodeLookup, ReadResult } from '../api.ts';
+import { ANGLE_LABELS, BARCODE_SOURCE_LABELS, CHAIN_LABELS, DISTANCE_BAND_LABELS, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, contractIdsOf, idsOf, pick } from '../labels.ts';
+import type { BarcodeLookup, NearbyCandidate, NearbyShops, ReadResult } from '../api.ts';
 import { normaliseCode } from '../capture/barcode.ts';
 import type { BarcodeDecoder } from '../capture/decoder.ts';
 import { MAX_PHOTOS_PER_BAG } from '../capture/queue.ts';
@@ -12,6 +12,20 @@ import type { PhotoRecord } from '../capture/store.ts';
 import { t } from '../capture/strings.ts';
 
 export const NOTICE_KEY = 'cupmark.capture.notice';
+
+/** The part of the browser's position API the view uses; touched only after a tap on "Find my shop". */
+export type PositionSource = Pick<Geolocation, 'getCurrentPosition'>;
+
+/** The contract's range for the rounded position (thousandths of a degree). */
+const LAT_MILLI = { min: 27000, max: 72000 } as const;
+const LON_MILLI = { min: -32000, max: 35000 } as const;
+const POSITION_TIMEOUT_MS = 8000;
+
+type Finder =
+  | { readonly s: 'idle' }
+  | { readonly s: 'busy' }
+  | { readonly s: 'message'; readonly text: string }
+  | { readonly s: 'list'; readonly items: readonly NearbyCandidate[] };
 
 export interface CaptureViewDeps {
   /** Undefined when the browser has no IndexedDB. */
@@ -28,6 +42,10 @@ export interface CaptureViewDeps {
   readonly decode?: BarcodeDecoder;
   /** The server's cache-only lookup of a code. */
   readonly lookup?: (code: string) => Promise<ReadResult<BarcodeLookup>>;
+  /** The browser position; without it, or without `nearby`, the page offers no "Find my shop" button. */
+  readonly position?: PositionSource;
+  /** The server's shop lookup for a position in thousandths of a degree. */
+  readonly nearby?: (latMilli: number, lonMilli: number) => Promise<ReadResult<NearbyShops>>;
 }
 
 export interface CaptureView {
@@ -52,6 +70,7 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
   let mode: 'photo' | 'scan' = 'photo';
   let scanBag: string | undefined;
   let scanNote: { bag: string; text: string } | undefined;
+  let finder: Finder = { s: 'idle' };
   const lookups = new Map<string, BarcodeLookup>();
   const tried = new Set<string>();
 
@@ -153,6 +172,66 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
   const releaseAngle = async (): Promise<void> => {
     if (queue !== undefined && angleFor !== undefined) await queue.setAngle(angleFor, undefined);
     angleFor = undefined;
+  };
+
+  // One tap, one reading, one call. The rounded numbers live in this function only: they are
+  // passed to the call and dropped, never put in a field, the store, the queue or a log.
+  const findShop = (): void => {
+    const source = deps.position;
+    const ask = deps.nearby;
+    if (source === undefined || ask === undefined || finder.s === 'busy') return;
+    if (!deps.isOnline()) {
+      finder = { s: 'message', text: t('findOffline') };
+      void render();
+      return;
+    }
+    finder = { s: 'busy' };
+    void render();
+    const fail = (key: 'findDenied' | 'findTimeout' | 'findUnavailable' | 'findOff' | 'findEmpty' | 'findError'): void => {
+      finder = { s: 'message', text: t(key) };
+      void render();
+    };
+    try {
+      source.getCurrentPosition(
+        (position) => {
+          const lat = Math.round(position.coords.latitude * 1000);
+          const lon = Math.round(position.coords.longitude * 1000);
+          if (!(lat >= LAT_MILLI.min && lat <= LAT_MILLI.max && lon >= LON_MILLI.min && lon <= LON_MILLI.max)) {
+            fail('findUnavailable');
+            return;
+          }
+          void ask(lat, lon).then((result) => {
+            if (result.kind === 'unauthorized' || result.kind === 'forbidden') deps.onUnauthorized();
+            if (result.kind !== 'ok') {
+              fail('findError');
+            } else if (!result.value.available) {
+              fail('findOff');
+            } else if (result.value.candidates.length === 0) {
+              fail('findEmpty');
+            } else {
+              finder = { s: 'list', items: result.value.candidates };
+              void render();
+            }
+          });
+        },
+        (error) => {
+          fail(error.code === 1 ? 'findDenied' : error.code === 3 ? 'findTimeout' : 'findUnavailable');
+        },
+        { enableHighAccuracy: false, timeout: POSITION_TIMEOUT_MS, maximumAge: 0 },
+      );
+    } catch {
+      fail('findUnavailable');
+    }
+  };
+
+  const start = (kind: string, chain?: string): void => {
+    finder = { s: 'idle' };
+    void queue?.startVisit(kind, chain).then(() => render());
+  };
+
+  const suggestion = (c: NearbyCandidate): HTMLButtonElement => {
+    const parts = [...(c.chainId === undefined ? [] : [pick(CHAIN_LABELS, c.chainId)]), pick(SHOP_KIND_LABELS, c.shopKind), pick(DISTANCE_BAND_LABELS, c.distanceBand)];
+    return button(parts.join(' · '), () => start(c.shopKind, c.chainId), 'primary suggestion');
   };
 
   const photoItem = (photo: PhotoRecord, index: number): HTMLElement => {
@@ -267,11 +346,18 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     if (snap.visit === undefined) {
       const kinds = el('div', { class: 'kinds', role: 'group', 'aria-label': t('pickKind') });
       for (const id of idsOf('shop_kinds')) {
-        kinds.append(
-          button(pick(SHOP_KIND_LABELS, id), () => {
-            void queue.startVisit(id).then(() => render());
-          }, 'primary kind'),
-        );
+        kinds.append(button(pick(SHOP_KIND_LABELS, id), () => start(id), 'primary kind'));
+      }
+      if (deps.position !== undefined && deps.nearby !== undefined) {
+        parts.push(button(t('findShop'), findShop, 'find-shop', finder.s === 'busy'));
+        if (finder.s === 'busy') parts.push(el('p', { class: 'note', role: 'status' }, t('findShopBusy')));
+        if (finder.s === 'message') parts.push(el('p', { class: 'note find-note', role: 'status' }, finder.text));
+        if (finder.s === 'list') {
+          const list = el('div', { class: 'suggestions', role: 'group', 'aria-label': t('suggestion') });
+          for (const c of finder.items) list.append(suggestion(c));
+          parts.push(el('p', { class: 'note' }, t('suggestion')), list, el('p', { class: 'note' }, t('findShopOr')));
+        }
+        if (finder.s !== 'idle') parts.push(el('p', { class: 'note credit' }, t('credit')));
       }
       parts.push(el('h3', {}, t('pickKind')), kinds);
       into.replaceChildren(...parts);
