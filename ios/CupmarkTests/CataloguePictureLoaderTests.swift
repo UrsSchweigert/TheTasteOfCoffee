@@ -3,7 +3,7 @@ import XCTest
 @testable import Cupmark
 
 /// The picture loader of M7-T94 (ADR 0072, option A2) against a fake reader: the memory cache, the placeholder for every
-/// failure, the 429 and 503 pauses, the limit of loads at once, and cancellation when a row goes off screen.
+/// failure, the 429 pause, the per-picture 503, the limit of loads at once, and cancellation when a row goes off screen.
 @MainActor
 final class CataloguePictureLoaderTests: XCTestCase {
     /// A scripted reader. `gate` holds every call until `open()`, so a test can see how many run at once.
@@ -166,19 +166,64 @@ final class CataloguePictureLoaderTests: XCTestCase {
         XCTAssertEqual(reader.requested.count, 1)
     }
 
-    func testA503PausesWithABackoffThatGrows() async {
+    func testA503HidesOnlyThatPictureAndTheOthersStillLoad() async {
         var current = Date(timeIntervalSince1970: 1_000_000)
         let reader = FakeReader(answer: .unavailable)
         let loader = CataloguePictureLoader(reader: reader, now: { current })
         let first = await loader.image(for: imageID(908), maxPixelSize: 100)
         XCTAssertNil(first)
-        XCTAssertTrue(loader.isPaused)
-        current = current.addingTimeInterval(31)
-        XCTAssertFalse(loader.isPaused, "the first pause is 30 seconds")
+        XCTAssertFalse(loader.isPaused, "one 503 does not stop the other pictures")
+        reader.setAnswer(.image(jpeg()))
+        let other = await loader.image(for: imageID(909), maxPixelSize: 100)
+        XCTAssertNotNil(other)
         _ = await loader.image(for: imageID(908), maxPixelSize: 100)
-        current = current.addingTimeInterval(31)
-        XCTAssertTrue(loader.isPaused, "the second pause is 60 seconds")
-        XCTAssertEqual(reader.requested.count, 2)
+        XCTAssertEqual(reader.requested, [imageID(908), imageID(909)], "the failed picture is not asked again at once")
+        current = current.addingTimeInterval(CataloguePictureLoader.pictureRetryDelay + 1)
+        let later = await loader.image(for: imageID(908), maxPixelSize: 100)
+        XCTAssertNotNil(later)
+    }
+
+    func testAMixOfOkAndTooBigPicturesStillShowsTheOkOnes() async {
+        let reader = FakeReader(answer: .unavailable)
+        let loader = CataloguePictureLoader(reader: reader)
+        var shown = 0
+        for n in 0..<20 {
+            reader.setAnswer(n % 2 == 0 ? .unavailable : .image(jpeg()))
+            if await loader.image(for: imageID(1000 + n), maxPixelSize: 100) != nil {
+                shown += 1
+            }
+        }
+        XCTAssertEqual(shown, 10)
+    }
+
+    func testManyUnavailableAnswersInARowNeverPauseAndOtherPicturesStillLoad() async {
+        let reader = FakeReader(answer: .unavailable)
+        let loader = CataloguePictureLoader(reader: reader)
+        for n in 0..<30 {
+            _ = await loader.image(for: imageID(1100 + n), maxPixelSize: 100)
+        }
+        XCTAssertFalse(loader.isPaused)
+        reader.setAnswer(.image(jpeg()))
+        let other = await loader.image(for: imageID(1200), maxPixelSize: 100)
+        XCTAssertNotNil(other)
+        XCTAssertEqual(reader.requested.count, 31)
+    }
+
+    func testTheBytesPathSkipsAPictureThatAnswered503ForTenMinutes() async {
+        var current = Date(timeIntervalSince1970: 1_000_000)
+        let reader = FakeReader(answer: .unavailable)
+        let loader = CataloguePictureLoader(reader: reader, now: { current })
+        let first = await loader.data(for: imageID(1300))
+        XCTAssertNil(first)
+        reader.setAnswer(.image(jpeg()))
+        let again = await loader.data(for: imageID(1300))
+        XCTAssertNil(again)
+        XCTAssertEqual(reader.requested.count, 1)
+        let other = await loader.data(for: imageID(1301))
+        XCTAssertNotNil(other)
+        current = current.addingTimeInterval(CataloguePictureLoader.pictureRetryDelay + 1)
+        let later = await loader.data(for: imageID(1300))
+        XCTAssertNotNil(later)
     }
 
     func testATransportFailureIsThePlaceholderWithABackoff() async {
