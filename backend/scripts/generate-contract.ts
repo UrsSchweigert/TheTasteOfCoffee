@@ -3,7 +3,7 @@
 // contracts/vocabulary and the contract's x-vocabulary* tags, and
 // src/generated/export.ts from the x-csv-* extensions of GET /export, and
 // src/generated/aggregation.ts from contracts/aggregation/v1 (reason ids, histogram buckets),
-// and src/generated/audit.ts from contracts/audit/v3 (audit record ids),
+// and src/generated/audit.ts from contracts/audit/v4 (audit record ids),
 // and src/generated/coffeedb-mappings.ts from contracts/mappings/coffeedb/v1 (M7-T22).
 // With --check, writes nothing and exits 1 if a committed file differs from a
 // fresh generation (no drift between contracts and backend).

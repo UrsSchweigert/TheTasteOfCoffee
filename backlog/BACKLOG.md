@@ -7016,7 +7016,7 @@ Later batches (after the walk; the analysis half):
 ### M11-T21 Contract: choose and remove a coffee's fallback picture from a capture photo
 - status: done (2026-12-09, contract-keeper, in the T3 batch: the capture-picture routes, a shared dry run, `capture_image_id` on the entry read, audit ids in v4; the contract does not need M8-T11, its backend task T22 does; tests pass; reviewer approval open)
 - owner: contract-keeper
-- depends: M11-T3, M8-T11 (done or merged first; the entry and its picture rules)
+- depends: M11-T3 (the contract part needs no M8-T11; M11-T22, the backend task, depends on M8-T11 for the entry and its picture rules)
 - implements: ADR 0088 addendum 2 points 2 to 5; ADR 0051; CLAUDE.md invariants 1 and 2
 - acceptance:
   - `contracts/admin.openapi.yaml` gains `POST /admin/curated_entries/{entry_id}/capture_picture` (body: a server-generated `photo_id` of a capture photo, no text; dry run sibling and `confirmation_id` as ADR 0051) and `DELETE /admin/curated_entries/{entry_id}/capture_picture`, and a sibling `POST /admin/curated_entries/{entry_id}/capture_picture/dry_run` (body: a closed `action` id `choose` or `remove`, and the `photo_id` for `choose`; returns the effect and a `confirmation_id`) as ADR 0051 requires, both writes taking that `confirmation_id`; the entry read of the admin API shows `capture_image_id` (response only). The flag is `person_in_photo` (T4's per-photo flag): a photo with that flag, whose state is `person_removed`, is refused with 409 (the 409 guards the people rule: a flagged photo is deleted and can never become a picture), as is a photo of another state than `uploaded`; no body field is text.

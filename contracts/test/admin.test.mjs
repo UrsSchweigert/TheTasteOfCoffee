@@ -857,6 +857,10 @@ test('the photo upload target is a presigned POST for one JPEG: fixed type and s
 
 test('delete answers: the photo 204, the bag the audit record; the bag list and the photo route read the photos', () => {
   assert.deepEqual(Object.keys(opAt('DELETE /admin/captures/{capture_id}/photos/{photo_id}').responses).sort(), ['204', '401', '403', '404', '429']);
+  // Idempotent: a repeat for a photo already gone is 204, 404 is for an unknown bag only.
+  assert.match(opAt('DELETE /admin/captures/{capture_id}/photos/{photo_id}').description, /already\s+gone is 204 too/);
+  assert.match(opAt('DELETE /admin/captures/{capture_id}/photos/{photo_id}').description, /unknown bag is 404/);
+  assert.match(schemas(doc).AdminBarcodeLookup.properties.name.description, /covers all three\s+sources/);
   assert.equal(opAt('DELETE /admin/captures/{capture_id}').responses['200'].content['application/json'].schema.$ref, '#/components/schemas/Applied');
   assert.match(opAt('DELETE /admin/captures/{capture_id}').description, /capture_deleted/);
   assert.match(opAt('POST /admin/visits').description, /visit_started/);

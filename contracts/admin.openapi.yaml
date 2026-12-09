@@ -1509,7 +1509,8 @@ paths:
       description: >-
         Deletes the photo and every version of its objects. The bag stays, empty if
         it was the last photo. Not audited on its own. Own-record write: no dry run
-        (ADMIN_OWN_RECORD_WRITES). Deleting a photo that is already gone is 404.
+        (ADMIN_OWN_RECORD_WRITES). Idempotent: deleting a photo that is already
+        gone is 204 too; an unknown bag is 404.
       parameters:
         - $ref: '#/components/parameters/CaptureIdPath'
         - $ref: '#/components/parameters/PhotoIdPath'
@@ -3718,7 +3719,10 @@ components:
         name:
           description: >-
             The coffee's name from the catalogue or the cached Open Food Facts
-            product; untrusted catalogue text, shown as text content only.
+            product; untrusted catalogue text, shown as text content only. The
+            marker x-free-text-from: open_food_facts covers all three sources
+            (catalogue, curated, open_food_facts), a known simplification: a
+            field carries one marker value, and source names the real one.
           type: string
           minLength: 1
           maxLength: 150
