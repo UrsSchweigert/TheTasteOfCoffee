@@ -13,7 +13,7 @@ final class FirstRunHomeUITests: XCTestCase {
     private let absentOnFirstRun = [
         "home-add-brew", "home-cup-shot", "nearby-permission-button", "nearby-tile", "home-explore-near", "home-community-header",
         "home-explore-community",
-        "shelf-bags-header", "shelf-photo-gallery", "home-bag-tile",
+        "shelf-all-bags", "home-your-week", "shelf-photo-gallery", "home-bag-tile",
     ]
 
     override func setUpWithError() throws {
@@ -115,7 +115,7 @@ final class FirstRunHomeUITests: XCTestCase {
         XCTAssertEqual(tile.label, "Add a bag", "the invitation is the tile again")
         XCTAssertLessThan(tile.frame.width, app.windows.firstMatch.frame.width * 0.5, "a tile, not the invitation")
         XCTAssertEqual(app.buttons.matching(identifier: "home-bag-tile").count, 1, "the first bag is on the shelf")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-bags-header"], in: app, attempts: 25), "Your bags appeared")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-all-bags"], in: app, attempts: 25), "All bags appeared")
         XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-photo-gallery"], in: app, attempts: 25), "the Brew Shots appeared")
     }
 

@@ -592,15 +592,15 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         }
     }
 
-    /// `UITestKit.expandSection` reads the English value; in German the header is only tapped.
+    /// The row "All bags" is tapped by its identifier, so the language does not matter (M14-T20).
     @MainActor
     private func openGermanBags(_ app: XCUIApplication) -> Bool {
-        let header = app.buttons["shelf-bags-header"]
+        let link = app.buttons["shelf-all-bags"]
         _ = app.buttons["shelf-scan"].waitForExistence(timeout: 30)
-        guard UITestKit.scrollUntilHittable(header, in: app, attempts: 25) else {
+        guard UITestKit.scrollUntilHittable(link, in: app, attempts: 25) else {
             return false
         }
-        header.tap()
+        link.tap()
         return app.buttons["shelf-entry-row"].firstMatch.waitForExistence(timeout: 10)
     }
 

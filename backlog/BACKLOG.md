@@ -7779,7 +7779,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - The ADR records the fixed order, what moves where, that the Statistics row leaves Settings (the card opens Statistics), the "Your week" card (brews this week, average overall, top note; on-device numbers; an invitation when empty), and the tap counts before and after; invariant checks 1 to 9, no cost.
 
 ### M14-T20 iOS: the home screen diet with "Your week" (Statistics in one tap)
-- status: blocked (waits for M14-T19, which is todo; the order is decided)
+- status: done (2026-12-09)
+- note (2026-12-09, ios-engineer, branch `task/m14-t19-ios-home`): built per ADR 0085: fixed order (shelf, Add Brew, Your week, nearby strips, Highlight of the day, Community, Brew Shots row, All bags row), `YourWeek` (rolling seven days), `AllBagsScreen` with the old rows, Statistics row gone from Settings. Taps: Statistics 2 to 1, All bags 1, repeat from the list 5 (All bags, Repeat, Save, Overall, Save), repeat from the shelf 4. Unit tests (`YourWeekTests`, `HomeBlocksTests`) and the UI tests of the changed screens pass; every old UI test that expanded "Your bags" now opens "All bags". The grid of last photos (`HomeRecentPhotosView`, `RecentPhotosModel`) is no longer on the title screen and is dead code with its tests; a later clean-up may remove it.
 - owner: ios-engineer
 - batch: ios-design-4 (with M14-T21, T22)
 - depends: M14-T19, M14-T12, M14-T13

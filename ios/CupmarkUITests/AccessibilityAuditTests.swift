@@ -377,7 +377,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         appears(.explore) { app in app.descendants(matching: .any)["explore-min-raters"] }
     }
 
-    // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsARowInSettings
+    // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsNotARowInSettings
     // (M2-T76): that test opens both screens through the app's own navigation, and it runs on every pull request.
     // The launch-argument screens .settings and .statistics are still audited (AccessibilityAuditTests) and still
     // launched by StatisticsMethodPickerUITests (statistics). The recipes smoke test stays: its only longer test

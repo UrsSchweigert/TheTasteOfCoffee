@@ -842,6 +842,18 @@ enum L10n {
     static var bagNext: LocalizedStringKey { "bag.next" }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
+    // The home screen's "Your week" card and the rows to all bags (M14-T20, ADR 0085).
+    static var homeWeekTitle: LocalizedStringKey { "home.week.title" }
+    static var homeWeekBrews: LocalizedStringKey { "home.week.brews" }
+    static var homeWeekAverage: LocalizedStringKey { "home.week.average" }
+    static var homeWeekTopNote: LocalizedStringKey { "home.week.top_note" }
+    static var homeWeekEmpty: LocalizedStringKey { "home.week.empty" }
+    static var homeWeekHint: LocalizedStringKey { "home.week.hint" }
+    static func homeWeekNone(bundle: Bundle = .main) -> String { String(localized: "home.week.none", bundle: bundle) }
+    static var homeAllBags: LocalizedStringKey { "home.all_bags" }
+    /// What VoiceOver reads for the "Your week" card: the three numbers with their names, or the invitation.
+    static func homeWeekSpoken(_ brews: String, _ average: String, _ note: String, bundle: Bundle = .main) -> String { String(localized: "home.week.spoken \(brews) \(average) \(note)", bundle: bundle) }
+    static func homeWeekEmptySpoken(bundle: Bundle = .main) -> String { String(localized: "home.week.empty_spoken", bundle: bundle) }
     static var homePhotosGallery: LocalizedStringKey { "home.photos.gallery" }
     static var homePhotosEmpty: LocalizedStringKey { "home.photos.empty" }
     static func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String { String(localized: "home.photo.caption \(method) \(day)", bundle: bundle) }

@@ -6,8 +6,8 @@ struct SettingsRoute: Hashable {}
 
 /// Settings, one tap from the shelf (the gear at the top right of the title screen). The screen has no section
 /// headings (M2-T122): the grouped boxes are the grouping, and an explanation icon sits at the right end of the row
-/// it explains (`RowWithInfo`). Each topic is its own section, built by its own function: Statistics (a link, since M2-T59; the title screen has
-/// no bottom bar any more), Privacy (the consent, M2-T29), Export (M2-T30), the removal of other accounts'
+/// it explains (`RowWithInfo`). Each topic is its own section, built by its own function (Statistics left Settings: the "Your week" card of the title
+/// screen opens it, M14-T20): Privacy (the consent, M2-T29), Export (M2-T30), the removal of other accounts'
 /// data on this device (M2-T30), the data sources (M2-T146), and the account: Sign Out (M2-T51) and Delete Account (M2-T31).
 /// No control in Settings takes typed text; Send Feedback (M4-T27) pushes the one screen that does.
 /// Export and account deletion are pushed screens outside `Settings/`, which read what they
@@ -54,7 +54,6 @@ struct SettingsScreen: View {
 
     var body: some View {
         List {
-            statisticsSection
             privacySection
             nearbySection
             brewPhotoBackupSection
@@ -94,25 +93,6 @@ struct SettingsScreen: View {
     }
 
     // MARK: - Sections
-
-    /// The personal statistics (M2-T59: they moved here from the title screen's bottom bar). A value
-    /// link to `StatisticsRoute`, whose screen the shelf registers at the stack root; the
-    /// identifier `shelf-statistics` is the one the link had on the shelf.
-    private var statisticsSection: some View {
-        Section {
-            NavigationLink(value: StatisticsRoute()) {
-                Label {
-                    Text(L10n.statisticsTitle)
-                } icon: {
-                    // A one-colour picture, drawn in the accent colour (the amber of the art is
-                    // too pale on a cream row). Decorative.
-                    ThemeRowIcon(icon: Theme.Art.iconStatistics)
-                }
-            }
-            .accessibilityIdentifier("shelf-statistics")
-        }
-        .cardRow()
-    }
 
     /// The consent (D1, ADR 0017): opt-in, and turning it off keeps every personal feature.
     private var privacySection: some View {

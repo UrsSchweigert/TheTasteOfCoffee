@@ -699,13 +699,14 @@ test('the skipped class holds only the 16 audits (13 screens, the paywall of M4-
   // and the statistics show the total of brews. Recipes stay a smoke test of their own: their longer test
   // (StartingPointsUITests) is skipped on pull requests, so a merge there would take the gate away.
   const home = readFileSync(join(root, 'ios', 'CupmarkUITests', 'HomeScreenUITests.swift'), 'utf8');
-  const gear = home.slice(home.indexOf('func testTheGearOpensSettingsAndStatisticsIsARowInSettings'));
+  const gear = home.slice(home.indexOf('func testTheGearOpensSettingsAndStatisticsIsNotARowInSettings'));
   const gearEnd = gear.indexOf('\n    @MainActor');
   const gearBody = gearEnd === -1 ? gear : gear.slice(0, gearEnd);
   const skipped = readFileSync(join(root, 'scripts', 'ci', 'pr-skipped-ui-tests.txt'), 'utf8').split('\n').map((l) => l.trim());
-  assert.ok(!skipped.includes('HomeScreenUITests') && !skipped.includes('HomeScreenUITests/testTheGearOpensSettingsAndStatisticsIsARowInSettings'), 'the gear test must run on pull requests');
-  assert.match(gearBody, /app\.switches\["settings-consent"\]\.waitForExistence/, 'the gear test no longer checks the settings screen');
-  assert.match(gearBody, /"statistics-brews-total"/, 'the gear test no longer checks the statistics screen');
+  assert.ok(!skipped.includes('HomeScreenUITests') && !skipped.includes('HomeScreenUITests/testTheGearOpensSettingsAndStatisticsIsNotARowInSettings'), 'the gear test must run on pull requests');
+  assert.match(gearBody, /app\.switches\["settings-consent"\]/, 'the gear test no longer checks the settings screen');
+  const week = home.slice(home.indexOf('func testYourWeekIsUnderAddBrewAndOpensStatisticsInOneTap'));
+  assert.match(week, /"statistics-brews-total"/, 'the Your week test no longer checks the statistics screen');
   smoked.add('settings');
   smoked.add('statistics');
   for (const screen of audited) assert.ok(smoked.has(screen), `no smoke test launches ${screen} in the gating class`);

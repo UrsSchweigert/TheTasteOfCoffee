@@ -10,10 +10,19 @@ final class FinishedBagsUITests: XCTestCase {
 
     @MainActor
     private func requireShelf() -> XCUIApplication {
+        // The title screen (M14-T20: the list of bags is behind the row "All bags", which the tests open when they need it).
         let app = UITestKit.launch(screen: "shelf")
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
-        XCTAssertTrue(app.buttons.matching(identifier: "shelf-entry-row").firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
         return app
+    }
+
+    /// Back from "All bags" to the title screen.
+    @MainActor
+    private func backToTitleScreen(_ app: XCUIApplication) {
+        while app.navigationBars.count > 0, !app.buttons["shelf-scan"].exists {
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 10), "the title screen")
     }
 
     /// Swipes `row` to the left until the action button named `label` shows, and taps it. The swipe
@@ -64,8 +73,11 @@ final class FinishedBagsUITests: XCTestCase {
         let finishedRows = app.buttons.matching(identifier: "shelf-finished-row")
         XCTAssertEqual(finishedRows.count, 0)
 
-        // The swipe action on a card.
+        // The swipe action on a card of the list "All bags".
+        XCTAssertTrue(UITestKit.expandBags(in: app), "All bags did not open")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the list did not appear")
         XCTAssertTrue(swipeAndTap("Mark as finished", on: rows.element(boundBy: 0), in: app), "no swipe action on the bag card")
+        backToTitleScreen(app)
         XCTAssertTrue(waitForCount(tiles, bagCount - 1), "the bag did not leave the scene")
         // The group "Finished" starts collapsed (M2-T82): open it before looking at its cards.
         XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
@@ -82,21 +94,22 @@ final class FinishedBagsUITests: XCTestCase {
         if lastCurrent.isHittable {
             XCTAssertLessThanOrEqual(lastCurrent.frame.maxY, subheader.frame.minY + 0.01, "the sub-header is under the current bags")
         }
-        // The pills are above the nearby and Explore strips, which sit above "Your bags": go back to the top before looking at Add Brew.
-        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
+        // Add Brew is on the title screen: the other bag is still there for it.
+        backToTitleScreen(app)
         let addBrew = UITestKit.element("home-add-brew", in: app)
         XCTAssertTrue(addBrew.waitForExistence(timeout: 10), "Add Brew is not on the title screen")
         XCTAssertTrue(addBrew.isEnabled, "the other bag is still there for Add Brew")
+        XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open again")
         XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app), "the finished card did not come back into view")
 
         // Put back by the swipe action of the finished card.
         XCTAssertTrue(swipeAndTap("Put back on the shelf", on: finishedRows.element(boundBy: 0), in: app), "no swipe action on the finished card")
         XCTAssertTrue(waitForCount(finishedRows, 0), "the finished card did not leave the group")
-        // The tiles are the top of the list, above the strips and "Your bags".
-        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
+        backToTitleScreen(app)
         XCTAssertTrue(waitForCount(tiles, bagCount), "the bag did not come back to the scene")
 
         // The switch on the bag screen: it writes at once.
+        XCTAssertTrue(UITestKit.expandBags(in: app), "All bags did not open")
         let row = rows.element(boundBy: 0)
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(row, in: app))
         row.tap()
@@ -114,8 +127,7 @@ final class FinishedBagsUITests: XCTestCase {
             isOn = XCTWaiter().wait(for: [on], timeout: 3) == .completed
         }
         XCTAssertTrue(isOn, "the button did not turn on: \(finished.value as? String ?? "none")")
-        app.navigationBars.buttons.firstMatch.tap()
-        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
+        backToTitleScreen(app)
         XCTAssertTrue(waitForCount(tiles, bagCount - 1, timeout: 15), "the bag did not leave the scene")
         XCTAssertTrue(UITestKit.expandFinished(in: app), "the Finished group did not open")
         XCTAssertTrue(UITestKit.scrollUntilHittable(finishedRows.firstMatch, in: app), "the finished card did not come into view")
