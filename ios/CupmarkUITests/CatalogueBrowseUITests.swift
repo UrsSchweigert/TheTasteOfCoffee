@@ -149,10 +149,10 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertTrue(app.buttons["catalogue-confirm-save"].waitForExistence(timeout: 15), "the confirm screen")
     }
 
-    /// The explanation of a value (M7-T114): the origin's row has the info icon, which opens the app's own short text;
-    /// a value without a text (the fixture's process is "unknown") has the row as before, with nothing to tap.
+    /// The explanation of a value (M7-T114, M7-T128): it stands directly under the origin's row, with nothing to tap;
+    /// a value without a text (the fixture's process is "unknown") has the row alone.
     @MainActor
-    func testTheOriginOnTheCoffeePageOpensItsExplanation() throws {
+    func testTheCoffeePageShowsTheOriginsExplanationDirectly() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok"])
         openRoasterPage(app)
         let learn = app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"]
@@ -160,21 +160,13 @@ final class CatalogueBrowseUITests: XCTestCase {
         learn.tap()
         XCTAssertTrue(element("catalogue-coffee-page-name", in: app).waitForExistence(timeout: 15), "the coffee page did not open")
 
-        XCTAssertTrue(element("catalogue-coffee-page-origin", in: app).waitForExistence(timeout: 15), "the origin's row")
-        let info = app.buttons["catalogue-coffee-page-origin-info"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(info, in: app), "the origin's info icon")
-        XCTAssertEqual(info.label, "More about Origin")
-        XCTAssertTrue(element("catalogue-coffee-page-process", in: app).exists, "the process keeps its row")
-        XCTAssertFalse(app.buttons["catalogue-coffee-page-process-info"].exists, "a value without a text has nothing to tap")
-
-        info.tap()
-        let text = element("catalogue-coffee-page-origin-info-text", in: app)
-        XCTAssertTrue(text.waitForExistence(timeout: 15), "the explanation did not open")
-        XCTAssertTrue(text.label.contains("arabica"), "the explanation of the fixture's origin: \(text.label)")
+        let text = element("catalogue-coffee-page-origin-explanation", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(text, in: app), "the origin's explanation")
+        XCTAssertTrue(text.label.lowercased().contains("arabica"), "the explanation of the fixture's origin: \(text.label)")
         XCTAssertLessThanOrEqual(text.label.count, 280)
-        app.buttons["catalogue-coffee-page-origin-info-close"].tap()
-        XCTAssertFalse(text.waitForExistence(timeout: 2), "Close closes the explanation")
-        XCTAssertTrue(app.buttons["catalogue-coffee-page-add"].exists || UITestKit.scrollUntilHittable(app.buttons["catalogue-coffee-page-add"], in: app), "the page is still there")
+        XCTAssertFalse(app.buttons["catalogue-coffee-page-origin-info"].exists, "no info icon any more")
+        XCTAssertTrue(element("catalogue-coffee-page-process", in: app).exists, "the process keeps its row")
+        XCTAssertFalse(element("catalogue-coffee-page-process-explanation", in: app).exists, "a value without a text has none")
     }
 
     /// The picture (M7-T94): the stub serves a small JPEG for the fixture `image_id`, the row shows it, and so does the

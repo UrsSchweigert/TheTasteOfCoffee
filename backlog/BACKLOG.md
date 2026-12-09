@@ -5449,7 +5449,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Unit and UI tests cover entitled, not entitled and empty; targets are 44 pt and nothing is cut at the largest Dynamic Type size; strings through the catalogue; `scripts/check-no-free-text.sh` passes.
 
 ### M7-T128 iOS: coffee explanations shown directly, in five wordings each
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: 940 texts (94 ids, five wordings, en and de); wording 1 is the old text, 2 to 5 restate its facts. Please check the facts of all wordings, also that none drops a hedge ("often", "mostly"). The info icon on these rows is gone.
 - owner: ios-engineer
 - depends: M7-T114
 - implements: owner request of 2026-12-08, phone check of #443 (issue #445): the texts directly on the page, not behind the "i", and five different wordings for each so they do not repeat

@@ -47,17 +47,18 @@ extension CatalogueBrowse {
         _ attributes: API.BeanAttributes,
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
+        coffeeID: String = "",
         bundle: Bundle = .main
     ) -> [CatalogueCoffeeFact] {
         var facts: [CatalogueCoffeeFact] = []
         if let origin = attributes.origin {
-            facts.append(fact(.origin, origin, vocabulary: vocabulary, language: language, bundle: bundle))
+            facts.append(fact(.origin, origin, vocabulary: vocabulary, language: language, coffeeID: coffeeID, after: facts, bundle: bundle))
         }
         if let variety = attributes.variety {
-            facts.append(fact(.variety, variety, vocabulary: vocabulary, language: language, bundle: bundle))
+            facts.append(fact(.variety, variety, vocabulary: vocabulary, language: language, coffeeID: coffeeID, after: facts, bundle: bundle))
         }
         if let process = attributes.process {
-            facts.append(fact(.process, process, vocabulary: vocabulary, language: language, bundle: bundle))
+            facts.append(fact(.process, process, vocabulary: vocabulary, language: language, coffeeID: coffeeID, after: facts, bundle: bundle))
         }
         if let roastLevel = attributes.roastLevel {
             facts.append(CatalogueCoffeeFact(field: .roastLevel, value: VocabularyLabels.label(for: roastLevel, in: vocabulary, language: language)))
@@ -65,18 +66,22 @@ extension CatalogueBrowse {
         return facts
     }
 
-    /// A fact with the explanation of its value, where the app has one (M7-T114).
+    /// A fact with the explanation of its value, where the app has one (M7-T114), in a wording that does not start like
+    /// the ones above it (M7-T128).
     private static func fact<Item: VocabularyItem>(
         _ field: BeanAttributeField,
         _ item: Item,
         vocabulary: VocabularyStore,
         language: VocabularyLanguage,
+        coffeeID: String,
+        after facts: [CatalogueCoffeeFact],
         bundle: Bundle
     ) -> CatalogueCoffeeFact {
-        CatalogueCoffeeFact(
+        let openings = Set(facts.compactMap(\.explanation).map(AttributeExplanations.opening(of:)))
+        return CatalogueCoffeeFact(
             field: field,
             value: VocabularyLabels.label(for: item, in: vocabulary, language: language),
-            explanation: AttributeExplanations.text(for: item, language: language, bundle: bundle)
+            explanation: AttributeExplanations.text(for: item, language: language, coffeeID: coffeeID, field: field, avoiding: openings, bundle: bundle)
         )
     }
 }
@@ -290,22 +295,22 @@ struct CatalogueCoffeePageScreen: View {
 
     @ViewBuilder
     private var factsSection: some View {
-        let facts = CatalogueBrowse.facts(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language)
+        let facts = CatalogueBrowse.facts(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language, coffeeID: coffee.catalogueCoffeeId)
         if !facts.isEmpty {
             Section {
                 ForEach(facts, id: \.field) { fact in
-                    // A value the app can explain has the info icon at the row's right end (M7-T114); a row
-                    // without a text is as it was, with nothing to tap.
-                    HStack(alignment: .center, spacing: 4) {
+                    // A value the app can explain has the text directly under it (M7-T128); nothing to tap.
+                    VStack(alignment: .leading, spacing: 6) {
                         factRow(fact)
                         if let explanation = fact.explanation {
-                            InfoButton(
-                                verbatim: explanation,
-                                identifier: "catalogue-coffee-page-\(String(describing: fact.field))-info",
-                                subject: fact.field.title
-                            )
+                            Text(verbatim: explanation)
+                                .font(.footnote)
+                                .secondaryText()
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("catalogue-coffee-page-\(String(describing: fact.field))-explanation")
                         }
                     }
+                    .padding(.vertical, fact.explanation == nil ? 0 : 4)
                 }
             }
             .surfaceRow()

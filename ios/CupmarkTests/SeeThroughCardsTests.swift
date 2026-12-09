@@ -65,7 +65,7 @@ final class SeeThroughCardsTests: XCTestCase {
         let form = Form {
             Section {
                 ForEach(0..<3, id: \.self) { index in
-                    Text(verbatim: "\(index)")
+                    Text(verbatim: String(index))
                 }
                 .surfaceRow()
             }
