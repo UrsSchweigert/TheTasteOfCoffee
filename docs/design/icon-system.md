@@ -2,7 +2,7 @@
 
 Design review of the app's iconography, written for the owner's feedback of 2026-12-09, given with a phone screenshot of the title screen (375 pt wide, German): "the iconography is not uniform in color/tint style etc."
 
-This document is the spec for M14-T42 (one icon view, one tint per family, no new art) and M14-T43 (one drawing style, blocked on the owner's choice in section 6). It changes how icons are tinted, sized and drawn. It does not change what a control does, any identifier, any accessibility label, any string, the store, sync or the contract. The look stays: marble, espresso plates, `Surface` cards, cream and caramel. M14-T40 (`home-element-system.md`) already decides the layout of the title screen's rows. This document decides only the icons in those rows.
+This document is the spec for M14-T42 (one icon view, one tint per family, no new art) and M14-T43 (one drawing style: the owner chose option A on 2026-12-09, our own set redrawn; section 6). It changes how icons are tinted, sized and drawn. It does not change what a control does, any identifier, any accessibility label, any string, the store, sync or the contract. The look stays: marble, espresso plates, `Surface` cards, cream and caramel. M14-T40 (`home-element-system.md`) already decides the layout of the title screen's rows. This document decides only the icons in those rows.
 
 Sources read: every Swift file that draws an `Image`, `ThemeGlyph`, `ThemeRowIcon`, `ThemeBeanBadge`, `ThemeBeanFormHeader`, `ThemeMessageCard`, `TitlePillLabel`, `ThemePillLabel`, `CatalogueSourceMark` or `CatalogueRowSourceMark` (grep of `ios/Cupmark`), `Theme/ThemeArt.swift`, `Theme/ThemeBlocks.swift`, every `Icon*` and `Logo*` image set in `Assets.xcassets` (its `Contents.json` and its pixels), `scripts/check-ios-colours.mjs`, `title-screen-look.md`, `home-element-system.md` and ADR 0032 and ADR 0040.
 
@@ -106,10 +106,10 @@ Chevrons stay system symbols: `chevron.right`, `.body.weight(.semibold)`, `Theme
 
 ### When art, when an SF Symbol
 
-- **Art (our own drawing)** for a coffee concept that SF Symbols do not have, or show wrongly: the bean, the roaster drum, Add Brew (the pour-over), the Brew Shot (cup and lens), the scan of a bag, statistics as we draw them, and the gallery. In M14-T43 these become custom symbols (section 6).
+- **Art (our own drawing)** for a coffee concept that SF Symbols do not have, or show wrongly: the bean, the roaster drum, Add Brew (the pour-over), the Brew Shot (cup and lens), the scan of a bag, statistics as we draw them, and the gallery. In M14-T43 every art icon, not only these, is redrawn in one style (section 6, option A).
 - **SF Symbol** for system concepts the person knows from iOS: chevrons, check marks, the camera and photo picker, info, share sheet, the destructive trash in swipe actions, and anything that sits beside a system control.
-- **Never** both for the same concept. Today the cup appears as both `cup.and.saucer` and `IconCupShot`. M14-T42 removes `cup.and.saucer` and uses `IconCupShot`. Which art icons become SF Symbols in M14-T43 is the owner's choice (section 6).
-- **One meaning per icon, one icon per meaning.** The table below is binding for M14-T42. It uses only icons the app already has; nothing new is drawn.
+- **Never** both for the same concept. Today the cup appears as both `cup.and.saucer` and `IconCupShot`. M14-T42 removes `cup.and.saucer` and uses `IconCupShot`. With option A (owner, 2026-12-09) no art icon becomes an SF Symbol: the kept SF Symbols are only those named in this section and in the one-meaning table.
+- **One meaning per icon, one icon per meaning.** The table below is binding for M14-T42 and M14-T43. M14-T42 applies it with the icons the app already has; M14-T43 redraws every art icon in it, one drawing per row.
 
 | Meaning | Icon | Replaces |
 | --- | --- | --- |
@@ -138,8 +138,9 @@ Chevrons stay system symbols: `chevron.right`, `.body.weight(.semibold)`, `Theme
 
   The kept file is drawn in one flat colour; its colour does not matter, because the intent is template.
 - **Filled twins** take SF's suffix: `IconStarFill` beside `IconStar`. A fill is used only for the selected or "on" state of a pair, and for the rating bean.
-- **Format.** Today: single-scale 256 px PNG (sharp enough down to 16 pt, but not vector, and it does not follow Bold Text). Target (M14-T43): a custom symbol (`.symbolset` with an SF Symbols template SVG) drawn at Regular weight with Small, Medium and Large scales. A symbol takes `.font`, weight, baseline and Bold Text like a system symbol, which is the only way to make our art and the kept SF Symbols match by construction. Fallback, if a drawing cannot be made a symbol: a single-scale vector PDF with `preserves-vector-representation`.
-- **Grid (for M14-T43).** 24 pt artboard, 2 pt clear on every side (drawing area 20 pt), stroke 1.5 pt with round caps and joins (the weight of SF Regular at `.body`), optical size matched by eye against `chevron.right` and `globe`. No interior detail under 1.5 pt (the hole in `IconHand` and the seal's ribbon edge are below it today).
+- **Format (option A, owner 2026-12-09).** Today every `Icon*` is a single-scale 256 px PNG: soft, not vector, one per colour. After M14-T43 every `Icon*` set holds one **SVG** drawing with `"preserves-vector-representation": true` and `"template-rendering-intent": "template"` in `Contents.json`, single scale (`"scale"` absent). The asset catalogue has accepted SVG with preserved vector data since Xcode 12 and iOS 13; the app's minimum is iOS 17 (`IPHONEOS_DEPLOYMENT_TARGET = 17.0`) and the Mac has Xcode 27.2, so no PDF fallback is needed. One colour: every path filled or stroked with one colour (black), no gradients, no opacity, no embedded raster, no text, strokes outlined to fills in the exported file (the asset catalogue renders SVG fills reliably; outlining removes the dependence on stroke rendering). A plain vector image does not follow Bold Text; if the design agent can export the same drawing as a custom symbol (`.symbolset`, SF Symbols template, Regular weight) it may choose that format instead, for all icons or none, decided at the preview stage and stated on the sheet.
+- **Grid (option A).** 24 pt artboard (`viewBox="0 0 24 24"`), 2 pt clear on every side (drawing area 20 pt), stroke 1.5 pt with round caps and round joins, corners radius 1.5 pt where a corner is drawn, one optical size (a circle fills the 20 pt area, a square 18 pt, a tall or wide shape is centred on the same visual weight, checked by eye against `chevron.right` and `globe` on the sheet). Outline style throughout; a fill only for the "on" twin of a pair (`IconStarFill`, `IconBookmarkFill`), the media glyphs play and stop, and the rating bean. No interior detail under 1.5 pt (the hole in today's `IconHand` and the seal's ribbon edge are below it). The existing PNGs are only a reference for what each icon means, never traced.
+- **Brand marks are never redrawn.** `BrandAppBean` and `BrandCoffeeDBMarkWhite` keep their files and their own colours.
 - **Typed names.** `Theme.Icon` is an enum of the `Icon*` assets. A raw `"Icon..."` string appears only in `ThemeArt.swift`.
 
 ## 3. What changes, icon by icon
@@ -169,7 +170,7 @@ Chevrons stay system symbols: `chevron.right`, `.body.weight(.semibold)`, `Theme
 | `cup.and.saucer` placeholders | SF | `IconCupShot` (inline / hero family) |
 | `IconBeanCream`, `IconStatisticsCream`, `IconScanDark` | dead or colour copies | deleted |
 
-**M14-T43 (blocked on the owner's choice, section 6): one drawing style.** These need a new drawing in every option: the gear, statistics, gallery and seal (strokes 0.5 to 0.7 pt), and the hourglass (1.6 pt). The solid shapes need a decision too: hand and lock become outlines, while stop, play, the filled star and the bookmark stay filled (on-state or media glyphs, as in SF). The bookmark is widened to the common optical size, and the roaster drum is thinned to 1.5 pt. In option B (below) the generic ones become SF Symbols instead.
+**M14-T43 (option A, owner 2026-12-09): one drawing style.** Every art icon is redrawn on the grid above, the six coffee concepts first (bean, roaster drum, Add Brew, Brew Shot, scan, gallery), then the rest. Today's weakest are the gear, statistics, gallery and seal (strokes 0.5 to 0.7 pt) and the hourglass (1.6 pt). Hand and lock become outlines; stop, play, the filled star and the bookmark stay filled (on-state or media glyphs, as in SF). The bookmark gets the common optical size and the roaster drum the 1.5 pt stroke.
 
 ## 4. Before and after
 
@@ -263,20 +264,22 @@ The toggles keep the system's switch, tinted `Accent` as today. Their row icon i
 - **Decorative by default.** Every `ThemeIcon` is `Image(decorative:)` (art) or `.accessibilityHidden(true)` (SF), and does not take touches. The control around it has the label, which is its visible text. No label or identifier changes.
 - **Icon-only controls** have an explicit label on the control, not on the image: the gear ("Settings") and the globe ("Explore all"), as today. They are the only icon-only controls on the title screen. Both get `.accessibilityShowsLargeContentViewer` with their label, so a long press at accessibility sizes shows the large version. The gear's top row does not grow (M2-T64), and the globe's slot is capped.
 - **Dynamic Type.** Every family scales with `@ScaledMetric` relative to the text style it sits with, and has a cap, so an icon never outgrows its row. At accessibility sizes a row's icon stays at the leading edge, centred on the first line of the title, which may wrap. The 28 pt slot scales with the icon, so titles still line up.
-- **Bold Text.** Today the art does not follow Bold Text, while the SF Symbols beside it do. Custom symbols (M14-T43) follow it. Until then this is a known gap.
+- **Bold Text.** The art does not follow Bold Text, while the SF Symbols beside it do. Plain SVG images (M14-T43) do not either; only the custom-symbol format would (section 2, "Format"). If the set stays plain SVG, this stays a known gap, named on the preview sheet for the owner.
 - **Not by colour alone.** A warning is the warning shape and the words, a rated brew the filled star and the label, a disabled row the trait and `TextSecondary`. No family uses colour as the only signal. Amber appears only on the score and the main action, both of which also say what they are in words.
 - **Contrast.** Every family's tint is a pairing checked in both appearances by `scripts/check-ios-colours.mjs` (section 2). The icon pairings that were never checked (cream and amber on `Surface`) disappear. Their replacements are already pinned pairings.
 - **Smart Invert.** Brand marks get `accessibilityIgnoresInvertColors()`, so the coffeeDB mark and the app bean are not inverted. Templates invert with the text, which is correct.
 - **Reduce Transparency.** Plate glyphs sit on the opaque espresso when the plate turns opaque (as today). Cream on opaque espresso is 13.45.
 
-## 6. Owner decision: one drawing style (M14-T43)
+## 6. One drawing style (M14-T43): option A, decided by the owner on 2026-12-09
 
-M14-T42 fixes colour, tint and size, the larger part of the feedback, with no new art. The remaining difference is the drawing itself: the strokes vary from 0.5 to 2.6 pt, some icons are solid and others outlines, and the art sits next to SF Symbols. There are two ways to fix it. Both are free of cloud cost.
+M14-T42 fixes colour, tint and size, the larger part of the feedback, with no new art. The remaining difference is the drawing itself: the strokes vary from 0.5 to 2.6 pt, some icons are solid and others outlines. Two options were put to the owner: **A**, our own set, every art icon (about 30) redrawn in one style; **B**, SF Symbols for system concepts and our own symbols only for six coffee concepts (the designer's recommendation). **The owner chose A on 2026-12-09.** The app keeps its own iconography, as asked on 2026-11-30 (M2-T80); the SF Symbols stay only where section 2 keeps them.
 
-- **A. Our own set, redrawn.** Every art icon (about 30) is redrawn on the grid above as a custom symbol, in the cream line spirit of today. The SF Symbols stay only where section 2 keeps them. This keeps a hand-made look that is our own. It is the most drawing work. The generated sheets of M2-T80 are raster, so each icon is redrawn or traced and then corrected by hand. Quality depends on that hand work, and it cannot be judged without the phone.
-- **B. SF Symbols for system concepts, our own symbols for coffee (recommended).** Generic functions become SF Symbols: share, trash, warning, lock, clock, play, stop, list, star, bookmark, the clouds, hourglass, hand, clear, sign out, delete account, gear, group, seal, statistics and reset. Six coffee concepts are redrawn as custom symbols on the SF template: bean, roaster drum, Add Brew, Brew Shot, scan and gallery. They then match SF weight, size and Bold Text by construction. This is the least drawing and the most uniform result, and accessibility comes for free. It partly reverses M2-T80, where the art set replaced SF Symbols because the owner asked for "the iconography" on every screen (2026-11-30). The coffee identity then rests on the six coffee symbols, the marble, the plates and the colours, not on every glyph.
-
-Recommendation: B. A, or "keep the art as it is after M14-T42", are also valid choices. M14-T43 stays `blocked` until the owner picks.
+What A means:
+- **Who and how.** An Opus design agent draws the set as SVG on the grid of section 2 (one stroke weight, one cap and corner style, one optical size, one colour, template rendering), one drawing per row of the one-meaning table. The six coffee concepts come first (bean, roaster drum, Add Brew, Brew Shot, scan, gallery), so the owner sees the character of the set early; then the generic ones. Today's PNGs are a reference for meaning only.
+- **Preview before replacement.** The agent first commits a contact sheet, `docs/design/icon-set-preview.html` (self-contained, with the SVGs inline, plus a PNG render for GitHub), showing every new icon at 16, 24 and 32 pt, in each family's tint on its ground in both appearances: caramel on `Surface`, cream on opaque `Espresso` and on the marble plate, the pill colours, `ErrorText` and `TextSecondary` on `Surface`. The sheet also shows the old icon beside each new one, and the SF Symbols that remain (`chevron.right`, `checkmark`, `camera`, `info.circle`, `arrow.clockwise`, `bubble.left`, `sparkle`, `text.book.closed`, `globe`) at the same sizes, so the weights can be compared. **The owner approves the sheet (a `human` issue) before any asset is replaced.** Changes the owner asks for go back to the sheet first.
+- **Then the assets.** Each `Icon*` set's PNG is replaced by its SVG (section 2, "Format"), under the same name, so `Theme.Icon`, `ThemeIcon` and the checks of M14-T42 apply unchanged. No call site changes for the redraw.
+- **Order.** M14-T42 (view, families, tints, sizes, asset intents, checks) first; M14-T43 draws and the preview goes to the owner, which can run in parallel with T42 because it touches no Swift and no asset (only `art/icons/` and `docs/design/`); the assets are replaced only after the owner approves and T42 is merged.
+- **Cost.** No cloud cost; the drawing is agent work, no paid image service (fal.ai is not needed for vector line icons).
 
 ## 7. Decided by the lead (ADR 0014, no cloud cost)
 
@@ -286,6 +289,8 @@ Recorded in the addendum of ADR 0032 of 2026-12-09:
 - the `Icon*` / `Brand*` rule
 - one meaning per icon
 - the source tile
+
+Decided by the owner on 2026-12-09: option A of section 6 (our own set, redrawn in one style, preview approved before assets are replaced).
 
 Two points need a fact checked or are the owner's to veto at the phone check:
 1. Using the coffeeDB mark on the nearby strip and the roaster page header. M7-T140 already bundles and shows it on rows. Its licence note in `ios/README.md` must cover these places too; if it does not, the drum stays there and Apple places get the bean as today.

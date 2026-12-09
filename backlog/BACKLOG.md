@@ -7865,7 +7865,7 @@ Source: the designer and HCI review of 2026-12-07 (26 proposals: quick wins Q1 t
 | dropped | M14-T30, T31 | B5 typed local filter: no for now (owner, 2026-12-07) |
 | next app batch after ios-design-3 | M14-T32 | B5 without typed text: A to Z index rail and recents in the roaster and coffee lists |
 | alone (design), then iOS | M14-T39, T40 | owner feedback of 2026-12-09 on the title screen: one column, one radius, four kinds of element (`docs/design/home-element-system.md`); T40 before M14-T28 |
-| alone (design), then iOS | M14-T41, T42, T43 | owner feedback of 2026-12-09 on the iconography: seven icon families, one tint each (`docs/design/icon-system.md`); T42 after M14-T40 (same rows); T43 blocked on the owner's choice of drawing style |
+| alone (design), then iOS | M14-T41, T42, T43, T44 | owner feedback of 2026-12-09 on the iconography: seven icon families, one tint each (`docs/design/icon-system.md`). Order: T42 after M14-T40 (same rows); T43 part 1 (draw, preview sheet) may run beside T42 (no Swift or asset); T44 the owner approves the sheet; T43 part 2 (replace the assets) after T44 and T42 |
 
 **Order after the owner's answers (2026-12-07):** ios-design-1, ios-design-2, M14-T14, ios-design-3 (M14-T15 to T18), then M14-T32 (next app batch), M14-T19 (design), ios-design-4 (M14-T20 to T22), M14-T23, M14-T24 then T25, M14-T26, and M14-T27 then T28 (T27 after M14-T20 is seen on the phone; the ADR settles what the home keeps once the bar exists, and both restructure navigation, so never in the same batch). M14-T21 and T22 can run once ios-design-3 is merged and M14-T10 is done (T22 also needs T20).
 
@@ -8347,17 +8347,49 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Docs in the same pull request: `docs/design/title-screen-look.md` (the icon rows of its tables and "The function icons" point to `icon-system.md`), `ios/README.md` (asset names).
   - Mac: unit tests, the UI tests of the changed screens (`HomeScreenUITests`, `FirstRunHomeUITests`, `NearbyUITests`, `DenseListsUITests`, `AccessibilityAuditTests` and the UI test class that covers Settings) and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (title screen and Settings: every row icon the same colour and size, titles line up; no amber icon left except the rating beans and the Add Brew pill; gear and header discs cream; one size of source tile on the nearby strip; one look at the largest text size and with Bold Text).
 
-### M14-T43 iOS: one drawing style for the icons
-- status: blocked (needs: human, the owner chooses A or B of `docs/design/icon-system.md` section 6; the lead recommends B)
-- owner: ios-engineer
-- batch: alone
-- depends: M14-T42
-- implements: `docs/design/icon-system.md` sections 2 ("Asset conventions", grid) and 6
+### M14-T43 Art and iOS: our own icon set, redrawn in one style (option A)
+- status: todo (owner chose option A on 2026-12-09: our own set redrawn, not SF Symbols; part 2 waits for M14-T44)
+- owner: ios-engineer (the drawing by an Opus design agent, never Fable; the asset replacement by ios-engineer)
+- batch: alone. Part 1 (drawing and preview: `art/icons/`, `docs/design/` and one script test; no Swift or asset) may run beside M14-T42. Part 2 (assets) is its own pull request after M14-T44 is done and M14-T42 is merged.
+- depends: M14-T41; part 2 also M14-T42 and M14-T44
+- implements: `docs/design/icon-system.md` section 2 ("One meaning per icon", "Format", "Grid") and section 6; ADR 0032 addendum of 2026-12-09, point 6
 - acceptance:
-  - Option A: every `Icon*` drawing is a custom symbol (`.symbolset`, SF Symbols template, Regular weight, Small, Medium and Large scales) on the 24 pt grid, 1.5 pt stroke, round caps and joins; no interior detail under 1.5 pt. Option B: the generic icons listed in section 6 are SF Symbols through `ThemeIcon(.system(...))`, and bean, roaster drum, Add Brew, Brew Shot, scan and gallery are custom symbols as in A; the unused `Icon*` sets are deleted. Either way no PNG `Icon*` set is left, and `ThemeIcon` draws art symbols with `.font` like system symbols.
-  - Script test: every `Icon*` set is a `.symbolset` (or, where named in the test, a vector PDF with `preserves-vector-representation`); no `.imageset` named `Icon*` remains.
-  - A contact sheet of every icon at 16, 22 and 24 pt beside `chevron.right` and `globe`, in caramel on `Surface` and cream on `Espresso`, is committed to `docs/design/` and linked from `icon-system.md`.
-  - Mac: unit tests, the changed UI tests and the smoke set; the owner's phone check (`human` issue): one weight, one optical size, Bold Text followed.
+  - Part 1, drawing:
+    - Every `Icon*` concept of the one-meaning table (about 30, one drawing per row; `IconBean`, `IconStatistics` and `IconScan` once each) is drawn as SVG on the grid: `viewBox="0 0 24 24"`, 2 pt clear, 1.5 pt stroke, round caps and joins, 1.5 pt corner radius, one optical size, outline style, fills only for `IconStarFill`, `IconBookmarkFill`, play, stop and the rating bean, one colour (black), no gradient, opacity, raster or text, strokes outlined to fills in the exported file.
+    - The six coffee concepts come first (bean, roaster drum, Add Brew, Brew Shot, scan, gallery).
+    - Today's PNGs are a reference for meaning only (not traced). Brand marks (`BrandAppBean`, `BrandCoffeeDBMarkWhite`) are not redrawn.
+    - The sources are committed under `art/icons/` with a short README on the grid and how to export.
+  - Part 1, preview: `docs/design/icon-set-preview.html` (self-contained, SVGs inline) and a PNG render of it in `docs/design/`. It shows every new icon:
+    - at 16, 24 and 32 pt;
+    - in each family's tint on its ground, in both appearances: caramel on `Surface`, cream on opaque `Espresso` and on the marble plate, the dark and amber pill colours, `ErrorText` and `TextSecondary` on `Surface`;
+    - beside the old icon;
+    - with the remaining SF Symbols (`chevron.right`, `checkmark`, `camera`, `info.circle`, `arrow.clockwise`, `bubble.left`, `sparkle`, `text.book.closed`, `globe`) at the same sizes.
+
+    The sheet states the format chosen (plain SVG, or custom symbols for all; the Bold Text gap named if plain SVG). A script test checks each SVG of `art/icons/`: the `viewBox` is 24 by 24; there is one colour; there is no `<image>`, `<text>`, gradient or opacity.
+  - Part 2, assets (only after M14-T44):
+    - Each `Icon*.imageset` holds its approved SVG under the same name, with `"preserves-vector-representation": true` and `"template-rendering-intent": "template"`, single scale. Every `Icon*` PNG is deleted. The asset catalogue takes SVG with preserved vector data from iOS 13; the app's minimum is iOS 17.
+    - `ThemeIcon`, `Theme.Icon` and the checks of M14-T42 apply unchanged, and no call site changes.
+    - Script test, shown failing on a fixture: every `Icon*.imageset` contains exactly one `.svg` and no `.png`, with both properties set. `Theme.Art.sizes` and `ThemeArtTests` drop the 256 px sizes and check instead that each icon loads as a template image.
+    - `docs/design/title-screen-look.md` ("The function icons") and `scripts/art/README.md` point to `art/icons/`.
+  - Mac: unit tests, the UI tests of the screens with changed icons and the smoke set (ADR 0075), then the full UI suite before the build the owner is asked to create (the icons are on every screen).
+  - The owner's phone check, through a `human` issue: one weight, one optical size, nothing blurred at 16 pt, the six coffee icons read at a glance.
+
+### M14-T44 Human: the owner approves the icon preview sheet
+- status: todo (actionable when M14-T43 part 1 has committed the sheet)
+- owner: human (the owner); the lead opens and keeps the issue
+- batch: alone (human)
+- depends: M14-T43 part 1
+- implements: `docs/design/icon-system.md` section 6 ("Preview before replacement"); ADR 0032 addendum of 2026-12-09, point 6
+- needs: human. As soon as the sheet is on a branch, the lead opens a GitHub issue with the label `human`, "M14-T44: approve the new icon set". It links the sheet's PNG and HTML, the pull request and this task, and has a checklist:
+  - the six coffee icons read as bean, roaster, Add Brew, Brew Shot, scan, gallery;
+  - one stroke weight and one size across the set;
+  - the icons sit well beside the kept SF Symbols;
+  - each tint is readable on its ground at 16 pt;
+  - approve, or list the icons to redraw.
+- acceptance:
+  - The owner's answer is recorded in the issue and in this task's status line ("approved" with the date, or the list of changes).
+  - Changes go back to M14-T43 part 1 and a new sheet, and this task stays open until the owner approves.
+  - The lead closes the issue when the owner approves; only then does M14-T43 part 2 start.
 
 ## M15 AI coach
 
