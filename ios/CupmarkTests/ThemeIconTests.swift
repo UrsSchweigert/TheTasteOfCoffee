@@ -59,22 +59,51 @@ final class ThemeIconTests: XCTestCase {
         XCTAssertEqual(ThemeIcon.brandSpec, ThemeIcon.Spec(base: 24, style: .title3, cap: 40))
     }
 
-    /// The tint of each family is a token: the families that stand on their own ground carry their colour in
-    /// `ICON_FAMILIES` (`scripts/check-ios-colours.mjs`, checked at 4.5:1); `inline` and `control` take the colour of the
-    /// line or the control, so they set none. Every family builds for every kind of source.
-    func testEveryFamilyIsBuiltForEverySource() {
+    /// The tint of each family (T42): the row is caramel, `textSecondary` when disabled and the system red when
+    /// destructive; the plate and the source tile are cream; the hero is caramel; `inline`, `control` and `brand` take the
+    /// colour of the line or the control (the brand mark none at all). The contrast of the tokens is checked at 4.5:1 by
+    /// `scripts/check-ios-colours.mjs`.
+    func testEveryFamilyHasItsTint() {
+        XCTAssertEqual(ThemeIcon.tint(for: .row), .token(Theme.accent))
+        XCTAssertEqual(ThemeIcon.tint(for: .row, isEnabled: false), .token(Theme.textSecondary))
+        XCTAssertEqual(ThemeIcon.tint(for: .row, isDestructive: true), .token(Color.red))
+        XCTAssertEqual(ThemeIcon.tint(for: .row, isEnabled: false, isDestructive: true), .token(Theme.textSecondary))
+        for size in ThemeIcon.PlateSize.allCases {
+            XCTAssertEqual(ThemeIcon.tint(for: .plate(size)), .token(Theme.cream), "plate \(size)")
+        }
+        XCTAssertEqual(ThemeIcon.tint(for: .hero), .token(Theme.accent))
+        XCTAssertEqual(ThemeIcon.tint(for: .source(.appleMaps)), .token(Theme.cream))
+        XCTAssertEqual(ThemeIcon.tint(for: .source(.coffeeDB)), .token(Theme.cream))
+        for style in [Font.TextStyle.footnote, .subheadline, .body, .title3] {
+            XCTAssertEqual(ThemeIcon.tint(for: .inline(style)), .inherited, "inline \(style)")
+        }
+        for size in ThemeIcon.ControlSize.allCases {
+            XCTAssertEqual(ThemeIcon.tint(for: .control(size)), .inherited, "control \(size)")
+        }
+        XCTAssertEqual(ThemeIcon.tint(for: .brand), .inherited)
+        // The tokens differ, so a swapped one is seen.
+        XCTAssertNotEqual(Theme.accent, Theme.cream)
+        XCTAssertNotEqual(Theme.accent, Theme.textSecondary)
+    }
+
+    /// Every family is drawn for every kind of source: the family's own view, rendered to an image, has a size.
+    @MainActor
+    func testEveryFamilyIsDrawnForEverySource() {
         let sources: [ThemeIcon.Source] = [.art(.bean), .system("globe"), .brand(.appBean)]
         let families: [ThemeIcon.Family] = [
-            .row, .inline(.footnote), .control(.pill), .plate(.gear), .plate(.disc), .plate(.badge), .plate(.mini), .hero,
-            .source(.appleMaps), .source(.coffeeDB), .brand
+            .row, .inline(.footnote), .control(.pill), .plate(.gear), .plate(.disc), .plate(.badge), .plate(.mini), .hero, .brand,
         ]
         for source in sources {
             for family in families {
-                _ = ThemeIcon(source, family: family).body
+                let renderer = ImageRenderer(content: ThemeIcon(source, family: family))
+                XCTAssertGreaterThan(renderer.uiImage?.size.width ?? 0, 0, "\(source) in \(family)")
             }
         }
-        _ = ThemeIcon(.art(.trash), family: .row, isDestructive: true).body
-        _ = ThemeRatingBean(fill: 0.5, side: 28).body
+        let tile = ImageRenderer(content: ThemeIcon(.brand(.coffeeDBMarkWhite), family: .source(.coffeeDB)))
+        XCTAssertEqual(tile.uiImage?.size.width ?? 0, ThemeIcon.sourceSpec.base, accuracy: 0.5)
+        let apple = ImageRenderer(content: ThemeIcon(.system("mappin"), family: .source(.appleMaps)))
+        XCTAssertEqual(apple.uiImage?.size.width ?? 0, ThemeIcon.sourceSpec.base, accuracy: 0.5)
+        XCTAssertNotNil(ImageRenderer(content: ThemeRatingBean(fill: 0.5, side: 28)).uiImage)
     }
 
     // MARK: The assets

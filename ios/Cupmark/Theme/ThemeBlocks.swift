@@ -38,15 +38,6 @@ enum ThemeBlockMetrics {
     static let headerGlyphBaseSide: CGFloat = 28
     static let maximumHeaderGlyphSide: CGFloat = 44
     static let headerGlyphPadding: CGFloat = 4
-
-    static func headerGlyphSide(scaled: CGFloat) -> CGFloat {
-        min(scaled, maximumHeaderGlyphSide)
-    }
-
-    /// The glyph grows with the text up to `maximumGlyphSide`.
-    static func glyphSide(scaled: CGFloat) -> CGFloat {
-        min(scaled, maximumGlyphSide)
-    }
 }
 
 extension View {

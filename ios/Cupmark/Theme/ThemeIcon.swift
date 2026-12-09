@@ -70,13 +70,13 @@ struct ThemeIcon: View {
         case .row:
             RowIcon(source: source, isDestructive: isDestructive)
         case .inline(let style):
-            ScaledIcon(source: source, spec: Self.inlineSpec(style), tint: .inherited)
+            ScaledIcon(source: source, spec: Self.inlineSpec(style), tint: Self.tint(for: family))
         case .control(let size):
-            ScaledIcon(source: source, spec: Self.controlSpec(size), tint: .inherited)
+            ScaledIcon(source: source, spec: Self.controlSpec(size), tint: Self.tint(for: family))
         case .plate(let size):
-            ScaledIcon(source: source, spec: Self.plateSpec(size), tint: .token(Theme.cream))
+            ScaledIcon(source: source, spec: Self.plateSpec(size), tint: Self.tint(for: family))
         case .hero:
-            ScaledIcon(source: source, spec: Self.heroSpec, tint: .token(Theme.accent))
+            ScaledIcon(source: source, spec: Self.heroSpec, tint: Self.tint(for: family))
         case .source(let origin):
             SourceTile(source: source, origin: origin)
         case .brand:
@@ -146,10 +146,29 @@ struct ThemeIcon: View {
 
     // MARK: - Drawing
 
-    enum Tint {
-        /// The `foregroundStyle` of the view around it.
+    enum Tint: Equatable {
+        /// The `foregroundStyle` of the view around it (or, for a brand mark, the picture's own colours).
         case inherited
         case token(Color)
+    }
+
+    /// The tint of each family, in one place: the row is caramel (`textSecondary` when disabled, the system red when
+    /// destructive), the plate and the source tile are cream, the hero is caramel, and `inline`, `control` and `brand`
+    /// take none of their own. `ICON_FAMILIES` (`scripts/check-ios-colours.mjs`) checks these at 4.5:1.
+    static func tint(for family: Family, isEnabled: Bool = true, isDestructive: Bool = false) -> Tint {
+        switch family {
+        case .row:
+            if !isEnabled {
+                return .token(Theme.textSecondary)
+            }
+            return .token(isDestructive ? Color.red : Theme.accent)
+        case .plate, .source:
+            return .token(Theme.cream)
+        case .hero:
+            return .token(Theme.accent)
+        case .inline, .control, .brand:
+            return .inherited
+        }
     }
 
     /// An art icon or an SF Symbol in a `side` square, in `tint`.
@@ -225,18 +244,12 @@ private struct RowIcon: View {
 
     var body: some View {
         let side = ThemeIcon.rowSpec.side(scaled: scaledSide)
-        ThemeIcon.glyph(source, side: side, tint: .token(tint))
+        ThemeIcon.glyph(source, side: side, tint: ThemeIcon.tint(for: .row, isEnabled: isEnabled, isDestructive: isDestructive))
             .frame(width: side + ThemeIcon.rowSlotExtra, height: side)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
-    private var tint: Color {
-        if !isEnabled {
-            return Theme.textSecondary
-        }
-        return isDestructive ? Color.red : Theme.accent
-    }
 }
 
 /// One square tile of opaque espresso for where a record comes from. The coffeeDB mark stands in the middle at its own
@@ -259,9 +272,13 @@ private struct SourceTile: View {
                         .scaledToFit()
                         .frame(height: CatalogueRowSource.markHeight * factor)
                         .accessibilityIgnoresInvertColors()
+                } else {
+                    // The coffeeDB tile holds the coffeeDB mark and nothing else; a blank tile would hide the mistake.
+                    let _ = assertionFailure("a coffeeDB source tile needs a brand mark")
+                    EmptyView()
                 }
             case .appleMaps:
-                ThemeIcon.glyph(source, side: tile * ThemeIcon.sourceGlyphShare, tint: .token(Theme.cream))
+                ThemeIcon.glyph(source, side: tile * ThemeIcon.sourceGlyphShare, tint: ThemeIcon.tint(for: .source(origin)))
             }
         }
         .frame(width: tile, height: tile)
@@ -279,7 +296,7 @@ private struct BrandMark: View {
 
     var body: some View {
         let side = ThemeIcon.brandSpec.side(scaled: scaledSide)
-        ThemeIcon.glyph(source, side: side, tint: .inherited)
+        ThemeIcon.glyph(source, side: side, tint: ThemeIcon.tint(for: .brand))
             .clipShape(RoundedRectangle(cornerRadius: side * 0.22, style: .continuous))
             .allowsHitTesting(false)
             .accessibilityHidden(true)

@@ -2626,7 +2626,7 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // scene row's top inset.
   assert.match(shelfCode, /\.safeAreaInset\(edge: \.top, spacing: 0\)\s*\{\s*titleRow\s*\}/);
   assert.match(shelfCode, /\.contentMargins\(\.top, 0, for: \.scrollContent\)/);
-  assert.match(shelfCode, /marbleRow\(horizontal: HomeColumn\.inset, top: HomeSceneLayout\.carouselTopInset, bottom: 0\)/);
+  assert.match(shelfCode, /marbleRow\(horizontal: HomeColumn\.inset, top: HomeSceneLayout\.carouselTop\(rowAbove: hasRowAboveScene\), bottom: 0\)/);
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
   assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 1, 'the name is drawn once, in the top row (M2-T123)');
   assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*ThemeIcon\(\.brand\(\.appBean\), family: \.brand\)/, 'the logo and the name are at the left of the row');
@@ -4005,6 +4005,7 @@ const BRAND_MARKS = ['BrandAppBean', 'BrandCoffeeDBMarkWhite'];
 const SYSTEM_SYMBOL_FILES = [
   'Home/HomeColumn.swift', 'Home/HomeLinkRow.swift', 'Home/YourWeekSection.swift', 'Shelf/ShelfScreen.swift',
   'Shelf/ExploreSection.swift', 'Shelf/NewTodaySection.swift', 'Subscription/SubscriptionSettingsSection.swift',
+  'Nearby/NearbyViews.swift', 'Home/HomeCarouselView.swift', 'Home/HomeViews.swift', 'Subscription/TrialBannerSection.swift',
 ];
 
 /** (a) Files that draw an icon or brand asset themselves: `Image(` or `Image(decorative:` with an `Icon*` or `Brand*` name. */
@@ -4093,7 +4094,7 @@ function systemSymbolProblems(sources) {
   for (const [rel, source] of Object.entries(sources)) {
     if (!SYSTEM_SYMBOL_FILES.includes(rel) && !rel.startsWith('Settings/')) continue;
     stripSwiftComments(source).split('\n').forEach((line, index) => {
-      if (/\bImage\(systemName:/.test(line) && !/Image\(systemName:\s*"chevron\./.test(line)) {
+      if (/\bImage\(systemName:/.test(line) && !/Image\(systemName:\s*(?:"chevron\.|systemName\)|action\.systemImage\))/.test(line)) {
         problems.push(`${rel}:${index + 1}: an SF Symbol that is not a chevron; draw it with ThemeIcon(.system(...), family:): ${line.trim()}`);
       }
     });

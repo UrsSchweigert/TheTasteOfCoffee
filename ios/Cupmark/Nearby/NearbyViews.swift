@@ -62,6 +62,7 @@ struct NearbySection: View {
             }
             .homeRow(above: .block)
             NearbyStrip(kind: kind, content: content, entries: entries, retry: { model.screenAppeared() })
+                .homeColumnMarker(identifier.replacingOccurrences(of: "-header", with: "-strip"))
                 .homeRow(above: .item, horizontal: 0)
         }
     }
@@ -318,6 +319,7 @@ struct PlaceNoteButton: View {
                 open(place)
             } label: {
                 icon
+                    .foregroundStyle(tint)
                     .minimumTapTarget()
             }
             .buttonStyle(.borderless)
@@ -334,6 +336,7 @@ struct PlaceNoteButton: View {
                 }
             } label: {
                 icon
+                    .foregroundStyle(tint)
             }
             .accessibilityLabel(Text(L10n.nearbyNoteButton))
             .accessibilityIdentifier(identifier)
@@ -341,9 +344,7 @@ struct PlaceNoteButton: View {
     }
 
     private var icon: some View {
-        Image(systemName: "note.text")
-            .accessibilityHidden(true)
-            .foregroundStyle(tint)
+        ThemeIcon(.system("note.text"), family: .control(.tile))
             .minimumTapTarget()
     }
 

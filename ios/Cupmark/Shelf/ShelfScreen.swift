@@ -293,6 +293,19 @@ struct ShelfScreen: View {
         return HomeBlocks.list(bagCount: model.rows.count, brewCount: model.brewCount)
     }
 
+    /// Whether a row stands above the scene: the sync issues, the pending beans or the trial banner.
+    private var hasRowAboveScene: Bool {
+        if model.issueCount > 0 || model.questionCount > 0 {
+            return true
+        }
+        switch trialBanner.state(today: API.CalendarDate.utcDay(of: Date())) {
+        case .trial, .trialEnding:
+            return true
+        case .hidden, .afterTrial:
+            return false
+        }
+    }
+
     private func list(screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
         let blocks = blocks
         return List {
@@ -351,7 +364,8 @@ struct ShelfScreen: View {
                     // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
                     isInvitation: blocks.contains(.firstBagInvitation)
                 )
-                .marbleRow(horizontal: HomeColumn.inset, top: HomeSceneLayout.carouselTopInset, bottom: 0)
+                .homeColumnMarker("home-scene")
+                .marbleRow(horizontal: HomeColumn.inset, top: HomeSceneLayout.carouselTop(rowAbove: hasRowAboveScene), bottom: 0)
             }
             if blocks.contains(.addBrew) {
                 addBrewSection

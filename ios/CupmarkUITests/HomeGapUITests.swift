@@ -3,8 +3,8 @@ import XCTest
 /// The title screen's vertical gaps (M14-T45, `docs/design/home-element-system.md`): the distance above every head is
 /// `blockGap` (24 pt), and between a head and its first row, and between two rows of one block, `itemGap` (8 pt). It
 /// is measured on the smallest supported phone (375 points wide: an iPhone SE class simulator) and holds on every
-/// phone at the standard text size, because the tokens do not grow with the text. The shelf scene's own top is not a
-/// gap of the column and is not measured. Nothing is typed (invariant 1).
+/// phone at the standard text size, because the tokens do not grow with the text. The scene's top under the gear row is not a
+/// gap of the column and is not measured; under a row it is (the banner test). Nothing is typed (invariant 1).
 final class HomeGapUITests: XCTestCase {
     private static let tolerance: CGFloat = 0.5
     private static let blockGap: CGFloat = 24
@@ -15,15 +15,19 @@ final class HomeGapUITests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(trialBanner: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             UITestKit.screenArgument, "shelf", UITestKit.noAnimationsArgument, "-CupmarkNoParticles",
             "-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok",
-            "-CupmarkUITestEntitlement", "subscribed", "-CupmarkUITestRankings", "ok",
+            "-CupmarkUITestEntitlement", trialBanner ? "trial" : "subscribed", "-CupmarkUITestRankings", "ok",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ]
+        if trialBanner {
+            // The banner shows with 20 days left; the launch is otherwise the same.
+            app.launchArguments += ["-CupmarkUITestTrialDaysLeft", "20"]
+        }
         app.launch()
         return app
     }
@@ -79,6 +83,13 @@ final class HomeGapUITests: XCTestCase {
             ("home-your-week-plate", "nearby-roasters-header-plate", Self.blockGap, "Your week to the nearby roasters head"),
             ("home-new-today-card", "home-community-header-plate", Self.blockGap, "New today to the Community head"),
             ("home-explore-community-plate", "home-collection-header-plate", Self.blockGap, "Community to Your collection head"),
+            // The nearby block (M14-T45 review): head to strip, and the heads and blocks around it.
+            ("nearby-roasters-header-plate", "nearby-roasters-strip-plate", Self.itemGap, "the nearby roasters head to its strip"),
+            ("nearby-coffee-shops-header-plate", "nearby-coffee-shops-strip-plate", Self.itemGap, "the coffee shops head to its strip"),
+            ("home-lookup-plate", "nearby-coffee-shops-header-plate", Self.blockGap, "the lookup row to the coffee shops head"),
+            ("nearby-coffee-shops-strip-plate", "home-new-today-header-plate", Self.blockGap, "the coffee shop strip to the New today head"),
+            // The scene and its pills are one block.
+            ("home-scene-plate", "home-pills-plate", Self.itemGap, "the scene to the Add Brew pills"),
         ]
         // Every pair is measured, so one that fails does not hide the others.
         continueAfterFailure = true
@@ -89,5 +100,19 @@ final class HomeGapUITests: XCTestCase {
             }
             XCTAssertEqual(gap, token, accuracy: Self.tolerance, "\(name): \(gap) pt, expected \(token)")
         }
+    }
+
+    /// A row above the scene (here the trial banner; the sync issues and the pending beans use the same inset) puts a
+    /// block gap between them: the scene is a block like any other. Under the gear row it has none.
+    @MainActor
+    func testTheSceneIsABlockOfItsOwnUnderTheTrialBanner() throws {
+        let app = launch(trialBanner: true)
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
+        XCTAssertTrue(UITestKit.element("trial-banner", in: app).waitForExistence(timeout: 15), "the trial banner did not appear")
+        guard let gap = distance(from: "trial-banner-card-plate", to: "home-scene-plate", in: app) else {
+            XCTFail("the banner and the scene were never on the screen together")
+            return
+        }
+        XCTAssertEqual(gap, Self.blockGap, accuracy: Self.tolerance, "the trial banner to the scene: \(gap) pt, expected \(Self.blockGap)")
     }
 }

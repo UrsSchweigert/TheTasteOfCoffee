@@ -61,6 +61,7 @@ struct TrialBannerSection: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(HomeColumn.contentPadding)
                     .homeRowPlate()
+                    .homeColumnMarker("trial-banner-card")
                     .homeRow(above: .block)
             }
         }

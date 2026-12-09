@@ -1085,6 +1085,9 @@ final class HomeSceneLayoutTests: XCTestCase {
     /// a fifth of the screen on 375 by 667 and 393 by 852; the scene does not depend on the text size).
     func testTheGearRowIsReservedAndTheSceneHasNoTopInset() {
         XCTAssertEqual(HomeSceneLayout.carouselTopInset, 0)
+        XCTAssertEqual(HomeSceneLayout.carouselTop(rowAbove: false), 0)
+        // A row above the scene (sync issues, pending beans, trial banner): the scene is a block of its own.
+        XCTAssertEqual(HomeSceneLayout.carouselTop(rowAbove: true), HomeGap.block.points)
         XCTAssertGreaterThanOrEqual(HomeSceneLayout.gearRowHeight, 44)
         for (rowWidth, screenHeight) in [(CGFloat(361), CGFloat(852)), (343, 667)] {
             let layout = HomeSceneLayout(width: rowWidth, screenHeight: screenHeight)
@@ -1161,15 +1164,6 @@ final class HomeSceneLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(layout.labelOrigin.y + layout.labelSize.height, layout.bagHeight)
     }
 
-    /// Owner, M2-T59: the scan icon is at most about 40 % of the tile's width, and Dynamic Type scales it
-    /// only up to that cap.
-    func testTheScanIconIsAtMostFortyPercentOfTheTile() {
-        let tile = HomeSceneLayout(width: 393, screenHeight: 852).bagWidth
-        XCTAssertEqual(HomeSceneLayout.scanIconSide(scaled: 26, tileWidth: tile), 26, accuracy: 0.001, "small enough: as scaled")
-        XCTAssertEqual(HomeSceneLayout.scanIconSide(scaled: 26 * 3, tileWidth: tile), tile * 0.4, accuracy: 0.001, "capped at 40 %")
-        XCTAssertLessThanOrEqual(HomeSceneLayout.scanIconSide(scaled: 500, tileWidth: tile), tile * 0.4 + 0.001)
-    }
-
     /// M2-T90: the name on a bag is two points larger than before (it was 10 pt, capped at 14), still capped.
     func testTheBagNameIsTwoPointsLargerAndStillCapped() {
         XCTAssertEqual(HomeSceneLayout.bagNameBaseSize, 10 + 2)
@@ -1226,9 +1220,7 @@ final class TitlePillMetricsTests: XCTestCase {
         XCTAssertEqual(EqualHeightPills.pillWidth(count: 2, width: 10, stacked: false, spacing: 12), 0, "never negative")
     }
 
-    func testTheIconScalesWithTheTextOnlyUpToACap() {
-        XCTAssertEqual(TitlePillMetrics.iconSide(scaled: 30), 30)
-        XCTAssertEqual(TitlePillMetrics.iconSide(scaled: 30 * 3), TitlePillMetrics.maximumIconSide)
+    func testTheIconCapOfAPillIs44() {
         XCTAssertEqual(TitlePillMetrics.maximumIconSide, 44)
     }
 

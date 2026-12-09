@@ -96,6 +96,13 @@ struct HomeSceneLayout: Equatable, Sendable {
     /// The scene row's own top inset (the list's default 6 pt is taken away).
     static let carouselTopInset: CGFloat = 0
 
+    /// The scene row's top inset: nothing when the scene is the first row under the gear row, `blockGap` when a row
+    /// (the sync issues, the pending beans, the trial banner) is above it, so the scene is one block like any other
+    /// (M14-T45).
+    static func carouselTop(rowAbove: Bool) -> CGFloat {
+        rowAbove ? HomeGap.block.points : carouselTopInset
+    }
+
     // MARK: - The shelf layers
 
     /// The back layer starts below the bags' heads: bag height minus the bags' base on it.
@@ -150,15 +157,6 @@ struct HomeSceneLayout: Equatable, Sendable {
     /// a neighbouring page shows at the shelf's edge (M2-T107).
     static func isOnPage(index: Int, selectedIndex: Int, perPage: Int) -> Bool {
         index >= selectedIndex && index < selectedIndex + max(1, perPage)
-    }
-
-    /// The scan icon is at most this share of the tile's width (owner, M2-T59: about 40 %).
-    static let scanIconMaxFraction: CGFloat = 0.40
-
-    /// The side of the scan icon: it scales with Dynamic Type (`scaled`) up to a cap of 40 % of the
-    /// tile's width.
-    static func scanIconSide(scaled: CGFloat, tileWidth: CGFloat) -> CGFloat {
-        min(scaled, tileWidth * scanIconMaxFraction)
     }
 
     /// The name on a bag (M2-T90): 12 pt at the default text size (it was 10), scaled with Dynamic Type

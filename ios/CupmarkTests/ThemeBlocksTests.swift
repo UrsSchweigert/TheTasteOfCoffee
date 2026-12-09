@@ -14,9 +14,7 @@ final class ThemeBlocksTests: XCTestCase {
         XCTAssertEqual(ThemeBlockMetrics.readableWidth, 520, "a message card stays readable on an iPad")
     }
 
-    func testTheBeanGlyphGrowsWithTheTextOnlyUpToACap() {
-        XCTAssertEqual(ThemeBlockMetrics.glyphSide(scaled: 56), 56)
-        XCTAssertEqual(ThemeBlockMetrics.glyphSide(scaled: 56 * 3), ThemeBlockMetrics.maximumGlyphSide)
+    func testTheBeanGlyphCapIsTheBadgeCap() {
         XCTAssertEqual(ThemeBlockMetrics.maximumGlyphSide, 96)
         XCTAssertEqual(ThemeBlockMetrics.glyphBaseSide, 56)
     }
@@ -116,9 +114,7 @@ final class ThemeBlocksTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(ThemeBlockMetrics.chipMinimumHeight, 44)
     }
 
-    func testTheHeaderGlyphGrowsWithTheTextOnlyUpToACap() {
-        XCTAssertEqual(ThemeBlockMetrics.headerGlyphSide(scaled: 28), 28)
-        XCTAssertEqual(ThemeBlockMetrics.headerGlyphSide(scaled: 28 * 4), ThemeBlockMetrics.maximumHeaderGlyphSide)
+    func testTheHeaderGlyphCapIs44() {
         XCTAssertEqual(ThemeBlockMetrics.maximumHeaderGlyphSide, 44)
     }
 

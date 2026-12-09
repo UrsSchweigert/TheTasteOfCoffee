@@ -149,6 +149,7 @@ struct RoasterLookupRow: View {
             } else {
                 lookupRow
                     .homeRowPlate()
+                    .homeColumnMarker("home-lookup")
                     .homeRow(above: .block)
             }
         }

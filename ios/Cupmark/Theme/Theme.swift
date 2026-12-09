@@ -409,10 +409,6 @@ enum TitlePillMetrics {
     static let minimumHeight: CGFloat = 56
     /// The icon scales with the text up to this side.
     static let maximumIconSide: CGFloat = 44
-
-    static func iconSide(scaled: CGFloat) -> CGFloat {
-        min(scaled, maximumIconSide)
-    }
 }
 
 /// The picture of a pill, drawn behind the label of a `TitlePillButtonStyle`. The 700 by 180 art
