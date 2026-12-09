@@ -51,3 +51,6 @@ The owner reopened the scope of version 1 for affiliate links and roaster deals 
 
 ## Consequences
 docs/03 changes its scope line; docs/08 and docs/04 follow. The lawyer questions are M12-T2; the owner's human tasks are M12-T3 (point i), M12-T4, M12-T43 to M12-T47. Prod stays off until the owner's go.
+
+## Addendum (2026-12-09): ADR 0086, ADR 0087
+Where combined data is used to negotiate deals and discounts with roasters, only combined numbers with at least 3 distinct people leave the operator, and no personal or per-person data; the consent text names this purpose (ADR 0087).

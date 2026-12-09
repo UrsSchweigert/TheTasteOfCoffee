@@ -6,7 +6,7 @@ Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
-Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) M14 (design review: flow, density and delight) and M15 (AI coach, ADR 0078; built after the dial-in tasks M12-T20 to T22 and before the release gates of M6) sit at the end of this file.
+Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) M14 (design review: flow, density and delight) and M15 (AI coach, ADR 0078; built after the dial-in tasks M12-T20 to T22 and before the release gates of M6) and M16 (operator shelf statistics, ADR 0086, built dark) sit at the end of this file.
 
 ---
 
@@ -5581,6 +5581,16 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Tests: node tests with a fake AWS (apply, refusals, remove never touches other items); a backend test through the item decoders and `rebuild()` (every cup counts, 3 raters give aggregates, 20 give top items); every id from `contracts/vocabulary/`.
   - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
 
+### M7-T140 iOS: a source mark on every row of More Artisans (roaster icon for Apple rows, CoffeeDB logo for CoffeeDB rows)
+- status: blocked (the CoffeeDB logo needs CoffeeDB's written permission and the terms read first; the Apple rows can go ahead)
+- owner: ios-engineer
+- depends: M7-T132, M7-T125
+- implements: owner phone check #462, 2026-12-09 (check 1: "those do - all other roasters do not")
+- acceptance:
+  - Apple Maps rows get the roaster icon (the same artwork as today's CoffeeDB mark, so every row has a mark); CoffeeDB rows get the CoffeeDB logo in a colour that fits the app, only if CoffeeDB allows it in writing (its terms of 2 December 2026, ADR 0067, forbid copying; a human issue asks them); until then CoffeeDB rows keep the roaster icon.
+  - Where the credit is shown, the Apple Maps credit appears for Apple rows ("Apple Maps"), the "Data by coffeeDB" credit for CoffeeDB rows; no row is left without its source.
+  - Wraps at all text sizes; hidden from VoiceOver as decoration with the credit read in the row label; tests (pixel test like M7-T132 for the icon) and a UI test. No new SDK, no network fetch of the logo (bundled image only).
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
@@ -8189,3 +8199,220 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
   - A pure ranking rule over the person's own ratings, with tests; with too few rated brews it says so and ranks nothing.
   - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or over the cap the ranked list still works. Scanning here adds nothing to the shelf.
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
+
+## M16 Operator shelf statistics
+
+Owner request, 2026-12-09, decided by the owner: the operator (admin page only, never the app, never a user-facing endpoint) sees for every coffee how many different people have it on a shelf, how many of those bags are finished, and how long bags stayed on the shelf until used up (a boxplot of the days with P5, P25, P50, P75, P95 and the count of finished bags; no mean, owner rule of 2026-12-09 for the admin panel; the app keeps its averages). Exact numbers, also below 3 people; no names, no user ids, no per-person view. This is an exception to invariant 4, recorded in ADR 0086; `CLAUDE.md` is changed by the lead after the owner approves the wording. Built dark, switch off by default per stage. Today the server stores `createdAt` for every shelf entry (the day the bag was added, offline bags stamped at sync, accepted) but no finished date, so the contract adds `finished_date` first. Only people with a new separate opt-in `contribute_shelf_statistics` are counted (not the aggregates consent). Contract, store, sync and the consent screen each stand alone. Task ids assume no other M16 section appears in parallel.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (contract) | M16-T1 | `finished_date` |
+| alone (store) | M16-T2 | local store |
+| alone (sync) | M16-T3 | outbox and pull |
+| alone (contract) | M16-T4 | admin read route |
+| alone (contract) | M16-T5 | consent flag |
+| shelf-stats-backend | M16-T6, T7 | server fields |
+| alone (store) | M16-T8 | local flag |
+| alone (sync) | M16-T9 | profile PUT |
+| alone (ios) | M16-T10 | consent screen and Settings |
+| alone (infra) | M16-T21 | route, switch parameter, narrow IAM |
+| shelf-stats-backend-2 | M16-T11, T12 | nightly pass, route and structural test |
+| alone (admin page) | M16-T13 | view |
+| alone (human) | M16-T14, T15 | wording; lawyer and go |
+
+### M16-T1 Contract: `finished_date` on a shelf entry
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: ADR 0086 point 3; ADR 0038
+- acceptance:
+  - `ShelfEntryInput` gets an optional `finished_date` (`CalendarDate`): only valid when `finished` is true, absent otherwise; the description says it is the device's local calendar date and can be faked; a PUT is a full replace, so a client sends the current value; the API minor version rises; the export gets a column `finished_date`; generated schemas and `ios/Cupmark/Generated/API.swift` follow. The added day is not a field: the server's `createdAt` is used and stays out of the API.
+  - Contract tests and `scripts/check-no-free-text.sh` pass.
+
+### M16-T2 iOS: store the finished date
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M16-T1
+- implements: ADR 0086 point 3
+- acceptance:
+  - A new optional attribute (local schema version step, lightweight migration; old bags keep none, no backfill). Switching a bag to finished (switch or swipe) sets it to today's local calendar date; putting it back clears it; editing the bag, changing its bean or a sync pull keeps it. No new control, no typed text.
+  - Tests: migration; flip, unflip and flip again; changing the bean resets nothing; an edit of another field keeps the date.
+
+### M16-T3 iOS: sync the finished date
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T2, M16-T6
+- implements: ADR 0086 point 3; ADR 0025 rules unchanged
+- acceptance:
+  - `finished_date` travels in the outbox create and replace and is read back from the pull; absent stays absent; conflict and replay tests; a bag finished on one device shows its date on another; `scripts/check-no-free-text.sh` passes.
+
+### M16-T4 Contract: the admin read route for shelf statistics
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: ADR 0086
+- implements: ADR 0086 points 1, 2
+- acceptance:
+  - `contracts/admin.openapi.yaml` gets `GET /admin/shelf_stats` (operator only, paging by bean id) returning per bean id: `people`, `bags`, `finished_bags`, `finished_with_date`, `left_out` (integers) and `days_until_finished` as `p5`, `p25`, `p50`, `p75`, `p95` (numbers, linear interpolation, absent when n = 0) and `n`; plus `computed_at` and `enabled`. No mean or median field; the percentile method is written in the schema description. `additionalProperties: false`; no user id, shelf entry id, name or string other than the bean id and the timestamp; the lint proves the route is not in `openapi.yaml`. Generated types follow.
+
+### M16-T5 Contract: the consent flag for shelf statistics
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: ADR 0086
+- implements: ADR 0086 point 4
+- acceptance:
+  - `Consent` gets an optional boolean `contribute_shelf_statistics`: default false, absent means false, set only by the person, described as "my shelf contents feed combined statistics per coffee that only the operator sees, without a name"; `contribute_to_aggregates` stays as it is and the two are independent. A `PUT /profile` that omits the field sets it to false (full replace; the description says so). The profile export gets a column. Minor version rise, generated types follow; tests and `scripts/check-no-free-text.sh` pass.
+
+### M16-T6 Backend: accept and store the finished date
+- status: todo
+- owner: backend-engineer
+- batch: shelf-stats-backend
+- depends: M16-T1
+- implements: ADR 0086 point 3
+- acceptance:
+  - `POST /shelf` and `PUT /shelf/{id}` store `finished_date`, reject it when `finished` is not true or when it is more than one day in the future (400); returned as stored; the export column is filled; existing entries are untouched; an older app build that omits it simply stores none (a full replace may clear it: the person put the bag back or the build is old, both safe). Tests for create, replace, clear and the export.
+
+### M16-T7 Backend: store and return the consent flag
+- status: todo
+- owner: backend-engineer
+- batch: shelf-stats-backend
+- depends: M16-T5
+- implements: ADR 0086 point 4
+- acceptance:
+  - `PUT /profile` stores `contribute_shelf_statistics` as given (absent stored as false), `GET /profile` and the export return it; withdrawing it is a plain PUT. Tests, including that an old body without the field gives false and that the aggregates flag is untouched by it.
+
+### M16-T8 iOS: store the shelf-statistics consent
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M16-T5
+- implements: ADR 0086 point 4
+- acceptance:
+  - The local consent record gains the flag (default false, migration keeps false for everyone, never pre-set, never derived from the aggregates consent); the unit tests prove a migrated store has false and nothing else changes.
+
+### M16-T9 iOS: sync the shelf-statistics consent
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T7, M16-T8
+- implements: ADR 0086 point 4
+- acceptance:
+  - The profile PUT carries the flag with the current value; the pull and a second device show the same value; a failed PUT is retried like the aggregates consent; tests for replay and for a device that has never seen the flag.
+
+### M16-T10 iOS: the choice in onboarding and Settings
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M16-T9, M16-T14
+- implements: ADR 0086 point 4; the consent wording of M16-T14
+- acceptance:
+  - A separate control, off by default, with the approved wording en and de (including the reason line about deals and discounts with roasters, and no wording that calls sharing required or necessary), in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
+
+### M16-T11 Backend: the nightly shelf pass
+- status: todo
+- owner: backend-engineer
+- batch: shelf-stats-backend-2
+- depends: M16-T4, M16-T6, M16-T7, M16-T21
+- implements: ADR 0086 points 3 to 6
+- acceptance:
+  - `ShelfItem` (or a scan-only schema) must read `createdAt`: today it does not list it and zod strips unknown keys, so the pass would see no start day.
+  - In the existing nightly job, behind the stage switch (off by default): per bean, from the shelf entries of people whose profile has `contribute_shelf_statistics` true: distinct people, bags, finished bags, finished with a finished date, left out (finished date before the `createdAt` day), and the five percentiles of the days (`createdAt` UTC day to `finished_date`, linear interpolation) plus n; no mean. Written as one item per bean under an admin-only prefix that carries no user id or shelf entry id and a `computed_at`; the set is replaced each night.
+  - Switch off: the stored set is deleted and nothing is computed. A failed or partial scan writes no statistics items.
+  - Tests: one person (exact, not suppressed); a person who consented only to aggregates is not counted; a person with only the new flag is counted; withdrawn flag and deleted account vanish at the next run; one person with two bags of a bean counts one person; percentiles for n = 1, 2, 5 and an even and odd n against hand-computed values, no mean in the item; a finished bag without a date or an old bag has no duration; switch off removes the items; a failed scan leaves no new items.
+
+### M16-T12 Backend: serve the statistics to the operator only
+- status: todo
+- owner: backend-engineer
+- batch: shelf-stats-backend-2
+- depends: M16-T11, M16-T21
+- implements: ADR 0086 point 2
+- acceptance:
+  - The admin handler serves the route behind the operator authorizer; a non-operator gets 403; switch off answers `enabled: false` and no numbers. Every admin of the operator group can read it (ADR 0086).
+  - Structural test: no file under the app API handlers, the export, `readAggregate` or the paid routes imports the statistics module or its key prefix, and no app response schema contains the statistics item's shape (its field set, not bare words such as `n` or `bags`). `npm test` in `backend/` passes.
+
+### M16-T13 Admin page: the shelf statistics view
+- status: todo
+- owner: backend-engineer
+- batch: alone (admin page)
+- depends: M16-T12
+- implements: ADR 0086 point 1
+- acceptance:
+  - A table per coffee (bean id resolved to the bean's catalogue name by the page's existing lookup, sortable): a boxplot per coffee (whiskers p5 and p95, box p25 to p75, line p50, drawn as SVG without a third-party script), the five numbers and n under it and on hover, a dashed box with the words "few bags" when n is below 5, nothing drawn when n = 0, the people and finished counts, the time of the last computation, a plain line that below 3 people the numbers describe real people; hidden while `enabled` is false. No per-person view, no export of the table, no new typed input. Rendered as text; tests like the other admin views.
+
+### M16-T14 Docs: invariant 4 exception, wording and consent text
+- status: blocked (waits for the owner's approval of the wording; the `CLAUDE.md` part is already merged in PR #464, so do not do it twice; what is left is the consent text)
+- owner: planner (the lead, after the owner approves)
+- batch: alone (human)
+- depends: ADR 0086
+- needs: human. The owner approves the wording of the exception for `CLAUDE.md` invariant 4; the lead then edits `CLAUDE.md` and `.claude/` in their own pull request.
+- acceptance:
+  - `CLAUDE.md` names ADR 0086 next to invariant 4; the consent text in en and de (the new separate choice in onboarding screen two, the full text behind the info icon, the Settings row, the privacy page) says that shelf contents feed combined statistics per coffee that only the operator sees, without a name, and gives the reason in plain words: combined numbers help us evaluate coffees and negotiate deals and discounts with roasters (ADR 0087 text proposals, en and de). It never says sharing is mandatory or necessary ("helps us", not "required"), names the commercial purpose, and says no personal or per-person data goes to roasters. The app change is M16-T10.
+
+### M16-T15 Human: lawyer check and the owner's go
+- status: blocked (owner action)
+- owner: human
+- batch: alone (human)
+- depends: M16-T13, M16-T14
+- needs: human. A `human` issue with: the lawyer reads the consent wording, the separate opt-in and the exception (a one-person coffee allows inference by someone who knows the person; every admin of the operator group sees the numbers, so the lawyer and the owner also decide whether to keep the group or limit the route to the owner); the owner agrees the consent text and the switch-on per stage; the lawyer also checks that the purpose (negotiating deals with roasters using combined data) is named, that the text never calls sharing required, and that no personal or per-person data goes to roasters (ADR 0086, 0087); after a dev run the owner reads the page. Until the switch is on and the wording is live nothing is counted.
+- acceptance:
+  - Answers and the go are recorded in the issue; each required change is a task.
+
+### M16-T16 Contract: the default of the sharing consent (built dark)
+- status: blocked (waits for the lawyer's answer in M16-T20 on whether the pre-set switch is allowed; the owner decision of 2026-12-09 is in ADR 0087)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M16-T5, M16-T20
+- implements: ADR 0087 points 1, 3, 4
+- acceptance:
+  - The descriptions of `Consent` say what a new person's default is and that the server never rewrites a stored value; no field changes shape. If the lawyer's answer needs a recorded "asked again" marker or a notice version, it is added here, optional and absent for everyone; `scripts/check-no-free-text.sh` and contract tests pass.
+
+### M16-T17 iOS store: the default is a build switch, stored choices never change
+- status: blocked (waits for M16-T16)
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M16-T8, M16-T16
+- implements: ADR 0087 point 3, 5
+- acceptance:
+  - A new account's consent record starts with the default of a build-time switch that is off (so false) until M16-T20; every existing record keeps its value through the migration, proved by tests (true stays true, false stays false, absent stays absent as false); the switch is not in an App Store build until M16-T20.
+
+### M16-T18 iOS sync: the default reaches the server only by the person's own choice
+- status: blocked (waits for M16-T17)
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T9, M16-T17
+- implements: ADR 0087 points 3, 5
+- acceptance:
+  - A pre-set value is sent with the first profile PUT of a new account only when the build switch is on; a pull or a second device never changes a stored choice; replay and conflict tests; a person who switched it off is never switched on by a sync.
+
+### M16-T19 iOS: onboarding page and Settings row with the pre-set switch
+- status: blocked (waits for M16-T18, the lawyer's wording in M16-T20 and the owner's go)
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M16-T18, M16-T20, M16-T10
+- implements: ADR 0087 points 1, 2
+- acceptance:
+  - With the build switch on: onboarding screen two lists both sharing choices (ratings, shelf statistics) with the approved short text and the reason line (combined numbers help us negotiate deals and discounts with roasters; never "required" or "necessary"), the switches pre-set as approved and one clear tap to turn it off on that page; the Settings row shows and changes the state for free and paid people; with the switch off nothing changes from today. If the lawyer says it must stay an active tick, this task is closed unbuilt. Strings en and de through the catalogue, VoiceOver, 44 pt, UI tests for default on, turning off on the page, turning off and on in Settings, and an existing person's stored choice unchanged; the smoke set and `scripts/check-no-free-text.sh` pass.
+
+### M16-T20 Human: the lawyer decides whether a default-on sharing switch is allowed
+- status: blocked (owner action; release gate for M16-T16 to T19)
+- owner: human
+- batch: alone (human)
+- depends: ADR 0087
+- needs: human. A `human` issue for the owner with this text: "The owner wants data sharing on by default, with a way for anyone to turn it off. A pre-ticked box is generally not valid consent under the GDPR (CJEU Planet49). Ask the lawyer: (a) can a pre-set switch work as consent in any wording, (b) can the sharing rest on another legal basis such as legitimate interest, with a notice and an easy objection, or (c) must it stay an active tick; (d) the exact screen wording in en and de and the privacy page; (e) whether people who joined before the change must be asked again; (f) whether the shelf statistics flag of ADR 0086 may share the default; (g) the App Privacy answers; (h) that the commercial purpose (negotiating deals and discounts with roasters using combined data) is named in the consent text and the privacy page, that the text says "helps us" and never that sharing is required, and that no personal or per-person data is passed to roasters (only combined numbers with at least 3 people leave the operator; the exact admin-only numbers never do). Until the answer the default stays off and nothing ships." The owner also decides after the answer; if the answer is (c) the ADR is withdrawn and T16 to T19 are closed unbuilt.
+- acceptance:
+  - The answer and the owner's go are recorded in the issue; each required change is a task; the build switch is turned on only after both.
+
+### M16-T21 Infra: the route, the switch parameter and the narrowest IAM for the shelf statistics
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M16-T4
+- implements: ADR 0086 points 2, 6; ADR 0054 guardrails for any dev deploy
+- acceptance:
+  - `GET /admin/shelf_stats` is added to the fixed admin route list in `infra/src/admin.ts` behind the operator authorizer, and the route-count test in `infra/test/admin.test.ts` (today exactly 10 routes) is updated to 11 with a test that the route is operator-only.
+  - A stage switch for the feature is an SSM parameter created in infra like the existing switches (`infra/src/api.ts`), value off by default in every stage. The admin-read role may read only that one parameter (docs/05 says the role has no write, Scan, S3 or SSM today: this is the one narrow exception, written there); the nightly role may read it and may delete only the statistics items (the admin-only key prefix) when the switch is off, and write them when on; no new Scan permission for the admin-read role, no new resource with a fixed fee.
+  - docs/05 is updated (route list, the exception, the roles); `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
