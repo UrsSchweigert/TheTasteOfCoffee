@@ -5570,6 +5570,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The header and the VoiceOver label of a card ("<coffee>, <roaster>, highlight of the day" / "..., Highlight des Tages") use the new names, through the String Catalog only; the keys (`home.new_today.*`) and identifiers (`home-new-today-*`) stay. docs/04, docs/design/title-screen-look.md and ios/README.md name the new title; tests that match the text follow. The texts of M7-T131 and M7-T135 and ADR 0073 keep "New today" as history.
 - note (2026-12-09, ios-engineer): reviewer note: strings only plus tests (`NewTodayTests`, `NewTodayUITests`); `check-ios-strings` and the script tests pass.
 
+### M7-T139 Dev tooling: made-up raters in the dev stage
+- status: in-progress
+- owner: backend-engineer
+- batch: alone (touches a real, if dev, account)
+- depends: M3-T9
+- implements: owner decision 2026-12-09 ("fake raters in the dev server"); ADR 0085; addendum to ADR 0054 guardrail 4
+- acceptance:
+  - `scripts/seed-dev-test-data.mjs`: dry run by default, `--apply` writes; refuses any stage but dev, a table not named `cupmark-dev-...`, an untagged table or the wrong account (`--account`); `--remove` lists and `--remove --apply` deletes exactly the items under the reserved prefix.
+  - Tests: node tests with a fake AWS (apply, refusals, remove never touches other items); a backend test through the item decoders and `rebuild()` (every cup counts, 3 raters give aggregates, 20 give top items); every id from `contracts/vocabulary/`.
+  - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
