@@ -374,7 +374,7 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     /// The launch of Explore's audit (M4-T25).
     @MainActor
     func testExploreAppears() throws {
-        appears(.explore) { app in app.descendants(matching: .any)["explore-five-raters"] }
+        appears(.explore) { app in app.descendants(matching: .any)["explore-min-raters"] }
     }
 
     // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsARowInSettings

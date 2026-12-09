@@ -27,10 +27,10 @@ struct BeanPageMethod: Identifiable, Equatable, Sendable {
 }
 
 /// What the bean page shows (M4-T25, docs/04 F4): every number is the server's, as sent. An optional part the server
-/// withheld (fewer than 5 contributors to that part) is nil or absent and is simply not shown; nothing is computed,
+/// withheld (fewer than the minimum of contributors to that part) is nil or absent and is simply not shown; nothing is computed,
 /// counted or filled in on the device.
 struct BeanPageNumbers: Equatable, Sendable {
-    /// The server's number of distinct raters (5 or more).
+    /// The server's number of distinct raters (the minimum or more).
     let raters: Int
     let verified: Bool?
     let overall: Double
@@ -53,7 +53,7 @@ struct BeanPageNumbers: Equatable, Sendable {
 enum BeanPageState: Equatable, Sendable {
     case loading
     case numbers(BeanPageNumbers)
-    /// Fewer than 5 raters: the sentence, never a number.
+    /// Fewer than the minimum of raters: the sentence, never a number.
     case notEnoughRatings
     /// The numbers are too old (`not_available`).
     case notAvailable
@@ -63,7 +63,7 @@ enum BeanPageState: Equatable, Sendable {
     case failed
 
     /// The state for a 200 answer. A user the device does not know to be entitled gets the overall only, even if a
-    /// body held more. A body with fewer than 5 raters, or a number off its bounds (a mean off the bean scale, a spread
+    /// body held more. A body with fewer than the minimum of raters, or a number off its bounds (a mean off the bean scale, a spread
     /// over 2, a share outside 0 to 1), shows none of its numbers.
     static func state(from body: API.Community, entitlement: Entitlement?) -> BeanPageState {
         switch body.status {

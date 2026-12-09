@@ -131,14 +131,14 @@ final class CommunityNumbersUITests: XCTestCase {
         XCTAssertTrue((withCommunity.firstMatch.value as? String ?? "").contains("Community average 3.7 of 5, from 12 raters"))
     }
 
-    /// A bean under 5 raters says so and shows no number.
+    /// A bean under 3 raters says so and shows no number.
     @MainActor
-    func testABeanUnderFiveRatersSaysNotEnoughRatingsYet() throws {
+    func testABeanUnderThreeRatersSaysNotEnoughRatingsYet() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", communityArgument, "not-enough"])
         XCTAssertTrue(openBagWithAverages(app), "the bag with averages did not open")
         XCTAssertTrue(element("coffee-averages-community-not-enough", in: app).waitForExistence(timeout: 15), "no 'not enough ratings' line")
         let withCommunity = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND value CONTAINS %@", "coffee-average-row", "Community"))
-        XCTAssertEqual(withCommunity.count, 0, "a number is shown for a bean under 5 raters")
+        XCTAssertEqual(withCommunity.count, 0, "a number is shown for a bean under 3 raters")
     }
 
     /// No answer from the server (the stub's 503, as offline): nothing community shows and the averages still do.
