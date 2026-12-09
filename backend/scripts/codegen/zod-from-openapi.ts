@@ -68,6 +68,8 @@ const ANNOTATIONS = new Set([
   'x-audit-list',
   'x-audit-keys',
   'x-audit-settings-range',
+  // The capture lists of the admin document (ADMIN_ENUMS in contracts/lib/admin.mjs; M11-T3).
+  'x-admin-enum',
 ]);
 
 /** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */

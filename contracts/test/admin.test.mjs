@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import {
   ADMIN_CATALOGUE_TEXT,
   ADMIN_CURATED_TEXT,
+  ADMIN_ENUMS,
+  ADMIN_OWN_RECORD_WRITES,
+  ADMIN_SHARED_DRY_RUNS,
   ADMIN_RAW_RESPONSES,
   checkAdminCuratedText,
   ADMIN_RESPONSE_ONLY_FIELDS,
@@ -110,15 +113,25 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/contributions', 'GET /admin/photos/{photo_id}', 'GET /admin/curated_makers', 'GET /admin/curated_entries', 'GET /admin/contributors',
     // After the M8-T1 review: the unverified-bean queue and one code's state.
     'GET /admin/unverified_beans', 'GET /admin/contributors/{contributor_code}',
+    // M11-T3 and M11-T25, ADR 0088.
+    'GET /admin/visits', 'GET /admin/visits/{visit_id}/captures', 'GET /admin/barcodes/{barcode}',
   ];
   const writes = [
     '/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link',
     '/admin/curated_makers', '/admin/curated_entries', '/admin/curated_publications', '/admin/contribution_rejections', '/admin/contributors',
   ];
   assert.deepEqual(found.filter((r) => r.startsWith('GET')).sort(), reads.sort());
+  // The capture writes: own-record writes (ADMIN_OWN_RECORD_WRITES) and the shared capture-picture pair (ADMIN_SHARED_DRY_RUNS).
+  const captureWrites = [
+    'POST /admin/visits', 'POST /admin/visits/{visit_id}/captures', 'POST /admin/captures/{capture_id}/photos',
+    'POST /admin/captures/{capture_id}/photos/{photo_id}/complete', 'PUT /admin/captures/{capture_id}/ean',
+    'DELETE /admin/captures/{capture_id}/photos/{photo_id}', 'DELETE /admin/captures/{capture_id}',
+    'POST /admin/curated_entries/{entry_id}/capture_picture', 'POST /admin/curated_entries/{entry_id}/capture_picture/dry_run',
+    'DELETE /admin/curated_entries/{entry_id}/capture_picture',
+  ];
   assert.deepEqual(
-    found.filter((r) => r.startsWith('POST')).sort(),
-    writes.flatMap((route) => [`POST ${route}`, `POST ${route}/dry_run`]).sort(),
+    found.filter((r) => !r.startsWith('GET')).sort(),
+    [...writes.flatMap((route) => [`POST ${route}`, `POST ${route}/dry_run`]), ...captureWrites].sort(),
   );
   // Read first: no read-only path is listed after a write-only path.
   const kinds = Object.values(doc.paths).map((item) => ('get' in item ? 'r' : 'w')).join('');
@@ -126,7 +139,9 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
 });
 
 test('every write route requires a confirmation_id returned by a dry-run route', () => {
-  const writes = ops(doc).filter(({ method, route }) => method !== 'get' && !route.endsWith('/dry_run'));
+  // The 11 pairs of ADR 0048; the capture writes are tested below (ADMIN_OWN_RECORD_WRITES, ADMIN_SHARED_DRY_RUNS).
+  const own = Object.keys(ADMIN_OWN_RECORD_WRITES);
+  const writes = ops(doc).filter(({ method, route, op }) => method !== 'get' && !route.endsWith('/dry_run') && !own.includes(op.operationId) && !route.includes('/capture_picture'));
   assert.equal(writes.length, 11);
   for (const { route, op } of writes) {
     const body = schemas(doc)[op.requestBody.content['application/json'].schema.$ref.split('/').pop()];
@@ -228,8 +243,10 @@ test('structure fails: a write without a dry-run route, a dry run without a writ
 test('structure fails: a write that answers no 409, returns the wrong body, or uses another method', () => {
   assertProblem(checkAdminStructure(broken((d) => { delete d.paths['/admin/thresholds'].post.responses['409']; })), 'must answer 409');
   assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/thresholds'].post.responses['200'].content['application/json'].schema.$ref = '#/components/schemas/DryRun'; })), 'must return $ref #/components/schemas/Applied');
-  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/overrides'].put = d.paths['/admin/overrides'].post; })), 'put is not allowed');
-  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/overrides'].delete = d.paths['/admin/overrides'].post; })), 'delete is not allowed');
+  // put and delete exist now (M11-T3), but only as a listed own-record write or the shared capture-picture removal.
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/overrides'].put = d.paths['/admin/overrides'].post; })), 'writes are POST only');
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/overrides'].delete = d.paths['/admin/overrides'].post; })), 'DELETE must not have a body');
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/overrides'].patch = d.paths['/admin/overrides'].post; })), 'patch is not allowed');
 });
 
 test('structure fails: a route outside /admin, a route without a token, without 403, with a body on GET', () => {
@@ -317,7 +334,7 @@ test('the marked message is the only string the generic lint lets through withou
 
 test('bindings fail: an enum that differs from its list, without a binding, or from an unknown list', () => {
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.push('delete_user'); }), audit), 'not in the list delete_user');
-  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing contributor_revoked');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing capture_picture_removed');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Mode.enum.reverse(); }), audit), 'order differs');
   assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Actor['x-audit-list']; }), audit), 'enum without x-audit-list');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Actor['x-audit-list'] = 'users'; }), audit), 'is not a list of audit.json');
@@ -379,7 +396,7 @@ test('the lint is wired into scripts/check-no-free-text.sh and the README docume
   const script = readFileSync(join(CONTRACTS_DIR, '..', 'scripts', 'check-no-free-text.sh'), 'utf8');
   assert.ok(script.includes('lint-admin.mjs'));
   const readme = readFileSync(join(CONTRACTS_DIR, 'README.md'), 'utf8');
-  for (const needle of ['admin.openapi.yaml', 'audit/v1/audit.json', 'audit/v2/audit.json', 'audit/v3/audit.json', 'x-free-text-from', 'GET /admin/brands', 'x-free-text: feedback', 'x-free-text: curated', 'GET /admin/contributions', 'confirmation_id', 'dry_run', 'x-audit-list']) {
+  for (const needle of ['admin.openapi.yaml', 'audit/v1/audit.json', 'audit/v2/audit.json', 'audit/v3/audit.json', 'audit/v4/audit.json', 'shop_kinds', 'x-free-text-from', 'GET /admin/brands', 'x-free-text: feedback', 'x-free-text: curated', 'GET /admin/contributions', 'confirmation_id', 'dry_run', 'x-audit-list']) {
     assert.ok(readme.includes(needle), needle);
   }
   for (const name of AUDIT_LISTS) assert.ok(readme.includes(`\`${name}\``), name);
@@ -399,7 +416,7 @@ test('audit/v1 is untouched', () => {
 
 const addedIds = (previous, next) => Object.fromEntries(
   Object.keys(next.lists)
-    .map((name) => [name, ids(next.lists[name]).slice(previous.lists[name].length)])
+    .map((name) => [name, ids(next.lists[name]).slice(previous.lists[name]?.length ?? 0)])
     .filter(([, list]) => list.length > 0),
 );
 
@@ -419,12 +436,15 @@ test('audit/v2 is untouched: v1 plus exactly the ids of M7-T4', () => {
   });
 });
 
-test('audit/v3 is the bound version: v2 plus exactly the ids of M8-T1 (ADR 0069)', () => {
-  assert.equal(AUDIT_VERSION, 3);
-  assert.equal(audit.version, 3);
+test('audit/v3 is untouched: v2 plus exactly the ids of M8-T1 (ADR 0069)', () => {
+  const bytes = readFileSync(join(CONTRACTS_DIR, 'audit', 'v3', 'audit.json'));
+  assert.equal(createHash('sha256').update(bytes).digest('hex'), '91fe0642f76557f47a01d98564fcd8c3f8fae7b2f78d33982b999accd5430508');
   const v2 = loadAudit(2);
-  assert.deepEqual(checkAuditSuccession(v2, audit), []);
-  assert.deepEqual(addedIds(v2, audit), {
+  const v3 = loadAudit(3);
+  assert.equal(v3.version, 3);
+  assert.deepEqual(validateAudit(v3, auditSchema), []);
+  assert.deepEqual(checkAuditSuccession(v2, v3), []);
+  assert.deepEqual(addedIds(v2, v3), {
     subject_kinds: ['curated_maker', 'contribution'],
     decisions: ['curated_maker_saved', 'curated_entry_saved', 'curated_entry_published', 'curated_entry_unpublished', 'contribution_rejected', 'contributor_granted', 'contributor_revoked'],
     reasons: ['copied_text', 'not_coffee'],
@@ -432,12 +452,12 @@ test('audit/v3 is the bound version: v2 plus exactly the ids of M8-T1 (ADR 0069)
 });
 
 test('succession fails: an id removed, renamed or reordered, or a skipped version', () => {
-  const v2 = loadAudit(2);
-  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 3 does not start');
-  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 3');
-  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 3');
-  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 3');
-  assertProblem(checkAuditSuccession(v2, brokenAudit((a) => { a.version = 4; })), 'does not follow');
+  const v3 = loadAudit(3);
+  assertProblem(checkAuditSuccession(v3, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 4 does not start');
+  assertProblem(checkAuditSuccession(v3, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 4');
+  assertProblem(checkAuditSuccession(v3, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 4');
+  assertProblem(checkAuditSuccession(v3, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 4');
+  assertProblem(checkAuditSuccession(v3, brokenAudit((a) => { a.version = 5; })), 'does not follow');
 });
 
 test('brand and roaster schemas: ids, catalogue text and bounded values only', () => {
@@ -553,8 +573,8 @@ test('the credit link is response-only in the admin contract too, in its roaster
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
-test('admin 0.4.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.4.0');
+test('admin 0.5.0: the version is pinned (0.4.0 plus the capture routes, M11-T3, T21, T25)', () => {
+  assert.equal(doc.info.version, '0.5.0');
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {
@@ -691,4 +711,314 @@ test('admin 0.4.0 after review: the unverified-bean queue, its photos, and one c
   assertProblem(checkAdminCuratedText(broken((d) => {
     d.components.schemas.AdminUnverifiedBean.properties.suggested = { $ref: '#/components/schemas/CuratedName' };
   })), 'GET /admin/unverified_beans: its responses reach CuratedName');
+});
+
+// ==== M11-T3: operator capture routes, audit/v4, admin 0.5.0 (ADR 0088, ADR 0051) ====
+
+const CAPTURE_ROUTES = {
+  'GET /admin/visits': 'adminListVisits',
+  'POST /admin/visits': 'adminStartVisit',
+  'GET /admin/visits/{visit_id}/captures': 'adminListCaptures',
+  'POST /admin/visits/{visit_id}/captures': 'adminCreateCapture',
+  'POST /admin/captures/{capture_id}/photos': 'adminCreateCapturePhoto',
+  'POST /admin/captures/{capture_id}/photos/{photo_id}/complete': 'adminCompleteCapturePhoto',
+  'DELETE /admin/captures/{capture_id}/photos/{photo_id}': 'adminDeleteCapturePhoto',
+  'DELETE /admin/captures/{capture_id}': 'adminDeleteCapture',
+};
+const opAt = (key) => { const [method, route] = key.split(' '); return doc.paths[route]?.[method.toLowerCase()]; };
+
+test('audit/v4 is the bound version: v3 plus exactly the ids of M11-T3 and M11-T21 (ADR 0088), v3 unchanged', () => {
+  assert.equal(AUDIT_VERSION, 4);
+  assert.equal(audit.version, 4);
+  const v3 = loadAudit(3);
+  assert.deepEqual(validateAudit(audit, auditSchema), []);
+  assert.deepEqual(checkAuditSuccession(v3, audit), []);
+  assert.deepEqual(checkAuditLists(audit), []);
+  assert.deepEqual(addedIds(v3, audit), {
+    processes: ['capture'],
+    subject_kinds: ['visit', 'capture'],
+    decisions: ['visit_started', 'capture_deleted', 'capture_picture_chosen', 'capture_picture_removed'],
+    shop_kinds: ['supermarket', 'discounter', 'roaster_shop', 'cafe', 'other'],
+  });
+  // The shop kinds are a list of v4 only; no earlier version has one.
+  for (const version of [1, 2, 3]) assert.equal(loadAudit(version).lists.shop_kinds, undefined, `v${version}`);
+});
+
+test('the shop kind list is pinned: five closed ids, bound by x-audit-list, no name or place', () => {
+  assert.deepEqual(ids(audit.lists.shop_kinds), ['supermarket', 'discounter', 'roaster_shop', 'cafe', 'other']);
+  assert.deepEqual(schemas(doc).ShopKind.enum, ids(audit.lists.shop_kinds));
+  assert.equal(schemas(doc).ShopKind['x-audit-list'], 'shop_kinds');
+  assert.ok(AUDIT_LISTS.includes('shop_kinds'));
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).ShopKind.enum.push('kiosk'); }), audit), 'not in the list kiosk');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).ShopKind.enum.pop(); }), audit), 'missing other');
+});
+
+test('the closed capture lists are pinned: angle, bag state, photo state', () => {
+  assert.deepEqual(ADMIN_ENUMS.angle, ['front', 'back', 'side', 'other']);
+  assert.deepEqual(ADMIN_ENUMS.capture_state, ['empty', 'uploaded', 'analysed', 'failed']);
+  assert.deepEqual(ADMIN_ENUMS.photo_state, ['pending', 'uploaded', 'person_removed', 'failed']);
+  for (const [schema, list] of [['Angle', 'angle'], ['CaptureState', 'capture_state'], ['PhotoState', 'photo_state']]) {
+    assert.deepEqual(schemas(doc)[schema].enum, ADMIN_ENUMS[list], schema);
+    assert.equal(schemas(doc)[schema]['x-admin-enum'], list, schema);
+  }
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Angle.enum.push('top'); }), audit), 'enum differs from x-admin-enum angle');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).PhotoState['x-admin-enum'] = 'colour'; }), audit), 'is not one of');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Angle['x-admin-extra'] = true; }), audit), 'unknown keyword x-admin-extra');
+});
+
+test('the capture routes exist with their operation ids, in the contract order read first', () => {
+  for (const [key, operationId] of Object.entries(CAPTURE_ROUTES)) assert.equal(opAt(key)?.operationId, operationId, key);
+  assert.deepEqual(Object.keys(ADMIN_OWN_RECORD_WRITES).filter((name) => !Object.values(CAPTURE_ROUTES).includes(name)), ['adminSetCaptureEan']);
+  assert.deepEqual(checkAdminStructure(doc), []);
+});
+
+test('every capture write is an own-record write with a stated reason: no confirmation_id, no dry run', () => {
+  for (const [operationId, own] of Object.entries(ADMIN_OWN_RECORD_WRITES)) {
+    const op = doc.paths[own.route][own.method];
+    assert.equal(op.operationId, operationId);
+    assert.ok(own.reason.length >= 10, operationId);
+    assert.equal(doc.paths[`${own.route}/dry_run`], undefined, operationId);
+    assert.equal(op.requestBody !== undefined, own.body, operationId);
+    assert.ok(!JSON.stringify(op).includes('confirmation_id'), operationId);
+  }
+  // A write route that is not listed gets no exemption: the lint asks for the dry-run pair.
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/visits'].post.operationId = 'adminStartVisitToo'; })), 'a write route must require confirmation_id');
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/visits'].post.operationId = 'adminStartVisitToo'; })), 'ADMIN_OWN_RECORD_WRITES');
+  // An exempt write may not also take a confirmation or have a dry run.
+  assertProblem(checkAdminStructure(broken((d) => { schemas(d).VisitStart.properties.confirmation_id = ref('ConfirmationId'); })), 'an exempt write takes no confirmation_id');
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/visits/dry_run'] = clone(d.paths['/admin/visits']); delete d.paths['/admin/visits/dry_run'].get; })), 'an exempt write has no dry-run route');
+  // Moved to another method or route, or given or refused a body against its entry.
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/captures/{capture_id}'].post = d.paths['/admin/captures/{capture_id}'].delete; delete d.paths['/admin/captures/{capture_id}'].delete; })), 'must be DELETE /admin/captures/{capture_id}');
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/visits/{visit_id}/captures'].post.requestBody = clone(d.paths['/admin/visits'].post.requestBody); })), 'takes no body');
+  assertProblem(checkAdminStructure(broken((d) => { delete d.paths['/admin/visits'].post.requestBody; })), 'takes a body');
+  assertProblem(checkAdminStructure(broken((d) => { delete d.paths['/admin/captures/{capture_id}/ean']; })), 'adminSetCaptureEan: listed in ADMIN_OWN_RECORD_WRITES but not in the document');
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/visits'].put = clone(d.paths['/admin/visits'].post); d.paths['/admin/visits'].put.operationId = 'adminPutVisit'; })), 'writes are POST only');
+});
+
+test('the visit is started with one closed shop kind and nothing else; the id and the time are the server\'s', () => {
+  const validate = compileAdminSchemas(doc);
+  assert.deepEqual(validate('VisitStart', { shop_kind: 'cafe' }), []);
+  for (const bad of [{}, { shop_kind: 'Kiosk' }, { shop_kind: 'cafe', name: 'Example Shop' }, { shop_kind: 'cafe', visit_id: ULID }, { shop_kind: 'cafe', operator_id: ULID }, { shop_kind: 'cafe', latitude: 52.5 }]) {
+    assert.ok(validate('VisitStart', bad).length > 0, JSON.stringify(bad));
+  }
+  assert.deepEqual(validate('VisitStarted', { visit_id: ULID, started_at: '2026-12-09T10:00:00Z', audit_id: OTHER_ULID }), []);
+  const counts = { empty: 0, uploaded: 3, analysed: 0, failed: 1 };
+  const visit = { visit_id: ULID, shop_kind: 'supermarket', started_at: '2026-12-09T10:00:00Z', captures: counts };
+  assert.deepEqual(validate('AdminVisit', visit), []);
+  assert.ok(validate('AdminVisit', { ...visit, captures: { ...counts, uploaded: -1 } }).length > 0);
+  assert.ok(validate('AdminVisit', { ...visit, address: 'Example Street 1' }).length > 0);
+  // Newest first, paged.
+  assert.deepEqual(opAt('GET /admin/visits').parameters.map((p) => p.$ref), ['#/components/parameters/Cursor', '#/components/parameters/Limit']);
+});
+
+test('a bag has 0 to 6 photos, each with an id, a closed angle and a state; no text', () => {
+  const validate = compileAdminSchemas(doc);
+  const photo = (extra = {}) => ({ photo_id: ULID, state: 'uploaded', ...extra });
+  const bag = (photos) => ({ capture_id: OTHER_ULID, state: 'uploaded', created_at: '2026-12-09T10:00:00Z', photos });
+  assert.equal(schemas(doc).AdminCapture.properties.photos.maxItems, 6);
+  assert.deepEqual(validate('AdminCapture', bag([photo({ angle: 'front' }), photo({ angle: 'back' }), photo()])), []);
+  assert.deepEqual(validate('AdminCapture', { ...bag([]), state: 'empty' }), []);
+  assert.deepEqual(validate('AdminCapture', { ...bag([photo()]), ean: '4006381333931' }), []);
+  assert.ok(validate('AdminCapture', bag(Array.from({ length: 7 }, () => photo()))).length > 0);
+  assert.ok(validate('AdminCapture', bag([photo({ angle: 'top' })])).length > 0);
+  assert.ok(validate('AdminCapture', bag([photo({ state: 'deleted' })])).length > 0);
+  assert.ok(validate('AdminCapture', bag([photo({ caption: 'front of the bag' })])).length > 0);
+  assert.ok(validate('AdminCapture', { ...bag([photo()]), state: 'pending' }).length > 0);
+  assert.ok(validate('AdminCapture', { ...bag([photo()]), note: 'text' }).length > 0);
+});
+
+test('the photo upload target is a presigned POST for one JPEG: fixed type and size, an operator staging key, 6 photos at most', () => {
+  const validate = compileAdminSchemas(doc);
+  const fields = {
+    key: `uploads/operator/${ULID}.jpg`, bucket: 'cupmark-dev-photos-123456789012', content_type: 'image/jpeg', policy: 'eyJleHBpcmF0aW9uIjoiMiJ9',
+    x_amz_algorithm: 'AWS4-HMAC-SHA256', x_amz_credential: 'ASIAEXAMPLEEXAMPLE1/20261209/eu-central-1/s3/aws4_request', x_amz_date: '20261209T100000Z', x_amz_signature: 'a'.repeat(64),
+  };
+  const upload = { photo_id: ULID, upload: { url: 'https://cupmark-dev-photos-123456789012.s3.eu-central-1.amazonaws.com/', fields }, expires_at: '2026-12-09T10:10:00Z', max_bytes: 8388608 };
+  assert.deepEqual(validate('CapturePhotoUpload', upload), []);
+  const withFields = (change) => ({ ...upload, upload: { ...upload.upload, fields: { ...fields, ...change } } });
+  assert.ok(validate('CapturePhotoUpload', withFields({ key: `uploads/${ULID}.jpg` })).length > 0, 'the label photo key is not an operator key');
+  assert.ok(validate('CapturePhotoUpload', withFields({ key: `uploads/operator/${ULID}.png` })).length > 0);
+  assert.ok(validate('CapturePhotoUpload', withFields({ key: `operator-captures/${ULID}/${ULID}/${ULID}.jpg` })).length > 0, 'never the final key');
+  assert.ok(validate('CapturePhotoUpload', withFields({ content_type: 'image/png' })).length > 0);
+  assert.ok(validate('CapturePhotoUpload', { ...upload, max_bytes: 9000000 }).length > 0);
+  assert.ok(validate('CapturePhotoUpload', { ...upload, upload: { ...upload.upload, url: 'https://example.com/' } }).length > 0);
+  // The request: an optional closed angle and, for a retry, an id the server issued.
+  assert.deepEqual(validate('CapturePhotoRequest', {}), []);
+  assert.deepEqual(validate('CapturePhotoRequest', { angle: 'back', photo_id: ULID }), []);
+  assert.ok(validate('CapturePhotoRequest', { angle: 'back of the pack' }).length > 0);
+  assert.ok(validate('CapturePhotoRequest', { photo_id: 'photo-1' }).length > 0);
+  const create = opAt('POST /admin/captures/{capture_id}/photos');
+  assert.deepEqual(Object.keys(create.responses).sort(), ['201', '400', '401', '403', '404', '409', '429']);
+  assert.match(create.description, /seventh photo is 409/);
+  assert.match(create.description, /image\/jpeg/);
+  assert.ok(opAt('POST /admin/captures/{capture_id}/photos/{photo_id}/complete').responses['409']);
+  assert.equal(opAt('POST /admin/captures/{capture_id}/photos/{photo_id}/complete').requestBody, undefined);
+});
+
+test('delete answers: the photo 204, the bag the audit record; the bag list and the photo route read the photos', () => {
+  assert.deepEqual(Object.keys(opAt('DELETE /admin/captures/{capture_id}/photos/{photo_id}').responses).sort(), ['204', '401', '403', '404', '429']);
+  assert.equal(opAt('DELETE /admin/captures/{capture_id}').responses['200'].content['application/json'].schema.$ref, '#/components/schemas/Applied');
+  assert.match(opAt('DELETE /admin/captures/{capture_id}').description, /capture_deleted/);
+  assert.match(opAt('POST /admin/visits').description, /visit_started/);
+  assert.deepEqual(Object.keys(opAt('GET /admin/photos/{photo_id}').responses).sort(), ['200', '400', '401', '403', '404', '429']);
+});
+
+test('capture requests carry ids and closed values only: no string without enum or pattern, no new free-text marker, no operator id', () => {
+  assert.deepEqual(lintAdminSchemas(doc), []);
+  assert.deepEqual(checkAdminFreeText(doc), []);
+  const marked = [];
+  const walk = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => walk(child, [...path, i]));
+    else if (node !== null && typeof node === 'object') {
+      for (const key of ['x-free-text', 'x-free-text-from']) if (key in node) marked.push(`${path.join('/')}:${node[key]}`);
+      for (const [key, child] of Object.entries(node)) walk(child, [...path, key]);
+    }
+  };
+  walk(doc, []);
+  // The markers of admin 0.4.0 plus the one barcode name of M11-T25; the capture routes add none on a request.
+  assert.equal(marked.filter((m) => m.startsWith('components/schemas/AdminBarcodeLookup/')).length, 1);
+  assert.equal(marked.filter((m) => /Capture|Visit/.test(m.split(':')[0]) && !m.startsWith('components/schemas/AdminBarcodeLookup')).length, 0);
+  for (const name of ['VisitStart', 'CapturePhotoRequest', 'CaptureEan']) {
+    for (const [property, node] of Object.entries(schemas(doc)[name].properties)) {
+      const resolved = node.$ref ? schemas(doc)[node.$ref.split('/').pop()] : node;
+      assert.ok(resolved.enum || resolved.pattern, `${name}.${property}`);
+      assert.ok(!['operator_id', 'operator', 'user_id', 'at', 'visit_id', 'capture_id'].includes(property), `${name}.${property}`);
+    }
+  }
+  assertProblem(lintAdminSchemas(broken((d) => { schemas(d).VisitStart.properties.shop_name = { type: 'string', maxLength: 60 }; })), 'string without enum, pattern or format');
+  assertProblem(checkAdminStructure(broken((d) => { schemas(d).CapturePhotoRequest.properties.operator_id = ref('Id'); })), 'request field operator_id');
+});
+
+test('the app contract is untouched by the capture work: no admin route, no capture schema, no capture field', () => {
+  const app = loadOpenApi();
+  assert.deepEqual(Object.keys(app.paths).filter((route) => route.startsWith('/admin')), []);
+  const names = Object.keys(app.components.schemas);
+  for (const name of ['ShopKind', 'Angle', 'VisitStart', 'AdminCapture', 'CapturePhotoUpload', 'CaptureState', 'PhotoState', 'AdminBarcodeLookup', 'CapturePictureChoice']) assert.ok(!names.includes(name), name);
+  assert.ok(!JSON.stringify(app).includes('capture_image_id'));
+  assert.ok(!JSON.stringify(app).includes('operator-captures'));
+  assert.deepEqual(checkAdminOpenApi(doc, audit, context.languages, context), []);
+});
+
+test('the README names the admin 0.5.0 capture routes, audit/v4 and the exempt writes', () => {
+  const readme = readFileSync(join(CONTRACTS_DIR, 'README.md'), 'utf8');
+  for (const needle of ['0.5.0', 'POST /admin/visits', 'GET /admin/visits/{visit_id}/captures', 'POST /admin/captures/{capture_id}/photos', 'DELETE /admin/captures/{capture_id}', 'ADMIN_OWN_RECORD_WRITES', 'audit/v4', 'shop_kinds', 'x-admin-enum']) {
+    assert.ok(readme.includes(needle), needle);
+  }
+});
+
+// ==== M11-T25: the barcode of a bag and the operator lookup (ADR 0088 addendum 3) ====
+
+test('the ean is digits only, 8 to 14, set by one PUT on the bag and returned by the bag list', () => {
+  const validate = compileAdminSchemas(doc);
+  assert.equal(schemas(doc).Ean.pattern, '^[0-9]{8,14}$');
+  for (const good of ['12345670', '036000291452', '4006381333931', '40063813339318']) assert.deepEqual(validate('CaptureEan', { ean: good }), [], good);
+  for (const bad of ['1234567', '123456789012345', '40063813339A1', '4006 3813 3393', '', '٤٠٠٦٣٨١٣٣٣٩٣١', '4006381333931\n']) assert.ok(validate('CaptureEan', { ean: bad }).length > 0, JSON.stringify(bad));
+  assert.ok(validate('CaptureEan', { ean: '4006381333931', note: 'x' }).length > 0);
+  const put = opAt('PUT /admin/captures/{capture_id}/ean');
+  assert.equal(put.operationId, 'adminSetCaptureEan');
+  assert.equal(put.requestBody.content['application/json'].schema.$ref, '#/components/schemas/CaptureEan');
+  assert.ok(put.responses['400'] && put.responses['404']);
+  assert.match(put.description, /GS1 check/);
+  assert.match(put.description, /stores a 12 or 13 digit code as 13 digits/);
+  assert.equal(schemas(doc).AdminCapture.properties.ean.$ref, '#/components/schemas/Ean');
+  assert.ok(!schemas(doc).AdminCapture.required.includes('ean'));
+  // The own-record exemption is stated, and the setting is not a decision id of the audit list.
+  assert.match(ADMIN_OWN_RECORD_WRITES.adminSetCaptureEan.reason, /not audited separately/);
+  assert.ok(!ids(audit.lists.decisions).some((id) => /ean|barcode/.test(id)));
+  assertProblem(checkAdminStructure(broken((d) => { delete d.paths['/admin/captures/{capture_id}/ean'].put.operationId; d.paths['/admin/captures/{capture_id}/ean'].put.operationId = 'adminSetCaptureEanToo'; })), 'writes are POST only');
+});
+
+test('the barcode lookup is a read: the path is the digit pattern, the answer says known, a closed source and a read-only name', () => {
+  const validate = compileAdminSchemas(doc);
+  const get = opAt('GET /admin/barcodes/{barcode}');
+  assert.equal(get.operationId, 'adminGetBarcode');
+  assert.equal(get.requestBody, undefined);
+  assert.equal(doc.components.parameters.BarcodePath.schema.$ref, '#/components/schemas/Ean');
+  assert.deepEqual(ADMIN_ENUMS.barcode_source, ['catalogue', 'curated', 'open_food_facts']);
+  assert.deepEqual(validate('AdminBarcodeLookup', { known: false }), []);
+  assert.deepEqual(validate('AdminBarcodeLookup', { known: true, source: 'curated', name: 'Example Coffee' }), []);
+  assert.ok(validate('AdminBarcodeLookup', { known: true, source: 'coffeedb', name: 'Example Coffee' }).length > 0, 'CoffeeDB is not a source');
+  assert.ok(validate('AdminBarcodeLookup', { source: 'catalogue' }).length > 0);
+  assert.ok(validate('AdminBarcodeLookup', { known: true, name: '' }).length > 0);
+  assert.ok(validate('AdminBarcodeLookup', { known: true, user_id: ULID }).length > 0);
+  const name = schemas(doc).AdminBarcodeLookup.properties.name;
+  assert.deepEqual([name.readOnly, name['x-free-text-from'], name.type, name.maxLength], [true, 'open_food_facts', 'string', 150]);
+  assert.deepEqual(ADMIN_CATALOGUE_TEXT.filter((f) => f.schema === 'AdminBarcodeLookup'), [{ schema: 'AdminBarcodeLookup', property: 'name', source: 'open_food_facts', operations: ['adminGetBarcode'] }]);
+  assert.deepEqual(checkAdminCatalogueText(doc), []);
+  // Response only, and nothing else returns it.
+  assertProblem(checkAdminCatalogueText(broken((d) => { schemas(d).CaptureEan.properties.lookup = ref('AdminBarcodeLookup'); })), 'its responses reach AdminBarcodeLookup');
+  assertProblem(checkAdminCatalogueText(broken((d) => { schemas(d).VisitStart.properties.lookup = ref('AdminBarcodeLookup'); })), 'is reachable from');
+});
+
+test('M11-T25 adds no audit id and no request string except the digit pattern; the app contract has no admin barcode route', () => {
+  const app = loadOpenApi();
+  assert.ok(!Object.keys(app.paths).some((route) => route.includes('/admin')));
+  assert.ok(!('/barcodes/{barcode}' in doc.paths));
+  for (const name of ['CaptureEan', 'VisitStart', 'CapturePhotoRequest']) {
+    for (const node of Object.values(schemas(doc)[name].properties)) assert.ok(!('x-free-text' in node) && !('x-free-text-from' in node), name);
+  }
+});
+
+// ==== M11-T21: choose and remove the fallback picture of a coffee (ADR 0088 addendum 2, ADR 0051) ====
+
+const PICTURE = '/admin/curated_entries/{entry_id}/capture_picture';
+
+test('the capture picture has a dry run shared by choose and remove, and two confirmed writes', () => {
+  assert.deepEqual(Object.keys(ADMIN_SHARED_DRY_RUNS), [PICTURE]);
+  const choose = doc.paths[PICTURE].post;
+  const remove = doc.paths[PICTURE].delete;
+  const dry = doc.paths[`${PICTURE}/dry_run`].post;
+  assert.deepEqual([choose.operationId, remove.operationId, dry.operationId], ['adminChooseCapturePicture', 'adminRemoveCapturePicture', 'adminCapturePictureDryRun']);
+  assert.equal(dry.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/DryRun');
+  assert.equal(choose.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/Applied');
+  assert.equal(remove.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/Applied');
+  assert.ok(choose.responses['409'] && remove.responses['409'] && dry.responses['409']);
+  assert.equal(remove.requestBody, undefined);
+  const query = remove.parameters.map((p) => (p.$ref ? doc.components.parameters[p.$ref.split('/').pop()] : p)).find((p) => p.name === 'confirmation_id');
+  assert.deepEqual([query.in, query.required, query.schema.$ref], ['query', true, '#/components/schemas/ConfirmationId']);
+  assert.deepEqual(Object.keys(schemas(doc).CapturePictureChoice.properties), ['action', 'photo_id']);
+  assert.deepEqual(schemas(doc).CapturePictureChoiceConfirmed.required, ['photo_id', 'confirmation_id']);
+  assert.deepEqual(checkAdminStructure(doc), []);
+});
+
+test('the capture picture lint fails: a delete without the query confirmation, a write without a dry run, other dry-run fields', () => {
+  assertProblem(checkAdminStructure(broken((d) => { d.paths[PICTURE].delete.parameters = [{ $ref: '#/components/parameters/EntryIdPath' }]; })), 'required query parameter');
+  assertProblem(checkAdminStructure(broken((d) => { delete d.paths[`${PICTURE}/dry_run`]; })), 'ADMIN_SHARED_DRY_RUNS needs');
+  assertProblem(checkAdminStructure(broken((d) => { delete schemas(d).CapturePictureChoice.properties.action; })), 'must be action, photo_id');
+  assertProblem(checkAdminStructure(broken((d) => { schemas(d).CapturePictureChoice.properties.photo_id = { description: 'other', $ref: '#/components/schemas/Id' }; })), 'field photo_id differs');
+  assertProblem(checkAdminStructure(broken((d) => { delete d.paths[PICTURE].delete.responses['409']; })), 'must answer 409');
+  assertProblem(checkAdminStructure(broken((d) => { d.paths[PICTURE].delete.responses['200'].content['application/json'].schema.$ref = '#/components/schemas/DryRun'; })), 'must return $ref #/components/schemas/Applied');
+  // The shared exception is for this route only: another delete with a dry run is not covered by it.
+  assertProblem(checkAdminStructure(broken((d) => { d.paths['/admin/overrides'].delete = { operationId: 'adminDeleteOverride', responses: d.paths['/admin/overrides'].post.responses }; })), 'writes are POST only');
+});
+
+test('the capture picture takes ids and a closed action; a photo is an id, never text', () => {
+  const validate = compileAdminSchemas(doc);
+  assert.deepEqual(ADMIN_ENUMS.capture_picture_action, ['choose', 'remove']);
+  assert.deepEqual(validate('CapturePictureChoice', { action: 'choose', photo_id: ULID }), []);
+  assert.deepEqual(validate('CapturePictureChoice', { action: 'remove' }), []);
+  assert.ok(validate('CapturePictureChoice', { action: 'replace' }).length > 0);
+  assert.ok(validate('CapturePictureChoice', { action: 'choose', photo_id: 'front.jpg' }).length > 0);
+  assert.ok(validate('CapturePictureChoice', { action: 'choose', photo_id: ULID, caption: 'x' }).length > 0);
+  assert.deepEqual(validate('CapturePictureChoiceConfirmed', { photo_id: ULID, confirmation_id: OTHER_ULID }), []);
+  assert.ok(validate('CapturePictureChoiceConfirmed', { photo_id: ULID }).length > 0);
+  assert.ok(validate('CapturePictureChoiceConfirmed', { confirmation_id: OTHER_ULID }).length > 0);
+  // A photo that is person_removed is refused with 409 (the people rule), as is a photo not uploaded; stated on all three routes.
+  for (const operation of [doc.paths[PICTURE].post, doc.paths[`${PICTURE}/dry_run`].post]) assert.match(JSON.stringify(operation), /person_removed/);
+  assert.match(doc.paths[PICTURE].post.description, /can never become a picture/);
+  assert.deepEqual(lintAdminSchemas(doc), []);
+});
+
+test('the entry read shows capture_image_id, response only; the app contract has no such field and the decisions are in audit/v4', () => {
+  const validate = compileAdminSchemas(doc);
+  const entry = { bean_id: ULID, maker_id: OTHER_ULID, name: 'Example Coffee', revision: 1, vocabulary_version: 7, attributes: {}, updated_at: '2026-12-09T10:00:00Z' };
+  assert.deepEqual(validate('AdminCuratedEntry', entry), []);
+  assert.deepEqual(validate('AdminCuratedEntry', { ...entry, capture_image_id: OTHER_ULID }), []);
+  assert.ok(validate('AdminCuratedEntry', { ...entry, capture_image_id: 'photo.jpg' }).length > 0);
+  for (const name of ['CuratedEntryEdit', 'CuratedEntryEditConfirmed']) assert.ok(!('capture_image_id' in schemas(doc)[name].properties), name);
+  const app = loadOpenApi();
+  assert.ok(!JSON.stringify(app).includes('capture_image_id'));
+  assert.ok(!Object.keys(app.paths).some((route) => route.includes('capture_picture')));
+  assert.ok(ids(audit.lists.decisions).includes('capture_picture_chosen') && ids(audit.lists.decisions).includes('capture_picture_removed'));
+  assert.ok(ids(loadAudit(3).lists.decisions).every((id) => !id.startsWith('capture_')));
 });

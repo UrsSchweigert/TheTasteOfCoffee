@@ -6809,7 +6809,7 @@ Later batches (after the walk; the analysis half):
   - The issue shows each answer ticked; T1's ADR gets an addendum with the answers; tasks that depend on an answer are unblocked or dropped (T7 for A; T16 for no note).
 
 ### M11-T3 Contract: operator capture routes (visits and photos)
-- status: todo (can start after T1; no model involved; first contract of the shop capture path, stands alone)
+- status: done (2026-12-09, contract-keeper: admin API 0.5.0 and `audit/v4` with the capture routes; `contracts/` tests and lints pass; reviewer approval open. Writes without a dry run are listed with a reason in `ADMIN_OWN_RECORD_WRITES`)
 - owner: contract-keeper
 - depends: M11-T1, M4-T34 (done)
 - implements: ADR 0088 points 1 to 8; ADR 0051 (dry run as a sibling route); CLAUDE.md invariants 1 and 2
@@ -7014,7 +7014,7 @@ Later batches (after the walk; the analysis half):
   - Tests with fakes for both stages; the lawyer's answer is recorded in the task before the first real run.
 
 ### M11-T21 Contract: choose and remove a coffee's fallback picture from a capture photo
-- status: todo (owner request 2026-12-09, ADR 0088 addendum 2; stands alone: contract)
+- status: done (2026-12-09, contract-keeper, in the T3 batch: the capture-picture routes, a shared dry run, `capture_image_id` on the entry read, audit ids in v4; the contract does not need M8-T11, its backend task T22 does; tests pass; reviewer approval open)
 - owner: contract-keeper
 - depends: M11-T3, M8-T11 (done or merged first; the entry and its picture rules)
 - implements: ADR 0088 addendum 2 points 2 to 5; ADR 0051; CLAUDE.md invariants 1 and 2
@@ -7054,7 +7054,7 @@ Later batches (after the walk; the analysis half):
   - The dev switch state is recorded in the dev deploy note; the lawyer's answer or the go for prod is recorded in docs/07 (D5) and the ADR before any prod switch. The app needs no build for the switch.
 
 ### M11-T25 Contract: the barcode of a bag and the operator lookup
-- status: todo (owner request 2026-12-09, ADR 0088 addendum 3; if M11-T3 has not started, the contract-keeper may fold this into T3; otherwise it stands alone)
+- status: done (2026-12-09, contract-keeper, folded into the T3 batch: `ean` on the bag, `PUT /admin/captures/{capture_id}/ean`, `GET /admin/barcodes/{barcode}`; admin 0.5.0; tests pass; reviewer approval open)
 - owner: contract-keeper
 - depends: M11-T3
 - implements: ADR 0088 addendum 3; ADR 0051; CLAUDE.md invariants 1 and 2

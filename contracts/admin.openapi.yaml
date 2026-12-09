@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.4.0
+  version: 0.5.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -26,7 +26,7 @@ info:
     /admin/brands and GET /admin/roasters; ADR 0053 points 3 and 6). One
     route, GET /admin/photos/{photo_id}, answers a JPEG; every other answer
     is JSON. Every other string is an id
-    from contracts/audit/v3/audit.json (or an API enum of contracts/openapi.yaml,
+    from contracts/audit/v4/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
     timestamp. Rules for this file are in contracts/README.md, "The admin API".
@@ -725,6 +725,144 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /admin/visits:
+    get:
+      operationId: adminListVisits
+      summary: The shop visits, newest first (ADR 0088 point 2).
+      description: >-
+        Paged. A visit is its id, the closed shop kind, the time it started and the
+        number of its bags per state (ids and counts only; no name, address or place).
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of visits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminVisitPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: adminStartVisit
+      summary: Start a shop visit (ADR 0088 point 2).
+      description: >-
+        Takes one closed shop_kind and returns the server-generated visit_id. The
+        server stores the time; there is no typed shop name, address or location.
+        The operator id is the token's subject and is never sent. Audited with
+        subject kind visit and decision visit_started (the audit_id is returned).
+        Own-record write: no dry run (ADMIN_OWN_RECORD_WRITES).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VisitStart'
+      responses:
+        '201':
+          description: The new visit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VisitStarted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/visits/{visit_id}/captures:
+    get:
+      operationId: adminListCaptures
+      summary: The bags of a visit with their photos (ADR 0088 points 3 and 7).
+      description: >-
+        Paged, oldest first. A capture is a bag: its id, its state, the time it was
+        made, the barcode if one was set and its photos as photo_id, angle id and
+        photo state id. No text. A photo is read with GET /admin/photos/{photo_id}.
+      parameters:
+        - $ref: '#/components/parameters/VisitIdPath'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: One page of bags.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCapturePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: adminCreateCapture
+      summary: Start a new bag in a visit (ADR 0088 point 4).
+      description: >-
+        Returns a server-generated capture_id for an empty bag. Takes no body. Own-record
+        write: no dry run (ADMIN_OWN_RECORD_WRITES). Not audited on its own; the bag is
+        audited when it is deleted.
+      parameters:
+        - $ref: '#/components/parameters/VisitIdPath'
+      responses:
+        '201':
+          description: The new, empty bag.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptureCreated'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/barcodes/{barcode}:
+    get:
+      operationId: adminGetBarcode
+      summary: Look up a scanned barcode in what the server already has (ADR 0088 addendum 3).
+      description: >-
+        Read only and cache only: the catalogue (a bean with this barcode, curated or
+        not) and an Open Food Facts product an earlier app lookup cached. It makes no
+        outbound call and writes nothing; CoffeeDB is not a source. known is false
+        (source and name absent) for any code in neither. name is catalogue text
+        (x-free-text-from), read only, shown as text content.
+      parameters:
+        - $ref: '#/components/parameters/BarcodePath'
+      responses:
+        '200':
+          description: What the server knows of this code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminBarcodeLookup'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /admin/thresholds/dry_run:
     post:
       operationId: adminChangeThresholdDryRun
@@ -1288,6 +1426,277 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /admin/captures/{capture_id}/photos:
+    post:
+      operationId: adminCreateCapturePhoto
+      summary: A presigned POST for one photo of a bag (ADR 0088 point 4).
+      description: >-
+        Returns a server-generated photo_id and a presigned S3 POST for one JPEG:
+        exact key uploads/operator/<photo_id>.jpg in the photo bucket, Content-Type
+        image/jpeg and a size of 1 byte to 8 MiB, enforced by the POST policy
+        (multipart/form-data, as ADR 0016); the target expires after 10 minutes.
+        angle is optional. A retry of the same photo sends the photo_id the server
+        issued before and gets a new target for it; the cap of 6 photos per bag
+        counts uploaded photos and pending targets (a target counts for 15
+        minutes), so retries cannot lock a bag. A seventh photo is 409. Own-record
+        write: no dry run (ADMIN_OWN_RECORD_WRITES).
+      parameters:
+        - $ref: '#/components/parameters/CaptureIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CapturePhotoRequest'
+      responses:
+        '201':
+          description: The photo id and the presigned POST for its upload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapturePhotoUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '409':
+          description: >-
+            The bag already has 6 photos (uploaded or pending), or the photo_id belongs to an uploaded photo.
+
+  /admin/captures/{capture_id}/photos/{photo_id}/complete:
+    post:
+      operationId: adminCompleteCapturePhoto
+      summary: Finish a photo upload (ADR 0088 points 5 and 6).
+      description: >-
+        Call after the presigned POST. The server checks that the object exists, is a
+        JPEG and is within the size limit, strips all metadata with the existing
+        rewriter and writes the stripped copy under operator-captures/; only then is
+        the photo uploaded. A repeat for the same photo changes nothing and returns
+        the same answer. Takes no body. Own-record write: no dry run
+        (ADMIN_OWN_RECORD_WRITES).
+      parameters:
+        - $ref: '#/components/parameters/CaptureIdPath'
+        - $ref: '#/components/parameters/PhotoIdPath'
+      responses:
+        '200':
+          description: The photo, now uploaded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminCapturePhoto'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '409':
+          description: >-
+            There is no uploaded object for this photo, it is not a JPEG, or it is over the size limit.
+
+  /admin/captures/{capture_id}/photos/{photo_id}:
+    delete:
+      operationId: adminDeleteCapturePhoto
+      summary: Delete one photo of a bag (ADR 0088 point 7).
+      description: >-
+        Deletes the photo and every version of its objects. The bag stays, empty if
+        it was the last photo. Not audited on its own. Own-record write: no dry run
+        (ADMIN_OWN_RECORD_WRITES). Deleting a photo that is already gone is 404.
+      parameters:
+        - $ref: '#/components/parameters/CaptureIdPath'
+        - $ref: '#/components/parameters/PhotoIdPath'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/captures/{capture_id}:
+    delete:
+      operationId: adminDeleteCapture
+      summary: Delete a bag and all its photos (ADR 0088 point 7).
+      description: >-
+        Deletes the bag and every version of every object of all its photos. The visit
+        stays. Audited with subject kind capture and decision capture_deleted. Own-record
+        write: no dry run (ADMIN_OWN_RECORD_WRITES); the page asks the operator first.
+      parameters:
+        - $ref: '#/components/parameters/CaptureIdPath'
+      responses:
+        '200':
+          description: Deleted; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/captures/{capture_id}/ean:
+    put:
+      operationId: adminSetCaptureEan
+      summary: Set the barcode of a bag (ADR 0088 addendum 3).
+      description: >-
+        Sets the bag's optional ean: 8 to 14 digits. The server checks the GS1 check
+        digit (400 if it fails) and stores a 12 or 13 digit code as 13 digits; the
+        answer is the stored code. The digits come from the barcode photo, never
+        from a typed field. Setting it again replaces it. Own-record write: no dry
+        run, not audited separately (ADMIN_OWN_RECORD_WRITES); the bag list returns it.
+      parameters:
+        - $ref: '#/components/parameters/CaptureIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaptureEan'
+      responses:
+        '200':
+          description: The stored code.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CaptureEan'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/curated_entries/{entry_id}/capture_picture:
+    post:
+      operationId: adminChooseCapturePicture
+      summary: Use a capture photo as the entry's fallback picture, confirmed by a dry run (ADR 0088 addendum 2).
+      description: >-
+        Takes the server id of an uploaded capture photo (never text). The server makes
+        a new catalogue image from the stripped photo and stores its id on the entry as
+        capture_image_id; choosing again replaces it. 409 for a photo whose state is
+        person_removed or any state other than uploaded (a photo with a person in it
+        is deleted and can never become a picture), and for a refused confirmation.
+        Audited with subject kind bean and decision capture_picture_chosen. The app
+        contract is unchanged: the picture reaches the app through curated.image_id
+        only while the server switch is on.
+      parameters:
+        - $ref: '#/components/parameters/EntryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CapturePictureChoiceConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '409':
+          description: >-
+            The confirmation_id is refused, or the photo is person_removed or not uploaded.
+    delete:
+      operationId: adminRemoveCapturePicture
+      summary: Remove the entry's fallback picture, confirmed by a dry run (ADR 0088 addendum 2).
+      description: >-
+        Clears capture_image_id. The confirmation_id of the dry run (action remove) is a
+        required query parameter, as a DELETE has no body. Audited with subject kind
+        bean and decision capture_picture_removed.
+      parameters:
+        - $ref: '#/components/parameters/EntryIdPath'
+        - $ref: '#/components/parameters/ConfirmationQuery'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '409':
+          description: >-
+            The confirmation_id is refused.
+
+  /admin/curated_entries/{entry_id}/capture_picture/dry_run:
+    post:
+      operationId: adminCapturePictureDryRun
+      summary: Dry run of choosing or removing the capture picture; changes nothing.
+      description: >-
+        action is choose or remove; photo_id is required for choose (the server answers
+        400 without it; the schema cannot say so without oneOf) and is not taken for
+        remove. The same refusals as the write: 409 for a person_removed photo or a photo
+        not uploaded. The confirmation_id is bound to the entry, the action and the photo.
+      parameters:
+        - $ref: '#/components/parameters/EntryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CapturePictureChoice'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '409':
+          description: >-
+            The photo is person_removed or not uploaded.
+
 components:
   securitySchemes:
     bearerAuth:
@@ -1420,6 +1829,38 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/ContributorCode'
+    VisitIdPath:
+      name: visit_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    CaptureIdPath:
+      name: capture_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    EntryIdPath:
+      name: entry_id
+      in: path
+      required: true
+      description: The curated entry, which is its bean id.
+      schema:
+        $ref: '#/components/schemas/Id'
+    BarcodePath:
+      name: barcode
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Ean'
+    ConfirmationQuery:
+      name: confirmation_id
+      in: query
+      required: true
+      description: The confirmation_id of the dry run, for a DELETE, which has no body.
+      schema:
+        $ref: '#/components/schemas/ConfirmationId'
 
   schemas:
     Id:
@@ -1503,7 +1944,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v3/audit.json settings, and the server answers
+        its own bounds in audit/v4/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -1548,7 +1989,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v3/audit.json actors.
+      description: Closed list audit/v4/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -1559,7 +2000,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v3/audit.json processes.
+      description: Closed list audit/v4/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -1573,9 +2014,10 @@ components:
         - operator_write
         - coffeedb_import
         - brand_roaster_matching
+        - capture
 
     SubjectKind:
-      description: Closed list audit/v3/audit.json subject_kinds.
+      description: Closed list audit/v4/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -1588,9 +2030,11 @@ components:
         - roaster
         - curated_maker
         - contribution
+        - visit
+        - capture
 
     Mode:
-      description: Closed list audit/v3/audit.json modes.
+      description: Closed list audit/v4/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -1598,7 +2042,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v3/audit.json decisions.
+      description: Closed list audit/v4/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -1634,9 +2078,13 @@ components:
         - contribution_rejected
         - contributor_granted
         - contributor_revoked
+        - visit_started
+        - capture_deleted
+        - capture_picture_chosen
+        - capture_picture_removed
 
     Reason:
-      description: Closed list audit/v3/audit.json reasons.
+      description: Closed list audit/v4/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -1668,7 +2116,7 @@ components:
         - not_coffee
 
     BeanState:
-      description: Closed list audit/v3/audit.json bean_states.
+      description: Closed list audit/v4/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -1677,7 +2125,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v3/audit.json placement_kinds.
+      description: Closed list audit/v4/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -1685,7 +2133,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v3/audit.json feedback_topics.
+      description: Closed list audit/v4/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -1695,7 +2143,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v3/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v4/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -1707,7 +2155,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v3/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v4/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -2626,6 +3074,12 @@ components:
         image_id:
           description: The draft's picture, a curated image (GET /admin/photos/{photo_id} with this id).
           $ref: '#/components/schemas/Id'
+        capture_image_id:
+          description: >-
+            The fallback picture made from a capture photo (ADR 0088 addendum 2),
+            a catalogue image; absent when none. Response only; no app route
+            returns it by this name.
+          $ref: '#/components/schemas/Id'
         updated_at:
           $ref: '#/components/schemas/Timestamp'
 
@@ -2943,5 +3397,353 @@ components:
           type: boolean
         reason_id:
           $ref: '#/components/schemas/Reason'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    # ---- Shop capture (ADR 0088, M11-T3, M11-T25) ----
+
+    ShopKind:
+      description: Closed list audit/v4/audit.json shop_kinds. The kind of shop; never a name, address or place.
+      type: string
+      x-audit-list: shop_kinds
+      enum:
+        - supermarket
+        - discounter
+        - roaster_shop
+        - cafe
+        - other
+
+    Angle:
+      description: Which side of the bag a photo shows. Optional; the page may leave it out and keep only the order.
+      type: string
+      x-admin-enum: angle
+      enum:
+        - front
+        - back
+        - side
+        - other
+
+    CaptureState:
+      description: >-
+        A bag is empty (no uploaded photo), uploaded (at least one uploaded
+        photo), analysed (the analysis of M11-T4 and later has read it) or
+        failed.
+      type: string
+      x-admin-enum: capture_state
+      enum:
+        - empty
+        - uploaded
+        - analysed
+        - failed
+
+    PhotoState:
+      description: >-
+        pending (a target was issued, not completed), uploaded, person_removed
+        (the analysis found a person; the photo is deleted) or failed.
+      type: string
+      x-admin-enum: photo_state
+      enum:
+        - pending
+        - uploaded
+        - person_removed
+        - failed
+
+    CapturePictureAction:
+      description: Whether the dry run is for choosing a capture photo as the picture or for removing the picture.
+      type: string
+      x-admin-enum: capture_picture_action
+      enum:
+        - choose
+        - remove
+
+    BarcodeSource:
+      description: Which cache answered a barcode lookup. CoffeeDB is not a source (ADR 0067).
+      type: string
+      x-admin-enum: barcode_source
+      enum:
+        - catalogue
+        - curated
+        - open_food_facts
+
+    Ean:
+      description: >-
+        A barcode, 8 to 14 digits only. The server checks the GS1 check digit
+        (400 if it fails) and stores a 12 or 13 digit code as 13 digits. Never
+        typed: the digits are decoded from a photo of the barcode.
+      type: string
+      pattern: '^[0-9]{8,14}$'
+
+    VisitStart:
+      type: object
+      additionalProperties: false
+      required: [shop_kind]
+      properties:
+        shop_kind:
+          $ref: '#/components/schemas/ShopKind'
+
+    VisitStarted:
+      type: object
+      additionalProperties: false
+      required: [visit_id, started_at, audit_id]
+      properties:
+        visit_id:
+          $ref: '#/components/schemas/Id'
+        started_at:
+          $ref: '#/components/schemas/Timestamp'
+        audit_id:
+          $ref: '#/components/schemas/Id'
+
+    CaptureCounts:
+      description: The number of a visit's bags in each state.
+      type: object
+      additionalProperties: false
+      required: [empty, uploaded, analysed, failed]
+      properties:
+        empty:
+          $ref: '#/components/schemas/Counter'
+        uploaded:
+          $ref: '#/components/schemas/Counter'
+        analysed:
+          $ref: '#/components/schemas/Counter'
+        failed:
+          $ref: '#/components/schemas/Counter'
+
+    AdminVisit:
+      type: object
+      additionalProperties: false
+      required: [visit_id, shop_kind, started_at, captures]
+      properties:
+        visit_id:
+          $ref: '#/components/schemas/Id'
+        shop_kind:
+          $ref: '#/components/schemas/ShopKind'
+        started_at:
+          $ref: '#/components/schemas/Timestamp'
+        captures:
+          $ref: '#/components/schemas/CaptureCounts'
+
+    AdminVisitPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminVisit'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    CaptureCreated:
+      type: object
+      additionalProperties: false
+      required: [capture_id]
+      properties:
+        capture_id:
+          $ref: '#/components/schemas/Id'
+
+    AdminCapturePhoto:
+      type: object
+      additionalProperties: false
+      required: [photo_id, state]
+      properties:
+        photo_id:
+          $ref: '#/components/schemas/Id'
+        angle:
+          $ref: '#/components/schemas/Angle'
+        state:
+          $ref: '#/components/schemas/PhotoState'
+
+    AdminCapture:
+      description: >-
+        A bag: 1 to 6 photos (none yet while it is empty). Ids, state ids, the
+        closed angle, the optional barcode digits and a time; no text.
+      type: object
+      additionalProperties: false
+      required: [capture_id, state, created_at, photos]
+      properties:
+        capture_id:
+          $ref: '#/components/schemas/Id'
+        state:
+          $ref: '#/components/schemas/CaptureState'
+        created_at:
+          $ref: '#/components/schemas/Timestamp'
+        ean:
+          $ref: '#/components/schemas/Ean'
+        photos:
+          type: array
+          maxItems: 6
+          items:
+            $ref: '#/components/schemas/AdminCapturePhoto'
+
+    AdminCapturePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminCapture'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
+
+    CapturePhotoRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        angle:
+          $ref: '#/components/schemas/Angle'
+        photo_id:
+          description: The photo_id the server issued earlier for this bag, to retry the same photo; absent for a new photo.
+          $ref: '#/components/schemas/Id'
+
+    CapturePhotoUpload:
+      description: >-
+        A new capture photo upload: its id and the presigned S3 POST for it.
+        Every value is generated by the server; none is typed by a user.
+      type: object
+      additionalProperties: false
+      required: [photo_id, upload, expires_at, max_bytes]
+      properties:
+        photo_id:
+          $ref: '#/components/schemas/Id'
+        upload:
+          $ref: '#/components/schemas/CapturePhotoUploadForm'
+        expires_at:
+          description: When the presigned POST stops working, 10 minutes after issue.
+          $ref: '#/components/schemas/Timestamp'
+        max_bytes:
+          description: The largest accepted upload, 8 MiB. The POST policy enforces it (1 byte to 8 MiB).
+          type: integer
+          minimum: 8388608
+          maximum: 8388608
+
+    CapturePhotoUploadForm:
+      description: >-
+        The presigned S3 POST, in the shape of LabelPhotoUploadForm of
+        contracts/openapi.yaml (ADR 0016). url is the endpoint of the cupmark
+        photo bucket in eu-central-1.
+      type: object
+      additionalProperties: false
+      required: [url, fields]
+      properties:
+        url:
+          description: Virtual-hosted endpoint of the cupmark photo bucket, with a trailing slash.
+          type: string
+          maxLength: 120
+          pattern: '^https://cupmark-[a-z0-9-]{1,55}\.s3\.eu-central-1\.amazonaws\.com/$'
+        fields:
+          $ref: '#/components/schemas/CapturePhotoUploadFields'
+
+    CapturePhotoUploadFields:
+      description: >-
+        The form fields of the presigned POST; each property's description
+        names the S3 form field it is sent as. Send every field present, in any
+        order, before the file field.
+      type: object
+      additionalProperties: false
+      required: [key, bucket, content_type, policy, x_amz_algorithm, x_amz_credential, x_amz_date, x_amz_signature]
+      properties:
+        key:
+          description: Form field key. The staging key uploads/operator/<photo_id>.jpg (ADR 0088 point 4).
+          type: string
+          maxLength: 47
+          pattern: '^uploads/operator/[0-9A-HJKMNP-TV-Z]{26}\.jpg$'
+        bucket:
+          description: Form field bucket. The photo bucket, the same as in url.
+          type: string
+          maxLength: 63
+          pattern: '^cupmark-[a-z0-9-]{1,55}$'
+        content_type:
+          description: Form field Content-Type. Always image/jpeg; the policy requires it.
+          type: string
+          maxLength: 10
+          pattern: '^image/jpeg$'
+        policy:
+          description: Form field Policy. The base64-encoded POST policy.
+          type: string
+          maxLength: 8192
+          pattern: '^[A-Za-z0-9+/=]{1,8192}$'
+        x_amz_algorithm:
+          description: Form field X-Amz-Algorithm.
+          type: string
+          maxLength: 16
+          pattern: '^AWS4-HMAC-SHA256$'
+        x_amz_credential:
+          description: Form field X-Amz-Credential. Access key id, date, region, service and terminator.
+          type: string
+          maxLength: 170
+          pattern: '^[A-Z0-9]{16,128}/[0-9]{8}/eu-central-1/s3/aws4_request$'
+        x_amz_date:
+          description: Form field X-Amz-Date. ISO 8601 basic format, UTC.
+          type: string
+          maxLength: 16
+          pattern: '^[0-9]{8}T[0-9]{6}Z$'
+        x_amz_security_token:
+          description: Form field X-Amz-Security-Token; present whenever the server signs with temporary credentials.
+          type: string
+          maxLength: 4096
+          pattern: '^[A-Za-z0-9+/=]{1,4096}$'
+        x_amz_signature:
+          description: Form field X-Amz-Signature. Hex-encoded SigV4 signature.
+          type: string
+          maxLength: 64
+          pattern: '^[0-9a-f]{64}$'
+
+    CaptureEan:
+      description: The request and the answer of PUT /admin/captures/{capture_id}/ean (the answer is the stored 13 digit form of a 12 or 13 digit code).
+      type: object
+      additionalProperties: false
+      required: [ean]
+      properties:
+        ean:
+          $ref: '#/components/schemas/Ean'
+
+    AdminBarcodeLookup:
+      description: >-
+        What the server already has for a barcode. known is false, with source
+        and name absent, when neither the catalogue nor the Open Food Facts
+        cache has it.
+      type: object
+      additionalProperties: false
+      required: [known]
+      properties:
+        known:
+          type: boolean
+        source:
+          $ref: '#/components/schemas/BarcodeSource'
+        name:
+          description: >-
+            The coffee's name from the catalogue or the cached Open Food Facts
+            product; untrusted catalogue text, shown as text content only.
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: open_food_facts
+
+    CapturePictureChoice:
+      description: The dry run of choosing or removing the capture picture (ADR 0088 addendum 2).
+      type: object
+      additionalProperties: false
+      required: [action]
+      properties:
+        action:
+          $ref: '#/components/schemas/CapturePictureAction'
+        photo_id:
+          description: The capture photo to use (choose only).
+          $ref: '#/components/schemas/Id'
+
+    CapturePictureChoiceConfirmed:
+      type: object
+      additionalProperties: false
+      required: [photo_id, confirmation_id]
+      properties:
+        photo_id:
+          description: The capture photo to use (choose only).
+          $ref: '#/components/schemas/Id'
         confirmation_id:
           $ref: '#/components/schemas/ConfirmationId'
