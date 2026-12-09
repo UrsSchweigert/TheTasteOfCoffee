@@ -131,7 +131,7 @@ struct ShelfScreen: View {
     @State private var yourWeek: YourWeekModel
     /// The nearby roasters and coffee shops (M2-T73b): the strips above the bag sections.
     @State private var nearby: NearbyModel
-    /// The trial banner's state (M4-T22, M4-T44); loaded here, on the list, because the banner itself is empty until it is.
+    /// The trial banner's state (M4-T22, M4-T44, M4-T57); loaded here, on the list, because the banner itself is empty until it is.
     @State private var trialBanner = TrialBannerModel()
     /// The names Explore read in this session (M4-T25): kept for as long as the title screen (one per sign-in), never stored.
     @State private var exploreNames = ExploreNames()
@@ -611,7 +611,7 @@ struct ShelfScreen: View {
         .task {
             await loadCommunityShelf()
         }
-        // The trial banner reads the entitlement here (M4-T44), and again whenever the cached answer changes.
+        // The trial banner reads the entitlement here (M4-T44, M4-T57), and again whenever the cached answer changes.
         .task {
             await trialBanner.reload(from: entitlementProvider)
         }

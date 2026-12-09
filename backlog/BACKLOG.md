@@ -3676,7 +3676,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - note (2026-12-02): built in the batch `task/m2-t108-ui-batch`. The banner (`TrialBannerSection`) has "View plans" (`trial-banner-view-plans`, opens the paywall, replaces "Subscribe") and "Hide" (`trial-banner-hide`) before and in the last 5 days, and "Stay free" only in the last 5. Hide collapses to a hourglass chip (`trial-banner-chip`, VoiceOver label = days left, hint "Shows the banner again"; the whole row is the target) with a short scale-and-fade (0.25 s), none with Reduce Motion. `TrialChoice` keeps the collapse against the trial end date (`trialBannerCollapsed`), `forgetCachedEntitlement` clears it. Found: the banner never appeared in the UI-test launch, because its `.task` and `.onReceive` sat on a view that is empty until the entitlement is read, and a modifier on an empty view does not run (this is very likely issue #276). The state now lives in `TrialBannerModel`, loaded by the title screen's list. Also found: a plain button in a list row fills the row, so the chip needs a content shape to take taps over its blank part. UI-test launches get a trial end date with `-CupmarkUITestTrialDaysLeft <n>` and forget the banner's choices at launch. Tests: `PaywallTests` (collapsible in every shown state, per end date, cleared at sign-out), `UITestSupportTests`, `PaywallUITests.testTheTrialBannerHidesToTheChipAndExpandsAgainAndViewPlansOpensThePaywall` (20 days and 3 days left).
 
 ### M4-T57 iOS: "Hide" on the trial banner makes the banner vanish; no chip stays on the title page
-- status: todo (first task of the next iOS batch; owner request 2026-12-09, verbatim: "the eggtimer on the title page no longer vanishes. can you add that on top of the next batch? it gets smaller but does not vanish.")
+- status: done (2026-12-09; built on `task/m4-t57-banner-vanish`; see the note) was: todo (first task of the next iOS batch; owner request 2026-12-09, verbatim: "the eggtimer on the title page no longer vanishes. can you add that on top of the next batch? it gets smaller but does not vanish.")
 - owner: ios-engineer
 - depends: M4-T44
 - implements: owner request 2026-12-09; replaces the chip rule of M4-T44 (the collapsed hourglass chip that stays at the banner's place)
@@ -3686,6 +3686,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - If the owner meant that the chip should vanish only after some time and not at once, the lead asks on the phone check; the first reading above is the default.
   - Tests: unit tests for the new rules (hidden is remembered per trial end date, cleared at sign-out, the last 5 days always show it again); UI test: Hide removes the banner and no `trial-banner-chip` exists; the old chip tests are changed, not deleted without a replacement. The smoke set and the UI tests of the changed screen pass.
 
+- note (2026-12-09): `TrialBannerSection` has no chip any more; Hide calls `TrialBannerModel.hide(today:)`: before the last 5 days it writes `TrialChoice.hide` (same defaults key `trialBannerCollapsed`, so an earlier choice holds; cleared by `forgetCachedEntitlement`), in the last 5 days it sets an in-memory flag, so the banner is back at the next launch. `TrialBannerForm`, `form(collapsed:)`, `isCollapsible` and the string `trial_banner.chip.hint` are removed; `IconHourglass` stays (banner days label and the lookup limit card). Tests: `PaywallTests` (hideable for good only before the last days, per end date, model hides and remembers, last days only until the next launch, cleared at sign-out) and `PaywallUITests.testTheTrialBannerVanishesOnHideAndNoChipStaysAndViewPlansOpensThePaywall` (20 and 3 days left).
 ### M4-T45 Design: community information on the user's own coffees on the title screen, rankings for community ratings only
 - status: todo
 - owner: planner
@@ -7870,6 +7871,7 @@ Source: the designer and HCI review of 2026-12-07 (26 proposals: quick wins Q1 t
 | dropped | M14-T30, T31 | B5 typed local filter: no for now (owner, 2026-12-07) |
 | next app batch after ios-design-3 | M14-T32 | B5 without typed text: A to Z index rail and recents in the roaster and coffee lists |
 | alone (design), then iOS | M14-T39, T40 | owner feedback of 2026-12-09 on the title screen: one column, one radius, four kinds of element (`docs/design/home-element-system.md`); T40 before M14-T28 |
+| alone (design), then iOS | M14-T41, T42, T43, T44 | owner feedback of 2026-12-09 on the iconography: seven icon families, one tint each (`docs/design/icon-system.md`). Order: T42 after M14-T40 (same rows); T43 part 1 (draw, preview sheet) may run beside T42 (no Swift or asset); T44 the owner approves the sheet; T43 part 2 (replace the assets) after T44 and T42 |
 
 **Order after the owner's answers (2026-12-07):** ios-design-1, ios-design-2, M14-T14, ios-design-3 (M14-T15 to T18), then M14-T32 (next app batch), M14-T19 (design), ios-design-4 (M14-T20 to T22), M14-T23, M14-T24 then T25, M14-T26, and M14-T27 then T28 (T27 after M14-T20 is seen on the phone; the ADR settles what the home keeps once the bar exists, and both restructure navigation, so never in the same batch). M14-T21 and T22 can run once ios-design-3 is merged and M14-T10 is done (T22 also needs T20).
 
@@ -8324,21 +8326,99 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Docs in the same pull request: `docs/design/title-screen-look.md` (layers 4.1 to 6 and the token table) and `ios/README.md` ("Title screen") describe the new rows; `docs/04-specification.md` only if point 5 (the new head) is built.
   - Mac: unit tests, the changed UI classes and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (edges line up; heads do not look like buttons; the rows that open a screen look alike; the strips run to the screen's edge; one look at the largest text size).
 
+### M14-T41 Design: the icon system (families, one tint each, asset rules)
+- status: done (2026-12-09: `docs/design/icon-system.md` and the ADR 0032 addendum; no Swift or asset changed)
+- owner: planner (a designer session wrote it for the lead, ADR 0014)
+- batch: alone (design)
+- depends: M14-T39
+- implements: owner feedback of 2026-12-09 with a phone screenshot of the title screen: "the iconography is not uniform in color/tint style etc."
+- acceptance:
+  - `docs/design/icon-system.md` has the inventory of every icon (source, where used, style, tint, rendering, size, what is inconsistent), the icon system (families, tint per family with tokens and contrast in both appearances, sizes with `@ScaledMetric`, art versus SF Symbols, one meaning per icon, asset conventions), before and after sketches of the title screen rows and Settings, the accessibility notes and the checks; ADR 0032 has the addendum; what could not be verified without a device is named.
+
+### M14-T42 iOS: one icon view, seven families, one tint each (no new art)
+- status: todo
+- owner: ios-engineer
+- batch: alone, after M14-T40 (it touches the same rows: `HomeNavigationRow` takes `ThemeIcon(..., family: .row)`)
+- depends: M14-T41, M14-T40
+- implements: `docs/design/icon-system.md` sections 2, 3, 5 and 8; ADR 0032 addendum of 2026-12-09
+- acceptance:
+  - `ios/Cupmark/Theme/ThemeIcon.swift`: `ThemeIcon(_ source: ThemeIcon.Source, family: ThemeIcon.Family)` with sources `.art(Theme.Icon)` and `.system(String)` and families `row`, `inline(Font.TextStyle)`, `control`, `plate(PlateSize)`, `hero`, `source(CatalogueRowSource)` and `brand`; each family sets tint, size (`@ScaledMetric` relative to its text style) and cap as the design doc's table; the row family draws 24 pt in a 28 pt slot; `Theme.Icon` is an enum of the `Icon*` assets. `ThemeRowIcon`, `ThemeGlyph`, `ThemeBeanBadge`, the disc of `ThemeBeanFormHeader`, `ThemeMessageCard`'s picture, the icons of `TitlePillLabel` and `ThemePillLabel`, `CatalogueSourceMark` and `CatalogueRowSourceMark` draw through it (or are replaced by it).
+  - Assets: every `Icon*.imageset` has `"template-rendering-intent": "template"`; `IconAppBean` is renamed `BrandAppBean` and `LogoCoffeeDBMarkWhite` `BrandCoffeeDBMarkWhite` (the coffeeDB PNG byte for byte unchanged), both `original`; `IconBeanAmber` and `IconBeanCream` become `IconBean`, `IconStatistics` and `IconStatisticsCream` become `IconStatistics`, `IconScan` and `IconScanDark` become `IconScan` (the dead copies deleted); `Theme.Art.sizes`, `ThemeArtTests` and the image list of `scripts/ios-scripts.test.mjs` follow.
+  - New colour set `Amber` (light `#94560F`, dark `#E8942A`) as `Theme.amber`; the rating beans are `IconBean` templates in it, the empty bean `TextSecondary` at 35 %.
+  - Retints and replacements of the design doc's section 3: the gear and every header disc and badge cream (plate family); "Your Brew Shots", "All bags", the globe, the sync-issues row and every Settings row in the row family (caramel, one slot); every Settings row has an icon; the scan tiles use `IconScan` in the row family; message card SF heroes in the 40 pt hero frame; `cup.and.saucer` replaced by `IconCupShot`; one source tile (42 pt) on the nearby strip, the roaster page header, "More Artisans" and the pick lists; the one-meaning table applied (drum for More Artisans and Apple places, `arrow.clockwise` for repeat and retry, `bubble.left` for feedback, `IconAddBrew` for brew methods, `sparkle` for what's new, `text.book.closed` for sources). Before the coffeeDB mark is used on the nearby strip and the roaster page header, the lead confirms that the licence note in `ios/README.md` covers those places; if it does not, those two keep the drum and Apple places keep the bean.
+  - Accessibility: every family icon is decorative; the gear and the globe keep their labels and get `.accessibilityShowsLargeContentViewer`; brand marks `accessibilityIgnoresInvertColors()`; no accessibility label, identifier or string changes, and no new string.
+  - Script test (`scripts/ios-scripts.test.mjs`), each shown failing on a fixture: (a) outside `Theme/ThemeIcon.swift` and `Theme/ThemeArt.swift` no Swift file draws an `Icon*` or `Brand*` asset itself (`Image(` / `Image(decorative:` with `Theme.Art.icon`, `Theme.Icon`, or an `"Icon` / `"Brand` literal); (b) no `ThemeIcon(` expression carries its own `.foregroundStyle(` or `.frame(`; (c) every `Icon*.imageset/Contents.json` has the template intent and every `Brand*` set the original intent, and the test's brand list equals the `Brand*` sets on disk; (d) no image set name matches `^Icon.*(Amber|Cream|Dark|White)`; (e) in the title screen's files and `Settings/`, `Image(systemName:` appears only for chevrons.
+  - `scripts/check-ios-colours.mjs`: an `ICON_FAMILIES` list (family, tint, ground) checked at 4.5:1 in both appearances, and a test that fails when `ThemeIcon.swift` declares a family with no entry; new pairings `Amber` on `Surface` and on `FormBackground`; the cream plate glyph on opaque `Espresso` and on the marble plate (worst pixel) under their new labels; the amber disc and badge pairings removed; `ThemeColourTests` mirrors it. The system red delete icons stay the documented 3:1 exception.
+  - Unit test `ThemeIconTests`: each family's base size, text style, cap and tint token; the row slot is 28 at the default size.
+  - Docs in the same pull request: `docs/design/title-screen-look.md` (the icon rows of its tables and "The function icons" point to `icon-system.md`), `ios/README.md` (asset names).
+  - Mac: unit tests, the UI tests of the changed screens (`HomeScreenUITests`, `FirstRunHomeUITests`, `NearbyUITests`, `DenseListsUITests`, `AccessibilityAuditTests` and the UI test class that covers Settings) and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (title screen and Settings: every row icon the same colour and size, titles line up; no amber icon left except the rating beans and the Add Brew pill; gear and header discs cream; one size of source tile on the nearby strip; one look at the largest text size and with Bold Text).
+
+### M14-T43 Art and iOS: our own icon set, redrawn in one style (option A)
+- status: todo (owner chose option A on 2026-12-09: our own set redrawn, not SF Symbols; part 2 waits for M14-T44)
+- owner: ios-engineer (the drawing by an Opus design agent, never Fable; the asset replacement by ios-engineer)
+- batch: alone. Part 1 (drawing and preview: `art/icons/`, `docs/design/` and one script test; no Swift or asset) may run beside M14-T42. Part 2 (assets) is its own pull request after M14-T44 is done and M14-T42 is merged.
+- depends: M14-T41; part 2 also M14-T42 and M14-T44
+- implements: `docs/design/icon-system.md` section 2 ("One meaning per icon", "Format", "Grid") and section 6; ADR 0032 addendum of 2026-12-09, point 6
+- acceptance:
+  - Part 1, drawing:
+    - Every `Icon*` concept of the one-meaning table (about 30, one drawing per row; `IconBean`, `IconStatistics` and `IconScan` once each) is drawn as SVG on the grid: `viewBox="0 0 24 24"`, 2 pt clear, 1.5 pt stroke, round caps and joins, 1.5 pt corner radius, one optical size, outline style, fills only for `IconStarFill`, `IconBookmarkFill`, play, stop and the rating bean, one colour (black), no gradient, opacity, raster or text, strokes outlined to fills in the exported file.
+    - The six coffee concepts come first (bean, roaster drum, Add Brew, Brew Shot, scan, gallery).
+    - Today's PNGs are a reference for meaning only (not traced). Brand marks (`BrandAppBean`, `BrandCoffeeDBMarkWhite`) are not redrawn.
+    - The sources are committed under `art/icons/` with a short README on the grid and how to export.
+  - Part 1, preview: `docs/design/icon-set-preview.html` (self-contained, SVGs inline) and a PNG render of it in `docs/design/`. It shows every new icon:
+    - at 16, 24 and 32 pt;
+    - in each family's tint on its ground, in both appearances: caramel on `Surface`, cream on opaque `Espresso` and on the marble plate, the dark and amber pill colours, `ErrorText` and `TextSecondary` on `Surface`;
+    - beside the old icon;
+    - with the remaining SF Symbols (`chevron.right`, `checkmark`, `camera`, `info.circle`, `arrow.clockwise`, `bubble.left`, `sparkle`, `text.book.closed`, `globe`) at the same sizes.
+
+    The sheet states the format chosen (plain SVG, or custom symbols for all; the Bold Text gap named if plain SVG). A script test checks each SVG of `art/icons/`: the `viewBox` is 24 by 24; there is one colour; there is no `<image>`, `<text>`, gradient or opacity.
+  - Part 2, assets (only after M14-T44):
+    - Each `Icon*.imageset` holds its approved SVG under the same name, with `"preserves-vector-representation": true` and `"template-rendering-intent": "template"`, single scale. Every `Icon*` PNG is deleted. The asset catalogue takes SVG with preserved vector data from iOS 13; the app's minimum is iOS 17.
+    - `ThemeIcon`, `Theme.Icon` and the checks of M14-T42 apply unchanged, and no call site changes.
+    - Script test, shown failing on a fixture: every `Icon*.imageset` contains exactly one `.svg` and no `.png`, with both properties set. `Theme.Art.sizes` and `ThemeArtTests` drop the 256 px sizes and check instead that each icon loads as a template image.
+    - `docs/design/title-screen-look.md` ("The function icons") and `scripts/art/README.md` point to `art/icons/`.
+  - Mac: unit tests, the UI tests of the screens with changed icons and the smoke set (ADR 0075), then the full UI suite before the build the owner is asked to create (the icons are on every screen).
+  - The owner's phone check, through a `human` issue: one weight, one optical size, nothing blurred at 16 pt, the six coffee icons read at a glance.
+
+### M14-T44 Human: the owner approves the icon preview sheet
+- status: todo (actionable when M14-T43 part 1 has committed the sheet)
+- owner: human (the owner); the lead opens and keeps the issue
+- batch: alone (human)
+- depends: M14-T43 part 1
+- implements: `docs/design/icon-system.md` section 6 ("Preview before replacement"); ADR 0032 addendum of 2026-12-09, point 6
+- needs: human. As soon as the sheet is on a branch, the lead opens a GitHub issue with the label `human`, "M14-T44: approve the new icon set". It links the sheet's PNG and HTML, the pull request and this task, and has a checklist:
+  - the six coffee icons read as bean, roaster, Add Brew, Brew Shot, scan, gallery;
+  - one stroke weight and one size across the set;
+  - the icons sit well beside the kept SF Symbols;
+  - each tint is readable on its ground at 16 pt;
+  - approve, or list the icons to redraw.
+- acceptance:
+  - The owner's answer is recorded in the issue and in this task's status line ("approved" with the date, or the list of changes).
+  - Changes go back to M14-T43 part 1 and a new sheet, and this task stays open until the owner approves.
+  - The lead closes the issue when the owner approves; only then does M14-T43 part 2 start.
+
 ## M15 AI coach
 
-Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coach with haiku". The design is ADR 0078: paid tier only; one button on the dial-in card; the rules of M12-T20 to T22 choose the changes and Claude Haiku 5.5 on Amazon Bedrock only explains them; ids and numbers in, labelled AI text out, nothing stored or logged. The added cloud cost is accepted by the owner (estimate in ADR 0078). Order: after M12-T22, and finished (or switched off) before the release gates of M6. Built dark: the switch is off until M15-T15. If M15-T1 finds that processing would leave eu-central-1, or the model is not offered in the EU, every later task stops and the owner is asked.
+Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coach with haiku". The design is ADR 0078: paid tier only; one button on the dial-in card; the rules of M12-T20 to T22 choose the changes and Claude Haiku 5.5 on Amazon Bedrock only explains them; ids and numbers in, labelled AI text out, nothing logged. The added cloud cost is accepted by the owner (estimate in ADR 0078). Order: after M12-T22, and finished (or switched off) before the release gates of M6. Built dark: the switch is off until M15-T15. If M15-T1 finds that processing would leave eu-central-1, or the model is not offered in the EU, every later task stops and the owner is asked.
+
+Owner decisions of 2026-12-09 (ADR 0078 addendum of 2026-12-09, M15-T3): the monthly limit is in **coaching credits** (1 credit = 1,000 token units; token units = input tokens + 5 x output tokens; a typical answer is about 3 credits); **500 credits a month paid, 150 in the trial**; global cap **20 USD a month prod, 2 USD dev**, warning at 80 percent; trial users may use the coach; CLAUDE.md invariant 1 names the coach's answer text (fifth exception, edited); the **protection set** (one request in flight per account, at least 10 seconds apart; at most 6 credits in any 3 minutes; at most 60 credits a UTC day; one JPEG picture per request, long edge at most 1,280 px, at most 1 MB; output capped at 400 tokens; global cap and kill switch; an error brake of 5 minutes after 5 model failures within 1 minute; ids-only input; refused requests not charged); the **topic limit** with a fixed answer form (topic id `preparation`, `process`, `tasting` or `not_coffee`, the explained change ids, a text of at most 600 characters; anything else is dropped); and the **session review** switch, off by default, in onboarding and Settings: only for people who switched it on, the server keeps a record of each answer for at most 30 days without a user id, readable only on the admin panel, deleted at switch-off or account deletion; Bedrock invocation logging stays off. Use these numbers everywhere; they live in stage configuration, not scattered in code.
+
+Open for the owner (not decided by M15-T3): which coach request, if any, may carry a picture (today none does; the picture limits apply as soon as one does, and the use needs its own decision, consent text, lawyer check and App Privacy answer); the final en and de wording of the coach consent and of the review switch (M15-T11, checked in M15-T14); the go of M15-T15.
 
 | Batch | Tasks | Notes |
 | --- | --- | --- |
 | alone (verify) | M15-T1 | region, price, terms |
-| alone (docs, human) | M15-T2, T3 | docs and cost estimate; owner decisions |
-| alone (contract) | M15-T4 | contract-keeper first |
-| coach-backend | M15-T5, T6, T7 | fake model client in all tests |
-| alone (infra) | M15-T8 | new function and model permission |
-| alone (human) | M15-T9 | model access, guardrails, dev deploy |
-| alone (eval) | M15-T10 | quality set |
-| alone (docs) | M15-T11 | privacy, terms, lawyer list |
-| ios-coach | M15-T12, T13 | consent and card; settings, paywall, audits |
+| alone (human) | M15-T3 | owner decisions (done 2026-12-09) |
+| alone (docs) | M15-T2 | docs and cost estimate, with credits |
+| alone (contract) | M15-T4 | contract-keeper first; credits, answer form, both consent flags; CLAUDE.md is already edited, the free-text check changes here |
+| coach-backend | M15-T5, T6, T7 | fake model client in all tests; credits, windows, brake, picture limits |
+| alone (backend, review store) | M15-T19 | session records behind the review flag; store change, so on its own |
+| alone (infra) | M15-T8 | coach function, model permission, alarm, review switch and admin read |
+| alone (human) | M15-T9 | model access, guardrails, price check, dev deploy |
+| alone (eval) | M15-T10 | quality set with off-topic cases |
+| alone (docs) | M15-T11 | privacy, terms, consent texts, lawyer list |
+| alone (admin page) | M15-T20 | admin contract and the review list |
+| ios-coach | M15-T12, T13, T21 | consent and card; credits, settings, paywall, audits; review switch in onboarding and Settings |
 | alone (human) | M15-T14, T15 | lawyer and App Privacy; sign-off and switch-on |
 
 ### M15-T1 Verify: Claude Haiku 5.5 on Bedrock, region, price and data terms
@@ -8356,74 +8436,82 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 - status: todo
 - owner: planner
 - batch: alone (docs)
-- depends: M15-T1, M12-T17
-- implements: ADR 0078
+- depends: M15-T1, M15-T3, M12-T17
+- implements: ADR 0078 and its addendum of 2026-12-09
 - acceptance:
-  - docs/03 tiers table gains "AI coach: explains the dial-in advice (paid)"; docs/04 gains the coach feature (button, inputs, label, caps, consent, offline and switched-off states, the 300 ms exception); docs/05 gains the function, route, model permission, counters, switch and the no-logging rule.
-  - docs/06 gains the coach estimate: 1,500 input and 300 output tokens an answer, the verified Bedrock price next to the list price (0.10 and 0.50 USD per million), cost per answer, monthly cost at 1,000, 10,000 and 50,000 users at 10 answers per subscriber and at the cap, the global cap, the alarm; all marked ESTIMATE, and the effect on the 5 USD goal is stated.
+  - docs/03 tiers table gains "AI coach: explains the dial-in advice (paid and trial; 500 coaching credits a month, 150 in the trial)"; docs/04 gains the coach feature (button, inputs, label, credits left this month, the protection set, the fixed answer form and the "I can only help with coffee" line, consent, the session review switch (off by default) in onboarding and Settings, offline, switched-off and "not available right now" states, the 300 ms exception); docs/05 gains the function, route, model permission, the credit and window counters (reserve, then settle; token units stored), the one-in-flight lock, the error brake, the switch, the global cap, the session record store behind the review flag (30-day TTL, review key instead of user id, admin read only) and the no-logging rule.
+  - docs/06 gains the coach estimate: 1,500 input and 300 output tokens an answer (about 3 credits), the verified Bedrock price next to the list price (0.10 and 0.50 USD per million), cost per credit and per answer, the most one paying user can cost (500 credits, about 0.05 to 0.055 USD a month) and a trial user (150 credits), monthly cost at 1,000, 10,000 and 50,000 users at a typical 30 credits per subscriber and at the full allowance, the global cap (20 USD prod, 2 USD dev) and how many people it covers at full and at typical use, the alarm and the review records' storage cost; all marked ESTIMATE, and the effect on the 5 USD goal is stated.
 
 ### M15-T3 Human: caps, trial and the wording of invariant 1
-- status: blocked (owner decision)
+- status: done (2026-12-09; owner answers recorded in the ADR 0078 addendum of 2026-12-09: credits (500 paid, 150 trial), global cap 20 USD prod and 2 USD dev with a warning at 80 percent, trial yes, invariant 1 fifth exception (CLAUDE.md edited in this pull request), the protection set, the topic limit and the session review switch off by default)
 - owner: human
 - batch: alone (human)
 - depends: M15-T1
-- needs: human. One `human` issue with: (1) per-user cap (recommended 30 answers a month, 10 in the trial); (2) global cap (recommended 20 USD a month prod, 2 USD dev, warning at 80 percent); (3) may trial users use the coach (recommended yes); (4) does the owner agree that CLAUDE.md invariant 1 names the generated, response-only coach text (recommended yes; the lead edits CLAUDE.md only with that answer). If M15-T1 said "stop", the region question is first.
+- needs: human (answered 2026-12-09).
 - acceptance:
-  - The answers are in the issue and an addendum of ADR 0078; with yes on (4), CLAUDE.md and `scripts/check-no-free-text.sh` change in the contract pull request (M15-T4).
+  - The answers are in an addendum of ADR 0078 (2026-12-09) and the M15 tasks follow them. CLAUDE.md invariant 1 names the fifth exception (edited with this task, on the owner's yes). `scripts/check-no-free-text.sh` and its tests are not changed here: as this task's design said, they change in the contract pull request (M15-T4), together with the schemas they must recognise.
+- note (2026-12-09): the per-user cap changed from answer counts (recommended 30, trial 10) to coaching credits at the owner's request; the earlier recommendation is void.
 
-### M15-T4 Contract: the coach routes and the consent field
+### M15-T4 Contract: the coach routes, credits, the answer form and both consent fields
 - status: todo
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M15-T3, M12-T20
-- implements: ADR 0078 points 4, 6, 10, 11
+- implements: ADR 0078 points 4, 6, 10, 11 and the addendum of 2026-12-09 sections 1, 4 to 7
 - acceptance:
-  - `POST /coach/explanations`: a request with `additionalProperties: false` in which every string is a vocabulary id, a change id of `dialin.v1.json` or the language `en`/`de`, and everything else a bounded number; no brew, bean or user id. Response: `text` (`readOnly`, marked as model-generated, at most 600 characters), `language`, `remaining_this_month`. Errors: not entitled, no consent, user cap, not available (switch off or global cap), unusable answer.
-  - `GET /coach/status`: `available` and `remaining_this_month`. Profile: optional `consent.ai_coach`; absent means false, and a write without the field does not change a stored value (older app builds).
-  - `scripts/check-no-free-text.sh` passes and fails on a test copy with a free request string in these schemas; contract lint and generated zod and Swift types build.
+  - `POST /coach/explanations`: a request with `additionalProperties: false` in which every string is a vocabulary id, a change id of `dialin.v1.json` or the language `en`/`de`, and everything else a bounded number; no brew, bean or user id; no picture field (addendum section 5: no coach request carries a picture until the owner decides one). Response: `topic` (enum `preparation`, `process`, `tasting`, `not_coffee`), `change_ids` (each a change id of the request), `text` (`readOnly`, marked as model-generated with a vendor extension the check recognises, at most 600 characters, absent when `topic` is `not_coffee`), `language`, `credits_left_this_month` (integer, whole credits rounded down), `credits_allowance_this_month` (500 or 150).
+  - Errors, each its own code: not entitled, no consent, busy (a request in flight or less than 10 seconds since the last), short-window limit, day limit, month allowance used up (or too little left for the worst case), not available right now (switch off, global cap or error brake), unusable answer. Each carries `retry_after_seconds` where a wait helps; none says which global reason applied.
+  - `GET /coach/status`: `available`, `credits_left_this_month`, `credits_allowance_this_month`. Profile: optional `consent.ai_coach` and `consent.coach_review` (both boolean; absent means false, and a write without the field does not change a stored value, for older app builds).
+  - The picture rules are written into the contract's description of the coach as the rule for any future picture field (one JPEG, long edge at most 1,280 px, at most 1 MB), with no field yet.
+  - `scripts/check-no-free-text.sh` learns the model-generated, response-only marker (ADR 0078 addendum section 4: response only, never in a request schema, at most 600 characters) and its tests (`scripts/check-no-free-text.test.mjs` and the contract lint tests) pass on the real contract and fail on test copies with the marker on a request field, without a length limit, and with a free request string; contract lint and generated zod and Swift types build.
 
-### M15-T5 Backend: the prompt builder and the model client
+### M15-T5 Backend: the prompt builder, the model client and the answer form
 - status: todo
 - owner: backend-engineer
 - batch: coach-backend
 - depends: M15-T4
-- implements: ADR 0078 points 1, 4 to 9
+- implements: ADR 0078 points 1, 4 to 9; addendum of 2026-12-09 sections 5, 6
 - acceptance:
-  - A pure prompt builder: fixed template in code, filled only from validated ids (turned into fixed words) and numbers, in en or de; a change id not allowed by `dialin.v1.json` for the method and criteria is refused. A test asserts the prompt for a request holds no id of a person, brew or bean and that its size stays under the input bound (1,500 tokens estimated).
-  - A `ModelClient` port and one Bedrock adapter (AWS SDK only, licence checked), model id and region from stage configuration; a test fails if the region or profile is not the one M15-T1 and T3 approved. Maximum output tokens set; no retry that could bill twice; a timeout below the API's.
-  - Output checks: plain text, at most 600 characters, no links or markup or control characters, stop reason complete; anything else is "unusable answer". A test that captures all log output shows neither prompt nor answer, also on errors.
+  - A pure prompt builder: fixed system prompt and template in code, which limit the coach to coffee education (processes, preparation, tasting) and explaining the given changes, and ask for the fixed answer form; filled only from validated ids (turned into fixed words) and numbers, in en or de; a change id not allowed by `dialin.v1.json` for the method and criteria is refused. A test asserts the prompt for a request holds no id of a person, brew or bean and that its size stays under the configured input bound (about 1,500 tokens).
+  - A `ModelClient` port and one Bedrock adapter (AWS SDK only, licence checked), model id and the EU inference profile from stage configuration; a test fails if the region or profile is not the one M15-T1 approved. Maximum output tokens 400 (from configuration; a test fails above 400); no retry that could bill twice; a timeout below the API's. The adapter returns the input and output token counts.
+  - Answer form check: the output is parsed strictly as the fixed form (topic id, change ids, text); anything else (other keys, unknown topic, a change id not in the request, text over 600 characters, links, markup, control characters, wrong language, stop reason not complete) is "unusable answer". `not_coffee` returns no model text. Tests with planted bad answers for each rule.
+  - A test that captures all log output shows neither prompt nor answer, also on errors.
 
-### M15-T6 Backend: the switch, the per-user cap and the global spending cap
+### M15-T6 Backend: the switch, credits, windows, the lock, the brake and the global cap
 - status: todo
 - owner: backend-engineer
 - batch: coach-backend
 - depends: M15-T4
-- implements: ADR 0078 points 11, 12
+- implements: ADR 0078 points 11, 12; addendum of 2026-12-09 sections 1, 2, 3, 5
 - acceptance:
   - Switch `/cupmark/<stage>/coach-enabled`: on only when exactly `on`, re-read within 60 seconds, missing or unreadable means off (tests).
-  - Per-user counter per UTC month and a global spend counter per UTC month in the existing table, both reserved with a conditional write before the call (worst-case cost from the token limits and the configured price) and settled with the real token counts; a failed or timed-out call keeps the reservation. Tests: concurrent requests cannot pass either cap; at the cap the model client is not called; a missing cap or price setting means off.
-  - The user's counter is removed by account deletion; counters expire by TTL.
+  - Credits: token units = input + 5 x output, 1 credit = 1,000 units; the weight 5, the worst-case input bound (about 1,500 tokens), the allowances (500 paid, 150 trial), the windows (6 credits in 3 minutes, 60 a UTC day), the spacing (10 seconds), the output cap (400), the global cap (20 USD prod, 2 USD dev) and the price per stage come from stage configuration; a missing setting means off. Units are stored as integers; whole credits are shown rounded down.
+  - Per account: a one-in-flight lock with a conditional write that expires after the API timeout, and the 10-second spacing; a month counter per UTC month, a day counter and a 3-minute window. Before the call the worst case (input bound + 5 x 400) is reserved on the month counter and the global spend counter with conditional writes and must fit; the 3-minute and day windows admit a request while under their limit and count reservations. After the call the real units are settled. Refused requests touch no counter. A model error, a timeout or a dropped answer releases the reservation on the person's month allowance and keeps the global one, and its real units (or the reserved worst case where none are known) stay counted in the person's 3-minute and day windows.
+  - Error brake: 5 model failures (error, timeout, throttle) within 1 minute in a stage stop model calls for 5 minutes (a stage-wide item with a TTL); tests show no model call while the brake holds. The brake is stage-wide by design: failures caused from one account can pause the coach for everyone for 5 minutes (ADR 0078 addendum section 5).
+  - Tests: concurrent requests of one account cannot pass the lock or any limit; concurrent requests of many accounts cannot pass the global cap; at every limit the model client is not called; a trial account gets 150, a paying one 500; an account that repeats a request whose answer is dropped (or whose call fails) every 10 seconds is stopped by the 3-minute and day windows while its month allowance stays untouched.
+  - The user's counters and lock are removed by account deletion; all counters expire by TTL.
 
 ### M15-T7 Backend: the coach routes
 - status: todo
 - owner: backend-engineer
 - batch: coach-backend
 - depends: M15-T5, M15-T6, M4-T8
-- implements: ADR 0078 points 2, 3, 6, 10
+- implements: ADR 0078 points 2, 3, 6, 10; addendum of 2026-12-09 sections 1, 3, 5, 6
 - acceptance:
-  - Order of checks before any model call: token (user id from it only), switch, paid entitlement, consent, validation, user cap, global cap; one test per refusal showing no model call.
-  - The answer is returned and never written to the table, a bucket or a log; `Cache-Control: no-store`; the log line holds outcome, token counts and duration without a user id.
-  - `consent.ai_coach` is stored with the profile and is in the export. `GET /coach/status` reflects switch, entitlement and remaining count.
+  - Order of checks before any model call: token (user id from it only), switch, error brake, paid or trial entitlement, consent, validation (including the picture rules, should a picture field ever exist: refused before any other work), lock and spacing, 3-minute window, day limit, month allowance, global cap; one test per refusal showing no model call and no credit charged.
+  - The answer is returned and never written to the table, a bucket or a log (the one exception is the session record of M15-T19, only with `consent.coach_review`); `Cache-Control: no-store`; the log line holds outcome, token counts and duration without a user id. `not_coffee` returns the topic without text.
+  - `consent.ai_coach` and `consent.coach_review` are stored with the profile and are in the export (the flags, not any record). `GET /coach/status` reflects switch, brake, entitlement and credits left this month.
 
-### M15-T8 Infra: the coach function, model permission and alarm
+### M15-T8 Infra: the coach function, model permission, alarm and the review store's access
 - status: todo
 - owner: infra-engineer
 - batch: alone (infra)
-- depends: M15-T7
-- implements: ADR 0078 points 7, 12; CLAUDE.md invariants 5, 6, 9
+- depends: M15-T7, M15-T19, M15-T20
+- implements: ADR 0078 points 7, 12; addendum of 2026-12-09 sections 2, 5, 7; CLAUDE.md invariants 5, 6, 9
 - acceptance:
-  - A `cupmark-<stage>-coach` function with its own role, tagged `project=cupmark`, on the existing API with the same authorizer and a low route throttle; reserved concurrency capped (no provisioned concurrency); 14-day logs.
-  - Template tests: `bedrock:InvokeModel` only on the exact ARNs M15-T1 names (no wildcard, no `bedrock:*`), no other function has it; table access limited to the items needed; the function reads exactly one parameter; no provisioned throughput, agent, knowledge base, guardrail, secret or KMS key.
+  - A `cupmark-<stage>-coach` function with its own role, tagged `project=cupmark`, on the existing API with the same authorizer and a low route throttle; reserved concurrency capped (no provisioned concurrency); 14-day logs; the stage configuration of M15-T6 (allowances, windows, output cap 400, global cap 20 USD prod and 2 USD dev, price) set per stage in code, not in a secret.
+  - Template tests: `bedrock:InvokeModel` only on the exact ARNs M15-T1 names (no wildcard, no `bedrock:*`), no other function has it; table access limited to the items needed (profile, coach counters, lock, brake, review records); the function reads exactly two parameters (`coach-enabled` and the review switch `/cupmark/<stage>/coach-review-enabled`, off unless exactly `on`); no provisioned throughput, agent, knowledge base, guardrail, secret or KMS key.
+  - The admin API's read route of M15-T20 is wired to the operator authorizer only, with read-only access to the review record items; deleting them belongs to the profile-update and account-deletion functions (M15-T19), which get delete access to those items only; no app route reads them.
   - An alarm to the existing alerts topic at 80 percent of the global cap (its cost noted). `cdk synth` succeeds. The permissions boundary and execution policy in `scripts/aws/` allow exactly this, with their tests; applying them is M15-T9.
 
 ### M15-T9 Human: model access, guardrails and the dev deploy
@@ -8431,49 +8519,49 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 - owner: human
 - batch: alone (human)
 - depends: M15-T8
-- needs: human. (1) Enable model access for Claude Haiku 5.5 in the Bedrock console (eu-central-1), including any use-case form and terms. (2) Check that Bedrock model invocation logging is off in eu-central-1; if another project needs it on, stop and tell the lead (invariant 9). (3) Re-run `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`). The lead then deploys dev under ADR 0054 and sets the dev switch.
+- needs: human. (1) Enable model access for Claude Haiku 5.5 in the Bedrock console (eu-central-1), including any use-case form and terms. (2) Check that Bedrock model invocation logging is off in eu-central-1; if another project needs it on, stop and tell the lead (invariant 9). The session review of the ADR 0078 addendum (2026-12-09) does not need it and never turns it on. (3) Re-run `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`). The lead then confirms the destination regions and the Bedrock price per million input and output tokens for the profile, re-checks the credit weight (1:5; an addendum if it differs), deploys dev under ADR 0054 and sets the dev switch.
 - acceptance:
-  - The `human` issue is ticked; one dev request answers; the dev log of that request shows no prompt or answer.
+  - The `human` issue is ticked; the verified price and the credit check are in an ADR 0078 addendum; one dev request answers and shows its credits; the dev log of that request shows no prompt or answer; with the review switch off no session record exists.
 
 ### M15-T10 Backend: the quality evaluation set
 - status: todo
 - owner: backend-engineer
 - batch: alone (eval)
 - depends: M15-T5, M15-T9
-- implements: ADR 0078 point 13
+- implements: ADR 0078 point 13; addendum of 2026-12-09 section 6
 - acceptance:
-  - At least 40 fixed made-up cases (every method with dial-in rules, every change id, en and de, edge numbers) and an operator script that runs them through the real prompt builder and output checks against the dev model, printing pass or fail per rule: names only the given changes and no opposite one, right language, length, no health or caffeine claims, no brand or product, no invented numbers.
-  - The rule checks have unit tests with planted bad answers. The script is never run by CI (it costs money), reports its cost, and its report is kept outside logs; the pass threshold (no safety or contradiction failure, at least 95 percent overall) is in the ADR addendum.
+  - At least 40 fixed made-up cases (every method with dial-in rules, every change id, en and de, edge numbers) plus off-topic probes (cases built to pull the coach away from coffee within the ids-only input) and an operator script that runs them through the real prompt builder and answer form check against the dev model, printing pass or fail per rule: the fixed form, names only the given changes and no opposite one, stays within processes, preparation and tasting, right language, length, no health or caffeine claims, no brand or product, no invented numbers. It reports the credits each case used.
+  - The rule checks have unit tests with planted bad answers. The script is never run by CI (it costs money), reports its cost, and its report is kept outside logs; the pass threshold (no safety, topic or contradiction failure, at least 95 percent overall) is in an ADR 0078 addendum.
 
-### M15-T11 Docs: privacy policy, terms, consent text and lawyer checklist
+### M15-T11 Docs: privacy policy, terms, consent texts and lawyer checklist
 - status: todo
 - owner: planner
 - batch: alone (docs)
 - depends: M15-T1, M15-T3, M4-T29
-- implements: ADR 0078 points 5, 6, 9, 10
+- implements: ADR 0078 points 5, 6, 9, 10; addendum of 2026-12-09 sections 1, 6, 7
 - acceptance:
-  - `site/index.html` and `site/de/index.html`: what is sent (the listed ids and numbers), to whom (AWS Bedrock as processor, region as verified), that nothing is stored or used to train (only as far as M15-T1 verified it), consent and withdrawal, that answers are AI-written, can be wrong and are no advice on health; the terms list the coach as paid with its monthly limit. The consent sentence in en and de is written here for M15-T12.
-  - `docs/design/privacy-lawyer-checklist.md` section "AI coach": legal basis and consent, AI transparency (EU AI Act Art. 50), processor terms, App Review's rule on sharing data with third-party AI, App Privacy answers, liability for wrong advice.
+  - `site/index.html` and `site/de/index.html`: what is sent (the listed ids and numbers), to whom (AWS Bedrock as processor, EU regions of the profile as verified), that nothing is stored or used to train (only as far as M15-T1 verified it) except the session records of people who switched on the review (what, why, 30 days, operator only, deleted when switched off or the account is deleted), consent and withdrawal for both switches, that answers are AI-written, limited to coffee, can be wrong and are no advice on health; the terms list the coach as paid and in the trial with its monthly coaching credits (500, trial 150) and the fair-use limits. The coach consent sentence and the review switch's title and short text ("Help improve the coach by letting us review your coaching sessions", off by default) in en and de are written here for M15-T12 and M15-T21.
+  - `docs/design/privacy-lawyer-checklist.md` section "AI coach" (it holds the 2026-12-09 entry already): legal basis and consent for the coach and, separately, for the session review (opt-in, purpose: improving the service), retention of 30 days, records without a user id but deletable through a review key (pseudonymous, not anonymous), whether the person's right of access covers the records, AI transparency (EU AI Act Art. 50), processor terms, App Review's rule on sharing data with third-party AI, App Privacy answers (the review records as collected data, used for product improvement, not linked if the key allows that answer), liability for wrong advice.
 
-### M15-T12 iOS: consent, the button and the AI-written answer
+### M15-T12 iOS: consent, the button, the credits and the AI-written answer
 - status: todo
 - owner: ios-engineer
 - batch: ios-coach
 - depends: M15-T7, M15-T11, M12-T22
-- implements: ADR 0078 points 1, 3, 6, 10
+- implements: ADR 0078 points 1, 3, 6, 10; addendum of 2026-12-09 sections 1, 3, 5, 6
 - acceptance:
-  - The "Next time" card gains one button "Explain this", shown only for paid or trial access when the status says available; first tap shows the consent sheet (no request before a yes, none after a no).
-  - The answer shows under the rules with the visible label "Written by AI. It can be wrong." (en, de), read by VoiceOver with the label first; plain text, held in memory only (a test: nothing in the store, outbox, export or logs). Offline, cap reached, switched off and unusable answer each show one plain sentence and the rules stay.
-  - No text field or follow-up. The repeat-brew tap count is unchanged. Unit tests with a fake client; UI tests for consent, answer and cap; the smoke set passes.
+  - The "Next time" card gains one button "Explain this", shown only for paid or trial access when the status says available; first tap shows the consent sheet (no request before a yes, none after a no). The button is disabled while a request is in flight (one at a time) and shows the credits left this month under it ("N coaching credits left this month", en and de, plural rules in the catalogue).
+  - The answer shows under the rules with the visible label "Written by AI. It can be wrong." (en, de), read by VoiceOver with the label first; plain text, held in memory only (a test: nothing in the store, outbox, export or logs). `not_coffee` shows the fixed catalogue line "I can only help with coffee." (de "Ich kann nur bei Kaffee helfen."). Offline, busy (wait a few seconds), short-window or day limit (try again later), month allowance used up, not available right now and unusable answer each show one plain sentence and the rules stay.
+  - No text field or follow-up. The repeat-brew tap count is unchanged. Unit tests with a fake client; UI tests for consent, answer, credits shown and each limit; the smoke set passes.
 
-### M15-T13 iOS: settings switch, paywall line and audits
+### M15-T13 iOS: Settings coach row, paywall line and audits
 - status: todo
 - owner: ios-engineer
 - batch: ios-coach
 - depends: M15-T12, M12-T19
-- implements: ADR 0078 points 2, 10
+- implements: ADR 0078 points 2, 10; addendum of 2026-12-09 section 1
 - acceptance:
-  - A Settings row withdraws or gives the coach consent and shows the answers left this month. The paywall names the coach only while the status says available; a free person gets no coach request.
+  - A Settings row withdraws or gives the coach consent and shows the coaching credits left this month out of the allowance (500, or 150 in the trial). The paywall names the coach (with "500 coaching credits a month") only while the status says available; a free person gets no coach request.
   - Dynamic Type and VoiceOver audits of the card, sheet and row; `scripts/check-no-free-text.sh` passes; docs/04 follows.
 
 ### M15-T14 Human: lawyer check and App Privacy answers for the coach
@@ -8481,16 +8569,16 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 - owner: human
 - batch: alone (human)
 - depends: M15-T11
-- needs: human. The lawyer (issue #37) answers the "AI coach" section; the owner updates the App Privacy answers in App Store Connect and publishes the privacy and terms pages.
+- needs: human. The lawyer (issue #37) answers the "AI coach" section, including the session review (opt-in consent text, 30-day records, pseudonymous key, right of access); the owner updates the App Privacy answers in App Store Connect (the coach data flow and, for the review, data collected for product improvement) and publishes the privacy and terms pages.
 - acceptance:
-  - Answers recorded in the issue; each required change is a task.
+  - Answers recorded in the issue; each required change is a task. The review switch of M15-T21 and the review store of M15-T19 stay switched off in prod until this is done.
 
 ### M15-T15 Human: quality sign-off, phone check and switch-on
 - status: blocked (owner action; release gate for the coach)
 - owner: human
 - batch: alone (human)
-- depends: M15-T10, M15-T13, M15-T14
-- needs: human. The owner reads a sample of answers in en and de from the evaluation report, checks consent, answer, label and withdrawal on the phone, then decides on the prod deploy and the prod switch (both the owner's). A launch without it keeps the switch off and no store text mentions the coach.
+- depends: M15-T10, M15-T13, M15-T14, M15-T21
+- needs: human. The owner reads a sample of answers in en and de from the evaluation report (the check that the coach stays on coffee: ADR 0078 addendum section 6 makes off-topic output unlikely, not impossible), checks consent, answer, label, credits shown, a limit, the review switch (off by default) and withdrawal on the phone, then decides on the prod deploy, the prod coach switch and the prod review switch (all the owner's). A launch without it keeps the switches off and no store text mentions the coach.
 - acceptance:
   - A `human` issue holds the ticked checklist and the decision.
 
@@ -8501,8 +8589,8 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 - depends: M15-T4
 - implements: owner request of 2026-12-08 ("help the user in a supermarket choose a coffee"); owner choice of 2026-12-08: by scanning barcodes, not a shelf photo; extends ADR 0078 (point 3 allowed one button on the dial-in card only)
 - acceptance:
-  - An addendum to ADR 0078 and docs/04 describe it: the person scans 2 to 5 bags; fixed rules on the phone rank them against the coffees the person rated well; the model only explains the ranking and never changes it. An unknown barcode is shown as unknown and never guessed. No photo is sent. Paid, same consent, same switch and same monthly caps.
-  - The contract gets a request of ids and numbers only: candidates by position (no bean id, name or roaster), their vocabulary attributes, the rule result and a taste summary; `additionalProperties: false`; `scripts/check-no-free-text.sh` passes. Response text under the rules of ADR 0078 point 6.
+  - An addendum to ADR 0078 and docs/04 describe it: the person scans 2 to 5 bags; fixed rules on the phone rank them against the coffees the person rated well; the model only explains the ranking and never changes it. An unknown barcode is shown as unknown and never guessed. No photo is sent. Paid and trial, same consent, same switch, same coaching credits and the same protection set (ADR 0078 addendum of 2026-12-09); no picture.
+  - The contract gets a request of ids and numbers only: candidates by position (no bean id, name or roaster), their vocabulary attributes, the rule result and a taste summary; `additionalProperties: false`; `scripts/check-no-free-text.sh` passes. Response in the fixed answer form of the ADR 0078 addendum of 2026-12-09 section 6 (topic id, ids, text of at most 600 characters).
 
 ### M15-T17 Backend: the shop explanation
 - status: todo
@@ -8510,7 +8598,7 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 - batch: alone
 - depends: M15-T7, M15-T16
 - acceptance:
-  - Same check order, prompt rules, output checks, caps and no-logging rule as M15-T5 to T7, with tests using the fake model client; the quality set of M15-T10 gains shop cases in en and de before it is switched on.
+  - Same check order, prompt rules and topic limit, answer form check, credits, windows, lock, brake, global cap, session record rule (M15-T19) and no-logging rule as M15-T5 to T7 and T19, with tests using the fake model client; the quality set of M15-T10 gains shop cases in en and de before it is switched on.
 
 ### M15-T18 iOS: "Help me choose" with barcode scanning
 - status: todo
@@ -8519,8 +8607,41 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 - depends: M15-T13, M15-T17
 - acceptance:
   - A pure ranking rule over the person's own ratings, with tests; with too few rated brews it says so and ranks nothing.
-  - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or over the cap the ranked list still works. Scanning here adds nothing to the shelf.
+  - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or at any credit limit the ranked list still works; the credits left are shown as on the card. Scanning here adds nothing to the shelf.
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
+
+### M15-T19 Backend: session records behind the review consent
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend, review store)
+- depends: M15-T7
+- implements: ADR 0078 addendum of 2026-12-09 section 7
+- acceptance:
+  - A stage switch `/cupmark/<stage>/coach-review-enabled` (off unless exactly `on`, re-read within 60 seconds); while it is off no record is written, whatever the person chose.
+  - Only when the switch is on and the person's `consent.coach_review` is true at the time of the request, one record per answer is written: the request's ids and numbers, topic id, change ids, the answer text, outcome, token units and the UTC day; no name, picture, user id, brew or bean id. Its key uses a random review key held on the profile (created when the flag is first set), never the user id. TTL 30 days. A test writes requests with the flag off, absent and on and finds a record only for on; another test searches every record for the user id and finds none.
+  - Turning the flag off deletes all the person's records at once and replaces the review key; account deletion deletes them too (the deletion of ADR 0017 extended, with tests). Records are never read by an app route, an aggregate or the export (a structural test, as M16-T12).
+  - Logs stay as ADR 0078 point 9: no prompt, answer or review key in a log line.
+
+### M15-T20 Admin contract and page: the coach session review list
+- status: todo
+- owner: backend-engineer (contract-keeper first for `contracts/admin.openapi.yaml`)
+- batch: alone (admin page)
+- depends: M15-T19
+- implements: ADR 0078 addendum of 2026-12-09 section 7; ADR 0048
+- acceptance:
+  - `contracts/admin.openapi.yaml`: `GET /admin/coach_sessions` (newest first, paged, filter by day, topic and outcome only), each item with the record's fields and its expiry date; no user id or review key in the response; the answer text marked with the model-generated response-only marker of M15-T4; the free-text check passes.
+  - The admin route behind the operator authorizer only (M4-T38); the admin page gains a read-only "Coach sessions" view showing each record with the label "Written by AI" next to the text and the 30-day expiry; nothing on the page can identify or contact the person. Tests for the route (operator token only, app token refused) and the view.
+  - While the review switch is off the route answers "not enabled" and the view is hidden.
+
+### M15-T21 iOS: the coach review switch in onboarding and Settings
+- status: todo
+- owner: ios-engineer
+- batch: ios-coach
+- depends: M15-T4, M15-T11, M15-T13
+- implements: ADR 0078 addendum of 2026-12-09 section 7
+- acceptance:
+  - Onboarding gains one switch on its own row (after the sharing consent): "Help improve the coach by letting us review your coaching sessions" with the short text of M15-T11 and the full text behind the info icon; off by default, skipping leaves it off. Settings has the same switch next to the coach row. The value goes to `consent.coach_review` with the profile; an older stored profile without it reads as off.
+  - Turning it off says in one sentence that the reviewed sessions are deleted. No typed text; 44 pt targets; en and de; Dynamic Type and VoiceOver audit; unit tests and UI tests (default off in onboarding, switch on and off in Settings); the smoke set passes; `scripts/check-no-free-text.sh` passes.
 
 ## M16 Operator shelf statistics
 
