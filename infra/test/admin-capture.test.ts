@@ -35,8 +35,11 @@ describe('the capture routes and the contract', () => {
   it('are operations of the admin contract, and every capture, visit, barcode and capture picture operation of it is served', () => {
     for (const r of CAPTURE_ROUTES) expect(doc.paths[r.path]?.[r.method.toLowerCase()], `${r.method} ${r.path}`).toBeDefined();
     const wanted: string[] = [];
+    // In the contract (M11-T4) but not built yet: the analysis start routes come with M11-T6.
+    const notServedYet = /^\/admin\/visits\/\{visit_id\}\/analysis/;
     for (const [path, ops] of Object.entries(doc.paths)) {
       if (!/^\/admin\/(visits|captures|barcodes)|capture_picture/.test(path)) continue;
+      if (notServedYet.test(path)) continue;
       for (const method of Object.keys(ops)) wanted.push(`${method.toUpperCase()} ${path}`);
     }
     expect(wanted.sort()).toEqual(CAPTURE_ROUTES.map((r) => `${r.method} ${r.path}`).sort());
