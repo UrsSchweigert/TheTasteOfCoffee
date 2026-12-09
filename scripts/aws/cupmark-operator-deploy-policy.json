@@ -8,8 +8,7 @@
       "Resource": [
         "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-deploy-role-${ACCOUNT}-${REGION}",
         "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-file-publishing-role-${ACCOUNT}-${REGION}",
-        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-image-publishing-role-${ACCOUNT}-${REGION}",
-        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-lookup-role-${ACCOUNT}-${REGION}"
+        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-image-publishing-role-${ACCOUNT}-${REGION}"
       ]
     },
     {
@@ -40,27 +39,12 @@
       "Resource": "*"
     },
     {
-      "Sid": "BootstrapToolkitStack",
-      "Effect": "Allow",
-      "Action": [
-        "cloudformation:CreateStack",
-        "cloudformation:UpdateStack",
-        "cloudformation:CreateChangeSet",
-        "cloudformation:ExecuteChangeSet",
-        "cloudformation:DeleteChangeSet",
-        "cloudformation:TagResource"
-      ],
-      "Resource": "arn:aws:cloudformation:${REGION}:${ACCOUNT}:stack/CDKToolkit-cupmark/*"
-    },
-    {
-      "Sid": "ManageTheTwoGuardrailPoliciesOnly",
+      "Sid": "ReadTheTwoGuardrailPolicies",
       "Effect": "Allow",
       "Action": [
         "iam:GetPolicy",
         "iam:GetPolicyVersion",
-        "iam:ListPolicyVersions",
-        "iam:CreatePolicyVersion",
-        "iam:DeletePolicyVersion"
+        "iam:ListPolicyVersions"
       ],
       "Resource": [
         "arn:aws:iam::${ACCOUNT}:policy/CupmarkBoundary",
@@ -68,63 +52,11 @@
       ]
     },
     {
-      "Sid": "BootstrapCdkRoles",
-      "Effect": "Allow",
-      "Action": [
-        "iam:CreateRole",
-        "iam:GetRole",
-        "iam:UpdateAssumeRolePolicy",
-        "iam:TagRole",
-        "iam:PutRolePolicy",
-        "iam:GetRolePolicy",
-        "iam:DeleteRolePolicy",
-        "iam:ListRolePolicies",
-        "iam:ListAttachedRolePolicies",
-        "iam:DetachRolePolicy"
-      ],
-      "Resource": "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-*"
-    },
-    {
-      "Sid": "BootstrapAttachOnlyTheExecutionPolicy",
-      "Effect": "Allow",
-      "Action": "iam:AttachRolePolicy",
-      "Resource": "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-*",
-      "Condition": {
-        "ArnEquals": { "iam:PolicyARN": "arn:aws:iam::${ACCOUNT}:policy/CupmarkCfnExecution" }
-      }
-    },
-    {
-      "Sid": "BootstrapAssetBucketAndRepository",
-      "Effect": "Allow",
-      "Action": [
-        "s3:CreateBucket",
-        "s3:GetBucket*",
-        "s3:PutBucket*",
-        "s3:PutEncryptionConfiguration",
-        "s3:PutLifecycleConfiguration",
-        "ecr:CreateRepository",
-        "ecr:DescribeRepositories",
-        "ecr:SetRepositoryPolicy",
-        "ecr:GetRepositoryPolicy",
-        "ecr:PutLifecyclePolicy",
-        "ecr:PutImageScanningConfiguration",
-        "ecr:TagResource",
-        "ecr:ListTagsForResource"
-      ],
-      "Resource": [
-        "arn:aws:s3:::cdk-cupmark-assets-${ACCOUNT}-${REGION}",
-        "arn:aws:ecr:${REGION}:${ACCOUNT}:repository/cdk-cupmark-container-assets-${ACCOUNT}-${REGION}"
-      ]
-    },
-    {
-      "Sid": "BootstrapVersionParameter",
+      "Sid": "ReadBootstrapVersionParameter",
       "Effect": "Allow",
       "Action": [
         "ssm:GetParameter",
-        "ssm:GetParameters",
-        "ssm:PutParameter",
-        "ssm:AddTagsToResource",
-        "ssm:ListTagsForResource"
+        "ssm:GetParameters"
       ],
       "Resource": "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/cdk-bootstrap/cupmark/*"
     },

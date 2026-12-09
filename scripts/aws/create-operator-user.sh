@@ -15,7 +15,8 @@
 # The access key goes straight into the AWS shared credentials file under the profile
 # cupmark-operator (aws configure set). It is never printed (only the last 4 characters of
 # the key id), never written anywhere else, never in the repo. The profile is NOT made the
-# default. --show-key prints it once to a terminal and refuses when the output is redirected.
+# default. (aws configure set takes the secret as an argument, so it is visible to
+# same-user process listings for a moment; the AWS CLI has no stdin form.) --show-key prints it once to a terminal and refuses when the output is redirected.
 set -euo pipefail
 
 REGION="eu-central-1"
@@ -33,6 +34,10 @@ for arg in "$@"; do
     *) echo "Usage: $0 [--print-policy] [--apply] [--new-key] [--show-key]   (default: dry run, changes nothing)" >&2; exit 2 ;;
   esac
 done
+
+if [[ $SHOW -eq 1 && $APPLY -eq 1 && ! -t 1 ]]; then
+  echo "Refusing --show-key: the output is not a terminal, so the secret could land in a file. Nothing was changed." >&2; exit 1
+fi
 
 render() { sed -e "s/\${ACCOUNT}/$ACCOUNT/g" -e "s/\${REGION}/$REGION/g" "$1"; }
 
@@ -121,14 +126,13 @@ if [[ $MAKE_KEY -eq 1 ]]; then
   if [[ $APPLY -eq 0 ]]; then
     echo "+ aws iam create-access-key --user-name $USER_NAME   (key goes into the profile $PROFILE only; never printed)"
   else
-    if [[ $SHOW -eq 1 && ! -t 1 ]]; then
-      echo "Refusing --show-key: the output is not a terminal, so the secret could land in a file." >&2; exit 1
-    fi
     set +x
     KEY="$(aws iam create-access-key --user-name "$USER_NAME" \
       --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text 2>/dev/null)" \
       || { echo "Creating the access key failed." >&2; exit 1; }
     KEY_ID="${KEY%%[[:space:]]*}"; KEY_SECRET="${KEY##*[[:space:]]}"; unset KEY
+    # A Ctrl-C or kill between creating the key and storing it must not leave a key nobody has.
+    trap 'aws iam delete-access-key --user-name "$USER_NAME" --access-key-id "$KEY_ID" >/dev/null 2>&1; echo "Interrupted: the new key was deleted again." >&2; exit 130' INT TERM
     if ! { aws configure set aws_access_key_id "$KEY_ID" --profile "$PROFILE" \
         && aws configure set aws_secret_access_key "$KEY_SECRET" --profile "$PROFILE" \
         && aws configure set region "$REGION" --profile "$PROFILE" \
@@ -136,6 +140,7 @@ if [[ $MAKE_KEY -eq 1 ]]; then
       aws iam delete-access-key --user-name "$USER_NAME" --access-key-id "$KEY_ID" >/dev/null 2>&1 || true
       echo "Could not write the profile $PROFILE; the new key was deleted again. Nothing is stored." >&2; exit 1
     fi
+    trap - INT TERM
     echo "Profile $PROFILE written to the AWS credentials file (key id ends in ${KEY_ID: -4}). Not the default profile."
     if [[ $SHOW -eq 1 ]]; then echo "Secret (shown once): $KEY_SECRET"; fi
     unset KEY_SECRET
@@ -159,6 +164,12 @@ Applied. Next steps (by you, in this order):
 4. When both work, make it the default later (export AWS_PROFILE=$PROFILE in the shell profile).
 5. Delete the ROOT access keys (IAM console, Security credentials; issue #475), and check
    "aws sts get-caller-identity" no longer shows root.
-Limits to know: the user can deploy any cupmark stage through the CDK roles (IAM cannot tell dev
-from prod there; ADR 0054 point 3 stays a rule), and can edit the two guardrail policies.
+Limits to know: deploys go through the CDK deploy role, whose CloudFormation rights are not limited
+to cupmark stacks or to dev (ADR 0054 addendum): "cupmark only" and "dev only" are rules. This user
+cannot change the guardrail policies or re-bootstrap: apply-guardrails.sh and cdk bootstrap are run
+by the owner or an admin. Deploy with --no-lookups (the lookup role is not assumable).
 NEXT
+if [[ $NEW_KEY -eq 1 ]]; then
+  echo "Rotation: test the new key, then delete the OLD key (aws iam delete-access-key --user-name $USER_NAME"
+  echo "--access-key-id <old id>, as root or an admin; list them with aws iam list-access-keys)."
+fi

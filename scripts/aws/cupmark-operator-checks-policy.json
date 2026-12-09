@@ -92,7 +92,12 @@
         "cognito-idp:AdminInitiateAuth"
       ],
       "Resource": "arn:aws:cognito-idp:${REGION}:${ACCOUNT}:userpool/*",
-      "Condition": { "StringEquals": { "aws:ResourceTag/project": "cupmark" } }
+      "Condition": {
+        "StringEquals": {
+          "aws:ResourceTag/project": "cupmark",
+          "aws:ResourceTag/stage": "dev"
+        }
+      }
     },
     {
       "Sid": "ReadMetricsAndCosts",
@@ -127,7 +132,11 @@
         "cloudfront:List*"
       ],
       "Resource": "*",
-      "Condition": { "StringNotEquals": { "aws:RequestedRegion": "${REGION}" } }
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestedRegion": "${REGION}"
+        }
+      }
     },
     {
       "Sid": "DenyAssumingAnyOtherRole",
@@ -136,8 +145,7 @@
       "NotResource": [
         "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-deploy-role-${ACCOUNT}-${REGION}",
         "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-file-publishing-role-${ACCOUNT}-${REGION}",
-        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-image-publishing-role-${ACCOUNT}-${REGION}",
-        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-lookup-role-${ACCOUNT}-${REGION}"
+        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-image-publishing-role-${ACCOUNT}-${REGION}"
       ]
     },
     {
@@ -157,8 +165,7 @@
         "iam:AttachGroupPolicy",
         "iam:PutGroupPolicy",
         "iam:CreateOpenIDConnectProvider",
-        "iam:CreateSAMLProvider",
-        "iam:SetDefaultPolicyVersion"
+        "iam:CreateSAMLProvider"
       ],
       "Resource": "*"
     },

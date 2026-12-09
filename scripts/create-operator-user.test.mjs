@@ -33,7 +33,7 @@ test('every Allow resource is a Cupmark/CDK-cupmark/dev name, a tagged pool, or 
   for (const s of statements.filter((x) => x.Effect === 'Allow')) {
     for (const r of arr(s.Resource)) {
       if (r === '*') { assert.ok(wildcardOk.has(s.Sid), `${s.Sid} allows *`); continue; }
-      if (r.includes(':userpool/*')) { assert.equal(s.Condition.StringEquals['aws:ResourceTag/project'], 'cupmark'); continue; }
+      if (r.includes(':userpool/*')) { assert.equal(s.Condition.StringEquals['aws:ResourceTag/stage'], 'dev'); continue; }
       assert.match(
         r,
         /(cupmark-|CDKToolkit-cupmark|Cupmark(Boundary|CfnExecution)|cdk-cupmark|cdk-bootstrap\/cupmark|cupmark\/dev\/|cupmark-dev-)/,
@@ -44,26 +44,42 @@ test('every Allow resource is a Cupmark/CDK-cupmark/dev name, a tagged pool, or 
   }
 });
 
-test('IAM write is limited to the two guardrail policies and cdk-cupmark roles; no wildcard actions', () => {
-  const iamAllow = statements.filter((s) => s.Effect === 'Allow' && arr(s.Action).some((a) => a.startsWith('iam:')));
-  for (const s of iamAllow) {
-    for (const r of arr(s.Resource)) assert.match(r, /policy\/Cupmark(Boundary|CfnExecution)$|role\/cdk-cupmark-\*$/);
+test('IAM is read-only: no policy version writes, no role policy or trust changes, no bootstrap rights', () => {
+  const allowed = statements.filter((x) => x.Effect === 'Allow').flatMap((x) => arr(x.Action));
+  for (const a of allowed) {
+    assert.doesNotMatch(a, /^iam:(Create|Delete|Put|Attach|Detach|Update|SetDefault|Tag)/, a);
+    assert.doesNotMatch(a, /^(ecr:|cloudformation:(Create|Update|Execute|Delete|Tag))/, a);
+    assert.doesNotMatch(a, /^s3:(Create|PutBucket|PutEncryption|PutLifecycle)/, a);
+    assert.doesNotMatch(a, /^ssm:AddTags/, a);
+    assert.doesNotMatch(a, /^(\*|[a-z0-9-]+:\*)$/, a);
   }
-  const policyActions = arr(iamAllow.find((s) => s.Sid === 'ManageTheTwoGuardrailPoliciesOnly').Action).sort();
-  assert.deepEqual(policyActions, ['iam:CreatePolicyVersion', 'iam:DeletePolicyVersion', 'iam:GetPolicy', 'iam:GetPolicyVersion', 'iam:ListPolicyVersions']);
-  const attach = statements.find((s) => s.Sid === 'BootstrapAttachOnlyTheExecutionPolicy');
-  assert.match(attach.Condition.ArnEquals['iam:PolicyARN'], /policy\/CupmarkCfnExecution$/);
-  for (const s of statements.filter((x) => x.Effect === 'Allow')) {
-    for (const a of arr(s.Action)) assert.doesNotMatch(a, /^(\*|iam:\*|[a-z0-9-]+:\*)$/, `${s.Sid}: ${a}`);
+  for (const s of statements.filter((x) => x.Effect === 'Allow' && arr(x.Action).some((a) => a.startsWith('iam:')))) {
+    assert.deepEqual(arr(s.Action).sort(), ['iam:GetPolicy', 'iam:GetPolicyVersion', 'iam:ListPolicyVersions']);
+  }
+  // ssm writes only under the dev prefix
+  for (const s of statements.filter((x) => x.Effect === 'Allow' && arr(x.Action).includes('ssm:PutParameter'))) {
+    assert.deepEqual(arr(s.Resource).map((r) => r.replace(/^.*parameter/, '')), ['/cupmark/dev/*']);
   }
 });
 
-test('assume role is allowed on the four cupmark CDK roles only, everything else is denied', () => {
+test('assume role is allowed on the three cupmark CDK roles only (no lookup role), everything else is denied', () => {
   const allow = statements.find((s) => s.Sid === 'AssumeCupmarkCdkRolesOnly');
-  assert.equal(arr(allow.Resource).length, 4);
-  for (const r of arr(allow.Resource)) assert.match(r, /role\/cdk-cupmark-(deploy|file-publishing|image-publishing|lookup)-role-/);
+  assert.equal(arr(allow.Resource).length, 3);
+  for (const r of arr(allow.Resource)) assert.match(r, /role\/cdk-cupmark-(deploy|file-publishing|image-publishing)-role-/);
+  assert.doesNotMatch(JSON.stringify(docs), /lookup/);
   const deny = statements.find((s) => s.Sid === 'DenyAssumingAnyOtherRole');
   assert.deepEqual(arr(deny.NotResource), arr(allow.Resource));
+});
+
+test('Cognito admin needs both project=cupmark and stage=dev tags', () => {
+  const c = statements.find((s) => s.Sid === 'CognitoAdminOfTaggedPools');
+  assert.deepEqual(c.Condition, { StringEquals: { 'aws:ResourceTag/project': 'cupmark', 'aws:ResourceTag/stage': 'dev' } });
+});
+
+test('--show-key without a terminal changes nothing at all', () => {
+  const r = run(['--apply', '--show-key'], { STUB_ARN: ROOT, ALLOW_ROOT: '1' });
+  assert.equal(r.status, 1);
+  assert.doesNotMatch(r.calls, MUTATING);
 });
 
 test('explicit denies: region, new users and keys, fixed-fee services, deletes', () => {
@@ -190,7 +206,7 @@ test('--apply without a key store failure deletes the key again and leaks nothin
   assert.ok(!(r.stdout + r.stderr).includes(SECRET));
 });
 
-test('--show-key refuses when the output is not a terminal and creates no key', () => {
+test('--show-key refuses when the output is not a terminal and creates no key (second check)', () => {
   const r = run(['--apply', '--show-key'], { STUB_ARN: ROOT, ALLOW_ROOT: '1' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /not a terminal/);

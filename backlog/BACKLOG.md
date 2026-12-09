@@ -7008,6 +7008,25 @@ Later batches (after the walk; the analysis half):
   - A photo that was flagged with a person is never copied; every copy is listed with ids and counts; no secret in the repo; no new fixed-fee resource.
   - Tests with fakes for both stages; the lawyer's answer is recorded in the task before the first real run.
 
+## M13 Deploy role hardening (follow-up of issue #475, ADR 0054 addendum 2026-12-09)
+
+### M13-T1 Re-bootstrap the cupmark qualifier with a deploy role limited to cupmark stacks
+- status: blocked (owner approval: re-bootstrap changes shared-account roles of the cupmark qualifier only)
+- owner: infra-engineer
+- depends: none
+- implements: ADR 0054 addendum; security review of PR #476
+- acceptance:
+  - A custom bootstrap template (kept in `infra/`) limits the deploy role's CloudFormation actions (`CreateChangeSet`, `ExecuteChangeSet`, `UpdateStack`, `DeleteStack` and the rest) to `stack/cupmark-*/*` and `stack/CDKToolkit-cupmark/*`, instead of `*`; the lookup role gets a Cupmark-scoped policy instead of ReadOnlyAccess.
+  - A test pins those resource limits in the template; `docs/05` and `infra/README.md` say how the owner re-bootstraps; no deploy by this task.
+
+### M13-T2 Narrow the lookup-role reach of CupmarkGitHubDeploy
+- status: todo
+- owner: infra-engineer
+- depends: M13-T1
+- implements: security review of PR #476 (pre-existing)
+- acceptance:
+  - `CupmarkGitHubDeploy` (`infra/src/github-oidc.ts`) and `scripts/smoke/health.sh` (line 48 assumes `cdk-cupmark-lookup-role-*`) no longer depend on a lookup role with account-wide read access; tests pin it.
+
 ## M12 Early appeal and offers
 
 Owner request (2026-12-07, verbatim): "please put your suggestions to make the app attractive in the early stage on the backlog. also prepare the app for points 1 and 2 regarding affiliates/advertisement. can you prepare a mechanism that will research a list of roasters in Germany with the proposal at a later date?" The basis is the research report of 2026-12-07 (affiliate options, legal and platform rules, a subscription worth paying for at zero community ratings). This milestone holds the app and server side of the first two parts; the roaster research mechanism is M13.
