@@ -8181,44 +8181,51 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
 
 ## M16 Operator shelf statistics
 
-Owner request, 2026-12-09, decided by the owner: the operator (admin page only, never the app, never a user-facing endpoint) sees for every coffee how many different people have it on a shelf, how many of those bags are finished, and how long bags stayed on the shelf until used up (a boxplot of the days with P5, P25, P50, P75, P95 and the count of finished bags; no mean, owner rule of 2026-12-09). Exact numbers, also below 3 people; no names, no user ids, no per-person view. This is an exception to invariant 4, recorded in ADR 0086; `CLAUDE.md` is changed by the lead after the owner approves the wording. Built dark, switch off by default per stage. Today a shelf entry has `finished` but no added or finished date (owner decision, 2026-12-09: days start at the day the bag was added, not the purchase date), so the contract comes first, then the store, then sync, each standing alone. Task ids assume no other M16 section appears in parallel.
+Owner request, 2026-12-09, decided by the owner: the operator (admin page only, never the app, never a user-facing endpoint) sees for every coffee how many different people have it on a shelf, how many of those bags are finished, and how long bags stayed on the shelf until used up (a boxplot of the days with P5, P25, P50, P75, P95 and the count of finished bags; no mean, owner rule of 2026-12-09 for the admin panel; the app keeps its averages). Exact numbers, also below 3 people; no names, no user ids, no per-person view. This is an exception to invariant 4, recorded in ADR 0086; `CLAUDE.md` is changed by the lead after the owner approves the wording. Built dark, switch off by default per stage. Today the server stores `createdAt` for every shelf entry (the day the bag was added, offline bags stamped at sync, accepted) but no finished date, so the contract adds `finished_date` first. Only people with a new separate opt-in `contribute_shelf_statistics` are counted (not the aggregates consent). Contract, store, sync and the consent screen each stand alone. Task ids assume no other M16 section appears in parallel.
 
 | Batch | Tasks | Notes |
 | --- | --- | --- |
-| alone (contract) | M16-T1 | `added_date`, `finished_date` |
+| alone (contract) | M16-T1 | `finished_date` |
 | alone (store) | M16-T2 | local store |
 | alone (sync) | M16-T3 | outbox and pull |
 | alone (contract) | M16-T4 | admin read route |
-| shelf-stats-backend | M16-T5, T6, T7 | server field, nightly pass, route |
-| alone (admin page) | M16-T8 | view |
-| alone (human) | M16-T9, T10 | wording and lawyer; owner go |
+| alone (contract) | M16-T5 | consent flag |
+| shelf-stats-backend | M16-T6, T7 | server fields |
+| alone (store) | M16-T8 | local flag |
+| alone (sync) | M16-T9 | profile PUT |
+| alone (ios) | M16-T10 | consent screen and Settings |
+| shelf-stats-backend-2 | M16-T11, T12 | nightly pass, route and structural test |
+| alone (admin page) | M16-T13 | view |
+| alone (human) | M16-T14, T15 | wording; lawyer and go |
 
-### M16-T1 Contract: `added_date` and `finished_date` on a shelf entry
+### M16-T1 Contract: `finished_date` on a shelf entry
 - status: todo
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
 - implements: ADR 0086 point 3; ADR 0038
 - acceptance:
-  - `ShelfEntryInput` gets two optional `CalendarDate` fields: `added_date` (set once when the bag is added, then never changed; the description says it is the device's local date and can be faked) and `finished_date` (only valid when `finished` is true, absent otherwise); a PUT is a full replace so a client sends the current value; the API minor version rises; export gets the columns `added_date` and `finished_date`; generated schemas and `ios/Cupmark/Generated/API.swift` follow; contract tests and `scripts/check-no-free-text.sh` pass.
+  - `ShelfEntryInput` gets an optional `finished_date` (`CalendarDate`): only valid when `finished` is true, absent otherwise; the description says it is the device's local calendar date and can be faked; a PUT is a full replace, so a client sends the current value; the API minor version rises; the export gets a column `finished_date`; generated schemas and `ios/Cupmark/Generated/API.swift` follow. The added day is not a field: the server's `createdAt` is used and stays out of the API.
+  - Contract tests and `scripts/check-no-free-text.sh` pass.
 
-### M16-T2 iOS: store the added and finished dates
+### M16-T2 iOS: store the finished date
 - status: todo
 - owner: ios-engineer
 - batch: alone (store)
 - depends: M16-T1
 - implements: ADR 0086 point 3
 - acceptance:
-  - A new optional attribute (local schema version step, lightweight migration, old bags keep none). A new bag gets `added_date` = today's local calendar date once, never changed by an edit, a bean change or a sync; old bags keep none (no backfill). Switching a bag to finished (switch or swipe) sets it to today's local calendar date; putting it back clears it; editing the bag keeps it. No new control, no typed text. Migration and flip tests, including finished-then-unfinished-then-finished.
+  - A new optional attribute (local schema version step, lightweight migration; old bags keep none, no backfill). Switching a bag to finished (switch or swipe) sets it to today's local calendar date; putting it back clears it; editing the bag, changing its bean or a sync pull keeps it. No new control, no typed text.
+  - Tests: migration; flip, unflip and flip again; changing the bean resets nothing; an edit of another field keeps the date.
 
-### M16-T3 iOS: sync the added and finished dates
+### M16-T3 iOS: sync the finished date
 - status: todo
 - owner: ios-engineer
 - batch: alone (sync)
-- depends: M16-T2, M16-T5
+- depends: M16-T2, M16-T6
 - implements: ADR 0086 point 3; ADR 0025 rules unchanged
 - acceptance:
-  - Both fields travel in the outbox create and replace and is read back from the pull; absent stays absent; conflict and replay tests; a bag added or finished on one device shows its dates on another; an older value of `added_date` is never overwritten once set; `scripts/check-no-free-text.sh` passes.
+  - `finished_date` travels in the outbox create and replace and is read back from the pull; absent stays absent; conflict and replay tests; a bag finished on one device shows its date on another; `scripts/check-no-free-text.sh` passes.
 
 ### M16-T4 Contract: the admin read route for shelf statistics
 - status: todo
@@ -8227,60 +8234,106 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - depends: ADR 0086
 - implements: ADR 0086 points 1, 2
 - acceptance:
-  - `contracts/admin.openapi.yaml` gets `GET /admin/shelf_stats` (operator only, paging by bean id) returning per bean id only: `people`, `bags`, `finished_bags`, `finished_with_date`, `left_out`, `days_until_finished` as `p5`, `p25`, `p50`, `p75`, `p95` (numbers, linear interpolation, absent when n = 0) and `n`, plus `computed_at` and `enabled`; no mean or median field. The method is written in the schema description. `additionalProperties: false`; no user id, shelf entry id, name or string other than the bean id and timestamp; the lint proves the route is not in `openapi.yaml`. Generated types follow.
+  - `contracts/admin.openapi.yaml` gets `GET /admin/shelf_stats` (operator only, paging by bean id) returning per bean id: `people`, `bags`, `finished_bags`, `finished_with_date`, `left_out` (integers) and `days_until_finished` as `p5`, `p25`, `p50`, `p75`, `p95` (numbers, linear interpolation, absent when n = 0) and `n`; plus `computed_at` and `enabled`. No mean or median field; the percentile method is written in the schema description. `additionalProperties: false`; no user id, shelf entry id, name or string other than the bean id and the timestamp; the lint proves the route is not in `openapi.yaml`. Generated types follow.
 
-### M16-T5 Backend: accept and store the added and finished dates
+### M16-T5 Contract: the consent flag for shelf statistics
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: ADR 0086
+- implements: ADR 0086 point 4
+- acceptance:
+  - `Consent` gets an optional boolean `contribute_shelf_statistics`: default false, absent means false, set only by the person, described as "my shelf contents feed combined statistics per coffee that only the operator sees, without a name"; `contribute_to_aggregates` stays as it is and the two are independent. A `PUT /profile` that omits the field sets it to false (full replace; the description says so). The profile export gets a column. Minor version rise, generated types follow; tests and `scripts/check-no-free-text.sh` pass.
+
+### M16-T6 Backend: accept and store the finished date
 - status: todo
 - owner: backend-engineer
 - batch: shelf-stats-backend
 - depends: M16-T1
 - implements: ADR 0086 point 3
 - acceptance:
-  - `PUT /shelf/{id}` stores `added_date` and `finished_date`; a change or removal of an `added_date` that is already stored is rejected (409), a first one is accepted and one later than one day in the future is rejected; `finished_date` is rejected when `finished` is not true or when it is more than one day in the future; returned as stored; the export column is filled; existing entries are untouched; tests.
+  - `POST /shelf` and `PUT /shelf/{id}` store `finished_date`, reject it when `finished` is not true or when it is more than one day in the future (400); returned as stored; the export column is filled; existing entries are untouched; an older app build that omits it simply stores none (a full replace may clear it: the person put the bag back or the build is old, both safe). Tests for create, replace, clear and the export.
 
-### M16-T6 Backend: the nightly shelf pass
+### M16-T7 Backend: store and return the consent flag
 - status: todo
 - owner: backend-engineer
 - batch: shelf-stats-backend
-- depends: M16-T4, M16-T5
-- implements: ADR 0086 points 4 to 6
+- depends: M16-T5
+- implements: ADR 0086 point 4
 - acceptance:
-  - In the existing nightly job, behind the stage switch (off by default; off means nothing is computed and old items are not served), per bean: distinct consenting people, bags, finished bags, finished with both dates, left out (finished date before added date), five percentiles p5, p25, p50, p75, p95 of the days (linear interpolation, PERCENTILE.INC) plus n, no mean, exact below 3 people. Written as one item per bean under an admin-only prefix that carries no user id or shelf entry id; the set is replaced each night (a bean with no counted bag disappears).
-  - Tests: one person (exact, not suppressed); a person without consent is not counted; withdrawn consent and a deleted account vanish at the next run; same bean with two bags of one person counts one person; percentiles for n = 1, 2, 5 and an even and odd n against hand-computed values, no mean in the item; no finished date or no added date gives no duration and is not filled in from the purchase date.
+  - `PUT /profile` stores `contribute_shelf_statistics` as given (absent stored as false), `GET /profile` and the export return it; withdrawing it is a plain PUT. Tests, including that an old body without the field gives false and that the aggregates flag is untouched by it.
 
-### M16-T7 Backend: serve the statistics to the operator only
+### M16-T8 iOS: store the shelf-statistics consent
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M16-T5
+- implements: ADR 0086 point 4
+- acceptance:
+  - The local consent record gains the flag (default false, migration keeps false for everyone, never pre-set, never derived from the aggregates consent); the unit tests prove a migrated store has false and nothing else changes.
+
+### M16-T9 iOS: sync the shelf-statistics consent
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T7, M16-T8
+- implements: ADR 0086 point 4
+- acceptance:
+  - The profile PUT carries the flag with the current value; the pull and a second device show the same value; a failed PUT is retried like the aggregates consent; tests for replay and for a device that has never seen the flag.
+
+### M16-T10 iOS: the choice in onboarding and Settings
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M16-T9, M16-T14
+- implements: ADR 0086 point 4; the consent wording of M16-T14
+- acceptance:
+  - A separate control, off by default, with the approved wording en and de, in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
+
+### M16-T11 Backend: the nightly shelf pass
 - status: todo
 - owner: backend-engineer
-- batch: shelf-stats-backend
-- depends: M16-T6
+- batch: shelf-stats-backend-2
+- depends: M16-T4, M16-T6, M16-T7
+- implements: ADR 0086 points 3 to 6
+- acceptance:
+  - In the existing nightly job, behind the stage switch (off by default): per bean, from the shelf entries of people whose profile has `contribute_shelf_statistics` true: distinct people, bags, finished bags, finished with a finished date, left out (finished date before the `createdAt` day), and the five percentiles of the days (`createdAt` UTC day to `finished_date`, linear interpolation) plus n; no mean. Written as one item per bean under an admin-only prefix that carries no user id or shelf entry id and a `computed_at`; the set is replaced each night.
+  - Switch off: the stored set is deleted and nothing is computed. A failed or partial scan writes no statistics items.
+  - Tests: one person (exact, not suppressed); a person who consented only to aggregates is not counted; a person with only the new flag is counted; withdrawn flag and deleted account vanish at the next run; one person with two bags of a bean counts one person; percentiles for n = 1, 2, 5 and an even and odd n against hand-computed values, no mean in the item; a finished bag without a date or an old bag has no duration; switch off removes the items; a failed scan leaves no new items.
+
+### M16-T12 Backend: serve the statistics to the operator only
+- status: todo
+- owner: backend-engineer
+- batch: shelf-stats-backend-2
+- depends: M16-T11
 - implements: ADR 0086 point 2
 - acceptance:
-  - The admin handler serves the route behind the operator authorizer; a non-operator gets 403; switch off answers `enabled: false`.
-  - A structural test fails if any file under the app API handlers, the export, `readAggregate` or the paid routes imports the stats key prefix or reader, and a test proves no response of the app API contains the field names. `npm test` in `backend/` passes.
+  - The admin handler serves the route behind the operator authorizer; a non-operator gets 403; switch off answers `enabled: false` and no numbers. Every admin of the operator group can read it (ADR 0086).
+  - Structural test: no file under the app API handlers, the export, `readAggregate` or the paid routes imports the statistics module or its key prefix, and no app response schema contains the statistics item's shape (its field set, not bare words such as `n` or `bags`). `npm test` in `backend/` passes.
 
-### M16-T8 Admin page: the shelf statistics view
+### M16-T13 Admin page: the shelf statistics view
 - status: todo
 - owner: backend-engineer
 - batch: alone (admin page)
-- depends: M16-T7
+- depends: M16-T12
 - implements: ADR 0086 point 1
 - acceptance:
-  - A table per coffee (bean id resolved to the bean's catalogue name by the page's existing lookup, sortable), a boxplot per coffee (whiskers p5 and p95, box p25 to p75, line p50, drawn as SVG without a third-party script), the five numbers and n under it and on hover, a dashed box with the words "few bags" when n is below 5, nothing drawn when n = 0, the people and finished counts, the time of the last computation, a plain line that below 3 people the numbers describe real people; hidden while `enabled` is false. No per-person view, no export of the table, no new typed input. Rendered as text; tests like the other admin views.
+  - A table per coffee (bean id resolved to the bean's catalogue name by the page's existing lookup, sortable): a boxplot per coffee (whiskers p5 and p95, box p25 to p75, line p50, drawn as SVG without a third-party script), the five numbers and n under it and on hover, a dashed box with the words "few bags" when n is below 5, nothing drawn when n = 0, the people and finished counts, the time of the last computation, a plain line that below 3 people the numbers describe real people; hidden while `enabled` is false. No per-person view, no export of the table, no new typed input. Rendered as text; tests like the other admin views.
 
-### M16-T9 Docs: invariant 4 exception, wording and consent text
+### M16-T14 Docs: invariant 4 exception, wording and consent text
 - status: todo
 - owner: planner (the lead, after the owner approves)
 - batch: alone (human)
 - depends: ADR 0086
 - needs: human. The owner approves the wording of the exception for `CLAUDE.md` invariant 4; the lead then edits `CLAUDE.md` and `.claude/` in their own pull request.
 - acceptance:
-  - `CLAUDE.md` names ADR 0086 next to invariant 4; the consent text in en and de (onboarding screen two, the full text, the privacy page, the consent version rises) says that shelf contents feed combined statistics per coffee that only the operator sees, without a name. The app change is a task of its own once the wording is approved.
+  - `CLAUDE.md` names ADR 0086 next to invariant 4; the consent text in en and de (the new separate choice in onboarding screen two, the full text behind the info icon, the Settings row, the privacy page) says that shelf contents feed combined statistics per coffee that only the operator sees, without a name. The app change is M16-T10.
 
-### M16-T10 Human: lawyer check, consent text and the owner's go
+### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
 - owner: human
 - batch: alone (human)
-- depends: M16-T8, M16-T9
-- needs: human. A `human` issue with: the lawyer reads the consent wording and the exception (one-person coffees allow inference by someone who knows the person); the owner agrees the consent text and the switch-on per stage; after a dev run the owner reads the page. Until the switch is on and the consent wording is live nothing is counted.
+- depends: M16-T13, M16-T14
+- needs: human. A `human` issue with: the lawyer reads the consent wording, the separate opt-in and the exception (a one-person coffee allows inference by someone who knows the person; every admin of the operator group sees the numbers, so the lawyer and the owner also decide whether to keep the group or limit the route to the owner); the owner agrees the consent text and the switch-on per stage; after a dev run the owner reads the page. Until the switch is on and the wording is live nothing is counted.
 - acceptance:
   - Answers and the go are recorded in the issue; each required change is a task.
