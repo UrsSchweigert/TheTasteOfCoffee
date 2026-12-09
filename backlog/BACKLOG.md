@@ -5548,6 +5548,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The last shown version is kept only in the app's local store; nothing is sent, counted or logged. The screen can be opened again from Settings ("What's new").
   - Wraps at all text sizes; VoiceOver reads it; unit tests for "show once per version" and a UI test. No free text.
 
+### M7-T137 Dev tooling: made-up raters in the dev stage
+- status: in-progress
+- owner: backend-engineer
+- batch: alone (touches a real, if dev, account)
+- depends: M3-T9
+- implements: owner decision 2026-12-09 ("fake raters in the dev server"); ADR 0085; addendum to ADR 0054 guardrail 4
+- acceptance:
+  - `scripts/seed-dev-test-data.mjs`: dry run by default, `--apply` writes; refuses any stage but dev, a table not named `cupmark-dev-...`, an untagged table or the wrong account (`--account`); `--remove` lists and `--remove --apply` deletes exactly the items under the reserved prefix.
+  - Tests: node tests with a fake AWS (apply, refusals, remove never touches other items); a backend test through the item decoders and `rebuild()` (every cup counts, 3 raters give aggregates, 20 give top items); every id from `contracts/vocabulary/`.
+  - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.

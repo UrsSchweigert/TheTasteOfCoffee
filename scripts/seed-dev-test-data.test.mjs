@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FAKE_USER_PREFIX, PARTITION_PREFIX, RefusedError, buildItems, checkInput, checkTarget, latestVocabulary, main, parseArgs } from './seed-dev-test-data.mjs';
+import { DELETE_CONDITION, FAKE_USER_PREFIX, PUT_CONDITION, PARTITION_PREFIX, RefusedError, buildItems, checkInput, checkTarget, latestVocabulary, main, parseArgs } from './seed-dev-test-data.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const vocab = latestVocabulary();
@@ -119,4 +119,112 @@ test('dry run prints the beans and writes nothing; prod is refused before any AW
 test('the script holds no secrets and no AWS account id', () => {
   const src = readFileSync(join(root, 'scripts', 'seed-dev-test-data.mjs'), 'utf8');
   assert.doesNotMatch(src, /AKIA|aws_secret|\b\d{12}\b/);
+});
+
+// ---- --apply and --remove --apply against a fake AWS ----
+
+const ACCOUNT = '123456789012';
+const TABLE = 'cupmark-dev-main';
+const OTHER = [
+  { pk: 'USER:11111111-2222-4333-8444-555555555555'.replace(':', '#'), sk: 'PROFILE' },
+  { pk: 'BEAN#' + BEAN_A, sk: 'META' },
+  { pk: 'USER#5eed5eed-0000-0000-0000-000000000001'.replace('5eed5eed', 'aeed5eed'), sk: 'PROFILE' },
+];
+
+function fakeAws({ stored = [], beans = [BEAN_A], tags = { project: 'cupmark' }, arn = `arn:aws:dynamodb:eu-central-1:${ACCOUNT}:table/${TABLE}`, failDelete = {} } = {}) {
+  const db = new Map(stored.map((k) => [`${k.pk}|${k.sk}`, { ...k, seed_data: k.pk.startsWith(PARTITION_PREFIX) ? true : undefined }]));
+  const calls = { put: [], del: [], describe: 0, tags: 0 };
+  return {
+    db, calls,
+    async describeTable() { calls.describe += 1; return { arn }; },
+    async listTags() { calls.tags += 1; return tags; },
+    // Deliberately returns everything, outside the prefix too: the tool must filter.
+    async scanPrefix() { return [...db.values()].map(({ pk, sk }) => ({ pk, sk })); },
+    async getItem(_t, key) { return beans.includes(key.pk.slice(5)) ? { ...key } : undefined; },
+    async putItem(_t, item, condition) {
+      assert.equal(condition, PUT_CONDITION);
+      const k = `${item.pk}|${item.sk}`;
+      if (db.has(k)) throw Object.assign(new Error('x'), { name: 'ConditionalCheckFailedException' });
+      calls.put.push(item); db.set(k, item);
+    },
+    async deleteItem(_t, key, condition, values) {
+      assert.equal(condition, DELETE_CONDITION);
+      assert.deepEqual(values, { ':p': PARTITION_PREFIX, ':t': true });
+      calls.del.push(key);
+      const k = `${key.pk}|${key.sk}`;
+      const found = db.get(k);
+      if (failDelete[k] || !found || !key.pk.startsWith(PARTITION_PREFIX) || found.seed_data !== true) throw Object.assign(new Error('x'), { name: 'ConditionalCheckFailedException' });
+      db.delete(k);
+    },
+  };
+}
+const seedArgs = ['--beans', BEAN_A, '--raters', '3', '--account', ACCOUNT, '--apply'];
+
+test('--apply checks table, account and tag, then bean, then writes with conditional puts', async () => {
+  const aws = fakeAws({ stored: OTHER });
+  const r = await main(seedArgs, () => {}, { aws, now });
+  assert.equal(r.written, buildItems({ beans: [BEAN_A], raters: 3, now, vocab }).length);
+  assert.equal(aws.calls.describe, 1);
+  assert.equal(aws.calls.tags, 1);
+  assert.ok(aws.calls.put.every((i) => i.pk.startsWith(PARTITION_PREFIX) && i.seed_data === true));
+});
+
+test('--apply refuses a wrong account, region, table name, missing tag, or an unknown bean, before writing', async () => {
+  const cases = [
+    [fakeAws({ arn: `arn:aws:dynamodb:eu-central-1:999999999999:table/${TABLE}` }), seedArgs],
+    [fakeAws({ arn: `arn:aws:dynamodb:us-east-1:${ACCOUNT}:table/${TABLE}` }), seedArgs],
+    [fakeAws({ arn: `arn:aws:dynamodb:eu-central-1:${ACCOUNT}:table/cupmark-dev-other` }), seedArgs],
+    [fakeAws({ tags: { project: 'other' } }), seedArgs],
+    [fakeAws({ tags: {} }), seedArgs],
+    [fakeAws(), seedArgs.filter((a) => a !== '--account' && a !== ACCOUNT)],
+    [fakeAws({ beans: [] }), seedArgs],
+  ];
+  for (const [aws, args] of cases) {
+    await assert.rejects(main(args, () => {}, { aws, now }), RefusedError);
+    assert.equal(aws.calls.put.length, 0);
+  }
+});
+
+test('--apply refuses while seed items exist', async () => {
+  const aws = fakeAws({ stored: [{ pk: `${PARTITION_PREFIX}000000000001`, sk: 'PROFILE' }] });
+  await assert.rejects(main(seedArgs, () => {}, { aws, now }), /exist already/);
+  assert.equal(aws.calls.put.length, 0);
+});
+
+test('--apply stops on a put that finds an item (never overwrites)', async () => {
+  const aws = fakeAws();
+  const first = buildItems({ beans: [BEAN_A], raters: 3, now, vocab })[0];
+  const real = aws.scanPrefix;
+  aws.scanPrefix = async () => []; // the guard scan sees nothing, but the put condition must still protect
+  aws.db.set(`${first.pk}|${first.sk}`, first);
+  await assert.rejects(main(seedArgs, () => {}, { aws, now }), (e) => e.name === 'ConditionalCheckFailedException');
+  aws.scanPrefix = real;
+});
+
+test('--remove lists and deletes nothing without --apply', async () => {
+  const stored = [...OTHER, { pk: `${PARTITION_PREFIX}000000000001`, sk: 'PROFILE' }];
+  const aws = fakeAws({ stored });
+  const lines = [];
+  const r = await main(['--remove', '--account', ACCOUNT], (l) => lines.push(l), { aws });
+  assert.deepEqual(r, { deleted: 0, listed: 1 });
+  assert.equal(aws.calls.del.length, 0);
+  assert.match(lines.join('\n'), /3 others ignored/);
+});
+
+test('--remove --apply deletes only reserved-prefix items, never the others, and ignores a TTL race', async () => {
+  const mine = [1, 2, 3].flatMap((n) => [{ pk: `${PARTITION_PREFIX}00000000000${n}`, sk: 'PROFILE' }, { pk: `${PARTITION_PREFIX}00000000000${n}`, sk: 'SHELF#X' }]);
+  const aws = fakeAws({ stored: [...OTHER, ...mine], failDelete: { [`${mine[0].pk}|${mine[0].sk}`]: true } });
+  const r = await main(['--remove', '--apply', '--account', ACCOUNT], () => {}, { aws });
+  assert.equal(r.listed, 6);
+  assert.equal(r.deleted, 5);
+  assert.ok(aws.calls.del.every((k) => k.pk.startsWith(PARTITION_PREFIX)));
+  for (const k of OTHER) assert.ok(aws.db.has(`${k.pk}|${k.sk}`), 'an item outside the prefix survived');
+  assert.equal(aws.db.size, OTHER.length + 1);
+});
+
+test('--remove --apply refuses a wrong account or an untagged table before deleting', async () => {
+  for (const aws of [fakeAws({ tags: {} }), fakeAws({ arn: `arn:aws:dynamodb:eu-central-1:999999999999:table/${TABLE}` })]) {
+    await assert.rejects(main(['--remove', '--apply', '--account', ACCOUNT], () => {}, { aws }), RefusedError);
+    assert.equal(aws.calls.del.length, 0);
+  }
 });

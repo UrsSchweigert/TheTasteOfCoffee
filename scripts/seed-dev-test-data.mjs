@@ -29,7 +29,6 @@ export const BREWS_PER_BEAN = 3;
 export const TTL_DAYS = 30;
 const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
-const MACHINE_METHODS = ['fully_automatic', 'pod_machine'];
 const PLAIN_METHODS = ['espresso', 'v60', 'aeropress'];
 // Starting points per method; the values are jittered and clamped to the vocabulary ranges.
 const RECIPES = {
@@ -50,6 +49,7 @@ function latestVocabulary(dir = join(root, 'contracts', 'vocabulary')) {
   return {
     version,
     methods: brew.methods.map((m) => m.id),
+    machineMethods: Object.entries(brew.field_rules.machine_strength.allowed_methods).filter(([, ok]) => ok).map(([id]) => id),
     strengths: brew.machine_strength.map((m) => m.id),
     amounts: brew.machine_amount.map((m) => m.id),
     waterTypes: brew.water_types.map((m) => m.id),
@@ -95,7 +95,7 @@ const isoDay = (date) => date.toISOString().slice(0, 10);
 
 function parameters(vocab, random, method, machineIndex) {
   const r = vocab.ranges;
-  if (MACHINE_METHODS.includes(method)) {
+  if (vocab.machineMethods.includes(method)) {
     // A spread over the middle of the wheels, so a clear most-used setting exists but not every cup is alike.
     const mid = (list) => list[Math.min(list.length - 1, Math.max(0, Math.floor(list.length / 2) + Math.floor(random() * 3) - 1))];
     return { method, machine_strength: mid(vocab.strengths), machine_amount: mid(vocab.amounts) };
@@ -139,7 +139,7 @@ export function buildItems({ beans, machineBeans = [], raters = DEFAULT_RATERS, 
   const marker = { seed_data: true, expires_at: expires };
   const at = now.toISOString();
   const items = [];
-  const all = [...beans.map((id, i) => ({ id, method: PLAIN_METHODS[i % PLAIN_METHODS.length] })), ...machineBeans.map((id, i) => ({ id, method: MACHINE_METHODS[i % MACHINE_METHODS.length] }))];
+  const all = [...beans.map((id, i) => ({ id, method: PLAIN_METHODS[i % PLAIN_METHODS.length] })), ...machineBeans.map((id, i) => ({ id, method: vocab.machineMethods[i % vocab.machineMethods.length] }))];
   for (let u = 1; u <= raters; u += 1) {
     const user = fakeUserId(u);
     const pk = `USER#${user}`;
@@ -200,6 +200,7 @@ export function parseArgs(argv) {
     else if (a === '--stage') out.stage = next();
     else if (a === '--table') out.table = next();
     else if (a === '--region') out.region = next();
+    else if (a === '--account') out.account = next();
     else if (a === '--raters') out.raters = Number(next());
     else if (a === '--beans') out.beans.push(...list(next()));
     else if (a === '--machine-beans') out.machineBeans.push(...list(next()));
@@ -225,27 +226,55 @@ export function checkInput(o) {
   if (new Set(ids).size !== ids.length) throw new RefusedError('a bean id is given twice');
 }
 
-async function loadSdk() {
-  // The SDK is a dependency of backend/; no new package.
+/** The real AWS calls, behind one small interface so a test can pass a fake. Needs `npm ci` in backend/ first (the SDK is backend's). */
+export async function createAws() {
   const req = createRequire(join(root, 'backend', 'package.json'));
   const ddb = req('@aws-sdk/client-dynamodb');
   const lib = req('@aws-sdk/lib-dynamodb');
-  return { client: lib.DynamoDBDocumentClient.from(new ddb.DynamoDBClient({ region: REGION })), lib };
+  const base = new ddb.DynamoDBClient({ region: REGION });
+  const client = lib.DynamoDBDocumentClient.from(base);
+  return {
+    async describeTable(table) {
+      const r = await base.send(new ddb.DescribeTableCommand({ TableName: table }));
+      return { arn: r.Table?.TableArn };
+    },
+    async listTags(arn) {
+      const tags = {};
+      let token;
+      do {
+        const r = await base.send(new ddb.ListTagsOfResourceCommand({ ResourceArn: arn, NextToken: token }));
+        for (const t of r.Tags ?? []) tags[t.Key] = t.Value;
+        token = r.NextToken;
+      } while (token);
+      return tags;
+    },
+    async scanPrefix(table, prefix) {
+      const keys = [];
+      let start;
+      do {
+        const page = await client.send(new lib.ScanCommand({
+          TableName: table, ExclusiveStartKey: start, ProjectionExpression: 'pk, sk',
+          FilterExpression: 'begins_with(pk, :p)', ExpressionAttributeValues: { ':p': prefix },
+        }));
+        for (const it of page.Items ?? []) keys.push({ pk: it.pk, sk: it.sk });
+        start = page.LastEvaluatedKey;
+      } while (start);
+      return keys;
+    },
+    async getItem(table, key) {
+      return (await client.send(new lib.GetCommand({ TableName: table, Key: key }))).Item;
+    },
+    async putItem(table, item, condition) {
+      await client.send(new lib.PutCommand({ TableName: table, Item: item, ConditionExpression: condition }));
+    },
+    async deleteItem(table, key, condition, values) {
+      await client.send(new lib.DeleteCommand({ TableName: table, Key: key, ConditionExpression: condition, ExpressionAttributeValues: values }));
+    },
+  };
 }
 
-async function scanFakeKeys({ client, lib }, table) {
-  const keys = [];
-  let start;
-  do {
-    const page = await client.send(new lib.ScanCommand({
-      TableName: table, ExclusiveStartKey: start, ProjectionExpression: 'pk, sk',
-      FilterExpression: 'begins_with(pk, :p)', ExpressionAttributeValues: { ':p': PARTITION_PREFIX },
-    }));
-    for (const it of page.Items ?? []) keys.push({ pk: it.pk, sk: it.sk });
-    start = page.LastEvaluatedKey;
-  } while (start);
-  return keys;
-}
+export const PUT_CONDITION = 'attribute_not_exists(pk)';
+export const DELETE_CONDITION = 'begins_with(pk, :p) AND seed_data = :t';
 
 function summarise(keys) {
   const kinds = {};
@@ -253,22 +282,47 @@ function summarise(keys) {
   return `${keys.length} items for ${new Set(keys.map((k) => k.pk)).size} fake users ${JSON.stringify(kinds)}`;
 }
 
-export async function main(argv, log = console.log) {
+/**
+ * Before any AWS write or delete: the table must be the dev table of this repo. The table's own ARN
+ * (DescribeTable, resolved in the caller's account) must carry the account the operator names with
+ * --account and region eu-central-1, and the table must be tagged project=cupmark.
+ */
+export async function checkTable(aws, o) {
+  if (!/^\d{12}$/.test(o.account ?? '')) throw new RefusedError('refused: give the account you expect with --account <12 digits>');
+  const { arn } = await aws.describeTable(o.table);
+  const parts = typeof arn === 'string' ? arn.split(':') : [];
+  if (parts[3] !== REGION || parts[4] !== o.account || parts[5] !== `table/${o.table}`) throw new RefusedError('refused: the table is not in the expected account and region');
+  const tags = await aws.listTags(arn);
+  if (tags.project !== 'cupmark') throw new RefusedError('refused: the table is not tagged project=cupmark');
+}
+
+export async function main(argv, log = console.log, deps = {}) {
   const o = parseArgs(argv);
   checkInput(o);
   log(`stage=dev table=${o.table} region=${o.region} mode=${o.apply ? 'APPLY' : 'dry run (nothing is written)'}`);
   if (o.remove) {
     if (!o.apply) log('Dry run. With --apply this deletes the items below.');
-    const sdk = await loadSdk();
-    const keys = await scanFakeKeys(sdk, o.table);
-    log(`items with the reserved prefix ${PARTITION_PREFIX}: ${summarise(keys)}`);
-    if (keys.some((k) => !k.pk.startsWith(PARTITION_PREFIX))) throw new Error('internal check failed: a key outside the reserved prefix');
+    const aws = deps.aws ?? (await createAws());
+    await checkTable(aws, o);
+    const found = await aws.scanPrefix(o.table, PARTITION_PREFIX);
+    // Whatever the scan returns, only keys under the reserved prefix are ever listed or deleted.
+    const keys = found.filter((k) => typeof k.pk === 'string' && k.pk.startsWith(PARTITION_PREFIX));
+    log(`items with the reserved prefix ${PARTITION_PREFIX}: ${summarise(keys)}${found.length > keys.length ? ` (${found.length - keys.length} others ignored)` : ''}`);
     if (!o.apply) return { deleted: 0, listed: keys.length };
-    for (const k of keys) await sdk.client.send(new sdk.lib.DeleteCommand({ TableName: o.table, Key: k, ConditionExpression: 'begins_with(pk, :p)', ExpressionAttributeValues: { ':p': PARTITION_PREFIX } }));
-    log(`deleted ${keys.length} items. Run the nightly rebuild (scripts/README.md) so the aggregates drop the made-up raters.`);
-    return { deleted: keys.length, listed: keys.length };
+    let deleted = 0;
+    for (const k of keys) {
+      try {
+        await aws.deleteItem(o.table, k, DELETE_CONDITION, { ':p': PARTITION_PREFIX, ':t': true });
+        deleted += 1;
+      } catch (error) {
+        // Already gone (the table's TTL removed it) or not marked as seed data: nothing to delete.
+        if (error?.name !== 'ConditionalCheckFailedException') throw error;
+      }
+    }
+    log(`deleted ${deleted} of ${keys.length} items. Run the nightly rebuild (scripts/README.md) so the aggregates drop the made-up raters.`);
+    return { deleted, listed: keys.length };
   }
-  const items = buildItems({ beans: o.beans, machineBeans: o.machineBeans, raters: o.raters });
+  const items = buildItems({ beans: o.beans, machineBeans: o.machineBeans, raters: o.raters, now: deps.now });
   log(`beans to rate (${o.beans.length + o.machineBeans.length}):`);
   for (const id of o.beans) log(`  ${id}  (plain brews)`);
   for (const id of o.machineBeans) log(`  ${id}  (machine brews with strength and amount)`);
@@ -277,16 +331,16 @@ export async function main(argv, log = console.log) {
     log('Dry run: nothing written. Add --apply to write.');
     return { written: 0, planned: items.length };
   }
-  const sdk = await loadSdk();
-  const existing = await scanFakeKeys(sdk, o.table);
+  const aws = deps.aws ?? (await createAws());
+  await checkTable(aws, o);
+  const existing = (await aws.scanPrefix(o.table, PARTITION_PREFIX)).filter((k) => k.pk?.startsWith(PARTITION_PREFIX));
   if (existing.length > 0) throw new RefusedError(`refused: ${existing.length} seed items exist already; run --remove --apply first`);
   for (const id of [...o.beans, ...o.machineBeans]) {
-    const found = await sdk.client.send(new sdk.lib.GetCommand({ TableName: o.table, Key: { pk: `BEAN#${id}`, sk: 'META' } }));
-    if (!found.Item) throw new RefusedError(`refused: bean ${id} is not in ${o.table}`);
+    if (!(await aws.getItem(o.table, { pk: `BEAN#${id}`, sk: 'META' }))) throw new RefusedError(`refused: bean ${id} is not in ${o.table}`);
   }
   let written = 0;
   for (const item of items) {
-    await sdk.client.send(new sdk.lib.PutCommand({ TableName: o.table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' }));
+    await aws.putItem(o.table, item, PUT_CONDITION);
     written += 1;
   }
   log(`wrote ${written} items. Run the nightly rebuild (scripts/README.md) to see the numbers.`);

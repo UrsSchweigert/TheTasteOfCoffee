@@ -4,22 +4,22 @@ Operator and repo tools. Most have a `*.test.mjs` next to them (`node --test scr
 
 ## seed-dev-test-data.mjs: made-up raters for the dev stage
 
-Lets the one tester see community numbers (bean averages, method numbers, rankings and a machine coffee's most-used strength and amount) by adding made-up raters to the **dev** table. Dev only: it refuses any stage but `dev`, any table not named `cupmark-dev-...` (or containing `prod`), and any region but eu-central-1. The app builds in `ios/Config/Dev.xcconfig` talk to dev (the prod config is still a placeholder), so the tester's build shows these numbers.
+Lets the one tester see community numbers (bean averages, method numbers, rankings and a machine coffee's most-used strength and amount) by adding made-up raters to the **dev** table. Decision: ADR 0085. Dev only: it refuses any stage but `dev`, any table not named `cupmark-dev-...` (or containing `prod`), and any region but eu-central-1. The app builds in `ios/Config/Dev.xcconfig` talk to dev (the prod config is still a placeholder), so the tester's build shows these numbers.
 
 What it writes (only `--apply` writes; the default is a dry run that prints the beans and the item counts):
 
 - `--raters N` (3 to 40, default 20) fake users `5eed5eed-0000-0000-0000-<12 hex>`. A Cognito sub is a random version-4 UUID; these have version digit 0, so a real user can never collide. They have the shape the nightly job requires of a user id.
 - per fake user: a profile with consent to aggregates, and for each given coffee one shelf entry and 3 rated brews on different days in the past (plus the brew pointer item). Ids are server-style ULIDs starting with `0SEED`.
 - plain coffees (`--beans`) are brewed with espresso, v60 and aeropress in turn; coffees under `--machine-beans` with `fully_automatic` or `pod_machine` and a strength and amount from the vocabulary wheels.
-- every value is an id or number from the latest `contracts/vocabulary/v<N>/`; scores vary per cup and per person, so no straight-lining; no cup is in the future, no burst, no daily cap hit. A test feeds the generated items through the backend rebuild: all cups count.
+- every value is an id or number from the latest `contracts/vocabulary/v<N>/`; scores vary per cup and per person, so no straight-lining; no cup is in the future, no burst, no daily cap hit. `backend/test/seed-dev-test-data.test.ts` feeds the generated items through the backend's item decoders and `rebuild()`: every cup counts, 3 raters give aggregates, 20 raters give top items.
 - a method's top recipe needs 20 distinct raters (ADR 0047 point 5, unchanged by ADR 0079); with fewer than 20 raters you get averages and ranges but no top recipe.
 - every item carries `seed_data: true` and `expires_at` 30 days ahead (the table's TTL removes them even if nobody runs `--remove`).
 
-The beans must already exist in the dev table (checked before writing). The coffees are the ones the tester has on the shelf; give their bean ids on the command line or in an untracked local file (never commit them):
+Run `npm ci` in `backend/` first (the script uses its AWS SDK). Before any write or delete the tool checks that the table's own ARN (DescribeTable) carries the account you name with `--account <12 digits>` and eu-central-1, and that the table is tagged `project=cupmark`; the account id is never stored in the repo. The beans must already exist in the dev table (checked before writing). The coffees are the ones the tester has on the shelf; give their bean ids on the command line or in an untracked local file (never commit them):
 
 ```
-node scripts/seed-dev-test-data.mjs --beans ID1,ID2 --machine-beans ID3            # dry run
-node scripts/seed-dev-test-data.mjs --beans-file ~/seed-beans.txt --raters 20 --apply
+node scripts/seed-dev-test-data.mjs --beans ID1,ID2 --machine-beans ID3            # dry run (no AWS call)
+node scripts/seed-dev-test-data.mjs --beans-file ~/seed-beans.txt --raters 20 --account <12 digits> --apply
 ```
 
 Beans file: one bean id per line, `machine: <id>` for a machine coffee, `#` comments.
@@ -28,6 +28,6 @@ Where the ids come from: the tester's dev user id (`sub`) is shown in the Cognit
 
 To see the numbers, rebuild the aggregates once (the nightly job runs at 02:00 UTC anyway): invoke the Lambda `cupmark-dev-nightly-aggregates` with the payload `{}` (infra/README.md, Nightly aggregates). The rebuild counts only verified beans for the origin, process and roast-level rankings; a bean the operator has not verified still gets its averages.
 
-Remove: `node scripts/seed-dev-test-data.mjs --remove` lists the items under the reserved prefix `USER#5eed5eed-0000-0000-0000-` (a Scan filtered by that prefix); `--remove --apply` deletes exactly those, and each delete is conditional on the prefix. Then run the nightly rebuild again so the aggregates drop the made-up raters. `--apply` of a seed refuses while seed items exist, so a second seed needs a remove first.
+Remove: `node scripts/seed-dev-test-data.mjs --remove` lists the items under the reserved prefix `USER#5eed5eed-0000-0000-0000-` (a Scan filtered by that prefix); `--remove --apply` deletes exactly those. Keys outside the prefix are dropped from the list even if the scan returned them, and each delete is conditional on the key having the prefix and the item carrying `seed_data` (an item that is already gone, for example removed by the TTL, is skipped). Pass `--account` as above. Then run the nightly rebuild again so the aggregates drop the made-up raters. `--apply` of a seed refuses while seed items exist, so a second seed needs a remove first.
 
 Needs AWS credentials of the operator for the dev stage (ADR 0054, lead on the Mac); the script never reads or stores secrets and uses the AWS SDK already in `backend/`.
