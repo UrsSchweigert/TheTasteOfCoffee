@@ -91,21 +91,21 @@ describe('the Cupmark app', () => {
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
-        'AWS::ApiGatewayV2::Integration': 4,
+        'AWS::ApiGatewayV2::Integration': 5,
         'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
         // One invoke permission per route, scoped to that route's path.
         'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
         // api, health, the nightly aggregates (M3-T9), the deploy-time apple-idp (ADR 0015) and the admin read (M4-T38).
         // ... and the operator shop capture (M11-T10).
-        'AWS::Lambda::Function': 6,
+        'AWS::Lambda::Function': 7,
         // The nightly function's async retries are off (M3-T9).
         'AWS::Lambda::EventInvokeConfig': 1,
-        'AWS::IAM::Role': 8,
+        'AWS::IAM::Role': 9,
         // M3-T11 and M3-T9: one jobs group, the weekly export schedule (no Lambda) and the nightly one.
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 2,
         // Four function logs and the admin read's (M4-T38).
-        'AWS::Logs::LogGroup': 6,
+        'AWS::Logs::LogGroup': 7,
         'Custom::CupmarkAppleIdentityProvider': 1,
       });
       expect(Object.keys(template).sort()).toEqual(['Description', 'Outputs', 'Parameters', 'Resources', 'Rules']);

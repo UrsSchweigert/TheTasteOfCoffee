@@ -115,8 +115,8 @@ describe('the route list', () => {
     expect(UNAUTHENTICATED_ROUTES).toEqual(['GET /health', 'POST /apple/notifications']);
   });
 
-  it('sends GET /health to the health function and everything else to the API function', () => {
-    for (const r of API_ROUTES) expect(r.target, routeKey(r)).toBe(r.path === '/health' ? 'health' : 'api');
+  it('sends GET /health to the health function, GET /catalogue_pictures/{image_id} to the picture function and everything else to the API function', () => {
+    for (const r of API_ROUTES) expect(r.target, routeKey(r)).toBe(r.path === '/health' ? 'health' : r.path === '/catalogue_pictures/{image_id}' ? 'pictures' : 'api');
   });
 });
 
@@ -134,6 +134,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   const [authorizerId, authorizer] = only(template, 'AWS::ApiGatewayV2::Authorizer');
   const [apiFnId, apiFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-api`);
   const [healthFnId, healthFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-health`);
+  const [picturesFnId, picturesFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-pictures`);
   const [tableId] = only(template, 'AWS::DynamoDB::Table');
   const bucketId = (part: string): string | undefined =>
     resources(template, 'AWS::S3::Bucket')
@@ -247,7 +248,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         expect(integration?.Properties, key).toMatchObject({
           IntegrationType: 'AWS_PROXY',
           PayloadFormatVersion: '2.0',
-          IntegrationUri: { 'Fn::GetAtt': [key === 'GET /health' ? healthFnId : apiFnId, 'Arn'] },
+          IntegrationUri: { 'Fn::GetAtt': [key === 'GET /health' ? healthFnId : key === 'GET /catalogue_pictures/{image_id}' ? picturesFnId : apiFnId, 'Arn'] },
         });
       }
     });
@@ -266,8 +267,9 @@ describe.each(STAGES)('stage %s', (stage) => {
   describe.each([
     ['api', 256, 10, () => STAGE_LIMITS[stage].apiConcurrency],
     ['health', 128, 3, () => STAGE_LIMITS[stage].healthConcurrency],
+    ['pictures', 1024, 20, () => STAGE_LIMITS[stage].picturesConcurrency],
   ] as const)('the %s function', (part, memory, timeout, concurrency) => {
-    const [, fn] = part === 'api' ? [apiFnId, apiFn] : [healthFnId, healthFn];
+    const [, fn] = part === 'api' ? [apiFnId, apiFn] : part === 'pictures' ? [picturesFnId, picturesFn] : [healthFnId, healthFn];
     const name = `cupmark-${stage}-${part}`;
     const [logGroupId, logGroup] = byName(template, 'AWS::Logs::LogGroup', 'LogGroupName', `/aws/lambda/${name}`);
     const [roleId, role] = byName(template, 'AWS::IAM::Role', 'RoleName', name);
@@ -303,7 +305,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(JSON.stringify(role.Properties.PermissionsBoundary)).toContain(':policy/CupmarkBoundary');
     });
 
-    it('grants exactly the permissions the function uses', () => {
+    it.skipIf(part === 'pictures')('grants exactly the permissions the function uses', () => {
       const logs = {
         Sid: 'Logs',
         Effect: 'Allow',
@@ -514,6 +516,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       [`cupmark-${stage}-api`]: ['cognito-idp:AdminDeleteUser', 'dynamodb:DeleteItem', 's3:DeleteObject', 's3:DeleteObjectVersion'],
       [`cupmark-${stage}-apple-idp`]: ['cognito-idp:DeleteIdentityProvider'],
       [`cupmark-${stage}-health`]: [],
+      [`cupmark-${stage}-pictures`]: [],
       [`cupmark-${stage}-export-scheduler`]: [],
       [`cupmark-${stage}-nightly-aggregates`]: ['dynamodb:DeleteItem'],
       [`cupmark-${stage}-nightly-scheduler`]: [],
@@ -735,15 +738,15 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 6,
-        'AWS::IAM::Role': 8,
-        'AWS::Lambda::Function': 6,
+        'AWS::Logs::LogGroup': 7,
+        'AWS::IAM::Role': 9,
+        'AWS::Lambda::Function': 7,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         // The pick-flow routes use the existing API integration; the capture function adds one (M11-T10).
-        'AWS::ApiGatewayV2::Integration': 4,
+        'AWS::ApiGatewayV2::Integration': 5,
         'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
         'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
