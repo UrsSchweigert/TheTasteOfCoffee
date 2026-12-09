@@ -8230,7 +8230,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Nothing else changes: `check-ios-strings`, the script tests, the unit tests and the smoke set pass.
 
 ### M14-T39 Design: the title screen's element system (one column, four kinds of element)
-- status: in-progress (2026-12-09: spec and ADR addendum written on branch `task/m14-t39-title-layout-design`, docs only; done once the reviewer has approved)
+- status: done (2026-12-09: spec and ADR 0089 addendum; owner said yes to the optional head "Your collection" on 2026-12-09)
 - owner: planner (a designer session wrote it for the lead, ADR 0014)
 - batch: alone (design)
 - depends: M14-T20
@@ -8239,7 +8239,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - `docs/design/home-element-system.md` has the audit of every element (kind, edges, radius, fill, height), the element system (one column, one radius, at most four kinds, what each thing becomes, what stops looking like a button), a before and after sketch, the accessibility notes and the checks; ADR 0089 has the addendum; no Swift changed; no order, destination, identifier, store, sync or contract change.
 
 ### M14-T40 iOS: the title screen in one column with four kinds of element
-- status: todo
+- status: todo (the optional head "Your collection" is decided: yes, owner 2026-12-09)
 - owner: ios-engineer
 - batch: alone, or with M14-T38 (same files; T38 first)
 - depends: M14-T39, M14-T20
@@ -8249,7 +8249,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - One view `HomeNavigationRow` draws every row that opens a screen: sync issues and bags to check (with their count), "Rankings and community numbers", "Your Brew Shots", "All bags"; "Your week" and "More Artisans" with the globe use the same plate, edges, radius and chevron (the 80 to 20 split and `ExploreRowParts` stay). `.headline` title, `ThemeRowIcon`, amber chevron, the whole row one target, label = visible title, no `.isLink`.
   - Heads, rows, state cards, the tile row and the pills are as wide as the column; the three Highlight cards fill it; the nearby strips and the community shelf start on the column and scroll to the screen's edge on both sides. Every plate, card and tile on the screen has the one radius; only the title pills are capsules and the gear a circle.
   - Nothing else changes: order of the blocks (ADR 0089), first-run screen, destinations, identifiers (`shelf-title`, `shelf-settings`, `shelf-sync-issues`, `shelf-pending-beans`, `trial-banner*`, `home-add-brew`, `home-cup-shot`, `home-your-week-header`, `home-your-week`, `nearby-*`, `home-explore-near`, `home-explore-browse`, `home-new-today-header`, `home-new-today-card`, `home-community-header`, `home-community-bag`, `home-explore-community`, `shelf-photo-gallery`, `shelf-all-bags`), strings (except the optional head below), store, sync, contract.
-  - Optional (the lead says yes or no before the build starts; default yes): a head "Your collection" / "Deine Sammlung" (`home-collection-header`) over "Your Brew Shots" and "All bags"; one new string in the catalogue, en and de.
+  - The head (owner said yes, 2026-12-09): a head "Your collection" / "Deine Sammlung" (`home-collection-header`) over "Your Brew Shots" and "All bags"; one new string in the catalogue, en and de.
   - Largest text and smallest phone as in the spec: at accessibility sizes a row's title wraps without a limit, the row with the globe becomes two rows, tiles and pills stack; on 375 by 667 nothing is cut and nothing but a strip scrolls sideways.
   - Unit test `HomeColumnTests`: the token values; three tiles fill the column exactly at 288, 343 and 398 pt.
   - Script test (`scripts/ios-scripts.test.mjs`): in the title screen's files `marbleRow(horizontal:` is called only with `HomeColumn.inset` or `0`, `themeCard(cornerRadius:` and `marblePlate(cornerRadius:` only with `HomeColumn.cornerRadius` (the gear's circle is the one named exception), and the title screen's rows use no `.cardRow()` or `.surfaceRow()`.
