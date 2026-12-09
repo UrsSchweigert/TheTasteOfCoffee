@@ -107,7 +107,7 @@ final class WelcomeModel {
             content = .unknown
             return
         }
-        if let server = provider as? ServerEntitlementProvider, server.cached == nil {
+        if let server = ((provider as? PreviewEntitlementProvider)?.base ?? provider) as? ServerEntitlementProvider, server.cached == nil {
             content = .unknown
             return
         }

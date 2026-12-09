@@ -6012,7 +6012,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
 - note (2026-12-07, ios-engineer): built on the Mac; test results are in the pull request.
 
 ### M2-T176 iOS: remove the hidden offer preview before the public launch
-- status: in-progress (reviewer pending; started on the lead's instruction of 2026-12-09, in the batch ios-polish)
+- status: todo (owner-triggered: when the owner says the offer is decided or the public launch is near; and in every case before the first App Store or App Review submission, because App Review builds carry a sandbox receipt and would open the gate, guideline 2.3.1)
 - owner: ios-engineer
 - depends: M2-T175
 - implements: M2-T175
@@ -6021,7 +6021,6 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Remove the wiring: in `ios/Cupmark/RootView.swift` the `offerPreview` state, `.environment(\.offerPreview, ...)`, `.offerPreviewBanner(...)` and `offerPreview.provider(over:)` (back to `.environment(\.entitlementProvider, entitlementProvider)`); in `ios/Cupmark/Shelf/ShelfScreen.swift` the `offerPreview` environment value, `.offerPreviewSwitch()`, the `.allowsHitTesting(offerPreview?.isAvailable ?? false)` (back to `false`) and `.underlyingProvider` in `serverProvider()`; in `ios/Cupmark/Welcome/WelcomeModel.swift` the `PreviewEntitlementProvider` unwrap; the keys `preview.paid`, `preview.free`, `preview.switch` in `Localizable.xcstrings` and `L10n.swift`.
   - Remove the note in docs/04 (title screen, "Offer preview") and the section in `ios/README.md`.
   - A search for `OfferPreview`, `offerPreview` and `PreviewEntitlementProvider` finds nothing; the string, colour and accessibility audits and the `ios` job pass. Mac: the UI run (smoke set, ADR 0075).
-- note (2026-12-09, ios-engineer): reviewer note: pure deletion plus unwiring; no store, contract or sync change. The search finds `OfferPreview` only in this backlog and in history.
 
 ### M2-T177 iOS: the top box of the bag screen shows the bag graphic, not the photo taken
 - status: done

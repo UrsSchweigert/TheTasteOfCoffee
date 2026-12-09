@@ -7,6 +7,10 @@ import SwiftUI
 /// catalog with English and German, and that the catalog has no unused key.
 enum L10n {
     static var appTitle: LocalizedStringKey { "app.title" }
+    // The offer preview of test builds (M2-T175; removed by M2-T176).
+    static var previewPaid: LocalizedStringKey { "preview.paid" }
+    static var previewFree: LocalizedStringKey { "preview.free" }
+    static var previewSwitch: LocalizedStringKey { "preview.switch" }
     /// VoiceOver's value of a control on a scale without a unit ("3.5 of 5", M2-T33); both
     /// numbers in the device locale. `bundle` is the app bundle; tests pass a language's `.lproj`.
     static func valueOfScale(_ value: String, of maximum: String, bundle: Bundle = .main) -> String { String(localized: "accessibility.value_of_scale \(value) \(maximum)", bundle: bundle) }
@@ -913,7 +917,7 @@ enum L10n {
     /// The per-record credit CoffeeDB's terms ask for, linked to the record's page on coffeedb.pro.
     static func catalogueDescriptionHeader(_ roaster: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.description.header \(roaster)", bundle: bundle) }
     static var catalogueCredit: LocalizedStringKey { "catalogue.credit" }
-    static func catalogueCreditText(bundle: Bundle = .main) -> String { String(localized: "catalogue.credit.inline", bundle: bundle) }
+    static func catalogueCreditText(bundle: Bundle = .main) -> String { String(localized: "catalogue.credit", bundle: bundle) }
     static var catalogueCoffeeCreditHint: LocalizedStringKey { "catalogue.coffee_credit.hint" }
     static var catalogueRoasterCreditHint: LocalizedStringKey { "catalogue.roaster_credit.hint" }
     static var catalogueWebsite: LocalizedStringKey { "catalogue.website" }

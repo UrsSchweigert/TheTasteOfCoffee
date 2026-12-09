@@ -577,6 +577,60 @@
         }
       }
     },
+    "preview.paid" : {
+      "comment" : "Offer preview banner (M2-T175, removed by M2-T176): the app shows the paid view; nothing else changes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau: Bezahlansicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview: paid view"
+          }
+        }
+      }
+    },
+    "preview.free" : {
+      "comment" : "Offer preview banner (M2-T175, removed by M2-T176): the app shows the free view; nothing else changes.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau: kostenlose Ansicht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preview: free view"
+          }
+        }
+      }
+    },
+    "preview.switch" : {
+      "comment" : "Accessibility action on the app title (M2-T175, removed by M2-T176), only in test builds: switches the preview of the paid and the free view.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorschau wechseln"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Switch preview"
+          }
+        }
+      }
+    },
     "auth.restoring" : {
       "comment" : "Accessibility label of the activity indicator while the app checks the saved sign-in at launch.",
       "extractionState" : "manual",
@@ -831,24 +885,6 @@
     },
     "catalogue.credit" : {
       "comment" : "The per-record credit CoffeeDB's terms ask for, next to each coffee and roaster from CoffeeDB, linked to its page on coffeedb.pro (M7-T16, ADR 0053 point 6). Kept in CoffeeDB's own words in every language until the owner accepts a translation.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data by coffeeDB"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Data by coffeeDB"
-          }
-        }
-      }
-    },
-    "catalogue.credit.inline" : {
-      "comment" : "The same credit as catalogue.credit, as plain text for the link inside the roaster's paragraph on the coffee page, in brackets (M7-T135). Keep both in step.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
