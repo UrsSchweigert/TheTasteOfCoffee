@@ -5639,6 +5639,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Without a text nothing changes; wraps at all text sizes; VoiceOver reads name, text and credit in order; docs/04 and the README updated; tests and a UI test (the text is inside the first section and there is no header).
 - note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): the text and its bracketed credit moved into `nameSection`; the header and its string `catalogue.description.header` are gone; the text still shows only with the roaster's name and the credit URL (`CatalogueDescriptionSource.shownText`). Tests: `CatalogueDescriptionTests`, `NewTodayUITests`.
 
+### M7-T142 iOS: one 503 from the picture route no longer stops every coffee picture (regression)
+- status: done (2026-12-09; unit tests ran on the Mac)
+- owner: ios-engineer
+- depends: M7-T94
+- implements: owner report 2026-12-09 (CoffeeDB coffees no longer show pictures in the newest build)
+- acceptance:
+  - A 503 from `GET /catalogue_pictures/{image_id}` (for example `image_too_big`) hides only that picture for 10 minutes (no request for it meanwhile); every other picture still loads. No number of 503s pauses all loading. 429 (Retry-After) and a lost network pause as before; 404 is remembered for the session.
+  - Both paths (`image(for:maxPixelSize:)` and `data(for:)`) follow the rule; expired entries are dropped; docs/04 point 4 says so.
+  - Unit tests: `CataloguePictureLoaderTests` (one 503 hides one picture, a mix shows the good ones, many 503s never pause, the bytes path, 404 and 429 unchanged).
+- note (2026-12-09, ios-engineer, branch `task/m7-picture-regression`): the loader paused everything for 30 s to 10 min after any 503, so with about 44% of pictures answering 503 almost none showed.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
