@@ -111,4 +111,4 @@ What this costs, what it rules out, when to revisit.
 - [0085 Made-up raters may be written into the dev stage with one tool](0085-made-up-raters-in-the-dev-stage.md)
 - [0086 Operator-only shelf statistics per coffee](0086-operator-shelf-statistics.md)
 - [0087 Sharing consent on by default, switchable off by anyone (planned, pending the lawyer)](0087-sharing-consent-on-by-default-pending-lawyer.md)
-- [0088 Operator shop capture and AI proposals](0088-operator-shop-capture-and-ai-proposals.md) (addendum 2: a shop photo as the fallback picture, built dark)
+- [0088 Operator shop capture and AI proposals](0088-operator-shop-capture-and-ai-proposals.md) (addendum 2: a shop photo as the fallback picture, built dark; addendum 3: scanning a bag's barcode)
