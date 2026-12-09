@@ -5498,12 +5498,13 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
 
 ### M7-T132 iOS: the roaster mark on CoffeeDB rows of the "More Artisans" list
-- status: todo
+- status: in-progress (reviewer pending)
 - owner: ios-engineer
 - depends: none
 - implements: owner phone check #448, 2026-12-09 ("works but without roaster icon")
 - acceptance:
   - Every CoffeeDB roaster row in the 50/100 km list shows the roaster mark (M7-T113) where a picture would be, as M7-T107 says; the cause of the missing mark is found and recorded. A UI test checks the mark on such a row. Apple Maps rows are unchanged.
+- note (2026-12-09, ios-engineer): reviewer note: the cause is not reproducible in the code or on the Mac's simulator (iOS 27.2): every CoffeeDB row of the list (matched and unrecognised) already draws `CatalogueSourceMark`, and a screenshot shows it. The one difference from the other glyphs that are known to show on the phone was the asset: the mark was the only SVG in the catalogue (the rest are PNG), and an SVG is drawn at run time by the OS's own SVG renderer, which differs between iOS versions (the owner's phone runs an older iOS than the Mac). It is now a PNG at 1x, 2x and 3x, drawn from the same artwork (source kept in `scripts/art/icon-roaster-mark.svg`). `testEveryCoffeeDBRowShowsTheRoasterMark` checks the cream glyph pixels on a matched, a Potsdam and an unrecognised row. Not proven on the phone: the owner re-checks in the next build.
 
 ### M7-T133 iOS: a world map and flags on the country browse screen
 - status: todo

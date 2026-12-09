@@ -76,6 +76,45 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["near-me-roaster-\(potsdamRoaster)"].exists || UITestKit.scrollUntilHittable(app.buttons["near-me-roaster-\(potsdamRoaster)"], in: app))
     }
 
+    /// The roaster mark (M7-T113) stands left of the name on every CoffeeDB row of the list, matched and unrecognised
+    /// (M7-T132). The mark is decoration and hidden from VoiceOver, so the test looks at the pixels: the first 36 pt of the
+    /// row hold nothing but the badge (the text starts after it), and the cream glyph must show there.
+    @MainActor
+    func testEveryCoffeeDBRowShowsTheRoasterMark() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        let berlin = app.buttons["near-me-roaster-\(berlinRoaster)"]
+        XCTAssertTrue(berlin.waitForExistence(timeout: 20))
+        XCTAssertGreaterThan(creamPixelsInBadge(of: berlin), 15, "the Berlin row has no roaster mark")
+        let potsdam = app.buttons["near-me-roaster-\(potsdamRoaster)"]
+        XCTAssertTrue(potsdam.exists)
+        XCTAssertGreaterThan(creamPixelsInBadge(of: potsdam), 15, "the Potsdam row has no roaster mark")
+        let unrecognisedHeader = UITestKit.element("near-me-unrecognised-header", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(unrecognisedHeader, in: app))
+        let cityless = app.buttons["near-me-roaster-\(citylessRoaster)"]
+        XCTAssertTrue(cityless.exists)
+        XCTAssertGreaterThan(creamPixelsInBadge(of: cityless), 15, "the unrecognised row has no roaster mark")
+    }
+
+    /// Light pixels in the first 36 pt of a row's picture.
+    private func creamPixelsInBadge(of element: XCUIElement) -> Int {
+        guard let cgImage = element.screenshot().image.cgImage else { return 0 }
+        let scale = Double(cgImage.width) / Double(max(element.frame.width, 1))
+        let width = min(Int(36 * scale), cgImage.width)
+        guard width > 0, let cropped = cgImage.cropping(to: CGRect(x: 0, y: 0, width: width, height: cgImage.height)) else { return 0 }
+        var pixels = [UInt8](repeating: 0, count: cropped.width * cropped.height * 4)
+        guard let context = CGContext(
+            data: &pixels, width: cropped.width, height: cropped.height, bitsPerComponent: 8, bytesPerRow: cropped.width * 4,
+            space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else { return 0 }
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: cropped.width, height: cropped.height))
+        var count = 0
+        for index in stride(from: 0, to: pixels.count, by: 4) where pixels[index] > 200 && pixels[index + 1] > 180 && pixels[index + 2] > 150 {
+            count += 1
+        }
+        return count
+    }
+
     /// The distance switch (M7-T105): 50 km is on first; one tap on "100 km" shows the roaster 80 km away without a new
     /// read, one tap back hides it; Settings shows and keeps the same choice. Taps: More Artisans (1), "100 km" (2).
     @MainActor
