@@ -32,7 +32,7 @@ import {
   validateAudit,
 } from '../lib/admin.mjs';
 import { REASON_IDS, loadReasons } from '../lib/aggregation.mjs';
-import { loadOpenApi, loadVocabularyContext } from '../lib/openapi.mjs';
+import { FREE_TEXT_SOURCES, lintSchemas, loadOpenApi, loadVocabularyContext } from '../lib/openapi.mjs';
 import { CONTRACTS_DIR } from '../lib/vocabulary.mjs';
 
 const doc = loadAdminOpenApi();
@@ -1154,7 +1154,7 @@ test('a proposal is vocabulary ids, a person flag per photo and, read only, the 
   assert.deepEqual(fields.map((f) => [f.property, f.operations]), [['name', ['adminListCaptureProposals']], ['maker', ['adminListCaptureProposals']]]);
   for (const { property } of fields) {
     const node = proposal.properties[property];
-    assert.deepEqual([node.type, node.readOnly, node['x-free-text-from']], ['string', true, 'open_food_facts'], property);
+    assert.deepEqual([node.type, node.readOnly, node['x-free-text-from']], ['string', true, 'pack_reading'], property);
     assert.ok(node.maxLength >= 1 && node.maxLength <= 200, property);
   }
   assert.deepEqual(checkAdminCatalogueText(doc), []);
@@ -1258,4 +1258,23 @@ test('the app contract has no admin field from this work: no run, proposal, chai
   }
   assert.deepEqual(Object.keys(app.paths).filter((route) => route.startsWith('/admin')), []);
   assert.deepEqual(checkAdminOpenApi(doc, audit, context.languages, context), []);
+});
+
+test('pack_reading is an admin-only free-text source: the app lint refuses it, the admin lint takes it on the two proposal fields only', () => {
+  assert.ok(!FREE_TEXT_SOURCES.includes('pack_reading'));
+  const app = loadOpenApi();
+  const copy = clone(app);
+  const find = (node) => {
+    if (node === null || typeof node !== 'object') return undefined;
+    if (node['x-free-text-from'] !== undefined) return node;
+    for (const child of Object.values(node)) { const hit = find(child); if (hit) return hit; }
+    return undefined;
+  };
+  find(copy.components.schemas)['x-free-text-from'] = 'pack_reading';
+  assertProblem(lintSchemas(copy), 'is not one of');
+  assert.deepEqual(lintAdminSchemas(doc), []);
+  // On any other field of the admin contract the marker fails, even with the admin-only source.
+  assertProblem(checkAdminCatalogueText(broken((d) => { schemas(d).AdminBrand.properties.brand['x-free-text-from'] = 'pack_reading'; })), 'must carry x-free-text-from: open_food_facts');
+  assertProblem(checkAdminCatalogueText(broken((d) => { schemas(d).AdminCaptureProposal.properties.name['x-free-text-from'] = 'open_food_facts'; })), 'must carry x-free-text-from: pack_reading');
+  assertProblem(lintAdminSchemas(broken((d) => { schemas(d).AdminCaptureProposal.properties.name['x-free-text-from'] = 'model'; })), 'is not one of');
 });

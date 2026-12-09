@@ -4307,21 +4307,21 @@ components:
         name:
           description: >-
             The product name read off the pack by the model; untrusted text, read only, shown
-            as text content on the review card only (ADR 0088 point 12). The marker
-            x-free-text-from: open_food_facts is the nearest source of the shared list, a
-            known simplification as for AdminBarcodeLookup.name; the real source is the model's reading.
+            as text content on the review card only (ADR 0088 point 12). Its source,
+            x-free-text-from: pack_reading, is a source of the admin contract only; the app's
+            contract refuses it.
           type: string
           minLength: 1
           maxLength: 150
           readOnly: true
-          x-free-text-from: open_food_facts
+          x-free-text-from: pack_reading
         maker:
           description: The maker (roaster) read off the pack; the same rules as name.
           type: string
           minLength: 1
           maxLength: 150
           readOnly: true
-          x-free-text-from: open_food_facts
+          x-free-text-from: pack_reading
 
     AdminCaptureProposalPage:
       type: object

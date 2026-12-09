@@ -80,9 +80,9 @@ export const CHAIN_LABELS: Readonly<Record<string, Texts>> = {
 };
 
 export const DISTANCE_BAND_LABELS: Readonly<Record<string, Texts>> = {
-  under_50m: { en: 'about 50 m', de: 'etwa 50 m' },
-  under_100m: { en: 'about 100 m', de: 'etwa 100 m' },
-  under_250m: { en: 'about 250 m', de: 'etwa 250 m' },
+  under_50m: { en: 'under 50 m', de: 'unter 50 m' },
+  under_100m: { en: 'under 100 m', de: 'unter 100 m' },
+  under_250m: { en: 'under 250 m', de: 'unter 250 m' },
 };
 
 export const ANGLE_LABELS: Readonly<Record<string, Texts>> = {

@@ -29,7 +29,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { CONTRACTS_DIR, ID_PATTERN } from './vocabulary.mjs';
 import { REASON_IDS } from './aggregation.mjs';
 import {
-  API_ENUMS, API_ENUM_KEYWORD, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, checkResponseOnlyFields, findRequestFreeText,
+  API_ENUMS, API_ENUM_KEYWORD, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkResponseOnlyFields, findRequestFreeText,
   forEachSchema, lintSchemas, loadVocabularyContext, parseOpenApi, resolveRef,
 } from './openapi.mjs';
 
@@ -79,6 +79,13 @@ export const ADMIN_RAW_RESPONSES = { adminGetPhoto: 'image/jpeg' };
  * `x-free-text-from`, the rules of ADR 0005 and ADR 0053 point 3), and the
  * only operations whose responses may reach their schemas.
  */
+/**
+ * The one free-text source only the admin lint accepts (ADR 0088 point 12): text the model read off a
+ * photographed pack. The app's FREE_TEXT_SOURCES (lib/openapi.mjs) does not list it, so the app lint refuses it.
+ * Only the two fields of ADMIN_CATALOGUE_TEXT that name it may carry it.
+ */
+export const ADMIN_PACK_READING_SOURCE = 'pack_reading';
+
 export const ADMIN_CATALOGUE_TEXT = [
   { schema: 'AdminBrand', property: 'brand', source: 'open_food_facts', operations: ['adminListBrands'] },
   { schema: 'AdminRoaster', property: 'name', source: 'coffeedb', operations: ['adminListBrands', 'adminListRoasters'] },
@@ -91,9 +98,9 @@ export const ADMIN_CATALOGUE_TEXT = [
   // catalogue or the Open Food Facts cache, on the operator's barcode lookup only.
   { schema: 'AdminBarcodeLookup', property: 'name', source: 'open_food_facts', operations: ['adminGetBarcode'] },
   // Since admin 0.6.0 (ADR 0088 point 12, owner answer 6): the name and maker the model read off a pack, on the
-  // operator's review card only. The shared source list has no "model" entry; open_food_facts is the nearest, as above.
-  { schema: 'AdminCaptureProposal', property: 'name', source: 'open_food_facts', operations: ['adminListCaptureProposals'] },
-  { schema: 'AdminCaptureProposal', property: 'maker', source: 'open_food_facts', operations: ['adminListCaptureProposals'] },
+  // operator's review card only. Its source is pack_reading, admin only.
+  { schema: 'AdminCaptureProposal', property: 'name', source: ADMIN_PACK_READING_SOURCE, operations: ['adminListCaptureProposals'] },
+  { schema: 'AdminCaptureProposal', property: 'maker', source: ADMIN_PACK_READING_SOURCE, operations: ['adminListCaptureProposals'] },
 ];
 
 export const CONFIRMATION_PROPERTY = 'confirmation_id';
@@ -762,7 +769,7 @@ export function lintAdminSchemas(doc) {
   walk(copy);
   // The typed curated text: lintSchemas' own table, with the admin's schemas.
   const typedText = Object.fromEntries(ADMIN_CURATED_TEXT.map((f) => [SCHEMAS_PREFIX + f.schema, { marker: CURATED_MARKER, maxLength: f.maxLength, label: 'curated text' }]));
-  return lintSchemas(copy, typedText);
+  return lintSchemas(copy, typedText, [...FREE_TEXT_SOURCES, ADMIN_PACK_READING_SOURCE]);
 }
 
 /**
