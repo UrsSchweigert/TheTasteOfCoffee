@@ -6884,7 +6884,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 | alone (human) | M12-T43 to T48 | Awin, roaster talks, tax, App Privacy, switch-on gate, phone check |
 
 ### M12-T1 ADR: affiliate and roaster offers (reopens the version 1 scope)
-- status: todo
+- status: done (ADR 0081; the coupon-code question of point (i) is open for the owner in M12-T3)
 - owner: planner (the lead writes it under ADR 0014; ADR 0077 at planning time)
 - batch: alone (design)
 - depends: M4-T16 (done), M4-T28 (done)
