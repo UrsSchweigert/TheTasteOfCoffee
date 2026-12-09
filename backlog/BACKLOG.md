@@ -7123,6 +7123,65 @@ Later batches (after the walk; the analysis half):
 - acceptance:
   - `contentSecurityPolicy` in `infra/src/admin-site.ts` gets `'wasm-unsafe-eval'` in `script-src` and nothing else changes (no `unsafe-eval`, no external host); template test with the exact policy string; the wasm file is served from the same origin. Not deployed by this task.
 
+### M11-T31 Design: detect the shop kind and chain from the operator's position
+- status: done (design, 2026-12-09: ADR 0088 addendum 5; docs and backlog only; the owner's request is quoted there)
+- owner: lead
+- depends: M11-T12
+- implements: ADR 0088 addendum 5
+
+### M11-T32 Contract: nearby shops, the chain list and `chain_id` on the visit
+- status: todo
+- owner: contract-keeper
+- depends: M11-T31
+- implements: ADR 0088 addendum 5 points 2, 3, 7; ADR 0051; CLAUDE.md invariants 1 and 2
+- acceptance:
+  - New `contracts/audit/v5/audit.json`: every list of v4 unchanged, plus a closed list `chains` (aldi, lidl, rewe, edeka, kaufland, penny, netto, dm, rossmann, tegut, denns, alnatura, globus, real, marktkauf, nahkauf, budni, mueller, other) and the `chain_id` field on the `visit_started` record; v4 is not edited (test: v4's bytes are unchanged); the audit schema check and the generators pass.
+  - `contracts/admin.openapi.yaml` (version bump, noted in `contracts/README.md`): `ChainId` (`x-audit-list: chains`), `DistanceBand` (closed: `under_50m`, `under_100m`, `under_250m`), `GET /admin/nearby_shops` (`operationId: adminNearbyShops`; `lat` and `lon` as numbers with 3 decimal places and a range covering the EU; answer `available` (boolean) and at most 3 candidates `{shop_kind, chain_id optional, distance_band}`; 400, 401, 403, 429; read only; no request string, no response string except closed ids). `VisitStart` gets an optional `chain_id`; `VisitStarted` and the visit list items may return it. Whether the position travels in the query or in a POST body is decided here after reading the API's access log format (ADR 0088 addendum 5 point 6): the route never lets the position reach a log; the choice and the lint exemption (if a POST) are written next to the route.
+  - Tests in `contracts/test/admin.test.mjs`: the new list is closed and referenced, no new free-text marker on a request, the app's `contracts/openapi.yaml` and its lint are untouched; `scripts/check-no-free-text.sh` passes with no allowance.
+
+### M11-T33 Backend: nearby shops lookup, chain on the visit
+- status: todo
+- owner: backend-engineer
+- depends: M11-T32, M11-T5
+- implements: ADR 0088 addendum 5 points 2 to 8; CLAUDE.md invariants 1, 3
+- acceptance:
+  - `GET /admin/nearby_shops` (or the body variant of T32) behind the operator authorizer (403 for an app token: table test). With the switch off (a standard SSM parameter `/cupmark/<stage>/nearby-shops-enabled`, off when missing, read once per container) it answers `available: false` and makes no outbound call (test with a fake fetch that fails the test if called). With it on it makes one outbound request to the configured Overpass host with the fixed User-Agent `cupmark-operator-tools/1`, a 3 second timeout, no retry; a timeout, an error or a non-JSON answer gives `available: false`, never a 5xx.
+  - The OSM tags are mapped to `shop_kind` and `chain_id` by code only; the answer contains only closed ids and a distance band (test: a fake Overpass answer full of names, addresses and odd text leaves none of it in the response body, byte for byte). Fixtures: Aldi (shop=supermarket, brand Aldi Nord and Aldi Sued, discounter wins), Lidl, Rewe, Edeka, Kaufland, dm (chemist), a roastery (craft=roaster), a cafe, an unknown brand (other or no chain), two shops at different distances (sorted nearest first, at most 3), a shop outside 150 m (dropped), and an answer with no shop (empty list, `available: true`).
+  - The position is never stored or logged: a test captures every logger call, DynamoDB write and S3 write during a lookup and asserts that no coordinate and no tile key appears in any of them; the in-memory cache by the coarse tile key (2 decimals) lasts 10 minutes and is dropped with the container (test with a fake clock: second call inside 10 minutes makes no second outbound call, a call after does); a per-operator limit of 12 lookups a minute answers 429 (test).
+  - `POST /admin/visits` accepts the optional `chain_id` (a closed id; 400 on any other), stores it on the visit, returns it, and writes it in the `visit_started` audit record (audit v5); a visit with no `chain_id` behaves exactly as before (existing visit tests pass unchanged). No route reads `chain_id` for the app or an aggregate (test that the app's routes and authorizer are unchanged).
+  - The task records the Overpass usage policy as read on the day it is built (the instance, the limits) in the PR; if the policy does not allow this use, it stops and tells the lead.
+
+### M11-T34 Infra: the nearby shops switch, geolocation for the admin page
+- status: todo
+- owner: infra-engineer
+- depends: M11-T33
+- implements: ADR 0088 addendum 5 points 4, 5 and "a real problem found"; CLAUDE.md invariants 5, 9
+- acceptance:
+  - The admin API function gets `ssm:GetParameter` on `/cupmark/<stage>/nearby-shops-enabled` only (a standard parameter, off when missing; tagged `project=cupmark`), and environment variables naming the parameter and the Overpass host (stage default the public EU instance); the route is wired in the HTTP API behind the operator authorizer; the function stays outside a VPC (no NAT).
+  - `Permissions-Policy` in `infra/src/admin-site.ts` changes from `geolocation=()` to `geolocation=(self)` and nothing else changes (camera, microphone, payment, usb stay blocked; the CSP is unchanged: template test with the exact header string and the exact CSP string).
+  - Template tests: exactly these grants and no wider one, no fixed-fee resource, the other routes and authorizers unchanged. Not deployed by this task; setting the value `on` in dev is the lead's action under ADR 0054.
+
+### M11-T35 Admin page: "Find my shop"
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
+- depends: M11-T33, M11-T34, M11-T12
+- implements: ADR 0088 addendum 5 points 1, 7
+- acceptance:
+  - At the start of a visit a "Find my shop" button (no automatic call, no call at page load or in the background; test that `geolocation` is not touched before the tap). On tap: one `getCurrentPosition` (low accuracy, short timeout), latitude and longitude rounded to 3 decimals before any request, one call to the route of T32, coordinates dropped afterwards (test: nothing in local storage, the queue or the console; the rounded values are the only ones in the request). No typed input anywhere (`scripts/check-no-free-text.sh` passes with no allowance).
+  - A suggestion shows as one chip (chain label, kind label, distance band) that starts the visit with one tap and sends `shop_kind` and the optional `chain_id`; the five kind buttons stay beside it to override (the override sends no `chain_id`). Denied, timed out, unavailable, offline, `available: false` and an empty list show one plain sentence and the kind buttons as today; the visit can always be started without the feature (tests for each).
+  - German and English labels for every chain id and distance band in the page's label tables (the labels test that every id of the contract's `chains` list has a label in both languages), the OpenStreetMap credit line as a fixed string, and no OSM text rendered (test with a hostile fake answer).
+  - Tests: jsdom with a fake geolocation and a fake route (granted, denied, timeout, offline, switch off, empty, one match, three matches, override); the built page loads no external script and the CSP stays unchanged.
+
+### M11-T36 Human: lawyer line and prod decision for the position lookup
+- status: blocked (owner action; wait for M8-T29)
+- owner: human
+- depends: M11-T35, M8-T29
+- needs: human. A GitHub issue with the label `human`, created by the lead when T35 is merged: (1) add one line to the open lawyer questions of M8-T29 (and `docs/design/privacy-lawyer-checklist.md`, section 3): the operator's own rounded position goes to a public OpenStreetMap Overpass service on his tap; (2) the dev switch is on for testing by the owner (a lead action under ADR 0054); (3) before prod: the lawyer's answer or the owner's written go. Prod's switch stays off until then.
+- acceptance:
+  - The answer or the go is recorded in docs/07 and ADR 0088 addendum 5 before any prod switch.
+
+Batch advice for T32 to T35: T32 (contract) alone and first, one PR; T33 and T34 may share one PR (same route and its infra, both backend-side, no iOS) but must not merge before the dev stage run of T33's tests; T35 (page) in its own PR after them, and may join the next admin-page batch if one is open. Nothing is deployed by these tasks; the lead runs the dev deploy (ADR 0054) and sets the switch. T36 is not a PR.
+
 ## M12 Early appeal and offers
 
 Owner request (2026-12-07, verbatim): "please put your suggestions to make the app attractive in the early stage on the backlog. also prepare the app for points 1 and 2 regarding affiliates/advertisement. can you prepare a mechanism that will research a list of roasters in Germany with the proposal at a later date?" The basis is the research report of 2026-12-07 (affiliate options, legal and platform rules, a subscription worth paying for at zero community ratings). This milestone holds the app and server side of the first two parts; the roaster research mechanism is M13.
