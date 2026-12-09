@@ -7073,7 +7073,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `backend/test/admin/barcodes.test.ts`; the existing barcode tests pass unchanged.
 
 ### M11-T27 Spike: choose the barcode decoder for the capture page
-- status: in progress (2026-12-09: desk study and decision rule are in ADR 0088 addendum 4; the read-rate, time and size measurement on the owner's 20 photos and phone is still open)
+- status: done (2026-12-09, lead decision: desk study and decision rule are in ADR 0088 addendum 4; the bundled pure-JavaScript decoder (b) is chosen first, no CSP change, T30 stays closed unless the owner's first shop walk shows it reads too few codes; the read rate is then recorded in addendum 4 and the wasm decoder (a) is taken. The 20-photo measurement is dropped because the owner would test live in the shop anyway)
 - owner: backend-engineer (plain TypeScript, as M4-T40)
 - depends: M11-T1
 - implements: ADR 0088 addendum 3 ("Decoding on the phone")
@@ -7101,7 +7101,7 @@ Later batches (after the walk; the analysis half):
   - Template tests: exactly these grants and no wider one, the parameter name and tags (`project=cupmark`), no fixed-fee resource, the app pool and routes unchanged. Setting the value `on` in dev is the lead's action under ADR 0054, not part of this task.
 
 ### M11-T30 Infra: allow WebAssembly in the admin page's content security policy (only if T27 picks the wasm decoder)
-- status: todo (conditional: closed as not needed if T27 picks the pure-JavaScript decoder)
+- status: todo (conditional: not needed while the pure-JavaScript decoder is used; opens only if the first shop walk shows it reads too few codes, T27 lead decision 2026-12-09)
 - owner: infra-engineer
 - depends: M11-T27
 - implements: ADR 0088 addendum 3 (decoder)
