@@ -23,6 +23,7 @@
         "placement_events": { "$ref": "#/$defs/idList" },
         "feedback_topics": { "$ref": "#/$defs/idList" },
         "shop_kinds": { "$ref": "#/$defs/idList" },
+        "chains": { "$ref": "#/$defs/idList" },
         "settings": {
           "type": "array",
           "minItems": 1,

@@ -21,5 +21,10 @@
     "catalogue",
     "curated",
     "open_food_facts"
+  ],
+  "distance_band": [
+    "under_50m",
+    "under_100m",
+    "under_250m"
   ]
 }

@@ -6841,7 +6841,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `contracts/test/admin.test.mjs` extended; the app's `openapi.yaml` and its lint untouched (test). Version bump noted in `contracts/README.md`.
 
 ### M11-T4 Contract: start analysis and review proposals; audit ids
-- status: todo (can start after T1 and T3; the routes are contract only, no model is called by the contract)
+- status: done (2026-12-09, reviewed twice, approved; built on `task/m11-t4-contract-analysis-shops`; admin 0.6.0, audit/v5 with the T32 chains in one version because v4 is published; `web_supported` not added, ADR 0088 has no web search; the name and maker carry the admin-only source `x-free-text-from: pack_reading`, which the app lint refuses. NO handler may return `name` or `maker` before the owner approves the CLAUDE.md invariant 1 wording for them and ADR 0088 open items 3a and 3b (the EU inference profile for the capture analysis))
 - owner: contract-keeper
 - depends: M11-T3
 - implements: ADR 0088 points 9 to 13; ADR 0048 points 3, 4, 6; ADR 0051
@@ -7136,7 +7136,7 @@ Later batches (after the walk; the analysis half):
 - implements: ADR 0088 addendum 5
 
 ### M11-T32 Contract: nearby shops, the chain list and `chain_id` on the visit
-- status: todo
+- status: done (2026-12-09, reviewed twice, approved; built on `task/m11-t4-contract-analysis-shops`; `GET /admin/nearby_shops` with `lat_milli` and `lon_milli` as integers, because the lint refuses a fractional `multipleOf`; GET chosen as the admin stage has no access log, pinned by an infra test)
 - owner: contract-keeper
 - depends: M11-T31
 - implements: ADR 0088 addendum 5 points 2, 3, 7; ADR 0051; CLAUDE.md invariants 1 and 2
@@ -7155,6 +7155,8 @@ Later batches (after the walk; the analysis half):
   - The OSM tags are mapped to `shop_kind` and `chain_id` by code only; the answer contains only closed ids and a distance band (test: a fake Overpass answer full of names, addresses and odd text leaves none of it in the response body, byte for byte). Fixtures: Aldi (shop=supermarket, brand Aldi Nord and Aldi Sued, discounter wins), Lidl, Rewe, Edeka, Kaufland, dm (chemist), a roastery (craft=roaster), a cafe, an unknown brand (other or no chain), two shops at different distances (sorted nearest first, at most 3), a shop outside 150 m (dropped), and an answer with no shop (empty list, `available: true`).
   - The position is never stored or logged: a test captures every logger call, DynamoDB write and S3 write during a lookup and asserts that no coordinate and no tile key appears in any of them; the in-memory cache by the coarse tile key (2 decimals) lasts 10 minutes and is dropped with the container (test with a fake clock: second call inside 10 minutes makes no second outbound call, a call after does); a per-operator limit of 12 lookups a minute answers 429 (test).
   - `POST /admin/visits` accepts the optional `chain_id` (a closed id; 400 on any other), stores it on the visit, returns it, and writes it in the `visit_started` audit record (audit v5); a visit with no `chain_id` behaves exactly as before (existing visit tests pass unchanged). No route reads `chain_id` for the app or an aggregate (test that the app's routes and authorizer are unchanged).
+  - No 400 or other error line, response body or log line may echo the query string or URL (test: send a bad `lat_milli` and assert that neither the answer nor any logger call contains the coordinates or the URL).
+  - The `visit_started` writer test: `shop_kind` and `chain_id` appear on that record only (the contract cannot say it with `if/then`, the lint forbids `allOf` and conditionals), and on no other audit record.
   - The task records the Overpass usage policy as read on the day it is built (the instance, the limits) in the PR; if the policy does not allow this use, it stops and tells the lead.
 
 ### M11-T34 Infra: the nearby shops switch, geolocation for the admin page

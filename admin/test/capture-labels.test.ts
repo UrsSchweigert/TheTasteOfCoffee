@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { IDS_FILE, extractIds, renderIds } from '../scripts/contract-ids.ts';
-import { ANGLE_LABELS, CAPTURE_STATE_LABELS, contractIdsOf, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, idsOf, pick, setLanguage } from '../src/labels.ts';
+import { ANGLE_LABELS, CAPTURE_STATE_LABELS, contractIdsOf, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, CHAIN_LABELS, DISTANCE_BAND_LABELS, idsOf, pick, setLanguage } from '../src/labels.ts';
 import { t, textFor, textKeys } from '../src/capture/strings.ts';
 
 const spec = extractIds();
@@ -19,6 +19,12 @@ describe('labels cover every id of the contract, in German and English', () => {
   it('shop kinds (audit v4)', () => {
     expect(Object.keys(SHOP_KIND_LABELS).sort()).toEqual([...idsOf('shop_kinds')].sort());
   });
+  it('chains (audit v5)', () => {
+    expect(Object.keys(CHAIN_LABELS).sort()).toEqual([...idsOf('chains')].sort());
+  });
+  it('distance bands', () => {
+    expect(Object.keys(DISTANCE_BAND_LABELS).sort()).toEqual(contractEnum('distance_band').sort());
+  });
   it('angles', () => {
     expect(Object.keys(ANGLE_LABELS).sort()).toEqual(contractEnum('angle').sort());
   });
@@ -29,7 +35,7 @@ describe('labels cover every id of the contract, in German and English', () => {
     expect(Object.keys(CAPTURE_STATE_LABELS).sort()).toEqual(contractEnum('capture_state').sort());
   });
   it('every label has both languages and differs from the raw id', () => {
-    for (const table of [SHOP_KIND_LABELS, ANGLE_LABELS, PHOTO_STATE_LABELS, CAPTURE_STATE_LABELS]) {
+    for (const table of [SHOP_KIND_LABELS, CHAIN_LABELS, DISTANCE_BAND_LABELS, ANGLE_LABELS, PHOTO_STATE_LABELS, CAPTURE_STATE_LABELS]) {
       for (const [id, texts] of Object.entries(table)) {
         expect(texts.de.length, id).toBeGreaterThan(0);
         expect(texts.en.length, id).toBeGreaterThan(0);

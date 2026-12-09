@@ -134,6 +134,11 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminCompleteCapturePhoto',
       'adminChooseCapturePicture',
       'adminCapturePictureDryRun',
+      // M11-T4 (ADR 0088 points 9 and 10): the analysis start and the capture proposal decision, with their dry runs.
+      'adminStartAnalysis',
+      'adminStartAnalysisDryRun',
+      'adminDecideCaptureProposal',
+      'adminDecideCaptureProposalDryRun',
     ]);
     const open = posts.map((post) => post.id).filter((id) => !WRITE_OPERATIONS.includes(id) && !later.has(id));
     expect(open).toEqual([]);
