@@ -5537,6 +5537,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - On the coffee page the "From the roaster" text stands directly under the coffee's name (no longer at the bottom); "(Data by coffeeDB)" follows directly after the text as a tappable credit in brackets on the same paragraph; the credit is never missing while the text shows (ADR 0076 point 4).
   - Memory only as before; wraps at all text sizes; VoiceOver reads text and credit; tests and a UI test.
 
+### M7-T136 iOS: a "What's new" screen after an update, in plain words
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: owner request, 2026-12-09
+- acceptance:
+  - After the app is updated to a new version, a small screen "What's new" shows once, on the next start; a "Got it" button closes it. A first install shows nothing.
+  - Each version has two to four short lines for people who are not technical (no words like "sync", "cache", "API"); the lines come from the string catalogue in all app languages; a version without lines shows no screen.
+  - The last shown version is kept only in the app's local store; nothing is sent, counted or logged. The screen can be opened again from Settings ("What's new").
+  - Wraps at all text sizes; VoiceOver reads it; unit tests for "show once per version" and a UI test. No free text.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
@@ -6559,7 +6570,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 | alone (human) | M10-T9 | the phone check |
 
 ### M10-T1 Design: tutorials per brew method
-- status: todo
+- status: done (ADR 0082; the number 0075 in the text below was taken; the budget cap stays open for the owner and blocks M10-T4)
 - owner: planner
 - depends: M9-T1
 - implements: owner request of 2026-12-07
@@ -6859,7 +6870,7 @@ Owner request (2026-12-07, verbatim): "please put your suggestions to make the a
 
 Owner decisions of 2026-12-07 (points 1 and 2 of the report): (1) the version 1 scope is reopened for affiliate links (docs/03 lists them as out of scope; M12-T1 changes that line); (2) the strict opt-in stays (ADR 0059 and its addendum: nothing paid is shown unless the user switched it on). Decisions 3 to 6 of the report are still open or taken by the lead under ADR 0014 (see the list at the end of the milestone).
 
-**Built dark.** Everything in this milestone is built so that nothing paid can be seen until the owner decides, with three locks that all must be open: (a) the "Show offers" setting in the app, OFF by default; (b) a server-side offers switch per stage, OFF by default and off when unset, like ADR 0067's CoffeeDB switch; (c) the lawyer check (M12-T4, with M8-T29 and issue #37) and the owner's go in M12-T47 before the switch is turned on anywhere but a dev test. With the switch off the offers route returns nothing, the redirect answers 404 and the app never asks the person. Fixed rules for every task: no Amazon links and no Amazon price (the report, section B); a commission never influences a rating, an aggregate, a ranking, an order, a search result or the 5-rater rule (a repository-layer test greps that no aggregate or ranking code reads offers); an offer sits in its own card, labelled "Anzeige" (de) or "Ad" (en) on the card itself, never in a list, search result, widget or notification; a plain unpaid link to the roaster stays where there is one; the link goes through the server redirect `/go/{placement_id}` with no user id, no cookie, no IP address logged and only an anonymous day counter (ADR 0043, 0059); no third-party SDK (invariant 7), no secret in the repository (invariant 8), no fixed-fee resource (invariant 5), eu-central-1 (invariant 6). Nothing is deployed to prod by a task here.
+**Built dark.** Everything in this milestone is built so that nothing paid can be seen until the owner decides, with three locks that all must be open: (a) the "Show offers" setting in the app, OFF by default; (b) a server-side offers switch per stage, OFF by default and off when unset, like ADR 0067's CoffeeDB switch; (c) the lawyer check (M12-T4, with M8-T29 and issue #37) and the owner's go in M12-T47 before the switch is turned on anywhere but a dev test. With the switch off the offers route returns nothing, the redirect answers 404 and the app never asks the person. Fixed rules for every task: no Amazon links and no Amazon price (the report, section B); a commission never influences a rating, an aggregate, a ranking, an order, a search result or the 3-rater rule (ADR 0079; a repository-layer test greps that no aggregate or ranking code reads offers); an offer sits in its own card, labelled "Anzeige" (de) or "Ad" (en) on the card itself, never in a list, search result, widget or notification; a plain unpaid link to the roaster stays where there is one; the link goes through the server redirect `/go/{placement_id}` with no user id, no cookie, no IP address logged and only an anonymous day counter (ADR 0043, 0059); no third-party SDK (invariant 7), no secret in the repository (invariant 8), no fixed-fee resource (invariant 5), eu-central-1 (invariant 6). Nothing is deployed to prod by a task here.
 
 ADR numbers (0077 and 0078 have since been taken by the price and coach decisions of 2026-12-08): the next free numbers after 0076 (M11-T1) at planning time are 0077, 0078 and 0079; the lead takes the real next free number when a task is built.
 
@@ -6884,7 +6895,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 | alone (human) | M12-T43 to T48 | Awin, roaster talks, tax, App Privacy, switch-on gate, phone check |
 
 ### M12-T1 ADR: affiliate and roaster offers (reopens the version 1 scope)
-- status: todo
+- status: done (ADR 0081; the coupon-code question of point (i) is open for the owner in M12-T3)
 - owner: planner (the lead writes it under ADR 0014; ADR 0077 at planning time)
 - batch: alone (design)
 - depends: M4-T16 (done), M4-T28 (done)
@@ -7055,7 +7066,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A GitHub issue with the label `human` holds the checklist; findings become fix tasks.
 
 ### M12-T17 ADR: early appeal, paid personal features and the empty state
-- status: todo
+- status: done (ADR 0083; the number 0078 in the text below was taken by the coach)
 - owner: planner (the lead writes it under ADR 0014; ADR 0078 at planning time)
 - batch: alone (design)
 - depends: M12-T1, M10-T1

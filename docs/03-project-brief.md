@@ -26,7 +26,7 @@ Coffee feedback is prose and stars. It cannot be compared across people, it igno
 - Android and web clients (the API is client-neutral, so they can follow).
 - Social features: profiles, followers, comments, sharing of individual logs.
 - Roaster self-service portal and a business tier.
-- A shop or affiliate links.
+- A shop: the app sells nothing and shows no price. (Labelled, opt-in offers and affiliate links are in scope since the owner's decision of 2026-12-07, ADR 0081.)
 
 ## Tiers
 

@@ -104,3 +104,6 @@ What this costs, what it rules out, when to revisit.
 - [0078 An AI coach that explains the dial-in advice, with Claude Haiku on Amazon Bedrock](0078-ai-coach-with-claude-haiku.md)
 - [0079 Minimum of 3 distinct raters](0079-minimum-of-3-distinct-raters.md)
 - [0080 The rating in two layers](0080-rating-in-two-layers.md)
+- [0081 Affiliate and roaster offers](0081-affiliate-and-roaster-offers.md)
+- [0082 Brew tutorials](0082-brew-tutorials.md)
+- [0083 Early appeal, paid personal features and the empty state](0083-early-appeal-and-paid-personal-features.md)
