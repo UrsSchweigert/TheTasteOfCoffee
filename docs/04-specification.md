@@ -45,7 +45,7 @@ Notes:
 | Single or multi pick list | Method, milk, origin, species, process, variety, flavour notes, equipment |
 | Row of five beans (tap a bean, tap again for a half, or drag across; VoiceOver swipes up and down by a half) | Rating criteria (ADR 0057) |
 | Segmented scale | Roast level |
-| Stepper or wheel | Dose, water, temperature, grind setting |
+| Stepper or wheel | Dose, water, temperature, grind setting. A tap on the value of dose, water, temperature or grind (not the grind setting of a grinder) opens a small sheet with a wheel over the steps of the field's range and chips of values the published reference recipes of the method use (for example 18 g of espresso dose); the stepper stays for fine changes (M14-T15) |
 | Timer | Brew time |
 | Date picker | Roast date, purchase date |
 | Toggle | Buy again |
@@ -105,7 +105,7 @@ A brew references a bean on the shelf and a method. Fields depend on the method;
 
 **Which methods the picker offers (M9-T5, ADR 0071).** The picker lists the basic methods first, in the vocabulary's order, and an advanced method only when it is switched on: Settings > "Brewing Methods" / "Brühmethoden" has the master switch "Advanced brewing techniques" / "Erweiterte Brühmethoden" (off at first) and one switch per advanced method. A method the brew being repeated or edited already has is always listed. The switches are kept on the phone only: never sent, synced or exported. They change what the picker offers and nothing else; the brew list, statistics, Explore and recipes show every method that has data.
 
-**Machine brews (M9-T6, M9-T7, ADR 0071).** For the fully automatic machine and the pod or capsule machine the form has two pick lists, "Strength" / "Stärke" and "Amount" / "Menge", in place of dose, water, ratio, grinder and grind; the pod machine has no water temperature either. A repeat starts at the previous brew's steps. Where another brew shows its dose and ratio (the last brew and the recipes on the bag screen, the brew list, the photo viewer's details), a machine brew shows the names of its steps ("Strong, Long" / "Stark, Lang"). A fully automatic brew logged in grams before vocabulary 7 keeps and shows its grams.
+**Machine brews (M9-T6, M9-T7, ADR 0071).** For the fully automatic machine and the pod or capsule machine the form has two pick lists, "Strength" / "Stärke" and "Amount" / "Menge", in place of dose, water, ratio, grinder and grind; the pod machine has no water temperature either. A repeat starts at the previous brew's steps. Where another brew shows its dose and ratio (the last brew and the recipes on the bag screen, the brew list, the photo viewer's details), a machine brew shows the names of its steps ("Strong, Long" / "Stark, Lang"). A fully automatic brew logged in grams before vocabulary 7 keeps and shows its grams. On the bean page a machine method's top recipe (paid) shows the step most chosen for strength and for amount instead of grams, each only when the server sends it (at least 3 distinct raters, never a count); a fully automatic bean with only old gram cups keeps its gram ranges (M9-T8).
 
 The form has no section headings; its rows follow the order of a brew: the bag (and what a repeat was copied from), method, dose, water and ratio, grinder and grind, water temperature and type, brew time, milk, keeping it as a recipe, Save. The app computes ratio and days since roast. A brew can be saved as a recipe. "Repeat Last Brew" is one tap on the bag screen and a saved recipe two (open "Recipes", then the recipe), which meets the 30-second target.
 
@@ -131,6 +131,8 @@ Each brew is scored on eight criteria with five beans, 1 to 5 in half steps (voc
 | Sweetness | How sweet does it come across? |
 | Balance | How well do the parts fit together? |
 | Overall | How much did you enjoy this cup? |
+
+**Two layers (M14-T18, ADR 0080).** When the bag already has a rating, the screen shows Overall first and large, and the seven other scores are prefilled from that rating and folded as "Same as last time: change" (a tap opens the usual rows with those values; a row that is changed wins). Save is possible once Overall is set; all eight scores are stored as always. Intensities, flavour notes and buy again are never prefilled. The first rating of a bag keeps all eight rows open, and where the earlier rating is of another bag (the same coffee on another bag, or a repeated brew) the pill "Start from the last rating" stays instead of the fold. Add Brew, Save, Overall, Save is four taps.
 
 Three additions keep the picture complete without text:
 

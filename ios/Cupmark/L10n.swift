@@ -268,6 +268,10 @@ enum L10n {
     static var brewTemperatureValue: LocalizedStringKey { "brew.temperature.value" }
     static var brewTemperatureClear: LocalizedStringKey { "brew.temperature.clear" }
     static var brewWaterType: LocalizedStringKey { "brew.water_type" }
+    /// The number sheet of the brew form (M14-T15): the closing button, the chips' heading and the VoiceOver action.
+    static var brewNumberDone: LocalizedStringKey { "brew.number.done" }
+    static var brewNumberTypical: LocalizedStringKey { "brew.number.typical" }
+    static var brewNumberChoose: LocalizedStringKey { "brew.number.choose" }
     static var brewGrind: LocalizedStringKey { "brew.grind" }
     static var brewGrindClear: LocalizedStringKey { "brew.grind.clear" }
     static var brewGrinder: LocalizedStringKey { "brew.grinder" }
@@ -301,6 +305,9 @@ enum L10n {
     static var brewListRated: LocalizedStringKey { "brew_list.rated" }
     static var brewListNotRated: LocalizedStringKey { "brew_list.not_rated" }
     static var ratingTitle: LocalizedStringKey { "rating.title" }
+    /// The fold of the seven prefilled scores (M14-T18, ADR 0080).
+    static var ratingFold: LocalizedStringKey { "rating.fold" }
+    static var ratingFoldHint: LocalizedStringKey { "rating.fold.hint" }
     static var ratingResultDone: LocalizedStringKey { "rating.result.done" }
     static func ratingResultAbove(_ difference: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.above \(difference)", bundle: bundle) }
     static func ratingResultBelow(_ difference: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.below \(difference)", bundle: bundle) }
@@ -484,6 +491,10 @@ enum L10n {
     static var exploreRecipesFailed: LocalizedStringKey { "explore.recipes.failed" }
     static func exploreRecipeCommunity(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.community", bundle: bundle) }
     static func exploreRecipeReference(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.reference", bundle: bundle) }
+    /// A machine method's most chosen steps on the bean page (M9-T8, ADR 0071).
+    static func exploreRecipeMostChosen(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.most_chosen", bundle: bundle) }
+    static func exploreRecipeMachineStrength(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.machine_strength", bundle: bundle) }
+    static func exploreRecipeMachineAmount(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.machine_amount", bundle: bundle) }
     static func exploreRecipeRange(_ low: String, _ high: String, bundle: Bundle = .main) -> String {
         String(localized: "explore.recipe.range \(low) \(high)", bundle: bundle)
     }

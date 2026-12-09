@@ -13,12 +13,18 @@ enum UITestKit {
     /// (`UITestLaunch.disableAnimationsArgument`). The UI-test bundle cannot import the app.
     static let screenArgument = "-CupmarkUITestScreen"
     static let noAnimationsArgument = "-CupmarkUITestDisableAnimations"
+    /// Opens all eight rows of a rating screen (`RatingScreen`, DEBUG only). A rating of a bag that has an earlier
+    /// rating folds seven of them (M14-T18, ADR 0080); the UI tests of the rows themselves launch with this argument,
+    /// which `launch(screen:)` adds to every "rating" screen unless the test passes `ratingFoldedArgument`.
+    static let ratingRowsOpenArgument = "-CupmarkUITestRatingRowsOpen"
+    static let ratingFoldedArgument = "-CupmarkUITestRatingFolded"
 
     /// Launches the app on `screen`, in English, without animations.
     @MainActor
     static func launch(screen: String, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [screenArgument, screen] + extraArguments + [
+        let opensRows = screen.hasPrefix("rating") && !extraArguments.contains(ratingFoldedArgument)
+        app.launchArguments = [screenArgument, screen] + extraArguments + (opensRows ? [ratingRowsOpenArgument] : []) + [
             noAnimationsArgument,
             // No particle burst after a bag was added (M2-T101), so a screenshot or a query is never in its way.
             "-CupmarkNoParticles",

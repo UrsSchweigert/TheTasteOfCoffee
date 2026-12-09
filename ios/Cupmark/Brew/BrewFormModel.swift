@@ -228,6 +228,31 @@ final class BrewFormModel {
         draft.setValue(nil, of: field)
     }
 
+    /// Sets `field` from the number sheet's wheel or a chip (M14-T15): moved into range and onto a step, as the
+    /// stepper would, and a touched field like any other (a seed never overwrites it).
+    func setValue(_ value: Double, of field: BrewNumberField) {
+        touchedFields.insert(BrewSeedField(field))
+        draft.setValue(value, of: field)
+    }
+
+    /// Where the number sheet's wheel opens: the field's value, else where its stepper would start (`seed(for:)`, else
+    /// the middle of the range).
+    func sheetStart(for field: BrewNumberField) -> Double {
+        if let value = draft.value(of: field) {
+            return value
+        }
+        return seed(for: field).flatMap { value in field.range.snapped(value) } ?? field.range.middle
+    }
+
+    /// The chips of the number sheet: values of the bundled reference recipes of the picked method, ascending; none
+    /// without a method or for a field the method does not allow.
+    func chipValues(for field: BrewNumberField) -> [Double] {
+        guard let method = draft.method, method.allows(field.brewField) else {
+            return []
+        }
+        return referenceRecipes.chipValues(for: field, method: method)
+    }
+
     // MARK: - The method and its first values (M14-T4)
 
     /// The method of the brew. A blank form that opens with a method has its first values at once (M14-T36,

@@ -826,6 +826,9 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         for (screen, ready) in [("rating", "rating-header-score"), ("recipes", "recipe-row"), ("bean-entry", "bean-entry-save")] {
             let app = XCUIApplication()
             app.launchArguments = [UITestKit.screenArgument, screen, UITestKit.noAnimationsArgument, "-AppleLanguages", "(\(language))"]
+            if screen == "rating" {
+                app.launchArguments.append(UITestKit.ratingRowsOpenArgument)
+            }
             app.launch()
             XCTAssertTrue(element(ready, in: app).waitForExistence(timeout: 30), "\(language): \(screen) did not appear")
             let window = app.windows.firstMatch.frame
