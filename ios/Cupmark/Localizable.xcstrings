@@ -5599,24 +5599,6 @@
         }
       }
     },
-    "onboarding.log.message" : {
-      "comment" : "Text of the first onboarding page: what the app does.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scanne eine Packung oder wähle ihre Angaben aus Listen, stelle sie in dein Regal und erfasse jeden Brew mit einer Bewertung. Du wählst alles aus, eintippen musst du nichts."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Scan a bag or pick its details from lists, keep it on your shelf, and log each brew with a rating. You pick and tap everything; there is nothing to type."
-          }
-        }
-      }
-    },
     "onboarding.log.title" : {
       "comment" : "Title of the first onboarding page.",
       "extractionState" : "manual",
@@ -5631,60 +5613,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your Coffee Log"
-          }
-        }
-      }
-    },
-    "onboarding.next" : {
-      "comment" : "Button that moves to the next onboarding page.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Weiter"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Next"
-          }
-        }
-      }
-    },
-    "onboarding.private.message" : {
-      "comment" : "Text of the second onboarding page.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dein Tagebuch wird zuerst auf diesem iPhone gespeichert, funktioniert also ohne Verbindung und wird mit deinem Konto abgeglichen, sobald du online bist. Cupmark kennt dich nur über „Mit Apple anmelden“, ohne deinen Namen und ohne deine E-Mail-Adresse. Andere sehen dein Tagebuch nie."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Your log is saved on this iPhone first, so it works without a connection, and it syncs to your account when you are online. Cupmark knows you only through Sign in with Apple, without your name or email address. Other people never see your log."
-          }
-        }
-      }
-    },
-    "onboarding.private.title" : {
-      "comment" : "Title of the second onboarding page: the personal log is private.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Privat und offline"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Private and Offline"
           }
         }
       }
@@ -16745,6 +16673,222 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "From the roaster: %@"
+          }
+        }
+      }
+    },
+    "rating.result.done" : {
+      "comment" : "Closes the short card shown after a rating was saved (M14-T17).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "rating.result.above %@" : {
+      "comment" : "Card after a saved rating: the overall score is higher than the person's own average of this bag; %@ is the difference.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ über deinem Durchschnitt für diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Above your average for this bag by %@"
+          }
+        }
+      }
+    },
+    "rating.result.below %@" : {
+      "comment" : "Card after a saved rating: the overall score is lower than the person's own average of this bag; %@ is the difference.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unter deinem Durchschnitt für diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Below your average for this bag by %@"
+          }
+        }
+      }
+    },
+    "rating.result.same" : {
+      "comment" : "Card after a saved rating: the overall score equals the person's own average of this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie dein Durchschnitt für diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same as your average for this bag"
+          }
+        }
+      }
+    },
+    "rating.result.brew_number %@" : {
+      "comment" : "Card after a saved rating: which brew of the bag this was; %@ is the number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew Nummer %@ aus dieser Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew number %@ of this bag"
+          }
+        }
+      }
+    },
+    "onboarding.continue" : {
+      "comment" : "The button of the consent page of onboarding: it stores the choice of the switch (M14-T21).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weiter"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue"
+          }
+        }
+      }
+    },
+    "onboarding.intro.log" : {
+      "comment" : "Onboarding, first line: what the app is for.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Packung scannen oder wählen, jeden Brew hinzufügen und bewerten. Ohne Tippen von Text."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scan or pick a bag, log each brew and rate it. Nothing to type."
+          }
+        }
+      }
+    },
+    "onboarding.intro.private" : {
+      "comment" : "Onboarding, second line: privacy of the log.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privat: „Mit Apple anmelden“, ohne Name und E-Mail. Andere sehen dein Tagebuch nie."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private: Sign in with Apple, without your name or email. Others never see your log."
+          }
+        }
+      }
+    },
+    "onboarding.intro.offline" : {
+      "comment" : "Onboarding, third line: works offline.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Offline nutzbar: zuerst auf diesem iPhone gespeichert, online mit deinem Konto abgeglichen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Works offline: saved on this iPhone first, synced to your account when you are online."
+          }
+        }
+      }
+    },
+    "onboarding.consent.short.shared" : {
+      "comment" : "Consent page, short line: what is shared if the person agrees; the full text is behind the info icon.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geteilt, wenn du zustimmst: deine bewerteten Brews, auch frühere, mit Zubereitungsart und Rezeptwerten. Nie dein Name oder Konto."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shared if you agree: your rated brews, earlier ones too, with method and recipe values. Never your name or account."
+          }
+        }
+      }
+    },
+    "onboarding.consent.short.seen" : {
+      "comment" : "Consent page, short line: who sees the community figures.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sichtbar als Community-Werte je Kaffee für Abonnenten und für alle, die denselben Kaffee bewertet haben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seen as community figures per coffee by subscribers and by people who rated the same coffee."
+          }
+        }
+      }
+    },
+    "onboarding.consent.short.never" : {
+      "comment" : "Consent page, short line: what is never shared.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie geteilt: dein Regal, deine Rezepte, deine Statistik oder sonst etwas über dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Never shared: your shelf, your recipes, your statistics or anything about you."
           }
         }
       }

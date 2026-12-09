@@ -591,14 +591,18 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
             tapPlus = { byIdentifier.tap() }
         } else {
             // The plus without its button: the stepper's children are the minus, then the plus (or one control with
-            // both, minus leading). The last child, counted once, at its trailing quarter is the plus either way.
+            // both, minus leading). The last child's trailing quarter is the plus either way. Its frame is read once and
+            // the place on the screen is tapped: the element query is resolved again at every use, and the tree can
+            // gain its two buttons after the first tap, so that the same query then named the minus (issue #449).
             let children = stepper.children(matching: .any)
             let count = children.count
             XCTAssertGreaterThan(count, 0, "the dose stepper has no control")
-            let plus = children.element(boundBy: count - 1)
+            let frame = children.element(boundBy: count - 1).frame
             let window = app.windows.firstMatch.frame
-            XCTAssertTrue(window.insetBy(dx: 0, dy: 120).contains(plus.frame), "the dose stepper's plus is not in reach: \(plus.frame)")
-            tapPlus = { plus.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap() }
+            XCTAssertTrue(window.insetBy(dx: 0, dy: 120).contains(frame), "the dose stepper's plus is not in reach: \(frame)")
+            let place = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.minX + frame.width * 0.75, dy: frame.midY))
+            tapPlus = { place.tap() }
         }
         try tapPlus()
         let value = try XCTUnwrap(stepper.value as? String)

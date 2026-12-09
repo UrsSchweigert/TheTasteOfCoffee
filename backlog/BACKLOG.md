@@ -5435,7 +5435,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - A GitHub issue with the label `human` lists these four items; answers are recorded in the ADR addendum.
 
 ### M7-T127 iOS: a small shelf of the best community coffees in "Community"
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: `Explore/CommunityShelf.swift`. Hidden and blocked coffees are dropped by the server's ranking (`aggregate-repository.readRanking`), the app has no block list of its own. Coffees picked from CoffeeDB have no picture in `GET /beans`, so they show a stock bag; as on the rankings and "New today" cards there is no per-card credit.
 - owner: ios-engineer
 - depends: M7-T124
 - implements: owner request of 2026-12-08 ("this section can also hold a small shelf with the best community coffees"); F4 (paid rankings, ADR 0046); invariant 4
@@ -5448,7 +5449,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Unit and UI tests cover entitled, not entitled and empty; targets are 44 pt and nothing is cut at the largest Dynamic Type size; strings through the catalogue; `scripts/check-no-free-text.sh` passes.
 
 ### M7-T128 iOS: coffee explanations shown directly, in five wordings each
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: 940 texts (94 ids, five wordings, en and de); wording 1 is the old text, 2 to 5 restate its facts. Please check the facts of all wordings, also that none drops a hedge ("often", "mostly"). The info icon on these rows is gone.
 - owner: ios-engineer
 - depends: M7-T114
 - implements: owner request of 2026-12-08, phone check of #443 (issue #445): the texts directly on the page, not behind the "i", and five different wordings for each so they do not repeat
@@ -5473,7 +5475,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The website follows in its pre-launch rework; the store texts and keywords are drafted for en and de.
 
 ### M7-T130 iOS: see-through cards on the bag screen
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: `Theme/SeeThroughCards.swift`; the cards take the dark appearance's text colours in both appearances (dark text cannot stand on a dark card). The light edge reads the list cell's `maskedCorners` (a UIKit view in the row background; sides only if the system stops setting them).
 - owner: ios-engineer
 - depends: none
 - implements: owner choice of 2026-12-08 from a mock-up ("B: see-through"): the card backgrounds were too dark and did not tie in; the page background stays
@@ -5937,7 +5940,8 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The "camera access denied" text with its "Open Settings" button is a different case and stays as it is.
   - Tests: `BrewPhotosModel`/section model test (a tap at the limit adds nothing and raises the message), the existing limit UI tests follow the new behaviour without weakening what they prove. Mac: the `ios` job and the touched UI tests.
 ### M2-T174 iOS: photos are stored small (JPEG at a sensible size), the bag look is no longer a large PNG
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: Cup photos 1600 px / 600 KiB, label photos 2048 px / 1 MiB (server limits unchanged, now Limits.serverMaxBytes for the presigned post), both shrink rather than fail; bag look is HEIC with alpha (9.8 KB against 98.7 KB as PNG for the 250x340 art), kept label at most 720 px. No store schema or contract change; old files are not re-encoded (decided: not worth the risk). The backdrop is already no longer made (M2-T196).
 - owner: ios-engineer
 - batch: ios-images (with M2-T172, M2-T173) or the next app batch; store format change: check with the store and sync rules before batching (2026-12-08: not in ios-methods; the app batch after it)
 - depends: none
@@ -7680,7 +7684,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: the chip selection from fixture history (ties, fewer than 8, none), the limit of five, toggle off; a UI test picks five notes in 5 taps; VoiceOver labels.
 
 ### M14-T17 iOS: a result moment after a rating
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: RatingResult.swift holds the numbers, the 5 s close and the card; the community line shows only when the rating screen already has numbers, no new request. Tests: RatingResultTests (5), RatingResultUITests (2); BrewPathUITests and RatingStableLayoutUITests passed unchanged. Repeat path stays 4 taps, the card closes by itself.
 - owner: ios-engineer
 - batch: the app batch after ios-nearby (with M14-T21 and M2-T174; the limit stays six; moved 2026-12-08, M7-T121 to T125 go first)
 - depends: M14-T5
@@ -7729,7 +7734,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Mac: the batch's UI run (smoke set, ADR 0075); this task may be its own pull request if it passes the soft size goal.
 
 ### M14-T21 iOS: onboarding on one page and a short consent page
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: Two screens (intro and layered consent), full consent text unchanged behind info-onboarding-consent, agree control and stored profile unchanged; taps 3 to 2. OnboardingTests, OnboardingUITests (1), the onboarding audit and PaywallUITests pass. A lawyer-checklist entry was added (needs a human issue or a line in #37). The full text still says 5 people: that is M2-T186.
 - owner: ios-engineer
 - batch: ios-design-4 (2026-12-08: goes in the app batch after ios-nearby)
 - depends: M14-T10

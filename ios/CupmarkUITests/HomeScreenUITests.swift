@@ -234,7 +234,18 @@ final class HomeScreenUITests: XCTestCase {
         previous.tap()
         assertOnly(page: "1 of 3", scanShown: true, bags: 0, "back and forth")
         XCTAssertTrue(scan.isHittable)
-        scan.swipeLeft(velocity: .fast)
+        // A synthetic fast swipe is sometimes not taken as a flick by the page gesture (about one run in three, on a
+        // build that is unchanged): the same swipe is made once more when the page did not turn. The page must still
+        // turn by the swipe, and the second swipe starts on the arriving tile as soon as it is in the tree.
+        func swipeToNextPage(from element: XCUIElement, turning to: String) {
+            element.swipeLeft(velocity: .fast)
+            let turned = expectation(for: NSPredicate(format: "value == %@", to), evaluatedWith: pages)
+            if XCTWaiter().wait(for: [turned], timeout: 4) != .completed {
+                element.swipeLeft(velocity: .fast)
+            }
+        }
+        swipeToNextPage(from: scan, turning: "2 of 3")
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10), "the second page's tile did not appear")
         tiles.firstMatch.swipeLeft(velocity: .fast)
         assertOnly(page: "3 of 3", scanShown: false, bags: 1, "two quick swipes")
     }

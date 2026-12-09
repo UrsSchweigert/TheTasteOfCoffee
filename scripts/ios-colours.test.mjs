@@ -173,7 +173,8 @@ test('colour sets: the contrast check fails when a value is changed to a failing
 test('the title screen art: text on the plates, the pills and the bag labels passes 4.5:1 on the most extreme pixels (M2-T59)', () => {
   const sets = colours.readColourSets();
   const opacities = colours.readOpacities();
-  assert.deepEqual(opacities, { marblePlateOpacity: 0.75, nearbyScrimOpacity: 0.72, bagBackdropDimOpacity: 0.45 });
+  assert.deepEqual(opacities, { marblePlateOpacity: 0.75, nearbyScrimOpacity: 0.72, bagBackdropDimOpacity: 0.45, seeThroughCardOpacity: 0.62 });
+  // M7-T130 adds five text colours over the see-through card on two backgrounds in two appearances (twenty).
   assert.deepEqual(colours.imageProblems(sets, opacities), []);
   const pairings = colours.imagePairings(sets, opacities);
   // Six pairings per extreme pixel and appearance (the gear plate is the fifth, M2-T60; the bag score the sixth, M2-T65), the opaque
@@ -193,7 +194,7 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   const backdrop = pairings.filter(({ label }) => label.startsWith('Cream on the marble plate over the dimmed bag backdrop'));
   assert.equal(backdrop.length, 2);
   for (const { label, ratio } of backdrop) assert.ok(ratio >= colours.MIN_CONTRAST, `${label}: ${ratio}`);
-  assert.equal(pairings.length, 60);
+  assert.equal(pairings.length, 80);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the nearby tile scrim')).length, 2);
   // (the icons on the two pills are the pill text pairings: no second entry)
   assert.equal(pairings.filter(({ label }) => label.includes('function icon on the')).length, 0);

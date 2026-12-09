@@ -5,7 +5,8 @@ import SwiftUI
 /// sub-line, so the screen stays calm and every explanation looks and works the same.
 ///
 /// Not for a text the law requires to be visible (the paywall's renewal and cancellation terms, the consent text):
-/// those stay on the screen (`scripts/check-ios-strings.mjs` keeps the list and checks the rest).
+/// those stay on the screen (`scripts/check-ios-strings.mjs` keeps the list and checks the rest). Onboarding's consent
+/// screen is layered (M14-T21, owner 2026-12-07): three short lines stay on the screen and the full text is behind one.
 ///
 /// - The icon is 44 x 44 points, has the label "More about <subject>" and a hint, and an identifier of the caller's.
 /// - The overlay is a popover that grows with the text and scrolls; at the accessibility text sizes it is a sheet, so

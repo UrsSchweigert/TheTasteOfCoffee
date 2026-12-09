@@ -146,7 +146,8 @@ export function wrappedLines(text, perLine = CHARS_PER_LINE) {
 /**
  * Footers and notes that the law or the store requires on the screen, so they never move behind the info icon:
  * the paywall's renewal and cancellation terms (App Store 3.1.2). The consent text is behind the icon in Settings
- * since M2-T114 (one summary sentence beside the toggle); the onboarding consent screen shows it in full (not a footer key).
+ * since M2-T114 (one summary sentence beside the toggle); onboarding's consent screen has it
+ * behind the icon too, under three short lines (M14-T21, owner 2026-12-07).
  */
 export const STAYS_VISIBLE = new Set(['paywall.terms']);
 

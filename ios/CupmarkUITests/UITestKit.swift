@@ -40,7 +40,11 @@ enum UITestKit {
         let header = app.buttons[identifier]
         // The title screen first (the list is built from its top), then scroll down to the header: a lazy list builds
         // its cells only near the window. "Finished" is a sub-header of "Your bags" since M2-T173 (it needs "Your bags" open).
-        _ = app.buttons["shelf-scan"].waitForExistence(timeout: timeout)
+        // Not when the header is built already: back from a bag the shelf is still scrolled down, where the lazy list
+        // has no `shelf-scan` and the wait ran to its end.
+        if !header.exists {
+            _ = app.buttons["shelf-scan"].waitForExistence(timeout: timeout)
+        }
         guard scrollUntilHittable(header, in: app, attempts: 25) else {
             return false
         }

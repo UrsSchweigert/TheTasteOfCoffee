@@ -141,6 +141,7 @@ struct ShelfScreen: View {
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State private var newToday = NewTodayModel()
+    @State private var communityShelf = CommunityShelfModel()
     /// The welcome (M2-T124): made for the signed-in account when the screen first appears. It is offered once per
     /// account on this device (M14-T10); afterwards it is a row in Settings.
     @State private var welcome: WelcomeModel?
@@ -215,6 +216,17 @@ struct ShelfScreen: View {
             return
         }
         await newToday.load(read: { try await client.getCatalogueDaily() })
+    }
+
+    /// The best community coffees (M7-T127): asked only with paid access; nothing on the screen waits for it.
+    private func loadCommunityShelf() async {
+        await communityShelf.load(
+            entitlement: await entitlementProvider?.current(),
+            reader: apiClient,
+            owned: ExploreCoffee.list(from: store, vocabulary: vocabulary, language: language),
+            vocabulary: vocabulary,
+            language: language
+        )
     }
 
     private func checkExploreSection(again: Bool = false) async {
@@ -370,7 +382,11 @@ struct ShelfScreen: View {
             )
             // "Community" (M7-T124): under "New today", above "Your bags".
             if blocks.contains(.community) {
-                CommunitySection()
+                CommunitySection(
+                    shelf: communityShelf,
+                    pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
+                    looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
+                )
             }
             // "Your bags" (M2-T82): a header button that shows or hides the current bags; collapsed by default.
             // The empty and error notes below are not part of the group: they are always shown.
@@ -559,6 +575,9 @@ struct ShelfScreen: View {
         .task {
             await loadNewToday()
         }
+        .task {
+            await loadCommunityShelf()
+        }
         // The trial banner reads the entitlement here (M4-T44), and again whenever the cached answer changes.
         .task {
             await trialBanner.reload(from: entitlementProvider)
@@ -566,6 +585,8 @@ struct ShelfScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
             Task {
                 await trialBanner.reload(from: entitlementProvider)
+                // A purchase shows the community shelf; an ended entitlement clears it (M7-T127).
+                await loadCommunityShelf()
                 // The welcome's first month follows the server's answer, also while it is open.
                 await welcome?.reload(from: entitlementProvider)
             }
@@ -587,6 +608,7 @@ struct ShelfScreen: View {
                     await checkExploreSection(again: true)
                     // Only a day that has passed asks again (the held answer is current until `next_change_at`).
                     await loadNewToday()
+                    await loadCommunityShelf()
                 }
             } else if phase == .background {
                 // The next opening asks again.
