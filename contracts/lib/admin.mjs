@@ -1,5 +1,5 @@
 // Checks of contracts/admin.openapi.yaml (the operator API, ADR 0048, task
-// M4-T34) and of contracts/audit/v3/audit.json (its closed lists). Like the
+// M4-T34) and of contracts/audit/v4/audit.json (its closed lists). Like the
 // other libs, every check is a pure function that returns a list of problem
 // strings (empty means ok), so tests can feed broken in-memory documents to
 // the same code that guards the real files.
@@ -42,7 +42,7 @@ export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
 export const ADMIN_RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode', coffeedb_url: 'CoffeeDbRoasterUrl' };
 export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
 /** The audit lists the admin contract binds. */
-export const AUDIT_VERSION = 3;
+export const AUDIT_VERSION = 4;
 
 /** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
 export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
@@ -87,6 +87,9 @@ export const ADMIN_CATALOGUE_TEXT = [
   // Open Food Facts name and brand apart from any entry.
   { schema: 'AdminOpenFoodFactsText', property: 'name', source: 'open_food_facts', operations: ['adminListUnverifiedBeans'] },
   { schema: 'AdminOpenFoodFactsText', property: 'brand', source: 'open_food_facts', operations: ['adminListUnverifiedBeans'] },
+  // Since admin 0.5.0 (ADR 0088 addendum 3): the name of the coffee a scanned barcode resolves to, from the
+  // catalogue or the Open Food Facts cache, on the operator's barcode lookup only.
+  { schema: 'AdminBarcodeLookup', property: 'name', source: 'open_food_facts', operations: ['adminGetBarcode'] },
 ];
 
 export const CONFIRMATION_PROPERTY = 'confirmation_id';
@@ -103,8 +106,53 @@ export const ADMIN_VOCABULARY_KEYWORDS = ['x-vocabulary', 'x-vocabulary-version'
 /** Lists of audit.json that a schema binds by `x-audit-list` (enum) or `x-audit-keys` (property names). */
 export const AUDIT_LISTS = [
   'actors', 'processes', 'subject_kinds', 'modes', 'decisions', 'reasons', 'count_keys', 'settings',
-  'bean_states', 'placement_kinds', 'placement_events', 'feedback_topics',
+  'bean_states', 'placement_kinds', 'placement_events', 'feedback_topics', 'shop_kinds',
 ];
+
+/**
+ * The closed lists of the capture routes that are not audit lists (ADR 0088,
+ * M11-T3, M11-T21, M11-T25): an enum marks itself `x-admin-enum: <name>` and
+ * must equal the list here, ids and order. They are pinned by a test. The
+ * shop kind is an audit list (`shop_kinds`, audit/v4), not one of these.
+ */
+export const ADMIN_ENUM_KEYWORD = 'x-admin-enum';
+export const ADMIN_ENUMS = {
+  angle: ['front', 'back', 'side', 'other'],
+  capture_state: ['empty', 'uploaded', 'analysed', 'failed'],
+  photo_state: ['pending', 'uploaded', 'person_removed', 'failed'],
+  capture_picture_action: ['choose', 'remove'],
+  barcode_source: ['catalogue', 'curated', 'open_food_facts'],
+};
+
+/**
+ * The write routes that are not a dry-run pair (ADR 0051, ADR 0088 points 4 to
+ * 7, addendum 3). The dry run and confirmation_id protect writes that change
+ * other records; each of these changes only the capture data of the operator's
+ * own visit (a new record, or the bag's own record), so the reason is stated
+ * here and a write route not listed has no exemption. Keyed by operationId;
+ * the method and route are checked too. `body: false` means the route takes
+ * no request body. They take no confirmation_id and have no dry run.
+ */
+export const ADMIN_OWN_RECORD_WRITES = {
+  adminStartVisit: { method: 'post', route: '/admin/visits', body: true, reason: 'creates a new visit record; changes no other record' },
+  adminCreateCapture: { method: 'post', route: '/admin/visits/{visit_id}/captures', body: false, reason: 'creates a new, empty bag record in a visit; changes no other record' },
+  adminCreateCapturePhoto: { method: 'post', route: '/admin/captures/{capture_id}/photos', body: true, reason: 'issues an upload target for one new photo of the bag; stores nothing until complete' },
+  adminCompleteCapturePhoto: { method: 'post', route: '/admin/captures/{capture_id}/photos/{photo_id}/complete', body: false, reason: 'finishes the photo the target was issued for; repeating it changes nothing' },
+  adminSetCaptureEan: { method: 'put', route: '/admin/captures/{capture_id}/ean', body: true, reason: 'sets one field of the bag record itself (ADR 0088 addendum 3); not audited separately' },
+  adminDeleteCapturePhoto: { method: 'delete', route: '/admin/captures/{capture_id}/photos/{photo_id}', body: false, reason: 'deletes one photo of the operator\'s own capture; not audited separately' },
+  adminDeleteCapture: { method: 'delete', route: '/admin/captures/{capture_id}', body: false, reason: 'deletes the operator\'s own bag and its photos; audited as capture_deleted' },
+};
+
+/**
+ * A write whose dry run is shared by two writes (ADR 0051 as applied by
+ * M11-T21): POST <route>/dry_run takes `action` and the fields named here and
+ * serves both POST <route> (choose) and DELETE <route> (remove); DELETE takes
+ * confirmation_id as a required query parameter, since a DELETE has no body.
+ * Only listed routes may do this.
+ */
+export const ADMIN_SHARED_DRY_RUNS = {
+  '/admin/curated_entries/{entry_id}/capture_picture': { dryRunFields: ['action', 'photo_id'], write: 'post', remove: 'delete' },
+};
 
 /**
  * Lists that vocabulary v5 (M4-T6) also defines, in `feedback.json`.
@@ -126,6 +174,7 @@ export const SERVER_OWNED_REQUEST_FIELDS = ['operator_id', 'operator', 'actor', 
 export const TEXT_LIKE_NAMES = ['message', 'text', 'note', 'notes', 'comment', 'comments', 'name', 'email', 'address', 'label', 'title', 'body', 'reason', 'description'];
 
 const HTTP_METHODS = ['get', 'put', 'post', 'delete', 'patch'];
+const ALLOWED_METHODS = ['get', 'post', 'put', 'delete'];
 const WRITE_METHODS = ['put', 'post', 'delete', 'patch'];
 const JSON_MEDIA_TYPE = 'application/json';
 const SCHEMAS_PREFIX = '#/components/schemas/';
@@ -343,7 +392,18 @@ export function checkAdminStructure(doc) {
 
   for (const [route, item] of Object.entries(doc.paths)) {
     if (!ADMIN_ROUTE.test(route)) problems.push(`path ${route}: must start with /admin and use lowercase segments or {snake_case} parameters`);
-    for (const key of Object.keys(item ?? {})) if (!['get', 'post'].includes(key)) problems.push(`path ${route}: ${key} is not allowed (get and post only)`);
+    for (const key of Object.keys(item ?? {})) if (!ALLOWED_METHODS.includes(key)) problems.push(`path ${route}: ${key} is not allowed (get, post, put and delete only)`);
+  }
+  for (const [operationId, own] of Object.entries(ADMIN_OWN_RECORD_WRITES)) {
+    const found = ops.find((o) => o.op.operationId === operationId);
+    if (!found) problems.push(`${operationId}: listed in ADMIN_OWN_RECORD_WRITES but not in the document`);
+    else if (found.method !== own.method || found.route !== own.route) problems.push(`${operationId}: must be ${own.method.toUpperCase()} ${own.route} (ADMIN_OWN_RECORD_WRITES)`);
+    if (typeof own.reason !== 'string' || own.reason.length < 10) problems.push(`${operationId}: an exempt write states its reason`);
+  }
+  for (const [route, shared] of Object.entries(ADMIN_SHARED_DRY_RUNS)) {
+    if (!isMap(doc.paths[route]?.[shared.write]) || !isMap(doc.paths[route]?.[shared.remove]) || !isMap(doc.paths[route + DRY_RUN_SUFFIX]?.post)) {
+      problems.push(`${route}: ADMIN_SHARED_DRY_RUNS needs ${shared.write}, ${shared.remove} and ${DRY_RUN_SUFFIX}`);
+    }
   }
 
   for (const { route, method, op, where } of ops) {
@@ -370,10 +430,13 @@ export function checkAdminStructure(doc) {
       const body = derefNode(doc, op.requestBody);
       if (!isMap(body) || body.required !== true) problems.push(`${where}: requestBody must be required`);
       if (Object.keys(isMap(body?.content) ? body.content : {}).join() !== JSON_MEDIA_TYPE) problems.push(`${where}: requestBody must be ${JSON_MEDIA_TYPE} only`);
-      if (method === 'get') problems.push(`${where}: GET must not have a body`);
-    } else if (method === 'post') {
+      if (method === 'get' || method === 'delete') problems.push(`${where}: ${method.toUpperCase()} must not have a body`);
+    } else if (method === 'post' && ADMIN_OWN_RECORD_WRITES[op.operationId]?.body !== false) {
       problems.push(`${where}: a POST needs a request body`);
     }
+    const ownWrite = ADMIN_OWN_RECORD_WRITES[op.operationId];
+    if (ownWrite?.body === false && op.requestBody !== undefined) problems.push(`${where}: ${op.operationId} takes no body (ADMIN_OWN_RECORD_WRITES)`);
+    if (ownWrite?.body === true && op.requestBody === undefined) problems.push(`${where}: ${op.operationId} takes a body (ADMIN_OWN_RECORD_WRITES)`);
 
     const responses = isMap(op.responses) ? op.responses : {};
     if (!Object.keys(responses).some((code) => /^2\d\d$/.test(code))) problems.push(`${where}: no success response`);
@@ -411,6 +474,25 @@ export function checkAdminStructure(doc) {
     }
     const schema = requestSchemaOf(doc, op);
     const properties = isMap(schema?.properties) ? schema.properties : {};
+    const own = ADMIN_OWN_RECORD_WRITES[op.operationId];
+    if (own !== undefined && !isDryRun) {
+      // Exempt by name, with a stated reason: no confirmation_id, no dry run, no Applied.
+      if (CONFIRMATION_PROPERTY in properties) problems.push(`${where}: an exempt write takes no ${CONFIRMATION_PROPERTY}`);
+      if ((op.parameters ?? []).some((p) => derefNode(doc, p)?.name === CONFIRMATION_PROPERTY)) problems.push(`${where}: an exempt write takes no ${CONFIRMATION_PROPERTY}`);
+      if (dryRunRoutes.some((d) => d.route === route + DRY_RUN_SUFFIX)) problems.push(`${where}: an exempt write has no dry-run route`);
+      continue;
+    }
+    const sharedRoute = ADMIN_SHARED_DRY_RUNS[route];
+    if (sharedRoute !== undefined && method === sharedRoute.remove) {
+      const query = (op.parameters ?? []).map((p) => derefNode(doc, p)).find((p) => p?.name === CONFIRMATION_PROPERTY);
+      if (query?.in !== 'query' || query.required !== true || query.schema?.$ref !== SCHEMAS_PREFIX + CONFIRMATION_SCHEMA) {
+        problems.push(`${where}: must take ${CONFIRMATION_PROPERTY} as a required query parameter ($ref ${SCHEMAS_PREFIX}${CONFIRMATION_SCHEMA})`);
+      }
+      if (!('409' in (op.responses ?? {}))) problems.push(`${where}: a write route must answer 409 for a refused confirmation`);
+      const done = derefNode(doc, op.responses?.['200']);
+      if (done?.content?.[JSON_MEDIA_TYPE]?.schema?.$ref !== SCHEMAS_PREFIX + APPLIED_SCHEMA) problems.push(`${where}: 200 must return $ref ${SCHEMAS_PREFIX}${APPLIED_SCHEMA}`);
+      continue;
+    }
     if (isDryRun) {
       if (CONFIRMATION_PROPERTY in properties) problems.push(`${where}: a dry run must not take ${CONFIRMATION_PROPERTY}`);
       const ok = derefNode(doc, op.responses?.['200']);
@@ -422,6 +504,14 @@ export function checkAdminStructure(doc) {
         continue;
       }
       const writeProps = Object.keys(requestSchemaOf(doc, write)?.properties ?? {}).filter((name) => name !== CONFIRMATION_PROPERTY);
+      const shared = ADMIN_SHARED_DRY_RUNS[writePath];
+      if (shared !== undefined) {
+        if (JSON.stringify(Object.keys(properties)) !== JSON.stringify(shared.dryRunFields)) problems.push(`${where}: its fields (${Object.keys(properties).join(', ')}) must be ${shared.dryRunFields.join(', ')} (ADMIN_SHARED_DRY_RUNS)`);
+        for (const name of writeProps) {
+          if (name in properties && JSON.stringify(properties[name]) !== JSON.stringify(requestSchemaOf(doc, write)?.properties?.[name])) problems.push(`${where}: field ${name} differs from POST ${writePath}`);
+        }
+        continue;
+      }
       if (JSON.stringify(writeProps) !== JSON.stringify(Object.keys(properties))) {
         problems.push(`${where}: its fields (${Object.keys(properties).join(', ')}) must equal those of POST ${writePath} without ${CONFIRMATION_PROPERTY} (${writeProps.join(', ')})`);
       }
@@ -433,7 +523,7 @@ export function checkAdminStructure(doc) {
       continue;
     }
     // A write route.
-    if (method !== 'post') problems.push(`${where}: writes are POST only`);
+    if (method !== 'post') problems.push(`${where}: writes are POST only (an own-record write is listed in ADMIN_OWN_RECORD_WRITES)`);
     if (!isMap(schema) || !(schema.required ?? []).includes(CONFIRMATION_PROPERTY) || properties[CONFIRMATION_PROPERTY]?.$ref !== SCHEMAS_PREFIX + CONFIRMATION_SCHEMA) {
       problems.push(`${where}: a write route must require ${CONFIRMATION_PROPERTY} ($ref ${SCHEMAS_PREFIX}${CONFIRMATION_SCHEMA}) in its body`);
     }
@@ -647,7 +737,7 @@ export function lintAdminSchemas(doc) {
   const walk = (node) => {
     if (Array.isArray(node)) node.forEach(walk);
     else if (isMap(node)) {
-      for (const key of AUDIT_KEYWORDS) delete node[key];
+      for (const key of [...AUDIT_KEYWORDS, ADMIN_ENUM_KEYWORD]) delete node[key];
       Object.values(node).forEach(walk);
     }
   };
@@ -690,6 +780,7 @@ export function checkAdminBindings(doc, audit, languages = ['de', 'en'], vocabul
     const where = path.join('/');
     for (const key of Object.keys(schema)) {
       if (key.startsWith('x-audit') && !AUDIT_KEYWORDS.includes(key)) problems.push(`${where}: unknown keyword ${key}`);
+      if (key.startsWith('x-admin') && key !== ADMIN_ENUM_KEYWORD) problems.push(`${where}: unknown keyword ${key}`);
       if (key.startsWith('x-vocabulary') && !ADMIN_VOCABULARY_KEYWORDS.includes(key)) problems.push(`${where}: keyword ${key} is not used in the admin API`);
     }
     if (schema['x-vocabulary-version'] !== undefined) {
@@ -721,10 +812,15 @@ export function checkAdminBindings(doc, audit, languages = ['de', 'en'], vocabul
         const expected = Object.hasOwn(API_ENUMS, name) ? API_ENUMS[name] : undefined;
         if (!expected) problems.push(`${where}: ${API_ENUM_KEYWORD} ${JSON.stringify(name)} is not one of ${Object.keys(API_ENUMS).join(', ')}`);
         else if (JSON.stringify(schema.enum) !== JSON.stringify(expected)) problems.push(`${where}: enum differs from ${API_ENUM_KEYWORD} ${name} (${expected.join(', ')})`);
+      } else if (schema[ADMIN_ENUM_KEYWORD] !== undefined) {
+        const name = schema[ADMIN_ENUM_KEYWORD];
+        const expected = Object.hasOwn(ADMIN_ENUMS, name) ? ADMIN_ENUMS[name] : undefined;
+        if (!expected) problems.push(`${where}: ${ADMIN_ENUM_KEYWORD} ${JSON.stringify(name)} is not one of ${Object.keys(ADMIN_ENUMS).join(', ')}`);
+        else if (JSON.stringify(schema.enum) !== JSON.stringify(expected)) problems.push(`${where}: enum differs from ${ADMIN_ENUM_KEYWORD} ${name} (${expected.join(', ')})`);
       } else if (schema['x-i18n-languages'] === true) {
         if (JSON.stringify([...(schema.enum ?? [])].sort()) !== JSON.stringify([...languages].sort())) problems.push(`${where}: enum differs from the i18n languages ${languages.join(', ')}`);
       } else {
-        problems.push(`${where}: enum without x-audit-list; every enum must be drawn from the audit lists (or be an ${API_ENUM_KEYWORD} list, the i18n languages, or an x-vocabulary list)`);
+        problems.push(`${where}: enum without x-audit-list; every enum must be drawn from the audit lists (or be an ${ADMIN_ENUM_KEYWORD} list, an ${API_ENUM_KEYWORD} list, the i18n languages, or an x-vocabulary list)`);
       }
     } else if (schema['x-audit-list'] !== undefined) {
       problems.push(`${where}: x-audit-list without enum`);
@@ -760,7 +856,7 @@ export function checkAdminBindings(doc, audit, languages = ['de', 'en'], vocabul
 /** Compiles the component schemas with ajv in strict mode; returns `validate(name, value)`. */
 export function compileAdminSchemas(doc) {
   const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
-  for (const keyword of [...AUDIT_KEYWORDS, ...ADMIN_VOCABULARY_KEYWORDS, ADMIN_FREE_TEXT_KEYWORD, FREE_TEXT_KEYWORD, API_ENUM_KEYWORD, 'x-i18n-languages']) ajv.addKeyword(keyword);
+  for (const keyword of [...AUDIT_KEYWORDS, ADMIN_ENUM_KEYWORD, ...ADMIN_VOCABULARY_KEYWORDS, ADMIN_FREE_TEXT_KEYWORD, FREE_TEXT_KEYWORD, API_ENUM_KEYWORD, 'x-i18n-languages']) ajv.addKeyword(keyword);
   ajv.addFormat('date', /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/);
   ajv.addFormat('date-time', /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,9})?(Z|[+-]([01]\d|2[0-3]):[0-5]\d)$/);
   const schemas = JSON.parse(JSON.stringify(doc.components?.schemas ?? {}).replaceAll(`"${SCHEMAS_PREFIX}`, '"#/$defs/'));
