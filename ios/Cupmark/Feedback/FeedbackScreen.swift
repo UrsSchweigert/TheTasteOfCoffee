@@ -230,7 +230,7 @@ struct FeedbackScreen: View {
         Label {
             content()
         } icon: {
-            ThemeGlyph(Theme.Art.iconWarning)
+            ThemeGlyph(Theme.Icon.warning)
                 .accessibilityHidden(true)
         }
         .font(.footnote)

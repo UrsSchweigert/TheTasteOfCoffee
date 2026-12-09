@@ -188,7 +188,7 @@ struct OpenFoodFactsConfirmView: View {
                                 .font(.footnote)
                         }
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityElement(children: .combine)
@@ -265,7 +265,7 @@ struct OpenFoodFactsConfirmView: View {
                         Label {
                             Text(ShelfEntryEditorScreen.message(for: failure))
                         } icon: {
-                            ThemeGlyph(Theme.Art.iconWarning)
+                            ThemeGlyph(Theme.Icon.warning)
                                 .accessibilityHidden(true)
                         }
                         .accessibilityIdentifier("shelf-entry-error")

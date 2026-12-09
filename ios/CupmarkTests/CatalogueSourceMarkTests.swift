@@ -9,10 +9,10 @@ final class CatalogueSourceMarkTests: XCTestCase {
     private var appBundle: Bundle { Bundle(for: AppBundleToken.self) }
 
     func testTheRoasterMarkExistsAndLoadsAsATemplateImage() throws {
-        XCTAssertEqual(CatalogueSourceMark.asset, "IconRoasterMark")
+        XCTAssertEqual(Theme.Icon.roasterMark.rawValue, "IconRoasterMark")
         for style in [UIUserInterfaceStyle.light, .dark] {
             let traits = UITraitCollection(userInterfaceStyle: style)
-            let image = try XCTUnwrap(UIImage(named: CatalogueSourceMark.asset, in: appBundle, compatibleWith: traits), "the asset is missing (\(style.rawValue))")
+            let image = try XCTUnwrap(UIImage(named: Theme.Icon.roasterMark.rawValue, in: appBundle, compatibleWith: traits), "the asset is missing (\(style.rawValue))")
             XCTAssertGreaterThan(image.size.width, 0)
             XCTAssertEqual(image.size.width, image.size.height, "a square glyph, as the badge expects")
             XCTAssertEqual(image.renderingMode, .alwaysTemplate, "one colour: drawn in the colour the badge gives it")
@@ -21,7 +21,7 @@ final class CatalogueSourceMarkTests: XCTestCase {
 
     /// The drawing has ink: rendered at the size of the badge (20 pt) it is neither empty nor a filled square.
     func testTheRoasterMarkHasADrawingAtTheSizeOfTheBadge() throws {
-        let image = try XCTUnwrap(UIImage(named: CatalogueSourceMark.asset, in: appBundle, compatibleWith: nil))
+        let image = try XCTUnwrap(UIImage(named: Theme.Icon.roasterMark.rawValue, in: appBundle, compatibleWith: nil))
         let side = 20
         let format = UIGraphicsImageRendererFormat()
         format.scale = 3
@@ -57,15 +57,15 @@ final class CatalogueSourceMarkTests: XCTestCase {
     /// The supplied white mark file is bundled and loads as it is: not a template (never recoloured), the file's
     /// proportions 264 : 300 (never stretched).
     func testTheCoffeeDBMarkIsBundledAsSuppliedAndNotATemplate() throws {
-        XCTAssertEqual(CatalogueRowSource.coffeeDBAsset, "LogoCoffeeDBMarkWhite")
-        let image = try XCTUnwrap(UIImage(named: CatalogueRowSource.coffeeDBAsset, in: appBundle, compatibleWith: nil), "the asset is missing")
+        XCTAssertEqual(Theme.Brand.coffeeDBMarkWhite.rawValue, "BrandCoffeeDBMarkWhite")
+        let image = try XCTUnwrap(UIImage(named: Theme.Brand.coffeeDBMarkWhite.rawValue, in: appBundle, compatibleWith: nil), "the asset is missing")
         XCTAssertNotEqual(image.renderingMode, .alwaysTemplate, "recolouring is not allowed")
         XCTAssertEqual(image.size.width / image.size.height, 264.0 / 300.0, accuracy: 0.01)
     }
 
     /// The file is the white colourway: every pixel with ink is white, and it has a drawing (the C with two dots).
     func testTheCoffeeDBMarkIsWhiteWithADrawing() throws {
-        let image = try XCTUnwrap(UIImage(named: CatalogueRowSource.coffeeDBAsset, in: appBundle, compatibleWith: nil))
+        let image = try XCTUnwrap(UIImage(named: Theme.Brand.coffeeDBMarkWhite.rawValue, in: appBundle, compatibleWith: nil))
         let cgImage = try XCTUnwrap(image.cgImage)
         let width = cgImage.width
         let height = cgImage.height

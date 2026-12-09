@@ -48,7 +48,6 @@ struct OnboardingGate<Content: View>: View {
 /// takes typed text.
 struct OnboardingScreen: View {
     @Bindable var model: OnboardingModel
-    @ScaledMetric(relativeTo: .body) private var lineIconSide: CGFloat = 28
 
     var body: some View {
         ScrollView {
@@ -100,13 +99,13 @@ struct OnboardingScreen: View {
     private var pageBody: some View {
         switch model.page {
         case .intro:
-            line(Theme.Art.iconCupShot, L10n.onboardingIntroLog, identifier: "onboarding-line-log")
-            line(Theme.Art.iconLock, L10n.onboardingIntroPrivate, identifier: "onboarding-line-private")
-            line(Theme.Art.iconCloudSlash, L10n.onboardingIntroOffline, identifier: "onboarding-line-offline")
+            line(Theme.Icon.cupShot, L10n.onboardingIntroLog, identifier: "onboarding-line-log")
+            line(Theme.Icon.lock, L10n.onboardingIntroPrivate, identifier: "onboarding-line-private")
+            line(Theme.Icon.cloudSlash, L10n.onboardingIntroOffline, identifier: "onboarding-line-offline")
         case .consent:
-            line(Theme.Art.iconGroup, L10n.onboardingConsentShortShared, identifier: "onboarding-line-shared")
-            line(Theme.Art.iconStar, L10n.onboardingConsentShortSeen, identifier: "onboarding-line-seen")
-            line(Theme.Art.iconLock, L10n.onboardingConsentShortNever, identifier: "onboarding-line-never")
+            line(Theme.Icon.group, L10n.onboardingConsentShortShared, identifier: "onboarding-line-shared")
+            line(Theme.Icon.star, L10n.onboardingConsentShortSeen, identifier: "onboarding-line-seen")
+            line(Theme.Icon.lock, L10n.onboardingConsentShortNever, identifier: "onboarding-line-never")
             Toggle(isOn: $model.agrees) {
                 Text(L10n.onboardingConsentAgree)
             }
@@ -119,15 +118,9 @@ struct OnboardingScreen: View {
     }
 
     /// One short line with its picture; the picture is decoration.
-    private func line(_ icon: String, _ text: LocalizedStringKey, identifier: String) -> some View {
+    private func line(_ icon: Theme.Icon, _ text: LocalizedStringKey, identifier: String) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(decorative: icon)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: lineIconSide, height: lineIconSide)
-                .foregroundStyle(Theme.accent)
-                .allowsHitTesting(false)
+            ThemeIcon(.art(icon), family: .row)
             Text(text)
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -142,7 +135,7 @@ struct OnboardingScreen: View {
                 Label {
                     Text(L10n.onboardingSaveFailed)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconWarning)
+                    ThemeGlyph(Theme.Icon.warning)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)

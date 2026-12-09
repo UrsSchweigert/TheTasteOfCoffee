@@ -71,9 +71,7 @@ struct SubscriptionSettingsSection: View {
                     Label {
                         Text(L10n.settingsSubscriptionPlans)
                     } icon: {
-                        Image(systemName: "sparkles")
-                            .foregroundStyle(Theme.accent)
-                            .accessibilityHidden(true)
+                        ThemeIcon(.system("sparkles"), family: .row)
                     }
                     .foregroundStyle(Theme.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -93,9 +91,7 @@ struct SubscriptionSettingsSection: View {
                     Label {
                         Text(L10n.settingsSubscriptionManage)
                     } icon: {
-                        Image(systemName: "creditcard")
-                            .foregroundStyle(Theme.accent)
-                            .accessibilityHidden(true)
+                        ThemeIcon(.system("creditcard"), family: .row)
                     }
                     .foregroundStyle(Theme.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,9 +111,7 @@ struct SubscriptionSettingsSection: View {
                 Label {
                     Text(L10n.paywallRestore)
                 } icon: {
-                    Image(systemName: "arrow.clockwise")
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityHidden(true)
+                    ThemeIcon(.system("arrow.clockwise"), family: .row)
                 }
                 .foregroundStyle(Theme.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,9 +146,7 @@ struct SubscriptionSettingsSection: View {
             Label {
                 Text(L10n.settingsWelcomeRow)
             } icon: {
-                Image(systemName: "info.circle")
-                    .foregroundStyle(Theme.accent)
-                    .accessibilityHidden(true)
+                ThemeIcon(.system("info.circle"), family: .row)
             }
             .foregroundStyle(Theme.textPrimary)
             .frame(maxWidth: .infinity, alignment: .leading)

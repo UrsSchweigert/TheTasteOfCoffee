@@ -59,7 +59,7 @@ struct CoffeeAveragesSection: View {
     }
 
     private var summarySection: some View {
-        CollapsibleFormSection(title: L10n.coffeeAveragesHeader, identifier: "form-averages", icon: Theme.Art.iconStatistics, expansion: expansion, info: averagesInfo) {
+        CollapsibleFormSection(title: L10n.coffeeAveragesHeader, identifier: "form-averages", icon: Theme.Icon.statistics, expansion: expansion, info: averagesInfo) {
             if averages.isEmpty {
                 Text(L10n.coffeeAveragesEmptyShort)
                     .secondaryText()

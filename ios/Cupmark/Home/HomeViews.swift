@@ -56,7 +56,7 @@ struct HomeActionsView: View {
                 Button {
                     cupShot.start()
                 } label: {
-                    TitlePillLabel(kind: .dark, icon: Theme.Art.iconCupShot, title: L10n.homeCupShot)
+                    TitlePillLabel(kind: .dark, icon: Theme.Icon.cupShot, title: L10n.homeCupShot)
                 }
                 .buttonStyle(.titlePill(.dark, fillsHeight: true))
                 .disabled(!cupShot.canTakePhoto)
@@ -69,7 +69,7 @@ struct HomeActionsView: View {
                     onAddBrew(brewBag.id)
                 }
             } label: {
-                TitlePillLabel(kind: .amber, icon: Theme.Art.iconAddBrew, title: L10n.homeAddBrew, detail: HomeAddBrewLabel.secondLine(bag: brewBag?.title))
+                TitlePillLabel(kind: .amber, icon: Theme.Icon.addBrew, title: L10n.homeAddBrew, detail: HomeAddBrewLabel.secondLine(bag: brewBag?.title))
             }
             .buttonStyle(.titlePill(.amber, fillsHeight: true))
             .disabled(brewBag == nil)
@@ -114,7 +114,7 @@ struct HomeActionsView: View {
                     guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
                     openURL(url)
                 } label: {
-                    TitlePillLabel(kind: .dark, icon: Theme.Art.iconSettings, title: L10n.scannerOpenSettings)
+                    TitlePillLabel(kind: .dark, icon: Theme.Icon.settings, title: L10n.scannerOpenSettings)
                 }
                 .buttonStyle(.titlePill(.dark))
                 .accessibilityIdentifier("home-cup-shot-settings")

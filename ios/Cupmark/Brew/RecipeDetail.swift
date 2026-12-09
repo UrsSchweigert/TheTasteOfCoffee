@@ -93,7 +93,7 @@ struct RecipeDetailScreen: View {
                         Button {
                             brewing = route
                         } label: {
-                            ThemePillLabel(kind: .amber, icon: Theme.Art.iconAddBrew, title: L10n.recipeDetailBrew)
+                            ThemePillLabel(kind: .amber, icon: Theme.Icon.addBrew, title: L10n.recipeDetailBrew)
                         }
                         .buttonStyle(.titlePill(.amber))
                         .accessibilityHint(Text(L10n.recipeDetailBrewHint))

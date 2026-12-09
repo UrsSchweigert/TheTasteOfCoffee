@@ -69,11 +69,11 @@ struct BrewPhotoGalleryScreen: View {
     @ViewBuilder
     private var content: some View {
         if model.loadFailed {
-            ThemeMessageCard(icon: Theme.Art.iconWarning, title: L10n.shelfStoreErrorTitle) {
+            ThemeMessageCard(icon: Theme.Icon.warning, title: L10n.shelfStoreErrorTitle) {
                 EmptyView()
             }
         } else if model.hasNoPhotos {
-            ThemeMessageCard(icon: Theme.Art.iconGallery, title: L10n.galleryEmptyTitle) {
+            ThemeMessageCard(icon: Theme.Icon.gallery, title: L10n.galleryEmptyTitle) {
                 Text(L10n.galleryEmptyMessage)
             }
             .accessibilityIdentifier("gallery-empty")

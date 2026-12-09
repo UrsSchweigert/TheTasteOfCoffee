@@ -48,9 +48,7 @@ struct ExportScreen: View {
                         Label {
                             Text(L10n.exportShare)
                         } icon: {
-                            ThemeGlyph(Theme.Art.iconShare)
-                                .foregroundStyle(Theme.accent)
-                                .accessibilityHidden(true)
+                            ThemeIcon(.art(.share), family: .row)
                         }
                         .foregroundStyle(Theme.textPrimary)
                     }

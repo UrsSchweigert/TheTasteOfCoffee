@@ -38,13 +38,13 @@ final class ThemeBlocksTests: XCTestCase {
     func testThePillLabelAndTheMessageCardBuildAtEveryTextSize() {
         // Built, not rendered: the initialisers take the optional icon, the spinner and no buttons.
         _ = ThemePillLabel(kind: .amber, title: L10n.lookupConfirm)
-        _ = ThemePillLabel(kind: .dark, icon: Theme.Art.iconScan, title: L10n.lookupRetry, showsProgress: true)
+        _ = ThemePillLabel(kind: .dark, icon: Theme.Icon.scan, title: L10n.lookupRetry, showsProgress: true)
         _ = ThemeMessageCard(systemImage: "camera.fill", title: L10n.notConfiguredTitle) {
             Text(L10n.notConfiguredMessage)
         }
         _ = ThemeFormHeader(title: L10n.noteHeader)
         _ = ThemeBeanBadge()
-        XCTAssertEqual(Theme.Art.iconBeanAmber, "IconBeanAmber")
+        XCTAssertEqual(Theme.Icon.bean.rawValue, "IconBean")
     }
 
     /// The identifiers of the screens restyled in M2-T56a are still in the source: a restyle moves a
@@ -125,37 +125,38 @@ final class ThemeBlocksTests: XCTestCase {
     /// The brew-side blocks of M2-T79c build: a message card with an art icon, a pill label with an SF Symbol
     /// and the segmented control's colours (set once at launch; setting them twice is harmless).
     func testTheBrewSideBlocksBuild() {
-        _ = ThemeMessageCard(icon: Theme.Art.iconScan, title: L10n.scannerScannedTitle) {
+        _ = ThemeMessageCard(icon: Theme.Icon.scan, title: L10n.scannerScannedTitle) {
             Text(L10n.scannerHint)
         }
-        _ = ThemeMessageCard(symbol: .art(Theme.Art.iconHourglass), title: L10n.lookupLimitTitle) {
+        _ = ThemeMessageCard(symbol: .art(Theme.Icon.hourglass), title: L10n.lookupLimitTitle) {
             Text(L10n.lookupLimitMessage)
         } actions: {
             EmptyView()
         }
-        XCTAssertEqual(LookupFallbackView.symbol(for: .noProduct), .art(Theme.Art.iconBeanAmber))
-        XCTAssertEqual(LookupFallbackView.symbol(for: .failed), .art(Theme.Art.iconWarning))
-        XCTAssertEqual(LookupFallbackView.symbol(for: .rejected), .art(Theme.Art.iconHand))
-        XCTAssertEqual(LookupFallbackView.symbol(for: .limitReached), .art(Theme.Art.iconHourglass))
-        XCTAssertEqual(LookupFallbackView.symbol(for: .unavailable), .art(Theme.Art.iconCloudSlash))
-        _ = ThemePillLabel(kind: .amber, icon: Theme.Art.iconPlay, title: L10n.brewTimerStart)
+        XCTAssertEqual(LookupFallbackView.symbol(for: .noProduct), .art(Theme.Icon.bean))
+        XCTAssertEqual(LookupFallbackView.symbol(for: .failed), .art(Theme.Icon.warning))
+        XCTAssertEqual(LookupFallbackView.symbol(for: .rejected), .art(Theme.Icon.hand))
+        XCTAssertEqual(LookupFallbackView.symbol(for: .limitReached), .art(Theme.Icon.hourglass))
+        XCTAssertEqual(LookupFallbackView.symbol(for: .unavailable), .art(Theme.Icon.cloudSlash))
+        _ = ThemePillLabel(kind: .amber, icon: Theme.Icon.play, title: L10n.brewTimerStart)
         _ = ThemePillLabel(kind: .dark, systemImage: "arrow.uturn.backward", title: L10n.brewTimerReset)
-        _ = ThemePillLabel(kind: .dark, icon: Theme.Art.iconAddBrew, title: L10n.brewStart)
+        _ = ThemePillLabel(kind: .dark, icon: Theme.Icon.addBrew, title: L10n.brewStart)
         Theme.applyControlAppearance()
         Theme.applyControlAppearance()
     }
 
     /// The function icons of M2-T80 build as glyphs at the default size and at a large one, and each has its name.
     func testTheFunctionIconGlyphsBuild() {
-        XCTAssertEqual(Theme.Art.functionIcons.count, 21)
-        XCTAssertEqual(Set(Theme.Art.functionIcons).count, 21, "a function icon is listed twice")
-        for name in Theme.Art.functionIcons {
-            XCTAssertTrue(name.hasPrefix("Icon"), name)
-            _ = ThemeGlyph(name)
-            _ = ThemeGlyph(name, side: 36, relativeTo: .title)
+        XCTAssertEqual(Theme.Icon.allCases.count, 29)
+        XCTAssertEqual(Set(Theme.Icon.allCases.map(\.rawValue)).count, 29, "an icon is listed twice")
+        for icon in Theme.Icon.allCases {
+            XCTAssertTrue(icon.rawValue.hasPrefix("Icon"), icon.rawValue)
+            XCTAssertNotNil(UIImage(named: icon.rawValue), "\(icon.rawValue) does not load")
+            _ = ThemeGlyph(icon)
+            _ = ThemeGlyph(icon, relativeTo: .title)
         }
-        XCTAssertEqual(Theme.Art.iconTrash, "IconTrash")
-        XCTAssertEqual(Theme.Art.iconStarFill, "IconStarFill")
+        XCTAssertEqual(Theme.Icon.trash.rawValue, "IconTrash")
+        XCTAssertEqual(Theme.Icon.starFill.rawValue, "IconStarFill")
     }
 
     /// The summary card and the chips build at every size, with and without a roast date or averages.

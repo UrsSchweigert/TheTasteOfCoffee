@@ -32,7 +32,7 @@ struct UpgradeEntry: View {
                     Text(text)
                         .multilineTextAlignment(.leading)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconLock)
+                    ThemeGlyph(Theme.Icon.lock)
                         .accessibilityHidden(true)
                 }
                 .font(.footnote)

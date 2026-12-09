@@ -125,7 +125,7 @@ struct RootView: View {
             }
             .marbleScreen()
         case .failed:
-            ThemeMessageCard(icon: Theme.Art.iconWarning, title: L10n.rootVocabularyErrorTitle) {
+            ThemeMessageCard(icon: Theme.Icon.warning, title: L10n.rootVocabularyErrorTitle) {
                 Text(L10n.rootVocabularyErrorMessage)
             }
         }

@@ -80,7 +80,7 @@ struct BrewTimerRow: View {
             Button {
                 onReset()
             } label: {
-                ThemePillLabel(kind: .dark, icon: Theme.Art.iconReset, title: L10n.brewTimerReset)
+                ThemePillLabel(kind: .dark, icon: Theme.Icon.reset, title: L10n.brewTimerReset)
             }
             // A title pill (M2-T79c): the dark pill for the calm action, the amber one for start and
             // stop. Each pill is its own tap target inside the form row, and 56 points high.
@@ -97,7 +97,7 @@ struct BrewTimerRow: View {
             Button {
                 onStop()
             } label: {
-                ThemePillLabel(kind: .amber, icon: Theme.Art.iconStop, title: L10n.brewTimerStop)
+                ThemePillLabel(kind: .amber, icon: Theme.Icon.stop, title: L10n.brewTimerStop)
             }
             .buttonStyle(.titlePill(.amber))
             .accessibilityHint(Text(L10n.brewTimerStopHint))
@@ -106,7 +106,7 @@ struct BrewTimerRow: View {
             Button {
                 onStart()
             } label: {
-                ThemePillLabel(kind: .amber, icon: Theme.Art.iconPlay, title: L10n.brewTimerStart)
+                ThemePillLabel(kind: .amber, icon: Theme.Icon.play, title: L10n.brewTimerStart)
             }
             .buttonStyle(.titlePill(.amber))
             .accessibilityHint(Text(L10n.brewTimerStartHint))

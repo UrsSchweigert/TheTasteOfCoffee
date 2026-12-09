@@ -157,7 +157,7 @@ struct BrewPhotoViewerScreen: View {
                 BrewPhotoViewerDetailRow(detail: detail)
             }
         } header: {
-            ThemeBeanFormHeader(title: L10n.viewerDetailsHeader, icon: Theme.Art.iconGallery)
+            ThemeBeanFormHeader(title: L10n.viewerDetailsHeader, icon: Theme.Icon.gallery)
         }
         .cardRow()
     }
@@ -168,7 +168,7 @@ struct BrewPhotoViewerScreen: View {
     private func linksSection(_ content: BrewPhotoViewerContent) -> some View {
         Section {
             NavigationLink(value: BrewRatingRoute(brewLocalID: content.brewLocalID)) {
-                linkLabel(L10n.viewerLinkBrew, icon: Theme.Art.iconCupShot)
+                linkLabel(L10n.viewerLinkBrew, icon: Theme.Icon.cupShot)
             }
             .accessibilityHint(Text(L10n.viewerLinkBrewHint))
             .accessibilityIdentifier("viewer-link-brew")
@@ -179,7 +179,7 @@ struct BrewPhotoViewerScreen: View {
         if let shelfEntryID = content.shelfEntryID {
             Section {
                 NavigationLink(value: ShelfEntryRoute(localID: shelfEntryID)) {
-                    linkLabel(L10n.viewerLinkBag, icon: Theme.Art.iconBeanAmber)
+                    linkLabel(L10n.viewerLinkBag, icon: Theme.Icon.bean)
                 }
                 .accessibilityHint(Text(L10n.viewerLinkBagHint))
                 .accessibilityIdentifier("viewer-link-bag")
@@ -189,7 +189,7 @@ struct BrewPhotoViewerScreen: View {
         if let recipeID = content.recipeID {
             Section {
                 NavigationLink(value: BrewRecipeRoute(recipeLocalID: recipeID, shelfEntryLocalID: content.shelfEntryID)) {
-                    linkLabel(L10n.viewerLinkRecipe, icon: Theme.Art.iconAddBrew)
+                    linkLabel(L10n.viewerLinkRecipe, icon: Theme.Icon.addBrew)
                 }
                 .accessibilityHint(Text(L10n.viewerLinkRecipeHint))
                 .accessibilityIdentifier("viewer-link-recipe")
@@ -198,10 +198,10 @@ struct BrewPhotoViewerScreen: View {
         }
     }
 
-    /// A link's label with its art icon in front, drawn in `Accent` on the card (M2-T79c).
-    private func linkLabel(_ title: LocalizedStringKey, icon: String) -> some View {
+    /// A link's label with its art icon in front, the row family (caramel) on the card (M2-T79c, M14-T42).
+    private func linkLabel(_ title: LocalizedStringKey, icon: Theme.Icon) -> some View {
         HStack(spacing: 12) {
-            ThemeRowIcon(icon: icon)
+            ThemeIcon(.art(icon), family: .row)
             Text(title)
                 .foregroundStyle(Theme.textPrimary)
         }
@@ -216,7 +216,7 @@ struct BrewPhotoViewerScreen: View {
                 Label {
                     Text(L10n.brewPhotosDeleteShort)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconTrash)
+                    ThemeGlyph(Theme.Icon.trash)
                         .accessibilityHidden(true)
                 }
                 .minimumTapTarget()
@@ -228,7 +228,7 @@ struct BrewPhotoViewerScreen: View {
                     Text(L10n.viewerDeleteFailed)
                         .font(.footnote)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
+                    ThemeGlyph(Theme.Icon.warning, relativeTo: .footnote)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)

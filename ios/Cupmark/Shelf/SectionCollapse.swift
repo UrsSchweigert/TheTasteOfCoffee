@@ -26,8 +26,8 @@ struct CollapsibleSectionHeader: View {
     /// The title's text style: `.title3`, the one size of all title-screen headers (M2-T88).
     var titleStyle: Font.TextStyle = .title3
     let isExpanded: Bool
-    /// An art icon shown before the chevron, or nil.
-    var icon: String?
+    /// An art icon (cream, plate family) shown before the chevron, or nil.
+    var icon: Theme.Icon?
     /// An explanation icon in the header plate, right of the art icon and before the chevron (M2-T116, M2-T120). It is not inside the header's button
     /// (a button in a button does not take its own tap in a list row): it is drawn over a gap the button leaves.
     var info: InfoSpec?
@@ -39,11 +39,7 @@ struct CollapsibleSectionHeader: View {
             ThemeSectionHeader(title: title, titleStyle: titleStyle, singleLine: true) {
                 HStack(spacing: 8) {
                     if let icon {
-                        Image(decorative: icon)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 28, height: 28)
-                            .allowsHitTesting(false)
+                        ThemeIcon(.art(icon), family: .plate(.disc))
                     }
                     if info != nil {
                         // The gap for the info icon, which is placed on it by `overlayPreferenceValue` below.

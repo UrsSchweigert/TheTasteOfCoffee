@@ -17,9 +17,9 @@ struct NewTodaySection: View {
         if !cards.isEmpty {
             Section {
                 HomeSectionHead(title: L10n.homeNewTodayHeader, identifier: "home-new-today-header")
-                    .marbleRow(horizontal: HomeColumn.inset)
+                    .homeRow(above: .block)
                 cardsRow(cards)
-                    .marbleRow(horizontal: HomeColumn.inset)
+                    .homeRow(above: .item)
             }
         }
     }

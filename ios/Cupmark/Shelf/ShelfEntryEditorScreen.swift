@@ -149,7 +149,7 @@ struct ShelfEntryEditorScreen: View {
                     Label {
                         Text(ShelfEntryEditorScreen.message(for: failure))
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("shelf-entry-error")
@@ -573,7 +573,7 @@ struct ShelfEntryEditorScreen: View {
                 Button {
                     brewing = route
                 } label: {
-                    BagActionTile(icon: .art(Theme.Art.iconAddBrew), title: L10n.shelfEntryActionBrew, isPrimary: true)
+                    BagActionTile(icon: .art(Theme.Icon.addBrew), title: L10n.shelfEntryActionBrew, isPrimary: true)
                         .minimumTapTarget()
                 }
                 .buttonStyle(.borderless)
@@ -584,7 +584,7 @@ struct ShelfEntryEditorScreen: View {
                     Button {
                         brewing = repeats.route(.lastBrew)
                     } label: {
-                        BagActionTile(icon: .art(Theme.Art.iconReset), title: L10n.shelfEntryActionRepeat)
+                        BagActionTile(icon: .system("arrow.clockwise"), title: L10n.shelfEntryActionRepeat)
                             .minimumTapTarget()
                     }
                     .buttonStyle(.borderless)
@@ -613,7 +613,7 @@ struct ShelfEntryEditorScreen: View {
                         explainingDelete = true
                     }
                 } label: {
-                    BagActionTile(icon: .art(Theme.Art.iconTrash), title: L10n.shelfEntryActionRemove, isDestructive: true, isOff: isDeleteLocked)
+                    BagActionTile(icon: .art(Theme.Icon.trash), title: L10n.shelfEntryActionRemove, isDestructive: true, isOff: isDeleteLocked)
                         .minimumTapTarget()
                 }
                 .buttonStyle(.borderless)
@@ -658,10 +658,8 @@ struct ShelfEntryEditorScreen: View {
                     Text(L10n.brewListTitle)
                         .foregroundStyle(Theme.textPrimary)
                 } icon: {
-                    // Explicit, not the inherited tint (M2-T81): the icon is an accent value on the card.
-                    ThemeGlyph(Theme.Art.iconList)
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityHidden(true)
+                    // The row family's caramel, not the inherited tint (M2-T81, M14-T42).
+                    ThemeIcon(.art(.list), family: .row)
                 }
             }
             .minimumTapTarget()
