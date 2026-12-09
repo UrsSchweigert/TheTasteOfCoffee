@@ -74,9 +74,13 @@ final class NewTodayUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(words, in: app), "no text from the roaster")
         XCTAssertTrue(words.label.hasPrefix("A made-up lot"), "VoiceOver reads the text: \(words.label)")
         XCTAssertEqual(element("catalogue-coffee-page-description-header", in: app).label, "From the roaster: \(firstRoaster)")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(element("catalogue-coffee-page-credit", in: app), in: app), "Data by coffeeDB with the text")
+        // M7-T135: the text stands directly under the coffee's name, and the credit follows it in brackets, a link in the
+        // same paragraph (no separate credit row while the text shows).
+        XCTAssertLessThan(name.frame.maxY, element("catalogue-coffee-page-description-header", in: app).frame.minY, "the text is under the name")
+        XCTAssertTrue(words.label.hasSuffix("(Data by coffeeDB)"), "the credit follows the text in brackets: \(words.label)")
+        XCTAssertTrue(words.links["Data by coffeeDB"].exists || app.links["Data by coffeeDB"].exists, "the credit is a link")
+        XCTAssertFalse(element("catalogue-coffee-page-credit", in: app).exists, "the credit is not a second row")
         XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(element("catalogue-coffee-page-credit", in: app), in: app), "Data by coffeeDB")
         let add = app.buttons["catalogue-coffee-page-add"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(add, in: app), "Add to shelf at the end of the page")
         add.tap()

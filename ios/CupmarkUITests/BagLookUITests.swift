@@ -297,9 +297,7 @@ final class BagLookUITests: XCTestCase {
     /// it is below the fold of the lazy list: a user scrolls to it, and so does this.
     @MainActor
     private func assertCreditShown(_ app: XCUIApplication) {
-        let credit = UITestKit.element("catalogue-coffee-page-credit", in: app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(credit, in: app), "Data by coffeeDB stays")
-        XCTAssertEqual(credit.label, "Data by coffeeDB")
+        XCTAssertTrue(UITestKit.coffeePageCreditShown(in: app), "Data by coffeeDB stays")
     }
 
     /// The owner's card (M7-T111): its picture gives the package's colours but no front (no words found). The bag has

@@ -5529,13 +5529,14 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Tests for entitled, free and empty; largest text; no rankings request for free users.
 
 ### M7-T135 iOS: the roaster's text directly under the coffee's name, credit in brackets
-- status: todo
+- status: in-progress (reviewer pending)
 - owner: ios-engineer
 - depends: M7-T119
 - implements: owner phone check #448, 2026-12-09; amends M7-T119 (placement)
 - acceptance:
   - On the coffee page the "From the roaster" text stands directly under the coffee's name (no longer at the bottom); "(Data by coffeeDB)" follows directly after the text as a tappable credit in brackets on the same paragraph; the credit is never missing while the text shows (ADR 0076 point 4).
   - Memory only as before; wraps at all text sizes; VoiceOver reads text and credit; tests and a UI test.
+- note (2026-12-09, ios-engineer): reviewer note: `descriptionSection` of `CatalogueCoffeePageScreen` moved under `nameSection`; the credit is a link run in one `AttributedString` (`CatalogueDescriptionSource.paragraph`), so there is no separate credit row while the text shows (the plain credit row stays for a coffee without text). An in-text link cannot have its own 44 pt target; it is reachable through VoiceOver's links rotor and has the credit hint. Tests: `CatalogueDescriptionTests`, `NewTodayUITests`; the credit helper `UITestKit.coffeePageCreditShown` serves `CatalogueBrowseUITests` and `BagLookUITests`.
 
 ## M8 Own coffee database
 

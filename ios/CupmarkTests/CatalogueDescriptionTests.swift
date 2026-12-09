@@ -56,6 +56,23 @@ final class CatalogueDescriptionTests: XCTestCase {
         XCTAssertNil(CatalogueDescriptionSource.heading(roaster: "  "))
     }
 
+    /// M7-T135: the credit follows the text in brackets on the same paragraph, as the only link; the roaster's own text is
+    /// taken as it is (no Markdown, no link of its own), in German too.
+    func testTheCreditFollowsTheTextInBracketsAsTheOnlyLink() throws {
+        let url = try XCTUnwrap(URL(string: "https://coffeedb.pro/coffees/made-up"))
+        for language in ["en", "de"] {
+            let bundle = try XCTUnwrap(Bundle(for: AppBundleToken.self).path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)))
+            let credit = L10n.catalogueCreditText(bundle: bundle)
+            XCTAssertFalse(credit.isEmpty)
+            let paragraph = CatalogueDescriptionSource.paragraph(text: text, credit: credit, url: url)
+            XCTAssertEqual(String(paragraph.characters), text + " (" + credit + ")")
+            let links = paragraph.runs.compactMap(\.link)
+            XCTAssertEqual(links, [url], "one link: the credit")
+            let linked = paragraph.runs.filter { $0.link != nil }.map { String(paragraph[$0.range].characters) }
+            XCTAssertEqual(linked, [credit])
+        }
+    }
+
     func testTheApiSessionWritesNoDiskCache() {
         let configuration = APIClient.makeSession().configuration
         XCTAssertNil(configuration.urlCache)
