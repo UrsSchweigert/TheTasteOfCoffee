@@ -76,6 +76,8 @@ interface DeniedType {
   /** Exact type, or a namespace ending in `::` that matches every type in it. */
   readonly match: string;
   readonly reason: string;
+  /** Types inside a denied namespace that are allowed after all (they must be on the allow list). */
+  readonly except?: readonly string[];
 }
 
 const FIXED_FEE = 'fixed monthly or hourly fee (invariant 5)';
@@ -124,7 +126,14 @@ export const DENIED_RESOURCE_TYPES: readonly DeniedType[] = [
   { match: 'AWS::SageMaker::Endpoint', reason: `SageMaker endpoint: ${FIXED_FEE}` },
   { match: 'AWS::Route53::', reason: `Route 53 (no new hosted zones or records): ${FOREIGN}` },
   { match: 'AWS::Route53Resolver::', reason: `Route 53 Resolver: ${FOREIGN}` },
-  { match: 'AWS::CloudFront::', reason: `CloudFront: ${FOREIGN}` },
+  // M4-T39: the admin page's distribution, its origin access control and its response
+  // headers policy are allowed (ADR 0048); everything else in CloudFront stays denied: no
+  // CloudFront function, key store, VPC origin, real-time log or streaming distribution.
+  {
+    match: 'AWS::CloudFront::',
+    reason: `CloudFront other than the admin page's distribution, origin access control and response headers policy: ${FOREIGN}`,
+    except: ['AWS::CloudFront::Distribution', 'AWS::CloudFront::OriginAccessControl', 'AWS::CloudFront::ResponseHeadersPolicy'],
+  },
   { match: 'AWS::CertificateManager::', reason: `ACM: ${FOREIGN}` },
 ];
 
@@ -163,7 +172,20 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
     why: 'photo, backup, deletion-log and picture-copy buckets',
     names: [{ path: ['BucketName'], prefixes: [STAGE_PREFIX, `${NAME_PREFIX}catalogue-pictures-{stage}`], required: false }],
   },
-  'AWS::S3::BucketPolicy': { why: 'TLS-only bucket policy', names: [] },
+  'AWS::S3::BucketPolicy': { why: 'TLS-only bucket policy; the admin page bucket also reads for its distribution (M4-T39)', names: [] },
+  // M4-T39 (ADR 0048): the admin page's hosting. Pay per request, default domain only.
+  'AWS::CloudFront::Distribution': {
+    why: 'the admin page, default CloudFront domain, no WAF, no custom domain (M4-T39)',
+    names: [],
+  },
+  'AWS::CloudFront::OriginAccessControl': {
+    why: 'the distribution reads the private admin page bucket (M4-T39)',
+    names: [{ path: ['OriginAccessControlConfig', 'Name'], prefixes: [STAGE_PREFIX], required: true }],
+  },
+  'AWS::CloudFront::ResponseHeadersPolicy': {
+    why: 'content security policy of the admin page (M4-T39)',
+    names: [{ path: ['ResponseHeadersPolicyConfig', 'Name'], prefixes: [STAGE_PREFIX], required: true }],
+  },
   'AWS::Lambda::Function': { why: 'API and worker functions', names: [optionalName('FunctionName')] },
   'AWS::Lambda::EventInvokeConfig': { why: 'no Lambda async retries for the nightly job (retries are the Scheduler\'s)', names: [] },
   'AWS::Lambda::Permission': { why: 'API Gateway and Scheduler invoke', names: [] },
@@ -226,7 +248,9 @@ export const GITHUB_OIDC_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> 
 };
 
 function deniedReason(type: string): string | undefined {
-  const hit = DENIED_RESOURCE_TYPES.find((d) => (d.match.endsWith('::') ? type.startsWith(d.match) : type === d.match));
+  const hit = DENIED_RESOURCE_TYPES.find(
+    (d) => (d.match.endsWith('::') ? type.startsWith(d.match) : type === d.match) && !(d.except ?? []).includes(type),
+  );
   return hit?.reason;
 }
 
@@ -238,6 +262,22 @@ function fixedFeeProperties(type: string, props: Record<string, unknown>): strin
   }
   if (type === 'AWS::Lambda::EventSourceMapping' && props.ProvisionedPollerConfig !== undefined) {
     found.push('ProvisionedPollerConfig: provisioned pollers are billed per hour');
+  }
+  if (type === 'AWS::CloudFront::Distribution') {
+    const config = get(props, ['DistributionConfig']);
+    if (get(config, ['WebACLId']) !== undefined) found.push('WebACLId: a web ACL (WAF) is billed monthly');
+    if (get(config, ['Aliases']) !== undefined) found.push('Aliases: no custom domain (needs a certificate and Route 53; ADR 0048)');
+    const cert = get(config, ['ViewerCertificate']);
+    if (cert !== undefined && get(cert, ['CloudFrontDefaultCertificate']) !== true) {
+      found.push('ViewerCertificate: only the default CloudFront certificate (no custom certificate)');
+    }
+    if (get(config, ['Logging']) !== undefined) found.push('Logging: no access log bucket (ADR 0048)');
+    const origins = [...asList(get(config, ['Origins']))];
+    if (origins.some((o) => get(o, ['OriginShield', 'Enabled']) === true)) found.push('OriginShield: billed per request');
+    const behaviors = [get(config, ['DefaultCacheBehavior']), ...asList(get(config, ['CacheBehaviors']))];
+    if (behaviors.some((b) => asList(get(b, ['FunctionAssociations'])).length > 0 || asList(get(b, ['LambdaFunctionAssociations'])).length > 0)) {
+      found.push('function or Lambda@Edge association: not used (ADR 0048)');
+    }
   }
   if (type === 'AWS::DynamoDB::Table' || type === 'AWS::DynamoDB::GlobalTable') {
     if (props.BillingMode !== 'PAY_PER_REQUEST') {
@@ -560,9 +600,42 @@ function trustProblems(doc: unknown, resources: Json, githubOidc: boolean): stri
  * `s3:*` and Principal `*`: in Deny statements they take access away from everyone
  * without TLS 1.2. An Allow in a bucket policy would grant access outside IAM roles.
  */
-function bucketPolicyProblems(props: Json): string[] {
+/**
+ * M4-T39: the one Allow a bucket policy may hold is the origin access control read of the
+ * admin page: the CloudFront service principal, `s3:GetObject` only, on the objects of
+ * this policy's own bucket, with a condition on the ARN of a distribution of this template
+ * (so no other distribution, and none outside the stack, can read the bucket).
+ */
+function refersTo(value: unknown, logicalId: string, resources: Json, type?: string): boolean {
+  if (Array.isArray(value)) return value.some((v) => refersTo(v, logicalId, resources, type));
+  if (!isRecord(value)) return false;
+  const ref = value.Ref;
+  if (typeof ref === 'string' && (logicalId === '' ? type !== undefined && get(resources[ref], ['Type']) === type : ref === logicalId)) return true;
+  const att = value['Fn::GetAtt'];
+  if (Array.isArray(att) && typeof att[0] === 'string' && att[0] === logicalId && logicalId !== '') return true;
+  return Object.values(value).some((v) => refersTo(v, logicalId, resources, type));
+}
+
+function isCloudFrontReadStatement(statement: unknown, bucketId: string, resources: Json): boolean {
+  if (get(statement, ['Effect']) !== 'Allow') return false;
+  if (get(statement, ['Principal', 'Service']) !== 'cloudfront.amazonaws.com') return false;
+  if (get(statement, ['Action']) !== 's3:GetObject') return false;
+  // Objects of this bucket only: `<bucket arn>/*`.
+  const resource = get(statement, ['Resource']);
+  if (bucketId === '' || !refersTo(resource, bucketId, resources) || !JSON.stringify(resource).endsWith('"/*"]]}')) return false;
+  const source = get(statement, ['Condition', 'StringEquals', 'AWS:SourceArn']);
+  return source !== undefined && refersTo(source, '', resources, 'AWS::CloudFront::Distribution');
+}
+
+function bucketPolicyProblems(props: Json, resources: Json): string[] {
+  const bucket = get(props, ['Bucket', 'Ref']);
+  const bucketId = typeof bucket === 'string' ? bucket : '';
   return asList(get(props, ['PolicyDocument', 'Statement']))
-    .map((s, i) => (get(s, ['Effect']) === 'Deny' ? undefined : `Statement[${String(i)}]: a bucket policy may only Deny`))
+    .map((s, i) =>
+      get(s, ['Effect']) === 'Deny' || isCloudFrontReadStatement(s, bucketId, resources)
+        ? undefined
+        : `Statement[${String(i)}]: a bucket policy may only Deny, or Allow s3:GetObject on its own bucket's objects to the CloudFront service for a distribution of this template (AWS:SourceArn)`,
+    )
     .filter((p): p is string => p !== undefined);
 }
 
@@ -575,7 +648,7 @@ function iamProblems(type: string, props: Json, resources: Json, ownAccount: str
   if (type === 'AWS::IAM::Policy') {
     found.push(...policyDocumentProblems(props.PolicyDocument, resources, ownAccount, prefixesFor));
   }
-  if (type === 'AWS::S3::BucketPolicy') found.push(...bucketPolicyProblems(props));
+  if (type === 'AWS::S3::BucketPolicy') found.push(...bucketPolicyProblems(props, resources));
   if (type === 'AWS::IAM::Role') {
     for (const [i, policy] of asList(props.Policies).entries()) {
       const name = get(policy, ['PolicyName']);

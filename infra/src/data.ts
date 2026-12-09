@@ -88,7 +88,7 @@ function resourceName(stage: StageName, part: string): string {
  * Bucket names are global, so they carry the account id: `cupmark-<stage>-<part>-<account>`.
  * The literal prefix keeps the name inside CupmarkCfnExecution's `cupmark-*` resources.
  */
-function bucketName(stage: StageName, part: string): string {
+export function bucketName(stage: StageName, part: string): string {
   return Fn.join('', [`${resourceName(stage, part)}-`, Aws.ACCOUNT_ID]);
 }
 
@@ -101,7 +101,7 @@ export function picturesBucketName(stage: StageName): string {
 }
 
 /** Properties every bucket shares: private, versioned, TLS only, S3-managed keys, RETAIN. */
-function privateBucketProps(): s3.BucketProps {
+export function privateBucketProps(): s3.BucketProps {
   return {
     blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
     objectOwnership: s3.ObjectOwnership.BUCKET_OWNER_ENFORCED,

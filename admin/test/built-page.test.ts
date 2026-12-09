@@ -1,0 +1,185 @@
+// @vitest-environment node
+// The built page (admin/dist as `npm run build` makes it): the phone-first rules of
+// M4-T40's third bullet, no external script or style, no typed control, no markup APIs.
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { ADMIN_DIR, buildPage } from '../scripts/build.ts';
+
+let out = '';
+let html = '';
+let css = '';
+let js = '';
+
+beforeAll(async () => {
+  out = mkdtempSync(join(tmpdir(), 'cupmark-admin-'));
+  await buildPage(out);
+  html = readFileSync(join(out, 'index.html'), 'utf8');
+  css = readFileSync(join(out, 'app.css'), 'utf8');
+  js = readFileSync(join(out, 'app.js'), 'utf8');
+});
+
+afterAll(() => {
+  rmSync(out, { recursive: true, force: true });
+});
+
+/** The declarations of every rule, with the at-rule they sit in. */
+function declarations(source: string): { atRule: string; selector: string; property: string; value: string }[] {
+  const found: { atRule: string; selector: string; property: string; value: string }[] = [];
+  const clean = source.replace(/\/\*[\s\S]*?\*\//g, '');
+  const walk = (text: string, atRule: string): void => {
+    const re = /([^{}]+)\{([^{}]*(?:\{[^{}]*\}[^{}]*)*)\}/g;
+    let match: RegExpExecArray | null;
+    while ((match = re.exec(text)) !== null) {
+      const head = (match[1] ?? '').trim();
+      const body = match[2] ?? '';
+      if (head.startsWith('@media')) {
+        walk(body, head);
+        continue;
+      }
+      for (const part of body.split(';')) {
+        const [property, ...rest] = part.split(':');
+        if (property !== undefined && rest.length > 0) {
+          found.push({ atRule, selector: head, property: property.trim(), value: rest.join(':').trim() });
+        }
+      }
+    }
+  };
+  walk(clean, '');
+  return found;
+}
+
+const px = (value: string, rootPx = 16): number | undefined => {
+  const m = /^(-?\d*\.?\d+)(px|rem|em)$/.exec(value);
+  if (m === null) return undefined;
+  return Number(m[1]) * (m[2] === 'px' ? 1 : rootPx);
+};
+
+describe('phone first', () => {
+  it('has the viewport tag, with safe areas (viewport-fit=cover)', () => {
+    expect(html).toMatch(/<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">/);
+  });
+
+  it('declares no fixed width, min-width or flex basis over 360 px', () => {
+    const wide = declarations(css).filter(
+      (d) => ['width', 'min-width', 'flex-basis', 'height-fixed'].includes(d.property) && (px(d.value) ?? 0) > 360,
+    );
+    expect(wide).toEqual([]);
+    // Caps are fine and only widen on larger screens.
+    const caps = declarations(css).filter((d) => d.property === 'max-width' && px(d.value) !== undefined);
+    expect(caps.length).toBeGreaterThan(0);
+  });
+
+  it('is one column below the wide breakpoint and widens only inside a min-width media query', () => {
+    const decl = declarations(css);
+    const columns = decl.filter((d) => d.property === 'grid-template-columns');
+    for (const d of columns.filter((c) => c.atRule === '')) expect(d.value).toBe('minmax(0, 1fr)');
+    const wider = columns.filter((c) => c.atRule !== '');
+    expect(wider.length).toBeGreaterThan(0);
+    for (const d of wider) expect(d.atRule).toMatch(/^@media \(min-width: \d+px\)$/);
+  });
+
+  it('gives every button, select and menu item a target of at least 44 px', () => {
+    const decl = declarations(css);
+    for (const selector of ['select, .button', '.menu-item']) {
+      const rules = decl.filter((d) => d.selector === selector);
+      expect(px(rules.find((d) => d.property === 'min-height')?.value ?? ''), `${selector} min-height`).toBeGreaterThanOrEqual(44);
+      expect(px(rules.find((d) => d.property === 'min-width')?.value ?? ''), `${selector} min-width`).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it('sets controls to at least 16 px so iOS does not zoom', () => {
+    const decl = declarations(css);
+    for (const selector of ['select, .button', '.menu-item']) {
+      const size = decl.filter((d) => d.selector === selector && d.property === 'font-size').at(-1)?.value ?? '';
+      expect(px(size), selector).toBeGreaterThanOrEqual(16);
+    }
+    expect(decl.find((d) => d.selector === 'body' && d.property === 'font')?.value).toMatch(/^1rem\b/);
+  });
+
+  it('supports light and dark mode', () => {
+    expect(css).toMatch(/color-scheme:\s*light dark/);
+    expect(css).toMatch(/@media \(prefers-color-scheme: dark\)/);
+    expect(html).toMatch(/<meta name="color-scheme" content="light dark">/);
+  });
+
+  it('respects the safe areas, at the bottom menu above all', () => {
+    const menu = declarations(css).filter((d) => d.selector === '.menu');
+    expect(menu.find((d) => d.property === 'padding-bottom')?.value).toContain('env(safe-area-inset-bottom)');
+    expect(css).toContain('env(safe-area-inset-left)');
+    expect(css).toContain('env(safe-area-inset-right)');
+    expect(css).toContain('env(safe-area-inset-top)');
+  });
+
+  it('keeps content inside 360 px: border-box, wrapping text, shrinkable cards and cells', () => {
+    const decl = declarations(css);
+    expect(decl.some((d) => d.property === 'box-sizing' && d.value === 'border-box')).toBe(true);
+    expect(decl.find((d) => d.selector === 'body' && d.property === 'overflow-wrap')?.value).toBe('anywhere');
+    expect(decl.find((d) => d.selector === '.card' && d.property === 'min-width')?.value).toBe('0');
+    expect(decl.find((d) => d.selector === '.fact dd' && d.property === 'min-width')?.value).toBe('0');
+    expect(decl.some((d) => d.property === 'overflow-x' || (d.property === 'overflow' && d.value.includes('scroll')))).toBe(false);
+  });
+
+  it('has a bottom menu that stays within the screen width', () => {
+    const menu = declarations(css).filter((d) => d.selector === '.menu');
+    expect(menu.find((d) => d.property === 'position')?.value).toBe('fixed');
+    expect(menu.find((d) => d.property === 'bottom')?.value).toBe('0');
+    expect(menu.find((d) => d.property === 'left')?.value).toBe('0');
+    expect(menu.find((d) => d.property === 'right')?.value).toBe('0');
+  });
+});
+
+describe('what the built page loads', () => {
+  it('loads only its own script and style, nothing inline, nothing from another origin', () => {
+    const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)];
+    expect(scripts).toHaveLength(1);
+    expect(scripts[0]?.[1]).toContain('src="app.js"');
+    expect(scripts[0]?.[2]).toBe('');
+    expect(html).not.toMatch(/<style\b/);
+    expect(html).not.toMatch(/\sstyle=/);
+    expect(html).not.toMatch(/\son[a-z]+=/);
+    const links = [...html.matchAll(/<link\b([^>]*)>/g)].map((m) => m[1]);
+    expect(links).toEqual([' rel="stylesheet" href="app.css"']);
+    expect(html).not.toMatch(/(?:src|href)="(?:https?:)?\/\//);
+    expect(css).not.toMatch(/@import|url\(/);
+  });
+
+  it('has no network address of its own besides its relative routes and the sign-in domain from config', () => {
+    const urls = js.match(/https?:\/\/[^"'`\s)]+/g) ?? [];
+    // Only the W3C namespace strings some DOM code carries and the Cognito issuer prefix.
+    for (const url of urls) expect(url, url).toMatch(/^https:\/\/cognito-idp\.eu-central-1\.amazonaws\.com\/|^https?:\/\/www\.w3\.org\//);
+  });
+
+  it('writes exactly three files and no source map', () => {
+    expect(readdirSync(out).sort()).toEqual(['app.css', 'app.js', 'index.html']);
+  });
+
+  it('has no typed-text control in the page (invariant 1: the operator code is typed on the hosted page)', () => {
+    expect(html).not.toMatch(/<(input|textarea)\b|contenteditable/i);
+    expect(js).not.toMatch(/createElement\(["'](?:input|textarea)/);
+  });
+});
+
+describe('the sources', () => {
+  const files = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? files(path) : [path];
+    });
+
+  it('never use markup-inserting APIs or eval; text goes in through textContent or text nodes', () => {
+    for (const file of files(join(ADMIN_DIR, 'src')).filter((f) => f.endsWith('.ts'))) {
+      const text = readFileSync(file, 'utf8').replace(/^\s*\/\/.*$/gm, '');
+      expect(text, file).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function\(|createContextualFragment|DOMParser/);
+      expect(text, file).not.toMatch(/localStorage/);
+    }
+  });
+
+  it('do not import anything from node_modules at run time', () => {
+    for (const file of files(join(ADMIN_DIR, 'src')).filter((f) => f.endsWith('.ts'))) {
+      const imports = [...readFileSync(file, 'utf8').matchAll(/from '([^']+)'/g)].map((m) => m[1] ?? '');
+      for (const spec of imports) expect(spec.startsWith('.'), `${file}: ${spec}`).toBe(true);
+    }
+  });
+});
