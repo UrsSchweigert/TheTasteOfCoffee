@@ -151,13 +151,36 @@ describe('what the built page loads', () => {
     for (const url of urls) expect(url, url).toMatch(/^https:\/\/cognito-idp\.eu-central-1\.amazonaws\.com\/|^https?:\/\/www\.w3\.org\//);
   });
 
-  it('writes exactly three files and no source map', () => {
-    expect(readdirSync(out).sort()).toEqual(['app.css', 'app.js', 'index.html']);
+  it('writes exactly four files (the page and its same-origin service worker) and no source map', () => {
+    expect(readdirSync(out).sort()).toEqual(['app.css', 'app.js', 'index.html', 'sw.js']);
+  });
+
+  it('registers only its own service worker, which caches the shell and nothing else', () => {
+    expect(js).toContain('serviceWorker.register("sw.js")');
+    const sw = readFileSync(join(out, 'sw.js'), 'utf8');
+    expect(sw).not.toMatch(/https?:\/\//);
+    expect(sw).not.toMatch(/importScripts/);
+    // Only the shell files and config.json are named; no API, config, token or photo path.
+    expect(sw).toContain('app.css');
+    expect(sw).toContain('config.json');
+    expect(sw).not.toMatch(/\/admin\/|oauth2|localStorage|sessionStorage|token/i);
+    expect(sw).toContain('ignoreSearch');
+  });
+
+  it('is allowed by the content security policy of the hosting: a same-origin worker, the photo bucket for the upload', () => {
+    const hosting = readFileSync(join(ADMIN_DIR, '..', 'infra', 'src', 'admin-site.ts'), 'utf8');
+    expect(hosting).toContain(`"worker-src 'self'"`);
+    expect(hosting).toMatch(/connect-src 'self' \$\{REGIONAL_API_ORIGIN\} \$\{cognitoOrigin\} \$\{photoBucketOrigin\}/);
+    expect(hosting).toContain('img-src \'self\' data: blob:');
   });
 
   it('has no typed-text control in the page (invariant 1: the operator code is typed on the hosted page)', () => {
     expect(html).not.toMatch(/<(input|textarea)\b|contenteditable/i);
     expect(js).not.toMatch(/createElement\(["'](?:input|textarea)/);
+    // The one input is the camera: a file input (ADR 0088 point 3), made with a fixed type.
+    expect(js).toMatch(/\{type:"file",accept:"image\/\*",capture:"environment"/);
+    expect(js).not.toMatch(/type:"(?:text|search|number|email|tel|url|password)"/);
+    expect(js).not.toMatch(/\.\.\.\{type:/);
   });
 });
 
