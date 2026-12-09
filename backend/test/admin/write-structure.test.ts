@@ -71,18 +71,21 @@ describe('the admin write code', () => {
     }
   });
 
-  it('is its own Lambda: the entry holds no S3, SSM, Cognito or Apple client and shares nothing with the app router', () => {
+  it('is its own Lambda: the entry holds no SSM, Cognito or Apple client, reaches S3 only through images/admin-photo-store.ts (the photos of a decided submission, M8-T10) and shares nothing with the app router', () => {
     const entry = code(join(SRC, 'handlers', 'admin-write.ts'));
     expect(entry).not.toMatch(/client-s3|client-ssm|client-cognito|apple|api\/router|api\/config/i);
+    expect(entry).toMatch(/images\/admin-photo-store\.ts/);
     for (const name of WRITE_FILES) expect(code(join(SRC, name)), name).not.toMatch(/createApi\b|createAdminReadApi/);
   });
 
   it('every applied write spends its confirmation and writes its audit record in the same transaction: each apply method has both', () => {
     const text = code(join(SRC, WRITE_REPOSITORY));
     const applies = [...text.matchAll(/public async apply[A-Za-z]+\(/g)].length;
-    expect(applies).toBe(5);
-    expect(text.match(/this\.#spend\(/g)?.length).toBe(applies);
-    expect(text.match(/\.\.\.this\.#auditPuts\(/g)?.length).toBe(applies);
+    expect(applies).toBe(9);
+    // The five first writes spend and audit in their own method; the four curated ones (M8-T10) all go through #applyPlan, which does it once.
+    expect(text.match(/this\.#applyPlan\(/g)?.length).toBe(4);
+    expect(text.match(/this\.#spend\(/g)?.length).toBe(applies - 4 + 1);
+    expect(text.match(/\.\.\.this\.#auditPuts\(/g)?.length).toBe(applies - 4 + 1);
     // One transaction per write; nothing else sends a write command.
     expect(text.match(/new TransactWriteCommand\(/g)?.length).toBe(1);
     expect(text.match(/new PutCommand\(/g)?.length).toBe(1);
@@ -110,7 +113,7 @@ describe('the routes are those of the admin contract, and only those this task o
   const posts = Object.entries(contract.paths).flatMap(([path, item]) => (item.post === undefined ? [] : [{ path, id: item.post.operationId }]));
 
   it('each route of the module is a POST operation of the contract, under that operationId', () => {
-    expect(WRITE_OPERATIONS).toHaveLength(10);
+    expect(WRITE_OPERATIONS).toHaveLength(18);
     for (const operation of WRITE_OPERATIONS) {
       const found = posts.find((post) => post.id === operation);
       expect(found, operation).toBeDefined();
@@ -122,14 +125,6 @@ describe('the routes are those of the admin contract, and only those this task o
     const later = new Set([
       'adminSetBrandRoasterLink',
       'adminSetBrandRoasterLinkDryRun',
-      'adminSaveCuratedMaker',
-      'adminSaveCuratedMakerDryRun',
-      'adminSaveCuratedEntry',
-      'adminSaveCuratedEntryDryRun',
-      'adminPublishCuratedEntry',
-      'adminPublishCuratedEntryDryRun',
-      'adminRejectContribution',
-      'adminRejectContributionDryRun',
       'adminSetContributor',
       'adminSetContributorDryRun',
       // M11 (ADR 0088): the capture routes (M11-T5) and the capture picture (M11-T22).
@@ -139,6 +134,11 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminCompleteCapturePhoto',
       'adminChooseCapturePicture',
       'adminCapturePictureDryRun',
+      // M11-T4 (ADR 0088 points 9 and 10): the analysis start and the capture proposal decision, with their dry runs.
+      'adminStartAnalysis',
+      'adminStartAnalysisDryRun',
+      'adminDecideCaptureProposal',
+      'adminDecideCaptureProposalDryRun',
     ]);
     const open = posts.map((post) => post.id).filter((id) => !WRITE_OPERATIONS.includes(id) && !later.has(id));
     expect(open).toEqual([]);

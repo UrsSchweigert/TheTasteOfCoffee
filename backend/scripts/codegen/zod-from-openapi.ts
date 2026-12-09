@@ -74,7 +74,7 @@ const ANNOTATIONS = new Set([
 
 /** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
-const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated']);
+const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'pack_reading']);
 /**
  * Request-only typed text, by marker, with the lengths it may have
  * (contracts/lib/openapi.mjs, TYPED_TEXT_FIELDS): the feedback message and the

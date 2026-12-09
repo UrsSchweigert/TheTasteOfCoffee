@@ -1,6 +1,6 @@
 # 0078 An AI coach that explains the dial-in advice, with Claude Haiku on Amazon Bedrock
 
-- Status: accepted (the feature, the model and its cost: owner). The points under "Open for the owner" are not decided. Nothing may call a model with real data before M15-T1 has verified the region.
+- Status: accepted (the feature, the model and its cost: owner). The points under "Open for the owner" were decided on 2026-12-09 (addendum of that date). Nothing may call a model with real data before M15-T1 has verified the region.
 - Date: 2026-12-08
 - Decided by: owner (add a coach with Haiku 5.5; the added cloud cost is accepted); planner (the design below, under ADR 0014)
 
@@ -15,25 +15,25 @@ The owner wants an AI coach. M12-T20 to T22 already plan a rule-based dial-in on
 3. **Narrow.** One button on the dial-in card. One request, one answer. No chat, no follow-up, no text field, no history.
 4. **Request: ids and numbers only.** Method id, criterion ids with scores and directions, the change ids of the advisor, brew numbers (dose, water, yield, temperature, time, grind setting or machine steps), optional grinder, roast level, process and origin ids, optional days since roast, and the language (`en` or `de`). The server rejects unknown fields and ids, numbers out of range, and change ids that `contracts/reference/dialin.v1.json` does not allow for the method and criteria.
 5. **Nothing about the person goes to the model.** No name, user id, brew id, bean id, coffee or roaster name, note, photo, location or exact date. The prompt is a fixed template filled from the validated ids and numbers.
-6. **Response only.** Generated text, at most 600 characters, in the asked language, marked `readOnly` and as model-generated in the contract, shown with the label "Written by AI. It can be wrong." (de: "Von KI geschrieben. Kann falsch sein."). Not stored on the server or the phone, not exported, never in an aggregate, never shown to anyone else. Plain text: no links or markup. An answer that fails the checks is dropped and the card says that no explanation is available.
+6. **Response only.** (Amended 2026-12-09: a session record is kept for people who opted in, addendum section 7.) Generated text, at most 600 characters, in the asked language, marked `readOnly` and as model-generated in the contract, shown with the label "Written by AI. It can be wrong." (de: "Von KI geschrieben. Kann falsch sein."). Not stored on the server or the phone, not exported, never in an aggregate, never shown to anyone else. Plain text: no links or markup. An answer that fails the checks is dropped and the card says that no explanation is available.
 7. **Amazon Bedrock, from a Lambda of its own** (`cupmark-<stage>-coach`), with `bedrock:InvokeModel` on the one model only. IAM, no API key, no SDK other than the AWS SDK. On demand only: no provisioned throughput, no Bedrock agents, knowledge bases or paid guardrails.
 8. **EU only (invariant 6).** M15-T1 verifies whether Claude Haiku 5.5 is offered in eu-central-1 itself or only through an EU cross-region inference profile. If processing would leave eu-central-1, or the model is not available in the EU, work stops and the owner is asked. No other model or region is substituted.
-9. **No logging of prompts or answers.** Application logs carry outcome codes, token counts and duration only, and no user id next to them. Bedrock model invocation logging must be off; it is an account and region setting in a shared account (invariant 9), so the owner checks it and the repository never changes it.
+9. **No logging of prompts or answers.** (Unchanged for logs; the opt-in session record of the 2026-12-09 addendum, section 7, is a separate store, not a log.) Application logs carry outcome codes, token counts and duration only, and no user id next to them. Bedrock model invocation logging must be off; it is an account and region setting in a shared account (invariant 9), so the owner checks it and the repository never changes it.
 10. **Consent.** Off until the person agrees, asked at the first tap, kept in the profile (`consent.ai_coach`, absent means no), checked by the server, withdrawable in Settings.
-11. **Two caps.** A per-user cap per calendar month (UTC) and a global spending cap per stage per month. The cost is reserved atomically before the call at the worst case for the token limits and settled afterwards. Past either cap, no call is made.
+11. **Two caps.** (Amended 2026-12-09: the per-user cap is in coaching credits, plus the protection set; addendum sections 1, 2 and 5.) A per-user cap per calendar month (UTC) and a global spending cap per stage per month. The cost is reserved atomically before the call at the worst case for the token limits and settled afterwards. Past either cap, no call is made.
 12. **Kill switch:** Parameter Store `/cupmark/<stage>/coach-enabled`, off unless exactly `on`, in effect within 60 seconds (as ADR 0067).
 13. **Quality gate.** A fixed evaluation set in en and de must pass, and the owner reads a sample, before the switch is turned on in prod.
 14. The 300 ms target of docs/04 does not apply to this one route.
 
 ## Invariant checks
 
-1: no free input or request string; the answer is response-only text, like ADR 0076 (see Open). 2: ids from the vocabulary and the reference file. 3: user id from the token. 4: no aggregate is read. 5: pay per use. 6: point 8. 7: AWS SDK only. 8: IAM, no secret. 9: own `cupmark-` resources; point 9.
+1: no free input or request string; the answer is response-only text, like ADR 0076 (see Open; decided in the addendum of 2026-12-09, section 4). 2: ids from the vocabulary and the reference file. 3: user id from the token. 4: no aggregate is read. 5: pay per use. 6: point 8. 7: AWS SDK only. 8: IAM, no secret. 9: own `cupmark-` resources; point 9.
 
 ## Cost (estimate, not measured)
 
-About 1,500 input and 300 output tokens an answer. At Anthropic's list price for Haiku 5.5 as given in the planning request (0.10 and 0.50 USD per million tokens, up to 100K) an answer costs about 0.0003 USD. The Bedrock price is not verified (M15-T1). At 10 answers per subscriber a month: about 0.90 USD at 300 subscribers (3% of 10,000 users) and 4.50 USD at 1,500; with every one of 1,500 at a cap of 30: 13.50 USD. Trial users come on top and are bounded by the global cap. One spend alarm adds a few cents. The goal of docs/03 (under 5 USD a month up to 10,000 users) has little room left.
+About 1,500 input and 300 output tokens an answer. At Anthropic's list price for Haiku 5.5 as given in the planning request (0.10 and 0.50 USD per million tokens, up to 100K) an answer costs about 0.0003 USD. The Bedrock price is not verified (M15-T1). At 10 answers per subscriber a month: about 0.90 USD at 300 subscribers (3% of 10,000 users) and 4.50 USD at 1,500; with every one of 1,500 at a cap of 30: 13.50 USD (the cap of 30 answers was replaced by coaching credits in the addendum of 2026-12-09, sections 1 and 2, which gives the cost at full use). Trial users come on top and are bounded by the global cap. One spend alarm adds a few cents. The goal of docs/03 (under 5 USD a month up to 10,000 users) has little room left.
 
-## Open for the owner (M15-T3; recommendation first)
+## Open for the owner (M15-T3; recommendation first) — closed 2026-12-09, see the addendum of that date
 
 - Per-user cap: 30 answers a month; trial accounts 10.
 - Global cap: 20 USD a month in prod, 2 USD in dev, warning at 80 percent.
@@ -53,3 +53,71 @@ A new data flow that the privacy policy, consent, App Privacy answers and the la
 Claude Haiku 5.5 is not offered in eu-central-1 itself. The owner decided that the coach may use the EU cross-region inference profile `eu.anthropic.claude-haiku-5-5`, which processes in EU regions only (Frankfurt, Stockholm, Milan, Spain, Ireland, Paris, per AWS's model page). This is an exception to "Region is eu-central-1" for the coach's model calls only; all resources and stored data stay in eu-central-1, and no data leaves the EU. The global profile is never used.
 
 Source: https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-anthropic-claude-haiku-5-5.html
+
+## Addendum, 2026-12-09: owner decisions of M15-T3 (credits, caps, trial, invariant 1, protection, topic, session review)
+
+The owner answered the open items of M15-T3 on 2026-12-09. The items under "Open for the owner" above are closed by this addendum (the per-user cap is changed from answer counts to credits). Where this addendum and the numbered points above disagree, this addendum holds.
+
+### 1. Coaching credits instead of answer counts (closes "Per-user cap"; amends point 11)
+
+Owner: "do 30 and the trial gets a 10. however, i do not want it to be a number that high. would 50 cents likely cover that? can you find a coaching credits currency", then chose "500 a month, 150 in the trial".
+
+- **Definition.** 1 coaching credit = 1,000 token units. Token units = input tokens + 5 x output tokens (the 1:5 price ratio of input to output). A picture counts with the input tokens the model reports for it.
+- **Size.** A typical answer (about 1,500 input and 300 output tokens) is 1,500 + 1,500 = 3,000 units, about 3 credits. At the list price assumed above (0.10 / 0.50 USD per million tokens) a credit costs about 0.0001 USD (0.01 cent); at the price M15-T1 read (about 0.11 / 0.55 USD) about 0.00011 USD. The ratio is 1:5 at both prices, so the definition holds. M15-T9 confirms the Bedrock price at the deploy; if the verified ratio is not 1:5 the weight is changed by an addendum before the switch goes on, never silently in code.
+- **Allowance per calendar month (UTC).** Paying user: 500 credits (at most about 0.05 to 0.055 USD a month, well inside the 50 cents the owner named). Trial: 150 credits. Unused credits do not carry over. A deleted and re-created account starts a new allowance (bounded by the global cap, as before).
+- **Shown in the app.** The app shows the credits left this month (whole credits, rounded down). There is no purchase of credits.
+- **Reserve, then settle.** Before the call the server reserves the worst case for the request (its input bound plus 5 x the output cap of 400 tokens, so about 3.5 credits for a request without a picture) with a conditional write; a request whose worst case does not fit the remaining month allowance is refused. After the call it settles the real token units. The server stores token units (integers), not rounded credits.
+- **Who is not charged.** A refused request (any check before the model call) is not charged. A model error, a timeout and an answer the server drops (section 6) release the reservation on the person's month allowance, so the person is not charged; the global spending counter keeps the reservation in those cases, because Bedrock may still bill, and the account's 3-minute and day windows count the real units (or, where none are known, the reserved worst case) of such a call, so that repeating a failing or dropped request is still bounded by the windows (section 5). A "not coffee" answer (section 6) is a real answer and is charged at its real usage.
+
+### 2. Global spending cap (closes "Global cap"; point 11)
+
+20 USD a month in prod, 2 USD a month in dev, per UTC month, with a warning (the alarm of M15-T8) at 80 percent. The money is counted from the token units at the configured price per stage. Past the cap no call is made and the app says the coach is not available right now.
+
+Plain consequence for the owner: at full use (500 credits) one paying user costs at most about 0.055 USD a month, so 20 USD cover about 360 people who use everything, or about 6,000 people at a typical 10 answers (30 credits) a month. Beyond that the coach stops for everyone until the next month. Revisit with the first real bills (Consequences).
+
+### 3. Trial users (closes "Trial users get the coach")
+
+Yes. Trial users may use the coach with 150 credits a month (the trial is the paid tier, ADR 0039). The paid-route guard of M4-T8 admits paid and trial access; the allowance is chosen by the entitlement.
+
+### 4. Invariant 1 names the coach's answer text (closes the invariant item)
+
+Owner: yes. CLAUDE.md invariant 1 names a fifth exception, edited with this addendum on 2026-12-09: the coach's generated answer text (and the record of it described in section 7), response only, never accepted from the app, always labelled as AI, with ids-only input. `scripts/check-no-free-text.sh` and its tests change in the contract pull request (M15-T4), as the design of M15-T3 said; this addendum changes no script.
+
+### 5. Protection against misuse by a single account (owner: "I want a set of protection measures to keep a single account from mischief... you propose"; the owner agreed to this table)
+
+| Measure | Rule |
+| --- | --- |
+| One at a time | At most one request in flight per account; at least 10 seconds between the start of two requests of one account. |
+| Short window | At most 6 credits in any 3 minutes per account. |
+| Day | At most 60 credits in a UTC day per account. |
+| Month | 500 credits (paid), 150 credits (trial), section 1. |
+| Picture | One picture per request, JPEG only, long edge at most 1,280 px, at most 1 MB after the phone shrinks it; the server refuses anything else before any model call. |
+| Output | Model output capped at 400 tokens. |
+| Global | The spending cap of section 2 and the stage kill switch of point 12. |
+| Error brake | After repeated model failures (5 errors, timeouts or throttles within 1 minute in a stage) the server makes no model call for 5 minutes and the app says the coach is not available right now. |
+| Input | Ids and numbers only, no typed text (point 4). |
+| Charging | Refused requests are not charged (section 1). Failed and dropped calls are not charged to the month allowance but count in the 3-minute and day windows. |
+
+Window rules (the lead's choice under ADR 0014, no cost effect): the 3-minute and day windows count settled credits, open reservations, and the real units (or the reserved worst case where none are known) of failed, timed-out and dropped calls, although these are not charged to the month allowance; a request is admitted while the window is under its limit; with one request in flight the overshoot is at most one answer. The month allowance and the global cap need the full worst-case reservation to fit (section 1). The lock for "one in flight" expires by itself after the API timeout, so a crashed call cannot block an account. The error brake is stage-wide: failures caused from one account can pause the coach for everyone for 5 minutes; this is accepted, since the per-account windows bound how often one account can call.
+
+Pictures: the current coach requests (point 4, and M15-T16 "No photo is sent") carry no picture. The picture limits are recorded now so that every coach request that ever carries a picture obeys them; which coach request may carry a picture, and for what, is not designed and needs its own owner decision (with the consent text, the lawyer and the App Privacy answers) before any task adds one.
+
+### 6. Topic limit and a fixed answer form (owner: "the coach shall only tell, educate about coffee and processes and preparation, tasting")
+
+- The fixed system prompt limits the coach to coffee education: processes, preparation and tasting, explaining the given changes. No health, caffeine, brand, product or price claims (the rules of M15-T10 stay).
+- The model must answer in a fixed form: our ids plus one short labelled text, namely a topic id (`preparation`, `process`, `tasting` or `not_coffee`, defined in the contract by M15-T4), the change ids it explains (each one of those given in the request) and a text of at most 600 characters in the asked language. The server parses that form strictly and drops anything that does not fit (other keys, unknown or extra ids, a change id not in the request, too long, markup, links, control characters, wrong language, incomplete stop reason). A dropped answer is "unusable answer" and is not charged to the person.
+- A picture without coffee in it gets the fixed line "I can only help with coffee." (de: "Ich kann nur bei Kaffee helfen."), taken from the app's localisation catalogue when the topic id is `not_coffee`, not from model text.
+- Honesty: this makes off-topic output very unlikely, but it cannot guarantee it. The owner's sample read in M15-T15 is the check, and the evaluation set of M15-T10 gains off-topic cases.
+
+### 7. Session review, opt-in, off by default (owner: "add a setting toggle on onboarding with the request to monitor ai coaching sessions to improve the service"; owner chose: off, the person switches it on)
+
+- **The switch.** In the onboarding and in Settings: "Help improve the coach by letting us review your coaching sessions" (de wording in M15-T11). Off by default; absent means off; an older app build that does not send the field never turns it on. Stored on the profile as a consent flag of its own (`consent.coach_review`), independent of the coach consent of point 10.
+- **What changes.** This reverses the "not stored on the server" rule of point 6, and point 9 for the server's own store, **only for people who switched it on**. For everyone else nothing is stored, as before. Application logs stay as point 9 says for everyone (outcome codes, token counts, duration, no prompt, no answer, no user id). Bedrock's own model invocation logging stays off (M15-T9).
+- **The session record.** Only while the switch is on at the time of the request, the server keeps one record per answer: the request's ids and numbers, the coach's labelled answer (topic id, change ids, text), the outcome and the token units, and the UTC day. No typed text exists to keep. No name, no picture, no user id, no brew or bean id. Records are filed under a random review key held on the person's profile (not the user id), so that the operator sees no user id but the server can still delete them.
+- **Retention and place.** At most 30 days (TTL), in the existing table in eu-central-1 only. Never in an aggregate or any user-facing endpoint; the person's own export holds the flag, not the records (whether the right of access needs the records too is a question for the lawyer). Readable only on the admin panel, through the operator login and authorizer (ADR 0048, M4-T38), as a list without any user id.
+- **Deletion.** Turning the switch off deletes the person's records and replaces the review key; account deletion deletes them too. Both happen at once, not only by TTL.
+- **Before it is built for real users.** The consent text (M15-T11), the lawyer's check (issue #37, M15-T14) and an App Privacy update (M15-T14) are needed; the review store is built dark behind its own stage switch, off until then.
+
+### Tasks changed
+
+M15-T3 is done with these answers. M15-T2, T4 to T8, T10 to T15 are updated; new tasks M15-T19 (backend: session record store and deletion), M15-T20 (admin contract and page: the session review list) and M15-T21 (iOS: the review switch in onboarding and Settings); the infra for them is part of M15-T8. Still open for the owner: see the M15 section of the backlog (the picture use of section 5, the final consent wording, and the go of M15-T15).

@@ -39,9 +39,10 @@ describe('the admin read code', () => {
     }
   });
 
-  it('is its own Lambda: the entry holds no S3, SSM, Cognito or Apple client and shares nothing with the app router', () => {
+  it('is its own Lambda: the entry holds no SSM, Cognito or Apple client, reaches S3 only through images/admin-photo-store.ts (the review photos, M8-T10) and shares nothing with the app router', () => {
     const entry = code(join(SRC, 'handlers', 'admin-read.ts'));
     expect(entry).not.toMatch(/client-s3|client-ssm|client-cognito|apple|api\/router|api\/config/i);
+    expect(entry).toMatch(/images\/admin-photo-store\.ts/);
     for (const file of ADMIN_FILES) expect(code(file), rel(file)).not.toMatch(/createApi\b/);
   });
 
@@ -56,7 +57,7 @@ describe('the admin read code', () => {
     expect(text).toMatch(/method === 'GET'/);
     const contract = readFileSync(join(SRC, '..', '..', 'contracts', 'admin.openapi.yaml'), 'utf8');
     const ids = [...text.matchAll(/operation: '(admin[A-Za-z]+)'/g)].map((match) => match[1]);
-    expect(ids.length).toBe(10);
+    expect(ids.length).toBe(15);
     for (const id of ids) {
       // Each operationId of a route here is a `get` operation of the contract.
       const at = contract.indexOf(`operationId: ${String(id)}`);

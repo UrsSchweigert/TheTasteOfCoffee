@@ -1,5 +1,5 @@
 // Checks of contracts/admin.openapi.yaml (the operator API, ADR 0048, task
-// M4-T34) and of contracts/audit/v4/audit.json (its closed lists). Like the
+// M4-T34) and of contracts/audit/v5/audit.json (its closed lists). Like the
 // other libs, every check is a pure function that returns a list of problem
 // strings (empty means ok), so tests can feed broken in-memory documents to
 // the same code that guards the real files.
@@ -29,7 +29,7 @@ import Ajv2020 from 'ajv/dist/2020.js';
 import { CONTRACTS_DIR, ID_PATTERN } from './vocabulary.mjs';
 import { REASON_IDS } from './aggregation.mjs';
 import {
-  API_ENUMS, API_ENUM_KEYWORD, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, checkResponseOnlyFields, findRequestFreeText,
+  API_ENUMS, API_ENUM_KEYWORD, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkResponseOnlyFields, findRequestFreeText,
   forEachSchema, lintSchemas, loadVocabularyContext, parseOpenApi, resolveRef,
 } from './openapi.mjs';
 
@@ -42,7 +42,7 @@ export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
 export const ADMIN_RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode', coffeedb_url: 'CoffeeDbRoasterUrl' };
 export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
 /** The audit lists the admin contract binds. */
-export const AUDIT_VERSION = 4;
+export const AUDIT_VERSION = 5;
 
 /** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
 export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
@@ -79,6 +79,13 @@ export const ADMIN_RAW_RESPONSES = { adminGetPhoto: 'image/jpeg' };
  * `x-free-text-from`, the rules of ADR 0005 and ADR 0053 point 3), and the
  * only operations whose responses may reach their schemas.
  */
+/**
+ * The one free-text source only the admin lint accepts (ADR 0088 point 12): text the model read off a
+ * photographed pack. The app's FREE_TEXT_SOURCES (lib/openapi.mjs) does not list it, so the app lint refuses it.
+ * Only the two fields of ADMIN_CATALOGUE_TEXT that name it may carry it.
+ */
+export const ADMIN_PACK_READING_SOURCE = 'pack_reading';
+
 export const ADMIN_CATALOGUE_TEXT = [
   { schema: 'AdminBrand', property: 'brand', source: 'open_food_facts', operations: ['adminListBrands'] },
   { schema: 'AdminRoaster', property: 'name', source: 'coffeedb', operations: ['adminListBrands', 'adminListRoasters'] },
@@ -90,6 +97,10 @@ export const ADMIN_CATALOGUE_TEXT = [
   // Since admin 0.5.0 (ADR 0088 addendum 3): the name of the coffee a scanned barcode resolves to, from the
   // catalogue or the Open Food Facts cache, on the operator's barcode lookup only.
   { schema: 'AdminBarcodeLookup', property: 'name', source: 'open_food_facts', operations: ['adminGetBarcode'] },
+  // Since admin 0.6.0 (ADR 0088 point 12, owner answer 6): the name and maker the model read off a pack, on the
+  // operator's review card only. Its source is pack_reading, admin only.
+  { schema: 'AdminCaptureProposal', property: 'name', source: ADMIN_PACK_READING_SOURCE, operations: ['adminListCaptureProposals'] },
+  { schema: 'AdminCaptureProposal', property: 'maker', source: ADMIN_PACK_READING_SOURCE, operations: ['adminListCaptureProposals'] },
 ];
 
 export const CONFIRMATION_PROPERTY = 'confirmation_id';
@@ -106,14 +117,14 @@ export const ADMIN_VOCABULARY_KEYWORDS = ['x-vocabulary', 'x-vocabulary-version'
 /** Lists of audit.json that a schema binds by `x-audit-list` (enum) or `x-audit-keys` (property names). */
 export const AUDIT_LISTS = [
   'actors', 'processes', 'subject_kinds', 'modes', 'decisions', 'reasons', 'count_keys', 'settings',
-  'bean_states', 'placement_kinds', 'placement_events', 'feedback_topics', 'shop_kinds',
+  'bean_states', 'placement_kinds', 'placement_events', 'feedback_topics', 'shop_kinds', 'chains',
 ];
 
 /**
  * The closed lists of the capture routes that are not audit lists (ADR 0088,
  * M11-T3, M11-T21, M11-T25): an enum marks itself `x-admin-enum: <name>` and
  * must equal the list here, ids and order. They are pinned by a test. The
- * shop kind is an audit list (`shop_kinds`, audit/v4), not one of these.
+ * shop kind is an audit list (`shop_kinds`, audit/v4; `chains`, audit/v5), not one of these.
  */
 export const ADMIN_ENUM_KEYWORD = 'x-admin-enum';
 export const ADMIN_ENUMS = {
@@ -122,6 +133,12 @@ export const ADMIN_ENUMS = {
   photo_state: ['pending', 'uploaded', 'person_removed', 'failed'],
   capture_picture_action: ['choose', 'remove'],
   barcode_source: ['catalogue', 'curated', 'open_food_facts'],
+  // Since admin 0.6.0 (M11-T4, M11-T32).
+  distance_band: ['under_50m', 'under_100m', 'under_250m'],
+  cost_unit: ['eurocent'],
+  run_state: ['queued', 'running', 'finished', 'stopped', 'failed'],
+  proposal_state: ['pending', 'confirmed', 'rejected'],
+  proposal_attribute: ['process', 'roast_level', 'origin', 'species', 'variety'],
 };
 
 /**
@@ -752,7 +769,7 @@ export function lintAdminSchemas(doc) {
   walk(copy);
   // The typed curated text: lintSchemas' own table, with the admin's schemas.
   const typedText = Object.fromEntries(ADMIN_CURATED_TEXT.map((f) => [SCHEMAS_PREFIX + f.schema, { marker: CURATED_MARKER, maxLength: f.maxLength, label: 'curated text' }]));
-  return lintSchemas(copy, typedText);
+  return lintSchemas(copy, typedText, [...FREE_TEXT_SOURCES, ADMIN_PACK_READING_SOURCE]);
 }
 
 /**

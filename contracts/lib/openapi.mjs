@@ -425,7 +425,7 @@ export function patternProblems(pattern) {
  * - any keyword not in SCHEMA_KEYWORDS;
  * - a pattern that is wide or unbounded (see patternProblems).
  */
-export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS) {
+export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources = FREE_TEXT_SOURCES) {
   const problems = [];
   const add = (path, message) => problems.push(`${pointerOf(path)}: ${message}`);
 
@@ -491,8 +491,8 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS) {
         const isFreeText = FREE_TEXT_KEYWORD in schema;
         if (isFreeText) {
           const source = schema[FREE_TEXT_KEYWORD];
-          if (!FREE_TEXT_SOURCES.includes(source)) {
-            add(path, `${FREE_TEXT_KEYWORD} ${JSON.stringify(source)} is not one of ${FREE_TEXT_SOURCES.join(', ')}`);
+          if (!freeTextSources.includes(source)) {
+            add(path, `${FREE_TEXT_KEYWORD} ${JSON.stringify(source)} is not one of ${freeTextSources.join(', ')}`);
           }
           if (hasEnum || hasPattern || hasFormat || 'contentMediaType' in schema) {
             add(path, `${FREE_TEXT_KEYWORD} is only for a string without enum, pattern, format or contentMediaType`);
