@@ -30,6 +30,10 @@ export const ADMIN_PHOTO_READ_TIMEOUT_MS = 4000;
 
 export type PhotoKind = 'contribution' | 'label' | 'curated';
 
+export class CuratedPictureTooLargeError extends Error {
+  public override readonly name = 'CuratedPictureTooLargeError';
+}
+
 export class InvalidContributionPhotoIdError extends Error {
   public override readonly name = 'InvalidContributionPhotoIdError';
 }
@@ -103,7 +107,7 @@ export function s3AdminPhotoStore(client: Pick<S3Client, 'send'>, bucket: string
     },
     async putCuratedPicture(imageId, jpeg) {
       const key = catalogueImageKey(imageId);
-      if (jpeg.byteLength > MAX_CATALOGUE_IMAGE_BYTES) throw new Error('picture over the limit');
+      if (jpeg.byteLength > MAX_CATALOGUE_IMAGE_BYTES) throw new CuratedPictureTooLargeError('picture over the limit');
       await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: jpeg, ContentType: 'image/jpeg', ContentLength: jpeg.byteLength }), {
         abortSignal: AbortSignal.timeout(timeoutMs),
       });

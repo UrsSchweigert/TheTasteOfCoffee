@@ -5823,6 +5823,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The submission route is not enabled in prod until the export rows and the deletion steps above pass (ADR 0069 point 8).
   - A submission and its publication are audit records with ids only.
   - Tests: `backend/test/api/contributor-submissions.test.ts`. docs/05 Security (account deletion, export) updated.
+- note (2026-12-09, backend-engineer, M8-T11 review): a picture is promoted only in the save that accepts its own submission (`picture_photo_id` needs `contribution_id` of the same submission, else 400; the write's condition requires the submission pending with the photo). The orphan copy problem (an unreferenced copy of a contributor photo in `catalogue/` after a failed commit, no expiry) must be covered by the account-deletion test and by the fix chosen in M8-T15; the copy carries no user id, so deletion cannot find it by owner.
 
 ### M8-T14 Backend: find a curated coffee without a barcode
 - status: todo
@@ -5848,6 +5849,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - S3 grants of the admin functions as M8-T10 built them (`images/admin-photo-store.ts`; template test): the admin read function gets GetObject on `contributions/`, `labels/` and `catalogue/`; the admin write function gets `s3:ListBucketVersions` (with the `contributions/*` prefix condition), DeleteObject and DeleteObjectVersion on `contributions/*` only. Both set `PHOTO_BUCKET`.
   - M8-T13 (submissions) must not be enabled in a deployed stage before this task is deployed, so a submission's photos can always be deleted; the admin page (M8-T16) must not use pictures before M8-T11.
   - docs/05 (components, security) and docs/06 (cents a month for about 1,000 pictures, proposal) updated. `cdk synth` passes. Not deployed.
+- note (2026-12-09, backend-engineer, M8-T11 review): acceptance addition. The admin write function gets `s3:GetObject` on `contributions/*` (the plan reads the promoted photo) and `s3:PutObject` on `catalogue/*` (the copy). A missing grant answers AccessDenied, which the photo reader maps to a silent 404 ('not found'), so a missing GetObject looks like a missing photo; the infra test asserts both grants. Orphan copy: a refused or crashed commit after the copy leaves an unreferenced copy of a contributor photo in `catalogue/` with no expiry. Proposal: tag the copy (`pending=1`, `s3:PutObjectTagging`) and clear it after the commit, with a lifecycle rule expiring tagged objects after 1 day, or a delete grant limited to the orphan path; decide here.
 
 ### M8-T16 Admin page: review queue
 - status: todo

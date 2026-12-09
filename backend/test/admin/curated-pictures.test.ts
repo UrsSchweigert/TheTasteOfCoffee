@@ -84,6 +84,15 @@ function world(options: { pictures?: boolean } = {}) {
 }
 
 describe('jpegDimensions', () => {
+  it('reads a progressive frame (SOF2) too, and answers undefined for a truncated length chain', () => {
+    const progressive = Uint8Array.from([...SOI, ...DQT, ...sof({ marker: 0xc2, width: 1200, height: 800 }), ...DHT, ...sos(), ...EOI]);
+    expect(jpegDimensions(progressive)).toEqual({ width: 1200, height: 800 });
+    const whole = jpegOf(100, 100);
+    for (const cut of [3, 4, 5, 40, 70]) expect(jpegDimensions(whole.subarray(0, cut)), String(cut)).toBeUndefined();
+    // A segment whose length runs past the end of the buffer.
+    expect(jpegDimensions(Uint8Array.from([...SOI, 0xff, 0xe1, 0xff, 0xff, 1, 2, 3]))).toBeUndefined();
+  });
+
   it('reads the frame header and nothing else', () => {
     expect(jpegDimensions(jpegOf(1600, 900))).toEqual({ width: 1600, height: 900 });
     expect(jpegDimensions(minimalJpeg())).toEqual({ width: 16, height: 8 });
@@ -118,10 +127,10 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
   it('a second promotion gets another new image id and raises the revision; the first copy stays', async () => {
     const w = world();
     w.seed(PHOTO_1, jpegOf(800, 600));
-    const beanId = String(w.json(await w.save({ ...ENTRY, picture_photo_id: PHOTO_1 })).created_id);
+    const beanId = String(w.json(await w.save({ ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 })).created_id);
     const [first] = await w.entries();
     w.seed(PHOTO_2, jpegOf(900, 600), CONTRIBUTION_2);
-    expect((await w.save({ ...ENTRY, bean_id: beanId, expected_revision: 1, picture_photo_id: PHOTO_2 })).statusCode).toBe(200);
+    expect((await w.save({ ...ENTRY, bean_id: beanId, expected_revision: 1, picture_photo_id: PHOTO_2, contribution_id: CONTRIBUTION_2 })).statusCode).toBe(200);
     const [second] = await w.entries();
     expect(second).toMatchObject({ revision: 2 });
     expect(second?.image_id).not.toBe(first?.image_id);
@@ -131,7 +140,7 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
   it('saving again without a picture keeps the image id; remove_picture drops it', async () => {
     const w = world();
     w.seed(PHOTO_1, jpegOf(800, 600));
-    const beanId = String(w.json(await w.save({ ...ENTRY, picture_photo_id: PHOTO_1 })).created_id);
+    const beanId = String(w.json(await w.save({ ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 })).created_id);
     const [first] = await w.entries();
     expect((await w.save({ ...ENTRY, bean_id: beanId, expected_revision: 1, name: 'Ethiopia Guji Two' })).statusCode).toBe(200);
     expect((await w.entries())[0]).toMatchObject({ image_id: first?.image_id, revision: 2 });
@@ -143,7 +152,7 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
     const w = world();
     w.seed(PHOTO_1, jpegOf(800, 600));
     const before = w.table.items.size;
-    const dry = await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 });
+    const dry = await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 });
     expect(dry.statusCode).toBe(200);
     expect(w.catalogueKeys()).toEqual([]);
     expect(w.table.items.size).toBe(before + 1);
@@ -154,8 +163,8 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
     const w = world();
     w.seed(PHOTO_1, jpegOf(800, 600));
     w.seed(PHOTO_2, jpegOf(800, 600), CONTRIBUTION_2);
-    const dry = await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 });
-    const result = await w.post('/admin/curated_entries', { ...ENTRY, picture_photo_id: PHOTO_2, confirmation_id: w.json(dry).confirmation_id });
+    const dry = await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 });
+    const result = await w.post('/admin/curated_entries', { ...ENTRY, picture_photo_id: PHOTO_2, contribution_id: CONTRIBUTION_2, confirmation_id: w.json(dry).confirmation_id });
     expect(result.statusCode).toBe(409);
     expect(w.catalogueKeys()).toEqual([]);
     expect(w.audit()).toEqual([]);
@@ -164,11 +173,11 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
   it('a long edge of 1600 is accepted; 1601 in either direction is 409, with nothing copied or written', async () => {
     const ok = world();
     ok.seed(PHOTO_1, jpegOf(1600, 1600));
-    expect((await ok.save({ ...ENTRY, picture_photo_id: PHOTO_1 })).statusCode).toBe(200);
+    expect((await ok.save({ ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(200);
     for (const [width, height] of [[1601, 100], [100, 1601], [4000, 3000]] as const) {
       const w = world();
       w.seed(PHOTO_1, jpegOf(width, height));
-      const result = await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 });
+      const result = await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 });
       expect(result.statusCode, `${String(width)}x${String(height)}`).toBe(409);
       expect(w.catalogueKeys()).toEqual([]);
       expect(await w.entries()).toEqual([]);
@@ -178,10 +187,10 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
   it('bytes that are not an accepted JPEG, and a photo over the catalogue size limit, are 409', async () => {
     const notJpeg = world();
     notJpeg.seed(PHOTO_1, Uint8Array.from([1, 2, 3, 4]));
-    expect((await notJpeg.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 })).statusCode).toBe(409);
+    expect((await notJpeg.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(409);
     const big = world();
     big.seed(PHOTO_1, Uint8Array.from([...SOI, ...DQT, ...sof({ width: 1000, height: 1000 }), ...DHT, ...sos(3, new Array<number>(MAX_CATALOGUE_IMAGE_BYTES).fill(0x11)), ...EOI]));
-    expect((await big.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 })).statusCode).toBe(409);
+    expect((await big.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(409);
     expect(big.catalogueKeys()).toEqual([]);
   });
 
@@ -190,38 +199,89 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
     w.table.put(beanDoc(BEAN_A));
     w.table.put({ pk: `BEAN#${BEAN_A}`, sk: `PHOTO#${PHOTO_1}`, type: 'LABEL_PHOTO', photoId: PHOTO_1, ...beanLabelPhotoIndexKey(PHOTO_1, '2026-11-01T10:00:00.000Z') });
     w.bucket.putBytes(`labels/${PHOTO_1}.jpg`, jpegOf(100, 100));
-    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 })).statusCode).toBe(404);
-    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_2 })).statusCode).toBe(404);
+    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(404);
+    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_2, contribution_id: CONTRIBUTION_2 })).statusCode).toBe(404);
     expect(w.catalogueKeys()).toEqual([]);
-    w.seed(PHOTO_2, jpegOf(100, 100));
-    const created = String(w.json(await w.save({ ...ENTRY, picture_photo_id: PHOTO_2 })).created_id);
+    w.seed(PHOTO_2, jpegOf(100, 100), CONTRIBUTION_2);
+    const created = String(w.json(await w.save({ ...ENTRY, picture_photo_id: PHOTO_2, contribution_id: CONTRIBUTION_2 })).created_id);
     const imageId = String((await w.entries())[0]?.image_id);
-    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, bean_id: created, expected_revision: 1, picture_photo_id: imageId })).statusCode).toBe(404);
+    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, bean_id: created, expected_revision: 1, picture_photo_id: imageId, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(404);
+  });
+
+  it('a picture without contribution_id is 400, and so is a photo of another submission; nothing is copied', async () => {
+    const w = world();
+    w.seed(PHOTO_1, jpegOf(100, 100));
+    w.seed(PHOTO_2, jpegOf(100, 100), CONTRIBUTION_2);
+    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 })).statusCode).toBe(400);
+    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_2 })).statusCode).toBe(400);
+    expect((await w.post('/admin/curated_entries', { ...ENTRY, picture_photo_id: PHOTO_2, contribution_id: CONTRIBUTION_1, confirmation_id: '01JEC00000000000000000000C' })).statusCode).toBe(400);
+    expect(w.catalogueKeys()).toEqual([]);
+    expect(w.audit()).toEqual([]);
+  });
+
+  it('the source rejected between the dry run and the confirm is 409 and writes no entry', async () => {
+    const w = world();
+    w.seed(PHOTO_1, jpegOf(100, 100));
+    const body = { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 };
+    const dry = await w.post('/admin/curated_entries/dry_run', body);
+    expect((await w.save({ ...ENTRY, name: 'Other Entry', contribution_id: CONTRIBUTION_1 })).statusCode).toBe(200); // accepted by another save
+    const result = await w.post('/admin/curated_entries', { ...body, confirmation_id: w.json(dry).confirmation_id });
+    expect(result.statusCode).toBe(409);
+    expect(w.catalogueKeys()).toEqual([]);
+    expect(await w.entries()).toHaveLength(1);
+    expect(w.audit()).toHaveLength(1);
+  });
+
+  it('the source rejected inside the window between the check and the commit fails the transaction: 409, no entry, no audit record', async () => {
+    const w = world();
+    w.seed(PHOTO_1, jpegOf(100, 100));
+    const body = { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 };
+    const dry = await w.post('/admin/curated_entries/dry_run', body);
+    w.table.beforeTransaction = () => {
+      for (const item of w.table.items.values()) if (item.type === 'CONTRIBUTION') Object.assign(item, { state: 'rejected', photoIds: [] });
+    };
+    const result = await w.post('/admin/curated_entries', { ...body, confirmation_id: w.json(dry).confirmation_id });
+    expect(result.statusCode).toBe(409);
+    expect(await w.entries()).toEqual([]);
+    expect(w.audit()).toEqual([]);
+  });
+
+  it('the photo withdrawn from the submission inside the window fails the transaction too', async () => {
+    const w = world();
+    w.seed(PHOTO_1, jpegOf(100, 100));
+    const body = { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 };
+    const dry = await w.post('/admin/curated_entries/dry_run', body);
+    w.table.beforeTransaction = () => {
+      for (const item of w.table.items.values()) if (item.type === 'CONTRIBUTION') Object.assign(item, { photoIds: [] });
+    };
+    expect((await w.post('/admin/curated_entries', { ...body, confirmation_id: w.json(dry).confirmation_id })).statusCode).toBe(409);
+    expect(await w.entries()).toEqual([]);
+    expect(w.audit()).toEqual([]);
   });
 
   it('a photo listed on the submission but missing from the bucket is 404', async () => {
     const w = world();
     w.seed(PHOTO_1, undefined);
-    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 })).statusCode).toBe(404);
+    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(404);
   });
 
-  it('a decided submission is no longer a source', async () => {
+  it('a decided submission is no longer a source (409)', async () => {
     const w = world();
     w.seed(PHOTO_1, jpegOf(100, 100));
     expect((await w.save({ ...ENTRY, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(200);
-    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, name: 'Other Name', picture_photo_id: PHOTO_1 })).statusCode).toBe(404);
+    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, name: 'Other Name', picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(409);
   });
 
   it('with no picture store the save is 500; a failed copy is 500 and writes nothing', async () => {
     const none = world({ pictures: false });
     none.seed(PHOTO_1, jpegOf(100, 100));
-    expect((await none.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 })).statusCode).toBe(500);
+    expect((await none.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(500);
     const w = world();
     w.seed(PHOTO_1, jpegOf(100, 100));
-    const dry = await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1 });
+    const dry = await w.post('/admin/curated_entries/dry_run', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 });
     w.bucket.failWith = (command) => (command.name === 'PutObject' ? new Error('s3 down') : undefined);
     const items = w.table.items.size;
-    const result = await w.post('/admin/curated_entries', { ...ENTRY, picture_photo_id: PHOTO_1, confirmation_id: w.json(dry).confirmation_id });
+    const result = await w.post('/admin/curated_entries', { ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1, confirmation_id: w.json(dry).confirmation_id });
     expect(result.statusCode).toBe(500);
     expect(w.table.items.size).toBe(items);
     expect(w.audit()).toEqual([]);
@@ -231,7 +291,7 @@ describe('promoting a contributor photo (POST /admin/curated_entries)', () => {
   it('only a photo of a submission is ever read: no other prefix of the bucket is asked for', async () => {
     const w = world();
     w.seed(PHOTO_1, jpegOf(100, 100));
-    await w.save({ ...ENTRY, picture_photo_id: PHOTO_1 });
+    await w.save({ ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 });
     const reads = w.bucket.sent.filter((command) => command.name === 'GetObject').map((command) => String(command.input.Key));
     expect(reads.length).toBeGreaterThan(0);
     for (const key of reads) expect(key.startsWith('contributions/')).toBe(true);
@@ -244,7 +304,7 @@ describe('Open Food Facts pictures stay out of curated', () => {
     const offImage = '01JEQ00000000000000000000A';
     w.table.put(beanDoc(BEAN_A, { barcode: BARCODE }));
     w.bucket.putBytes(`catalogue/${offImage}.jpg`, jpegOf(400, 300));
-    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, bean_id: BEAN_A, picture_photo_id: offImage })).statusCode).toBe(404);
+    expect((await w.post('/admin/curated_entries/dry_run', { ...ENTRY, bean_id: BEAN_A, picture_photo_id: offImage, contribution_id: CONTRIBUTION_1 })).statusCode).toBe(404);
     expect((await w.save({ ...ENTRY, bean_id: BEAN_A })).statusCode).toBe(200);
     expect((await w.entries())[0]).not.toHaveProperty('image_id');
     expect(w.catalogueKeys()).toEqual([`catalogue/${offImage}.jpg`]);
@@ -256,7 +316,7 @@ describe('GET /catalogue_images/{image_id} serves the promoted copy', () => {
     const w = world();
     const original = jpegOf(640, 480, APP1_EXIF);
     w.seed(PHOTO_1, original);
-    await w.save({ ...ENTRY, picture_photo_id: PHOTO_1 });
+    await w.save({ ...ENTRY, picture_photo_id: PHOTO_1, contribution_id: CONTRIBUTION_1 });
     const imageId = String((await w.entries())[0]?.image_id);
     const outcome = await getCatalogueImage(s3CatalogueImageStore(w.bucket.client, BUCKET), imageId);
     expect(outcome.result.statusCode).toBe(200);

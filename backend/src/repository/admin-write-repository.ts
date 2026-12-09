@@ -665,6 +665,16 @@ export class AdminWriteRepository implements AdminWriteStore {
 
   async #entryPlan(edit: CuratedEntryEdit): Promise<Plan> {
     const photoId = edit.picture_photo_id;
+    // The picture is chosen in the save that accepts its submission (ADR 0069 point 6): a photo without contribution_id is 400.
+    if (photoId !== undefined && edit.contribution_id === undefined) return { kind: 'invalid' };
+    if (photoId !== undefined && edit.contribution_id !== undefined) {
+      // A submission decided meanwhile is 409 (its photos are gone, so this must come before the 404 of a photo that is not found).
+      const submission = await this.#curated.getContribution(edit.contribution_id);
+      if (submission === undefined) return { kind: 'not_found' };
+      if (submission.state !== 'pending') return { kind: 'refused' };
+    }
+    // Only a photo of a submission still stored is promoted: a label photo (ADR 0016), a curated picture and any other id are 404.
+    if (photoId !== undefined && (await this.#curated.findPhoto(photoId))?.kind !== 'contribution') return { kind: 'not_found' };
     const imageId = photoId === undefined ? undefined : this.#curated.mintImageId();
     const plan = await this.#curated.planEntrySave({
       beanId: edit.bean_id,
@@ -676,13 +686,12 @@ export class AdminWriteRepository implements AdminWriteStore {
       removePicture: edit.remove_picture,
       imageId,
       contributionId: edit.contribution_id,
+      promotedPhotoId: photoId,
       expectedRevision: edit.expected_revision,
     });
     if (plan.kind !== 'ok' || photoId === undefined || imageId === undefined) return plan;
     const pictures = this.#pictures;
     if (pictures === undefined) throw new PhotoStoreUnavailableError('no photo store to promote the picture with');
-    // Only a photo of a submission still stored is promoted: a label photo (ADR 0016), a curated picture and any other id are 404.
-    if ((await this.#curated.findPhoto(photoId))?.kind !== 'contribution') return { kind: 'not_found' };
     const read = await pictures.read('contribution', photoId);
     if (read.kind === 'missing') return { kind: 'not_found' };
     // Over the admin read limit, or not a JPEG of the accepted kind, or too big for the one stored size: 409.

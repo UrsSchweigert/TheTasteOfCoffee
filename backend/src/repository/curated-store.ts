@@ -199,6 +199,8 @@ export interface EntrySaveInput {
    */
   readonly imageId?: string | undefined;
   readonly contributionId?: string | undefined;
+  /** The photo of `contributionId` the save promotes (M8-T11): it must be one of that submission's photos, and still be when the write applies. */
+  readonly promotedPhotoId?: string | undefined;
   readonly expectedRevision?: number | undefined;
 }
 
@@ -599,6 +601,7 @@ export class CuratedStore {
       if (contribution === undefined) return { kind: 'not_found' };
       if (contribution.state !== 'pending') return { kind: 'refused' };
     }
+    if (input.promotedPhotoId !== undefined && (!contribution?.photoIds.includes(input.promotedPhotoId))) return { kind: 'invalid' };
     const now = this.#now();
     const at = utcOf(now);
     const items: Item[] = [];
@@ -686,7 +689,7 @@ export class CuratedStore {
 
     let deletePhotoIds: readonly string[] = [];
     if (contribution !== undefined) {
-      const decided = await this.#decideItems(contribution, 'accepted', now);
+      const decided = await this.#decideItems(contribution, 'accepted', now, input.promotedPhotoId);
       items.push(...decided.items);
       deletePhotoIds = decided.photoIds;
     }
@@ -829,7 +832,7 @@ export class CuratedStore {
   }
 
   /** The items that decide a pending submission (conditional on it still being pending) and delete its photo records. */
-  async #decideItems(contribution: ContributionRecord, to: 'accepted' | 'rejected', now: Date): Promise<{ readonly items: Item[]; readonly photoIds: string[] }> {
+  async #decideItems(contribution: ContributionRecord, to: 'accepted' | 'rejected', now: Date, mustHoldPhotoId?: string): Promise<{ readonly items: Item[]; readonly photoIds: string[] }> {
     const photos = (await this.#queryAll({ KeyConditionExpression: 'pk = :pk AND begins_with(sk, :photo)', ExpressionAttributeValues: { ':pk': contributionPartition(contribution.contributionId), ':photo': PREFIX.labelPhoto }, ConsistentRead: true })).map((item) =>
       PhotoPointer.parse(item),
     );
@@ -840,9 +843,10 @@ export class CuratedStore {
           TableName: this.#table,
           Key: contributionKey(contribution.contributionId),
           UpdateExpression: 'SET #state = :to, gsi1pk = :queue, decidedAt = :now, expires_at = :expires, photoIds = :none',
-          ConditionExpression: 'attribute_exists(pk) AND #state = :pending',
+          // A promoted photo must still be one of the submission's: a rejection or withdrawal between the check and here fails the write.
+          ConditionExpression: `attribute_exists(pk) AND #state = :pending${mustHoldPhotoId === undefined ? '' : ' AND contains(photoIds, :promoted)'}`,
           ExpressionAttributeNames: { '#state': 'state' },
-          ExpressionAttributeValues: { ':to': to, ':queue': contributionQueuePartition(to), ':pending': 'pending', ':now': utcOf(now), ':expires': expires, ':none': [] },
+          ExpressionAttributeValues: { ':to': to, ':queue': contributionQueuePartition(to), ':pending': 'pending', ':now': utcOf(now), ':expires': expires, ':none': [], ...(mustHoldPhotoId === undefined ? {} : { ':promoted': mustHoldPhotoId }) },
         },
       },
       ...photos.map((photo) => ({ Delete: { TableName: this.#table, Key: { pk: photo.pk, sk: photo.sk }, ConditionExpression: 'attribute_exists(pk)' } })),
