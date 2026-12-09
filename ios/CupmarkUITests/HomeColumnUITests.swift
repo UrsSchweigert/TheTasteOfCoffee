@@ -114,11 +114,19 @@ final class HomeColumnUITests: XCTestCase {
             }
         }
         if !large, language == "en" {
-            let oneLine = ["home-explore-community", "shelf-photo-gallery", "shelf-all-bags"].compactMap { frames["\($0)-plate"]?.first?.height }
-            XCTAssertEqual(oneLine.count, 3, "\(context): three one-line rows")
-            for height in oneLine {
+            // "Rankings and community numbers" takes a second line on the 375 pt phone; then its row grows. The two
+            // rows with short titles are equally high everywhere, and all three on a phone where the long one fits.
+            let short = ["shelf-photo-gallery", "shelf-all-bags"].compactMap { frames["\($0)-plate"]?.first?.height }
+            let community = frames["home-explore-community-plate"]?.first?.height ?? 0
+            XCTAssertEqual(short.count, 2, "\(context): the two short rows")
+            for height in short {
                 XCTAssertGreaterThanOrEqual(height, 44, "\(context): a row is at least 44 pt high")
-                XCTAssertEqual(height, oneLine[0], accuracy: Self.tolerance, "\(context): the one-line rows are equally high")
+                XCTAssertEqual(height, short[0], accuracy: Self.tolerance, "\(context): the one-line rows are equally high")
+            }
+            if window.width >= 390 {
+                XCTAssertEqual(community, short[0], accuracy: Self.tolerance, "\(context): the community row is as high")
+            } else {
+                XCTAssertGreaterThanOrEqual(community, short[0] - Self.tolerance, "\(context): the community row is not lower")
             }
         }
 
