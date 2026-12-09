@@ -6775,6 +6775,12 @@ Later batches (after the walk; the analysis half):
 | admin-page-2 | M11-T13 | the analysis button and the review view |
 | alone (human) | M11-T14, T15 | model access and dev deploy of the analysis; the phone check of the analysis in a shop |
 | removed | M11-T7, T16 | no web search, no typed note (owner, 2026-12-07) |
+| alone (contract) | M11-T25 | the bag's barcode and the operator lookup (with or right after T3) |
+| capture-barcode | M11-T26, T27 (T30 only if the wasm decoder wins) | the cache-only lookup route; the decoder spike (T27 can start any time) |
+| capture-barcode-page | M11-T28 | scan on the page; after T12, T26, T27 |
+| alone (contract) | M11-T21 | the fallback picture routes; needs T3 and M8-T11 |
+| fallback-picture | M11-T22, T23, T29 | backend with precedence and the switch; the admin page; the infra grants; after T9 and T13 (the analysis path) |
+| alone (human) | M11-T24 | dev switch on by the lead; lawyer or written go before prod |
 
 ### M11-T1 ADR: operator shop capture and AI proposals
 - status: done (2026-12-09: ADR 0088 written; it records the owner's answers of M11-T2, the capture path before and without the analysis, and presigned POST instead of PUT for the size limit; open items for the owner are listed at its end)
@@ -6993,8 +6999,7 @@ Later batches (after the walk; the analysis half):
   - A contract change marks one operator-only field with `x-free-text: operator_note`, request and read-only response, `maxLength` bounded, rejected by the app lint everywhere else; the page has exactly one new typed input in one named file, rendered as text only; the note is stored with the capture, deleted with it, never in an audit record, a log, an app answer or the model input (tests). `scripts/check-no-free-text.sh` allows exactly that file.
 
 ### Proposed additions (not in the backlog, for the owner or the lead)
-- A barcode read from the photo with the phone's own barcode reader on the capture page (browser BarcodeDetector where available) so the proposal needs no model for the barcode; not planned, because support on iOS Safari is not verified.
-- Using a captured package photo as a curated entry's picture: ADR 0069 point 6 allows only a contributor's photo, so this would need a new decision and the lawyer (D5).
+- (Planned since 2026-12-09, no longer proposals: the barcode scan on the capture page is ADR 0088 addendum 3, M11-T25 to T28; using a captured photo as a coffee's fallback picture is addendum 2, M11-T21 to T24 and T29, which amends ADR 0069 point 6 for the switched-on case and stays dark in prod until the lawyer, D5.)
 - A per-visit "unpublish all drafts" button, if a bad run fills the review queue.
 - Showing the month's model spend on the admin page's health view (a read route).
 
@@ -7014,7 +7019,7 @@ Later batches (after the walk; the analysis half):
 - depends: M11-T3, M8-T11 (done or merged first; the entry and its picture rules)
 - implements: ADR 0088 addendum 2 points 2 to 5; ADR 0051; CLAUDE.md invariants 1 and 2
 - acceptance:
-  - `contracts/admin.openapi.yaml` gains `POST /admin/curated_entries/{entry_id}/capture_picture` (body: a server-generated `photo_id` of a capture photo, no text; dry run sibling and `confirmation_id` as ADR 0051) and `DELETE /admin/curated_entries/{entry_id}/capture_picture` (the same pattern); the entry read of the admin API shows `capture_image_id` (response only). The photo flagged `person_removed` is refused (409), a photo of another state than `uploaded` is refused, no body field is text.
+  - `contracts/admin.openapi.yaml` gains `POST /admin/curated_entries/{entry_id}/capture_picture` (body: a server-generated `photo_id` of a capture photo, no text; dry run sibling and `confirmation_id` as ADR 0051) and `DELETE /admin/curated_entries/{entry_id}/capture_picture`, and a sibling `POST /admin/curated_entries/{entry_id}/capture_picture/dry_run` (body: a closed `action` id `choose` or `remove`, and the `photo_id` for `choose`; returns the effect and a `confirmation_id`) as ADR 0051 requires, both writes taking that `confirmation_id`; the entry read of the admin API shows `capture_image_id` (response only). The flag is `person_in_photo` (T4's per-photo flag): a photo with that flag, whose state is `person_removed`, is refused with 409 (the 409 guards the people rule: a flagged photo is deleted and can never become a picture), as is a photo of another state than `uploaded`; no body field is text.
   - The app's `contracts/openapi.yaml` is NOT changed: the picture reaches the app through the existing `Bean.curated.image_id` and `GET /catalogue_images/{image_id}`. A test pins that the app contract and its lint are untouched and that no app schema has a field named `capture_image_id`. If the check against `ios/Cupmark/` (M8-T20) shows the app needs a field, this task stops and says so instead of adding it.
   - `audit/v4` gains the decision ids `capture_picture_chosen` and `capture_picture_removed`; v1 to v3 unchanged. Tests: `contracts/test/admin.test.mjs`; the version bump is noted in `contracts/README.md`.
 
@@ -7027,8 +7032,9 @@ Later batches (after the walk; the analysis half):
   - The two routes of T21 behind the operator authorizer. Choosing reads the stripped capture photo (never the raw staging object), checks that it is a JPEG with a long edge of at most 1600 px, writes a new `catalogue/<image_id>.jpg` through the catalogue store (`backend/src/images/catalogue-store.ts`) with a new id each time, stores `capture_image_id` on the entry and writes the audit record with ids only. Choosing again replaces the pointer (new id). Removing clears the pointer, writes the audit record and deletes the object (and its versions) if the delete permission of ADR 0088 addendum 2 Open (c) is granted, else it only clears the pointer (test for both).
   - The photo bucket copy survives the capture expiry: a test with a fake clock removes the capture photo (point 8 and its sweep) and the catalogue copy is still served by `GET /catalogue_images/{image_id}`.
   - **Precedence (the core test table).** `curated.image_id` in an app read is: the entry's own promoted picture if it has one; else (only while the switch is on) the `capture_image_id` when the bean has no CoffeeDB picture and no Open Food Facts `image_id`; else absent. Cases: own picture beats capture; CoffeeDB or Open Food Facts picture beats capture; no source gives capture; when an Open Food Facts picture appears later the capture picture is no longer returned, with no write; switch off or unset gives exactly today's answers (a test that runs the existing M8-T9 read tests with the switch off and with no `capture_image_id`, unchanged); a person-flagged photo can never be set.
+  - Not tested: "CoffeeDB beats capture on a curated bean", because a bean with `catalogue_coffee` never has `curated` (ADR 0069); the cases "Open Food Facts beats capture" and "own picture beats capture" cover the order.
   - The switch `/cupmark/<stage>/capture-pictures-enabled`, `on` only, cached at most 60 seconds, off when missing, invalid or unreadable (as ADR 0067's), never in the repository; the account export and the app routes never return `capture_image_id` by name.
-  - Tests: `backend/test/admin/capture-picture.test.ts` and the extended read tests. No new resource (the infra change is a permission only, in T10's follow-up or this task's infra part, shown in `cdk diff`).
+  - Tests: `backend/test/admin/capture-picture.test.ts` and the extended read tests. No new resource. The infra part is a separate task, M11-T29, owned by infra-engineer.
 
 ### M11-T23 Admin page: choose and remove the fallback picture
 - status: todo (waits for T22 and M11-T13's review card; built dark)
@@ -7043,7 +7049,7 @@ Later batches (after the walk; the analysis half):
 - status: blocked (owner action; M8-T29 lawyer questions)
 - owner: human
 - depends: M11-T22, M8-T29
-- needs: human. A GitHub issue with the label `human`, created by the lead when T22 is merged. Owner addition 2026-12-09: the dev stage has the switch ON during the test phase. (1) The lead sets `/cupmark/dev/capture-pictures-enabled` to `on` after T22 is deployed to dev (a lead action under ADR 0054, not a builder task) and notes it in the dev deploy note; the owner checks on the phone that a captured coffee shows its photo and that a better source replaces it; (2) before prod: the lawyer's answer on packaging artwork, people caught by chance and shop permission, or the owner's written go for prod; prod has its own switch, default off, and its own yes (M11-T20).
+- needs: human. A GitHub issue with the label `human`, created by the lead when T22 is merged. Owner addition 2026-12-09: the dev stage has the switch ON during the test phase. (1) The lead sets `/cupmark/dev/capture-pictures-enabled` to `on` after T22 is deployed to dev (a lead action under ADR 0054, not a builder task) and notes it in the dev deploy note; the owner checks on the phone that a captured coffee shows its photo and that a better source replaces it; The dev switch before the lawyer is acceptable only while dev has internal testers only (ADR 0023, ADR 0036); if external testers join, the lead switches it off first. (2) before prod: the lawyer's answer on packaging artwork, people caught by chance and shop permission, or the owner's written go for prod; prod has its own switch, default off, and its own yes (M11-T20).
 - acceptance:
   - The dev switch state is recorded in the dev deploy note; the lawyer's answer or the go for prod is recorded in docs/07 (D5) and the ADR before any prod switch. The app needs no build for the switch.
 
@@ -7053,7 +7059,7 @@ Later batches (after the walk; the analysis half):
 - depends: M11-T3
 - implements: ADR 0088 addendum 3; ADR 0051; CLAUDE.md invariants 1 and 2
 - acceptance:
-  - `contracts/admin.openapi.yaml`: the bag (capture) gets an optional `ean` (pattern `^[0-9]{8,14}$`; checksum-validated server-side, 400 on failure; a 12 or 13 digit code is stored as 13 digits); set by a new `PUT /admin/captures/{capture_id}/ean` (body: the `ean`; dry-run sibling not needed, it changes only the bag); returned by the bag list. `GET /admin/barcodes/{barcode}` (read only; `barcode` the same pattern; answer: `known`, a closed `source` id of `catalogue`, `curated`, `open_food_facts`, and the coffee's `name` read-only marked `x-free-text-from`, absent when unknown).
+  - `contracts/admin.openapi.yaml`: the bag (capture) gets an optional `ean` (pattern `^[0-9]{8,14}$`; checksum-validated server-side, 400 on failure; a 12 or 13 digit code is stored as 13 digits); set by a new `PUT /admin/captures/{capture_id}/ean` (body: the `ean`). ADR 0051's dry-run and `confirmation_id` rule is for writes that change other records; this one changes only the bag's own record, like the upload target of T3, so the lint exemption is listed with the route (no write route without a stated reason). Setting it is not audited separately; deleting the bag is; returned by the bag list. `GET /admin/barcodes/{barcode}` (read only; `barcode` the same pattern; answer: `known`, a closed `source` id of `catalogue`, `curated`, `open_food_facts`, and the coffee's `name` read-only marked `x-free-text-from`, absent when unknown).
   - No new request string except the digit pattern; the lint passes with no new `x-free-text` marker on a request, and `scripts/check-no-free-text.sh` passes. The app's `contracts/openapi.yaml` and its lint are untouched (test). `audit/v4` is not extended (the lookup is a read; setting the code is part of the bag). Tests: `contracts/test/admin.test.mjs`; version bump noted in `contracts/README.md`.
 
 ### M11-T26 Backend: operator barcode lookup and the bag's barcode
@@ -7062,7 +7068,7 @@ Later batches (after the walk; the analysis half):
 - depends: M11-T25, M11-T5
 - implements: ADR 0088 addendum 3; CLAUDE.md invariants 1, 3
 - acceptance:
-  - `GET /admin/barcodes/{barcode}` behind the operator authorizer (403 for an app token: table test). It reuses `lookupBarcode` of `backend/src/api/catalogue.ts` and the Open Food Facts read of the app's route (cached copy or the server fetch, the same SSRF guard and limits); it returns the closed source id and the name; it writes nothing, takes no user id, and the app's routes and their authorizer are unchanged (test). No CoffeeDB call (ADR 0067).
+  - `GET /admin/barcodes/{barcode}` behind the operator authorizer (403 for an app token: table test). It is CACHE-ONLY (ADR 0088 addendum 3): it reads `lookupBarcode` of `backend/src/api/catalogue.ts` and an Open Food Facts product that is already cached; it makes no outbound fetch, writes no cache entry and no image copy (the app's Open Food Facts route does both, so it is not reused as it is), counts against no user's cap, and needs no new IAM permission (test with a fake store and a fake fetch that fails the test if called). Anything not in those two caches is answered as unknown. It returns the closed source id and the name, takes no user id, and the app's routes and their authorizer are unchanged (test). No CoffeeDB call (ADR 0067).
   - `PUT /admin/captures/{capture_id}/ean` stores the code on the bag after the GS1 check digit passes (valid and invalid fixtures for EAN-13, UPC-A, EAN-8 and a 14-digit code; 400 on a bad digit); a 12 digit code is stored as 13 digits.
   - Tests: `backend/test/admin/barcodes.test.ts`; the existing barcode tests pass unchanged.
 
@@ -7078,12 +7084,29 @@ Later batches (after the walk; the analysis half):
 ### M11-T28 Admin page: scan a bag's barcode
 - status: todo (waits for T26, T27 and T12)
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
-- depends: M11-T26, M11-T27, M11-T12
+- depends: M11-T26, M11-T27, M11-T12 (and M11-T30 if the wasm decoder is chosen)
 - implements: ADR 0088 addendum 3
 - acceptance:
   - In a bag, a "Scan barcode" button opens the same camera file input and decodes the still photo on the phone with the decoder of T27 (`BarcodeDetector` first where present); no `getUserMedia`, no live stream, no typed digits (test: the view has no text or number input; `scripts/check-no-free-text.sh` passes with no allowance). The digits are validated (check digit) on the page and by the server.
   - A known code shows "Known coffee: <name> (source)" and says that the front photo is not needed, the back and detail photos are still welcome, and the bag may be closed with none; an unknown or unreadable code shows nothing different and the operator photographs as usual. The code is stored on the bag with T26's route; offline, the code is queued with the bag like a photo and sent when the connection is back (the lookup shows once online).
   - Tests (jsdom with a fake decoder and a fake lookup): known, unknown, unreadable, invalid check digit, offline queue; the built page still loads no external script and the CSP stays as T27 decided.
+
+### M11-T29 Infra: switch parameter and permissions for the fallback picture
+- status: todo (waits for T22's code; shown in `cdk diff`, not deployed by this task)
+- owner: infra-engineer
+- depends: M11-T22, M11-T10
+- implements: ADR 0088 addendum 2 points 3 and 5; CLAUDE.md invariants 5 and 9
+- acceptance:
+  - The app API function gets `ssm:GetParameter` on `/cupmark/<stage>/capture-pictures-enabled` only (a standard parameter, off when missing) and an environment variable naming it; the admin API function gets `s3:PutObject` and `s3:DeleteObject` (and the version delete action) on `catalogue/*` of the photo bucket only. The delete actions are outside the guardrail boundary (ADR 0016): the change is listed in the PR for the owner's approval before any deploy (ADR 0088 Open item 2 and addendum 2 Open (c)).
+  - Template tests: exactly these grants and no wider one, the parameter name and tags (`project=cupmark`), no fixed-fee resource, the app pool and routes unchanged. Setting the value `on` in dev is the lead's action under ADR 0054, not part of this task.
+
+### M11-T30 Infra: allow WebAssembly in the admin page's content security policy (only if T27 picks the wasm decoder)
+- status: todo (conditional: closed as not needed if T27 picks the pure-JavaScript decoder)
+- owner: infra-engineer
+- depends: M11-T27
+- implements: ADR 0088 addendum 3 (decoder)
+- acceptance:
+  - `contentSecurityPolicy` in `infra/src/admin-site.ts` gets `'wasm-unsafe-eval'` in `script-src` and nothing else changes (no `unsafe-eval`, no external host); template test with the exact policy string; the wasm file is served from the same origin. Not deployed by this task.
 
 ## M12 Early appeal and offers
 
