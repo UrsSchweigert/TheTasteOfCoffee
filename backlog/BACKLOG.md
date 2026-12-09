@@ -7781,6 +7781,7 @@ Owner request (2026-12-07, verbatim): "can you prepare a mechanism that will res
 ### M7-T109 Backend: accept the larger pictures real shops serve
 - status: in-progress
 - note (backend, 2026-12-07): code and review fixes are in; done only after the lead's dev deploy and phone check. Limits are 8 MiB and 9 million pixels; measured, a 9-megapixel decode needs 300 to 500 MB, more than the API function's 256 MB, so a memory guard refuses from the header what would not fit (at 256 MB about 4.5 million pixels for a PNG and 3.5 million for a 4:2:0 JPEG: the reported 1705 x 2557 PNG passes, by 3 %; 2500 x 3000 does not until the function has 512 to 1024 MB, an infra and cost question for the lead; ADR 0072 addendum).
+- note (backend, 2026-12-09, follow-up the lead called M7-T108): 27 of 61 dev `getCataloguePicture` calls in 24 h were 503 `image_too_big` (the tile guard; a fetch over 8 MiB logs `fetch_too_large`). Cause: the API function has 256 MB, so the guard refuses above about 4.5 million pixels (PNG) or 3.5 million (4:2:0 JPEG). Fix: the API function gets 1024 MB (`infra/src/api.ts`), where the guard allows the full 9 million for every kind; no code or contract change (the guard follows `AWS_LAMBDA_FUNCTION_MEMORY_SIZE`). Needs a dev deploy; then check `Max Memory Used` and the 503 share. ADR 0072 addendum of 2026-12-09.
 - owner: backend-engineer
 - depends: M7-T93, M7-T104
 - implements: ADR 0072 (addendum); owner, 2026-12-07: a "New today" card had no picture.

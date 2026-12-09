@@ -211,7 +211,8 @@ export class CupmarkApi extends Construct {
       part: 'api',
       id: 'Api',
       description: 'Cupmark API (contracts/openapi.yaml)',
-      memorySize: 256,
+      // M7-T108: 1024 MB so every picture a shop serves (up to 9 megapixels) can be made into a tile; pay per use, no fixed fee (ADR 0072 addendum 2026-12-09).
+      memorySize: 1024,
       timeout: Duration.seconds(10),
       concurrency: limits.apiConcurrency,
       environment: {

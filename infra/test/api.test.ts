@@ -264,7 +264,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   });
 
   describe.each([
-    ['api', 256, 10, () => STAGE_LIMITS[stage].apiConcurrency],
+    ['api', 1024, 10, () => STAGE_LIMITS[stage].apiConcurrency],
     ['health', 128, 3, () => STAGE_LIMITS[stage].healthConcurrency],
   ] as const)('the %s function', (part, memory, timeout, concurrency) => {
     const [, fn] = part === 'api' ? [apiFnId, apiFn] : [healthFnId, healthFn];
