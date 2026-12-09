@@ -11,6 +11,7 @@ import { ChainIdSchema } from '../../src/generated/admin.ts';
 import { APP_CLAIMS, world } from './capture-support.ts';
 import type { World } from './capture-support.ts';
 
+const HOST = 'overpass.private.coffee';
 const LAT = 52520;
 const LON = 13405;
 const QUERY = `lat_milli=${String(LAT)}&lon_milli=${String(LON)}`;
@@ -43,7 +44,7 @@ const overpass = (elements: unknown[]): (() => Promise<{ ok: boolean; text(): Pr
 function build(options: { on?: boolean; answer?: () => Promise<{ ok: boolean; text(): Promise<string> }>; clock?: { at: number } } = {}): { w: World; fake: FakeFetch; clock: { at: number } } {
   const clock = options.clock ?? { at: 1_000_000 };
   const fake = fakeFetch(options.answer ?? overpass([]));
-  const nearby = createNearbyShops({ enabled: () => Promise.resolve(options.on ?? true), fetch: fake.fetch, now: () => clock.at });
+  const nearby = createNearbyShops({ enabled: () => Promise.resolve(options.on ?? true), fetch: fake.fetch, host: HOST, now: () => clock.at });
   return { w: world({ nearby }), fake, clock };
 }
 
@@ -126,27 +127,55 @@ describe('the outbound request', () => {
     await nearby(w);
     expect(fake.calls).toHaveLength(1);
     const [call] = fake.calls;
-    expect(call?.url).toBe('https://overpass-api.de/api/interpreter');
+    expect(call?.url).toBe('https://overpass.private.coffee/api/interpreter');
     expect(call?.headers['user-agent']).toBe(OVERPASS_USER_AGENT);
     expect(OVERPASS_USER_AGENT).toBe('cupmark-operator-tools/1');
     const query = new URLSearchParams(call?.body).get('data') ?? '';
     expect(query).toContain('around:150,52.520,13.405');
     expect(query).toContain('out tags center 10');
+    expect(query).toContain('["shop"~"^(');
+    expect(query).not.toContain('["shop"];');
   });
 
-  it('uses another host only when it is a bare host name', async () => {
+  it('uses the named host when it is a bare host name; any other value or none makes no call and answers available false, with no fallback host', async () => {
     const fake = fakeFetch(overpass([]));
-    for (const [host, expected] of [
-      ['overpass.example.eu', 'https://overpass.example.eu/api/interpreter'],
-      ['evil.example/x?y=', 'https://overpass-api.de/api/interpreter'],
-      ['http://overpass.example.eu', 'https://overpass-api.de/api/interpreter'],
-      [undefined, 'https://overpass-api.de/api/interpreter'],
-    ] as const) {
-      fake.calls.length = 0;
+    for (const [host, expected] of [['overpass.example.eu', 'https://overpass.example.eu/api/interpreter']] as const) {
       const lookup = createNearbyShops({ enabled: () => Promise.resolve(true), fetch: fake.fetch, host });
       await lookup.lookup('op', LAT, LON);
       expect(fake.calls[0]?.url).toBe(expected);
     }
+    fake.calls.length = 0;
+    for (const host of ['evil.example/x?y=', 'http://overpass.example.eu', '', 'Overpass.Example.EU', 'localhost', undefined]) {
+      const lookup = createNearbyShops({ enabled: () => Promise.resolve(true), fetch: fake.fetch, host });
+      expect(await lookup.lookup('op', LAT, LON)).toEqual({ kind: 'answer', body: { available: false, candidates: [] } });
+    }
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it('reads at most 256 KiB: a declared length or a stream beyond it gives available false and the stream is cancelled', async () => {
+    const big = new Uint8Array(100 * 1024);
+    let cancelled = false;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.enqueue(big);
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const a = build({ answer: () => Promise.resolve({ ok: true, body: stream, text: () => Promise.reject(new Error('must not be read whole')) }) });
+    expect(a.w.json(await nearby(a.w))).toEqual({ available: false, candidates: [] });
+    expect(cancelled).toBe(true);
+    const b = build({ answer: () => Promise.resolve({ ok: true, headers: { get: () => '999999' }, text: () => Promise.reject(new Error('must not be read')) }) });
+    expect(b.w.json(await nearby(b.w))).toEqual({ available: false, candidates: [] });
+    const small = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"elements":[]}'));
+        controller.close();
+      },
+    });
+    const c = build({ answer: () => Promise.resolve({ ok: true, body: small, text: () => Promise.reject(new Error('unused')) }) });
+    expect(c.w.json(await nearby(c.w))).toEqual({ available: true, candidates: [] });
   });
 
   it.each([
@@ -351,7 +380,7 @@ describe('the position is never stored or logged', () => {
   });
 
   it('the limit is per operator', async () => {
-    const lookup = createNearbyShops({ enabled: () => Promise.resolve(true), fetch: fakeFetch(overpass([])).fetch, now: () => 5 });
+    const lookup = createNearbyShops({ enabled: () => Promise.resolve(true), fetch: fakeFetch(overpass([])).fetch, host: HOST, now: () => 5 });
     for (let i = 0; i < RATE_LIMIT_PER_MINUTE; i += 1) expect((await lookup.lookup('a', LAT, LON)).kind).toBe('answer');
     expect((await lookup.lookup('a', LAT, LON)).kind).toBe('rate_limited');
     expect((await lookup.lookup('b', LAT, LON)).kind).toBe('answer');

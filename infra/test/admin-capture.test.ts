@@ -6,7 +6,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
-import { CAPTURE_ROUTES, CAPTURE_TABLE_ACTIONS, DEFAULT_OVERPASS_HOST, nearbyShopsSwitchParameter } from '../src/admin-capture.ts';
+import { CAPTURE_ROUTES, CAPTURE_TABLE_ACTIONS, nearbyShopsSwitchParameter, overpassHostOf } from '../src/admin-capture.ts';
+import { DEFAULT_OVERPASS_HOST } from '../src/config.ts';
 import { ADMIN_LIMITS } from '../src/admin.ts';
 import { STAGES } from '../src/config.ts';
 import { testApp } from './helpers.ts';
@@ -259,11 +260,27 @@ describe.each(STAGES)('stage %s', (stage) => {
       const env = ((fn.Properties.Environment as Json).Variables as Record<string, unknown>);
       expect(env.NEARBY_SHOPS_PARAMETER).toBe(`/cupmark/${stage}/nearby-shops-enabled`);
       expect(env.OVERPASS_HOST).toBe(DEFAULT_OVERPASS_HOST);
-      expect(DEFAULT_OVERPASS_HOST).toBe('overpass-api.de');
+      expect(DEFAULT_OVERPASS_HOST).toBe('overpass.private.coffee');
+      expect(JSON.stringify(t.Resources)).not.toContain('overpass-api.de');
       expect(ofType('AWS::SSM::Parameter')).toEqual([]);
       expect(fn.Properties.VpcConfig).toBeUndefined();
       expect(ofType('AWS::EC2::VPC')).toEqual([]);
       expect(ofType('AWS::EC2::NatGateway')).toEqual([]);
+    });
+
+    it('takes the host from the context, or none, and refuses an invalid one at synth', () => {
+      expect(overpassHostOf(stage, undefined)).toBe('overpass.private.coffee');
+      expect(overpassHostOf(stage, 'overpass.example.eu')).toBe('overpass.example.eu');
+      expect(overpassHostOf(stage, '')).toBe('');
+      for (const bad of ['https://x.example', 'x.example/path', 'UPPER.example', 'localhost', 3]) {
+        expect(() => overpassHostOf(stage, bad)).toThrow(/cupmark:overpassHost/);
+      }
+      const otherCore = testApp({ context: { stage, 'cupmark:overpassHost': 'ovp.dresel.systems' } }).stages[0]?.core;
+      if (otherCore === undefined) throw new Error('stage missing');
+      const resources = (Template.fromStack(otherCore).toJSON() as { Resources: Record<string, Resource> }).Resources;
+      const otherFn = Object.values(resources).find((r) => r.Type === 'AWS::Lambda::Function' && r.Properties.FunctionName === name);
+      const env = (otherFn?.Properties.Environment as { Variables: Json }).Variables;
+      expect(env.OVERPASS_HOST).toBe('ovp.dresel.systems');
     });
 
     it('routes GET /admin/nearby_shops on the admin API behind the operator authorizer, and on no other API', () => {

@@ -18,8 +18,6 @@ import type { ChainId, DistanceBand, NearbyShops, ShopKind } from '../generated/
 
 /** The fixed outbound User-Agent: no personal data (addendum 5 point 4). */
 export const OVERPASS_USER_AGENT = 'cupmark-operator-tools/1';
-/** The public EU instance, used when the stage names no other host. */
-export const DEFAULT_OVERPASS_HOST = 'overpass-api.de';
 export const OVERPASS_TIMEOUT_MS = 3000;
 export const SEARCH_RADIUS_M = 150;
 export const MAX_CANDIDATES = 3;
@@ -27,13 +25,13 @@ export const CACHE_TTL_MS = 10 * 60 * 1000;
 export const CACHE_MAX_ENTRIES = 64;
 export const RATE_LIMIT_PER_MINUTE = 12;
 /** An Overpass answer bigger than this is not read (`out ... 10` returns a few kilobytes). */
-const MAX_ANSWER_CHARS = 256 * 1024;
+const MAX_ANSWER_BYTES = 256 * 1024;
 
 /** The switch parameter: exactly the stage's own, so no other project's parameter can be named (invariant 9). */
 export const NEARBY_SWITCH_PARAMETER = /^\/cupmark\/(?:dev|prod)\/nearby-shops-enabled$/;
 export const NEARBY_SWITCH_PARAMETER_ENV = 'NEARBY_SHOPS_PARAMETER';
 export const OVERPASS_HOST_ENV = 'OVERPASS_HOST';
-/** A bare host name; a stage value that is not one falls back to the default. */
+/** A bare host name; any other value (or none) means there is no host and the lookup answers available false: no fallback to another host. */
 const HOST_NAME = /^(?=.{1,100}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
 // ---- tags to closed ids (by code only) ----
@@ -142,9 +140,12 @@ function bandOf(metres: number): DistanceBand | undefined {
 
 // ---- Overpass ----
 
+/** The shop values the mapping can use, as one constant regex for the query (so the 10 results are useful). Built from the mapping's own sets. */
+const WANTED_SHOPS = `^(${[...SUPERMARKET_SHOPS, ...ROASTER_SHOPS, ...OTHER_SHOPS, 'discount'].join('|')})$`;
+
 function overpassQuery(lat: number, lon: number): string {
   const around = `(around:${String(SEARCH_RADIUS_M)},${lat.toFixed(3)},${lon.toFixed(3)})`;
-  return `[out:json][timeout:3];(nwr${around}["shop"];nwr${around}["amenity"="cafe"];nwr${around}["craft"="roaster"];);out tags center 10;`;
+  return `[out:json][timeout:3];(nwr${around}["shop"~"${WANTED_SHOPS}"];nwr${around}["amenity"="cafe"];nwr${around}["craft"="roaster"];);out tags center 10;`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -189,13 +190,47 @@ function candidatesFrom(answer: unknown, lat: number, lon: number): NearbyShops[
 
 // ---- the lookup ----
 
-export type FetchLike = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; text(): Promise<string> }>;
+export interface FetchedAnswer {
+  readonly ok: boolean;
+  /** The Content-Length header, if any. */
+  readonly headers?: { get(name: string): string | null };
+  /** The body as a stream, read with a cap; absent: `text()` is used. */
+  readonly body?: ReadableStream<Uint8Array> | null;
+  text(): Promise<string>;
+}
+
+export type FetchLike = (url: string, init: { method: 'POST'; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<FetchedAnswer>;
+
+/** The answer's text, or undefined if it is larger than the cap (Content-Length first, then the stream is cut off at the cap). */
+async function readCapped(response: FetchedAnswer): Promise<string | undefined> {
+  const declared = Number(response.headers?.get('content-length') ?? '');
+  if (Number.isFinite(declared) && declared > MAX_ANSWER_BYTES) return undefined;
+  const stream = response.body;
+  if (stream === undefined || stream === null) {
+    const text = await response.text();
+    return Buffer.byteLength(text, 'utf8') > MAX_ANSWER_BYTES ? undefined : text;
+  }
+  const reader = stream.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_ANSWER_BYTES) {
+      await reader.cancel();
+      return undefined;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString('utf8');
+}
 
 export interface NearbyShopsOptions {
   /** True while the switch is on. Called once per lookup; the caller caches it (once per container). */
   readonly enabled: () => Promise<boolean>;
   readonly fetch: FetchLike;
-  /** The Overpass host name; absent or not a bare host name: the default. */
+  /** The Overpass host name; absent or not a bare host name: no lookup is made (available false). */
   readonly host?: string | undefined;
   /** Clock in milliseconds, for tests. */
   readonly now?: () => number;
@@ -211,7 +246,7 @@ const UNAVAILABLE: NearbyShops = { available: false, candidates: [] };
 
 export function createNearbyShops(options: NearbyShopsOptions): NearbyShopsLookup {
   const now = options.now ?? Date.now;
-  const host = options.host !== undefined && HOST_NAME.test(options.host) ? options.host : DEFAULT_OVERPASS_HOST;
+  const host = options.host !== undefined && HOST_NAME.test(options.host) ? options.host : undefined;
   const cache = new Map<string, { readonly body: NearbyShops; readonly until: number }>();
   const recent = new Map<string, number[]>();
   let inFlight = false;
@@ -228,7 +263,7 @@ export function createNearbyShops(options: NearbyShopsOptions): NearbyShopsLooku
     return false;
   };
 
-  const ask = async (latMilli: number, lonMilli: number): Promise<NearbyShops> => {
+  const ask = async (host: string, latMilli: number, lonMilli: number): Promise<NearbyShops> => {
     const lat = latMilli / 1000;
     const lon = lonMilli / 1000;
     const controller = new AbortController();
@@ -250,8 +285,8 @@ export function createNearbyShops(options: NearbyShopsOptions): NearbyShopsLooku
           signal: controller.signal,
         });
         if (!response.ok) return UNAVAILABLE;
-        const text = await response.text();
-        if (text.length > MAX_ANSWER_CHARS) return UNAVAILABLE;
+        const text = await readCapped(response);
+        if (text === undefined) return UNAVAILABLE;
         const candidates = candidatesFrom(JSON.parse(text) as unknown, lat, lon);
         return candidates === undefined ? UNAVAILABLE : NearbyShopsSchema.parse({ available: true, candidates });
       };
@@ -269,7 +304,7 @@ export function createNearbyShops(options: NearbyShopsOptions): NearbyShopsLooku
     async lookup(operator, latMilli, lonMilli) {
       const at = now();
       if (limited(operator, at)) return { kind: 'rate_limited' };
-      if (!(await options.enabled())) return { kind: 'answer', body: UNAVAILABLE };
+      if (host === undefined || !(await options.enabled())) return { kind: 'answer', body: UNAVAILABLE };
       // The key is the rounded point itself, not a wider tile: a neighbour in the same kilometre must get its own distances.
       const key = `${String(latMilli)},${String(lonMilli)}`;
       const hit = cache.get(key);
@@ -279,7 +314,7 @@ export function createNearbyShops(options: NearbyShopsOptions): NearbyShopsLooku
       if (inFlight) return { kind: 'answer', body: UNAVAILABLE };
       inFlight = true;
       try {
-        const body = await ask(latMilli, lonMilli);
+        const body = await ask(host, latMilli, lonMilli);
         if (body.available) {
           if (cache.size >= CACHE_MAX_ENTRIES) {
             const oldest = cache.keys().next();

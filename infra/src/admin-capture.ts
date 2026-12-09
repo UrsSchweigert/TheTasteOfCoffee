@@ -28,6 +28,7 @@ import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
+import { OVERPASS_HOST_CONTEXT_KEY, STAGE_SETTINGS } from './config.ts';
 import type { StageName } from './config.ts';
 import { OPERATOR_CAPTURE_PREFIX, OPERATOR_UPLOAD_PREFIX } from './data.ts';
 import type { CupmarkData } from './data.ts';
@@ -54,8 +55,20 @@ export function nearbyShopsSwitchParameter(stage: StageName): string {
   return `/cupmark/${stage}/nearby-shops-enabled`;
 }
 
-/** The public EU Overpass instance, the stage default (ADR 0088 addendum 5 point 4); a stage may name its own host. */
-export const DEFAULT_OVERPASS_HOST = 'overpass-api.de';
+/** A bare host name (same rule as the backend's); anything else fails the synth. */
+const HOST_NAME = /^(?=.{1,100}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+/**
+ * The Overpass host of a stage: the context `cupmark:overpassHost` if given, else the stage
+ * setting. '' means none. An invalid value fails the synth (the backend would never use it).
+ */
+export function overpassHostOf(stage: StageName, context: unknown): string {
+  const value = context ?? STAGE_SETTINGS[stage].overpassHost ?? '';
+  if (typeof value !== 'string' || (value !== '' && !HOST_NAME.test(value))) {
+    throw new Error(`Context "${OVERPASS_HOST_CONTEXT_KEY}" must be a bare lower-case host name, or empty for none`);
+  }
+  return value;
+}
 
 export interface CaptureRoute {
   readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -93,8 +106,6 @@ export interface CupmarkAdminCaptureProps {
   readonly httpApi: apigwv2.HttpApi;
   readonly authorizer: HttpUserPoolAuthorizer;
   readonly operatorClientId: string;
-  /** The Overpass host name for the nearby shops lookup. Default: the public EU instance. */
-  readonly overpassHost?: string;
   /** Reserved concurrency cap (no provisioned concurrency). */
   readonly concurrency: number;
 }
@@ -122,7 +133,7 @@ export class CupmarkAdminCapture extends Construct {
         PHOTO_BUCKET: photos.bucketName,
         // ADR 0088 addendum 5 (M11-T33): the switch's name (a name only, never a value) and the Overpass host.
         NEARBY_SHOPS_PARAMETER: nearbyShopsSwitchParameter(stage),
-        OVERPASS_HOST: props.overpassHost ?? DEFAULT_OVERPASS_HOST,
+        OVERPASS_HOST: overpassHostOf(stage, this.node.tryGetContext(OVERPASS_HOST_CONTEXT_KEY)),
       },
       statements: [
         new iam.PolicyStatement({
