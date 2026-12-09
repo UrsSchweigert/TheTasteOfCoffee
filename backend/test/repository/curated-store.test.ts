@@ -68,14 +68,17 @@ describe('an entry draft', () => {
     expect(entry).toMatchObject({ beanId, makerId: MAKER_X, name: 'Ethiopia Guji', revision: 1, barcode: BARCODE });
     expect(entry?.publishedRevision).toBeUndefined();
     const bean = table.get(`BEAN#${beanId}`, 'META');
-    expect(bean).toMatchObject({ status: 'draft', barcode: BARCODE, pickedAttributes: {}, operatorAttributes: {} });
+    expect(bean).toMatchObject({ status: 'draft', pickedAttributes: {}, operatorAttributes: {} });
+    // A draft holds no barcode and no BARCODE# pointer: the code stays in the entry until publish.
+    expect(bean).not.toHaveProperty('barcode');
     // Not in the review queue, no curated group, no operator attributes: nothing of the draft is in the bean.
     expect(bean).not.toHaveProperty('curated');
     expect(bean).not.toHaveProperty('gsi1pk');
-    expect(table.get(`BARCODE#${BARCODE}`, 'BEAN')).toMatchObject({ beanId });
-    // The app's reads do not see it.
+    expect(table.get(`BARCODE#${BARCODE}`, 'BEAN')).toBeUndefined();
+    // A scan of the code finds no bean, and a user's POST /beans with it still works.
     const repo = new Repository({ client: table.client, tableName: TABLE });
-    expect((await repo.getBeanByBarcode(BARCODE))?.status).toBe('draft');
+    expect(await repo.getBeanByBarcode(BARCODE)).toBeUndefined();
+    expect((await repo.createBean({ vocabularyVersion: 2, barcode: BARCODE, openFoodFactsMatch: false, pickedAttributes: { process: 'washed' } })).bean.barcode).toBe(BARCODE);
   });
 
   it('on a new bean without a barcode', async () => {
@@ -103,9 +106,13 @@ describe('an entry draft', () => {
     expect((await store.planEntrySave(save({ beanId: BEAN_B, barcode: BARCODE }))).kind).toBe('invalid');
     expect((await store.planEntrySave(save({ beanId: BEAN_A, barcode: '1234567890123' }))).kind).toBe('invalid');
     expect(await store.commit(ok(await store.planEntrySave(save({ beanId: BEAN_A, barcode: BARCODE }))))).toBe(true);
-    expect(table.get(`BEAN#${BEAN_A}`, 'META')).toMatchObject({ barcode: BARCODE });
-    expect(table.get(`BARCODE#${BARCODE}`, 'BEAN')).toMatchObject({ beanId: BEAN_A });
+    // The existing bean gets no barcode and no pointer until publish; the entry holds the draft's.
+    expect(table.get(`BEAN#${BEAN_A}`, 'META')).not.toHaveProperty('barcode');
+    expect(table.get(`BARCODE#${BARCODE}`, 'BEAN')).toBeUndefined();
     expect((await store.getEntry(BEAN_A))?.barcode).toBe(BARCODE);
+    // Another draft cannot hold the same code.
+    table.put(beanDoc('01JEA00000000000000000000C'));
+    expect((await store.planEntrySave(save({ beanId: '01JEA00000000000000000000C', barcode: BARCODE }))).kind).toBe('refused');
   });
 
   it('every write raises the revision by one, on the condition of the revision it read; a stale write is refused', async () => {
@@ -319,6 +326,28 @@ describe('makers', () => {
     expect((await store.planMakerSave({ makerId: '01JEM00000000000000000000Z', name: 'x' })).kind).toBe('not_found');
   });
 
+  it('a rename keeps an entry whose draft has unpublished changes unequal: revision stays above publishedRevision', async () => {
+    const { table, store } = setup();
+    table.put(makerDoc(MAKER_X, 'Old Name')).put(beanDoc(BEAN_A));
+    await store.commit(ok(await store.planEntrySave(save({ beanId: BEAN_A }))));
+    await store.commit(ok(await store.planPublication({ beanId: BEAN_A, publish: true, expectedRevision: 1 })));
+    await store.commit(ok(await store.planEntrySave(save({ beanId: BEAN_A, name: 'Changed', expectedRevision: 2 }))));
+    expect(await store.getEntry(BEAN_A)).toMatchObject({ revision: 3, publishedRevision: 2 });
+    expect(await store.commit(ok(await store.planMakerSave({ makerId: MAKER_X, name: 'New Name' })))).toBe(true);
+    expect(await store.getEntry(BEAN_A)).toMatchObject({ name: 'Changed', revision: 4, publishedRevision: 3 });
+    expect(table.get(`BEAN#${BEAN_A}`, 'META')).toMatchObject({ curated: { maker: 'New Name', name: 'Ethiopia Guji', revision: 3 } });
+  });
+
+  it('a rename of a maker with more than 40 published entries is invalid', async () => {
+    const { table, store } = setup();
+    table.put(makerDoc(MAKER_X, 'Old Name'));
+    for (let i = 0; i < 41; i += 1) {
+      const id = `01JEE${String(i).padStart(21, '0')}`;
+      table.put({ pk: 'CURATED_ENTRIES', sk: id, type: 'CURATED_ENTRY', beanId: id, makerId: MAKER_X, name: 'N', vocabularyVersion: 2, attributes: { process: 'washed' }, revision: 2, publishedRevision: 2, updatedAt: '2026-12-01T10:00:00.000Z' });
+    }
+    expect((await store.planMakerSave({ makerId: MAKER_X, name: 'New Name' })).kind).toBe('invalid');
+  });
+
   it('an entry published before a rename of its maker, and a rename that races a publish, cannot leave an old maker name', async () => {
     const { table, store } = setup();
     table.put(makerDoc(MAKER_X, 'Old Name')).put(beanDoc(BEAN_A));
@@ -326,6 +355,48 @@ describe('makers', () => {
     const publish = ok(await store.planPublication({ beanId: BEAN_A, publish: true, expectedRevision: 1 }));
     await store.commit(ok(await store.planMakerSave({ makerId: MAKER_X, name: 'New Name' })));
     expect(await store.commit(publish)).toBe(false);
+  });
+});
+
+describe('the draft barcode goes live at publish', () => {
+  it('publish claims the barcode for the bean in the same transaction; a code taken meanwhile refuses it', async () => {
+    const { table, store } = setup();
+    table.put(makerDoc(MAKER_X, 'Maker X')).put(beanDoc(BEAN_A)).put(beanDoc(BEAN_B));
+    await store.commit(ok(await store.planEntrySave(save({ beanId: BEAN_A, barcode: BARCODE }))));
+    await store.commit(ok(await store.planEntrySave(save({ beanId: BEAN_B }))));
+    const plan = ok(await store.planPublication({ beanId: BEAN_A, publish: true, expectedRevision: 1 }));
+    expect(await store.commit(plan)).toBe(true);
+    expect(table.get(`BEAN#${BEAN_A}`, 'META')).toMatchObject({ barcode: BARCODE });
+    expect(table.get(`BARCODE#${BARCODE}`, 'BEAN')).toMatchObject({ beanId: BEAN_A });
+    // Taken between the plan and the write: the transaction fails and nothing changes.
+    const other = setup();
+    other.table.put(makerDoc(MAKER_X, 'Maker X')).put(beanDoc(BEAN_A));
+    await other.store.commit(ok(await other.store.planEntrySave(save({ beanId: BEAN_A, barcode: BARCODE }))));
+    const racing = ok(await other.store.planPublication({ beanId: BEAN_A, publish: true, expectedRevision: 1 }));
+    other.table.put({ pk: `BARCODE#${BARCODE}`, sk: 'BEAN', beanId: BEAN_B });
+    expect(await other.store.commit(racing)).toBe(false);
+    expect(other.table.get(`BEAN#${BEAN_A}`, 'META')).not.toHaveProperty('curated');
+    // Taken before the plan: refused up front.
+    expect((await other.store.planPublication({ beanId: BEAN_A, publish: true, expectedRevision: 1 })).kind).toBe('refused');
+  });
+});
+
+describe('small rules', () => {
+  it('a decided submission keeps no photo ids', async () => {
+    const { table, store } = setup();
+    for (const item of store.newContributionItems({ contributionId: '01JEC00000000000000000000A', createdAt: '2026-12-08T09:00:00.000Z', contributorCode: 'ABCD234567', vocabularyVersion: 2, attributes: {}, photoIds: ['01JEP00000000000000000000A'], expiresAt: 2000000000 })) table.put(item);
+    expect(await store.commit(ok(await store.planRejection('01JEC00000000000000000000A')))).toBe(true);
+    expect((await store.getContribution('01JEC00000000000000000000A'))?.photoIds).toEqual([]);
+  });
+
+  it('a cursor whose id is not in the list is invalid', async () => {
+    const { table, store } = setup();
+    table.put(makerDoc(MAKER_X, 'Maker X')).put(makerDoc(MAKER_Y, 'Maker Y'));
+    const page = await store.listMakers({ limit: 1 });
+    expect(page.nextCursor).toBeDefined();
+    expect((await store.listMakers({ limit: 1, ...(page.nextCursor === undefined ? {} : { cursor: page.nextCursor }) })).items).toHaveLength(1);
+    const gone = Buffer.from('01JEM0000000000000000000ZZ').toString('base64url');
+    await expect(store.listMakers({ limit: 1, cursor: gone })).rejects.toThrow();
   });
 });
 

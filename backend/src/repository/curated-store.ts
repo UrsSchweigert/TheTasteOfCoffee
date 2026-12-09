@@ -46,7 +46,7 @@ import type { AuditDecision } from '../generated/audit.ts';
 import { newUlid } from '../ids/ulid.ts';
 import { conformsToVocabulary } from '../vocabulary/check.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
-import { CorruptItemError, InvalidValuesError } from './errors.ts';
+import { CorruptItemError, InvalidCursorError, InvalidValuesError } from './errors.ts';
 import { CuratedTextError, curatedMakerName, curatedName } from './curated-text.ts';
 import {
   PREFIX,
@@ -245,7 +245,9 @@ function pageOf<T>(sorted: readonly T[], idOf: (item: T) => string, options: { r
   if (options.cursor !== undefined) {
     const after = decodeCursor(options.cursor, (value) => IdSchema.safeParse(value).success);
     const at = sorted.findIndex((item) => idOf(item) === after);
-    start = at < 0 ? 0 : at + 1;
+    // A cursor whose item is gone (deleted since, or never listed) is not one this list issued.
+    if (at < 0) throw new InvalidCursorError('invalid cursor');
+    start = at + 1;
   }
   const limit = Math.min(Math.max(options.limit, 1), MAX_PAGE);
   const items = sorted.slice(start, start + limit);
@@ -531,7 +533,12 @@ export class CuratedStore {
       const bean = await this.#bean(entry.beanId);
       const revision = entry.revision + 1;
       if (bean === undefined || revision > MAX_REVISION) return { kind: 'invalid' };
-      versions.push(`${entry.beanId}:${String(entry.revision)}:${bean.updatedAt}`);
+      const seen = entry.publishedRevision;
+      if (seen === undefined) return { kind: 'invalid' };
+      // The app sees the published revision go up by one. An entry whose draft has unpublished changes (revision above published)
+      // keeps it that way: both go up by one, so the two never become equal and the draft still shows as unpublished.
+      const newPublished = seen + 1;
+      versions.push(`${entry.beanId}:${String(entry.revision)}:${String(seen)}:${bean.updatedAt}`);
       items.push(
         {
           Update: {
@@ -540,17 +547,17 @@ export class CuratedStore {
             UpdateExpression: 'SET curated.#maker = :maker, curated.#revision = :revision, updatedAt = :now',
             ConditionExpression: 'attribute_exists(curated) AND updatedAt = :read',
             ExpressionAttributeNames: { '#maker': 'maker', '#revision': 'revision' },
-            ExpressionAttributeValues: { ':maker': name, ':revision': revision, ':now': at, ':read': bean.updatedAt },
+            ExpressionAttributeValues: { ':maker': name, ':revision': newPublished, ':now': at, ':read': bean.updatedAt },
           },
         },
         {
           Update: {
             TableName: this.#table,
             Key: curatedEntryKey(entry.beanId),
-            UpdateExpression: 'SET #revision = :revision, publishedRevision = :revision, updatedAt = :now',
-            ConditionExpression: '#revision = :read AND attribute_exists(publishedRevision)',
+            UpdateExpression: 'SET #revision = :revision, publishedRevision = :published, updatedAt = :now',
+            ConditionExpression: '#revision = :read AND publishedRevision = :seen',
             ExpressionAttributeNames: { '#revision': 'revision' },
-            ExpressionAttributeValues: { ':revision': revision, ':now': at, ':read': entry.revision },
+            ExpressionAttributeValues: { ':revision': revision, ':published': newPublished, ':seen': seen, ':now': at, ':read': entry.revision },
           },
         },
       );
@@ -605,7 +612,8 @@ export class CuratedStore {
       if (input.expectedRevision !== undefined) return { kind: 'invalid' };
       beanId = newUlid(now.getTime());
       createdId = beanId;
-      beanBarcode = barcode;
+      // A draft never holds a BARCODE# pointer or a barcode of its own: until it is published a scan of this code finds no bean and a
+      // user's POST /beans with it still works. The barcode is kept in the entry only and claimed at publish.
       versions.push('bean:new');
       items.push({
         Put: {
@@ -621,16 +629,12 @@ export class CuratedStore {
             openFoodFactsMatch: false,
             pickedAttributes: {},
             operatorAttributes: {},
-            ...(barcode === undefined ? {} : { barcode }),
           },
           ConditionExpression: 'attribute_not_exists(pk)',
         },
       });
-      if (barcode !== undefined) {
-        if ((await this.#get(barcodeKey(barcode))) !== undefined) return { kind: 'refused' };
-        items.push({ Put: { TableName: this.#table, Item: { ...barcodeKey(barcode), type: ITEM_TYPE.barcode, beanId, barcode, createdAt: at }, ConditionExpression: 'attribute_not_exists(pk)' } });
-        versions.push('barcode:free');
-      }
+      if (barcode !== undefined && !(await this.#barcodeFreeFor(barcode, undefined))) return { kind: 'refused' };
+      if (barcode !== undefined) versions.push('barcode:free');
     } else {
       const bean = await this.#bean(beanId);
       if (bean === undefined || bean.record.status === 'rejected') return { kind: 'not_found' };
@@ -641,27 +645,16 @@ export class CuratedStore {
       beanBarcode = bean.record.bean.barcode;
       versions.push(`bean:${bean.updatedAt}`, `entry:${String(existingEntry?.revision ?? 0)}`);
       if (barcode !== undefined && beanBarcode !== undefined && barcode !== beanBarcode) return { kind: 'invalid' };
+      // A bean without a barcode gets none here: the entry keeps the draft's barcode, checked free now and claimed at publish.
       if (barcode !== undefined && beanBarcode === undefined) {
-        if ((await this.#get(barcodeKey(barcode))) !== undefined) return { kind: 'refused' };
-        beanBarcode = barcode;
+        if (!(await this.#barcodeFreeFor(barcode, beanId))) return { kind: 'refused' };
         versions.push('barcode:free');
-        items.push(
-          {
-            Update: {
-              TableName: this.#table,
-              Key: beanMetaKey(beanId),
-              UpdateExpression: 'SET barcode = :barcode, updatedAt = :now',
-              ConditionExpression: 'attribute_exists(pk) AND attribute_not_exists(barcode) AND updatedAt = :read',
-              ExpressionAttributeValues: { ':barcode': barcode, ':now': at, ':read': bean.updatedAt },
-            },
-          },
-          { Put: { TableName: this.#table, Item: { ...barcodeKey(barcode), type: ITEM_TYPE.barcode, beanId, barcode, createdAt: at }, ConditionExpression: 'attribute_not_exists(pk)' } },
-        );
-      } else {
-        items.push({ ConditionCheck: { TableName: this.#table, Key: beanMetaKey(beanId), ConditionExpression: 'attribute_exists(pk) AND updatedAt = :read', ExpressionAttributeValues: { ':read': bean.updatedAt } } });
       }
+      items.push({ ConditionCheck: { TableName: this.#table, Key: beanMetaKey(beanId), ConditionExpression: 'attribute_exists(pk) AND updatedAt = :read', ExpressionAttributeValues: { ':read': bean.updatedAt } } });
     }
 
+    // The bean's own barcode wins; otherwise the draft's new one, otherwise the one the draft already held.
+    const entryBarcode = beanBarcode ?? barcode ?? existingEntry?.barcode;
     const revision = (existingEntry?.revision ?? 0) + 1;
     if (revision > MAX_REVISION) return { kind: 'invalid' };
     if (input.imageId !== undefined && (input.removePicture === true || !IdSchema.safeParse(input.imageId).success || input.imageId === existingEntry?.imageId)) return { kind: 'invalid' };
@@ -677,7 +670,7 @@ export class CuratedStore {
           name,
           vocabularyVersion: input.vocabularyVersion,
           attributes: input.attributes,
-          ...(beanBarcode === undefined ? {} : { barcode: beanBarcode }),
+          ...(entryBarcode === undefined ? {} : { barcode: entryBarcode }),
           ...(imageId === undefined ? {} : { imageId }),
           revision,
           ...(existingEntry?.publishedRevision === undefined ? {} : { publishedRevision: existingEntry.publishedRevision }),
@@ -705,6 +698,12 @@ export class CuratedStore {
       audit: { decision: 'curated_entry_saved', subject: { kind: 'bean', id: beanId } },
       deletePhotoIds,
     };
+  }
+
+  /** True if no BARCODE# pointer and no other draft entry holds `barcode` (`own`: the bean whose draft this is). */
+  async #barcodeFreeFor(barcode: string, own: string | undefined): Promise<boolean> {
+    if ((await this.#get(barcodeKey(barcode))) !== undefined) return false;
+    return !(await this.listAllEntries()).some((entry) => entry.barcode === barcode && entry.beanId !== own);
   }
 
   /** Publishes the draft (copies it to the bean's `curated` group and `operatorAttributes`, verifies the bean) or unpublishes the entry. */
@@ -760,20 +759,37 @@ export class CuratedStore {
     versions.push(`maker:${maker.updatedAt}`);
     const curated = { name: entry.name, makerId: maker.makerId, maker: maker.name, ...(entry.imageId === undefined ? {} : { imageId: entry.imageId }), revision };
     // The bean's picks stay under the bean's vocabulary version; the published properties need the entry's, so the bean takes the higher one.
+    // This raises the version of the bean as a whole, so the picks of users written under the older version are read under the newer
+    // one; every version of the vocabulary keeps the ids of the older ones (contracts/vocabulary: a published version is never edited,
+    // a new version only adds), which is why this is safe.
     const version = Math.max(entry.vocabularyVersion, bean.record.bean.vocabulary_version);
+    // The draft's barcode goes live here and nowhere else: claimed in the same transaction, and refused if it was taken meanwhile.
+    const beanBarcode = bean.record.bean.barcode;
+    let claim: Item[] = [];
+    let barcodeSet = '';
+    const barcodeValues: Record<string, unknown> = {};
+    if (entry.barcode !== undefined && beanBarcode !== undefined && beanBarcode !== entry.barcode) return { kind: 'refused' };
+    if (entry.barcode !== undefined && beanBarcode === undefined) {
+      if (!(await this.#barcodeFreeFor(entry.barcode, input.beanId))) return { kind: 'refused' };
+      versions.push('barcode:free');
+      barcodeSet = ', barcode = :barcode';
+      barcodeValues[':barcode'] = entry.barcode;
+      claim = [{ Put: { TableName: this.#table, Item: { ...barcodeKey(entry.barcode), type: ITEM_TYPE.barcode, beanId: input.beanId, barcode: entry.barcode, createdAt: at }, ConditionExpression: 'attribute_not_exists(pk)' } }];
+    }
     return {
       kind: 'ok',
       items: [
+        ...claim,
         { ConditionCheck: { TableName: this.#table, Key: curatedMakerKey(maker.makerId), ConditionExpression: 'attribute_exists(pk) AND updatedAt = :read', ExpressionAttributeValues: { ':read': maker.updatedAt } } },
         {
           Update: {
             TableName: this.#table,
             Key: beanMetaKey(input.beanId),
             // Verifying leaves the review queue in the same write (the sparse index attributes go).
-            UpdateExpression: 'SET curated = :curated, operatorAttributes = :attributes, #status = :verified, vocabularyVersion = :version, updatedAt = :now REMOVE gsi1pk, gsi1sk',
-            ConditionExpression: 'attribute_exists(pk) AND updatedAt = :read',
+            UpdateExpression: `SET curated = :curated, operatorAttributes = :attributes, #status = :verified, vocabularyVersion = :version, updatedAt = :now${barcodeSet} REMOVE gsi1pk, gsi1sk`,
+            ConditionExpression: `attribute_exists(pk) AND updatedAt = :read${barcodeSet === '' ? '' : ' AND attribute_not_exists(barcode)'}`,
             ExpressionAttributeNames: { '#status': 'status' },
-            ExpressionAttributeValues: { ':curated': curated, ':attributes': entry.attributes, ':verified': 'verified', ':version': version, ':now': at, ':read': bean.updatedAt },
+            ExpressionAttributeValues: { ':curated': curated, ':attributes': entry.attributes, ':verified': 'verified', ':version': version, ':now': at, ':read': bean.updatedAt, ...barcodeValues },
           },
         },
         {
@@ -821,10 +837,10 @@ export class CuratedStore {
         Update: {
           TableName: this.#table,
           Key: contributionKey(contribution.contributionId),
-          UpdateExpression: 'SET #state = :to, gsi1pk = :queue, decidedAt = :now, expires_at = :expires',
+          UpdateExpression: 'SET #state = :to, gsi1pk = :queue, decidedAt = :now, expires_at = :expires, photoIds = :none',
           ConditionExpression: 'attribute_exists(pk) AND #state = :pending',
           ExpressionAttributeNames: { '#state': 'state' },
-          ExpressionAttributeValues: { ':to': to, ':queue': contributionQueuePartition(to), ':pending': 'pending', ':now': utcOf(now), ':expires': expires },
+          ExpressionAttributeValues: { ':to': to, ':queue': contributionQueuePartition(to), ':pending': 'pending', ':now': utcOf(now), ':expires': expires, ':none': [] },
         },
       },
       ...photos.map((photo) => ({ Delete: { TableName: this.#table, Key: { pk: photo.pk, sk: photo.sk }, ConditionExpression: 'attribute_exists(pk)' } })),
