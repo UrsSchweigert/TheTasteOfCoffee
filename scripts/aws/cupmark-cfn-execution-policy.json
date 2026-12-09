@@ -103,16 +103,85 @@
       ],
       "Resource": "*",
       "Condition": {
-        "StringEquals": { "aws:RequestedRegion": "${REGION}" }
+        "StringEquals": {
+          "aws:RequestedRegion": "${REGION}"
+        }
       }
+    },
+    {
+      "Sid": "CupmarkCloudFrontCreate",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateOriginAccessControl",
+        "cloudfront:CreateResponseHeadersPolicy"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CupmarkCloudFrontManage",
+      "Effect": "Allow",
+      "Action": [
+        "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig",
+        "cloudfront:UpdateDistribution",
+        "cloudfront:DeleteDistribution",
+        "cloudfront:TagResource",
+        "cloudfront:UntagResource",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:GetOriginAccessControlConfig",
+        "cloudfront:UpdateOriginAccessControl",
+        "cloudfront:DeleteOriginAccessControl",
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:GetResponseHeadersPolicyConfig",
+        "cloudfront:UpdateResponseHeadersPolicy",
+        "cloudfront:DeleteResponseHeadersPolicy",
+        "cloudfront:GetCachePolicy",
+        "cloudfront:GetOriginRequestPolicy"
+      ],
+      "Resource": [
+        "arn:aws:cloudfront::${ACCOUNT}:distribution/*",
+        "arn:aws:cloudfront::${ACCOUNT}:origin-access-control/*",
+        "arn:aws:cloudfront::${ACCOUNT}:response-headers-policy/*",
+        "arn:aws:cloudfront::*:cache-policy/*",
+        "arn:aws:cloudfront::*:origin-request-policy/*"
+      ]
     },
     {
       "Sid": "DenyEverythingOutsideEuCentral1",
       "Effect": "Deny",
-      "NotAction": ["iam:*", "sts:*", "support:*", "budgets:*"],
+      "NotAction": [
+        "iam:*",
+        "sts:*",
+        "support:*",
+        "budgets:*",
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateOriginAccessControl",
+        "cloudfront:CreateResponseHeadersPolicy",
+        "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig",
+        "cloudfront:UpdateDistribution",
+        "cloudfront:DeleteDistribution",
+        "cloudfront:TagResource",
+        "cloudfront:UntagResource",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:GetOriginAccessControlConfig",
+        "cloudfront:UpdateOriginAccessControl",
+        "cloudfront:DeleteOriginAccessControl",
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:GetResponseHeadersPolicyConfig",
+        "cloudfront:UpdateResponseHeadersPolicy",
+        "cloudfront:DeleteResponseHeadersPolicy",
+        "cloudfront:GetCachePolicy",
+        "cloudfront:GetOriginRequestPolicy"
+      ],
       "Resource": "*",
       "Condition": {
-        "StringNotEquals": { "aws:RequestedRegion": "${REGION}" }
+        "StringNotEquals": {
+          "aws:RequestedRegion": "${REGION}"
+        }
       }
     },
     {
@@ -122,7 +191,6 @@
         "route53:*",
         "route53domains:*",
         "route53resolver:*",
-        "cloudfront:*",
         "acm:*",
         "wafv2:*",
         "waf:*",
@@ -135,9 +203,46 @@
         "kms:CreateKey",
         "ec2:CreateNatGateway",
         "ec2:CreateVpc*",
-        "lambda:PutProvisionedConcurrencyConfig"
+        "lambda:PutProvisionedConcurrencyConfig",
+        "cloudfront:CreateFunction",
+        "cloudfront:CreateAnycastIpList",
+        "cloudfront:CreateMonitoringSubscription",
+        "cloudfront:AssociateAlias",
+        "cloudfront:CreateRealtimeLogConfig",
+        "cloudfront:CreateKeyValueStore",
+        "cloudfront:CreateStreamingDistribution"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "DenyCloudFrontUntaggedCreate",
+      "Effect": "Deny",
+      "Action": [
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateDistributionWithTags"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestTag/project": "cupmark"
+        }
+      }
+    },
+    {
+      "Sid": "DenyCloudFrontForeignDistributions",
+      "Effect": "Deny",
+      "Action": [
+        "cloudfront:UpdateDistribution",
+        "cloudfront:DeleteDistribution",
+        "cloudfront:TagResource",
+        "cloudfront:UntagResource"
+      ],
+      "Resource": "arn:aws:cloudfront::${ACCOUNT}:distribution/*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:ResourceTag/project": "cupmark"
+        }
+      }
     },
     {
       "Sid": "DenyExistingSharedResources",

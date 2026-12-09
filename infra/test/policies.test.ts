@@ -206,7 +206,8 @@ describe('CupmarkCfnExecution and the bootstrap version parameter', () => {
     const resources = ssmAllows.flatMap((s) => list(s.Resource)).filter((r) => r.startsWith('arn:aws:ssm:'));
     expect(resources.sort()).toEqual([`arn:aws:ssm:${REGION}:${FAKE_ACCOUNT}:parameter/cupmark/*`, version].sort());
     const starResource = execution.filter((s) => s.Effect === 'Allow' && list(s.Resource).includes('*'));
-    expect(starResource.map((s) => s.Sid)).toEqual(['ServicesThatCannotBeNameScoped']);
+    // The other wildcard resource: CloudFront create actions, which take no resource ARN (tag-checked by a Deny).
+    expect(starResource.map((s) => s.Sid)).toEqual(['ServicesThatCannotBeNameScoped', 'CupmarkCloudFrontCreate']);
     expect(list(starResource[0]?.Action)).toEqual(['apigateway:*', 'cognito-idp:*', 'cognito-identity:*']);
   });
 });
@@ -357,5 +358,99 @@ describe('the boundary stays narrow', () => {
     const table = (name: string) => `arn:aws:dynamodb:${REGION}:${FAKE_ACCOUNT}:table/${name}`;
     expect(allows(boundary, 'dynamodb:ConditionCheckItem', table('cupmark-dev-main'))).toBe(true);
     expect(allows(boundary, 'dynamodb:ConditionCheckItem', table('other-main'))).toBe(false);
+  });
+});
+
+describe('CupmarkCfnExecution and the admin page CloudFront distribution (ADR 0048)', () => {
+  const rawText = readFileSync(new URL('../../scripts/aws/cupmark-cfn-execution-policy.json', import.meta.url), 'utf8');
+  const allowed = [
+    'cloudfront:CreateDistribution',
+    'cloudfront:CreateOriginAccessControl',
+    'cloudfront:CreateResponseHeadersPolicy',
+    'cloudfront:GetDistribution',
+    'cloudfront:GetDistributionConfig',
+    'cloudfront:UpdateDistribution',
+    'cloudfront:DeleteDistribution',
+    'cloudfront:TagResource',
+    'cloudfront:UntagResource',
+    'cloudfront:ListTagsForResource',
+    'cloudfront:GetOriginAccessControl',
+    'cloudfront:GetOriginAccessControlConfig',
+    'cloudfront:UpdateOriginAccessControl',
+    'cloudfront:DeleteOriginAccessControl',
+    'cloudfront:GetResponseHeadersPolicy',
+    'cloudfront:GetResponseHeadersPolicyConfig',
+    'cloudfront:UpdateResponseHeadersPolicy',
+    'cloudfront:DeleteResponseHeadersPolicy',
+    'cloudfront:GetCachePolicy',
+    'cloudfront:GetOriginRequestPolicy',
+  ];
+  const feeBearing = [
+    'cloudfront:CreateFunction',
+    'cloudfront:CreateAnycastIpList',
+    'cloudfront:CreateMonitoringSubscription',
+    'cloudfront:AssociateAlias',
+    'cloudfront:CreateRealtimeLogConfig',
+    'cloudfront:CreateKeyValueStore',
+    'cloudfront:CreateStreamingDistribution',
+  ];
+  const cloudfront = (v: string | string[] | undefined): string[] => list(v).filter((a) => /^cloudfront:/i.test(a));
+  const dist = `arn:aws:cloudfront::${FAKE_ACCOUNT}:distribution/E1ABCDEF`;
+
+  it('uses no cloudfront wildcard anywhere, as Allow, Deny or NotAction', () => {
+    for (const s of execution) {
+      for (const a of [...list(s.Action), ...list(s.NotAction)]) expect(a, `${s.Sid}: ${a}`).not.toMatch(/^cloudfront:.*[*?]/i);
+    }
+    expect(rawText).not.toMatch(/cloudfront:\*/i);
+  });
+
+  it('allows exactly the listed CloudFront actions, and nothing else', () => {
+    const got = execution.filter((s) => s.Effect === 'Allow').flatMap((s) => cloudfront(s.Action));
+    expect([...got].sort()).toEqual([...allowed].sort());
+  });
+
+  it('exempts exactly those actions, and no CloudFront wildcard, from the eu-central-1 rule (CloudFront calls carry us-east-1)', () => {
+    const region = execution.find((s) => s.Sid === 'DenyEverythingOutsideEuCentral1');
+    expect(region?.Effect).toBe('Deny');
+    expect([...cloudfront(region?.NotAction)].sort()).toEqual([...allowed].sort());
+  });
+
+  it('denies the fee-bearing and foreign CloudFront actions explicitly', () => {
+    const denied = execution.filter((s) => s.Effect === 'Deny' && s.Condition === undefined).flatMap((s) => cloudfront(s.Action));
+    for (const a of feeBearing) {
+      expect(denied, a).toContain(a);
+      expect(allows(execution, a, '*'), a).toBe(false);
+      expect(allows(execution, a, dist), a).toBe(false);
+    }
+    expect(allows(execution, 'cloudfront:CreateInvalidation', dist)).toBe(false);
+    expect(allows(execution, 'cloudfront:AssociateAlias', dist)).toBe(false);
+  });
+
+  it('lets CloudFormation manage a distribution, an access control and a headers policy of this account only', () => {
+    expect(allows(execution, 'cloudfront:CreateDistribution', '*')).toBe(true);
+    expect(allows(execution, 'cloudfront:UpdateDistribution', dist)).toBe(true);
+    expect(allows(execution, 'cloudfront:DeleteOriginAccessControl', `arn:aws:cloudfront::${FAKE_ACCOUNT}:origin-access-control/E1`)).toBe(true);
+    expect(allows(execution, 'cloudfront:UpdateResponseHeadersPolicy', `arn:aws:cloudfront::${FAKE_ACCOUNT}:response-headers-policy/p1`)).toBe(true);
+    expect(allows(execution, 'cloudfront:UpdateDistribution', 'arn:aws:cloudfront::999999999999:distribution/E1')).toBe(false);
+    expect(allows(execution, 'cloudfront:UpdateDistribution', `arn:aws:cloudfront::${FAKE_ACCOUNT}:streaming-distribution/E1`)).toBe(false);
+  });
+
+  it('refuses untagged creates and changes to distributions not tagged project=cupmark (invariant 9)', () => {
+    const create = execution.find((s) => s.Sid === 'DenyCloudFrontUntaggedCreate');
+    expect(create?.Effect).toBe('Deny');
+    expect(list(create?.Action)).toContain('cloudfront:CreateDistribution');
+    expect(create?.Condition).toEqual({ StringNotEquals: { 'aws:RequestTag/project': 'cupmark' } });
+    const foreign = execution.find((s) => s.Sid === 'DenyCloudFrontForeignDistributions');
+    expect(foreign?.Effect).toBe('Deny');
+    expect([...list(foreign?.Action)].sort()).toEqual(
+      ['cloudfront:DeleteDistribution', 'cloudfront:TagResource', 'cloudfront:UntagResource', 'cloudfront:UpdateDistribution'],
+    );
+    expect(foreign?.Resource).toBe(`arn:aws:cloudfront::${FAKE_ACCOUNT}:distribution/*`);
+    expect(foreign?.Condition).toEqual({ StringNotEquals: { 'aws:ResourceTag/project': 'cupmark' } });
+  });
+
+  it('stays under the 6144-character limit of a managed policy (spaces excluded, placeholders filled in)', () => {
+    const filled = rawText.replaceAll('${ACCOUNT}', '123456789012').replaceAll('${REGION}', REGION).replace(/\s/g, '');
+    expect(filled.length).toBeLessThan(6144);
   });
 });
