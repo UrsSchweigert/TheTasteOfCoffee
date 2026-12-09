@@ -33,6 +33,14 @@ final class DenseListsUITests: XCTestCase {
         return seen.count
     }
 
+    /// The smallest count for the screen at hand. The limits were set on an iPhone 16 (852 pt high); a 667 pt phone (iPhone SE)
+    /// has the same bars above and below, so it shows fewer whole rows. `compact` is the limit for a window under 800 pt; the
+    /// tall limit is not lowered.
+    @MainActor
+    private func smallest(_ tall: Int, compact: Int, in app: XCUIApplication) -> Int {
+        app.windows.firstMatch.frame.height < 800 ? compact : tall
+    }
+
     @MainActor
     private func report(_ name: String, _ count: Int) {
         print("ROWCOUNT \(name) \(count)")
@@ -50,21 +58,21 @@ final class DenseListsUITests: XCTestCase {
         XCTAssertTrue(germany.waitForExistence(timeout: 15))
         let countries = visibleRows("catalogue-country-", in: app)
         report("countries", countries)
-        XCTAssertGreaterThanOrEqual(countries, 8, "countries on a screen")
+        XCTAssertGreaterThanOrEqual(countries, smallest(8, compact: 7, in: app), "countries on a screen")
         germany.tap()
 
         let roaster = app.buttons["catalogue-roaster-\(roasterID)"]
         XCTAssertTrue(roaster.waitForExistence(timeout: 15))
         let roasters = visibleRows("catalogue-roaster-", in: app)
         report("roasters", roasters)
-        XCTAssertGreaterThanOrEqual(roasters, 13, "roasters on a screen")
+        XCTAssertGreaterThanOrEqual(roasters, smallest(13, compact: 10, in: app), "roasters on a screen")
         roaster.tap()
 
         XCTAssertTrue(UITestKit.element("catalogue-browse-roaster", in: app).waitForExistence(timeout: 15))
         XCTAssertTrue(UITestKit.element("catalogue-browse-coffee-\(UITestKitIDs.pickCoffee)", in: app).waitForExistence(timeout: 15))
         let coffees = visibleRows("catalogue-browse-coffee-", in: app)
         report("coffees", coffees)
-        XCTAssertGreaterThanOrEqual(coffees, 6, "coffees on a screen, with the header of the page")
+        XCTAssertGreaterThanOrEqual(coffees, smallest(6, compact: 4, in: app), "coffees on a screen, with the header of the page")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "dense-roaster-page"
         screenshot.lifetime = .keepAlways
@@ -84,7 +92,7 @@ final class DenseListsUITests: XCTestCase {
         let apple = app.buttons.matching(identifier: "near-me-apple").allElementsBoundByIndex.filter { app.windows.firstMatch.frame.contains($0.frame) }.count
         let rows = visibleRows("near-me-roaster-", in: app) + apple
         report("near-me", rows)
-        XCTAssertGreaterThanOrEqual(rows, 12, "roasters near me on a screen")
+        XCTAssertGreaterThanOrEqual(rows, smallest(12, compact: 8, in: app), "roasters near me on a screen")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "dense-near-me"
         screenshot.lifetime = .keepAlways
