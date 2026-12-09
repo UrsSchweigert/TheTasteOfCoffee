@@ -160,9 +160,11 @@ describe('what the built page loads', () => {
     const sw = readFileSync(join(out, 'sw.js'), 'utf8');
     expect(sw).not.toMatch(/https?:\/\//);
     expect(sw).not.toMatch(/importScripts/);
-    // Only the four shell files are named; no API, config, token or photo path.
+    // Only the shell files and config.json are named; no API, config, token or photo path.
     expect(sw).toContain('app.css');
-    expect(sw).not.toMatch(/config\.json|\/admin\/|oauth2|localStorage|sessionStorage/);
+    expect(sw).toContain('config.json');
+    expect(sw).not.toMatch(/\/admin\/|oauth2|localStorage|sessionStorage|token/i);
+    expect(sw).toContain('ignoreSearch');
   });
 
   it('is allowed by the content security policy of the hosting: a same-origin worker, the photo bucket for the upload', () => {

@@ -2,11 +2,17 @@
 // not repeated here: the vocabulary file is bundled and is the only definition. A label is
 // the id with spaces for underscores; an id that is not in its list is not shown as an id.
 import audit from '../../contracts/audit/v4/audit.json';
+import contractIds from './contract-ids.json';
 
 export type AuditList = 'actors' | 'processes' | 'subject_kinds' | 'modes' | 'decisions' | 'reasons' | 'count_keys' | 'shop_kinds';
 
 export function idsOf(list: AuditList): readonly string[] {
   return audit.lists[list].map((entry) => entry.id);
+}
+
+/** Ids of a closed list of the admin contract (angle, photo_state, capture_state), bundled from it. */
+export function contractIdsOf(list: 'angle' | 'photo_state' | 'capture_state'): readonly string[] {
+  return contractIds[list];
 }
 
 export function isId(list: AuditList, value: unknown): value is string {

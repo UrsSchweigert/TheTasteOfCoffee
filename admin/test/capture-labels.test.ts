@@ -1,26 +1,19 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ADMIN_DIR } from '../scripts/build.ts';
-import { ANGLE_LABELS, CAPTURE_STATE_LABELS, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, idsOf, pick, setLanguage } from '../src/labels.ts';
+import { IDS_FILE, extractIds, renderIds } from '../scripts/contract-ids.ts';
+import { ANGLE_LABELS, CAPTURE_STATE_LABELS, contractIdsOf, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, idsOf, pick, setLanguage } from '../src/labels.ts';
 import { t, textFor, textKeys } from '../src/capture/strings.ts';
 
-const spec = readFileSync(join(ADMIN_DIR, '..', 'contracts', 'admin.openapi.yaml'), 'utf8');
+const spec = extractIds();
+const contractEnum = (name: string): string[] => spec[name] ?? [];
 
-/** The enum of the schema marked with `x-admin-enum: <name>`. */
-function contractEnum(name: string): string[] {
-  const at = spec.indexOf(`x-admin-enum: ${name}\n`);
-  expect(at, name).toBeGreaterThan(0);
-  const block = spec.slice(at).split('enum:\n')[1] ?? '';
-  const ids: string[] = [];
-  for (const line of block.split('\n')) {
-    const m = /^\s+- ([a-z_]+)$/.exec(line);
-    if (m === null) break;
-    ids.push(m[1] ?? '');
-  }
-  return ids;
-}
+describe('the bundled contract ids', () => {
+  it('are the ones in contracts/admin.openapi.yaml (run npm run build to refresh)', () => {
+    expect(readFileSync(IDS_FILE, 'utf8')).toBe(renderIds());
+    expect(contractIdsOf('angle')).toEqual(['front', 'back', 'side', 'other']);
+  });
+});
 
 describe('labels cover every id of the contract, in German and English', () => {
   it('shop kinds (audit v4)', () => {

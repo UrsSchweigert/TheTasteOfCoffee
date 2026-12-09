@@ -244,6 +244,7 @@ describe('the view', () => {
 
   it('says the browser cannot keep a queue when there is no IndexedDB', () => {
     const host = document.createElement('div');
+    document.body.replaceChildren(host);
     const view = createCaptureView({
       queue: undefined, storage: window.sessionStorage, events: new EventTarget(), isOnline: () => true, now: () => 0,
       setTimer: () => 0, clearTimer: () => undefined, objectUrl: () => undefined, onUnauthorized: () => undefined,
@@ -256,7 +257,55 @@ describe('the view', () => {
   });
 });
 
+describe('when another view opens', () => {
+  it('does not draw over it: uploads go on in the background, the other view stays', async () => {
+    const m = await accepted();
+    button(m.host, 'Cafe').click();
+    await settle();
+    await take(m);
+    button(m.host, 'Skip').click();
+    await settle();
+    // The page empties the content area and shows the audit view there.
+    const audit = document.createElement('h2');
+    audit.textContent = 'Audit log';
+    m.host.replaceChildren(audit);
+    m.r.server.s3Fails = 1;
+    await take(m).catch(() => undefined);
+    m.events.dispatchEvent(new Event('online'));
+    m.events.dispatchEvent(new Event('offline'));
+    await m.r.queue.pump();
+    m.r.server.clock.now += 400000;
+    m.events.dispatchEvent(new Event('online'));
+    await settle();
+    expect(m.host.children).toHaveLength(1);
+    expect(m.host.firstElementChild?.textContent).toBe('Audit log');
+    expect((await m.r.queue.snapshot()).counts.uploaded).toBeGreaterThan(0);
+  });
+
+  it('keeps the reminder near the capture button', async () => {
+    const m = await accepted();
+    button(m.host, 'Cafe').click();
+    await settle();
+    expect(m.host.querySelector('.reminder')?.textContent).toBe('Packaging only, no people');
+    expect(m.host.querySelector('.capture + .reminder')).not.toBeNull();
+  });
+});
+
 describe('in the page', () => {
+  it('says offline instead of offering a sign-in when the page is opened without a connection', async () => {
+    document.body.replaceChildren();
+    const root = document.createElement('div');
+    document.body.append(root);
+    const { fetchFn } = fakeFetch(() => ({ status: 404 }));
+    await startApp({
+      root, fetchFn, storage: window.sessionStorage, crypto: webcrypto as unknown as Crypto, pageUrl: PAGE_URL, search: '',
+      now: () => 0, navigate: () => undefined, clearSearch: () => undefined,
+      capture: { indexedDB: undefined, encode: fakeEncoder(), events: new EventTarget(), isOnline: () => false, setTimer: () => 0, clearTimer: () => undefined, objectUrl: () => undefined, newId: () => 'x' },
+    });
+    expect(root.textContent).toContain('You are offline. Sign in when you are connected again');
+    expect(root.querySelector('button')).toBeNull();
+  });
+
   it('opens from the bottom menu once signed in', async () => {
     document.body.replaceChildren();
     const root = document.createElement('div');

@@ -61,7 +61,8 @@ export async function startApp(deps: AppDeps): Promise<void> {
 
   const config = await loadConfig(deps.fetchFn);
   if (config === undefined) {
-    showMessage('The page is not configured.', false);
+    // Offline at a reload the token is gone (it is kept in memory only) and sign-in needs the network.
+    showMessage(deps.capture?.isOnline() === false ? t('offlineSignIn') : 'The page is not configured.', false);
     return;
   }
   const auth: AuthDeps = {
@@ -76,6 +77,10 @@ export async function startApp(deps: AppDeps): Promise<void> {
 
   const result = await completeSignIn(auth, deps.search);
   if (result !== undefined) deps.clearSearch();
+  if (result === undefined && deps.capture?.isOnline() === false) {
+    showMessage(t('offlineSignIn'), false);
+    return;
+  }
   if (result === undefined) {
     showMessage('Sign in with your admin account.', true, auth);
     return;

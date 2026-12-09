@@ -24,13 +24,15 @@ export interface Server {
   log: string[];
   /** Answers to force, by route key (for example `POST /admin/visits`), consumed in order. */
   forced: Map<string, (number | 'throw')[]>;
+  /** Photo ids whose object reached S3. */
+  objects: Set<string>;
   s3Fails: number;
   counter: number;
   clock: { now: number };
 }
 
 export function makeServer(): Server {
-  return { visits: [], captures: new Map(), photos: new Map(), uploaded: [], completed: [], deleted: [], targetBodies: [], log: [], forced: new Map(), s3Fails: 0, counter: 0, clock: { now: 1_000_000 } };
+  return { visits: [], captures: new Map(), photos: new Map(), uploaded: [], completed: [], deleted: [], targetBodies: [], log: [], forced: new Map(), objects: new Set(), s3Fails: 0, counter: 0, clock: { now: 1_000_000 } };
 }
 
 function target(photoId: string): unknown {
@@ -73,6 +75,7 @@ export function serverFetch(server: Server): { fetchFn: typeof fetch; calls: { u
       const file = body.get('file');
       expectOrder(body);
       server.uploaded.push(String(body.get('key')));
+      server.objects.add(String(body.get('key')).replace('uploads/operator/', '').replace('.jpg', ''));
       return { status: file instanceof Blob ? 204 : 400 };
     }
     if (key === 'POST /admin/visits') {
@@ -96,7 +99,9 @@ export function serverFetch(server: Server): { fetchFn: typeof fetch; calls: { u
       return { status: 201, body: target(id) };
     }
     if (key === 'POST /admin/captures/:id/photos/:id/complete') {
-      server.completed.push(path.split('/')[5] ?? '');
+      const pid = path.split('/')[5] ?? '';
+      if (!server.objects.has(pid)) return { status: 409 };
+      server.completed.push(pid);
       return { status: 200, body: { photo_id: path.split('/')[5], state: 'uploaded' } };
     }
     if (key === 'DELETE /admin/captures/:id/photos/:id') {

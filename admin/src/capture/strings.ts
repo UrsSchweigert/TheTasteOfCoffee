@@ -24,7 +24,10 @@ const TEXTS = {
   deleteBag: { en: 'Delete bag', de: 'Packung löschen' },
   deleteBagAsk: { en: 'Delete this bag and all its photos?', de: 'Diese Packung mit allen Fotos löschen?' },
   person: { en: 'Person in photo', de: 'Person im Foto' },
-  personAsk: { en: 'A person is in this photo? It is deleted and never uploaded.', de: 'Eine Person ist im Foto? Es wird gelöscht und nie hochgeladen.' },
+  personAsk: {
+    en: 'A person is in this photo? It is removed before upload, or deleted on the server if it is already uploaded.',
+    de: 'Eine Person ist im Foto? Es wird vor dem Upload entfernt oder, wenn es schon hochgeladen ist, auf dem Server gelöscht.',
+  },
   yes: { en: 'Yes, do it', de: 'Ja, ausführen' },
   cancel: { en: 'Cancel', de: 'Abbrechen' },
   anglePrompt: { en: 'Which side is this? (optional)', de: 'Welche Seite ist das? (optional)' },
@@ -44,6 +47,10 @@ const TEXTS = {
   },
   offline: { en: 'No connection. Photos wait and upload when it is back.', de: 'Keine Verbindung. Fotos warten und werden hochgeladen, sobald sie zurück ist.' },
   signInAgain: { en: 'Your session ended. Sign in again; the photos are kept.', de: 'Die Sitzung ist abgelaufen. Melde dich neu an; die Fotos bleiben erhalten.' },
+  offlineSignIn: {
+    en: 'You are offline. Sign in when you are connected again. Photos in the queue are kept.',
+    de: 'Du bist offline. Melde dich an, sobald du wieder verbunden bist. Fotos in der Warteschlange bleiben erhalten.',
+  },
   none: { en: 'Nothing waiting.', de: 'Nichts wartet.' },
 } as const;
 

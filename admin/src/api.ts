@@ -177,6 +177,11 @@ export function parseUploadTarget(value: unknown): UploadTarget | undefined {
     if (typeof field !== 'string' || !pattern.test(field)) return undefined;
     out.push([formName, field]);
   }
+  // The key names this photo, and the bucket is the host of the url: a target for anything else is refused.
+  const key = fields.key;
+  const bucket = fields.bucket;
+  if (key !== `uploads/operator/${value.photo_id}.jpg`) return undefined;
+  if (typeof bucket !== 'string' || new URL(url).hostname !== `${bucket}.s3.eu-central-1.amazonaws.com`) return undefined;
   return { photo_id: value.photo_id, url, fields: out };
 }
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FALLBACK_EDGE, MAX_EDGE, SOFT_LIMIT_BYTES, THUMB_EDGE, fitSize, prepare } from '../src/capture/images.ts';
 import { IdbStore, MemoryStore } from '../src/capture/store.ts';
 import type { PhotoRecord } from '../src/capture/store.ts';
+import { parseUploadTarget } from '../src/api.ts';
 import { fakeEncoder, jpeg, makeServer, rig } from './capture-helpers.ts';
 import { fakeIndexedDB } from './fake-idb.ts';
 
@@ -77,5 +78,51 @@ describe('the IndexedDB store', () => {
     const m = new MemoryStore();
     await m.put('photos', photo('x'));
     expect(await m.all('photos')).toHaveLength(1);
+  });
+});
+
+describe('a target from the server is checked before anything is sent', () => {
+  const ID = '01HZX3K9Q7M2N4P5R6S8T0V1WX';
+  const good = (): Record<string, unknown> => ({
+    photo_id: ID,
+    expires_at: '2026-12-09T12:10:00Z',
+    max_bytes: 8388608,
+    upload: {
+      url: 'https://cupmark-dev-photos-123456789012.s3.eu-central-1.amazonaws.com/',
+      fields: {
+        key: `uploads/operator/${ID}.jpg`, bucket: 'cupmark-dev-photos-123456789012', content_type: 'image/jpeg', policy: 'eyJ4Ijoie30ifQ==',
+        x_amz_algorithm: 'AWS4-HMAC-SHA256', x_amz_credential: 'ASIAEXAMPLEEXAMPLE1/20261209/eu-central-1/s3/aws4_request',
+        x_amz_date: '20261209T120000Z', x_amz_signature: 'a'.repeat(64),
+      },
+    },
+  });
+  const change = (mutate: (t: Record<string, unknown>) => void): unknown => {
+    const t = good();
+    mutate(t);
+    return t;
+  };
+  const fields = (t: Record<string, unknown>): Record<string, unknown> => (t.upload as { fields: Record<string, unknown> }).fields;
+
+  it('accepts the good one, with form names as S3 expects', () => {
+    const target = parseUploadTarget(good());
+    expect(target?.fields.map(([n]) => n)).toContain('X-Amz-Signature');
+  });
+
+  it('refuses a key of another photo, a bucket that is not the host, another host, and a missing field', () => {
+    expect(parseUploadTarget(change((t) => { fields(t).key = 'uploads/operator/01HZX3K9Q7M2N4P5R6S8T0V1WY.jpg'; }))).toBeUndefined();
+    expect(parseUploadTarget(change((t) => { fields(t).bucket = 'cupmark-prod-photos'; }))).toBeUndefined();
+    expect(parseUploadTarget(change((t) => { (t.upload as { url: string }).url = 'https://evil.example.com/'; }))).toBeUndefined();
+    expect(parseUploadTarget(change((t) => { delete fields(t).policy; }))).toBeUndefined();
+    expect(parseUploadTarget(change((t) => { t.photo_id = 'not-an-id'; }))).toBeUndefined();
+  });
+
+  it('is refused by the queue: nothing goes to the bucket and the photo fails after the tries', async () => {
+    const r = rig();
+    await r.queue.startVisit('cafe');
+    await r.queue.addPhoto(jpeg());
+    await r.queue.releaseHeld();
+    r.server.forced.set('POST /admin/captures/:id/photos', [200]);
+    await r.queue.pump();
+    expect(r.server.uploaded).toEqual([]);
   });
 });

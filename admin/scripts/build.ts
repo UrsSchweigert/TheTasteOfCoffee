@@ -5,10 +5,12 @@ import { copyFileSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { writeIds } from './contract-ids.ts';
 
 export const ADMIN_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 export async function buildPage(outDir: string = join(ADMIN_DIR, 'dist')): Promise<void> {
+  writeIds();
   rmSync(outDir, { recursive: true, force: true });
   mkdirSync(outDir, { recursive: true });
   await build({

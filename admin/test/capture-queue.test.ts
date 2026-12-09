@@ -313,3 +313,87 @@ describe('deleting', () => {
     expect(await r.queue.unsent()).toBe(0);
   });
 });
+
+describe('a retry with a photo id the server already issued', () => {
+  it('checks complete first when the answer to complete was lost: no second target, no second upload', async () => {
+    const r = rig();
+    await fill(r, [1]);
+    r.server.forced.set('POST /admin/captures/:id/photos/:id/complete', [500]);
+    await r.queue.pump();
+    expect(r.server.uploaded).toHaveLength(1);
+    r.server.clock.now += 2000;
+    await r.queue.pump();
+    expect((await r.queue.snapshot()).counts.uploaded).toBe(1);
+    expect(r.server.targetBodies).toHaveLength(1);
+    expect(r.server.uploaded).toHaveLength(1);
+    expect(r.server.completed).toHaveLength(1);
+  });
+
+  it('uploads again, with the same id, when complete says there is no object yet (409)', async () => {
+    const r = rig();
+    await fill(r, [1]);
+    r.server.s3Fails = 1;
+    await r.queue.pump();
+    r.server.clock.now += 2000;
+    await r.queue.pump();
+    const ids = r.server.targetBodies.map((b) => b.photo_id);
+    expect(ids[1]).toBeDefined();
+    expect(r.server.uploaded).toHaveLength(1);
+    expect((await r.queue.snapshot()).counts.uploaded).toBe(1);
+  });
+
+  it('drops the id and asks for a new target when the server no longer knows it (404)', async () => {
+    const r = rig();
+    await fill(r, [1]);
+    r.server.s3Fails = 1;
+    await r.queue.pump();
+    expect((await r.store.all('photos'))[0]?.photoId).toBeDefined();
+    r.server.forced.set('POST /admin/captures/:id/photos/:id/complete', [404]);
+    r.server.clock.now += 2000;
+    await r.queue.pump();
+    expect(r.server.targetBodies.at(-1)).toEqual({});
+    expect(r.server.uploaded).toHaveLength(1);
+    expect((await r.queue.snapshot()).counts.uploaded).toBe(1);
+  });
+
+  it('drops the id when the target request for it is 404, and checks complete when it is 409', async () => {
+    const a = rig();
+    await fill(a, [1]);
+    a.server.s3Fails = 1;
+    await a.queue.pump();
+    a.server.forced.set('POST /admin/captures/:id/photos', [404]);
+    a.server.clock.now += 2000;
+    await a.queue.pump();
+    expect(a.server.targetBodies.at(-1)).toEqual({});
+    expect((await a.queue.snapshot()).counts.uploaded).toBe(1);
+
+    const b = rig();
+    await fill(b, [1]);
+    b.server.s3Fails = 1;
+    await b.queue.pump();
+    const id = (await b.store.all('photos'))[0]?.photoId ?? '';
+    b.server.objects.add(id);
+    // complete is "no object" once, then the id is known as uploaded: target says 409, complete answers.
+    b.server.forced.set('POST /admin/captures/:id/photos/:id/complete', [409]);
+    b.server.forced.set('POST /admin/captures/:id/photos', [409]);
+    b.server.clock.now += 2000;
+    await b.queue.pump();
+    expect((await b.queue.snapshot()).counts.uploaded).toBe(1);
+    expect(b.server.uploaded).toHaveLength(0);
+  });
+});
+
+describe('the upload to the bucket', () => {
+  it('carries no token and no credentials, and the file is the last field', async () => {
+    const r = rig();
+    await fill(r, [1]);
+    await r.queue.pump();
+    const s3 = r.calls.find((c) => c.url.includes('.s3.'));
+    expect(s3?.init?.credentials).toBe('omit');
+    expect(s3?.init?.headers).toBeUndefined();
+    expect(JSON.stringify(s3?.init)).not.toContain('Bearer');
+    const form = s3?.init?.body as FormData;
+    expect([...form.keys()].at(-1)).toBe('file');
+    expect(form.has('Authorization')).toBe(false);
+  });
+});

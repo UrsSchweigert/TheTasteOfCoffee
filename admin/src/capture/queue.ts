@@ -12,6 +12,8 @@ export const MAX_ATTEMPTS = 6;
 const BASE_DELAY_MS = 2000;
 const MAX_DELAY_MS = 5 * 60 * 1000;
 
+type WriteKind = 'notfound' | 'conflict' | 'bad' | 'limited' | 'error';
+
 export function backoffMs(attempts: number): number {
   return Math.min(MAX_DELAY_MS, BASE_DELAY_MS * 2 ** Math.max(0, attempts - 1));
 }
@@ -331,22 +333,62 @@ export class CaptureQueue {
       const fresh = await store.get('bags', bagStart.id);
       if (fresh !== undefined) await store.put('bags', { ...fresh, captureId });
     }
-    const target = await api.createPhotoTarget(captureId, photo.angle, photo.photoId);
+    const finish = async (photoId: string): Promise<'done' | 'unauthorized' | WriteKind> => {
+      const done = await api.completePhoto(captureId, photoId);
+      return done.kind === 'ok' ? 'done' : done.kind === 'unauthorized' || done.kind === 'forbidden' ? 'unauthorized' : done.kind;
+    };
+    let photoId = photo.photoId;
+    let reused = photoId !== undefined;
+    if (photoId !== undefined) {
+      // An earlier try may have got as far as the upload: a repeat of complete is a no-op (ADR 0088 point 5).
+      const first = await finish(photoId);
+      if (first === 'unauthorized') return this.paused(photo);
+      if (first === 'done') return this.confirmed(photo.id);
+      if (first === 'notfound') {
+        // The server forgot this target: forget the id and ask for a new one.
+        photoId = undefined;
+        reused = false;
+        await this.dropPhotoId(photo.id);
+      } else if (first !== 'conflict') return fail(first === 'bad');
+    }
+    let target = await api.createPhotoTarget(captureId, photo.angle, photoId);
+    if (target.kind === 'notfound' && reused) {
+      reused = false;
+      await this.dropPhotoId(photo.id);
+      target = await api.createPhotoTarget(captureId, photo.angle, undefined);
+    }
     if (target.kind === 'unauthorized' || target.kind === 'forbidden') return this.paused(photo);
+    if (target.kind === 'conflict' && reused && photoId !== undefined) {
+      // The id belongs to a photo that is already uploaded: check complete, do not upload again.
+      const again = await finish(photoId);
+      if (again === 'unauthorized') return this.paused(photo);
+      return again === 'done' ? this.confirmed(photo.id) : fail(true);
+    }
     if (target.kind !== 'ok') return fail(target.kind === 'conflict' || target.kind === 'notfound' || target.kind === 'bad');
     const targetId = target.value.photo_id;
     await this.patch(photo.id, { photoId: targetId });
     if (!(await api.uploadToTarget(target.value, photo.blob))) return fail(false);
-    const done = await api.completePhoto(captureId, targetId);
-    if (done.kind === 'unauthorized' || done.kind === 'forbidden') return this.paused(photo);
-    if (done.kind !== 'ok') return fail(done.kind === 'conflict' || done.kind === 'notfound' || done.kind === 'bad');
-    // Confirmed: the JPEG leaves the browser (the thumbnail stays for the strip).
-    const fresh = await store.get('photos', photo.id);
+    const done = await finish(targetId);
+    if (done === 'unauthorized') return this.paused(photo);
+    if (done !== 'done') return fail(done === 'conflict' || done === 'notfound' || done === 'bad');
+    return this.confirmed(photo.id);
+  }
+
+  /** Confirmed: the JPEG leaves the browser (the thumbnail stays for the strip). */
+  private async confirmed(id: string): Promise<'did'> {
+    const fresh = await this.deps.store.get('photos', id);
     if (fresh !== undefined && !fresh.deleted) {
       const { blob: _blob, ...rest } = fresh;
-      await store.put('photos', { ...rest, status: 'uploaded', attempts: 0, nextAt: 0 });
+      await this.deps.store.put('photos', { ...rest, status: 'uploaded', attempts: 0, nextAt: 0 });
     }
     return 'did';
+  }
+
+  private async dropPhotoId(id: string): Promise<void> {
+    const fresh = await this.deps.store.get('photos', id);
+    if (fresh === undefined) return;
+    const { photoId: _gone, ...rest } = fresh;
+    await this.deps.store.put('photos', rest);
   }
 
   private async paused(photo: PhotoRecord): Promise<'unauthorized'> {

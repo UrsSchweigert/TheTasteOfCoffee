@@ -16,4 +16,5 @@ esbuild into `admin/dist/` (`index.html`, `app.css`, `app.js`). Hosted by `infra
 - The API is called directly at `apiUrl` (the regional address; its CORS allows this page's origin only).
 - Views today: nightly health (`GET /admin/rebuild_status`) and the audit log (`GET /admin/audit`),
   both read-only. The shop visit (capture) view of M11-T12 is built on this shell: `src/views/capture.ts`, the IndexedDB queue in `src/capture/`, and the same-origin service worker `src/sw.ts` (the build writes `sw.js` next to `app.js`; upload it with the other files). More views are added by M4-T40.
-- Labels are the ids of `contracts/audit/v3/audit.json`, bundled at build time.
+- Labels are the ids of `contracts/audit/v4/audit.json`, bundled at build time; the angle and state ids of the admin contract are extracted from `contracts/admin.openapi.yaml` into `src/contract-ids.json` by the build (a test fails if the committed copy is stale).
+- Offline: the service worker keeps the page shell and `config.json`, so the page opens without a connection. The sign-in token is kept in memory only, so after a reload the operator must sign in again, which needs the network; offline the page says so. The photo queue (IndexedDB) survives the reload and uploads after the sign-in.

@@ -1,8 +1,8 @@
 // The shop visit view (ADR 0088, M11-T12): pick a closed shop kind, then bag by bag one large
 // capture button that opens the phone camera (a file input, no live stream). Photos are
 // resized and queued in IndexedDB and upload one at a time. No control accepts typed text.
-import { clear, el } from '../dom.ts';
-import { ANGLE_LABELS, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, idsOf, pick } from '../labels.ts';
+import { el } from '../dom.ts';
+import { ANGLE_LABELS, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, contractIdsOf, idsOf, pick } from '../labels.ts';
 import { MAX_PHOTOS_PER_BAG } from '../capture/queue.ts';
 import type { BagView, CaptureQueue } from '../capture/queue.ts';
 import type { PhotoRecord } from '../capture/store.ts';
@@ -30,6 +30,8 @@ export interface CaptureView {
 
 export function createCaptureView(deps: CaptureViewDeps): CaptureView {
   const { queue } = deps;
+  // The view draws only into its own element. When another view opens, the page empties the
+  // content area, this element is no longer connected and nothing is drawn; uploads go on.
   let host: HTMLElement | undefined;
   let timer: unknown;
   let signedOut = false;
@@ -151,7 +153,7 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
 
   async function render(): Promise<void> {
     const mine = ++rendering;
-    if (host === undefined) return;
+    if (host === undefined || !host.isConnected) return;
     const into = host;
     if (queue === undefined) {
       into.replaceChildren(el('h2', {}, t('title')), el('p', { role: 'alert' }, t('noStorage')));
@@ -215,13 +217,14 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
         target = undefined;
         void releaseAngle().then(() => input.click());
       }, 'primary capture', open === undefined || openFull),
+      el('p', { class: 'note reminder' }, t('noticeTitle')),
     );
     if (message !== '') parts.push(el('p', { role: 'alert' }, message));
 
     const held = angleFor === undefined ? undefined : snap.bags.flatMap((b) => b.photos).find((p) => p.id === angleFor && !p.ready);
     if (held !== undefined) {
       const chooser = el('section', { class: 'card angles', role: 'group', 'aria-label': t('anglePrompt') }, el('h3', {}, t('anglePrompt')));
-      for (const id of Object.keys(ANGLE_LABELS)) {
+      for (const id of contractIdsOf('angle')) {
         chooser.append(
           button(pick(ANGLE_LABELS, id), () => {
             angleFor = undefined;
@@ -275,8 +278,8 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
 
   return {
     show(into: HTMLElement): void {
-      host = into;
-      clear(into);
+      host = el('div', { class: 'capture-view' });
+      into.replaceChildren(host);
       void render();
       void schedule();
     },
