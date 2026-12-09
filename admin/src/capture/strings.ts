@@ -61,6 +61,18 @@ const TEXTS = {
     de: 'Das Foto der Vorderseite ist nicht nötig. Fotos der Rückseite und Details sind weiter willkommen; die Packung darf auch ohne Foto abgeschlossen werden.',
   },
   eanQueued: { en: 'Barcode kept here. It is sent, and looked up, when the connection is back.', de: 'Barcode ist hier gespeichert. Er wird gesendet und nachgeschlagen, sobald die Verbindung zurück ist.' },
+  findShop: { en: 'Find my shop', de: 'Meinen Laden finden' },
+  findShopBusy: { en: 'Looking for shops nearby...', de: 'Suche Läden in der Nähe...' },
+  findShopOr: { en: 'Or pick the kind yourself:', de: 'Oder wähle die Art selbst:' },
+  suggestion: { en: 'Suggestion (tap to start the visit)', de: 'Vorschlag (antippen, um den Besuch zu starten)' },
+  credit: { en: '© OpenStreetMap contributors', de: '© OpenStreetMap contributors' },
+  findDenied: { en: 'The position was not allowed. Pick the kind yourself.', de: 'Die Position wurde nicht erlaubt. Wähle die Art selbst.' },
+  findTimeout: { en: 'The position took too long. Pick the kind yourself.', de: 'Die Position hat zu lange gedauert. Wähle die Art selbst.' },
+  findUnavailable: { en: 'No position available here. Pick the kind yourself.', de: 'Hier ist keine Position verfügbar. Wähle die Art selbst.' },
+  findOffline: { en: 'No connection, so no shop lookup. Pick the kind yourself.', de: 'Keine Verbindung, daher keine Ladensuche. Wähle die Art selbst.' },
+  findOff: { en: 'The shop lookup is switched off. Pick the kind yourself.', de: 'Die Ladensuche ist ausgeschaltet. Wähle die Art selbst.' },
+  findEmpty: { en: 'No shop found nearby. Pick the kind yourself.', de: 'Kein Laden in der Nähe gefunden. Wähle die Art selbst.' },
+  findError: { en: 'The shop lookup failed. Pick the kind yourself.', de: 'Die Ladensuche ist fehlgeschlagen. Wähle die Art selbst.' },
   none: { en: 'Nothing waiting.', de: 'Nichts wartet.' },
 } as const;
 

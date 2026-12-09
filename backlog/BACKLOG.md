@@ -7184,7 +7184,7 @@ Later batches (after the walk; the analysis half):
   - Template tests: exactly these grants and no wider one, no fixed-fee resource, the other routes and authorizers unchanged. The Overpass host is a stage setting (default overpass.private.coffee, in the EU; context `cupmark:overpassHost` overrides; empty means none) and an invalid or missing host answers `available: false`. The parameter `/cupmark/<stage>/nearby-shops-enabled` is created by hand and must be tagged `project=cupmark` (`--tags Key=project,Value=cupmark`). The switch is read once per container, so turning it off takes minutes to hours to reach every warm container. Not deployed by this task; setting the value `on` in dev is the lead's action under ADR 0054.
 
 ### M11-T35 Admin page: "Find my shop"
-- status: todo
+- status: built, waits for the reviewer (admin tests 179 pass; branch task/m11-t35-find-my-shop)
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
 - depends: M11-T33, M11-T34, M11-T12
 - implements: ADR 0088 addendum 5 points 1, 7

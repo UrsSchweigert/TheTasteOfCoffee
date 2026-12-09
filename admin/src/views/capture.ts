@@ -2,8 +2,8 @@
 // capture button that opens the phone camera (a file input, no live stream). Photos are
 // resized and queued in IndexedDB and upload one at a time. No control accepts typed text.
 import { el } from '../dom.ts';
-import { ANGLE_LABELS, BARCODE_SOURCE_LABELS, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, contractIdsOf, idsOf, pick } from '../labels.ts';
-import type { BarcodeLookup, ReadResult } from '../api.ts';
+import { ANGLE_LABELS, BARCODE_SOURCE_LABELS, CHAIN_LABELS, DISTANCE_BAND_LABELS, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, contractIdsOf, idsOf, pick } from '../labels.ts';
+import type { BarcodeLookup, NearbyCandidate, NearbyShops, ReadResult } from '../api.ts';
 import { normaliseCode } from '../capture/barcode.ts';
 import type { BarcodeDecoder } from '../capture/decoder.ts';
 import { MAX_PHOTOS_PER_BAG } from '../capture/queue.ts';
@@ -12,6 +12,22 @@ import type { PhotoRecord } from '../capture/store.ts';
 import { t } from '../capture/strings.ts';
 
 export const NOTICE_KEY = 'cupmark.capture.notice';
+
+/** The part of the browser's position API the view uses; touched only after a tap on "Find my shop". */
+export type PositionSource = Pick<Geolocation, 'getCurrentPosition'>;
+
+/** The contract's range for the rounded position (thousandths of a degree). */
+export const LAT_MILLI = { min: 27000, max: 72000 } as const;
+export const LON_MILLI = { min: -32000, max: 35000 } as const;
+const POSITION_TIMEOUT_MS = 8000;
+/** The page's own limit: the busy state ends even if the browser never calls back. */
+const GIVE_UP_MS = 12000;
+
+type Finder =
+  | { readonly s: 'idle' }
+  | { readonly s: 'busy' }
+  | { readonly s: 'message'; readonly text: string; readonly looked: boolean }
+  | { readonly s: 'list'; readonly items: readonly NearbyCandidate[] };
 
 export interface CaptureViewDeps {
   /** Undefined when the browser has no IndexedDB. */
@@ -28,6 +44,10 @@ export interface CaptureViewDeps {
   readonly decode?: BarcodeDecoder;
   /** The server's cache-only lookup of a code. */
   readonly lookup?: (code: string) => Promise<ReadResult<BarcodeLookup>>;
+  /** The browser position; without it, or without `nearby`, the page offers no "Find my shop" button. */
+  readonly position?: PositionSource;
+  /** The server's shop lookup for a position in thousandths of a degree. */
+  readonly nearby?: (latMilli: number, lonMilli: number) => Promise<ReadResult<NearbyShops>>;
 }
 
 export interface CaptureView {
@@ -52,6 +72,13 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
   let mode: 'photo' | 'scan' = 'photo';
   let scanBag: string | undefined;
   let scanNote: { bag: string; text: string } | undefined;
+  let finder: Finder = { s: 'idle' };
+  // Counts taps and visit starts: an answer of an older tap is dropped.
+  let generation = 0;
+  let giveUp: unknown;
+  let refocus = false;
+  // Outside the rebuilt part of the view, so a screen reader announces a change of its text.
+  const status = el('p', { class: 'note find-note', role: 'status' });
   const lookups = new Map<string, BarcodeLookup>();
   const tried = new Set<string>();
 
@@ -155,6 +182,89 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     angleFor = undefined;
   };
 
+  // One tap, one reading, one call. The rounded numbers live in this function only: they are
+  // passed to the call and dropped, never put in a field, the store, the queue or a log.
+  const findShop = (): void => {
+    const source = deps.position;
+    const ask = deps.nearby;
+    if (source === undefined || ask === undefined || finder.s === 'busy') return;
+    if (!deps.isOnline()) {
+      refocus = true;
+      finder = { s: 'message', text: t('findOffline'), looked: false };
+      void render();
+      return;
+    }
+    const mine = ++generation;
+    finder = { s: 'busy' };
+    void render();
+    const current = (): boolean => mine === generation;
+    const settleWith = (next: Finder): void => {
+      if (!current()) return;
+      generation++;
+      if (giveUp !== undefined) deps.clearTimer(giveUp);
+      giveUp = undefined;
+      refocus = true;
+      finder = next;
+      void render();
+    };
+    const fail = (key: 'findDenied' | 'findTimeout' | 'findUnavailable' | 'findOff' | 'findEmpty' | 'findError', looked = false): void => {
+      settleWith({ s: 'message', text: t(key), looked });
+    };
+    giveUp = deps.setTimer(() => fail('findTimeout'), GIVE_UP_MS);
+    try {
+      source.getCurrentPosition(
+        (position) => {
+          if (!current()) return;
+          const lat = Math.round(position.coords.latitude * 1000);
+          const lon = Math.round(position.coords.longitude * 1000);
+          if (!(lat >= LAT_MILLI.min && lat <= LAT_MILLI.max && lon >= LON_MILLI.min && lon <= LON_MILLI.max)) {
+            fail('findUnavailable');
+            return;
+          }
+          void ask(lat, lon).then((result) => {
+            if (!current()) return;
+            if (result.kind === 'unauthorized' || result.kind === 'forbidden') {
+              settleWith({ s: 'idle' });
+              deps.onUnauthorized();
+            } else if (result.kind !== 'ok') {
+              fail('findError', true);
+            } else if (!result.value.available) {
+              fail('findOff', true);
+            } else if (result.value.candidates.length === 0) {
+              fail('findEmpty', true);
+            } else {
+              settleWith({ s: 'list', items: result.value.candidates });
+            }
+          });
+        },
+        (error) => {
+          fail(error.code === 1 ? 'findDenied' : error.code === 3 ? 'findTimeout' : 'findUnavailable');
+        },
+        { enableHighAccuracy: false, timeout: POSITION_TIMEOUT_MS, maximumAge: 0 },
+      );
+    } catch {
+      fail('findUnavailable');
+    }
+  };
+
+  /** Forgets any lookup in flight or shown: a late answer is dropped, an old chip never starts a later visit. */
+  const resetFinder = (): void => {
+    generation++;
+    if (giveUp !== undefined) deps.clearTimer(giveUp);
+    giveUp = undefined;
+    finder = { s: 'idle' };
+  };
+
+  const start = (kind: string, chain?: string): void => {
+    resetFinder();
+    void queue?.startVisit(kind, chain).then(() => render());
+  };
+
+  const suggestion = (c: NearbyCandidate): HTMLButtonElement => {
+    const parts = [...(c.chainId === undefined ? [] : [pick(CHAIN_LABELS, c.chainId)]), pick(SHOP_KIND_LABELS, c.shopKind), pick(DISTANCE_BAND_LABELS, c.distanceBand)];
+    return button(parts.join(' · '), () => start(c.shopKind, c.chainId), 'primary suggestion');
+  };
+
   const photoItem = (photo: PhotoRecord, index: number): HTMLElement => {
     const url = deps.objectUrl(photo.thumb);
     if (url !== undefined) urls.push(url);
@@ -245,6 +355,7 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     for (const url of urls) URL.revokeObjectURL?.(url);
     urls = [];
     const parts: Node[] = [el('h2', {}, t('title'))];
+    status.textContent = '';
 
     if (!queue.isAcknowledged()) {
       const card = el('section', { class: 'card notice', role: 'alertdialog', 'aria-label': t('noticeTitle') }, el('h3', {}, t('noticeTitle')), el('p', {}, t('noticeText')));
@@ -267,14 +378,24 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     if (snap.visit === undefined) {
       const kinds = el('div', { class: 'kinds', role: 'group', 'aria-label': t('pickKind') });
       for (const id of idsOf('shop_kinds')) {
-        kinds.append(
-          button(pick(SHOP_KIND_LABELS, id), () => {
-            void queue.startVisit(id).then(() => render());
-          }, 'primary kind'),
-        );
+        kinds.append(button(pick(SHOP_KIND_LABELS, id), () => start(id), 'primary kind'));
+      }
+      if (deps.position !== undefined && deps.nearby !== undefined) {
+        status.textContent = finder.s === 'busy' ? t('findShopBusy') : finder.s === 'message' ? finder.text : '';
+        parts.push(button(t('findShop'), findShop, 'find-shop', finder.s === 'busy'));
+        if (finder.s === 'list') {
+          const list = el('div', { class: 'suggestions', role: 'group', 'aria-label': t('suggestion') });
+          for (const c of finder.items) list.append(suggestion(c));
+          parts.push(el('p', { class: 'note' }, t('suggestion')), list, el('p', { class: 'note' }, t('findShopOr')));
+        }
+        if (finder.s === 'list' || (finder.s === 'message' && finder.looked)) parts.push(el('p', { class: 'note credit' }, t('credit')));
       }
       parts.push(el('h3', {}, t('pickKind')), kinds);
       into.replaceChildren(...parts);
+      if (refocus) {
+        refocus = false;
+        into.querySelector<HTMLButtonElement>('.find-shop')?.focus();
+      }
       return;
     }
 
@@ -335,6 +456,7 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     parts.push(
       button(t('finishVisit'), () => {
         ask(t('finishAsk'), async () => {
+          resetFinder();
           await queue.finishVisit();
         });
       }, 'finish'),
@@ -360,12 +482,15 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
 
   return {
     show(into: HTMLElement): void {
-      host = el('div', { class: 'capture-view' });
-      into.replaceChildren(host);
+      resetFinder();
+      host = el('div', { class: 'capture-view-body' });
+      status.textContent = '';
+      into.replaceChildren(el('div', { class: 'capture-view' }, status, host));
       void render();
       void schedule();
     },
     dispose(): void {
+      resetFinder();
       if (timer !== undefined) deps.clearTimer(timer);
       timer = undefined;
       host = undefined;

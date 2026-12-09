@@ -6,6 +6,8 @@ export interface VisitRecord {
   readonly id: string;
   readonly seq: number;
   readonly shopKind: string;
+  /** The closed chain id the operator accepted from the position lookup; never a place. */
+  readonly chainId?: string;
   /** The server's visit id once it was started. */
   readonly visitId?: string;
   /** Photos the operator marked as "person in photo" (they are deleted, never uploaded). */

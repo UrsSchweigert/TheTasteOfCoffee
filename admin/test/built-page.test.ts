@@ -184,6 +184,18 @@ describe('what the built page loads', () => {
   });
 });
 
+describe('Find my shop (ADR 0088 addendum 5, M11-T35)', () => {
+  it('is bundled: the same-origin route, the fixed credit line, no map or tile host, the CSP unchanged', () => {
+    expect(js).toContain('/admin/nearby_shops');
+    expect(js).toContain('lat_milli');
+    expect(js).toMatch(/(?:\\x[aA]9|\u00a9) OpenStreetMap contributors/);
+    expect(js).not.toMatch(/overpass|tile\.openstreetmap|nominatim/i);
+    const hosting = readFileSync(join(ADMIN_DIR, '..', 'infra', 'src', 'admin-site.ts'), 'utf8');
+    expect(hosting).toMatch(/connect-src 'self' \$\{REGIONAL_API_ORIGIN\} \$\{cognitoOrigin\} \$\{photoBucketOrigin\}/);
+    expect(hosting).toContain('geolocation=(self)');
+  });
+});
+
 describe('the barcode decoder (ADR 0088 addendum 3 and 4)', () => {
   it('is bundled into app.js: the ZXing UPC/EAN reader is in the file, nothing is loaded for it', () => {
     // The reader's format tables survive minification as string literals.
