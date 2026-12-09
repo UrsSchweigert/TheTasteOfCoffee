@@ -6831,7 +6831,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `contracts/test/admin.test.mjs`; the existing audit tests pass for v1 to v3 unchanged.
 
 ### M11-T5 Backend: visits, photo upload and the private prefix
-- status: todo (waits for T3; first backend task of the shop capture path, no model)
+- status: done (2026-12-09, backend-engineer: `backend/src/admin/capture-api.ts`, `repository/capture-repository.ts`, `images/capture-photo-store.ts`, entry `handlers/admin-capture.ts`; tests `backend/test/admin/captures.test.ts` and `capture-structure.test.ts`; reviewer approval open; infra wiring is M11-T10)
 - owner: backend-engineer
 - batch: capture-server
 - depends: M11-T3, M4-T36, M4-T37
@@ -7063,7 +7063,7 @@ Later batches (after the walk; the analysis half):
   - No new request string except the digit pattern; the lint passes with no new `x-free-text` marker on a request, and `scripts/check-no-free-text.sh` passes. The app's `contracts/openapi.yaml` and its lint are untouched (test). `audit/v4` is not extended (the lookup is a read; setting the code is part of the bag). Tests: `contracts/test/admin.test.mjs`; version bump noted in `contracts/README.md`.
 
 ### M11-T26 Backend: operator barcode lookup and the bag's barcode
-- status: todo (waits for T25 and T5)
+- status: done (2026-12-09, backend-engineer: `GET /admin/barcodes/{barcode}` and `PUT /admin/captures/{capture_id}/ean` in `backend/src/admin/capture-api.ts`, `admin/gs1.ts`; tests `backend/test/admin/barcodes.test.ts`; reviewer approval open)
 - owner: backend-engineer
 - depends: M11-T25, M11-T5
 - implements: ADR 0088 addendum 3; CLAUDE.md invariants 1, 3
