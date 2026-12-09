@@ -102,18 +102,18 @@ struct ExploreScreen: View {
         .cardRow()
     }
 
-    /// "Shown when at least 5 people rated", once for the whole screen, and how fresh the numbers are.
+    /// "Shown when at least 3 people rated", once for the whole screen, and how fresh the numbers are.
     private var notesSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.exploreFiveRaters)
+                Text(L10n.exploreMinRaters)
                 Text(L10n.exploreFreshness)
             }
             .font(.footnote)
             .secondaryText()
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("explore-five-raters")
+            .accessibilityIdentifier("explore-min-raters")
         }
         .cardRow()
     }

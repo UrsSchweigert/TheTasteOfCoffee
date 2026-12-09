@@ -3602,7 +3602,7 @@
       }
     },
     "coffee_averages.community.not_enough" : {
-      "comment" : "Line under the averages of a bean with fewer than 5 raters (M4-T23); the server sent no number.",
+      "comment" : "Line under the averages of a bean with fewer than the minimum of raters (M4-T23); the server sent no number.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -5528,19 +5528,19 @@
       }
     },
     "onboarding.consent.message" : {
-      "comment" : "Consent page: what is shared if the user agrees. Must stay plain and exact: ratings with method and recipe values, no identity, shown only from 5 raters; all rated brews count, earlier ones too; turning off removes them at the next successful nightly update; figures usually up to a day old (ADR 0035).",
+      "comment" : "Consent page: what is shared if the user agrees. Must stay plain and exact: ratings with method and recipe values, no identity, shown only from 3 raters; all rated brews count, earlier ones too; turning off removes them at the next successful nightly update; figures usually up to a day old (ADR 0035).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Brews in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
+            "value" : "Cupmark kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Brews in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark can show community figures for each coffee, such as average scores and the most common flavour notes. Subscribers, and people who rated the same coffee, see these figures. If you agree, then while sharing is on all your rated brews, including earlier ones, are counted into them, together with the brew method and recipe values, but never with your name or account. A coffee's figures are shown only once at least 5 different people have rated it. If you turn sharing off, your ratings are removed again at the next successful nightly update. The figures are usually up to a day old."
+            "value" : "Cupmark can show community figures for each coffee, such as average scores and the most common flavour notes. Subscribers, and people who rated the same coffee, see these figures. If you agree, then while sharing is on all your rated brews, including earlier ones, are counted into them, together with the brew method and recipe values, but never with your name or account. A coffee's figures are shown only once at least 3 different people have rated it. If you turn sharing off, your ratings are removed again at the next successful nightly update. The figures are usually up to a day old."
           }
         }
       }
@@ -7694,13 +7694,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solange eingeschaltet, fließen deine Bewertungen mit Zubereitungsart und Rezeptwerten ohne deinen Namen und ohne dein Konto in die Werte der Community für jeden Kaffee ein. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 5 verschiedene Personen bewertet haben. Sonst wird nichts geteilt. Wenn du das Teilen ausschaltest, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten entfernt. Schaltest du es ein, jetzt oder später wieder, zählen alle deine bewerteten Brews, auch frühere. Wenn du einen Brew oder dein Konto löschst, werden die zugehörigen Bewertungen ebenfalls bei der nächsten erfolgreichen nächtlichen Aktualisierung entfernt. Die Werte sind in der Regel bis zu einen Tag alt. Regal, Brews, Rezepte und Statistik funktionieren in beiden Fällen gleich."
+            "value" : "Solange eingeschaltet, fließen deine Bewertungen mit Zubereitungsart und Rezeptwerten ohne deinen Namen und ohne dein Konto in die Werte der Community für jeden Kaffee ein. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Sonst wird nichts geteilt. Wenn du das Teilen ausschaltest, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung aus den Werten entfernt. Schaltest du es ein, jetzt oder später wieder, zählen alle deine bewerteten Brews, auch frühere. Wenn du einen Brew oder dein Konto löschst, werden die zugehörigen Bewertungen ebenfalls bei der nächsten erfolgreichen nächtlichen Aktualisierung entfernt. Die Werte sind in der Regel bis zu einen Tag alt. Regal, Brews, Rezepte und Statistik funktionieren in beiden Fällen gleich."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "While on, your ratings, with their brew method and recipe values, are counted without your name or account into community figures for each coffee. Subscribers, and people who rated the same coffee, see these figures. A coffee's figures are shown only once at least 5 different people have rated it. Nothing else is shared. Turning sharing off removes your ratings from the figures at the next successful nightly update. Turning it on, now or again later, counts all your rated brews, including earlier ones. Deleting a brew, or your account, removes its ratings the same way. The figures are usually up to a day old. Your shelf, brews, recipes and statistics work the same whether sharing is on or off."
+            "value" : "While on, your ratings, with their brew method and recipe values, are counted without your name or account into community figures for each coffee. Subscribers, and people who rated the same coffee, see these figures. A coffee's figures are shown only once at least 3 different people have rated it. Nothing else is shared. Turning sharing off removes your ratings from the figures at the next successful nightly update. Turning it on, now or again later, counts all your rated brews, including earlier ones. Deleting a brew, or your account, removes its ratings the same way. The figures are usually up to a day old. Your shelf, brews, recipes and statistics work the same whether sharing is on or off."
           }
         }
       }
@@ -12998,19 +12998,19 @@
       }
     },
     "paywall.coverage" : {
-      "comment" : "Honest note that most coffees have no community data yet (the 5-rater rule, docs/08).",
+      "comment" : "Honest note that most coffees have no community data yet (the 3-rater rule, docs/08).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community-Daten gibt es nur zu Kaffees mit mindestens 5 Bewertenden, deshalb haben viele Kaffees noch keine."
+            "value" : "Community-Daten gibt es nur zu Kaffees mit mindestens 3 Bewertenden, deshalb haben viele Kaffees noch keine."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community data appears only for coffees with at least 5 raters, so many coffees have none yet."
+            "value" : "Community data appears only for coffees with at least 3 raters, so many coffees have none yet."
           }
         }
       }
@@ -14959,20 +14959,20 @@
         }
       }
     },
-    "explore.five_raters" : {
-      "comment" : "Explore and the bean page, one line for the whole screen: parts show only from 5 raters.",
+    "explore.min_raters" : {
+      "comment" : "Explore and the bean page, one line for the whole screen: parts show only from 3 raters.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gezeigt, sobald mindestens 5 Personen bewertet haben."
+            "value" : "Gezeigt, sobald mindestens 3 Personen bewertet haben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shown when at least 5 people rated."
+            "value" : "Shown when at least 3 people rated."
           }
         }
       }
@@ -15434,31 +15434,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community: die mittlere Hälfte des bestbewerteten Viertels der Tassen mit dieser Methode, jeweils von mindestens 5 Bewertenden. Referenz: typische Zahlen veröffentlichter Rezepte der Methode, keine Bewertungen und keine Community-Daten."
+            "value" : "Community: die mittlere Hälfte des bestbewerteten Viertels der Tassen mit dieser Methode, jeweils von mindestens 3 Bewertenden. Referenz: typische Zahlen veröffentlichter Rezepte der Methode, keine Bewertungen und keine Community-Daten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community: the middle half of the top-scoring quarter of cups with this method, each from at least 5 raters. Reference: typical numbers of published recipes for the method, not ratings and not community data."
+            "value" : "Community: the middle half of the top-scoring quarter of cups with this method, each from at least 3 raters. Reference: typical numbers of published recipes for the method, not ratings and not community data."
           }
         }
       }
     },
     "explore.recipes.footer" : {
-      "comment" : "Bean page, under the recipe section: the community ranges need at least 5 raters; the server sends no rater count (ADR 0047). At most 2 lines on the smallest phone.",
+      "comment" : "Bean page, under the recipe section: the community ranges need at least 3 raters; the server sends no rater count (ADR 0047). At most 2 lines on the smallest phone.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community-Bereiche stammen von jeweils mindestens 5 Bewertenden."
+            "value" : "Community-Bereiche stammen von jeweils mindestens 3 Bewertenden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Community ranges come from at least 5 raters each."
+            "value" : "Community ranges come from at least 3 raters each."
           }
         }
       }

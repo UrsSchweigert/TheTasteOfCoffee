@@ -46,22 +46,24 @@ final class CommunityBeforeRatingTests: XCTestCase {
 
     // MARK: - A bean the catalogue has (the bag screen and the confirm screen of a known coffee)
 
-    func testEntitledAndTrialUsersSeeEveryCriterionWithFiveRaters() async {
+    func testEntitledAndTrialUsersSeeEveryCriterionWithThreeRaters() async {
         for entitlement in [subscribed, trial] {
-            let shown = await state(.success(okBody(raters: 5)), entitlement)
+            let shown = await state(.success(okBody(raters: 3)), entitlement)
             XCTAssertEqual(Set(shown.values.keys), Set(Vocabulary.Criterion.allCases), "\(entitlement.state)")
-            XCTAssertEqual(shown.overall, CommunityValue(mean: 3.7, raters: 5), "the server's count, as sent")
+            XCTAssertEqual(shown.overall, CommunityValue(mean: 3.7, raters: 3), "the server's count, as sent")
         }
     }
 
-    func testFourRatersSayNotEnoughRatingsAndShowNoNumber() async {
+    func testTwoRatersSayNotEnoughRatingsAndShowNoNumber() async {
         for entitlement in [subscribed, trial, .free, expired] {
             let notEnough = await state(.success(API.Community(status: .notEnoughRatings)), entitlement)
             XCTAssertEqual(notEnough, .notEnoughRatings)
-            // A body that breaks invariant 4 is refused as a whole.
+            // A body that breaks invariant 4 is refused as a whole .
+            let two = await state(.success(okBody(raters: 2)), entitlement)
+            XCTAssertEqual(two, .notEnoughRatings)
+            XCTAssertNil(two.overall)
             let four = await state(.success(okBody(raters: 4)), entitlement)
-            XCTAssertEqual(four, .notEnoughRatings)
-            XCTAssertNil(four.overall)
+            XCTAssertNotNil(four.overall)
         }
     }
 

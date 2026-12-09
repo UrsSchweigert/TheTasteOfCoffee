@@ -417,7 +417,7 @@ enum L10n {
     static func coffeeAveragesCommunity(mean: String, raters: String) -> String { String(localized: "coffee_averages.community \(mean) \(raters)") }
     /// "This bag", the user's own value when the bean's community value is next to it (M4-T23).
     static var coffeeAveragesOwnBag: String { String(localized: "coffee_averages.own_bag") }
-    /// The sentence for a bean under 5 raters (M4-T23); never a number.
+    /// The sentence for a bean under the minimum of raters (M4-T23); never a number.
     static var coffeeAveragesCommunityNotEnough: LocalizedStringKey { "coffee_averages.community.not_enough" }
     /// The locked line of the community numbers: a button to the paywall, plain text in the logging flow (M4-T23).
     static var coffeeAveragesCommunityUpgrade: LocalizedStringKey { "coffee_averages.community.upgrade" }
@@ -447,7 +447,8 @@ enum L10n {
     static var exploreRankingsHeader: LocalizedStringKey { "explore.rankings.header" }
     static var exploreFacet: LocalizedStringKey { "explore.facet" }
     static var exploreFacetAll: LocalizedStringKey { "explore.facet.all" }
-    static var exploreFiveRaters: LocalizedStringKey { "explore.five_raters" }
+    static var exploreMinRaters: LocalizedStringKey { "explore.min_raters" }
+    /// "x of 3 ratings": the server's count against the minimum (M2-T186); both numbers are passed in, none is typed here.
     static var exploreFreshness: LocalizedStringKey { "explore.freshness" }
     static var exploreLoading: LocalizedStringKey { "explore.loading" }
     static var explorePickValue: LocalizedStringKey { "explore.pick_value" }
