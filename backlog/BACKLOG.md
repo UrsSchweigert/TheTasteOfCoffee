@@ -5550,6 +5550,16 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The last shown version is kept only in the app's local store; nothing is sent, counted or logged. The screen can be opened again from Settings ("What's new").
   - Wraps at all text sizes; VoiceOver reads it; unit tests for "show once per version" and a UI test. No free text.
 
+### M7-T138 iOS: with no overall score yet, the Overall control moves into the very first section of the rating screen
+- status: todo
+- owner: ios-engineer
+- depends: M9-T8
+- implements: owner phone check #456, 2026-12-09 ("not clear enough")
+- acceptance:
+  - When the brew has no overall score yet, the first section of the rating screen shows the Overall control (big, as ADR 0080 point 1), above the brew details and the other scores; the "Overall not rated" line is not shown on its own above it. Once Overall is set, the layout returns to what it is today.
+  - Applies to a first rating (all eight rows open) and to a repeat rating (folded "Same as last time"). Save still needs Overall set; no stored value, contract or sync changes.
+  - Wraps at all text sizes; VoiceOver reads Overall first; tap count of the repeat rating stays 4 (Add Brew, Save, Overall, Save); unit tests and a UI test.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
