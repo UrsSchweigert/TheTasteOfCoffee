@@ -73,6 +73,8 @@ The first version drew the gear as an overlay and saved the 44 pt row; the revie
 
 ## Tokens
 
+The title screen's own column, corner radius and four kinds of element (M14-T39, built by M14-T40) are in `docs/design/home-element-system.md`; where that document and the table below differ for the title screen, that document is the newer one.
+
 Colour sets added in M2-T59 (opaque, the same value in light and dark): `Cream` (`#F3E3C8`) and `Espresso` (`#2A1810`), read as `Theme.cream` and `Theme.espresso`. `MarbleTint` and `MarbleScrim` are gone. Everything else reuses ADR 0032 sets.
 
 | Token | Definition | Notes |

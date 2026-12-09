@@ -43,3 +43,18 @@ The home screen grew to eleven blocks: the shelf, Add Brew, the nearby strips, "
 
 ## Consequences
 The home screen is shorter by the bags and the photo grid. UI tests that expanded "Your bags" on the home screen open "All bags" instead. M14-T27 (bottom bar) later decides what the home keeps once the bar exists.
+
+## Addendum 2026-12-09: one column and four kinds of element (M14-T39)
+
+- Decided by: lead (ADR 0014), on the owner's feedback of 2026-12-09 after the phone check of M14-T20: "you are now using a variety of different elements and a few of them are buttons; the elements have a different width and some buttons are wider than section heads." No cost, no invariant changed, order of the blocks (point 1) unchanged.
+
+The blocks of point 1 were drawn in three ways (a system cell on the list's own margin, a marble row on that margin, a card 16 pt inside it) with six corner radii, so heads, rows and cards had different edges, and the three rows that open a screen looked like three different controls. The spec is `docs/design/home-element-system.md`; in short:
+
+1. **One column.** Every head, row, card, pill and first tile has its outer edge 16 pt from the screen's edge (`HomeColumn.inset`), on every phone; content starts 16 pt inside that. The list's own side margin no longer takes part, and the title screen has no system cells (`cardRow()`, `surfaceRow()`).
+2. **One corner radius**, 16 pt (`HomeColumn.cornerRadius`). The capsule is for the title pills only.
+3. **Four kinds of element.** Section head (espresso plate, rule, never tappable); navigation row (one view for every row that opens a screen: `Surface` with the accent hairline, icon, title, amber chevron, at least 52 pt, column width; "Your week" and "More Artisans" with the globe are variants of it); action button (the title pills, only for things that act: Add Brew, Brew Shot, allow, try again); tile (content cards: a tile row spans the column, a tile strip starts on the column and scrolls to the screen's edge).
+4. **A pill never only opens a screen.** "Your Brew Shots", "All bags" and "More Artisans" are navigation rows and look like the community row. The owner's 80 to 20 split of "More Artisans" and the globe (M7-T97) stays, inside one row.
+5. **Optional:** a head "Your collection" / "Deine Sammlung" over the two last rows, so every row stands under a head. One new catalogue string; the builder leaves it out if the lead says so.
+6. Nothing loses its destination or its identifier; no store, sync or contract change. Built by M14-T40; the owner checks it on the phone.
+
+Alternatives: keep the system's grouped margin and add to it (it is 16 pt on some phones and wider on others, and its corner radius differs between iOS versions, so the edges cannot be pinned by a test); make the heads plain text without a plate (cream on the bare marble is 2.3:1 on the veins, `docs/design/title-screen-look.md`); turn the three navigation rows into pills (then nothing tells an action from a way to another screen).
