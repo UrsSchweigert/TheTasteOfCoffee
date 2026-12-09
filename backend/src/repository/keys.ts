@@ -74,6 +74,12 @@ export const PREFIX = {
   coffeeDbLookups: 'CDB_LOOKUPS#',
   /** The caller's picture copies made that UTC day (M7-T93), apart from the CoffeeDB lookups. */
   pictureDaily: 'PICTURE_DAILY#',
+  /** The operator's shop visits, one item each in one partition (M11-T5; ADR 0088). */
+  captureVisits: 'CAPTURE_VISITS',
+  /** A visit's partition: its bags and their photos (M11-T5). */
+  captureVisit: 'VISIT#',
+  /** The pointer from a bag's id to its visit (M11-T5). */
+  capturePointer: 'CAPTURE#',
 } as const;
 
 export const SORT_KEY = {
@@ -438,6 +444,38 @@ export function thresholdKey(settingId: string): Key {
 /** The partition of every stored threshold. */
 export function thresholdPartition(): string {
   return `${PREFIX.config}THRESHOLDS`;
+}
+
+// ---- operator shop capture (M11-T5; ADR 0088; only repository/capture-repository.ts builds these) ----
+
+/** `CAPTURE_VISITS` / `<visitId>`: one shop visit. ULIDs sort by time, so the partition reads newest first by key order. */
+export function captureVisitKey(visitId: string): Key {
+  return { pk: PREFIX.captureVisits, sk: id(visitId, 'visit id') };
+}
+
+/** `VISIT#<visitId>` / `CAP#<captureId>`: one bag. */
+export function captureBagKey(visitId: string, captureId: string): Key {
+  return { pk: `${PREFIX.captureVisit}${id(visitId, 'visit id')}`, sk: `CAP#${id(captureId, 'capture id')}` };
+}
+
+/** `VISIT#<visitId>` / `CAP#<captureId>#<photoId>`: one photo of a bag, right after its bag in key order. */
+export function capturePhotoKey(visitId: string, captureId: string, photoId: string): Key {
+  return { pk: `${PREFIX.captureVisit}${id(visitId, 'visit id')}`, sk: `CAP#${id(captureId, 'capture id')}#${id(photoId, 'photo id')}` };
+}
+
+/** The sort-key prefix of a bag's photos in its visit's partition. */
+export function capturePhotoPrefix(captureId: string): string {
+  return `CAP#${id(captureId, 'capture id')}#`;
+}
+
+/** The partition of one visit's bags and photos. */
+export function captureVisitPartition(visitId: string): string {
+  return `${PREFIX.captureVisit}${id(visitId, 'visit id')}`;
+}
+
+/** `CAPTURE#<captureId>` / `META`: names the visit of a bag, because the routes carry the bag's id only. */
+export function capturePointerKey(captureId: string): Key {
+  return { pk: `${PREFIX.capturePointer}${id(captureId, 'capture id')}`, sk: 'META' };
 }
 
 function accountPart(sub: string): string {

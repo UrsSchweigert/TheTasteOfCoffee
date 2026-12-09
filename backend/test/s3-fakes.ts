@@ -3,7 +3,7 @@
 // pagination, DeleteObject by VersionId, PutObject) and a Cognito client that
 // answers AdminDeleteUser. Nothing here reaches AWS.
 import { AdminDeleteUserCommand } from '@aws-sdk/client-cognito-identity-provider';
-import { DeleteObjectCommand, ListObjectVersionsCommand, PutObjectCommand } from '@aws-sdk/client-s3';
+import { DeleteObjectCommand, GetObjectCommand, ListObjectVersionsCommand, PutObjectCommand } from '@aws-sdk/client-s3';
 import type { S3Client } from '@aws-sdk/client-s3';
 import type { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 
@@ -12,11 +12,13 @@ export interface StoredVersion {
   /** A delete marker has no body. */
   readonly deleteMarker: boolean;
   readonly body?: string;
+  /** The exact bytes of a PutObject whose body was binary (a JPEG). */
+  readonly bytes?: Uint8Array;
   readonly contentType?: string;
 }
 
 export interface SentCommand {
-  readonly name: 'ListObjectVersions' | 'DeleteObject' | 'PutObject' | 'other';
+  readonly name: 'ListObjectVersions' | 'DeleteObject' | 'PutObject' | 'GetObject' | 'other';
   readonly input: Record<string, unknown>;
 }
 
@@ -75,7 +77,9 @@ export class VersionedBucket {
           ? 'DeleteObject'
           : command instanceof PutObjectCommand
             ? 'PutObject'
-            : 'other';
+            : command instanceof GetObjectCommand
+              ? 'GetObject'
+              : 'other';
     const sent: SentCommand = { name, input };
     this.sent.push(sent);
     this.journal?.push(`${this.label}:${name}`);
@@ -102,11 +106,21 @@ export class VersionedBucket {
       }
       case 'PutObject': {
         const key = String(input.Key);
-        const versionId = this.put(key, String(input.Body));
+        const binary = input.Body instanceof Uint8Array ? input.Body : undefined;
+        const versionId = this.put(key, binary === undefined ? String(input.Body) : Buffer.from(binary).toString('latin1'));
         const versions = this.objects.get(key) ?? [];
         const first = versions[0];
-        if (first !== undefined) versions[0] = { ...first, ...(typeof input.ContentType === 'string' ? { contentType: input.ContentType } : {}) };
+        if (first !== undefined) {
+          versions[0] = { ...first, ...(typeof input.ContentType === 'string' ? { contentType: input.ContentType } : {}), ...(binary === undefined ? {} : { bytes: new Uint8Array(binary) }) };
+        }
         return Promise.resolve({ VersionId: versionId });
+      }
+      case 'GetObject': {
+        // The newest version, as S3 answers a plain GET; a key whose newest entry is a delete marker (or none) is NoSuchKey.
+        const newest = (this.objects.get(String(input.Key)) ?? [])[0];
+        if (newest === undefined || newest.deleteMarker) return Promise.reject(awsError('NoSuchKey'));
+        const bytes = newest.bytes ?? new Uint8Array(Buffer.from(newest.body ?? '', 'latin1'));
+        return Promise.resolve({ ContentLength: bytes.byteLength, Body: { transformToByteArray: () => Promise.resolve(bytes), destroy: () => undefined } });
       }
       default:
         return Promise.reject(new Error('unexpected command'));
