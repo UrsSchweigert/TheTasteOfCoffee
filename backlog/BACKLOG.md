@@ -7001,12 +7001,51 @@ Later batches (after the walk; the analysis half):
 ### M11-T20 Operator: carry confirmed catalogue entries and pictures from dev to prod
 - status: blocked (needs prod to exist with its own approval and cap; the lawyer answer of M8-T29 for shop photos as catalogue pictures; owner decision 2026-12-09, ADR 0088 addendum)
 - owner: backend-engineer
-- depends: M11-T9, M8-T29
-- implements: owner request 2026-12-09 ("the pictures taken I will want to later also be used for the prod environment"); only the results carry over, raw capture photos still expire
+- depends: M11-T9, M8-T29, M11-T22, M11-T24
+- implements: owner request 2026-12-09 ("the pictures taken I will want to later also be used for the prod environment"); ADR 0088 addendum 2 (the entry's `capture_image_id` copy carries over only after T24, with a new id under prod's own `catalogue/` prefix; prod's switch is separate); only the results carry over, raw capture photos still expire
 - acceptance:
   - A controlled operator step (dry run first, then a confirmed run, audited with the audit/v4 process) copies confirmed catalogue entries and their chosen picture (the stripped, resized copy) from the dev stage to prod; it never copies raw capture photos or unconfirmed proposals; it reads only `cupmark-` resources and writes only to the prod stage's own resources, with prod credentials a human supplies.
   - A photo that was flagged with a person is never copied; every copy is listed with ids and counts; no secret in the repo; no new fixed-fee resource.
   - Tests with fakes for both stages; the lawyer's answer is recorded in the task before the first real run.
+
+### M11-T21 Contract: choose and remove a coffee's fallback picture from a capture photo
+- status: todo (owner request 2026-12-09, ADR 0088 addendum 2; stands alone: contract)
+- owner: contract-keeper
+- depends: M11-T3, M8-T11 (done or merged first; the entry and its picture rules)
+- implements: ADR 0088 addendum 2 points 2 to 5; ADR 0051; CLAUDE.md invariants 1 and 2
+- acceptance:
+  - `contracts/admin.openapi.yaml` gains `POST /admin/curated_entries/{entry_id}/capture_picture` (body: a server-generated `photo_id` of a capture photo, no text; dry run sibling and `confirmation_id` as ADR 0051) and `DELETE /admin/curated_entries/{entry_id}/capture_picture` (the same pattern); the entry read of the admin API shows `capture_image_id` (response only). The photo flagged `person_removed` is refused (409), a photo of another state than `uploaded` is refused, no body field is text.
+  - The app's `contracts/openapi.yaml` is NOT changed: the picture reaches the app through the existing `Bean.curated.image_id` and `GET /catalogue_images/{image_id}`. A test pins that the app contract and its lint are untouched and that no app schema has a field named `capture_image_id`. If the check against `ios/Cupmark/` (M8-T20) shows the app needs a field, this task stops and says so instead of adding it.
+  - `audit/v4` gains the decision ids `capture_picture_chosen` and `capture_picture_removed`; v1 to v3 unchanged. Tests: `contracts/test/admin.test.mjs`; the version bump is noted in `contracts/README.md`.
+
+### M11-T22 Backend: promote a capture photo to a fallback picture, precedence and the switch
+- status: todo (waits for T21, T5 and M11-T9; built dark)
+- owner: backend-engineer
+- depends: M11-T21, M11-T5, M11-T9, M8-T11
+- implements: ADR 0088 addendum 2; ADR 0069 point 6 (server copy); ADR 0067 (switch pattern); CLAUDE.md invariants 1, 3, 5, 9
+- acceptance:
+  - The two routes of T21 behind the operator authorizer. Choosing reads the stripped capture photo (never the raw staging object), checks that it is a JPEG with a long edge of at most 1600 px, writes a new `catalogue/<image_id>.jpg` through the catalogue store (`backend/src/images/catalogue-store.ts`) with a new id each time, stores `capture_image_id` on the entry and writes the audit record with ids only. Choosing again replaces the pointer (new id). Removing clears the pointer, writes the audit record and deletes the object (and its versions) if the delete permission of ADR 0088 addendum 2 Open (c) is granted, else it only clears the pointer (test for both).
+  - The photo bucket copy survives the capture expiry: a test with a fake clock removes the capture photo (point 8 and its sweep) and the catalogue copy is still served by `GET /catalogue_images/{image_id}`.
+  - **Precedence (the core test table).** `curated.image_id` in an app read is: the entry's own promoted picture if it has one; else (only while the switch is on) the `capture_image_id` when the bean has no CoffeeDB picture and no Open Food Facts `image_id`; else absent. Cases: own picture beats capture; CoffeeDB or Open Food Facts picture beats capture; no source gives capture; when an Open Food Facts picture appears later the capture picture is no longer returned, with no write; switch off or unset gives exactly today's answers (a test that runs the existing M8-T9 read tests with the switch off and with no `capture_image_id`, unchanged); a person-flagged photo can never be set.
+  - The switch `/cupmark/<stage>/capture-pictures-enabled`, `on` only, cached at most 60 seconds, off when missing, invalid or unreadable (as ADR 0067's), never in the repository; the account export and the app routes never return `capture_image_id` by name.
+  - Tests: `backend/test/admin/capture-picture.test.ts` and the extended read tests. No new resource (the infra change is a permission only, in T10's follow-up or this task's infra part, shown in `cdk diff`).
+
+### M11-T23 Admin page: choose and remove the fallback picture
+- status: todo (waits for T22 and M11-T13's review card; built dark)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
+- depends: M11-T22, M11-T13
+- implements: ADR 0088 addendum 2 point 2
+- acceptance:
+  - On the proposal's review card and the entry view: the bag's photos as a strip with the front photo preselected, a button "Use as picture" and, when set, a preview with "Remove picture" (confirmation dialog with the dry-run result); a photo flagged as a person is not offered; a note on the page says the picture is a fallback that a roaster's, CoffeeDB's or Open Food Facts's picture replaces, and that it is switched off for the app until the lawyer's answer. No text field (`scripts/check-no-free-text.sh` passes with no allowance).
+  - Tests (jsdom): preselect, refuse a flagged photo, choose, replace, remove, and the page still loads no external script.
+
+### M11-T24 Human: lawyer answer or written go before the capture pictures are switched on
+- status: blocked (owner action; M8-T29 lawyer questions)
+- owner: human
+- depends: M11-T22, M8-T29
+- needs: human. A GitHub issue with the label `human`, created by the lead when T22 is merged: (1) the lawyer's answer on packaging artwork, people caught by chance and shop permission, or the owner's written go despite the open question; (2) then the lead sets `/cupmark/dev/capture-pictures-enabled` to `on` (dev first, ADR 0054), the owner checks on the phone that a captured coffee shows its photo and that a better source replaces it; (3) prod has its own switch and its own yes (M11-T20).
+- acceptance:
+  - The answer or the go is recorded in docs/07 (D5) and the ADR; the switch is turned on per stage only after that. The app needs no build for the switch.
 
 ## M12 Early appeal and offers
 
