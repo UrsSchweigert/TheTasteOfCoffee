@@ -344,4 +344,19 @@ describe('Find my shop: other guards', () => {
     const call = r.calls.find((c) => c.init?.method === 'POST' && c.url.endsWith('/admin/visits'));
     expect(JSON.parse(String(call?.init?.body))).toEqual({ shop_kind: 'cafe' });
   });
+
+  it('focus moves to the button when the lookup ends, not while it is busy; the status element is never rebuilt', async () => {
+    const s = await mount({ kind: 'pending' }, ok([]));
+    const status = s.host.querySelector('[role="status"].find-note');
+    await tap(s.host, 'Find my shop');
+    expect(document.activeElement).not.toBe(s.host.querySelector('.find-shop'));
+    expect(s.host.querySelector('[role="status"].find-note')).toBe(status);
+    expect(status?.textContent).toBe('Looking for shops nearby...');
+    s.answerPosition(52.52, 13.405);
+    await settle();
+    expect(s.host.querySelector('[role="status"].find-note')).toBe(status);
+    expect(status?.textContent).toBe('No shop found nearby. Pick the kind yourself.');
+    expect(s.host.querySelector<HTMLButtonElement>('.find-shop')?.disabled).toBe(false);
+    expect(document.activeElement).toBe(s.host.querySelector('.find-shop'));
+  });
 });

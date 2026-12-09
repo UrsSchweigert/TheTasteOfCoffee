@@ -77,6 +77,8 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
   let generation = 0;
   let giveUp: unknown;
   let refocus = false;
+  // Outside the rebuilt part of the view, so a screen reader announces a change of its text.
+  const status = el('p', { class: 'note find-note', role: 'status' });
   const lookups = new Map<string, BarcodeLookup>();
   const tried = new Set<string>();
 
@@ -186,8 +188,8 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     const source = deps.position;
     const ask = deps.nearby;
     if (source === undefined || ask === undefined || finder.s === 'busy') return;
-    refocus = true;
     if (!deps.isOnline()) {
+      refocus = true;
       finder = { s: 'message', text: t('findOffline'), looked: false };
       void render();
       return;
@@ -201,6 +203,7 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
       generation++;
       if (giveUp !== undefined) deps.clearTimer(giveUp);
       giveUp = undefined;
+      refocus = true;
       finder = next;
       void render();
     };
@@ -352,6 +355,7 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     for (const url of urls) URL.revokeObjectURL?.(url);
     urls = [];
     const parts: Node[] = [el('h2', {}, t('title'))];
+    status.textContent = '';
 
     if (!queue.isAcknowledged()) {
       const card = el('section', { class: 'card notice', role: 'alertdialog', 'aria-label': t('noticeTitle') }, el('h3', {}, t('noticeTitle')), el('p', {}, t('noticeText')));
@@ -377,9 +381,8 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
         kinds.append(button(pick(SHOP_KIND_LABELS, id), () => start(id), 'primary kind'));
       }
       if (deps.position !== undefined && deps.nearby !== undefined) {
+        status.textContent = finder.s === 'busy' ? t('findShopBusy') : finder.s === 'message' ? finder.text : '';
         parts.push(button(t('findShop'), findShop, 'find-shop', finder.s === 'busy'));
-        // One status container that stays; only its text changes.
-        parts.push(el('p', { class: 'note find-note', role: 'status' }, finder.s === 'busy' ? t('findShopBusy') : finder.s === 'message' ? finder.text : ''));
         if (finder.s === 'list') {
           const list = el('div', { class: 'suggestions', role: 'group', 'aria-label': t('suggestion') });
           for (const c of finder.items) list.append(suggestion(c));
@@ -480,8 +483,9 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
   return {
     show(into: HTMLElement): void {
       resetFinder();
-      host = el('div', { class: 'capture-view' });
-      into.replaceChildren(host);
+      host = el('div', { class: 'capture-view-body' });
+      status.textContent = '';
+      into.replaceChildren(el('div', { class: 'capture-view' }, status, host));
       void render();
       void schedule();
     },
