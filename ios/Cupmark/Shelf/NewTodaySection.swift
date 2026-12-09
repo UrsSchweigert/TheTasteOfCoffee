@@ -16,11 +16,10 @@ struct NewTodaySection: View {
         let cards = model.cards
         if !cards.isEmpty {
             Section {
-                ThemeSectionHeader(title: L10n.homeNewTodayHeader, titleStyle: .title3, singleLine: true)
-                    .accessibilityIdentifier("home-new-today-header")
-                    .marbleRow(horizontal: 0)
+                HomeSectionHead(title: L10n.homeNewTodayHeader, identifier: "home-new-today-header")
+                    .marbleRow(horizontal: HomeColumn.inset)
                 cardsRow(cards)
-                    .marbleRow(horizontal: 16)
+                    .marbleRow(horizontal: HomeColumn.inset)
             }
         }
     }
@@ -29,13 +28,13 @@ struct NewTodaySection: View {
     @ViewBuilder
     private func cardsRow(_ cards: [NewTodayCard]) -> some View {
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: 10) {
+            VStack(spacing: HomeColumn.tileGap) {
                 ForEach(cards) { card in
                     cardButton(card)
                 }
             }
         } else {
-            HStack(alignment: .top, spacing: 10) {
+            HStack(alignment: .top, spacing: HomeColumn.tileGap) {
                 ForEach(cards) { card in
                     cardButton(card)
                 }
@@ -121,8 +120,8 @@ struct NewTodayCardView: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .top)
-        .themeCard(cornerRadius: 14)
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .themeCard(cornerRadius: HomeColumn.cornerRadius)
+        .contentShape(RoundedRectangle(cornerRadius: HomeColumn.cornerRadius, style: .continuous))
     }
 
     /// The bag, `artHeight` high, with the proportions of a bag of the shelf; no name or score on it.

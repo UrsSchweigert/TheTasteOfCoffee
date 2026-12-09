@@ -64,7 +64,7 @@ final class ExploreSectionUITests: XCTestCase {
     }
 
     /// M7-T112: both names fit the row at the largest text size. The title wraps instead of being cut: the row is
-    /// inside the window, grows with the text, and the globe keeps its place. The screenshots are for the eye.
+    /// inside the window and grows with the text; the globe has a row of its own under it (M14-T40). The screenshots are for the eye.
     @MainActor
     func testMoreArtisansFitsTheRowAtTheLargestTextSizeInBothLanguages() throws {
         for (language, name) in [("en", "More Artisans"), ("de", "Weitere Artisan Röstereien")] {
@@ -86,7 +86,8 @@ final class ExploreSectionUITests: XCTestCase {
             let window = app.windows.firstMatch.frame
             XCTAssertGreaterThanOrEqual(near.frame.minX, window.minX - 0.5, "\(language): the row starts inside the window")
             XCTAssertLessThanOrEqual(globe.frame.maxX, window.maxX + 0.5, "\(language): the row ends inside the window")
-            XCTAssertLessThanOrEqual(near.frame.maxX, globe.frame.minX + 1, "\(language): the name does not run under the globe")
+            // At accessibility sizes the globe has a row of its own under "More Artisans" (M14-T40).
+            XCTAssertLessThanOrEqual(near.frame.maxY, globe.frame.minY + 1, "\(language): the globe's row is under the name")
             XCTAssertGreaterThanOrEqual(near.frame.height, 44 - 0.01)
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "explore row, largest text, \(language)"

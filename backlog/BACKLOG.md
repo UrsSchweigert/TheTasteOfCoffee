@@ -8301,7 +8301,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - `docs/design/home-element-system.md` has the audit of every element (kind, edges, radius, fill, height), the element system (one column, one radius, at most four kinds, what each thing becomes, what stops looking like a button), a before and after sketch, the accessibility notes and the checks; ADR 0089 has the addendum; no Swift changed; no order, destination, identifier, store, sync or contract change.
 
 ### M14-T40 iOS: the title screen in one column with four kinds of element
-- status: todo (the optional head "Your collection" is decided: yes, owner 2026-12-09)
+- status: needs-mac-verification (built 2026-12-09 on branch `task/m14-t40-title-column`; results in the pull request) (the optional head "Your collection" is decided: yes, owner 2026-12-09)
 - owner: ios-engineer
 - batch: alone, or with M14-T38 (same files; T38 first)
 - depends: M14-T39, M14-T20

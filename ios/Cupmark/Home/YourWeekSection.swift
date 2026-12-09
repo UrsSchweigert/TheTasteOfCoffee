@@ -37,14 +37,14 @@ struct YourWeekSection: View {
     let language: VocabularyLanguage
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = HomeColumn.rowMinHeight
 
     var body: some View {
         let week = model.week
         let texts = YourWeekTexts(week, vocabulary: vocabulary, language: language)
         Section {
-            ThemeSectionHeader(title: L10n.homeWeekTitle, titleStyle: .title3, singleLine: true)
-                .accessibilityIdentifier("home-your-week-header")
-                .marbleRow(horizontal: 0)
+            HomeSectionHead(title: L10n.homeWeekTitle, identifier: "home-your-week-header")
+                .marbleRow(horizontal: HomeColumn.inset)
             Button {
                 rootPath?.wrappedValue.append(StatisticsRoute())
             } label: {
@@ -55,11 +55,13 @@ struct YourWeekSection: View {
                         .foregroundStyle(Theme.accent)
                         .accessibilityHidden(true)
                 }
-                .padding(.horizontal, 14)
+                .padding(.horizontal, HomeColumn.contentPadding)
                 .padding(.vertical, 10)
+                .frame(minHeight: minHeight)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .minimumTapTarget()
-                .themeCard(cornerRadius: 16)
+                .themeCard(cornerRadius: HomeColumn.cornerRadius)
+                .homeColumnMarker("home-your-week")
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -68,7 +70,7 @@ struct YourWeekSection: View {
             .accessibilityHint(Text(L10n.homeWeekHint))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("home-your-week")
-            .marbleRow(horizontal: 16)
+            .marbleRow(horizontal: HomeColumn.inset)
         }
     }
 

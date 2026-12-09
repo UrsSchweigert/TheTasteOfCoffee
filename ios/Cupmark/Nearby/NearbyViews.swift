@@ -23,7 +23,7 @@ struct NearbySection: View {
         case .needsPermission(let authorization):
             Section {
                 NearbyPermissionTile(authorization: authorization, request: { model.requestAuthorization() })
-                    .marbleRow(horizontal: 16)
+                    .marbleRow(horizontal: HomeColumn.inset)
             }
             RoasterLookupRow(model: lookup)
         case .strips:
@@ -53,17 +53,14 @@ struct NearbySection: View {
 
     private func strip(kind: NearbyKind, title: LocalizedStringKey, radius: String, identifier: String, content: NearbyStripContent, entries: [NearbyRoasterEntry]) -> some View {
         Section {
-            ThemeSectionHeader(title: title, titleStyle: .title3, singleLine: true) {
+            HomeSectionHead(title: title, identifier: identifier) {
                 Text(verbatim: radius)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.cream)
                     .lineLimit(1)
                     .fixedSize()
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            .accessibilityIdentifier(identifier)
-            .marbleRow(horizontal: 0)
+            .marbleRow(horizontal: HomeColumn.inset)
             NearbyStrip(kind: kind, content: content, entries: entries, retry: { model.screenAppeared() })
                 .marbleRow(horizontal: 0)
         }
@@ -98,10 +95,10 @@ struct NearbyStrip: View {
                     .foregroundStyle(Theme.textPrimary)
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, HomeColumn.contentPadding)
             .padding(.vertical, 8)
-            .themeCard(cornerRadius: 16)
-            .padding(.horizontal, 16)
+            .themeCard(cornerRadius: HomeColumn.cornerRadius)
+            .padding(.horizontal, HomeColumn.inset)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("nearby-searching")
         case .empty:
@@ -115,7 +112,7 @@ struct NearbyStrip: View {
                     TitlePillLabel(kind: .dark, icon: Theme.Art.iconReset, title: L10n.nearbyRetry)
                 }
                 .buttonStyle(.titlePill(.dark))
-                .padding(.horizontal, 16)
+                .padding(.horizontal, HomeColumn.inset)
                 .accessibilityIdentifier("nearby-retry")
             }
         case .places(let places):
@@ -144,10 +141,10 @@ struct NearbyNote: View {
             .foregroundStyle(isError ? Theme.errorText : Theme.textPrimary)
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 14)
+            .padding(.horizontal, HomeColumn.contentPadding)
             .padding(.vertical, 8)
-            .themeCard(cornerRadius: 16)
-            .padding(.horizontal, 16)
+            .themeCard(cornerRadius: HomeColumn.cornerRadius)
+            .padding(.horizontal, HomeColumn.inset)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier(identifier)
     }
@@ -191,7 +188,7 @@ struct NearbyTiles: View {
     var body: some View {
         let width = min(scaledWidth, 240)
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .top, spacing: HomeColumn.tileGap) {
                 ForEach(entries) { entry in
                     switch entry {
                     case .apple(let place):
@@ -211,7 +208,7 @@ struct NearbyTiles: View {
                     }
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, HomeColumn.inset)
             .padding(.vertical, 2)
         }
         .onPreferenceChange(NearbyTileHeightKey.self) { height in
@@ -370,7 +367,7 @@ struct NearbyCatalogueTile: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: HomeColumn.cornerRadius, style: .continuous)
         VStack(alignment: .leading, spacing: 0) {
             Button {
                 open()
@@ -459,7 +456,7 @@ struct NearbyTile: View {
     @ScaledMetric(relativeTo: .footnote) private var beanSide: CGFloat = 28
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: HomeColumn.cornerRadius, style: .continuous)
         Button {
             open()
         } label: {
@@ -577,6 +574,6 @@ struct NearbyPermissionTile: View {
             .accessibilityIdentifier("nearby-permission-button")
         }
         .padding(12)
-        .themeCard(cornerRadius: 16)
+        .themeCard(cornerRadius: HomeColumn.cornerRadius)
     }
 }

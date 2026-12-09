@@ -614,10 +614,13 @@ struct ThemeSectionHeader<Trailing: View>: View {
     let singleLine: Bool
     /// The title only is hidden from VoiceOver (the navigation title says it, M2-T81); a trailing icon stays.
     let hidesTitleFromVoiceOver: Bool
+    /// The plate's corner radius; 22 unless a screen asks for another (the title screen's column, M14-T40).
+    let cornerRadius: CGFloat
     private let trailing: Trailing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, @ViewBuilder trailing: () -> Trailing) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, cornerRadius: CGFloat = 22, @ViewBuilder trailing: () -> Trailing) {
+        self.cornerRadius = cornerRadius
         self.title = title
         self.titleStyle = titleStyle
         self.singleLine = singleLine
@@ -655,13 +658,13 @@ struct ThemeSectionHeader<Trailing: View>: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .marblePlate()
+        .marblePlate(cornerRadius: cornerRadius)
     }
 }
 
 extension ThemeSectionHeader where Trailing == EmptyView {
-    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false) {
-        self.init(title: title, titleStyle: titleStyle, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, cornerRadius: CGFloat = 22) {
+        self.init(title: title, titleStyle: titleStyle, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver, cornerRadius: cornerRadius) {
             EmptyView()
         }
     }

@@ -136,6 +136,7 @@ struct ShelfScreen: View {
     /// The names Explore read in this session (M4-T25): kept for as long as the title screen (one per sign-in), never stored.
     @State private var exploreNames = ExploreNames()
     /// What of the roaster row shows (M7-T85, M7-T124): the globe follows the CoffeeDB lookup's answer.
+    @State private var isShowingSyncIssues = false
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State private var newToday = NewTodayModel()
@@ -297,43 +298,29 @@ struct ShelfScreen: View {
         return List {
             if model.issueCount > 0 {
                 Section {
-                    NavigationLink {
-                        SyncIssuesScreen(store: store, vocabulary: vocabulary, language: language)
-                    } label: {
-                        LabeledContent {
-                            Text(model.issueCount, format: .number)
-                        } label: {
-                            Label {
-                                Text(L10n.syncIssuesTitle)
-                            } icon: {
-                                ThemeGlyph(Theme.Art.iconCloudIssue)
-                                    .accessibilityHidden(true)
-                            }
-                        }
+                    HomeNavigationRow(
+                        title: L10n.syncIssuesTitle,
+                        icon: .art(Theme.Art.iconCloudIssue),
+                        value: model.issueCount.formatted(.number),
+                        identifier: "shelf-sync-issues"
+                    ) {
+                        isShowingSyncIssues = true
                     }
-                    .accessibilityIdentifier("shelf-sync-issues")
+                    .marbleRow(horizontal: HomeColumn.inset)
                 }
-                .surfaceRow()
             }
             if model.questionCount > 0 {
                 Section {
-                    Button {
+                    HomeNavigationRow(
+                        title: L10n.pendingBeansRow,
+                        icon: .symbol("questionmark.circle"),
+                        value: model.questionCount.formatted(.number),
+                        identifier: "shelf-pending-beans"
+                    ) {
                         isConfirmingBeans = true
-                    } label: {
-                        LabeledContent {
-                            Text(model.questionCount, format: .number)
-                        } label: {
-                            Label {
-                                Text(L10n.pendingBeansRow)
-                            } icon: {
-                                Image(systemName: "questionmark.circle")
-                                    .accessibilityHidden(true)
-                            }
-                        }
                     }
-                    .accessibilityIdentifier("shelf-pending-beans")
+                    .marbleRow(horizontal: HomeColumn.inset)
                 }
-                .surfaceRow()
             }
             // The days left of the free month, and near its end the choice (M4-T22); nothing for most users.
             TrialBannerSection(model: trialBanner)
@@ -364,7 +351,7 @@ struct ShelfScreen: View {
                     // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
                     isInvitation: blocks.contains(.firstBagInvitation)
                 )
-                .marbleRow(horizontal: 0, top: HomeSceneLayout.carouselTopInset)
+                .marbleRow(horizontal: HomeColumn.inset, top: HomeSceneLayout.carouselTopInset)
             }
             if blocks.contains(.addBrew) {
                 addBrewSection
@@ -399,8 +386,18 @@ struct ShelfScreen: View {
                 Section {
                     Text(L10n.shelfStoreErrorTitle)
                         .secondaryText()
+                        .padding(HomeColumn.contentPadding)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .homeRowPlate()
+                        .marbleRow(horizontal: HomeColumn.inset)
                 }
-                .cardRow()
+            }
+            // "Your collection" (M14-T40): one head over the two rows below, so every row stands under a head.
+            if blocks.contains(.brewShots) || blocks.contains(.allBags) {
+                Section {
+                    HomeSectionHead(title: L10n.homeCollectionHeader, identifier: "home-collection-header")
+                        .marbleRow(horizontal: HomeColumn.inset)
+                }
             }
             if blocks.contains(.brewShots) {
                 HomeLinkRowSection(
@@ -425,6 +422,9 @@ struct ShelfScreen: View {
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        // The title screen's one column (M14-T40): the list adds no side margin, every row places itself at
+        // `HomeColumn.inset` (a tile strip at 0, with its own content margin).
+        .contentMargins(.horizontal, 0, for: .scrollContent)
         // A bag that is marked finished or put back changes group at once, with no row animation (M2-T68); a bag that
         // is removed goes and the cards below move up (M2-T112).
         .animatesRemovals(whenRemoved: model.removals.removedLast, value: model.rows)
@@ -455,6 +455,9 @@ struct ShelfScreen: View {
         .sheet(item: $brewing) { route in
             // The brew form, then the rating of the new brew (M2-T20).
             BrewSheet(store: store, route: route, vocabulary: vocabulary, language: language)
+        }
+        .navigationDestination(isPresented: $isShowingSyncIssues) {
+            SyncIssuesScreen(store: store, vocabulary: vocabulary, language: language)
         }
         .navigationDestination(for: ShelfEntryRoute.self) { route in
             // One screen for the bag, which a swipe on its title turns to the neighbouring one (M2-T144).
@@ -658,7 +661,7 @@ struct ShelfScreen: View {
                 // one (M14-T2, ADR 0074 a): Add Brew, Save, last rating, Save is the repeat in 4 taps.
                 brewing = BrewRoute(shelfEntryLocalID: id, start: store.addBrewStart(forBag: id))
             }
-            .marbleRow(horizontal: 0)
+            .marbleRow(horizontal: HomeColumn.inset)
         }
     }
 
@@ -685,7 +688,7 @@ struct ShelfScreen: View {
             }
             .padding(.horizontal, 12)
             .frame(minHeight: 40)
-            .marblePlate(cornerRadius: 20)
+            .marblePlate(cornerRadius: HomeColumn.cornerRadius)
             // Takes no touches, except in a build that is not an App Store build, where a triple tap is the hidden
             // offer preview (M2-T175, removed by M2-T176).
             .allowsHitTesting(offerPreview?.isAvailable ?? false)
@@ -702,7 +705,7 @@ struct ShelfScreen: View {
                     .frame(width: 26, height: 26)
                     .allowsHitTesting(false)
                     .frame(width: 40, height: 40)
-                    .marblePlate(cornerRadius: 20)
+                    .marblePlate(cornerRadius: 20) // home-column-exception: the gear is a circle
                     .overlay {
                         Circle().strokeBorder(Theme.cream.opacity(0.35), lineWidth: 1)
                     }
@@ -713,7 +716,7 @@ struct ShelfScreen: View {
             .accessibilityIdentifier("shelf-settings")
         }
         .frame(minHeight: HomeSceneLayout.gearRowHeight)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, HomeColumn.inset)
         // VoiceOver finds this row first because it is the top inset; no sort priority is needed.
     }
 

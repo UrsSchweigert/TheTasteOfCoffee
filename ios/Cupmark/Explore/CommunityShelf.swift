@@ -112,21 +112,21 @@ struct CommunityShelfRow: View {
 
     var body: some View {
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: 10) {
+            VStack(spacing: HomeColumn.tileGap) {
                 ForEach(bags) { bag in
                     button(bag)
                 }
             }
-            .padding(.horizontal, 16)
+            .padding(.horizontal, HomeColumn.inset)
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 10) {
+                HStack(alignment: .top, spacing: HomeColumn.tileGap) {
                     ForEach(bags) { bag in
                         button(bag)
                             .frame(width: cardWidth)
                     }
                 }
-                .padding(.horizontal, 16)
+                .padding(.horizontal, HomeColumn.inset)
             }
         }
     }
@@ -189,7 +189,7 @@ struct CommunityShelfRow: View {
         }
         .padding(8)
         .frame(maxWidth: .infinity, alignment: .top)
-        .themeCard(cornerRadius: 14)
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .themeCard(cornerRadius: HomeColumn.cornerRadius)
+        .contentShape(RoundedRectangle(cornerRadius: HomeColumn.cornerRadius, style: .continuous))
     }
 }

@@ -441,6 +441,7 @@ enum L10n {
     static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
     static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
     // The roaster row and "Community" on the title screen (M7-T85, M7-T124).
+    static var homeCollectionHeader: LocalizedStringKey { "home.collection.header" }
     static var homeCommunityHeader: LocalizedStringKey { "home.community.header" }
     static var homeExploreBrowse: LocalizedStringKey { "home.explore.browse" }
     static var homeExploreNear: LocalizedStringKey { "home.explore.near" }

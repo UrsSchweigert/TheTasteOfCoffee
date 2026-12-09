@@ -66,8 +66,10 @@ struct TrialBannerSection: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(HomeColumn.contentPadding)
+                .homeRowPlate()
+                .marbleRow(horizontal: HomeColumn.inset)
             }
-            .cardRow()
         }
     }
 

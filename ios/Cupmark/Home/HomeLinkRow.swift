@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A row of the title screen that opens a screen of its own (M14-T20, ADR 0089): "Your Brew Shots" opens the Gallery
-/// and "All bags" opens the full list of bags. A card with the icon, the title and a chevron; one button of at least
-/// 44 points, so the whole row is the target. It reads as a link ("button" trait) with its visible title as the label.
+/// and "All bags" opens the full list of bags. Drawn by `HomeNavigationRow` like every row that opens a screen
+/// (M14-T40): the plate, the radius and the chevron are the column's.
 struct HomeLinkRowSection: View {
     let title: LocalizedStringKey
     /// An art icon, decorative.
@@ -12,36 +12,8 @@ struct HomeLinkRowSection: View {
 
     var body: some View {
         Section {
-            Button(action: action) {
-                HStack(spacing: 12) {
-                    Image(decorative: icon)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 28, height: 28)
-                        .allowsHitTesting(false)
-                    Text(title)
-                        .font(Theme.titleFont(.headline))
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityHidden(true)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .minimumTapTarget()
-                .themeCard(cornerRadius: 16)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text(title))
-            .accessibilityAddTraits(.isLink)
-            .accessibilityIdentifier(identifier)
-            .marbleRow(horizontal: 16)
+            HomeNavigationRow(title: title, icon: .art(icon), identifier: identifier, action: action)
+                .marbleRow(horizontal: HomeColumn.inset)
         }
     }
 }
