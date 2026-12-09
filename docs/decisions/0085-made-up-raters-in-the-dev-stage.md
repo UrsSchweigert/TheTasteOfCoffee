@@ -18,7 +18,7 @@ Community numbers (averages, method numbers, rankings, top recipes of a machine 
 
 ## Addendum to ADR 0054, guardrail 4
 
-Guardrail 4 forbids deleting data. For seed items only, the deletion by `--remove --apply` of the made-up raters this tool wrote is allowed to the lead session. Every other deletion of data stays a stop-and-ask. Guardrails 1 to 3 apply unchanged (dev only, `cupmark-` resources).
+Guardrail 4 forbids deleting data. For seed items only, the deletion by `--remove --apply` of the made-up raters this tool wrote is allowed to the lead session. Every other deletion of data stays a stop-and-ask. All other guardrails apply unchanged (dev only, `cupmark-` resources).
 
 ## Consequences
 
