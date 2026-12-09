@@ -196,11 +196,15 @@ describe('GET /admin/barcodes/{barcode}', () => {
   it.each([
     ['nothing anywhere', {}],
     ['a cached miss', { off: { kind: 'miss' } as const }],
-    ['a hit with no name (brand and image only)', { off: { kind: 'hit', product: { brand: 'Brand' } } as const }],
   ])('%s: not known, with no source and no name', async (_name, options) => {
     const { status, body } = await lookup(caches(options), EAN13);
     expect(status).toBe(200);
     expect(body).toEqual({ known: false });
+  });
+
+  it('a cached hit with no name (brand or image only) is known, with the source and no name', async () => {
+    const { body } = await lookup(caches({ off: { kind: 'hit', product: { brand: 'Brand' } } }), EAN13);
+    expect(body).toEqual({ known: true, source: 'open_food_facts' });
   });
 
   it('looks a UPC-A code up by its EAN-13 form, and a 14-digit code with a leading 0 by the EAN-13 inside it', async () => {

@@ -357,6 +357,58 @@ describe('the upload target and the cap of 6', () => {
   });
 });
 
+describe('stale pending targets', () => {
+  it('cannot be completed past the cap: late completions of old targets are refused once 6 new photos are uploaded', async () => {
+    const w = world();
+    const visitId = await w.visit();
+    const captureId = await w.bag(visitId);
+    const old: string[] = [];
+    for (let i = 0; i < 6; i += 1) old.push(await w.target(captureId));
+    w.advance(PENDING_PHOTO_MS + 1000);
+    const fresh: string[] = [];
+    for (let i = 0; i < 6; i += 1) {
+      const id = await w.target(captureId);
+      fresh.push(id);
+      expect(await completeWith(w, captureId, id)).toBe(200);
+    }
+    for (const id of old) {
+      expect(await completeWith(w, captureId, id), id).toBe(409);
+    }
+    // Still exactly 6 uploaded photos, no copy of an old one, and the list is valid.
+    const bag = (w.json(await w.call('GET', `/admin/visits/${visitId}/captures`)).items as { photos: { photo_id: string; state: string }[] }[])[0];
+    expect(bag?.photos.map((p) => p.photo_id)).toEqual(fresh);
+    expect(captureVersions(w.bucket).map((v) => v.key)).toHaveLength(6);
+    for (const id of old) expect(w.bucket.keys().some((k) => k.includes(id))).toBe(false);
+  });
+
+  it('can still be completed when a place is free (the bag is not full)', async () => {
+    const w = world();
+    const captureId = await w.bag(await w.visit());
+    const id = await w.target(captureId);
+    w.advance(PENDING_PHOTO_MS + 1000);
+    expect(await completeWith(w, captureId, id)).toBe(200);
+  });
+
+  it('are deleted when a new target is issued on a bag at the item bound, so they do not block it forever', async () => {
+    const w = world();
+    const captureId = await w.bag(await w.visit());
+    // 5 rounds of 6 abandoned targets reach the bound of 30 items.
+    for (let round = 0; round < 5; round += 1) {
+      for (let i = 0; i < 6; i += 1) await w.target(captureId);
+      w.advance(PENDING_PHOTO_MS + 1000);
+    }
+    expect([...w.table.items.values()].filter((i) => i.type === 'CAPTURE_PHOTO')).toHaveLength(30);
+    expect((await w.call('POST', `/admin/captures/${captureId}/photos`, { body: {} })).statusCode).toBe(201);
+    expect([...w.table.items.values()].filter((i) => i.type === 'CAPTURE_PHOTO')).toHaveLength(1);
+  });
+
+  it('keep a bag at the item bound closed while they are still inside their window', async () => {
+    const w = world();
+    const { captureId } = await bagWithPhotos(w, 6);
+    expect((await w.call('POST', `/admin/captures/${captureId}/photos`, { body: {} })).statusCode).toBe(409);
+  });
+});
+
 describe('completing a photo', () => {
   it('strips every kind of metadata and writes the copy as a new object under operator-captures/, never the raw object', async () => {
     const w = world();
@@ -564,7 +616,7 @@ describe('deleting a bag', () => {
     expect(w.bucket.keys()).toEqual([captureKey(keep.visitId, keep.captureId, keep.photoIds[0] ?? ''), operatorUploadKey(keep.photoIds[0] ?? '')].sort());
     expect([...w.table.items.values()].filter((i) => String(i.sk).includes(captureId) || String(i.pk).includes(captureId))).toEqual([]);
     expect(auditRecords(w).filter((r) => r.decision_id === 'capture_deleted')).toEqual([
-      expect.objectContaining({ audit_id: body.audit_id, actor: 'operator', process_id: 'capture', subject_kind: 'capture', subject_id: captureId, operator_id: OPERATOR_SUB, counts: { applied: 4 } }),
+      expect.objectContaining({ audit_id: body.audit_id, actor: 'operator', process_id: 'capture', subject_kind: 'capture', subject_id: captureId, operator_id: OPERATOR_SUB, counts: { applied: 3 } }),
     ]);
     // The visit and the other bag stay.
     expect(((w.json(await w.call('GET', `/admin/visits/${visitId}/captures`)).items) as unknown[])).toEqual([]);
@@ -580,6 +632,17 @@ describe('deleting a bag', () => {
     expect((await w.call('DELETE', `/admin/captures/${ULID_A}`, { body: {} })).statusCode).toBe(400);
   });
 
+  it('deletes again the objects of a photo whose completion wrote between the first pass and the removal', async () => {
+    const w = world();
+    const { visitId, captureId, photoIds } = await bagWithPhotos(w, 1);
+    // A completion lands its copy just before the transaction.
+    w.table.beforeTransaction = () => {
+      w.bucket.put(captureKey(visitId, captureId, photoIds[0] ?? ''), 'late copy');
+    };
+    expect((await w.call('DELETE', `/admin/captures/${captureId}`)).statusCode).toBe(200);
+    expect(w.bucket.keys()).toEqual([]);
+  });
+
   it('leaves the bag in place when an object cannot be deleted, so the delete can be repeated', async () => {
     const w = world();
     const { captureId } = await bagWithPhotos(w, 2);
@@ -590,6 +653,17 @@ describe('deleting a bag', () => {
     w.bucket.failWith = undefined;
     expect((await w.call('DELETE', `/admin/captures/${captureId}`)).statusCode).toBe(200);
     expect(w.bucket.keys()).toEqual([]);
+  });
+
+  it('deletes the objects of a photo again after removing its item', async () => {
+    const w = world();
+    const { visitId, captureId, photoIds } = await bagWithPhotos(w, 2);
+    const photoId = photoIds[0] ?? '';
+    w.table.beforeTransaction = () => {
+      w.bucket.put(captureKey(visitId, captureId, photoId), 'late copy');
+    };
+    expect((await w.call('DELETE', `/admin/captures/${captureId}/photos/${photoId}`)).statusCode).toBe(204);
+    expect(w.bucket.keys().filter((k) => k.includes(photoId))).toEqual([]);
   });
 
   it('deletes nothing when the one transaction fails: no item goes without its audit record', async () => {

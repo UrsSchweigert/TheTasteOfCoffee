@@ -826,6 +826,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CaptureCreated'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1490,6 +1492,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/AdminCapturePhoto'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1500,7 +1504,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '409':
           description: >-
-            There is no uploaded object for this photo, it is not a JPEG, or it is over the size limit.
+            There is no uploaded object for this photo, it is not a JPEG, it is over the size limit, or its target is older than 15 minutes and the bag already holds 6 photos.
 
   /admin/captures/{capture_id}/photos/{photo_id}:
     delete:
@@ -1517,6 +1521,8 @@ paths:
       responses:
         '204':
           description: Deleted.
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1543,6 +1549,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -3469,7 +3477,9 @@ components:
     Ean:
       description: >-
         A barcode, 8 to 14 digits only. The server checks the GS1 check digit
-        (400 if it fails) and stores a 12 or 13 digit code as 13 digits. Never
+        (400 if it fails) and stores a 12 or 13 digit code as 13 digits. A length
+        GS1 does not define (9, 10 or 11 digits) is refused with 400 although the
+        pattern allows it. Never
         typed: the digits are decoded from a photo of the barcode.
       type: string
       pattern: '^[0-9]{8,14}$'

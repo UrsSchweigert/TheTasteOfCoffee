@@ -166,10 +166,8 @@ async function deleteCapture({ event, deps, operator, params }: RouteContext): P
   for (const photoId of found.photoIds) await deps.photos.deletePhoto(found.visitId, captureId, photoId);
   const removed = await deps.store.removeCapture(operator, captureId);
   if (removed.kind === 'not_found') return notFound();
-  // A photo that was added between the two steps has its objects removed too.
-  for (const photoId of removed.photoIds) {
-    if (!found.photoIds.includes(photoId)) await deps.photos.deletePhoto(removed.visitId, captureId, photoId);
-  }
+  // Every photo the transaction removed has its objects deleted again: a completion may have written between the first pass and now (idempotent).
+  for (const photoId of removed.photoIds) await deps.photos.deletePhoto(removed.visitId, captureId, photoId);
   return reply(200, AppliedSchema, { audit_id: removed.auditId });
 }
 
@@ -208,6 +206,11 @@ async function completePhoto({ event, deps, params }: RouteContext): Promise<Out
   if (stripped === undefined) return conflict('UploadNotJpeg');
   await photos.putCapture(found.visitId, captureId, photoId, stripped);
   const done = await deps.store.markUploaded(captureId, photoId);
+  if (done.kind === 'full') {
+    // The place of this old target was taken; its copy is taken back and the page asks for a new target.
+    await photos.deletePhoto(found.visitId, captureId, photoId);
+    return conflict('CapturePhotoCapReached');
+  }
   if (done.kind === 'gone') {
     // The photo or its bag was deleted while this ran: take back the copy just written.
     await photos.deletePhoto(found.visitId, captureId, photoId);
@@ -227,6 +230,8 @@ async function deletePhoto({ event, deps, params }: RouteContext): Promise<Outco
   if (found.kind === 'no_photo') return { result: empty(204) };
   await deps.photos.deletePhoto(found.visitId, captureId, photoId);
   await deps.store.removePhoto(captureId, photoId);
+  // A completion that wrote its copy between the first delete and the item's removal: the objects go again (idempotent).
+  await deps.photos.deletePhoto(found.visitId, captureId, photoId);
   return { result: empty(204) };
 }
 
@@ -252,7 +257,7 @@ async function getBarcode({ event, deps, params }: RouteContext): Promise<Outcom
     return reply(200, AdminBarcodeLookupSchema, { known: true, source: curated === undefined ? 'catalogue' : 'curated', ...(name === undefined ? {} : { name }) });
   }
   const cached = await deps.barcodes.getOpenFoodFactsCache(key);
-  if (cached?.kind === 'hit' && cached.product.name !== undefined) return reply(200, AdminBarcodeLookupSchema, { known: true, source: 'open_food_facts', name: cached.product.name });
+  if (cached?.kind === 'hit') return reply(200, AdminBarcodeLookupSchema, { known: true, source: 'open_food_facts', ...(cached.product.name === undefined ? {} : { name: cached.product.name }) });
   return reply(200, AdminBarcodeLookupSchema, { known: false });
 }
 

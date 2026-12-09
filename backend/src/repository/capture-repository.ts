@@ -103,7 +103,11 @@ export type FoundPhoto =
 
 export type CaptureFound = { readonly kind: 'not_found' } | { readonly kind: 'found'; readonly visitId: string; readonly photoIds: readonly string[] };
 
-export type CompleteOutcome = { readonly kind: 'ok'; readonly photo: AdminCapturePhoto } | { readonly kind: 'gone' };
+export type CompleteOutcome =
+  | { readonly kind: 'ok'; readonly photo: AdminCapturePhoto }
+  | { readonly kind: 'gone' }
+  /** The target is older than the pending window and the bag already holds 6 uploaded or live pending photos. */
+  | { readonly kind: 'full' };
 
 export type RemoveCaptureOutcome = { readonly kind: 'not_found' } | { readonly kind: 'ok'; readonly auditId: string; readonly visitId: string; readonly photoIds: readonly string[] };
 
@@ -252,9 +256,16 @@ export class CaptureRepository implements CaptureStore {
     return all.length > options.limit && last !== undefined ? { items, nextCursor: encodeCursor(last.bag.capture_id) } : { items };
   }
 
+  /** Uploaded, or a pending target inside its window: the photos that hold a place under the cap. */
+  #live(photo: Photo): boolean {
+    return photo.state === 'uploaded' || (photo.state === 'pending' && this.#now().getTime() - photo.issued_at_ms < PENDING_PHOTO_MS);
+  }
+
   #captureOf(entry: BagRead, now: number): AdminCapture {
     // A pending target older than the window is no photo yet; it is hidden, not counted and not listed.
-    const photos = entry.photos.filter((photo) => photo.state !== 'pending' || now - photo.issued_at_ms < PENDING_PHOTO_MS).slice(0, PHOTOS_PER_BAG);
+    const photos = entry.photos.filter((photo) => photo.state !== 'pending' || now - photo.issued_at_ms < PENDING_PHOTO_MS);
+    // The cap keeps the live ones to 6; more than 6 shown photos is a corrupt bag, never silently cut.
+    if (photos.length > PHOTOS_PER_BAG) throw new CorruptItemError('a bag holds more photos than the cap');
     return {
       capture_id: entry.bag.capture_id,
       state: entry.bag.state,
@@ -289,11 +300,16 @@ export class CaptureRepository implements CaptureStore {
       if (request.photoId !== undefined) {
         if (existing === undefined) return { kind: 'not_found' };
         if (existing.state !== 'pending') return { kind: 'refused' };
-      } else if (read.photos.length >= MAX_PHOTO_ITEMS_PER_BAG) {
-        return { kind: 'refused' };
       }
+      // A bag at the item bound makes room by deleting its stale pending targets (older than the window, never completed);
+      // a photo id retried before that still works, and one retried after it is 404 and asks for a new photo.
+      const stale =
+        request.photoId === undefined && read.photos.length >= MAX_PHOTO_ITEMS_PER_BAG
+          ? read.photos.filter((photo) => photo.state === 'pending' && nowMs - photo.issued_at_ms >= PENDING_PHOTO_MS)
+          : [];
+      if (request.photoId === undefined && read.photos.length - stale.length >= MAX_PHOTO_ITEMS_PER_BAG) return { kind: 'refused' };
       // The same photo's own pending target is replaced, so it never counts against itself.
-      const live = read.photos.filter((photo) => photo.photo_id !== request.photoId && (photo.state === 'uploaded' || (photo.state === 'pending' && nowMs - photo.issued_at_ms < PENDING_PHOTO_MS)));
+      const live = read.photos.filter((photo) => photo.photo_id !== request.photoId && this.#live(photo));
       if (live.length >= PHOTOS_PER_BAG) return { kind: 'refused' };
       const photoId = request.photoId ?? newUlid(nowMs);
       const value = await target(photoId, issuedAt);
@@ -313,7 +329,10 @@ export class CaptureRepository implements CaptureStore {
         existing === undefined
           ? { Put: { TableName: this.#table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } }
           : { Put: { TableName: this.#table, Item: item, ConditionExpression: '#state = :pending', ExpressionAttributeNames: { '#state': 'state' }, ExpressionAttributeValues: { ':pending': 'pending' } } };
-      if (await this.#commitBag(read, { ...read.bagItem }, [put])) return { kind: 'ok', visitId, photoId, value };
+      const clear = stale.map((photo) => ({
+        Delete: { TableName: this.#table, Key: capturePhotoKey(visitId, captureId, photo.photo_id), ConditionExpression: '#state = :pending', ExpressionAttributeNames: { '#state': 'state' }, ExpressionAttributeValues: { ':pending': 'pending' } },
+      }));
+      if (await this.#commitBag(read, { ...read.bagItem }, [put, ...clear])) return { kind: 'ok', visitId, photoId, value };
     }
     throw new WriteConflictError('the bag kept changing during the write');
   }
@@ -337,6 +356,11 @@ export class CaptureRepository implements CaptureStore {
       // A second completion: nothing changes and the answer is the same.
       if (photo.state === 'uploaded') return { kind: 'ok', photo: photoOf(photo) };
       if (photo.state !== 'pending') return { kind: 'gone' };
+      // A target past its window no longer holds a place: it may only be completed if a place is free now.
+      if (this.#now().getTime() - photo.issued_at_ms >= PENDING_PHOTO_MS) {
+        const others = read.photos.filter((entry) => entry.photo_id !== photoId && this.#live(entry)).length;
+        if (others >= PHOTOS_PER_BAG) return { kind: 'full' };
+      }
       const uploaded = { ...photo, state: 'uploaded' };
       const put = { Put: { TableName: this.#table, Item: uploaded, ConditionExpression: '#state = :pending', ExpressionAttributeNames: { '#state': 'state' }, ExpressionAttributeValues: { ':pending': 'pending' } } };
       const bagState = read.bag.state === 'empty' ? 'uploaded' : read.bag.state;
@@ -387,7 +411,8 @@ export class CaptureRepository implements CaptureStore {
         decision_id: 'capture_deleted',
         reason_id: 'none',
         version: NO_RULE_VERSION,
-        counts: { applied: read.photos.length },
+        // Real photos only: a pending target never held an upload.
+        counts: { applied: read.photos.filter((photo) => photo.state !== 'pending').length },
         operator_id: operator,
       });
       const items = [
