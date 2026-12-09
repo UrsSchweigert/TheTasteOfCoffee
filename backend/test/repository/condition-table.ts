@@ -3,7 +3,7 @@
 // (with a condition), Query (one partition, optional begins_with on the sort key),
 // DeleteItem, UpdateItem (with a condition), BatchWriteItem (deletes and puts) and
 // TransactWriteItems (Put, Update, ConditionCheck, all or nothing). Update grammar: `SET a = :v, b = if_not_exists(b, :v)`
-// and `ADD c :n` (numbers). Condition grammar: attribute_exists, attribute_not_exists,
+// and `ADD c :n` (numbers). Condition grammar: attribute_exists, attribute_not_exists, contains(list, :v),
 // = <> < <= > >=, AND, OR and parentheses, with #names, :values and dotted paths.
 // Anything else throws, so a test notices a new expression shape.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
@@ -31,7 +31,7 @@ function read(item: Doc | undefined, path: string[]): unknown {
   return node;
 }
 
-const TOKEN = /\s*(attribute_not_exists|attribute_exists|\(|\)|AND\b|OR\b|<>|<=|>=|=|<|>|[#:]?[A-Za-z_][A-Za-z0-9_.#]*)/y;
+const TOKEN = /\s*(attribute_not_exists|attribute_exists|contains|,|\(|\)|AND\b|OR\b|<>|<=|>=|=|<|>|[#:]?[A-Za-z_][A-Za-z0-9_.#]*)/y;
 
 export function evaluate(expression: string, item: Doc | undefined, names: Names = {}, values: Values = {}): boolean {
   const tokens: string[] = [];
@@ -60,6 +60,14 @@ export function evaluate(expression: string, item: Doc | undefined, names: Names
       const exists = read(item, resolvePath(next(), names)) !== undefined;
       if (next() !== ')') fail('missing )');
       return token === 'attribute_exists' ? exists : !exists;
+    }
+    if (token === 'contains') {
+      if (next() !== '(') fail('missing (');
+      const container = operand(next());
+      if (next() !== ',') fail('missing ,');
+      const wanted = operand(next());
+      if (next() !== ')') fail('missing )');
+      return Array.isArray(container) && container.includes(wanted);
     }
     const left = operand(token);
     const op = next();

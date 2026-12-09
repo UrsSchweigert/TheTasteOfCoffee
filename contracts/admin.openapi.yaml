@@ -548,7 +548,9 @@ paths:
         (x-free-text: curated, at most 80 code points, one line; trimmed, NFC,
         control characters refused with 400). barcode adds a barcode to a new
         bean or to a bean without one; a barcode another bean has is 409.
-        picture_photo_id promotes a photo of a contributor's submission to
+        picture_photo_id promotes a photo of the submission that
+        contribution_id names in the same save (without contribution_id, or a
+        photo of another submission, 400; a submission decided meanwhile, 409) to
         the curated picture (a new image id under catalogue/; a label photo
         is never promoted, 404; a photo with a long edge over 1600 pixels is
         409); remove_picture: true removes it; never both (the
@@ -3551,7 +3553,7 @@ components:
         attributes:
           $ref: '#/components/schemas/CuratedAttributes'
         picture_photo_id:
-          description: A contributor's photo to promote to the curated picture.
+          description: A photo of the submission named by contribution_id, to promote to the curated picture. Without contribution_id, or a photo of another submission, the request is 400.
           $ref: '#/components/schemas/Id'
         remove_picture:
           description: Only true is accepted.
@@ -3585,7 +3587,7 @@ components:
         attributes:
           $ref: '#/components/schemas/CuratedAttributes'
         picture_photo_id:
-          description: A contributor's photo to promote to the curated picture.
+          description: A photo of the submission named by contribution_id, to promote to the curated picture. Without contribution_id, or a photo of another submission, the request is 400.
           $ref: '#/components/schemas/Id'
         remove_picture:
           description: Only true is accepted.
