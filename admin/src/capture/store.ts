@@ -18,6 +18,10 @@ export interface BagRecord {
   readonly visitLocal: string;
   readonly seq: number;
   readonly captureId?: string;
+  /** The bag's barcode, read from a photo and checked (GS1) on the phone. Sent once the server is reachable. */
+  readonly ean?: string;
+  /** The server has stored `ean`. */
+  readonly eanSent?: boolean;
   /** Closed by "Next bag". */
   readonly closed: boolean;
   /** Deleted by the operator; kept until the server has confirmed (404 counts as confirmed). */

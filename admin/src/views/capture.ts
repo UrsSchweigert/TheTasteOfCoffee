@@ -2,7 +2,10 @@
 // capture button that opens the phone camera (a file input, no live stream). Photos are
 // resized and queued in IndexedDB and upload one at a time. No control accepts typed text.
 import { el } from '../dom.ts';
-import { ANGLE_LABELS, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, contractIdsOf, idsOf, pick } from '../labels.ts';
+import { ANGLE_LABELS, BARCODE_SOURCE_LABELS, PHOTO_STATE_LABELS, SHOP_KIND_LABELS, contractIdsOf, idsOf, pick } from '../labels.ts';
+import type { BarcodeLookup, ReadResult } from '../api.ts';
+import { normaliseCode } from '../capture/barcode.ts';
+import type { BarcodeDecoder } from '../capture/decoder.ts';
 import { MAX_PHOTOS_PER_BAG } from '../capture/queue.ts';
 import type { BagView, CaptureQueue } from '../capture/queue.ts';
 import type { PhotoRecord } from '../capture/store.ts';
@@ -21,6 +24,10 @@ export interface CaptureViewDeps {
   readonly clearTimer: (handle: unknown) => void;
   readonly objectUrl: (blob: Blob) => string | undefined;
   readonly onUnauthorized: () => void;
+  /** Reads a barcode from a still photo on the phone; without it the page offers no scan button. */
+  readonly decode?: BarcodeDecoder;
+  /** The server's cache-only lookup of a code. */
+  readonly lookup?: (code: string) => Promise<ReadResult<BarcodeLookup>>;
 }
 
 export interface CaptureView {
@@ -41,6 +48,12 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
   let target: string | undefined;
   let urls: string[] = [];
   let rendering = 0;
+  // The scan shares the camera input: `mode` says what the next picture is for.
+  let mode: 'photo' | 'scan' = 'photo';
+  let scanBag: string | undefined;
+  let scanNote: { bag: string; text: string } | undefined;
+  const lookups = new Map<string, BarcodeLookup>();
+  const tried = new Set<string>();
 
   const input = el('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: '', 'aria-hidden': 'true', tabindex: '-1' });
   if (queue?.isAcknowledged() === false && deps.storage.getItem(NOTICE_KEY) === '1') queue.acknowledge();
@@ -64,6 +77,11 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     void queue.resume().then(schedule);
   };
   deps.events.addEventListener('online', wake);
+  const online = (): void => {
+    tried.clear();
+    void render();
+  };
+  deps.events.addEventListener('online', online);
   const offline = (): void => {
     void render();
   };
@@ -74,6 +92,13 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     const file = input.files?.[0];
     input.value = '';
     if (file === undefined || queue === undefined) return;
+    if (mode === 'scan') {
+      const bag = scanBag;
+      mode = 'photo';
+      scanBag = undefined;
+      if (bag !== undefined) void scan(bag, file);
+      return;
+    }
     void (async () => {
       const result = await queue.addPhoto(file, target);
       target = undefined;
@@ -83,6 +108,35 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
       void schedule();
     })();
   });
+
+  const scan = async (bag: string, file: Blob): Promise<void> => {
+    let raw: string | undefined;
+    try {
+      raw = await deps.decode?.(file);
+    } catch {
+      raw = undefined;
+    }
+    const code = raw === undefined ? undefined : normaliseCode(raw);
+    if (queue !== undefined && code !== undefined) {
+      scanNote = undefined;
+      await queue.setEan(bag, code);
+      void schedule();
+    } else {
+      scanNote = { bag, text: raw === undefined ? t('scanUnreadable') : t('scanInvalid') };
+    }
+    await render();
+  };
+
+  const lookupFor = (bag: string, code: string): void => {
+    const key = `${bag}:${code}`;
+    if (deps.lookup === undefined || tried.has(key) || !deps.isOnline()) return;
+    tried.add(key);
+    void deps.lookup(code).then((result) => {
+      if (result.kind === 'unauthorized' || result.kind === 'forbidden') deps.onUnauthorized();
+      if (result.kind === 'ok') lookups.set(key, result.value);
+      return render();
+    });
+  };
 
   const button = (text: string, onClick: () => void, extra = '', disabled = false): HTMLButtonElement => {
     const b = el('button', { type: 'button', class: `button${extra === '' ? '' : ` ${extra}`}` }, text);
@@ -137,8 +191,35 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     view.photos.forEach((photo, i) => strip.append(photoItem(photo, i)));
     card.append(view.photos.length === 0 ? el('p', { class: 'note' }, t('noPhotosYet')) : strip);
     if (full) card.append(el('p', { class: 'note' }, t('bagFull')));
+    const code = view.bag.ean;
+    if (code !== undefined) {
+      card.append(el('p', { class: 'note barcode' }, `${t('barcode')}: ${code}`));
+      const found = lookups.get(`${view.bag.id}:${code}`);
+      if (found?.known === true && found.name !== undefined && found.source !== undefined) {
+        card.append(
+          el('p', { class: 'known-coffee', role: 'status' }, `${t('knownCoffee')}: ${found.name} (${pick(BARCODE_SOURCE_LABELS, found.source)})`),
+          el('p', { class: 'note' }, t('knownHint')),
+        );
+      } else if (!deps.isOnline()) {
+        card.append(el('p', { class: 'note' }, t('eanQueued')));
+      } else {
+        lookupFor(view.bag.id, code);
+      }
+    }
+    if (scanNote?.bag === view.bag.id) card.append(el('p', { role: 'alert' }, scanNote.text));
+    if (deps.decode !== undefined) {
+      card.append(
+        button(t('scanBarcode'), () => {
+          mode = 'scan';
+          scanBag = view.bag.id;
+          scanNote = undefined;
+          void releaseAngle().then(() => input.click());
+        }, 'scan-barcode', view.bag.deleted),
+      );
+    }
     card.append(
       button(t('addPhoto'), () => {
+        mode = 'photo';
         target = view.bag.id;
         void releaseAngle().then(() => input.click());
       }, 'add-photo', full || view.bag.deleted),
@@ -214,6 +295,7 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
 
     parts.push(
       button(t('capture'), () => {
+        mode = 'photo';
         target = undefined;
         void releaseAngle().then(() => input.click());
       }, 'primary capture', open === undefined || openFull),
@@ -244,7 +326,7 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
     parts.push(
       button(open === undefined ? t('newBag') : t('nextBag'), () => {
         void releaseAngle().then(() => queue.newBag()).then(() => schedule());
-      }, 'next-bag', open !== undefined && open.photos.length === 0),
+      }, 'next-bag', open !== undefined && open.photos.length === 0 && open.bag.ean === undefined),
     );
 
     const cards = el('div', { class: 'bags' });
@@ -288,6 +370,7 @@ export function createCaptureView(deps: CaptureViewDeps): CaptureView {
       timer = undefined;
       host = undefined;
       deps.events.removeEventListener('online', wake);
+      deps.events.removeEventListener('online', online);
       deps.events.removeEventListener('offline', offline);
     },
   };

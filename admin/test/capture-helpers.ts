@@ -1,3 +1,4 @@
+import { gs1Valid } from '../src/capture/barcode.ts';
 import { AdminApi } from '../src/api.ts';
 import type { Encoder } from '../src/capture/images.ts';
 import { CaptureQueue } from '../src/capture/queue.ts';
@@ -29,10 +30,14 @@ export interface Server {
   s3Fails: number;
   counter: number;
   clock: { now: number };
+  /** The code stored per capture id. */
+  eans: Map<string, string>;
+  /** What GET /admin/barcodes/{code} knows, by 13 digit or other code. */
+  barcodes: Map<string, { source: string; name: string }>;
 }
 
 export function makeServer(): Server {
-  return { visits: [], captures: new Map(), photos: new Map(), uploaded: [], completed: [], deleted: [], targetBodies: [], log: [], forced: new Map(), objects: new Set(), s3Fails: 0, counter: 0, clock: { now: 1_000_000 } };
+  return { visits: [], captures: new Map(), photos: new Map(), uploaded: [], completed: [], deleted: [], targetBodies: [], log: [], forced: new Map(), objects: new Set(), s3Fails: 0, counter: 0, clock: { now: 1_000_000 }, eans: new Map(), barcodes: new Map() };
 }
 
 function target(photoId: string): unknown {
@@ -103,6 +108,19 @@ export function serverFetch(server: Server): { fetchFn: typeof fetch; calls: { u
       if (!server.objects.has(pid)) return { status: 409 };
       server.completed.push(pid);
       return { status: 200, body: { photo_id: path.split('/')[5], state: 'uploaded' } };
+    }
+    if (key === 'PUT /admin/captures/:id/ean') {
+      const cap = path.split('/')[3] ?? '';
+      if (!server.captures.has(cap)) return { status: 404 };
+      const code = (JSON.parse(String(init?.body)) as { ean: string }).ean;
+      if (![8, 12, 13, 14].includes(code.length) || !gs1Valid(code)) return { status: 400 };
+      const stored = code.length === 12 ? `0${code}` : code;
+      server.eans.set(cap, stored);
+      return { status: 200, body: { ean: stored } };
+    }
+    if (method === 'GET' && /^\/admin\/barcodes\/[0-9]{8,14}$/.test(path)) {
+      const found = server.barcodes.get(path.split('/')[3] ?? '');
+      return { status: 200, body: found === undefined ? { known: false } : { known: true, ...found } };
     }
     if (key === 'DELETE /admin/captures/:id/photos/:id') {
       server.deleted.push(path.split('/')[5] ?? '');

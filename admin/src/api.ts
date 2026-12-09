@@ -1,7 +1,7 @@
 // Reads of the admin API (contracts/admin.openapi.yaml), called directly at the regional
 // address from config.json (CORS allows this page's origin only). Answers are checked against
 // the contract's shapes and closed lists before anything is shown.
-import { isId } from './labels.ts';
+import { contractIdsOf, isId } from './labels.ts';
 
 export type ReadResult<T> =
   | { readonly kind: 'ok'; readonly value: T }
@@ -185,6 +185,24 @@ export function parseUploadTarget(value: unknown): UploadTarget | undefined {
   return { photo_id: value.photo_id, url, fields: out };
 }
 
+export interface BarcodeLookup {
+  readonly known: boolean;
+  readonly source?: string;
+  readonly name?: string;
+}
+
+export function parseBarcodeLookup(value: unknown): BarcodeLookup | undefined {
+  if (!isObj(value) || typeof value.known !== 'boolean') return undefined;
+  if (Object.keys(value).some((k) => !['known', 'source', 'name'].includes(k))) return undefined;
+  if (!value.known) return value.source === undefined && value.name === undefined ? { known: false } : undefined;
+  const { source, name } = value;
+  if (typeof source !== 'string' || !contractIdsOf('barcode_source').includes(source)) return undefined;
+  if (typeof name !== 'string' || name.length < 1 || name.length > 150) return undefined;
+  return { known: true, source, name };
+}
+
+const CODE = /^[0-9]{8,14}$/;
+
 function parseId(field: string): (v: unknown) => string | undefined {
   return (v) => (isObj(v) && typeof v[field] === 'string' && ULID.test(v[field]) ? v[field] : undefined);
 }
@@ -283,6 +301,17 @@ export class AdminApi {
 
   public deleteCapture(captureId: string): Promise<WriteResult<true>> {
     return this.send('DELETE', `/admin/captures/${captureId}`, undefined, (v) => (isObj(v) ? true : undefined));
+  }
+
+  /** What the server already has for a scanned code (cache only, no outbound call). */
+  public lookupBarcode(code: string): Promise<ReadResult<BarcodeLookup>> {
+    if (!CODE.test(code)) return Promise.resolve({ kind: 'error' });
+    return this.get(`/admin/barcodes/${code}`, {}, parseBarcodeLookup);
+  }
+
+  /** Stores the bag's code; the answer is the stored (13 digit) form. */
+  public setCaptureEan(captureId: string, code: string): Promise<WriteResult<string>> {
+    return this.send('PUT', `/admin/captures/${captureId}/ean`, { ean: code }, (v) => (isObj(v) && typeof v.ean === 'string' && CODE.test(v.ean) ? v.ean : undefined));
   }
 
   /** The presigned POST to the photo bucket: every field first, the file last. No token goes along. */

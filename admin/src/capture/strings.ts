@@ -51,6 +51,16 @@ const TEXTS = {
     en: 'You are offline. Sign in when you are connected again. Photos in the queue are kept.',
     de: 'Du bist offline. Melde dich an, sobald du wieder verbunden bist. Fotos in der Warteschlange bleiben erhalten.',
   },
+  scanBarcode: { en: 'Scan barcode', de: 'Barcode scannen' },
+  barcode: { en: 'Barcode', de: 'Barcode' },
+  scanUnreadable: { en: 'The barcode could not be read. Photograph the bag as usual.', de: 'Der Barcode konnte nicht gelesen werden. Fotografiere die Packung wie sonst.' },
+  scanInvalid: { en: 'The code read is not valid (check digit). Try again, or photograph the bag as usual.', de: 'Der gelesene Code ist nicht gültig (Prüfziffer). Versuche es erneut oder fotografiere die Packung wie sonst.' },
+  knownCoffee: { en: 'Known coffee', de: 'Bekannter Kaffee' },
+  knownHint: {
+    en: 'The front photo is not needed. Back and detail photos are still welcome; the bag may be closed with none.',
+    de: 'Das Foto der Vorderseite ist nicht nötig. Fotos der Rückseite und Details sind weiter willkommen; die Packung darf auch ohne Foto abgeschlossen werden.',
+  },
+  eanQueued: { en: 'Barcode kept here. It is sent, and looked up, when the connection is back.', de: 'Barcode ist hier gespeichert. Er wird gesendet und nachgeschlagen, sobald die Verbindung zurück ist.' },
   none: { en: 'Nothing waiting.', de: 'Nichts wartet.' },
 } as const;
 

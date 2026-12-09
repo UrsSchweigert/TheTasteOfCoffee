@@ -184,5 +184,7 @@ Both libraries run fully on the phone and call no host once the wasm is self-hos
 3. If (a) is taken: M11-T30 adds `'wasm-unsafe-eval'` to `script-src` only; the wasm is copied into the build and served from `'self'`; a build test asserts no `cdn.jsdelivr.net` or other external URL in the built files and that `locateFile` is set.
 4. Pin the version by lockfile (`npm ci`); the build bundles it; nothing is fetched at runtime. A decoder that cannot read reliably leaves the page without scanning; capture does not depend on it.
 
+**Bundle size, measured (M11-T28, 2026-12-09).** `app.js` grew from 38,603 B to 118,731 B, about +80 KB, with deep imports of the UPC/EAN reader only (`@zxing/library/cjs/core/...`); a plain import of the package root gave 503,923 B (+465 KB) because it pulls every format. No wasm, no CSP change, no runtime fetch; `dist/licenses.txt` carries the Apache-2.0 and MIT notices. Read rate and time per photo are still unmeasured.
+
 **Open, needs the owner's photos.** Run both decoders on at least 20 barcode photos (fixtures with no person in them) on the phone, record read rate, ms per photo and bundle bytes in this addendum, then close M11-T27 and tell M11-T28 and M11-T30 which way it went. Until then M11-T30 stays blocked.
 
