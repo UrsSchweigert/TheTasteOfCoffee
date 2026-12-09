@@ -7043,9 +7043,47 @@ Later batches (after the walk; the analysis half):
 - status: blocked (owner action; M8-T29 lawyer questions)
 - owner: human
 - depends: M11-T22, M8-T29
-- needs: human. A GitHub issue with the label `human`, created by the lead when T22 is merged: (1) the lawyer's answer on packaging artwork, people caught by chance and shop permission, or the owner's written go despite the open question; (2) then the lead sets `/cupmark/dev/capture-pictures-enabled` to `on` (dev first, ADR 0054), the owner checks on the phone that a captured coffee shows its photo and that a better source replaces it; (3) prod has its own switch and its own yes (M11-T20).
+- needs: human. A GitHub issue with the label `human`, created by the lead when T22 is merged. Owner addition 2026-12-09: the dev stage has the switch ON during the test phase. (1) The lead sets `/cupmark/dev/capture-pictures-enabled` to `on` after T22 is deployed to dev (a lead action under ADR 0054, not a builder task) and notes it in the dev deploy note; the owner checks on the phone that a captured coffee shows its photo and that a better source replaces it; (2) before prod: the lawyer's answer on packaging artwork, people caught by chance and shop permission, or the owner's written go for prod; prod has its own switch, default off, and its own yes (M11-T20).
 - acceptance:
-  - The answer or the go is recorded in docs/07 (D5) and the ADR; the switch is turned on per stage only after that. The app needs no build for the switch.
+  - The dev switch state is recorded in the dev deploy note; the lawyer's answer or the go for prod is recorded in docs/07 (D5) and the ADR before any prod switch. The app needs no build for the switch.
+
+### M11-T25 Contract: the barcode of a bag and the operator lookup
+- status: todo (owner request 2026-12-09, ADR 0088 addendum 3; if M11-T3 has not started, the contract-keeper may fold this into T3; otherwise it stands alone)
+- owner: contract-keeper
+- depends: M11-T3
+- implements: ADR 0088 addendum 3; ADR 0051; CLAUDE.md invariants 1 and 2
+- acceptance:
+  - `contracts/admin.openapi.yaml`: the bag (capture) gets an optional `ean` (pattern `^[0-9]{8,14}$`; checksum-validated server-side, 400 on failure; a 12 or 13 digit code is stored as 13 digits); set by a new `PUT /admin/captures/{capture_id}/ean` (body: the `ean`; dry-run sibling not needed, it changes only the bag); returned by the bag list. `GET /admin/barcodes/{barcode}` (read only; `barcode` the same pattern; answer: `known`, a closed `source` id of `catalogue`, `curated`, `open_food_facts`, and the coffee's `name` read-only marked `x-free-text-from`, absent when unknown).
+  - No new request string except the digit pattern; the lint passes with no new `x-free-text` marker on a request, and `scripts/check-no-free-text.sh` passes. The app's `contracts/openapi.yaml` and its lint are untouched (test). `audit/v4` is not extended (the lookup is a read; setting the code is part of the bag). Tests: `contracts/test/admin.test.mjs`; version bump noted in `contracts/README.md`.
+
+### M11-T26 Backend: operator barcode lookup and the bag's barcode
+- status: todo (waits for T25 and T5)
+- owner: backend-engineer
+- depends: M11-T25, M11-T5
+- implements: ADR 0088 addendum 3; CLAUDE.md invariants 1, 3
+- acceptance:
+  - `GET /admin/barcodes/{barcode}` behind the operator authorizer (403 for an app token: table test). It reuses `lookupBarcode` of `backend/src/api/catalogue.ts` and the Open Food Facts read of the app's route (cached copy or the server fetch, the same SSRF guard and limits); it returns the closed source id and the name; it writes nothing, takes no user id, and the app's routes and their authorizer are unchanged (test). No CoffeeDB call (ADR 0067).
+  - `PUT /admin/captures/{capture_id}/ean` stores the code on the bag after the GS1 check digit passes (valid and invalid fixtures for EAN-13, UPC-A, EAN-8 and a 14-digit code; 400 on a bad digit); a 12 digit code is stored as 13 digits.
+  - Tests: `backend/test/admin/barcodes.test.ts`; the existing barcode tests pass unchanged.
+
+### M11-T27 Spike: choose the barcode decoder for the capture page
+- status: todo (can start any time after T1; no deploy)
+- owner: backend-engineer (plain TypeScript, as M4-T40)
+- depends: M11-T1
+- implements: ADR 0088 addendum 3 ("Decoding on the phone")
+- acceptance:
+  - The decoder options of the addendum are tried against a set of at least 20 real barcode photos of coffee bags (the owner's; fixtures with no person in them, or generated test images): (b) a pure-JavaScript ZXing port first; (a) a WebAssembly zxing-cpp build only if (b) reads too few. The task records the licence text of each (permissive only; anything else stops and asks the owner), the added bytes, the read rate and the time per photo on a phone-class device, whether `BarcodeDetector` exists in the target browser (checked on the owner's phone and by documentation), and the CSP effect (`'wasm-unsafe-eval'` for (a) in `infra/src/admin-site.ts`, none for (b)).
+  - The result is an addendum line in ADR 0088 with the chosen library, version pinned by lockfile, and the decision about the CSP; no decoder is fetched at runtime (the build bundles it; a test that the built page loads no external script). A decoder that cannot read the photos reliably leaves the page without scanning (the capture path does not depend on it).
+
+### M11-T28 Admin page: scan a bag's barcode
+- status: todo (waits for T26, T27 and T12)
+- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
+- depends: M11-T26, M11-T27, M11-T12
+- implements: ADR 0088 addendum 3
+- acceptance:
+  - In a bag, a "Scan barcode" button opens the same camera file input and decodes the still photo on the phone with the decoder of T27 (`BarcodeDetector` first where present); no `getUserMedia`, no live stream, no typed digits (test: the view has no text or number input; `scripts/check-no-free-text.sh` passes with no allowance). The digits are validated (check digit) on the page and by the server.
+  - A known code shows "Known coffee: <name> (source)" and says that the front photo is not needed, the back and detail photos are still welcome, and the bag may be closed with none; an unknown or unreadable code shows nothing different and the operator photographs as usual. The code is stored on the bag with T26's route; offline, the code is queued with the bag like a photo and sent when the connection is back (the lookup shows once online).
+  - Tests (jsdom with a fake decoder and a fake lookup): known, unknown, unreadable, invalid check digit, offline queue; the built page still loads no external script and the CSP stays as T27 decided.
 
 ## M12 Early appeal and offers
 
