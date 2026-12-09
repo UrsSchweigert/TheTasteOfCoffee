@@ -5537,6 +5537,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - On the coffee page the "From the roaster" text stands directly under the coffee's name (no longer at the bottom); "(Data by coffeeDB)" follows directly after the text as a tappable credit in brackets on the same paragraph; the credit is never missing while the text shows (ADR 0076 point 4).
   - Memory only as before; wraps at all text sizes; VoiceOver reads text and credit; tests and a UI test.
 
+### M7-T136 iOS: a "What's new" screen after an update, in plain words
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: owner request, 2026-12-09
+- acceptance:
+  - After the app is updated to a new version, a small screen "What's new" shows once, on the next start; a "Got it" button closes it. A first install shows nothing.
+  - Each version has two to four short lines for people who are not technical (no words like "sync", "cache", "API"); the lines come from the string catalogue in all app languages; a version without lines shows no screen.
+  - The last shown version is kept only in the app's local store; nothing is sent, counted or logged. The screen can be opened again from Settings ("What's new").
+  - Wraps at all text sizes; VoiceOver reads it; unit tests for "show once per version" and a UI test. No free text.
+
 ## M8 Own coffee database
 
 Goal: coffees the operator maintains, with trusted contributors, reach every user and supersede Open Food Facts (ADR 0060, `docs/design/own-coffee-database-proposal.md`). Queue order (owner, 2026-12-04): after M2-T128 the small phone fixes (M2-T153, T143, T147, T154, T155), then the admin chain M4-T35 to T40 with this milestone, then the bean ratings (M2-T132 to T142). The other new M2 tasks follow the small fixes as they unblock.
