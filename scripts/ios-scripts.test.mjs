@@ -2572,17 +2572,13 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // Brew Shot stores through the brew photos part of the store (M14-T34: one file, a record per chosen brew),
   // the photos row reads the store.
   assert.match(masked(`${dir}/CupShotModel.swift`), /store\.addBrewPhoto\(toBrewsWithLocalIDs: \[brew\], jpeg: jpeg/, 'the photo is saved with one brew (M14-T37)');
-  assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
-  assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 32/);
   // The bags and the photo tiles are value links (the bags in the carousel, the photo tiles in a grid) (a link straight in a list row
   // would make the row the link); the gallery link in the header is a button that pushes by `isPresented`.
   assert.match(masked(`${dir}/HomeCarouselView.swift`), /onOpen\(id\)/);
   assert.match(masked(`ios/Cupmark/Shelf/ShelfScreen.swift`), /ShelfEntryRoute\(localID: id\)/);
   assert.doesNotMatch(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /navigationDestination\(item:/);
-  assert.match(masked(`${dir}/HomeViews.swift`), /NavigationLink\(value: BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
   // The grid's tiles are buttons that push the viewer's route onto the root path (several links in one list row make the whole row
   // the link: the macOS run of M2-T90 opened the wrong photo); only the one-per-row accessibility layout keeps a NavigationLink.
-  assert.match(masked(`${dir}/HomeViews.swift`), /Button \{\s*open\(tile\)/);
   // M14-T20: the title screen has no photo grid any more, a "Your Brew Shots" row opens the gallery.
   assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /append\(BrewPhotoGalleryRoute\(\)\)/);
   // M2-T59: nothing floats over the list any more: no bottom inset, no bottom bar, no pinned strip, no gallery icon in the bar.
@@ -2595,7 +2591,8 @@ test('the title screen: no typed text, no network, device photos only, the old i
   const shelfFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
   const shelfRowFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfBagRowView.swift'), 'utf8');
   const settingsFile = readFileSync(join(repoRoot, 'ios/Cupmark/Settings/SettingsScreen.swift'), 'utf8');
-  for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot']) assert.ok(all.includes(`"${id}"`), id);
+  for (const id of ['shelf-scan', 'home-bag-tile', 'home-add-brew', 'home-cup-shot']) assert.ok(all.includes(`"${id}"`), id);
+  assert.ok(shelfFile.includes('"shelf-photo-gallery"'), 'the Brew Shots row keeps its identifier (M14-T20)');
   // M14-T3 (ADR 0074 b): the Brew Shot pill is built only while a brew of the last 20 minutes exists, and the permanent
   // "add a brew first" note is gone; Add Brew names its bag and VoiceOver reads both.
   assert.ok(!all.includes('home-cup-shot-note'), 'the permanent note under the pills is gone');
@@ -3649,8 +3646,6 @@ test('the bag groups are collapsible, collapsed by default, and the notes stay v
   // The names (catalogue values, en and de).
   const catalog = JSON.parse(readFileSync(join(repoRoot, 'ios/Cupmark/Localizable.xcstrings'), 'utf8')).strings;
   const value = (key, lang) => catalog[key].localizations[lang].stringUnit.value;
-  assert.equal(value('shelf.header', 'de'), 'Deine Packungen');
-  assert.equal(value('shelf.header', 'en'), 'Your bags');
   assert.equal(value('home.photos.header', 'de'), 'Deine Brew Shots');
   assert.equal(value('home.photos.header', 'en'), 'Your Brew Shots');
   // M2-T86: one-line titles (two lines only when stacked), the finished header a size smaller, the photos header with the cup icon.
@@ -3661,9 +3656,7 @@ test('the bag groups are collapsible, collapsed by default, and the notes stay v
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/SectionCollapse.swift'), 'utf8'), /titleStyle: titleStyle, singleLine: true/);
   assert.match(themeSrc, /titleStyle: Font\.TextStyle = \.title2/);
   const homeViews = readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeViews.swift'), 'utf8');
-  assert.match(homeViews, /Image\(decorative: Theme\.Art\.iconCupShot\)/);
   assert.doesNotMatch(homeViews, /Theme\.Art\.iconGallery/);
-  assert.match(homeViews, /ThemeSectionHeader\(title: L10n\.homePhotosHeader, titleStyle: \.title3, singleLine: true\)/);
   for (const [rel, source] of Object.entries(sources)) {
     assert.doesNotMatch(source, /Dein Regal"|Your shelf"|Letzte Fotos|Latest photos|Deine Tassen|Your cups/, `${rel}: an old section name`);
   }

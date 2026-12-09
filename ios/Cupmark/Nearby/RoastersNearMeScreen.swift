@@ -268,7 +268,7 @@ struct RoastersNearMeScreen: View {
         }
     }
 
-    /// An Apple Maps place: name, town, distance and its source; no coffeeDB credit or mark. A tap does what the strip's
+    /// An Apple Maps place: the roaster icon, name, town, distance and its source "Apple Maps" (M7-T140); no coffeeDB credit or logo. A tap does what the strip's
     /// tile does.
     private func appleRow(_ place: NearbyPlace) -> some View {
         let opensSheet = notes.sheetPlaces.contains(place.id)
@@ -281,16 +281,20 @@ struct RoastersNearMeScreen: View {
                 NearbyMaps.open(place)
             }
         } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(verbatim: place.name)
-                    .foregroundStyle(Theme.textPrimary)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: line)
-                    .font(.footnote)
-                    .secondaryText()
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                CatalogueRowSourceMark(source: .appleMaps)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: place.name)
+                        .foregroundStyle(Theme.textPrimary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: line)
+                        .font(.footnote)
+                        .secondaryText()
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .minimumTapTarget()
@@ -313,7 +317,7 @@ struct RoastersNearMeScreen: View {
             creditHint: L10n.catalogueRoasterCreditHint,
             identifier: "near-me-roaster-\(row.id)",
             isWorking: false,
-            showsSourceMark: true
+            source: .coffeeDB
         ) {
             selected = row
         }
@@ -328,7 +332,7 @@ struct RoastersNearMeScreen: View {
             creditHint: L10n.catalogueRoasterCreditHint,
             identifier: "near-me-roaster-\(row.id)",
             isWorking: false,
-            showsSourceMark: true
+            source: .coffeeDB
         ) {
             selected = row
         }

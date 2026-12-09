@@ -245,7 +245,7 @@ struct RoasterListScreen: View {
                     creditHint: L10n.catalogueRoasterCreditHint,
                     identifier: "catalogue-roaster-\(summary.roasterId)",
                     isWorking: false,
-                    showsSourceMark: true
+                    source: .coffeeDB
                 ) {
                     roaster = summary
                 }
@@ -468,8 +468,9 @@ struct CataloguePickRecordRow: View {
     /// The coffee's picture (M7-T94), left of the text; nil for roasters and countries. Decoration only: the whole row
     /// stays the one tap.
     var picture: CataloguePictureSpec? = nil
-    /// A roaster from CoffeeDB shows the source mark left of the text (M7-T107), as a coffee shows its picture tile.
-    var showsSourceMark = false
+    /// The source mark left of the text (M7-T107, M7-T140): coffeeDB's logo mark for a roaster from coffeeDB, the roaster
+    /// icon for an Apple Maps place; nil for rows that have a picture or no source to tell. Decoration only.
+    var source: CatalogueRowSource? = nil
     let onPick: @MainActor () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -498,8 +499,8 @@ struct CataloguePickRecordRow: View {
             HStack(spacing: 8) {
                 if let picture {
                     CataloguePictureView(imageID: picture.imageID, loader: picture.loader, style: .tile)
-                } else if showsSourceMark {
-                    CatalogueSourceMark()
+                } else if let source {
+                    CatalogueRowSourceMark(source: source)
                 }
                 texts
                 Spacer(minLength: 4)

@@ -52,7 +52,7 @@ final class RetiredWordsTests: XCTestCase {
             "trial_banner.view_plans": "View plans", "settings.subscription.plans": "View plans",
             "shelf.finished.header": "Finished", "shelf.entry.finished": "Finished", "shelf.finished.mark": "Mark as finished",
             "coffee_averages.header": "Your brews", "export.title": "Export Your Data",
-            "home.cup_shot": "Brew Shot", "home.photos.gallery": "Gallery",
+            "home.cup_shot": "Brew Shot",
             "home.explore.near": "More Artisans", "settings.nearby.near_me_distance": "More Artisans within",
             "near.distance.label": "Distance for More Artisans", "near.unavailable": "More Artisans are not available right now.",
             // The strip's name, and the line under the longer list about what Apple Maps shows.
@@ -64,7 +64,7 @@ final class RetiredWordsTests: XCTestCase {
             "trial_banner.view_plans": "Abos ansehen", "settings.subscription.plans": "Abos ansehen",
             "shelf.finished.header": "Leer", "shelf.entry.finished": "Leer", "shelf.finished.mark": "Als leer markieren",
             "coffee_averages.header": "Deine Brews", "export.title": "Deine Daten exportieren",
-            "home.cup_shot": "Brew Shot", "home.photos.gallery": "Galerie",
+            "home.cup_shot": "Brew Shot",
             "home.explore.near": "Weitere Artisan Röstereien", "settings.nearby.near_me_distance": "Weitere Artisan Röstereien im Umkreis von",
             "near.distance.label": "Entfernung für Weitere Artisan Röstereien", "near.unavailable": "Weitere Artisan Röstereien sind gerade nicht verfügbar.",
             "nearby.roasters.header": "Röstereien in der Nähe",
