@@ -3713,7 +3713,8 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Check: `grep -rnE "(2|19)[.,]99 ?(EUR|€)" docs/03-project-brief.md docs/06-cost-estimate.md docs/07-open-questions.md site/` finds nothing.
 
 ### M4-T54 iOS: the StoreKit test configuration and price fixtures
-- status: todo
+- status: in-progress (built; the StoreKit configuration and the unit-test fixtures hold 29.99 and 3.99; no source file or catalogue string gains a price; waits for the reviewer)
+- note for the reviewer: only `ios/StoreKit/Cupmark.storekit`, `SubscriptionStoreTests` fixtures and the README line changed; the product ids are unchanged.
 - owner: ios-engineer
 - batch: prices
 - depends: none
