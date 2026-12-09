@@ -217,6 +217,8 @@ final class UITestHarness {
                     .environment(\.subscriptionStore, subscriptions)
                     // The welcome only for the UI tests that ask for it (M2-T124).
                     .environment(\.welcomeSetting, welcomeSetting)
+                    // "What's new" only for the UI tests that ask for it (M7-T136).
+                    .environment(\.whatsNewSetting, UITestWhatsNew.setting())
                     .environment(\.explainerVideoURL, UITestWelcome.videoURL())
                     .environment(sync)
                     .syncHost(sync, auth: auth)

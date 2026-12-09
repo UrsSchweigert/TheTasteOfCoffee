@@ -851,6 +851,14 @@ enum L10n {
     static var homeWeekHint: LocalizedStringKey { "home.week.hint" }
     static func homeWeekNone(bundle: Bundle = .main) -> String { String(localized: "home.week.none", bundle: bundle) }
     static var homeAllBags: LocalizedStringKey { "home.all_bags" }
+    // "What's new" after an update (M7-T136): the title, the button, the Settings row and the lines of version 0.1.0.
+    static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
+    static var whatsNewGotIt: LocalizedStringKey { "whats_new.got_it" }
+    static var settingsWhatsNewRow: LocalizedStringKey { "settings.whats_new" }
+    static var whatsNewV010Line1: LocalizedStringKey { "whats_new.v0_1_0.line1" }
+    static var whatsNewV010Line2: LocalizedStringKey { "whats_new.v0_1_0.line2" }
+    static var whatsNewV010Line3: LocalizedStringKey { "whats_new.v0_1_0.line3" }
+    static var whatsNewV010Line4: LocalizedStringKey { "whats_new.v0_1_0.line4" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }

@@ -17253,6 +17253,132 @@
         }
       }
     },
+    "whats_new.title" : {
+      "comment" : "Title of the screen that says what is new after an update (M7-T136).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist neu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's new"
+          }
+        }
+      }
+    },
+    "whats_new.got_it" : {
+      "comment" : "Button that closes the \"What's new\" sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verstanden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Got it"
+          }
+        }
+      }
+    },
+    "settings.whats_new" : {
+      "comment" : "Row in the About group of Settings that opens \"What's new\" again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was ist neu"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What's new"
+          }
+        }
+      }
+    },
+    "whats_new.v0_1_0.line1" : {
+      "comment" : "What's new, line 1 of version 0.1.0: the rating in two layers. Plain words, no technical terms.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schneller bewerten: Zuerst dein Gesamteindruck, die Details können folgen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate faster: your overall score comes first, the details can follow."
+          }
+        }
+      }
+    },
+    "whats_new.v0_1_0.line2" : {
+      "comment" : "What's new, line 2 of version 0.1.0: chips and wheels for the brew numbers.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menge, Wasser, Temperatur und Mahlgrad wählst du mit Chips und Rädern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dose, water, temperature and grind: pick them with chips and wheels."
+          }
+        }
+      }
+    },
+    "whats_new.v0_1_0.line3" : {
+      "comment" : "What's new, line 3 of version 0.1.0: the roaster's text and the Highlight of the day.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unter dem Namen eines Kaffees steht jetzt, was die Rösterei dazu sagt, und jeden Tag gibt es ein Highlight des Tages."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Under a coffee's name you now read what the roaster says, and each day brings a Highlight of the day."
+          }
+        }
+      }
+    },
+    "whats_new.v0_1_0.line4" : {
+      "comment" : "What's new, line 4 of version 0.1.0: numbers of other people from three raters, see-through cards.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zahlen von anderen erscheinen, sobald drei Personen einen Kaffee bewertet haben. Die Karten sind jetzt durchsichtig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Numbers from other people appear once three of them have rated a coffee. Cards are see-through now."
+          }
+        }
+      }
+    },
     "home.week.spoken %@ %@ %@" : {
       "comment" : "What VoiceOver reads for the Your week card: the three numbers.",
       "extractionState" : "manual",

@@ -52,6 +52,8 @@ enum SettingsRow: CaseIterable, Hashable, Sendable {
     case deleteAccount
     /// The subscription box: state, date, plans, manage, restore and the welcome row (M4-T22, M14-T10).
     case subscription
+    /// "What's new" (M7-T136), only while the running version has lines.
+    case whatsNew
     /// "Watch how it works" (M2-T124), only while there is a video.
     case explainerVideo
     /// "Sources" (M2-T146).
@@ -71,7 +73,7 @@ enum SettingsLayout {
         case .yourData: return [.methods, .nearby, .photoBackup, .export, .localData]
         case .privacy: return [.consent, .notes, .signOut, .deleteAccount]
         case .subscription: return [.subscription]
-        case .about: return [.explainerVideo, .sources, .feedback]
+        case .about: return [.whatsNew, .explainerVideo, .sources, .feedback]
         }
     }
 

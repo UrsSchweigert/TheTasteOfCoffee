@@ -10,10 +10,11 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(Set(SettingsLayout.groups), Set(SettingsGroup.allCases), "no group is left out of the layout")
     }
 
-    /// The list of entries before M14-T22 (the sections of the old screen, Statistics gone since M14-T20), now in groups.
+    /// The list of entries before M14-T22 (the sections of the old screen, Statistics gone since M14-T20; "What's new" added by
+    /// M7-T136), now in groups.
     func testEveryExistingRowStandsInExactlyOneGroup() {
         let before: Set<SettingsRow> = [
-            .consent, .nearby, .photoBackup, .methods, .subscription, .notes, .feedback, .export, .explainerVideo, .sources, .localData,
+            .consent, .nearby, .photoBackup, .methods, .subscription, .notes, .feedback, .export, .whatsNew, .explainerVideo, .sources, .localData,
             .signOut, .deleteAccount
         ]
         XCTAssertEqual(Set(SettingsRow.allCases), before, "a row was added or lost")
@@ -33,6 +34,7 @@ final class SettingsLayoutTests: XCTestCase {
         XCTAssertEqual(SettingsLayout.rows(in: .subscription), [.subscription], "the subscription box holds its own rows, welcome included")
         XCTAssertEqual(SettingsLayout.group(of: .sources), .about)
         XCTAssertEqual(SettingsLayout.group(of: .feedback), .about)
+        XCTAssertEqual(SettingsLayout.group(of: .whatsNew), .about)
         for group in SettingsGroup.allCases {
             XCTAssertFalse(SettingsLayout.rows(in: group).isEmpty, "\(group) is an empty group")
         }

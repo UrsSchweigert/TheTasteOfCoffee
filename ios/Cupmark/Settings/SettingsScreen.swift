@@ -114,6 +114,7 @@ struct SettingsScreen: View {
         case .signOut: signOutRows
         case .deleteAccount: deleteAccountRows
         case .subscription: EmptyView()
+        case .whatsNew: whatsNewRows
         case .explainerVideo: explainerVideoRows
         case .sources: sourcesRows
         case .feedback: feedbackRows
@@ -326,6 +327,28 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.textPrimary)
             }
             .accessibilityIdentifier("settings-export")
+        }
+    }
+
+    /// "What's new" (M7-T136): the lines of the running version again, pushed. Only while the version has lines.
+    @ViewBuilder
+    private var whatsNewRows: some View {
+        let lines = WhatsNewLines.lines(for: WhatsNewVersion().short)
+        if !lines.isEmpty {
+            NavigationLink {
+                WhatsNewScreen(lines: lines)
+            } label: {
+                Label {
+                    Text(L10n.settingsWhatsNewRow)
+                } icon: {
+                    ThemeGlyph(Theme.Art.iconList)
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(Theme.textPrimary)
+            }
+            .minimumTapTarget()
+            .accessibilityIdentifier("settings-whats-new")
         }
     }
 

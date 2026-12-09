@@ -145,6 +145,10 @@ struct ShelfScreen: View {
     @State private var welcome: WelcomeModel?
     @State private var isWelcoming = false
     @Environment(\.welcomeSetting) private var welcomeSetting
+    /// "What's new" after an update (M7-T136): once per version, never on a first install, kept on this device only.
+    @State private var whatsNew: WhatsNewModel?
+    @State private var isShowingWhatsNew = false
+    @Environment(\.whatsNewSetting) private var whatsNewSetting
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.offerPreview) private var offerPreview
     /// The root stack's path, to push the gallery from the photo section's header (M2-T59).
@@ -558,13 +562,18 @@ struct ShelfScreen: View {
         // The welcome first; the confirmation of pending beans waits until it is closed.
         .sheet(isPresented: $isWelcoming, onDismiss: {
             askForConfirmationIfDue()
+            offerWhatsNewIfDue()
         }) {
             if let welcome {
                 WelcomeScreen(model: welcome)
             }
         }
+        .sheet(isPresented: $isShowingWhatsNew) {
+            WhatsNewSheet(lines: whatsNew?.lines ?? [])
+        }
         .sheet(isPresented: $isConfirmingBeans, onDismiss: {
             model.reload()
+            offerWhatsNewIfDue()
         }) {
             NavigationStack {
                 PendingBeansScreen(model: pendingBeans, vocabulary: vocabulary, language: language)
@@ -575,6 +584,7 @@ struct ShelfScreen: View {
             reloadHome()
             offerWelcomeIfDue()
             askForConfirmationIfDue()
+            offerWhatsNewIfDue()
             startNearby()
             Task {
                 await checkExploreSection(again: true)
@@ -749,10 +759,29 @@ struct ShelfScreen: View {
         guard model.offerIfDue() else {
             return
         }
+        // A person who sees the welcome is new on this device: a first install has nothing "new" to read (M7-T136).
+        _ = whatsNewModel().offerIfDue(isFirstInstall: true)
         isWelcoming = true
         Task {
             await model.reload(from: entitlementProvider)
         }
+    }
+
+    private func whatsNewModel() -> WhatsNewModel {
+        let model = whatsNew ?? WhatsNewModel(setting: whatsNewSetting)
+        whatsNew = model
+        return model
+    }
+
+    /// Opens "What's new" (M7-T136) once per version, after an update; on the bare title screen only, like the welcome
+    /// and the confirmation of pending beans: never over a brew, the scanner, a pushed screen or another sheet (it is not
+    /// counted as shown while one of them is in front).
+    private func offerWhatsNewIfDue() {
+        guard isOnScreen, !isShowingWhatsNew, !isWelcoming, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isSelecting,
+              whatsNewModel().offerIfDue(isFirstInstall: false) else {
+            return
+        }
+        isShowingWhatsNew = true
     }
 
     /// Opens the confirmation of pending beans' Open Food Facts hits once per opening of the

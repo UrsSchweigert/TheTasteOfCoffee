@@ -5538,6 +5538,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Memory only as before; wraps at all text sizes; VoiceOver reads text and credit; tests and a UI test.
 
 ### M7-T136 iOS: a "What's new" screen after an update, in plain words
+- status: done (2026-12-09)
+- note (2026-12-09, ios-engineer, branch `task/m14-t19-ios-home`): sheet over the title screen once per version after an update (`WhatsNewModel`, `WhatsNewDecision`), nothing on a first install (the welcome is the signal), lines for version 0.1.0 in en and de (four lines, plain words, test for banned technical words), row "What's new" in the About group of Settings. The version last shown is kept in the device defaults (key `whatsNewLastShownVersion`), as the welcome does, not in the SwiftData store (no store change). "Shown once" is kept per short version and build, so a new TestFlight build of 0.1.0 shows it once more; change `WhatsNewVersion.token` to the short version alone if that is not wanted. The lines belong to `CFBundleShortVersionString`; a new version without an entry in `WhatsNewLines` shows nothing.
 - status: todo
 - owner: ios-engineer
 - depends: none
