@@ -27,16 +27,17 @@ final class ExploreSectionUITests: XCTestCase {
         XCTAssertTrue(community.waitForExistence(timeout: 10), "the community row is always there")
         XCTAssertGreaterThanOrEqual(community.frame.height, 44 - 0.01, "a 44 point target")
         XCTAssertLessThan(header.frame.minY, community.frame.minY, "the header is above its row")
-        let bags = element("shelf-bags-header", in: app)
-        XCTAssertTrue(UITestKit.scrollUntilHittable(bags, in: app), "Your bags")
-        XCTAssertTrue(community.exists, "the community row is still in the tree beside Your bags")
-        XCTAssertLessThan(community.frame.minY, bags.frame.minY, "Community sits above Your bags")
+        let bags = element("shelf-all-bags", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(bags, in: app), "All bags")
+        XCTAssertTrue(community.exists, "the community row is still in the tree beside All bags")
+        XCTAssertLessThan(community.frame.minY, bags.frame.minY, "Community sits above the All bags row")
 
         UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         let gear = app.buttons["shelf-settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 10))
         gear.tap()
-        XCTAssertTrue(app.buttons["shelf-statistics"].waitForExistence(timeout: 15), "Statistics stays in Settings")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 15), "Settings opened")
+        XCTAssertFalse(app.buttons["shelf-statistics"].exists, "Statistics left Settings (M14-T20)")
         XCTAssertFalse(element("settings-explore", in: app).exists, "Explore left Settings")
     }
 

@@ -1,0 +1,82 @@
+import SwiftUI
+
+/// The four headed groups of Settings (M14-T22, review N10; owner 2026-12-07). They reverse the wish of M2-T122 that
+/// Settings has no section headings.
+enum SettingsGroup: CaseIterable, Hashable, Sendable {
+    case yourData
+    case privacy
+    case subscription
+    case about
+
+    /// The heading, from the String Catalog; a VoiceOver heading.
+    var title: LocalizedStringKey {
+        switch self {
+        case .yourData: return L10n.settingsGroupYourData
+        case .privacy: return L10n.settingsGroupPrivacy
+        case .subscription: return L10n.settingsGroupSubscription
+        case .about: return L10n.settingsGroupAbout
+        }
+    }
+
+    /// The accessibility identifier of the heading, for the UI tests.
+    var headingIdentifier: String {
+        switch self {
+        case .yourData: return "settings-heading-your-data"
+        case .privacy: return "settings-heading-privacy"
+        case .subscription: return "settings-heading-subscription"
+        case .about: return "settings-heading-about"
+        }
+    }
+}
+
+/// Every entry of Settings, once. A row that needs something the screen may not have (the nearby settings, a sign-in,
+/// the explainer video's address) is still listed here: it is left out of the screen, not out of the layout.
+enum SettingsRow: CaseIterable, Hashable, Sendable {
+    /// "Brewing Methods" (M9-T5).
+    case methods
+    /// The nearby places' switch and radii (M2-T73b).
+    case nearby
+    /// Brew photos in the device backup (M2-T45).
+    case photoBackup
+    /// CSV export (M2-T30).
+    case export
+    /// Removal of other accounts' data on this device (M2-T30).
+    case localData
+    /// The consent switch (M2-T29).
+    case consent
+    /// Where private notes live (M4-T20).
+    case notes
+    /// Sign Out (M2-T51).
+    case signOut
+    /// Delete Account (M2-T31).
+    case deleteAccount
+    /// The subscription box: state, date, plans, manage, restore and the welcome row (M4-T22, M14-T10).
+    case subscription
+    /// "Watch how it works" (M2-T124), only while there is a video.
+    case explainerVideo
+    /// "Sources" (M2-T146).
+    case sources
+    /// "Send Feedback" (M4-T27).
+    case feedback
+}
+
+/// Which row stands in which group, in the order of the screen; pure, so a test lists the rows before and after.
+enum SettingsLayout {
+    /// The groups, top to bottom.
+    static let groups: [SettingsGroup] = [.yourData, .privacy, .subscription, .about]
+
+    /// The rows of `group`, top to bottom.
+    static func rows(in group: SettingsGroup) -> [SettingsRow] {
+        switch group {
+        case .yourData: return [.methods, .nearby, .photoBackup, .export, .localData]
+        case .privacy: return [.consent, .notes, .signOut, .deleteAccount]
+        case .subscription: return [.subscription]
+        case .about: return [.explainerVideo, .sources, .feedback]
+        }
+    }
+
+    /// The group of `row`.
+    static func group(of row: SettingsRow) -> SettingsGroup? {
+        groups.first { group in rows(in: group).contains(row) }
+    }
+}

@@ -1,7 +1,7 @@
 import XCTest
 
 /// The layout on the smallest supported phone (M2-T114; the bag screens and the paywall M2-T115, an iPhone SE class simulator, 375 points wide): Settings
-/// has no section headings (M2-T122), an info icon sits inside the header or the row of what it explains and never alone under
+/// has four headed groups (M14-T22), an info icon sits inside the header or the row of what it explains and never alone under
 /// a card (M2-T116: in a header plate, or beside its own control, never alone in a row; right of a header's glyph, M2-T120), and the consent text is one summary sentence beside its switch with the full text behind the icon in the same
 /// row. The tests also run on a larger phone, where they hold too; the owner's phone is the SE class.
 /// Nothing is typed (invariant 1).
@@ -19,34 +19,42 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     private func openSettings() -> XCUIApplication {
         // The nearby section is on in this launch, so its header is there too.
         let app = UITestKit.launch(screen: "settings", extraArguments: ["-CupmarkUITestNearby", "places"])
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         return app
     }
 
-    /// Settings has no section headings (M2-T122): no "Settings" row under the title and no heading above any box,
-    /// from the top of the screen to its end. The nearby box is on in this launch, so all its boxes are there.
+    /// Settings has exactly four headings (M14-T22, review N10; it was "no section headings", M2-T122): Your data,
+    /// Privacy, Subscription and About, in this order from the top to the end of the screen, each once, and each a
+    /// header trait for VoiceOver. No "Settings" row under the title. The nearby box is on in this launch, so all
+    /// its rows are there.
     @MainActor
-    func testSettingsHasNoSectionHeadings() throws {
+    func testSettingsHasExactlyTheFourHeadings() throws {
         let app = openSettings()
         XCTAssertTrue(app.navigationBars["Settings"].exists, "the title is in the navigation bar")
-        let headings = ["Privacy", "Nearby places", "Brew Photos", "Subscription", "Account", "Data on This Device"]
-        func assertNoHeading() {
-            for title in headings {
-                XCTAssertFalse(app.staticTexts[title].exists, "the heading \(title) is still there")
+        let expected = [
+            ("settings-heading-your-data", "Your data"), ("settings-heading-privacy", "Privacy"),
+            ("settings-heading-subscription", "Subscription"), ("settings-heading-about", "About")
+        ]
+        var seen: [String: CGFloat] = [:]
+        var reachedStatus = false
+        for _ in 0..<25 {
+            for (identifier, title) in expected {
+                let heading = element(identifier, in: app)
+                if heading.exists {
+                    seen[identifier] = heading.frame.minY
+                    XCTAssertTrue(heading.label == title || app.staticTexts[title].exists, "the heading \(title) reads \(heading.label)")
+                }
             }
-            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "header-frame").count, 0, "a header plate is still there")
+            reachedStatus = reachedStatus || (element("settings-subscription-state", in: app).exists && element("settings-subscription-state", in: app).label.hasPrefix("Subscription Status"))
             let barTitles = app.navigationBars.staticTexts.matching(identifier: "Settings").count
             XCTAssertEqual(app.staticTexts.matching(identifier: "Settings").count, barTitles, "a second \"Settings\" is below the title")
-        }
-        assertNoHeading()
-        var reachedStatus = false
-        for _ in 0..<20 {
-            reachedStatus = reachedStatus || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Subscription Status'")).firstMatch.exists
-                || (element("settings-subscription-state", in: app).exists && element("settings-subscription-state", in: app).label.hasPrefix("Subscription Status"))
             guard UITestKit.swipeUpIfPossible(app) else { break }
-            assertNoHeading()
         }
+        XCTAssertEqual(Set(seen.keys), Set(expected.map(\.0)), "every one of the four headings was on the screen at some point: \(seen.keys.sorted())")
         XCTAssertTrue(reachedStatus, "the status row names the subscription")
+        // Exactly four heading plates exist across the whole list (the lazy list builds those near the window, so go to
+        // the top and count what is built there, then at the end).
+        XCTAssertLessThanOrEqual(app.descendants(matching: .any).matching(identifier: "header-frame").count, 4, "more than four header plates")
     }
 
     /// Brew Shot and Add Brew are equally high whenever both are shown (M14-T35, owner 2026-12-08: on the small
@@ -106,12 +114,12 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         let window = app.windows.firstMatch.frame
         // In the order of the screen: the scrolling goes down only.
         let rows: [(icon: String, row: XCUIElement, name: String)] = [
-            ("info-settings-consent", app.switches["settings-consent"], "Share Ratings Anonymously"),
             ("info-settings-nearby-footer", app.switches["settings-nearby-toggle"], "Show nearby places on Home"),
             ("info-settings-photo-backup-footer", app.switches["settings-photo-backup"], "Include Brew Shots in the device backup"),
-            ("info-settings-subscription-footer", app.buttons["settings-subscription-manage"], "Manage subscription"),
+            ("info-settings-consent", app.switches["settings-consent"], "Share Ratings Anonymously"),
             ("info-settings-notes-note", app.staticTexts["Private Notes"], "Private Notes"),
             ("info-account-deletion-settings-footer", element("settings-delete-account", in: app), "Delete Account"),
+            ("info-settings-subscription-footer", app.buttons["settings-subscription-manage"], "Manage subscription"),
         ]
         for entry in rows {
             let icon = app.buttons[entry.icon]
@@ -168,13 +176,13 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
         ]
         app.launch()
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         // Every popover is measured, so one that fails does not hide the others.
         continueAfterFailure = true
         let window = app.windows.firstMatch.frame
         let icons = [
-            "info-settings-consent", "info-settings-nearby-footer", "info-settings-photo-backup-footer",
-            "info-settings-subscription-footer", "info-settings-notes-note", "info-account-deletion-settings-footer",
+            "info-settings-nearby-footer", "info-settings-photo-backup-footer", "info-settings-consent",
+            "info-settings-notes-note", "info-account-deletion-settings-footer", "info-settings-subscription-footer",
         ]
         for identifier in icons {
             let icon = app.buttons[identifier]

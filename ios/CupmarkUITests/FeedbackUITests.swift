@@ -28,7 +28,7 @@ final class FeedbackUITests: XCTestCase {
         // The list builds only the rows near the window, so the row below the fold does not exist until
         // the list is scrolled: wait for the first section, then scroll to the row (it is searched for
         // while scrolling), as the photo backup switch's test does.
-        XCTAssertTrue(UITestKit.element("shelf-statistics", in: app).waitForExistence(timeout: 30), "Settings did not open")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not open")
         let row = UITestKit.element("settings-feedback", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "the feedback row is not on screen after scrolling")
         row.tap()

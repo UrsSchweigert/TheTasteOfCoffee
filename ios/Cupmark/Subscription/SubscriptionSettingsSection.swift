@@ -24,8 +24,13 @@ struct SubscriptionSettingsSection: View {
     @State private var welcome = WelcomeModel(account: nil)
     @State private var isWelcoming = false
     private let store: (any SubscriptionStore)?
+    /// The heading of the group "Subscription" (M14-T22) and its identifier; nil for no heading.
+    private let header: LocalizedStringKey?
+    private let headerIdentifier: String
 
-    init(store: (any SubscriptionStore)?) {
+    init(store: (any SubscriptionStore)?, header: LocalizedStringKey? = nil, headerIdentifier: String = "") {
+        self.header = header
+        self.headerIdentifier = headerIdentifier
         self.store = store
         _model = State(initialValue: SubscriptionRowModel(store: store))
     }
@@ -127,6 +132,11 @@ struct SubscriptionSettingsSection: View {
                     .accessibilityIdentifier("settings-subscription-result")
             }
             welcomeRow
+        } header: {
+            if let header {
+                ThemeFormHeader(title: header)
+                    .accessibilityIdentifier(headerIdentifier)
+            }
         }
         .cardRow()
     }

@@ -851,6 +851,11 @@ enum L10n {
     static var homeWeekHint: LocalizedStringKey { "home.week.hint" }
     static func homeWeekNone(bundle: Bundle = .main) -> String { String(localized: "home.week.none", bundle: bundle) }
     static var homeAllBags: LocalizedStringKey { "home.all_bags" }
+    // The four headings of Settings (M14-T22).
+    static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
+    static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
+    static var settingsGroupSubscription: LocalizedStringKey { "settings.group.subscription" }
+    static var settingsGroupAbout: LocalizedStringKey { "settings.group.about" }
     /// What VoiceOver reads for the "Your week" card: the three numbers with their names, or the invitation.
     static func homeWeekSpoken(_ brews: String, _ average: String, _ note: String, bundle: Bundle = .main) -> String { String(localized: "home.week.spoken \(brews) \(average) \(note)", bundle: bundle) }
     static func homeWeekEmptySpoken(bundle: Bundle = .main) -> String { String(localized: "home.week.empty_spoken", bundle: bundle) }

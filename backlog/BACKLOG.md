@@ -7806,6 +7806,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: the page flow, consent off by default, consent on stores what it stored before; a UI test of the two-tap path; the audit tests pass.
 
 ### M14-T22 iOS: Settings in four headed groups
+- status: done (2026-12-09)
+- note (2026-12-09, ios-engineer, branch `task/m14-t19-ios-home`): four headed groups (Your data, Privacy, Subscription, About) from `SettingsLayout`, each heading a VoiceOver heading; every row once (`SettingsLayoutTests`); the footers of the feedback and local-data boxes became lines in their group; "Settings has no section headings" became "Settings has exactly the four headings" (`SmallPhoneLayoutUITests`). The consent is no longer the first row, so UI tests that waited for the consent switch wait for the first heading `settings-heading-your-data`, and the order of the info-icon test follows the screen.
 - status: todo
 - owner: ios-engineer
 - batch: ios-design-4

@@ -4,11 +4,12 @@ import SwiftUI
 /// when it opens).
 struct SettingsRoute: Hashable {}
 
-/// Settings, one tap from the shelf (the gear at the top right of the title screen). The screen has no section
-/// headings (M2-T122): the grouped boxes are the grouping, and an explanation icon sits at the right end of the row
-/// it explains (`RowWithInfo`). Each topic is its own section, built by its own function (Statistics left Settings: the "Your week" card of the title
-/// screen opens it, M14-T20): Privacy (the consent, M2-T29), Export (M2-T30), the removal of other accounts'
-/// data on this device (M2-T30), the data sources (M2-T146), and the account: Sign Out (M2-T51) and Delete Account (M2-T31).
+/// Settings, one tap from the shelf (the gear at the top right of the title screen). Four headed groups (M14-T22,
+/// reversing the "no headings" wish of M2-T122): Your data, Privacy, Subscription and About, in the order and with the
+/// rows of `SettingsLayout`. An explanation icon sits at the right end of the row it explains (`RowWithInfo`). Each
+/// topic is built by its own function (Statistics left Settings: the "Your week" card of the title screen opens it,
+/// M14-T20): the consent (M2-T29), export (M2-T30), the removal of other accounts' data on this device (M2-T30), the
+/// data sources (M2-T146), Sign Out (M2-T51) and Delete Account (M2-T31).
 /// No control in Settings takes typed text; Send Feedback (M4-T27) pushes the one screen that does.
 /// Export and account deletion are pushed screens outside `Settings/`, which read what they
 /// need from the environment, so no settings file touches the API client.
@@ -54,18 +55,23 @@ struct SettingsScreen: View {
 
     var body: some View {
         List {
-            privacySection
-            nearbySection
-            brewPhotoBackupSection
-            methodsSection
-            subscriptionSection
-            notesSection
-            feedbackSection
-            exportSection
-            explainerVideoSection
-            sourcesSection
-            localDataSection
-            accountSection
+            // Four headed groups (M14-T22, review N10): the order and the rows of each are `SettingsLayout`.
+            ForEach(SettingsLayout.groups, id: \.self) { group in
+                if group == .subscription {
+                    // The subscription box is a section of its own, with the heading on it.
+                    subscriptionGroup(group)
+                } else {
+                    Section {
+                        ForEach(SettingsLayout.rows(in: group), id: \.self) { row in
+                            rowView(row)
+                        }
+                    } header: {
+                        ThemeFormHeader(title: group.title)
+                            .accessibilityIdentifier(group.headingIdentifier)
+                    }
+                    .cardRow()
+                }
+            }
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
@@ -94,9 +100,29 @@ struct SettingsScreen: View {
 
     // MARK: - Sections
 
+    /// The rows of one entry of `SettingsLayout`; empty where the screen has not what the row needs (previews, no sign-in).
+    @ViewBuilder
+    private func rowView(_ row: SettingsRow) -> some View {
+        switch row {
+        case .methods: methodsRows
+        case .nearby: nearbyRows
+        case .photoBackup: brewPhotoBackupRows
+        case .export: exportRows
+        case .localData: localDataRows
+        case .consent: consentRows
+        case .notes: notesRows
+        case .signOut: signOutRows
+        case .deleteAccount: deleteAccountRows
+        case .subscription: EmptyView()
+        case .explainerVideo: explainerVideoRows
+        case .sources: sourcesRows
+        case .feedback: feedbackRows
+        }
+    }
+
     /// The consent (D1, ADR 0017): opt-in, and turning it off keeps every personal feature.
-    private var privacySection: some View {
-        Section {
+    private var consentRows: some View {
+        Group {
             // One summary sentence beside the toggle and the full text behind the icon in the same row (owner,
             // 2026-12-02, M2-T114). The onboarding consent screen, where people agree, keeps the full text.
             RowWithInfo(InfoSpec(L10n.settingsConsentFooter, identifier: "info-settings-consent"), subject: L10n.settingsConsentToggle) {
@@ -130,34 +156,32 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.errorText)
             }
         }
-        .cardRow()
     }
 
     /// The subscription (M4-T22): state, date, Manage subscription and Restore Purchases.
-    private var subscriptionSection: some View {
-        SubscriptionSettingsSection(store: subscriptions)
+    private func subscriptionGroup(_ group: SettingsGroup) -> some View {
+        SubscriptionSettingsSection(store: subscriptions, header: group.title, headerIdentifier: group.headingIdentifier)
     }
 
     /// Where private notes live (M4-T20, ADR 0044): a row that names them, with the one sentence behind its icon
     /// (M2-T114: four lines on the smallest phone were a card of their own). No control.
-    private var notesSection: some View {
-        Section {
+    private var notesRows: some View {
+        Group {
             RowWithInfo(InfoSpec(L10n.settingsNotesFooter, identifier: "info-settings-notes-note"), subject: L10n.settingsNotesRow) {
                 Text(L10n.settingsNotesRow)
                     .foregroundStyle(Theme.textPrimary)
                     .minimumTapTarget()
             }
         }
-        .cardRow()
     }
 
     /// Feedback to the operator (M4-T27, ADR 0043): one row that pushes the feedback screen, which
     /// holds the one typed-text control of the feature. Left out where there is no vocabulary
     /// (previews), as the topic labels come from it.
     @ViewBuilder
-    private var feedbackSection: some View {
+    private var feedbackRows: some View {
         if let vocabulary {
-            Section {
+            Group {
                 NavigationLink {
                     FeedbackDestination(vocabulary: vocabulary, language: language)
                 } label: {
@@ -172,20 +196,19 @@ struct SettingsScreen: View {
                 }
                 .minimumTapTarget()
                 .accessibilityIdentifier("settings-feedback")
-            } footer: {
                 Text(L10n.settingsFeedbackFooter)
-                    .sectionNotePlate()
+                    .font(.footnote)
+                    .secondaryText()
             }
-            .cardRow()
         }
     }
 
     /// Brewing methods (M9-T5, ADR 0071): one row that pushes the page with the switch for the advanced methods and
     /// one switch per method. Left out where there is no vocabulary (previews), as the method labels come from it.
     @ViewBuilder
-    private var methodsSection: some View {
+    private var methodsRows: some View {
         if let vocabulary {
-            Section {
+            Group {
                 NavigationLink {
                     BrewMethodsScreen(vocabulary: vocabulary, language: language)
                 } label: {
@@ -201,15 +224,14 @@ struct SettingsScreen: View {
                 .minimumTapTarget()
                 .accessibilityIdentifier("settings-methods-row")
             }
-            .cardRow()
         }
     }
 
     /// Brew photos in the device backup (M2-T45, ADR 0033 addendum): per device, off by default,
     /// not synced. The footer says what the current state means.
-    private var brewPhotoBackupSection: some View {
+    private var brewPhotoBackupRows: some View {
         let info = InfoSpec(model.brewPhotosInBackup ? L10n.settingsPhotoBackupFooterOn : L10n.settingsPhotoBackupFooterOff, identifier: "info-settings-photo-backup-footer")
-        return Section {
+        return Group {
             RowWithInfo(info, subject: L10n.settingsPhotoBackupToggle) {
                 Toggle(isOn: Binding(
                     get: { model.brewPhotosInBackup },
@@ -233,15 +255,14 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.errorText)
             }
         }
-        .cardRow()
     }
 
     /// Nearby roasters and coffee shops (M2-T73b): a switch that hides the section of the title screen and one
     /// menu picker of radii per list, picked by id. Kept on this device only (`NearbySettings`).
     @ViewBuilder
-    private var nearbySection: some View {
+    private var nearbyRows: some View {
         if let nearby, let vocabulary {
-            Section {
+            Group {
                 RowWithInfo(InfoSpec(L10n.settingsNearbyFooter, identifier: "info-settings-nearby-footer"), subject: L10n.settingsNearbyToggle) {
                     Toggle(isOn: Binding(get: { nearby.isShown }, set: { nearby.setShown($0) })) {
                         Text(L10n.settingsNearbyToggle)
@@ -286,13 +307,12 @@ struct SettingsScreen: View {
                     }
                 }
             }
-            .cardRow()
         }
     }
 
     /// CSV export (M2-T30).
-    private var exportSection: some View {
-        Section {
+    private var exportRows: some View {
+        Group {
             NavigationLink {
                 ExportDestination(store: store)
             } label: {
@@ -307,24 +327,20 @@ struct SettingsScreen: View {
             }
             .accessibilityIdentifier("settings-export")
         }
-        .cardRow()
     }
 
     /// "Watch how it works" (M2-T124): the explainer video in the browser, the same link as on the welcome. Only while
     /// there is a video (`ExplainerVideoLink`).
     @ViewBuilder
-    private var explainerVideoSection: some View {
+    private var explainerVideoRows: some View {
         if let explainerVideoURL {
-            Section {
-                ExplainerVideoButton(url: explainerVideoURL, identifier: "settings-explainer-video")
-            }
-            .cardRow()
+            ExplainerVideoButton(url: explainerVideoURL, identifier: "settings-explainer-video")
         }
     }
 
     /// Where the catalogue's data and pictures come from (M2-T146): one row that pushes the Sources page.
-    private var sourcesSection: some View {
-        Section {
+    private var sourcesRows: some View {
+        Group {
             NavigationLink {
                 SourcesScreen()
             } label: {
@@ -340,66 +356,66 @@ struct SettingsScreen: View {
             .minimumTapTarget()
             .accessibilityIdentifier("settings-sources")
         }
-        .cardRow()
     }
 
-    /// The account (M2-T51, M2-T31): "Sign out" with its confirmation, then account deletion,
-    /// which pushes the two confirmation steps (`AccountDeletionDestination`). The dialog sits on
-    /// the sign-out button, which stays on screen until the sign-out replaces the whole stack.
-    private var accountSection: some View {
-        Section {
-            if let auth {
-                Button {
-                    isConfirmingSignOut = true
-                } label: {
-                    Label {
-                        Text(L10n.accountSignOut)
-                    } icon: {
-                        ThemeGlyph(Theme.Art.iconSignOut)
-                            .foregroundStyle(Theme.accent)
-                            .accessibilityHidden(true)
-                    }
-                    .foregroundStyle(Theme.textPrimary)
+    /// Sign out (M2-T51) with its confirmation. The dialog sits on the sign-out button, which stays on screen until the
+    /// sign-out replaces the whole stack. Not shown where there is no sign-in (previews, the UI-test screen).
+    @ViewBuilder
+    private var signOutRows: some View {
+        if let auth {
+            Button {
+                isConfirmingSignOut = true
+            } label: {
+                Label {
+                    Text(L10n.accountSignOut)
+                } icon: {
+                    ThemeGlyph(Theme.Art.iconSignOut)
+                        .foregroundStyle(Theme.accent)
+                        .accessibilityHidden(true)
                 }
-                .minimumTapTarget()
-                .accessibilityIdentifier("settings-sign-out")
-                .alert(L10n.accountSignOutConfirmTitle, isPresented: $isConfirmingSignOut) {
-                    Button(L10n.commonCancel, role: .cancel) {}
-                    Button(role: .destructive) {
-                        Task {
-                            await auth.signOut()
-                        }
-                    } label: {
-                        Text(L10n.accountSignOut)
-                    }
-                }
+                .foregroundStyle(Theme.textPrimary)
             }
-            RowWithInfo(InfoSpec(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer"), subject: L10n.accountDeletionTitle) {
-                NavigationLink {
-                    AccountDeletionDestination()
-                } label: {
-                    Label {
-                        Text(L10n.accountDeletionTitle)
-                    } icon: {
-                        ThemeGlyph(Theme.Art.iconDeleteAccount)
-                            .accessibilityHidden(true)
+            .minimumTapTarget()
+            .accessibilityIdentifier("settings-sign-out")
+            .alert(L10n.accountSignOutConfirmTitle, isPresented: $isConfirmingSignOut) {
+                Button(L10n.commonCancel, role: .cancel) {}
+                Button(role: .destructive) {
+                    Task {
+                        await auth.signOut()
                     }
-                    .foregroundStyle(.red)
-                    // The whole width left of the info icon opens the screen, not only the words.
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .minimumTapTarget()
+                } label: {
+                    Text(L10n.accountSignOut)
                 }
-                .accessibilityIdentifier("settings-delete-account")
             }
         }
-        .cardRow()
+    }
+
+    /// Account deletion (M2-T31), which pushes the two confirmation steps (`AccountDeletionDestination`).
+    private var deleteAccountRows: some View {
+        RowWithInfo(InfoSpec(L10n.accountDeletionSettingsFooter, identifier: "info-account-deletion-settings-footer"), subject: L10n.accountDeletionTitle) {
+            NavigationLink {
+                AccountDeletionDestination()
+            } label: {
+                Label {
+                    Text(L10n.accountDeletionTitle)
+                } icon: {
+                    ThemeGlyph(Theme.Art.iconDeleteAccount)
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(.red)
+                // The whole width left of the info icon opens the screen, not only the words.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .minimumTapTarget()
+            }
+            .accessibilityIdentifier("settings-delete-account")
+        }
     }
 
     /// Removal of other accounts' data on this device (M2-T30).
     @ViewBuilder
-    private var localDataSection: some View {
+    private var localDataRows: some View {
         if let localData {
-            Section {
+            Group {
                 // The explanation is only for data that is there to remove.
                 RowWithInfo(
                     localData.otherAccountCount == 0 ? nil : InfoSpec(L10n.localDataFooter, identifier: "info-local-data-footer"),
@@ -431,13 +447,12 @@ struct SettingsScreen: View {
                 case .failed:
                     Text(L10n.localDataFailed)
                 }
-            } footer: {
                 if localData.otherAccountCount == 0 {
                     Text(L10n.localDataNone)
-                        .sectionNotePlate()
+                        .font(.footnote)
+                        .secondaryText()
                 }
             }
-            .cardRow()
         }
     }
 }

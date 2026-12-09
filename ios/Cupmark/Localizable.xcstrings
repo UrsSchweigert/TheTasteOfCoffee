@@ -17181,6 +17181,78 @@
         }
       }
     },
+    "settings.group.your_data" : {
+      "comment" : "Heading of the first group of Settings (M14-T22): methods, nearby places, photos, export.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your data"
+          }
+        }
+      }
+    },
+    "settings.group.privacy" : {
+      "comment" : "Heading of the second group of Settings (M14-T22): consent, notes, sign out, delete account.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datenschutz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy"
+          }
+        }
+      }
+    },
+    "settings.group.subscription" : {
+      "comment" : "Heading of the third group of Settings (M14-T22): the subscription.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abo"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subscription"
+          }
+        }
+      }
+    },
+    "settings.group.about" : {
+      "comment" : "Heading of the fourth group of Settings (M14-T22): video, sources, feedback.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über die App"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "About"
+          }
+        }
+      }
+    },
     "home.week.spoken %@ %@ %@" : {
       "comment" : "What VoiceOver reads for the Your week card: the three numbers.",
       "extractionState" : "manual",
