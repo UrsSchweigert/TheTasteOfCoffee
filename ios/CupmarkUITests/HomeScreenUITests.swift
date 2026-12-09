@@ -235,6 +235,9 @@ final class HomeScreenUITests: XCTestCase {
         assertOnly(page: "1 of 3", scanShown: true, bags: 0, "back and forth")
         XCTAssertTrue(scan.isHittable)
         scan.swipeLeft(velocity: .fast)
+        // The next swipe starts on the page's tile as soon as it is in the tree (the slide may still run), not before:
+        // a query for a tile that is not built yet failed the run of 2026-12-09.
+        XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10), "the second page's tile did not appear")
         tiles.firstMatch.swipeLeft(velocity: .fast)
         assertOnly(page: "3 of 3", scanShown: false, bags: 1, "two quick swipes")
     }
