@@ -116,3 +116,7 @@ Point 9 allowed no model step and listed limits: the AWS SDK only, a per-run ite
 4. **Model access in the AWS console**, the model choice and whether the EU profile is available (M11-T14, a human step; nothing calls a model before it).
 5. **The lawyer** (M8-T29): packaging photos in shops, and the later catalogue picture copy.
 6. **Prod.** Nothing here is deployed to prod; prod needs its own yes and its own cap.
+
+## Addendum 2026-12-09: what carries over to prod (owner decision)
+
+The owner asked whether the shop photos can also be used in prod later. Decision: the results carry over, not the raw photos. Confirmed catalogue entries and their chosen picture move to prod through a controlled, audited copy step (M11-T20) once prod exists and has its own yes; the raw capture photos in dev still expire as in point 8 (30 days after a visit is decided, 90 days at the latest). Using a shop photo as a catalogue picture stays behind the lawyer answer of M8-T29. Keeping all raw photos longer and copying them was rejected: longer storage, a copy tool and more lawyer questions (people caught by chance in photos).

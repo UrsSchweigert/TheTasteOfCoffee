@@ -6998,6 +6998,16 @@ Later batches (after the walk; the analysis half):
 - A per-visit "unpublish all drafts" button, if a bad run fills the review queue.
 - Showing the month's model spend on the admin page's health view (a read route).
 
+### M11-T20 Operator: carry confirmed catalogue entries and pictures from dev to prod
+- status: blocked (needs prod to exist with its own approval and cap; the lawyer answer of M8-T29 for shop photos as catalogue pictures; owner decision 2026-12-09, ADR 0088 addendum)
+- owner: backend-engineer
+- depends: M11-T9, M8-T29
+- implements: owner request 2026-12-09 ("the pictures taken I will want to later also be used for the prod environment"); only the results carry over, raw capture photos still expire
+- acceptance:
+  - A controlled operator step (dry run first, then a confirmed run, audited with the audit/v4 process) copies confirmed catalogue entries and their chosen picture (the stripped, resized copy) from the dev stage to prod; it never copies raw capture photos or unconfirmed proposals; it reads only `cupmark-` resources and writes only to the prod stage's own resources, with prod credentials a human supplies.
+  - A photo that was flagged with a person is never copied; every copy is listed with ids and counts; no secret in the repo; no new fixed-fee resource.
+  - Tests with fakes for both stages; the lawyer's answer is recorded in the task before the first real run.
+
 ## M12 Early appeal and offers
 
 Owner request (2026-12-07, verbatim): "please put your suggestions to make the app attractive in the early stage on the backlog. also prepare the app for points 1 and 2 regarding affiliates/advertisement. can you prepare a mechanism that will research a list of roasters in Germany with the proposal at a later date?" The basis is the research report of 2026-12-07 (affiliate options, legal and platform rules, a subscription worth paying for at zero community ratings). This milestone holds the app and server side of the first two parts; the roaster research mechanism is M13.
