@@ -1231,7 +1231,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Steile Terrassen tragen hier den Kaffee, an einem der ältesten Orte seines Anbaus. In der Kirsche getrocknet, bekommt er Gewürz- und Trockenfruchtnoten; über das Rote Meer liegt das Horn von Afrika."
+            "value" : "Steile Terrassen tragen hier den Kaffee, an einem der ältesten Orte seines Anbaus. In der Kirsche getrocknet, bekommt er Gewürz- und Trockenfruchtnoten; jenseits des Roten Meeres liegt das Horn von Afrika."
           }
         },
         "en" : {
@@ -2682,7 +2682,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Small plots in the mountains grow arabica, frequently from old Typica trees. The country was once, in the 18th century, among the largest coffee producers anywhere."
+            "value" : "Small plots in the mountains grow arabica, frequently from old Typica trees. The country was once, in the 18th century, among the largest coffee producers anywhere; today the volume is small."
           }
         }
       }
@@ -2693,7 +2693,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im 18. Jahrhundert ein Kaffee-Riese, heute ein kleiner Anbauer. Sein Arabica wächst auf kleinen Bergflächen, oft an alter Typica."
+            "value" : "Im 18. Jahrhundert ein Kaffee-Riese, heute ein kleiner Anbauer. Sein Arabica wächst auf kleinen Bergflächen, oft von alten Typica-Bäumen."
           }
         },
         "en" : {
@@ -3118,7 +3118,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nassschälen (wet-hulled) ist beim Arabica hier häufig, doch Robusta macht mehr der Ernte aus. Die Inseln unterscheiden sich sehr; siehe die Einträge zu Sumatra, Java, Sulawesi, Bali und Flores."
+            "value" : "Nassschälen (wet-hulled) ist beim Arabica hier häufig, doch Robusta macht den größeren Teil der Ernte aus. Die Inseln unterscheiden sich sehr; siehe die Einträge zu Sumatra, Java, Sulawesi, Bali und Flores."
           }
         },
         "en" : {
@@ -3220,7 +3220,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erde und Kräuter, viel Körper, kaum Säure. Das prägt das Nassschälen (wet-hulled), die übliche Aufbereitung für Arabica aus dem Nordhochland am Tobasee und in Aceh."
+            "value" : "Erde und Kräuter, viel Körper, kaum Säure. So schmeckt typischerweise nass geschälter Kaffee (wet-hulled), die übliche Art, Arabica aus dem Nordhochland am Tobasee und in Aceh aufzubereiten."
           }
         },
         "en" : {
@@ -4087,7 +4087,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kaffee ist das wichtigste Exportgut dieses kleinen Inselstaats. Arabica wächst auf kleinen Parzellen in den Bergen, vieles in Bio-Anbau. Der Timor-Hybrid, eine natürliche Kreuzung aus Arabica und Robusta, wurde hier entdeckt."
+            "value" : "Kaffee ist das wichtigste Agrar-Exportgut dieses kleinen Inselstaats. Arabica wächst auf kleinen Parzellen in den Bergen, vieles in Bio-Anbau. Der Timor-Hybrid, eine natürliche Kreuzung aus Arabica und Robusta, wurde hier entdeckt."
           }
         },
         "en" : {
@@ -4104,7 +4104,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Timor-Hybrid, eine natürliche Kreuzung aus Arabica und Robusta, wurde hier entdeckt. Arabica wächst auf kleinen Bergparzellen, vieles Bio, und Kaffee ist das wichtigste Exportgut des kleinen Inselstaats."
+            "value" : "Der Timor-Hybrid, eine natürliche Kreuzung aus Arabica und Robusta, wurde hier entdeckt. Arabica wächst auf kleinen Bergparzellen, vieles Bio, und Kaffee ist das wichtigste Agrar-Exportgut des kleinen Inselstaats."
           }
         },
         "en" : {
@@ -4121,7 +4121,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kein Erzeugnis bringt diesem kleinen Inselstaat im Export mehr als Kaffee. Kleine Flächen in den Bergen tragen Arabica, oft ökologisch, und die natürliche Kreuzung Timor-Hybrid stammt von hier."
+            "value" : "Kein Agrarprodukt bringt diesem kleinen Inselstaat im Export mehr als Kaffee. Kleine Flächen in den Bergen tragen Arabica, oft ökologisch, und die natürliche Kreuzung Timor-Hybrid stammt von hier."
           }
         },
         "en" : {
@@ -4138,7 +4138,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bergparzellen, klein und oft biologisch bewirtschaftet, liefern den Arabica. Kaffee führt den Export an, und im Land wurde der Timor-Hybrid gefunden, eine natürliche Kreuzung aus Arabica und Robusta."
+            "value" : "Bergparzellen, klein und oft biologisch bewirtschaftet, liefern den Arabica. Kaffee führt den Agrarexport an, und im Land wurde der Timor-Hybrid gefunden, eine natürliche Kreuzung aus Arabica und Robusta."
           }
         },
         "en" : {
@@ -4155,7 +4155,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arabica von kleinen Flächen in den Bergen, vieles in Bio-Qualität. Dieser Inselstaat, Fundort des Timor-Hybrids aus Arabica und Robusta, führt vor allem Kaffee aus."
+            "value" : "Arabica von kleinen Flächen in den Bergen, vieles in Bio-Qualität. Dieser Inselstaat, Fundort des Timor-Hybrids aus Arabica und Robusta, führt von seinen Agrarprodukten vor allem Kaffee aus."
           }
         },
         "en" : {
@@ -6246,13 +6246,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Batian heißt der höchste Gipfel des Mount Kenya und auch diese 2010 freigegebene Varietät. Die Bäume sind hoch, gegen beide Krankheiten resistent und schmecken ähnlich wie SL28."
+            "value" : "Batian heißt der höchste Gipfel des Mount Kenya und auch diese 2010 freigegebene Varietät. Die Bäume sind hoch und gegen Kaffeekirschenkrankheit und Kaffeerost resistent, die Tasse ähnelt SL28."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mount Kenya's highest peak is called Batian, and so is this variety, released in 2010. The trees are tall, resist both diseases and taste close to SL28."
+            "value" : "Mount Kenya's highest peak is called Batian, and so is this variety, released in 2010. The trees are tall and resist coffee berry disease and leaf rust, and the cup is close to SL28."
           }
         }
       }
@@ -6348,7 +6348,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kaffeerost kann ihr wenig anhaben. Vom kolumbianischen Forschungszentrum gezüchtet und seit 2005 verfügbar, ist sie dort sehr viel gepflanzt."
+            "value" : "Kaffeerost kann ihr wenig anhaben. Vom kolumbianischen Forschungszentrum gezüchtet und seit 2005 verfügbar, wird sie dort viel gepflanzt."
           }
         },
         "en" : {
@@ -7300,7 +7300,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gentests zeigen äthiopische Wurzeln bei diesem Kaffee aus Ecuador und Kolumbien, dessen Herkunft debattiert wird und der oft sehr süß und fruchtig schmeckt."
+            "value" : "Gentests deuten auf äthiopische Wurzeln bei diesem Kaffee aus Ecuador und Kolumbien, dessen Herkunft debattiert wird und der oft sehr süß und fruchtig schmeckt."
           }
         },
         "en" : {

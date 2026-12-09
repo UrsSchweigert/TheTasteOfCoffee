@@ -304,7 +304,6 @@ final class BagLookPictureTests: XCTestCase {
         let tinted = try XCTUnwrap(PackageColours.tinted(art: art, main: BagLookFixtures.red))
         let heic = try XCTUnwrap(BagLookMaker.encode(tinted, as: .heic))
         let png = try XCTUnwrap(BagLookMaker.encode(tinted, as: .png))
-        print("bag look sizes: HEIC \(heic.count), PNG \(png.count), \(art.width)x\(art.height)")
         XCTAssertLessThanOrEqual(heic.count, png.count / 4, "HEIC \(heic.count) bytes, PNG \(png.count)")
         let kept = try XCTUnwrap(BagLookMaker.decode(heic, maxPixelSize: 4000))
         XCTAssertEqual(kept.width, art.width)

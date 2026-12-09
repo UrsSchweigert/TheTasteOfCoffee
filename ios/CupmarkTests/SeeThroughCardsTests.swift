@@ -86,7 +86,6 @@ final class SeeThroughCardsTests: XCTestCase {
         XCTAssertEqual(shapes.map(\.roundsTop), [true, false, false])
         XCTAssertEqual(shapes.map(\.roundsBottom), [false, false, true])
         XCTAssertGreaterThan(shapes.first?.radius ?? 0, 0)
-        print("RADIUS", shapes.map(\.radius))
         window.isHidden = true
     }
 }

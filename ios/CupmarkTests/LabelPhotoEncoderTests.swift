@@ -10,7 +10,7 @@ final class LabelPhotoEncoderTests: XCTestCase {
 
     // MARK: - Size
 
-    func testATwelveMegapixelCaptureKeepsItsSize() throws {
+    func testACaptureWithinTheLimitKeepsItsSize() throws {
         let photo = try LabelPhotoEncoder.encode(try Self.quadrantImage(width: 2016, height: 1512), orientation: .up)
 
         XCTAssertEqual(photo.pixelWidth, 2016)
@@ -24,7 +24,7 @@ final class LabelPhotoEncoderTests: XCTestCase {
         let photo = try LabelPhotoEncoder.encode(try Self.quadrantImage(width: 5000, height: 3000), orientation: .up)
 
         XCTAssertEqual(photo.pixelWidth, 2048)
-        XCTAssertEqual(photo.pixelHeight, 1229) // 3000 × 2048 / 5000 = 2457.6
+        XCTAssertEqual(photo.pixelHeight, 1229) // 3000 × 2048 / 5000 = 1228.8
         let decoded = try Self.decode(photo.data)
         XCTAssertEqual(decoded.width, 2048)
         XCTAssertEqual(decoded.height, 1229)
