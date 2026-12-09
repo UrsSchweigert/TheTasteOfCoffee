@@ -6,6 +6,7 @@ import type { PresignedPost } from '@aws-sdk/s3-presigned-post';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';
 import { createAdminCaptureApi } from '../../src/admin/capture-api.ts';
 import type { BarcodeCaches } from '../../src/admin/capture-api.ts';
+import type { NearbyShopsLookup } from '../../src/admin/nearby-shops.ts';
 import type { ApiResult } from '../../src/api/http.ts';
 import type { LogEntry } from '../../src/api/router.ts';
 import { captureKey, operatorUploadKey, s3CapturePhotoStore } from '../../src/images/capture-photo-store.ts';
@@ -65,7 +66,7 @@ export interface World {
   upload(photoId: string, bytes: Uint8Array): void;
 }
 
-export function world(options: { caches?: BarcodeCaches; withPhotos?: boolean; maxBytes?: number } = {}): World {
+export function world(options: { caches?: BarcodeCaches; withPhotos?: boolean; maxBytes?: number; nearby?: NearbyShopsLookup } = {}): World {
   const table = new AdminTable();
   const bucket = new VersionedBucket(PHOTO_BUCKET);
   const logs: LogEntry[] = [];
@@ -82,6 +83,7 @@ export function world(options: { caches?: BarcodeCaches; withPhotos?: boolean; m
     store: new CaptureRepository({ client: table.client, tableName: TABLE, now: () => clock.now }),
     photos: options.withPhotos === false ? undefined : photos,
     barcodes: caches,
+    ...(options.nearby === undefined ? {} : { nearby: options.nearby }),
     operatorClientId: OPERATOR_CLIENT,
     log: (entry) => logs.push(entry),
   });

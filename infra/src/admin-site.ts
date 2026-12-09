@@ -123,7 +123,7 @@ export class CupmarkAdminSite extends Construct {
       },
       customHeadersBehavior: {
         customHeaders: [
-          { header: 'Permissions-Policy', value: 'geolocation=(), microphone=(), payment=(), usb=()', override: true },
+          { header: 'Permissions-Policy', value: 'geolocation=(self), microphone=(), payment=(), usb=()', override: true },
         ],
       },
     });

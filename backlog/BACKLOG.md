@@ -7160,7 +7160,7 @@ Later batches (after the walk; the analysis half):
   - Tests in `contracts/test/admin.test.mjs`: the new list is closed and referenced, no new free-text marker on a request, the app's `contracts/openapi.yaml` and its lint are untouched; `scripts/check-no-free-text.sh` passes with no allowance.
 
 ### M11-T33 Backend: nearby shops lookup, chain on the visit
-- status: todo
+- status: built, waits for the reviewer (2026-12-09, branch `task/m11-t33-nearby-shops`; Overpass main-instance policy read on the day: for the OSM community, non-substantial use only, apps and commercial use discouraged or against the policy, so the lead decides on the host before the dev switch is set `on`; the code is host-agnostic and the switch is off by default; cache keyed by the 3-decimal point, not the 2-decimal tile)
 - owner: backend-engineer
 - depends: M11-T32, M11-T5
 - implements: ADR 0088 addendum 5 points 2 to 8; CLAUDE.md invariants 1, 3
@@ -7174,7 +7174,7 @@ Later batches (after the walk; the analysis half):
   - The task records the Overpass usage policy as read on the day it is built (the instance, the limits) in the PR; if the policy does not allow this use, it stops and tells the lead.
 
 ### M11-T34 Infra: the nearby shops switch, geolocation for the admin page
-- status: todo
+- status: built, waits for the reviewer (2026-12-09, same branch; not deployed; a dev deploy is needed, then the lead sets the parameter)
 - owner: infra-engineer
 - depends: M11-T33
 - implements: ADR 0088 addendum 5 points 4, 5 and "a real problem found"; CLAUDE.md invariants 5, 9

@@ -21,7 +21,7 @@
 // `uploads/operator/*` (api.ts), so a raw operator upload is never within their reach
 // although their ADR 0016 grant on `uploads/*` is unchanged.
 
-import { Duration } from 'aws-cdk-lib';
+import { Duration, Stack } from 'aws-cdk-lib';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import type { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
@@ -45,6 +45,18 @@ export const CAPTURE_TABLE_ACTIONS = [
   'dynamodb:UpdateItem',
 ] as const;
 
+/**
+ * The nearby shops switch (ADR 0088 addendum 5 point 5, M11-T33/T34): a standard parameter the
+ * lead sets by hand; the lookup is on only while it is exactly `on`, and off when missing. CDK
+ * never creates it, so a deploy never turns it on. Dev on, prod off until the owner decides.
+ */
+export function nearbyShopsSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/nearby-shops-enabled`;
+}
+
+/** The public EU Overpass instance, the stage default (ADR 0088 addendum 5 point 4); a stage may name its own host. */
+export const DEFAULT_OVERPASS_HOST = 'overpass-api.de';
+
 export interface CaptureRoute {
   readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   readonly path: string;
@@ -61,6 +73,7 @@ export const CAPTURE_ROUTES: readonly CaptureRoute[] = [
   { method: 'GET', path: '/admin/visits/{visit_id}/captures' },
   { method: 'POST', path: '/admin/visits/{visit_id}/captures' },
   { method: 'GET', path: '/admin/barcodes/{barcode}' },
+  { method: 'GET', path: '/admin/nearby_shops' },
   { method: 'POST', path: '/admin/captures/{capture_id}/photos' },
   { method: 'POST', path: '/admin/captures/{capture_id}/photos/{photo_id}/complete' },
   { method: 'DELETE', path: '/admin/captures/{capture_id}/photos/{photo_id}' },
@@ -80,6 +93,8 @@ export interface CupmarkAdminCaptureProps {
   readonly httpApi: apigwv2.HttpApi;
   readonly authorizer: HttpUserPoolAuthorizer;
   readonly operatorClientId: string;
+  /** The Overpass host name for the nearby shops lookup. Default: the public EU instance. */
+  readonly overpassHost?: string;
   /** Reserved concurrency cap (no provisioned concurrency). */
   readonly concurrency: number;
 }
@@ -105,12 +120,28 @@ export class CupmarkAdminCapture extends Construct {
         TABLE_NAME: data.table.tableName,
         OPERATOR_CLIENT_ID: props.operatorClientId,
         PHOTO_BUCKET: photos.bucketName,
+        // ADR 0088 addendum 5 (M11-T33): the switch's name (a name only, never a value) and the Overpass host.
+        NEARBY_SHOPS_PARAMETER: nearbyShopsSwitchParameter(stage),
+        OVERPASS_HOST: props.overpassHost ?? DEFAULT_OVERPASS_HOST,
       },
       statements: [
         new iam.PolicyStatement({
           sid: 'Table',
           actions: [...CAPTURE_TABLE_ACTIONS],
           resources: [data.table.tableArn],
+        }),
+        // The nearby shops switch: one read of one standard parameter, no other SSM action.
+        new iam.PolicyStatement({
+          sid: 'NearbyShopsSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [
+            Stack.of(this).formatArn({
+              service: 'ssm',
+              resource: 'parameter',
+              // formatArn adds the slash; the parameter name starts with one.
+              resourceName: nearbyShopsSwitchParameter(stage).slice(1),
+            }),
+          ],
         }),
         // The presigned POST is signed with this role, and completion reads the raw upload.
         new iam.PolicyStatement({

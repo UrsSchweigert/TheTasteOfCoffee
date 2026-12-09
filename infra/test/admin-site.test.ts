@@ -164,6 +164,20 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(csp).toContain("base-uri 'none'");
     });
 
+    it('sends exactly this Permissions-Policy: the position for the page itself (M11-T34), everything else as before', () => {
+      expect(config.CustomHeadersConfig).toEqual({
+        Items: [{ Header: 'Permissions-Policy', Override: true, Value: 'geolocation=(self), microphone=(), payment=(), usb=()' }],
+      });
+    });
+
+    it('keeps the CSP string exactly as before (the position call is same-origin: no change)', () => {
+      const parts = ((security.ContentSecurityPolicy as Json).ContentSecurityPolicy as { 'Fn::Join': [string, unknown[]] })['Fn::Join'][1];
+      const text = parts.map((x) => (typeof x === 'string' ? x : '<account>')).join('');
+      expect(text).toBe(
+        `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.execute-api.eu-central-1.amazonaws.com https://cupmark-${stage}-operator.auth.eu-central-1.amazoncognito.com https://cupmark-${stage}-photos-<account>.s3.eu-central-1.amazonaws.com; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+      );
+    });
+
     it('names in connect-src only this origin, the regional API host wildcard, the operator pool endpoint and the photo bucket regional endpoint', () => {
       const parts = ((security.ContentSecurityPolicy as Json).ContentSecurityPolicy as { 'Fn::Join': [string, unknown[]] })['Fn::Join'][1];
       const text = parts.map((x) => (typeof x === 'string' ? x : '<photo-bucket-domain>')).join('');
