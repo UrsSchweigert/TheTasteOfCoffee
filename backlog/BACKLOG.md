@@ -7085,7 +7085,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - The paywall and the trial banner list the personal features first and the community features after (a model test pins the order), in plain words, en and de; the paywall is still never shown at onboarding or in the logging flow (existing tests pass); where a free person meets a paid personal feature the sheet opens the same paywall, no new purchase path. No change to products, prices or the entitlement logic. StoreKit tests run on the Mac only (ADR 0055).
 
 ### M12-T20 Contract: the dial-in reference file
-- status: todo
+- status: done (`contracts/reference/dialin.v1.json`, `contracts/lib/dialin.mjs`, `contracts/test/dialin.test.mjs`)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M12-T17
