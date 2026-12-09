@@ -5571,6 +5571,16 @@ Re-planned 2026-12-06 for batches of six (owner, 2026-12-06: "include 6 tasks in
 
 A batch starts when every dependency outside it is done; inside it the tasks are built in id order, each with its own acceptance, tests, review and status. "As M8-T1 settles" marks a point that M8-T1's ADR decides (the user code, consent, account deletion, the no-barcode path, where picture sizes are made, how a submission travels). If that design needs a store, sync or contract change that no task below foresees, that part becomes a task of its own that stands alone and comes before its batch; it is not folded into a batch.
 
+### M7-T137 iOS: rename the "New today" shelf to "Highlight of the day" / "Highlight des Tages"
+- status: done (2026-12-09; unit and UI tests are in the pull request)
+- owner: ios-engineer
+- batch: ios-polish
+- depends: none
+- implements: owner request, 2026-12-09 (both languages renamed: German "Highlight des Tages", English "Highlight of the day"; before: "New today" / "Neu heute")
+- acceptance:
+  - The header and the VoiceOver label of a card ("<coffee>, <roaster>, highlight of the day" / "..., Highlight des Tages") use the new names, through the String Catalog only; the keys (`home.new_today.*`) and identifiers (`home-new-today-*`) stay. docs/04, docs/design/title-screen-look.md and ios/README.md name the new title; tests that match the text follow. The texts of M7-T131 and M7-T135 and ADR 0073 keep "New today" as history.
+- note (2026-12-09, ios-engineer): reviewer note: strings only plus tests (`NewTodayTests`, `NewTodayUITests`); `check-ios-strings` and the script tests pass.
+
 ### M8-T0 Review: what of M7 (CoffeeDB) is still wanted beside the own database
 - status: done (2026-12-04: `docs/design/m7-review-2026-12-04.md`; the owner's answers are ADR 0061)
 - owner: planner
