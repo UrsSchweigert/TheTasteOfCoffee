@@ -80,6 +80,6 @@ describe('what only the capture code may use', () => {
 
   it('only the photo stores delete in S3, and only through the version deleter', () => {
     only(/DeleteObjectCommand/, ['images/photo-deletion-store.ts']);
-    only(/deleteAllVersionsOf/, ['images/capture-photo-store.ts', 'images/photo-deletion-store.ts']);
+    only(/deleteAllVersionsOf/, ['images/admin-photo-store.ts', 'images/capture-photo-store.ts', 'images/photo-deletion-store.ts']);
   });
 });
