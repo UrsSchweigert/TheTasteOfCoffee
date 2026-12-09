@@ -168,6 +168,10 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
   });
 
+  // ADR 0088 Open item 6 (nothing in prod without its own yes) is kept by the deploy step, not by the
+  // template: the capture function, its routes and the bucket's CORS rule have the same shape in both
+  // stages, as every other test of this app expects the stages to be equal. Nothing is deployed to prod
+  // by M11-T10; the prod deploy needs the owner's own approval (M11-T17).
   describe('the photo bucket', () => {
     const photos = t.Resources[String(photosId)];
     if (photos === undefined) throw new Error('photo bucket missing');
@@ -191,7 +195,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       const cors = (photos.Properties.CorsConfiguration as { CorsRules: Json[] }).CorsRules;
       expect(cors).toHaveLength(1);
       expect(cors[0]?.AllowedMethods).toEqual(['POST']);
-      expect(JSON.stringify(cors[0]?.AllowedOrigins)).toContain('DomainName');
+      const [distributionId] = ofType('AWS::CloudFront::Distribution')[0] ?? [];
+      expect(cors[0]?.AllowedOrigins).toEqual([{ 'Fn::Join': ['', ['https://', { 'Fn::GetAtt': [distributionId, 'DomainName'] }]] }]);
       expect(Object.keys(cors[0] ?? {}).sort()).toEqual(['AllowedMethods', 'AllowedOrigins', 'MaxAge']);
     });
   });
