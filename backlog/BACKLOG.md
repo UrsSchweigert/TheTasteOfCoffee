@@ -6836,7 +6836,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `contracts/test/admin.test.mjs` extended; the app's `openapi.yaml` and its lint untouched (test). Version bump noted in `contracts/README.md`.
 
 ### M11-T4 Contract: start analysis and review proposals; audit ids
-- status: in-progress (built on `task/m11-t4-contract-analysis-shops`, waits for the reviewer; admin 0.6.0, audit/v5 with the T32 chains in one version because v4 is published; `web_supported` not added, ADR 0088 has no web search; the name and maker carry the admin-only source `x-free-text-from: pack_reading`, which the app lint refuses. NO handler may return `name` or `maker` before the owner approves the CLAUDE.md invariant 1 wording for them and ADR 0088 open items 3a and 3b (the EU inference profile for the capture analysis))
+- status: done (2026-12-09, reviewed twice, approved; built on `task/m11-t4-contract-analysis-shops`; admin 0.6.0, audit/v5 with the T32 chains in one version because v4 is published; `web_supported` not added, ADR 0088 has no web search; the name and maker carry the admin-only source `x-free-text-from: pack_reading`, which the app lint refuses. NO handler may return `name` or `maker` before the owner approves the CLAUDE.md invariant 1 wording for them and ADR 0088 open items 3a and 3b (the EU inference profile for the capture analysis))
 - owner: contract-keeper
 - depends: M11-T3
 - implements: ADR 0088 points 9 to 13; ADR 0048 points 3, 4, 6; ADR 0051
@@ -7131,7 +7131,7 @@ Later batches (after the walk; the analysis half):
 - implements: ADR 0088 addendum 5
 
 ### M11-T32 Contract: nearby shops, the chain list and `chain_id` on the visit
-- status: in-progress (built on `task/m11-t4-contract-analysis-shops`, waits for the reviewer; `GET /admin/nearby_shops` with `lat_milli` and `lon_milli` as integers, because the lint refuses a fractional `multipleOf`; GET chosen as the admin stage has no access log, pinned by an infra test)
+- status: done (2026-12-09, reviewed twice, approved; built on `task/m11-t4-contract-analysis-shops`; `GET /admin/nearby_shops` with `lat_milli` and `lon_milli` as integers, because the lint refuses a fractional `multipleOf`; GET chosen as the admin stage has no access log, pinned by an infra test)
 - owner: contract-keeper
 - depends: M11-T31
 - implements: ADR 0088 addendum 5 points 2, 3, 7; ADR 0051; CLAUDE.md invariants 1 and 2
