@@ -59,7 +59,8 @@ final class RatingFoldUITests: XCTestCase {
         XCTAssertTrue(pill.waitForExistence(timeout: 15), "the rating did not open")
         XCTAssertFalse(app.buttons["rating-fold"].exists, "nothing to fold on a first rating")
         XCTAssertTrue(UITestKit.element("rating-score-aroma", in: app).waitForExistence(timeout: 10), "the rows are open")
-        XCTAssertTrue(UITestKit.element("rating-score-overall", in: app).exists)
+        // Overall is the eighth row, below the others on a first rating.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(UITestKit.element("rating-score-overall", in: app), in: app), "Overall is the last of the eight rows")
         XCTAssertFalse(pill.isEnabled)
         XCTAssertTrue(pill.label.hasPrefix("Save, 8"), pill.label)
     }
