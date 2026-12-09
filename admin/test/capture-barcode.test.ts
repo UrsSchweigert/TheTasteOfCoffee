@@ -108,6 +108,42 @@ describe('the queue keeps the code with the bag', () => {
     expect(server.log.filter((k) => k === 'PUT /admin/captures/:id/ean')).toHaveLength(1);
   });
 
+  it('drops a code when the bag is gone on the server (404)', async () => {
+    const server = makeServer();
+    const r = rig({ server });
+    await r.queue.startVisit('cafe');
+    const bag = (await r.queue.snapshot()).bags[0]?.bag.id ?? '';
+    server.forced.set('PUT /admin/captures/:id/ean', [404]);
+    await r.queue.setEan(bag, EAN13);
+    await r.queue.pump();
+    expect((await r.queue.snapshot()).bags[0]?.bag.ean).toBeUndefined();
+    expect(server.log.filter((k) => k === 'PUT /admin/captures/:id/ean')).toHaveLength(1);
+  });
+
+  it('drops a code when the visit or capture cannot be made for good (hard failure)', async () => {
+    const server = makeServer();
+    const r = rig({ server });
+    await r.queue.startVisit('cafe');
+    const bag = (await r.queue.snapshot()).bags[0]?.bag.id ?? '';
+    server.forced.set('POST /admin/visits', [400]);
+    await r.queue.setEan(bag, EAN13);
+    await r.queue.pump();
+    expect((await r.queue.snapshot()).bags[0]?.bag.ean).toBeUndefined();
+    expect(server.eans.size).toBe(0);
+  });
+
+  it('drops a code whose visit record is gone instead of asking again', async () => {
+    const r = rig();
+    await r.queue.startVisit('cafe');
+    const bag = (await r.queue.snapshot()).bags[0]?.bag;
+    await r.queue.setEan(bag?.id ?? '', EAN13);
+    const visits = await r.store.all('visits');
+    for (const v of visits) await r.store.remove('visits', v.id);
+    await r.queue.pump();
+    expect((await r.store.get('bags', bag?.id ?? ''))?.ean).toBeUndefined();
+    expect(r.server.log).not.toContain('PUT /admin/captures/:id/ean');
+  });
+
   it('pauses on a rejected token and keeps the code', async () => {
     const server = makeServer();
     const r = rig({ server });

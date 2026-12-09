@@ -151,8 +151,8 @@ describe('what the built page loads', () => {
     for (const url of urls) expect(url, url).toMatch(/^https:\/\/cognito-idp\.eu-central-1\.amazonaws\.com\/|^https?:\/\/www\.w3\.org\//);
   });
 
-  it('writes exactly four files (the page and its same-origin service worker) and no source map', () => {
-    expect(readdirSync(out).sort()).toEqual(['app.css', 'app.js', 'index.html', 'sw.js']);
+  it('writes exactly five files (the page, its same-origin service worker and the third-party licences) and no source map', () => {
+    expect(readdirSync(out).sort()).toEqual(['app.css', 'app.js', 'index.html', 'licenses.txt', 'sw.js']);
   });
 
   it('registers only its own service worker, which caches the shell and nothing else', () => {
@@ -193,6 +193,14 @@ describe('the barcode decoder (ADR 0088 addendum 3 and 4)', () => {
     expect(js).not.toMatch(/\bimport\s*\(/);
     expect(js).not.toMatch(/importScripts|WebAssembly|\.wasm/);
     expect(readdirSync(out).filter((f) => f.endsWith('.wasm'))).toEqual([]);
+  });
+
+  it('ships the licence texts of the bundled code', () => {
+    const text = readFileSync(join(out, 'licenses.txt'), 'utf8');
+    expect(text).toContain('@zxing/library');
+    expect(text).toContain('Apache License');
+    expect(text).toContain('ts-custom-error');
+    expect(text).toMatch(/MIT|Permission is hereby granted/);
   });
 
   it('adds no network address, no live camera stream and no CDN', () => {

@@ -405,7 +405,7 @@ export class CaptureQueue {
   private async sendEan(bag: BagRecord, visit: VisitRecord | undefined): Promise<'did' | 'unauthorized'> {
     const { store } = this.deps;
     const code = bag.ean;
-    if (code === undefined || visit === undefined) return 'did';
+    if (code === undefined) return 'did';
     const later = (): 'did' => {
       const attempts = (this.eanRetry.get(bag.id)?.attempts ?? 0) + 1;
       this.eanRetry.set(bag.id, { attempts, at: this.deps.now() + backoffMs(attempts) });
@@ -421,6 +421,8 @@ export class CaptureQueue {
       this.eanRetry.delete(bag.id);
       return 'did';
     };
+    // A bag whose visit is gone can never be sent: drop the code instead of asking again.
+    if (visit === undefined) return drop();
     const ids = await this.ensureCapture(bag, visit);
     if (ids.kind === 'unauthorized') return 'unauthorized';
     if (ids.kind === 'fail') return ids.hard ? drop() : later();
