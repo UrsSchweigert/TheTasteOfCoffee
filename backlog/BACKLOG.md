@@ -5619,7 +5619,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
 
 ### M7-T140 iOS: a source mark on every row of More Artisans (roaster icon for Apple rows, CoffeeDB logo for CoffeeDB rows)
-- status: todo
+- status: done (2026-12-09; unit, smoke and UI tests ran on the Mac; the owner checks the marks on the phone)
 - owner: ios-engineer
 - depends: M7-T132, M7-T125
 - implements: owner phone check #462, 2026-12-09 (check 1: "those do - all other roasters do not"); owner 2026-12-09: no permission needed, CoffeeDB's brand page says its assets are free to use without asking; the logo is bundled inside the app
@@ -5627,15 +5627,17 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Apple Maps rows get the roaster icon (the same artwork as today's mark, so every row has a mark); CoffeeDB rows get the CoffeeDB logo mark in the white colourway (the app is dark). The brand rules allow only the supplied ink, black and white files: no recolouring, redrawing, stretching or effects; clear space of the height of the "C" mark; contrast with the background. The files come from CoffeeDB's brand pack and are bundled in the asset catalogue (never fetched at run time, nothing cached from the network).
   - Credits: where a CoffeeDB record is shown, "Data by coffeeDB" (badge or the text credit of M7-T135) linked to the record's coffeedb_url; "Powered by coffeeDB" once in Settings or About, linked to coffeedb.pro; Apple Maps rows show the "Apple Maps" credit. The logo is never used as the app's own logo or in a way that suggests coffeeDB endorses the app, and never on screens unrelated to coffee.
   - Wraps at all text sizes; decoration hidden from VoiceOver, credit in the row label; tests (pixel test like M7-T132 for both marks) and a UI test; docs/04 and the README updated; the licence note of the bundled files is in ios/README.md.
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): coffeeDB rows (More Artisans, matched and unrecognised, and the roaster list of a country) show the white coffeeDB mark from the brand pack, Apple Maps rows the roaster icon, both in one 42 pt espresso tile (clear space of the mark height, white on espresso in `check-ios-colours`); the strip tiles and the roaster page header keep the roaster icon. Credits already stood as text ("Data by coffeeDB", "Apple Maps" in the row, "Powered by coffeeDB" on the Sources page in Settings). The licence note is in `ios/README.md`. Tests: `CatalogueSourceMarkTests`, `RoastersNearMeUITests.testEveryRowShowsItsSourceMark`.
 
 ### M7-T141 iOS: the roaster's text moves into the first section of the coffee page, without its own header
-- status: todo
+- status: done (2026-12-09; unit, smoke and UI tests ran on the Mac)
 - owner: ios-engineer
 - depends: M7-T135
 - implements: owner phone check #462, 2026-12-09 ("include the text in the first section without header")
 - acceptance:
   - On the coffee page the roaster's text sits inside the first section (the card with the name), under the name, with no separate "From the roaster" header; "(Data by coffeeDB)" stays as the bracketed tappable credit at its end and is never missing while the text shows (ADR 0076 point 4).
   - Without a text nothing changes; wraps at all text sizes; VoiceOver reads name, text and credit in order; docs/04 and the README updated; tests and a UI test (the text is inside the first section and there is no header).
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): the text and its bracketed credit moved into `nameSection`; the header and its string `catalogue.description.header` are gone; the text still shows only with the roaster's name and the credit URL (`CatalogueDescriptionSource.shownText`). Tests: `CatalogueDescriptionTests`, `NewTodayUITests`.
 
 ## M8 Own coffee database
 
@@ -7122,6 +7124,65 @@ Later batches (after the walk; the analysis half):
 - acceptance:
   - `contentSecurityPolicy` in `infra/src/admin-site.ts` gets `'wasm-unsafe-eval'` in `script-src` and nothing else changes (no `unsafe-eval`, no external host); template test with the exact policy string; the wasm file is served from the same origin. Not deployed by this task.
 
+### M11-T31 Design: detect the shop kind and chain from the operator's position
+- status: done (design, 2026-12-09: ADR 0088 addendum 5; docs and backlog only; the owner's request is quoted there)
+- owner: lead
+- depends: M11-T12
+- implements: ADR 0088 addendum 5
+
+### M11-T32 Contract: nearby shops, the chain list and `chain_id` on the visit
+- status: todo
+- owner: contract-keeper
+- depends: M11-T31
+- implements: ADR 0088 addendum 5 points 2, 3, 7; ADR 0051; CLAUDE.md invariants 1 and 2
+- acceptance:
+  - New `contracts/audit/v5/audit.json`: every list of v4 unchanged, plus a closed list `chains` (aldi, lidl, rewe, edeka, kaufland, penny, netto, dm, rossmann, tegut, denns, alnatura, globus, real, marktkauf, nahkauf, budni, mueller, other) and the `chain_id` field on the `visit_started` record; v4 is not edited (test: v4's bytes are unchanged); the audit schema check and the generators pass.
+  - `contracts/admin.openapi.yaml` (version bump, noted in `contracts/README.md`): `ChainId` (`x-audit-list: chains`), `DistanceBand` (closed: `under_50m`, `under_100m`, `under_250m`), `GET /admin/nearby_shops` (`operationId: adminNearbyShops`; `lat` and `lon` as numbers with 3 decimal places and a range covering the EU; answer `available` (boolean) and at most 3 candidates `{shop_kind, chain_id optional, distance_band}`; 400, 401, 403, 429; read only; no request string, no response string except closed ids). `VisitStart` gets an optional `chain_id`; `VisitStarted` and the visit list items may return it. Whether the position travels in the query or in a POST body is decided here after reading the API's access log format (ADR 0088 addendum 5 point 6): the route never lets the position reach a log; the choice and the lint exemption (if a POST) are written next to the route.
+  - Tests in `contracts/test/admin.test.mjs`: the new list is closed and referenced, no new free-text marker on a request, the app's `contracts/openapi.yaml` and its lint are untouched; `scripts/check-no-free-text.sh` passes with no allowance.
+
+### M11-T33 Backend: nearby shops lookup, chain on the visit
+- status: todo
+- owner: backend-engineer
+- depends: M11-T32, M11-T5
+- implements: ADR 0088 addendum 5 points 2 to 8; CLAUDE.md invariants 1, 3
+- acceptance:
+  - `GET /admin/nearby_shops` (or the body variant of T32) behind the operator authorizer (403 for an app token: table test). With the switch off (a standard SSM parameter `/cupmark/<stage>/nearby-shops-enabled`, off when missing, read once per container) it answers `available: false` and makes no outbound call (test with a fake fetch that fails the test if called). With it on it makes one outbound request to the configured Overpass host with the fixed User-Agent `cupmark-operator-tools/1`, a 3 second timeout, no retry; a timeout, an error or a non-JSON answer gives `available: false`, never a 5xx.
+  - The OSM tags are mapped to `shop_kind` and `chain_id` by code only; the answer contains only closed ids and a distance band (test: a fake Overpass answer full of names, addresses and odd text leaves none of it in the response body, byte for byte). Fixtures: Aldi (shop=supermarket, brand Aldi Nord and Aldi Sued, discounter wins), Lidl, Rewe, Edeka, Kaufland, dm (chemist), a roastery (craft=roaster), a cafe, an unknown brand (other or no chain), two shops at different distances (sorted nearest first, at most 3), a shop outside 150 m (dropped), and an answer with no shop (empty list, `available: true`).
+  - The position is never stored or logged: a test captures every logger call, DynamoDB write and S3 write during a lookup and asserts that no coordinate and no tile key appears in any of them; the in-memory cache by the coarse tile key (2 decimals) lasts 10 minutes and is dropped with the container (test with a fake clock: second call inside 10 minutes makes no second outbound call, a call after does); a per-operator limit of 12 lookups a minute answers 429 (test).
+  - `POST /admin/visits` accepts the optional `chain_id` (a closed id; 400 on any other), stores it on the visit, returns it, and writes it in the `visit_started` audit record (audit v5); a visit with no `chain_id` behaves exactly as before (existing visit tests pass unchanged). No route reads `chain_id` for the app or an aggregate (test that the app's routes and authorizer are unchanged).
+  - The task records the Overpass usage policy as read on the day it is built (the instance, the limits) in the PR; if the policy does not allow this use, it stops and tells the lead.
+
+### M11-T34 Infra: the nearby shops switch, geolocation for the admin page
+- status: todo
+- owner: infra-engineer
+- depends: M11-T33
+- implements: ADR 0088 addendum 5 points 4, 5 and "a real problem found"; CLAUDE.md invariants 5, 9
+- acceptance:
+  - The admin API function gets `ssm:GetParameter` on `/cupmark/<stage>/nearby-shops-enabled` only (a standard parameter, off when missing; tagged `project=cupmark`), and environment variables naming the parameter and the Overpass host (stage default the public EU instance); the route is wired in the HTTP API behind the operator authorizer; the function stays outside a VPC (no NAT).
+  - `Permissions-Policy` in `infra/src/admin-site.ts` changes from `geolocation=()` to `geolocation=(self)` and nothing else changes (camera, microphone, payment, usb stay blocked; the CSP is unchanged: template test with the exact header string and the exact CSP string).
+  - Template tests: exactly these grants and no wider one, no fixed-fee resource, the other routes and authorizers unchanged. Not deployed by this task; setting the value `on` in dev is the lead's action under ADR 0054.
+
+### M11-T35 Admin page: "Find my shop"
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
+- depends: M11-T33, M11-T34, M11-T12
+- implements: ADR 0088 addendum 5 points 1, 7
+- acceptance:
+  - At the start of a visit a "Find my shop" button (no automatic call, no call at page load or in the background; test that `geolocation` is not touched before the tap). On tap: one `getCurrentPosition` (low accuracy, short timeout), latitude and longitude rounded to 3 decimals before any request, one call to the route of T32, coordinates dropped afterwards (test: nothing in local storage, the queue or the console; the rounded values are the only ones in the request). No typed input anywhere (`scripts/check-no-free-text.sh` passes with no allowance).
+  - A suggestion shows as one chip (chain label, kind label, distance band) that starts the visit with one tap and sends `shop_kind` and the optional `chain_id`; the five kind buttons stay beside it to override (the override sends no `chain_id`). Denied, timed out, unavailable, offline, `available: false` and an empty list show one plain sentence and the kind buttons as today; the visit can always be started without the feature (tests for each).
+  - German and English labels for every chain id and distance band in the page's label tables (the labels test that every id of the contract's `chains` list has a label in both languages), the OpenStreetMap credit line as a fixed string, and no OSM text rendered (test with a hostile fake answer).
+  - Tests: jsdom with a fake geolocation and a fake route (granted, denied, timeout, offline, switch off, empty, one match, three matches, override); the built page loads no external script and the CSP stays unchanged.
+
+### M11-T36 Human: lawyer line and prod decision for the position lookup
+- status: blocked (owner action; wait for M8-T29)
+- owner: human
+- depends: M11-T35, M8-T29
+- needs: human. A GitHub issue with the label `human`, created by the lead when T35 is merged: (1) add one line to the open lawyer questions of M8-T29 (and `docs/design/privacy-lawyer-checklist.md`, section 3): the operator's own rounded position goes to a public OpenStreetMap Overpass service on his tap; (2) the dev switch is on for testing by the owner (a lead action under ADR 0054); (3) before prod: the lawyer's answer or the owner's written go. Prod's switch stays off until then.
+- acceptance:
+  - The answer or the go is recorded in docs/07 and ADR 0088 addendum 5 before any prod switch.
+
+Batch advice for T32 to T35: T32 (contract) alone and first, one PR; T33 and T34 may share one PR (same route and its infra, both backend-side, no iOS) but must not merge before the dev stage run of T33's tests; T35 (page) in its own PR after them, and may join the next admin-page batch if one is open. Nothing is deployed by these tasks; the lead runs the dev deploy (ADR 0054) and sets the switch. T36 is not a PR.
+
 ## M12 Early appeal and offers
 
 Owner request (2026-12-07, verbatim): "please put your suggestions to make the app attractive in the early stage on the backlog. also prepare the app for points 1 and 2 regarding affiliates/advertisement. can you prepare a mechanism that will research a list of roasters in Germany with the proposal at a later date?" The basis is the research report of 2026-12-07 (affiliate options, legal and platform rules, a subscription worth paying for at zero community ratings). This milestone holds the app and server side of the first two parts; the roaster research mechanism is M13.
@@ -7804,6 +7865,7 @@ Source: the designer and HCI review of 2026-12-07 (26 proposals: quick wins Q1 t
 | dropped | M14-T29 | B3 quick rating: no for now (owner, 2026-12-07); revisit with more community data |
 | dropped | M14-T30, T31 | B5 typed local filter: no for now (owner, 2026-12-07) |
 | next app batch after ios-design-3 | M14-T32 | B5 without typed text: A to Z index rail and recents in the roaster and coffee lists |
+| alone (design), then iOS | M14-T39, T40 | owner feedback of 2026-12-09 on the title screen: one column, one radius, four kinds of element (`docs/design/home-element-system.md`); T40 before M14-T28 |
 
 **Order after the owner's answers (2026-12-07):** ios-design-1, ios-design-2, M14-T14, ios-design-3 (M14-T15 to T18), then M14-T32 (next app batch), M14-T19 (design), ios-design-4 (M14-T20 to T22), M14-T23, M14-T24 then T25, M14-T26, and M14-T27 then T28 (T27 after M14-T20 is seen on the phone; the ADR settles what the home keeps once the bar exists, and both restructure navigation, so never in the same batch). M14-T21 and T22 can run once ios-design-3 is merged and M14-T10 is done (T22 also needs T20).
 
@@ -8221,13 +8283,42 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: a UI test that records the frames of the criteria rows and the pill before and after the first tap (unchanged except the tapped control), at the default and a large text size.
 
 ### M14-T38 iOS: remove the dead code of the old photo grid and the "Your bags" header
-- status: todo
+- status: done (2026-12-09; unit tests and the smoke set ran on the Mac)
 - owner: ios-engineer
 - depends: M14-T20
 - implements: review of the batch ios-home (M14-T20 left the code of the title screen's photo grid and its strings unused)
 - acceptance:
   - `RecentPhotosModel`, `HomeRecentPhotosView`, `HomeRecentPhotoRow` and `HomePhotosHeader` are deleted with their unit tests; the strings `home.photos.empty` and `shelf.header` (and any `home.photos.*` string nothing else reads) leave `L10n.swift` and the catalogue; the script tests that name them are updated.
   - Nothing else changes: `check-ios-strings`, the script tests, the unit tests and the smoke set pass.
+- note (2026-12-09, ios-engineer, branch `task/m7-t140-ios-source`): deleted `RecentPhotosModel`, `HomeRecentPhotosView`, `HomeRecentPhotoRow`, `HomePhotosHeader`, their unit tests, and the strings `home.photos.empty`, `home.photos.gallery`, `shelf.header`. `home.photos.header` stays (the Brew Shots row reads it) and `HomeRecentPhotosLayout` keeps its `listMargin` (read by `BagPackagePhoto`). Script tests updated.
+
+### M14-T39 Design: the title screen's element system (one column, four kinds of element)
+- status: done (2026-12-09: spec and ADR 0089 addendum; owner said yes to the optional head "Your collection" on 2026-12-09)
+- owner: planner (a designer session wrote it for the lead, ADR 0014)
+- batch: alone (design)
+- depends: M14-T20
+- implements: owner feedback of 2026-12-09 after the phone check of M14-T20: "on the new title page you are now using a variety of different elements and a few of them are buttons; the elements have a different width and some buttons are wider than section heads. have a fable ui designer have another look at it please"
+- acceptance:
+  - `docs/design/home-element-system.md` has the audit of every element (kind, edges, radius, fill, height), the element system (one column, one radius, at most four kinds, what each thing becomes, what stops looking like a button), a before and after sketch, the accessibility notes and the checks; ADR 0089 has the addendum; no Swift changed; no order, destination, identifier, store, sync or contract change.
+
+### M14-T40 iOS: the title screen in one column with four kinds of element
+- status: todo (the optional head "Your collection" is decided: yes, owner 2026-12-09)
+- owner: ios-engineer
+- batch: alone, or with M14-T38 (same files; T38 first)
+- depends: M14-T39, M14-T20
+- implements: `docs/design/home-element-system.md`; ADR 0089 addendum of 2026-12-09
+- acceptance:
+  - Tokens: an enum `HomeColumn` holds `inset` 16, `contentPadding` 16, `cornerRadius` 16, `itemGap` 8, `blockGap` 24, `tileGap` 8 and the row's least height 52 (`@ScaledMetric(relativeTo: .body)` where it is used). The list's own side margin is 0 on the title screen; the rows place themselves. `ThemeSectionHeader` takes a corner radius (default unchanged, so no other screen changes).
+  - One view `HomeNavigationRow` draws every row that opens a screen: sync issues and bags to check (with their count), "Rankings and community numbers", "Your Brew Shots", "All bags"; "Your week" and "More Artisans" with the globe use the same plate, edges, radius and chevron (the 80 to 20 split and `ExploreRowParts` stay). `.headline` title, `ThemeRowIcon`, amber chevron, the whole row one target, label = visible title, no `.isLink`.
+  - Heads, rows, state cards, the tile row and the pills are as wide as the column; the three Highlight cards fill it; the nearby strips and the community shelf start on the column and scroll to the screen's edge on both sides. Every plate, card and tile on the screen has the one radius; only the title pills are capsules and the gear a circle.
+  - Nothing else changes: order of the blocks (ADR 0089), first-run screen, destinations, identifiers (`shelf-title`, `shelf-settings`, `shelf-sync-issues`, `shelf-pending-beans`, `trial-banner*`, `home-add-brew`, `home-cup-shot`, `home-your-week-header`, `home-your-week`, `nearby-*`, `home-explore-near`, `home-explore-browse`, `home-new-today-header`, `home-new-today-card`, `home-community-header`, `home-community-bag`, `home-explore-community`, `shelf-photo-gallery`, `shelf-all-bags`), strings (except the optional head below), store, sync, contract.
+  - The head (owner said yes, 2026-12-09): a head "Your collection" / "Deine Sammlung" (`home-collection-header`) over "Your Brew Shots" and "All bags"; one new string in the catalogue, en and de.
+  - Largest text and smallest phone as in the spec: at accessibility sizes a row's title wraps without a limit, the row with the globe becomes two rows, tiles and pills stack; on 375 by 667 nothing is cut and nothing but a strip scrolls sideways.
+  - Unit test `HomeColumnTests`: the token values; three tiles fill the column exactly at 288, 343 and 398 pt.
+  - Script test (`scripts/ios-scripts.test.mjs`): in the title screen's files `marbleRow(horizontal:` is called only with `HomeColumn.inset` or `0`, `themeCard(cornerRadius:` and `marblePlate(cornerRadius:` only with `HomeColumn.cornerRadius` (the gear's circle is the one named exception), and the title screen's rows use no `.cardRow()` or `.surfaceRow()`.
+  - UI test (frames against the window, 0.5 pt tolerance; in English, and once in German on the small phone): every head (`home-your-week-header`, `nearby-roasters-header`, `home-new-today-header`, `home-community-header`), every row (`home-your-week`, the plate around `home-explore-near` and `home-explore-browse`, `home-explore-community`, `shelf-photo-gallery`, `shelf-all-bags`) and Add Brew alone start 16 pt from the window's left edge and end 16 pt from its right edge; rows with a one-line title are equally high and at least 44 pt; the heads are equally high; the first `home-new-today-card` starts and the last ends on the column; the first `nearby-tile` starts on the column at rest and, after a swipe, a tile's frame reaches past the column to the window's edge. A head's accessibility frame is its plate. `HomeScreenUITests`, `SmallPhoneLayoutUITests`, `DenseListsUITests`, `NearbyUITests`, `NewTodayUITests`, `CommunityShelfUITests` and `AccessibilityAuditTests` pass without weakening what they prove.
+  - Docs in the same pull request: `docs/design/title-screen-look.md` (layers 4.1 to 6 and the token table) and `ios/README.md` ("Title screen") describe the new rows; `docs/04-specification.md` only if point 5 (the new head) is built.
+  - Mac: unit tests, the changed UI classes and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (edges line up; heads do not look like buttons; the rows that open a screen look alike; the strips run to the screen's edge; one look at the largest text size).
 
 ## M15 AI coach
 

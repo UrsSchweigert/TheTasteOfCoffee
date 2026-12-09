@@ -33,12 +33,14 @@ struct CatalogueDescriptionSource {
         return text.isEmpty ? nil : text
     }
 
-    /// "From the roaster: <name>"; nil without a name, and then the text is not shown.
-    static func heading(roaster name: String?, bundle: Bundle = .main) -> String? {
-        guard let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
+    /// The text the coffee page shows (M7-T141): the roaster's text, only with the roaster's name (the name stands above
+    /// it in the same card, so the reader knows whose words they are) and the record's credit link (ADR 0076 point 4: the
+    /// credit is never missing while the text shows). Otherwise nil, and the page shows no text.
+    static func shownText(_ text: String?, roaster name: String?, credit: URL?) -> String? {
+        guard let text, !text.isEmpty, credit != nil, let name = name?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else {
             return nil
         }
-        return L10n.catalogueDescriptionHeader(name, bundle: bundle)
+        return text
     }
 
     /// The paragraph of the coffee page: the roaster's text, a space, and the credit in brackets as a link to the record
