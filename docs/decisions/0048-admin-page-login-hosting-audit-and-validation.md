@@ -188,3 +188,11 @@ Owner decision: until the admin page exists, a failed audit write is one fixed l
 - The page bucket is versioned (the stateful guard requires it for every bucket) with noncurrent versions expiring after 30 days; the cost table's "versioned off" no longer holds.
 - The origin access control and the response headers policy cannot be tagged, so `project=cupmark` is on the bucket and the distribution only; they carry the `cupmark-` name. A known limit under invariant 9.
 - CloudFront needs a human change of `CupmarkCfnExecution` before the first deploy (docs/05, "Deploy blocker and proposed policy change").
+
+## Addendum 2026-12-09: guardrail change for CloudFront
+
+`CupmarkCfnExecution` (`scripts/aws/cupmark-cfn-execution-policy.json`) no longer denies `cloudfront:*`. It now allows exactly 20 CloudFront actions: create, get, get-config, update, delete of a distribution, an origin access control and a response headers policy, tag, untag and list tags of a distribution, and `GetCachePolicy` and `GetOriginRequestPolicy` (to reference AWS managed policies). Create actions are on `*` (they take no resource ARN); the others are scoped to this account's resources. Fee-bearing and foreign actions (functions, anycast IP lists, monitoring subscriptions, alias association, real-time logs, key value stores, streaming distributions) stay explicitly denied. Exactly the 20 actions are exempt from the eu-central-1 region deny, because CloudFront requests carry us-east-1.
+
+Invariant 9 tag denies: creating a distribution without request tag `project=cupmark` is denied; update, delete, tag and untag of a distribution not tagged `project=cupmark` is denied.
+
+Known limits: origin access controls and response headers policies support no tag condition keys, so only the account and the action list limit them. Get and GetConfig of a distribution are not tag-scoped (size). The policy has about 90 characters left under the 6144 limit of a managed policy, so the next change needs a split into two managed policies, and `apply-guardrails.sh` attaches only one, so the script must change first. A human applies it: `scripts/aws/apply-guardrails.sh` (dry run), then `--apply`.
