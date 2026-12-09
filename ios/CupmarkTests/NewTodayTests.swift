@@ -71,7 +71,7 @@ final class NewTodayTests: XCTestCase {
 
     func testTheSpokenLabelIsCoffeeRoasterNewToday() throws {
         let card = try XCTUnwrap(NewTodayModel.cards(from: try answer([item(1, coffee: "Lot A", roaster: "Maker B")])).first)
-        XCTAssertEqual(card.spokenLabel, "Lot A, Maker B, new today")
+        XCTAssertEqual(card.spokenLabel, "Lot A, Maker B, highlight of the day")
     }
 
     func testTheCardsAreFoundAgainByTheirIDForTheCoffeePage() async throws {

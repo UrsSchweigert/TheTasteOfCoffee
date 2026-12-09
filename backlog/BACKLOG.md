@@ -5499,12 +5499,13 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
 
 ### M7-T132 iOS: the roaster mark on CoffeeDB rows of the "More Artisans" list
-- status: todo
+- status: done (2026-12-09; the cause on older iOS is unproven, so the owner re-checks the mark on the phone)
 - owner: ios-engineer
 - depends: none
 - implements: owner phone check #448, 2026-12-09 ("works but without roaster icon")
 - acceptance:
   - Every CoffeeDB roaster row in the 50/100 km list shows the roaster mark (M7-T113) where a picture would be, as M7-T107 says; the cause of the missing mark is found and recorded. A UI test checks the mark on such a row. Apple Maps rows are unchanged.
+- note (2026-12-09, ios-engineer): reviewer note: the cause is not reproducible in the code or on the Mac's simulator (iOS 27.2): every CoffeeDB row of the list (matched and unrecognised) already draws `CatalogueSourceMark`, and a screenshot shows it. The one difference from the other glyphs that are known to show on the phone was the asset: the mark was the only SVG in the catalogue (the rest are PNG), and an SVG is drawn at run time by the OS's own SVG renderer, which differs between iOS versions (the owner's phone runs an older iOS than the Mac). It is now a PNG at 1x, 2x and 3x, drawn from the same artwork (source kept in `scripts/art/icon-roaster-mark.svg`). `testEveryCoffeeDBRowShowsTheRoasterMark` checks the cream glyph pixels on a matched, a Potsdam and an unrecognised row. Not proven on the phone: the owner re-checks in the next build.
 
 ### M7-T133 iOS: a world map and flags on the country browse screen
 - status: todo
@@ -5529,13 +5530,14 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Tests for entitled, free and empty; largest text; no rankings request for free users.
 
 ### M7-T135 iOS: the roaster's text directly under the coffee's name, credit in brackets
-- status: todo
+- status: done (2026-12-09)
 - owner: ios-engineer
 - depends: M7-T119
 - implements: owner phone check #448, 2026-12-09; amends M7-T119 (placement)
 - acceptance:
   - On the coffee page the "From the roaster" text stands directly under the coffee's name (no longer at the bottom); "(Data by coffeeDB)" follows directly after the text as a tappable credit in brackets on the same paragraph; the credit is never missing while the text shows (ADR 0076 point 4).
   - Memory only as before; wraps at all text sizes; VoiceOver reads text and credit; tests and a UI test.
+- note (2026-12-09, ios-engineer): reviewer note: `descriptionSection` of `CatalogueCoffeePageScreen` moved under `nameSection`; the credit is a link run in one `AttributedString` (`CatalogueDescriptionSource.paragraph`), so there is no separate credit row while the text shows (the plain credit row stays for a coffee without text). An in-text link cannot have its own 44 pt target; it is reachable through VoiceOver's links rotor and has the credit hint. Tests: `CatalogueDescriptionTests`, `NewTodayUITests`; the credit helper `UITestKit.coffeePageCreditShown` serves `CatalogueBrowseUITests` and `BagLookUITests`.
 
 ### M7-T136 iOS: a "What's new" screen after an update, in plain words
 - status: todo
@@ -5547,6 +5549,26 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Each version has two to four short lines for people who are not technical (no words like "sync", "cache", "API"); the lines come from the string catalogue in all app languages; a version without lines shows no screen.
   - The last shown version is kept only in the app's local store; nothing is sent, counted or logged. The screen can be opened again from Settings ("What's new").
   - Wraps at all text sizes; VoiceOver reads it; unit tests for "show once per version" and a UI test. No free text.
+
+### M7-T138 iOS: with no overall score yet, the Overall control moves into the very first section of the rating screen
+- status: todo
+- owner: ios-engineer
+- depends: M9-T8
+- implements: owner phone check #456, 2026-12-09 ("not clear enough")
+- acceptance:
+  - When the brew has no overall score yet, the first section of the rating screen shows the Overall control (big, as ADR 0080 point 1), above the brew details and the other scores; the "Overall not rated" line is not shown on its own above it. Once Overall is set, the layout returns to what it is today.
+  - Applies to a first rating (all eight rows open) and to a repeat rating (folded "Same as last time"). Save still needs Overall set; no stored value, contract or sync changes.
+  - Wraps at all text sizes; VoiceOver reads Overall first; tap count of the repeat rating stays 4 (Add Brew, Save, Overall, Save); unit tests and a UI test.
+
+### M7-T137 iOS: rename the "New today" shelf to "Highlight of the day" / "Highlight des Tages"
+- status: done (2026-12-09)
+- owner: ios-engineer
+- batch: ios-polish
+- depends: none
+- implements: owner request, 2026-12-09 (both languages renamed: German "Highlight des Tages", English "Highlight of the day"; before: "New today" / "Neu heute")
+- acceptance:
+  - The header and the VoiceOver label of a card ("<coffee>, <roaster>, highlight of the day" / "..., Highlight des Tages") use the new names, through the String Catalog only; the keys (`home.new_today.*`) and identifiers (`home-new-today-*`) stay. docs/04, docs/design/title-screen-look.md and ios/README.md name the new title; tests that match the text follow. The texts of M7-T131 and M7-T135 and ADR 0073 keep "New today" as history.
+- note (2026-12-09, ios-engineer): reviewer note: strings only plus tests (`NewTodayTests`, `NewTodayUITests`); `check-ios-strings` and the script tests pass.
 
 ## M8 Own coffee database
 
@@ -7924,6 +7946,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - A "Recent" section at the top of each list shows the roasters and coffees the person last opened or used for a bag (at most a constant number, newest first), built from ids already in the local store (no new store schema; if one is needed, stop and split); empty until there is a first use, then the section does not show; recents are never sent, logged or exported beyond what the store already does.
   - No typed text anywhere: no text field, search bar or `searchable` in these lists; `scripts/check-no-free-text.sh` passes unchanged.
   - Tests: the pure sectioning function (letters, diacritics and case folding, umlauts, digits to `#`, empty, one item), the recents function (order, cap, duplicates, ids no longer in the vocabulary dropped), a UI test of the letter jump and of a recent entry, the string audit and the accessibility audit.
+- note (2026-12-09, ios-engineer): STOPPED, nothing built, left todo: the "Recent" section for roasters needs a new local field. The store keeps a bean's `catalogueCoffeeID`, name and link, but not the roaster (`StoredValues`: "`roaster` is not stored: it is held for the session only"), and nothing records which roaster or coffee a person opened. So roaster recents cannot be built from ids already in the store; they need a new stored field or table (a schema change), which this task forbids. Suggested split for the lead: (a) the A to Z rail on the roaster list (`RoasterListScreen`) and the coffee list (`CatalogueCoffeeListScreen`), reusing `PickListSections.indexLetter` and the country list's `CataloguePickIndex`, plus coffee recents from the stored beans' `catalogueCoffeeID` (newest first, only coffees the list offers), no schema change; (b) roaster recents with the store change on its own (CLAUDE.md: a store change keeps a task on its own).
 ### M14-T33 iOS: reference first values for every blank form, also for the common methods
 - status: done (2026-12-08: reviewer approved after one round; full local run with all UI tests passed at 927dfeb, 2176 unit tests; the owner's phone check is open) (2026-12-08, builder: unit tests (whole `CupmarkTests` target, 2174 tests, 0 failures) and the touched UI classes pass on Xcode 27.2, iOS 27.2 simulator; the full UI run and the review are open; every method is seeded in a blank form (`ReferenceRecipeSet.seed(for:)`; `brewedMethods` is gone); a missing value is the middle of the typical range (`BrewReferenceSeed.inferring(from:)`, ADR 0034 addendum); espresso seeds all four values, moka pot dose, water and grind (it has no temperature field); `BrewReferenceSeedTests`, UI: `BrewPathUITests` (espresso, 18 g then 18.1 g). Not done: fully automatic and pod machine, because the app is on vocabulary v6 without the machine fields (M9-T4, M9-T6); M9-T6 carries the rule)
 - owner: ios-engineer
