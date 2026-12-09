@@ -163,6 +163,7 @@ final class RatingFormModel {
         otherBrews = RatingFormModel.averagesOfOthers(brewLocalID: localID, store: store)
         reference = RatingReferenceLine.match(for: brew?.shelfEntry)
         usualNotes = failure == .notFound ? [] : UsualNotes.notes(excluding: localID, store: store)
+        overallLeads = failure != .notFound && !isReadOnly && draft.score(for: .overall) == nil
     }
 
     /// The criteria besides Overall, in vocabulary order: the seven rows the fold hides.
@@ -193,11 +194,15 @@ final class RatingFormModel {
     }
 
     /// Whether the Overall control stands in the very first section of the screen, above the brew details (M7-T138,
-    /// owner phone check #456): while the brew has no Overall score yet, so it is the first thing seen and the line
-    /// "Not rated" does not stand alone above it. Once Overall is set the layout is the one of ADR 0080: the score
-    /// header on top and the Overall row among the scores. Not for a rating that can only be read.
-    var overallLeads: Bool {
-        failure != .notFound && !isReadOnly && draft.score(for: .overall) == nil
+    /// owner phone check #456). Decided once, when the screen opens: true while the brew has no Overall score yet. It
+    /// then keeps its place and its identity for the life of the screen, also after the first value is set, so a
+    /// drag on its beans is not cut short and VoiceOver focus stays on it. When a value is set the score header
+    /// (ADR 0080) comes back above it (`showsScoreHeaderAboveOverall`). False for a rating that can only be read.
+    private(set) var overallLeads = false
+
+    /// Whether the score header stands above the leading Overall row: once Overall has a value.
+    var showsScoreHeaderAboveOverall: Bool {
+        overallLeads && draft.score(for: .overall) != nil
     }
 
     /// The criteria of the scores section: `shownCriteria`, without Overall while `overallLeads` puts it first.

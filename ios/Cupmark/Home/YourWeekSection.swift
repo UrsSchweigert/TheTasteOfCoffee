@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the "Your week" card says, as plain strings (M14-T20, ADR 0085). Pure, so the texts are tested without a view.
+/// What the "Your week" card says, as plain strings (M14-T20, ADR 0089). Pure, so the texts are tested without a view.
 /// The average is on the shown scale in the device locale; the note's label is the vocabulary's.
 struct YourWeekTexts: Equatable {
     let brews: String
@@ -22,11 +22,12 @@ struct YourWeekTexts: Equatable {
         brews = week.brewCount.formatted(.number.locale(locale))
         average = week.averageOverall.map { RatingFormat.shownScore($0, locale: locale) }
         spokenAverage = week.averageOverall.map { RatingFormat.spokenShownScore($0, locale: locale, bundle: bundle) }
-        topNote = week.topNote.map { note in (try? vocabulary.label(for: note, language: language)) ?? note.rawValue }
+        // A note whose label cannot be read shows a dash, never the raw id.
+        topNote = week.topNote.flatMap { note in try? vocabulary.label(for: note, language: language) }
     }
 }
 
-/// "Your week" (M14-T20, ADR 0085): a header and one card that opens Statistics. With brews in the last seven days it
+/// "Your week" (M14-T20, ADR 0089): a header and one card that opens Statistics. With brews in the last seven days it
 /// shows three numbers, the brews, the average Overall score and the most used note; with none it is an invitation.
 /// The card is one button of at least 44 points; VoiceOver reads the title and the numbers as one sentence-like label.
 /// Identifiers: `home-your-week-header`, `home-your-week`.

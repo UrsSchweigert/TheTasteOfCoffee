@@ -5564,8 +5564,7 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 
 ### M7-T136 iOS: a "What's new" screen after an update, in plain words
 - status: done (2026-12-09)
-- note (2026-12-09, ios-engineer, branch `task/m14-t19-ios-home`): sheet over the title screen once per version after an update (`WhatsNewModel`, `WhatsNewDecision`), nothing on a first install (the welcome is the signal), lines for version 0.1.0 in en and de (four lines, plain words, test for banned technical words), row "What's new" in the About group of Settings. The version last shown is kept in the device defaults (key `whatsNewLastShownVersion`), as the welcome does, not in the SwiftData store (no store change). "Shown once" is kept per short version and build, so a new TestFlight build of 0.1.0 shows it once more; change `WhatsNewVersion.token` to the short version alone if that is not wanted. The lines belong to `CFBundleShortVersionString`; a new version without an entry in `WhatsNewLines` shows nothing.
-- status: todo
+- note (2026-12-09, ios-engineer, branch `task/m14-t19-ios-home`): sheet over the title screen once per version after an update (`WhatsNewModel`, `WhatsNewDecision`), nothing on a first install (the welcome is the signal), lines for version 0.1.0 in en and de (four lines, plain words, test for banned technical words), row "What's new" in the About group of Settings. The version last shown is kept in the device defaults (key `whatsNewLastShownVersion`), as the welcome does, not in the SwiftData store (no store change). "Shown once" is kept per short version alone (a new TestFlight build of the same version does not show it again). The lines belong to `CFBundleShortVersionString`; a new version without an entry in `WhatsNewLines` shows nothing.
 - owner: ios-engineer
 - depends: none
 - implements: owner request, 2026-12-09
@@ -5576,7 +5575,8 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Wraps at all text sizes; VoiceOver reads it; unit tests for "show once per version" and a UI test. No free text.
 
 ### M7-T138 iOS: with no overall score yet, the Overall control moves into the very first section of the rating screen
-- status: todo
+- status: done (2026-12-09)
+- note (2026-12-09, ios-engineer, branch `task/m14-t19-ios-home`): built and tested by `RatingFoldTests` (unit) and `RatingFoldUITests` (UI, including a drag across the Overall beans), `RatingStableLayoutUITests` documents the one exception. After review the Overall row keeps its place and identity for the life of the screen once it has led (`overallLeads` is decided when the screen opens), so a drag is not cut short and VoiceOver focus is kept; "once set, the layout returns" is met by the score header of ADR 0080 coming back at the top, above the Overall row. VoiceOver's increment cannot be driven by XCUITest; the stability is the unit test `testTheOverallRowNeverChangesPlaceWhileValuesAreSet`.
 - owner: ios-engineer
 - depends: M9-T8
 - implements: owner phone check #456, 2026-12-09 ("not clear enough")
@@ -8014,7 +8014,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 
 ### M14-T19 ADR: the home screen diet and "Your week"
 - status: done (2026-12-09)
-- note (2026-12-09, ios-engineer): ADR 0085 written against the 2026-12-08 home (roaster strip stays, no Explore card); docs/04 has the fixed order and "Your week" (rolling seven days).
+- note (2026-12-09, ios-engineer): ADR 0089 written against the 2026-12-08 home (roaster strip stays, no Explore card); docs/04 has the fixed order and "Your week" (rolling seven days).
 - owner: planner (the lead writes it under ADR 0014)
 - batch: alone (design)
 - depends: M14-T13
@@ -8026,7 +8026,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 
 ### M14-T20 iOS: the home screen diet with "Your week" (Statistics in one tap)
 - status: done (2026-12-09)
-- note (2026-12-09, ios-engineer, branch `task/m14-t19-ios-home`): built per ADR 0085: fixed order (shelf, Add Brew, Your week, nearby strips, Highlight of the day, Community, Brew Shots row, All bags row), `YourWeek` (rolling seven days), `AllBagsScreen` with the old rows, Statistics row gone from Settings. Taps: Statistics 2 to 1, All bags 1, repeat from the list 5 (All bags, Repeat, Save, Overall, Save), repeat from the shelf 4. Unit tests (`YourWeekTests`, `HomeBlocksTests`) and the UI tests of the changed screens pass; every old UI test that expanded "Your bags" now opens "All bags". The grid of last photos (`HomeRecentPhotosView`, `RecentPhotosModel`) is no longer on the title screen and is dead code with its tests; a later clean-up may remove it.
+- note (2026-12-09, ios-engineer, branch `task/m14-t19-ios-home`): built per ADR 0089: fixed order (shelf, Add Brew, Your week, nearby strips, Highlight of the day, Community, Brew Shots row, All bags row), `YourWeek` (rolling seven days), `AllBagsScreen` with the old rows, Statistics row gone from Settings. Taps: Statistics 2 to 1, All bags 1, repeat from the list 5 (All bags, Repeat, Save, Overall, Save), repeat from the shelf 4. Unit tests (`YourWeekTests`, `HomeBlocksTests`) and the UI tests of the changed screens pass; every old UI test that expanded "Your bags" now opens "All bags". The grid of last photos (`HomeRecentPhotosView`, `RecentPhotosModel`) is no longer on the title screen and is dead code with its tests; a later clean-up may remove it.
 - owner: ios-engineer
 - batch: ios-design-4 (with M14-T21, T22)
 - depends: M14-T19, M14-T12, M14-T13
@@ -8054,7 +8054,6 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ### M14-T22 iOS: Settings in four headed groups
 - status: done (2026-12-09)
 - note (2026-12-09, ios-engineer, branch `task/m14-t19-ios-home`): four headed groups (Your data, Privacy, Subscription, About) from `SettingsLayout`, each heading a VoiceOver heading; every row once (`SettingsLayoutTests`); the footers of the feedback and local-data boxes became lines in their group; "Settings has no section headings" became "Settings has exactly the four headings" (`SmallPhoneLayoutUITests`). The consent is no longer the first row, so UI tests that waited for the consent switch wait for the first heading `settings-heading-your-data`, and the order of the info-icon test follows the screen.
-- status: todo
 - owner: ios-engineer
 - batch: ios-design-4
 - depends: M14-T20 (the Statistics row has left), M14-T10 (the welcome row)
@@ -8208,6 +8207,15 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - acceptance:
   - Find the cause (likely the Save pill label or its height changing from "3 still to score" to another text, or the first haptic or layout pass) and remove the jump: the pill keeps one stable height and place; the first bean tap and later taps move nothing below.
   - Tests: a UI test that records the frames of the criteria rows and the pill before and after the first tap (unchanged except the tapped control), at the default and a large text size.
+
+### M14-T38 iOS: remove the dead code of the old photo grid and the "Your bags" header
+- status: todo
+- owner: ios-engineer
+- depends: M14-T20
+- implements: review of the batch ios-home (M14-T20 left the code of the title screen's photo grid and its strings unused)
+- acceptance:
+  - `RecentPhotosModel`, `HomeRecentPhotosView`, `HomeRecentPhotoRow` and `HomePhotosHeader` are deleted with their unit tests; the strings `home.photos.empty` and `shelf.header` (and any `home.photos.*` string nothing else reads) leave `L10n.swift` and the catalogue; the script tests that name them are updated.
+  - Nothing else changes: `check-ios-strings`, the script tests, the unit tests and the smoke set pass.
 
 ## M15 AI coach
 

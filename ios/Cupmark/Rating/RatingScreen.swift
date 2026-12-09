@@ -321,8 +321,12 @@ struct RatingScreen: View {
     private var brewSection: some View {
         Section {
             if model.overallLeads {
-                // No Overall score yet (M7-T138): the control itself is the first thing in the first section, and the
-                // line "Not rated" does not stand alone above it.
+                // No Overall score when the screen opened (M7-T138): the control itself is the first thing in the first
+                // section and keeps its place for the life of the screen. Once it has a value the score header
+                // comes in above it, so the row is never moved under a finger or away from VoiceOver focus.
+                if model.showsScoreHeaderAboveOverall {
+                    scoreHeader
+                }
                 beanRow(for: .overall)
             } else {
                 scoreHeader

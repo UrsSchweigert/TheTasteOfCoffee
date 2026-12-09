@@ -9,7 +9,8 @@ final class RatingFoldUITests: XCTestCase {
     }
 
     /// M7-T138: with no Overall score, the Overall control is the first thing of the first section: above the bean and the
-    /// brew details, with no "Not rated" score header above it, and once it is set the score header is back on top.
+    /// brew details, with no "Not rated" score header above it. Once it is set the score header comes in above it; the
+    /// Overall row keeps its place in the section and its identity (no drag cut short, VoiceOver focus kept).
     @MainActor
     private func assertOverallLeads(_ app: XCUIApplication) {
         let overall = UITestKit.element("rating-score-overall", in: app)
@@ -21,7 +22,7 @@ final class RatingFoldUITests: XCTestCase {
     }
 
     @MainActor
-    func testOverallLeadsTheFirstSectionUntilItIsSetAndThenTheLayoutReturns() throws {
+    func testOverallLeadsTheFirstSectionAndKeepsItsRowWhenTheScoreHeaderComesBack() throws {
         let app = UITestKit.launch(screen: "rating", extraArguments: [UITestKit.ratingFoldedArgument])
         XCTAssertTrue(app.buttons["rating-save-pill"].waitForExistence(timeout: 30), "the rating did not appear")
         assertOverallLeads(app)
@@ -31,7 +32,29 @@ final class RatingFoldUITests: XCTestCase {
         let header = UITestKit.element("rating-header-score", in: app)
         XCTAssertTrue(header.waitForExistence(timeout: 10), "the score header is back once Overall is set")
         XCTAssertFalse((header.value as? String ?? "").contains("Not rated"), "the header shows the score: \(header.value as? String ?? "")")
-        XCTAssertTrue(UITestKit.element("rating-score-overall", in: app).waitForExistence(timeout: 10), "the Overall row is among the scores")
+        let after = UITestKit.element("rating-score-overall", in: app)
+        XCTAssertTrue(after.waitForExistence(timeout: 10), "the Overall row is still there")
+        XCTAssertLessThan(after.frame.minY, UITestKit.element("rating-bean", in: app).frame.minY, "Overall stays above the brew details")
+        XCTAssertGreaterThanOrEqual(after.frame.minY, header.frame.maxY - 1, "the score header is above the Overall row")
+    }
+
+    /// M7-T138: one drag across the Overall beans sets the value as the finger moves and is not cut short when the first
+    /// value is set (the row is the same row before and after, the score header only comes in above it). VoiceOver's
+    /// increment cannot be driven by XCUITest; the same stability is the unit test `RatingFoldTests`
+    /// (`testTheOverallRowNeverChangesPlaceWhileValuesAreSet`).
+    @MainActor
+    func testADragAcrossTheOverallBeansIsNotCutShortByTheFirstValue() throws {
+        let app = UITestKit.launch(screen: "rating", extraArguments: [UITestKit.ratingFoldedArgument])
+        XCTAssertTrue(app.buttons["rating-save-pill"].waitForExistence(timeout: 30), "the rating did not appear")
+        assertOverallLeads(app)
+        let overall = UITestKit.element("rating-score-overall", in: app)
+        let start = overall.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.5))
+        let end = overall.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5))
+        start.press(forDuration: 0.05, thenDragTo: end)
+        XCTAssertTrue(UITestKit.element("rating-header-score", in: app).waitForExistence(timeout: 10), "the score header came in")
+        let row = UITestKit.element("rating-score-overall", in: app)
+        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", "5.0"), object: row)
+        XCTAssertEqual(XCTWaiter().wait(for: [expectation], timeout: 10), .completed, "the drag ended early: \(row.value as? String ?? "no value")")
     }
 
     @MainActor

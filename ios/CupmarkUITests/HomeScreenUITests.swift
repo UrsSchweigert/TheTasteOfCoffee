@@ -25,7 +25,7 @@ final class HomeScreenUITests: XCTestCase {
         return app
     }
 
-    /// M14-T20 (ADR 0085; it was M2-T82, "Your bags" collapsed on the title screen): the list of bags is one row,
+    /// M14-T20 (ADR 0089; it was M2-T82, "Your bags" collapsed on the title screen): the list of bags is one row,
     /// "All bags", at the end of the title screen; no bag card is on the title screen, the row is a 44-point button,
     /// and one tap opens the list with the cards. One launch.
     @MainActor
@@ -453,13 +453,13 @@ final class HomeScreenUITests: XCTestCase {
         let app = requireShelf()
         let link = UITestKit.element("shelf-photo-gallery", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the gallery link did not come into view")
-        XCTAssertEqual(link.label, "Photo Gallery")
+        XCTAssertEqual(link.label, "Your Brew Shots", "the label is the visible title")
         XCTAssertGreaterThanOrEqual(link.frame.height, Self.minimumTarget)
         link.tap()
         XCTAssertTrue(UITestKit.element("gallery-count", in: app).waitForExistence(timeout: 15), "the gallery did not open")
     }
 
-    /// M14-T20 (ADR 0085): "Your week" stands right under Add Brew and above the nearby strips; a tap opens Statistics,
+    /// M14-T20 (ADR 0089): "Your week" stands right under Add Brew and above the nearby strips; a tap opens Statistics,
     /// in one tap from the title screen (it was two, through Settings). The fixture has brews, so the card shows numbers.
     @MainActor
     func testYourWeekIsUnderAddBrewAndOpensStatisticsInOneTap() throws {

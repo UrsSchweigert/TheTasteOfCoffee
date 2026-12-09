@@ -3631,7 +3631,7 @@ test('the bag groups are collapsible, collapsed by default, and the notes stay v
   // Per screen instance, never stored or synced.
   assert.match(allBags, /@State private var finishedGroup = SectionCollapse\(\)/);
   assert.doesNotMatch(collapse, /UserDefaults|AppStorage|SceneStorage/, 'the state is not stored');
-  // The title screen lists no bags any more (M14-T20, ADR 0085): a row opens "All bags", where the current bags are cards.
+  // The title screen lists no bags any more (M14-T20, ADR 0089): a row opens "All bags", where the current bags are cards.
   assert.doesNotMatch(shelf, /bagsGroup|finishedGroup|ForEach\(model\.currentRows\)/);
   assert.match(shelf, /shelf-all-bags/);
   // "Finished" is a sub-header (a lighter row, with the count) after the current bags; its cards are built only when open.

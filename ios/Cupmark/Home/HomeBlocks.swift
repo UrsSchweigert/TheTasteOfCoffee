@@ -9,7 +9,7 @@ enum HomeBlock: Hashable, Sendable {
     case shelf
     /// The Add Brew pill, with the Brew Shot pill while a brew is recent.
     case addBrew
-    /// "Your week" (M14-T20, ADR 0085): the person's own numbers of the last seven days; a tap opens Statistics.
+    /// "Your week" (M14-T20, ADR 0089): the person's own numbers of the last seven days; a tap opens Statistics.
     case yourWeek
     /// The nearby strips, or the tile that offers them, with "More Artisans" and the globe (M7-T124).
     case nearby
@@ -27,7 +27,7 @@ enum HomeBlock: Hashable, Sendable {
 ///
 /// With no bag and no brew the screen is one invitation and "Highlight of the day": Add Brew, "Your week", the nearby
 /// strips, the community and the rows to the Brew Shots and all bags have nothing to act on yet, so they are not in the
-/// layout. With the first bag everything appears in the fixed order of ADR 0085.
+/// layout. With the first bag everything appears in the fixed order of ADR 0089.
 enum HomeBlocks {
     /// Every block of a home screen in use, in order.
     static let all: [HomeBlock] = [.shelf, .addBrew, .yourWeek, .nearby, .newToday, .community, .brewShots, .allBags]

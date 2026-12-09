@@ -842,7 +842,7 @@ enum L10n {
     static var bagNext: LocalizedStringKey { "bag.next" }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
-    // The home screen's "Your week" card and the rows to all bags (M14-T20, ADR 0085).
+    // The home screen's "Your week" card and the rows to all bags (M14-T20, ADR 0089).
     static var homeWeekTitle: LocalizedStringKey { "home.week.title" }
     static var homeWeekBrews: LocalizedStringKey { "home.week.brews" }
     static var homeWeekAverage: LocalizedStringKey { "home.week.average" }

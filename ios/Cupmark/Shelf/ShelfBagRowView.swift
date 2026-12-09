@@ -1,15 +1,15 @@
 import SwiftUI
 
-/// One bag as a row of the list "All bags" (moved here from the title screen by M14-T20, ADR 0085).
+/// One bag as a row of the list "All bags" (moved here from the title screen by M14-T20, ADR 0089).
 ///
-    /// The bag as a card: the link to its screen, the Repeat icon and the swipe actions. A current bag has "Add Brew"
-    /// and "Repeat last brew" on the leading edge (M2-T19, M2-T27); every bag has "Mark as finished" or
-    /// "Put back on the shelf" on the trailing edge (M2-T68): a plain tinted button, not destructive, so
-    /// without a confirmation, and it needs no full swipe.
-    ///
-    /// The Repeat icon at the row's end (M14-T12, review N9) is the visible twin of the "Repeat last brew" swipe:
-    /// the same route, shown under the same rule (`ShelfRowActions.offersRepeat`), so a repeat from the list needs
-    /// no hidden gesture. It is a button of its own in the row (44 points), the link keeps the rest.
+/// The bag as a card: the link to its screen, the Repeat icon and the swipe actions. A current bag has "Add Brew"
+/// and "Repeat last brew" on the leading edge (M2-T19, M2-T27); every bag has "Mark as finished" or
+/// "Put back on the shelf" on the trailing edge (M2-T68): a plain tinted button, not destructive, so
+/// without a confirmation, and it needs no full swipe.
+///
+/// The Repeat icon at the row's end (M14-T12, review N9) is the visible twin of the "Repeat last brew" swipe:
+/// the same route, shown under the same rule (`ShelfRowActions.offersRepeat`), so a repeat from the list needs
+/// no hidden gesture. It is a button of its own in the row (44 points), the link keeps the rest.
 struct ShelfBagRowView: View {
     let row: ShelfRow
     let model: ShelfModel

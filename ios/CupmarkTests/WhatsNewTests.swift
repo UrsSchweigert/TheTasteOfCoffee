@@ -34,10 +34,9 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(store.lastShownVersion, version.token, "kept at once")
         XCTAssertFalse(first.offerIfDue(isFirstInstall: false), "not again in this run")
         XCTAssertFalse(WhatsNewModel(setting: store, version: version, bundle: appBundle).offerIfDue(isFirstInstall: false), "not at the next start")
-        // The next version with the same lines (a new build of the short version) shows once more, then no more.
-        let next = WhatsNewVersion(short: "0.1.0", build: "8")
-        XCTAssertTrue(WhatsNewModel(setting: store, version: next, bundle: appBundle).offerIfDue(isFirstInstall: false))
-        XCTAssertFalse(WhatsNewModel(setting: store, version: next, bundle: appBundle).offerIfDue(isFirstInstall: false))
+        // A new build of the same short version (a TestFlight build) does not show it again.
+        let nextBuild = WhatsNewVersion(short: "0.1.0", build: "8")
+        XCTAssertFalse(WhatsNewModel(setting: store, version: nextBuild, bundle: appBundle).offerIfDue(isFirstInstall: false))
     }
 
     func testAFirstInstallShowsNothingAndRemembersTheVersion() throws {
@@ -72,8 +71,8 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertFalse(WhatsNewLines.keys(for: running.short).isEmpty, "\(running.short) has no What's new lines: add them to WhatsNewLines or the owner sees no screen")
     }
 
-    func testTheVersionTokenNamesTheBuild() {
-        XCTAssertEqual(WhatsNewVersion(short: "1.2.0", build: "45").token, "1.2.0 (45)")
+    func testTheVersionTokenIsTheShortVersionAlone() {
+        XCTAssertEqual(WhatsNewVersion(short: "1.2.0", build: "45").token, "1.2.0")
         XCTAssertEqual(WhatsNewVersion(short: "1.2.0", build: "").token, "1.2.0")
     }
 

@@ -100,7 +100,7 @@ final class BrewPhotoGalleryUITests: XCTestCase {
         let open = element("shelf-photo-gallery", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(open, in: app), "the gallery link did not come into view")
         requireExists(open, "the gallery link", in: app)
-        XCTAssertEqual(open.label, "Photo Gallery", "the button has a VoiceOver label")
+        XCTAssertEqual(open.label, "Your Brew Shots", "the row's label is its visible title")
         let count = element("gallery-count", in: app)
         tap(open, in: app) { count.waitForExistence(timeout: 5) }
 

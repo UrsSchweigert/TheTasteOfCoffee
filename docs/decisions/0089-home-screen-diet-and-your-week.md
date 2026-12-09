@@ -1,4 +1,4 @@
-# 0085 The home screen diet and "Your week"
+# 0089 The home screen diet and "Your week"
 
 - Status: accepted (lead, ADR 0014); no cost, no invariant changed
 - Date: 2026-12-09

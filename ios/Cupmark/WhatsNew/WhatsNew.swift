@@ -57,15 +57,15 @@ struct WhatsNewSetting: @unchecked Sendable {
     }
 }
 
-/// The running app's version: `CFBundleShortVersionString` and the build, as one text. The lines are looked up by the short
-/// version; "shown once" is kept for the short version with its build, so an update to a newer build of the same short
-/// version (a TestFlight build) shows the screen once too.
+/// The running app's version: `CFBundleShortVersionString` and the build. The lines are looked up by the short version, and
+/// "shown once" is kept for the short version alone, so a new TestFlight build of the same version does not show the
+/// screen again.
 struct WhatsNewVersion: Equatable, Sendable {
     let short: String
     let build: String
 
     /// The text kept as the last shown version.
-    var token: String { build.isEmpty ? short : "\(short) (\(build))" }
+    var token: String { short }
 
     init(short: String, build: String) {
         self.short = short

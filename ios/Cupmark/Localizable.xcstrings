@@ -17404,7 +17404,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Woche. Brews: %1$@. Ø Gesamteindruck: %2$@. Häufigste Note: %3$@."
+            "value" : "Deine Woche. Brews: %1$@. Durchschnitt Gesamteindruck: %2$@. Häufigste Note: %3$@."
           }
         },
         "en" : {

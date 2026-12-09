@@ -82,7 +82,7 @@ enum UITestKit {
         return XCTWaiter().wait(for: [open], timeout: 10) == .completed
     }
 
-    /// "All bags" (M14-T20, ADR 0085): the full list of bags is one tap behind a row of the title screen, and the bag cards
+    /// "All bags" (M14-T20, ADR 0089): the full list of bags is one tap behind a row of the title screen, and the bag cards
     /// `shelf-entry-row` are on that screen. Opens it from the title screen (scrolling to the row); already on it, nothing
     /// is tapped, so it can be called again after coming back from a bag. Returns whether the list is open.
     @MainActor

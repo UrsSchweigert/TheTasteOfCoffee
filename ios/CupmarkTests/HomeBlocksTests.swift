@@ -2,7 +2,7 @@ import XCTest
 @testable import Cupmark
 
 /// The blocks of the home screen as a pure function of what the person has (M14-T13): with no bag and no brew, one
-/// invitation and "New today" (now "Highlight of the day"); with the first bag, everything in the fixed order of ADR 0085 (M14-T20).
+/// invitation and "New today" (now "Highlight of the day"); with the first bag, everything in the fixed order of ADR 0089 (M14-T20).
 final class HomeBlocksTests: XCTestCase {
     func testWithNoBagAndNoBrewTheHomeScreenIsTheInvitationAndNewToday() {
         let blocks = HomeBlocks.list(bagCount: 0, brewCount: 0)
@@ -14,7 +14,7 @@ final class HomeBlocksTests: XCTestCase {
     }
 
     func testWithTheFirstBagTheBlocksStandInTheFixedOrderOfTheADR() {
-        // ADR 0085: shelf, Add Brew, Your week, roasters near you, Highlight of the day, Community, Brew Shots row, All bags row.
+        // ADR 0089: shelf, Add Brew, Your week, roasters near you, Highlight of the day, Community, Brew Shots row, All bags row.
         let expected: [HomeBlock] = [.shelf, .addBrew, .yourWeek, .nearby, .newToday, .community, .brewShots, .allBags]
         XCTAssertEqual(HomeBlocks.list(bagCount: 1, brewCount: 0), expected, "one bag, no brew")
         XCTAssertEqual(HomeBlocks.list(bagCount: 1, brewCount: 1), expected, "one bag, one brew")

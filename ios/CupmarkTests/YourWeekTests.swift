@@ -1,7 +1,7 @@
 import XCTest
 @testable import Cupmark
 
-/// "Your week" (M14-T20, ADR 0085): the three numbers of the last seven days from fixture brews, the empty week, the
+/// "Your week" (M14-T20, ADR 0089): the three numbers of the last seven days from fixture brews, the empty week, the
 /// edges of the window, and the texts in both languages. Vocabulary values come from the generated enums.
 final class YourWeekTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -89,6 +89,10 @@ final class YourWeekTests: XCTestCase {
             let spoken = texts.spoken(isEmpty: false, bundle: bundle)
             XCTAssertTrue(spoken.hasPrefix(language == .en ? "Your week" : "Deine Woche"), spoken)
             XCTAssertTrue(spoken.contains(try XCTUnwrap(texts.topNote)))
+            if language == .de {
+                XCTAssertTrue(spoken.contains("Durchschnitt Gesamteindruck"), "spoken, never the sign Ø: \(spoken)")
+                XCTAssertFalse(spoken.contains("Ø"))
+            }
             let empty = texts.spoken(isEmpty: true, bundle: bundle)
             XCTAssertEqual(empty, language == .en ? "Your week. No brews this week yet. Start one." : "Deine Woche. Diese Woche noch keine Brews. Starte einen.")
         }

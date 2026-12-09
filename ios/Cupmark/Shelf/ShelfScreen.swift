@@ -127,7 +127,7 @@ struct ShelfScreen: View {
     /// The title screen's carousel, Cup Shot and last photos (M2-T55).
     @State private var carousel = HomeCarouselModel()
     @State private var cupShot: CupShotModel
-    /// "Your week" (M14-T20, ADR 0085): the person's own brews of the last seven days, read from the store.
+    /// "Your week" (M14-T20, ADR 0089): the person's own brews of the last seven days, read from the store.
     @State private var yourWeek: YourWeekModel
     /// The nearby roasters and coffee shops (M2-T73b): the strips above the bag sections.
     @State private var nearby: NearbyModel
@@ -157,7 +157,6 @@ struct ShelfScreen: View {
     @Environment(SyncHost.self) private var sync: SyncHost?
     @Environment(AuthModel.self) private var auth: AuthModel?
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// The logo beside the app's name in the top row (M2-T123).
     @ScaledMetric(relativeTo: .title3) private var scaledLogoSide: CGFloat = 24
 
@@ -370,7 +369,7 @@ struct ShelfScreen: View {
             if blocks.contains(.addBrew) {
                 addBrewSection
             }
-            // "Your week" (M14-T20, ADR 0085): the person's own numbers, one tap to Statistics.
+            // "Your week" (M14-T20, ADR 0089): the person's own numbers, one tap to Statistics.
             if blocks.contains(.yourWeek) {
                 YourWeekSection(model: yourWeek, vocabulary: vocabulary, language: language)
             }
@@ -394,7 +393,7 @@ struct ShelfScreen: View {
                     looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
                 )
             }
-            // The Brew Shots and the full list of bags are one tap behind a row each (M14-T20, ADR 0085); a shelf that
+            // The Brew Shots and the full list of bags are one tap behind a row each (M14-T20, ADR 0089); a shelf that
             // could not be read says so here, since the list of bags is no longer on this screen.
             if model.loadFailed {
                 Section {
@@ -407,8 +406,7 @@ struct ShelfScreen: View {
                 HomeLinkRowSection(
                     title: L10n.homePhotosHeader,
                     icon: Theme.Art.iconCupShot,
-                    identifier: "shelf-photo-gallery",
-                    accessibilityLabel: L10n.galleryTitle
+                    identifier: "shelf-photo-gallery"
                 ) {
                     rootPath?.wrappedValue.append(BrewPhotoGalleryRoute())
                 }
@@ -417,8 +415,7 @@ struct ShelfScreen: View {
                 HomeLinkRowSection(
                     title: L10n.homeAllBags,
                     icon: Theme.Art.iconBeanAmber,
-                    identifier: "shelf-all-bags",
-                    accessibilityLabel: L10n.homeAllBags
+                    identifier: "shelf-all-bags"
                 ) {
                     rootPath?.wrappedValue.append(AllBagsRoute())
                 }
@@ -776,8 +773,14 @@ struct ShelfScreen: View {
     /// Opens "What's new" (M7-T136) once per version, after an update; on the bare title screen only, like the welcome
     /// and the confirmation of pending beans: never over a brew, the scanner, a pushed screen or another sheet (it is not
     /// counted as shown while one of them is in front).
+    ///
+    /// Ordering on a first install (M7-T136): the welcome decides first. `onAppear` calls `offerWelcomeIfDue()` before this
+    /// function, and a person who sees the welcome is recorded as "first install" there (`offerIfDue(isFirstInstall: true)`),
+    /// so nothing "new" follows. This function never records a first install itself, so it must not run before the account
+    /// is known (the welcome needs it): without an account the welcome cannot have decided, and a first install would be
+    /// taken for an update. Hence the account guard.
     private func offerWhatsNewIfDue() {
-        guard isOnScreen, !isShowingWhatsNew, !isWelcoming, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isSelecting,
+        guard isOnScreen, sync?.account != nil, !isShowingWhatsNew, !isWelcoming, !isConfirmingBeans, brewing == nil, !isScanning, !cupShot.isCapturing, !cupShot.isSelecting,
               whatsNewModel().offerIfDue(isFirstInstall: false) else {
             return
         }

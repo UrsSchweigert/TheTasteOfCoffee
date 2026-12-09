@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// "Your week" (M14-T20, ADR 0085): three numbers from the person's own brews of the last seven days, a rolling window
+/// "Your week" (M14-T20, ADR 0089): three numbers from the person's own brews of the last seven days, a rolling window
 /// that ends now. Computed on the phone from the local store; nothing is sent, stored or aggregated, so the minimum
 /// of raters (ADR 0079) does not apply. Pure, so it is tested without a store.
 struct YourWeek: Equatable, Sendable {

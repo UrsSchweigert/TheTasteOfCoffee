@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Pushes the list of all bags (M14-T20, ADR 0085).
+/// Pushes the list of all bags (M14-T20, ADR 0089).
 struct AllBagsRoute: Hashable {}
 
-/// "All bags": the full list of the shelf, one tap behind the row of the title screen (M14-T20, ADR 0085). The
+/// "All bags": the full list of the shelf, one tap behind the row of the title screen (M14-T20, ADR 0089). The
 /// current bags first, then "Finished" as a collapsed sub-group, with the same rows as the title screen had: the Repeat
 /// icon, the swipe actions and the link to the bag's screen. Read from the local store, so it works offline; it
 /// reads again whenever the store saves. The brew sheet opens from here, so a repeat from the list is 5 taps: All
