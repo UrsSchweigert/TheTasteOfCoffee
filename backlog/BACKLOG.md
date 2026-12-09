@@ -6775,6 +6775,12 @@ Later batches (after the walk; the analysis half):
 | admin-page-2 | M11-T13 | the analysis button and the review view |
 | alone (human) | M11-T14, T15 | model access and dev deploy of the analysis; the phone check of the analysis in a shop |
 | removed | M11-T7, T16 | no web search, no typed note (owner, 2026-12-07) |
+| alone (contract) | M11-T25 | the bag's barcode and the operator lookup (with or right after T3) |
+| capture-barcode | M11-T26, T27 (T30 only if the wasm decoder wins) | the cache-only lookup route; the decoder spike (T27 can start any time) |
+| capture-barcode-page | M11-T28 | scan on the page; after T12, T26, T27 |
+| alone (contract) | M11-T21 | the fallback picture routes; needs T3 and M8-T11 |
+| fallback-picture | M11-T22, T23, T29 | backend with precedence and the switch; the admin page; the infra grants; after T9 and T13 (the analysis path) |
+| alone (human) | M11-T24 | dev switch on by the lead; lawyer or written go before prod |
 
 ### M11-T1 ADR: operator shop capture and AI proposals
 - status: done (2026-12-09: ADR 0088 written; it records the owner's answers of M11-T2, the capture path before and without the analysis, and presigned POST instead of PUT for the size limit; open items for the owner are listed at its end)
@@ -6993,39 +6999,114 @@ Later batches (after the walk; the analysis half):
   - A contract change marks one operator-only field with `x-free-text: operator_note`, request and read-only response, `maxLength` bounded, rejected by the app lint everywhere else; the page has exactly one new typed input in one named file, rendered as text only; the note is stored with the capture, deleted with it, never in an audit record, a log, an app answer or the model input (tests). `scripts/check-no-free-text.sh` allows exactly that file.
 
 ### Proposed additions (not in the backlog, for the owner or the lead)
-- A barcode read from the photo with the phone's own barcode reader on the capture page (browser BarcodeDetector where available) so the proposal needs no model for the barcode; not planned, because support on iOS Safari is not verified.
-- Using a captured package photo as a curated entry's picture: ADR 0069 point 6 allows only a contributor's photo, so this would need a new decision and the lawyer (D5).
+- (Planned since 2026-12-09, no longer proposals: the barcode scan on the capture page is ADR 0088 addendum 3, M11-T25 to T28; using a captured photo as a coffee's fallback picture is addendum 2, M11-T21 to T24 and T29, which amends ADR 0069 point 6 for the switched-on case and stays dark in prod until the lawyer, D5.)
 - A per-visit "unpublish all drafts" button, if a bad run fills the review queue.
 - Showing the month's model spend on the admin page's health view (a read route).
 
 ### M11-T20 Operator: carry confirmed catalogue entries and pictures from dev to prod
 - status: blocked (needs prod to exist with its own approval and cap; the lawyer answer of M8-T29 for shop photos as catalogue pictures; owner decision 2026-12-09, ADR 0088 addendum)
 - owner: backend-engineer
-- depends: M11-T9, M8-T29
-- implements: owner request 2026-12-09 ("the pictures taken I will want to later also be used for the prod environment"); only the results carry over, raw capture photos still expire
+- depends: M11-T9, M8-T29, M11-T22, M11-T24
+- implements: owner request 2026-12-09 ("the pictures taken I will want to later also be used for the prod environment"); ADR 0088 addendum 2 (the entry's `capture_image_id` copy carries over only after T24, with a new id under prod's own `catalogue/` prefix; prod's switch is separate); only the results carry over, raw capture photos still expire
 - acceptance:
   - A controlled operator step (dry run first, then a confirmed run, audited with the audit/v4 process) copies confirmed catalogue entries and their chosen picture (the stripped, resized copy) from the dev stage to prod; it never copies raw capture photos or unconfirmed proposals; it reads only `cupmark-` resources and writes only to the prod stage's own resources, with prod credentials a human supplies.
   - A photo that was flagged with a person is never copied; every copy is listed with ids and counts; no secret in the repo; no new fixed-fee resource.
   - Tests with fakes for both stages; the lawyer's answer is recorded in the task before the first real run.
 
-## M13 Deploy role hardening (follow-up of issue #475, ADR 0054 addendum 2026-12-09)
-
-### M13-T1 Re-bootstrap the cupmark qualifier with a deploy role limited to cupmark stacks
-- status: blocked (owner approval: re-bootstrap changes shared-account roles of the cupmark qualifier only)
-- owner: infra-engineer
-- depends: none
-- implements: ADR 0054 addendum; security review of PR #476
+### M11-T21 Contract: choose and remove a coffee's fallback picture from a capture photo
+- status: todo (owner request 2026-12-09, ADR 0088 addendum 2; stands alone: contract)
+- owner: contract-keeper
+- depends: M11-T3, M8-T11 (done or merged first; the entry and its picture rules)
+- implements: ADR 0088 addendum 2 points 2 to 5; ADR 0051; CLAUDE.md invariants 1 and 2
 - acceptance:
-  - A custom bootstrap template (kept in `infra/`) limits the deploy role's CloudFormation actions (`CreateChangeSet`, `ExecuteChangeSet`, `UpdateStack`, `DeleteStack` and the rest) to `stack/cupmark-*/*` and `stack/CDKToolkit-cupmark/*`, instead of `*`; the lookup role gets a Cupmark-scoped policy instead of ReadOnlyAccess.
-  - A test pins those resource limits in the template; `docs/05` and `infra/README.md` say how the owner re-bootstraps; no deploy by this task.
+  - `contracts/admin.openapi.yaml` gains `POST /admin/curated_entries/{entry_id}/capture_picture` (body: a server-generated `photo_id` of a capture photo, no text; dry run sibling and `confirmation_id` as ADR 0051) and `DELETE /admin/curated_entries/{entry_id}/capture_picture`, and a sibling `POST /admin/curated_entries/{entry_id}/capture_picture/dry_run` (body: a closed `action` id `choose` or `remove`, and the `photo_id` for `choose`; returns the effect and a `confirmation_id`) as ADR 0051 requires, both writes taking that `confirmation_id`; the entry read of the admin API shows `capture_image_id` (response only). The flag is `person_in_photo` (T4's per-photo flag): a photo with that flag, whose state is `person_removed`, is refused with 409 (the 409 guards the people rule: a flagged photo is deleted and can never become a picture), as is a photo of another state than `uploaded`; no body field is text.
+  - The app's `contracts/openapi.yaml` is NOT changed: the picture reaches the app through the existing `Bean.curated.image_id` and `GET /catalogue_images/{image_id}`. A test pins that the app contract and its lint are untouched and that no app schema has a field named `capture_image_id`. If the check against `ios/Cupmark/` (M8-T20) shows the app needs a field, this task stops and says so instead of adding it.
+  - `audit/v4` gains the decision ids `capture_picture_chosen` and `capture_picture_removed`; v1 to v3 unchanged. Tests: `contracts/test/admin.test.mjs`; the version bump is noted in `contracts/README.md`.
 
-### M13-T2 Narrow the lookup-role reach of CupmarkGitHubDeploy
-- status: todo
-- owner: infra-engineer
-- depends: M13-T1
-- implements: security review of PR #476 (pre-existing)
+### M11-T22 Backend: promote a capture photo to a fallback picture, precedence and the switch
+- status: todo (waits for T21, T5 and M11-T9; built dark)
+- owner: backend-engineer
+- depends: M11-T21, M11-T5, M11-T9, M8-T11
+- implements: ADR 0088 addendum 2; ADR 0069 point 6 (server copy); ADR 0067 (switch pattern); CLAUDE.md invariants 1, 3, 5, 9
 - acceptance:
-  - `CupmarkGitHubDeploy` (`infra/src/github-oidc.ts`) and `scripts/smoke/health.sh` (line 48 assumes `cdk-cupmark-lookup-role-*`) no longer depend on a lookup role with account-wide read access; tests pin it.
+  - The two routes of T21 behind the operator authorizer. Choosing reads the stripped capture photo (never the raw staging object), checks that it is a JPEG with a long edge of at most 1600 px, writes a new `catalogue/<image_id>.jpg` through the catalogue store (`backend/src/images/catalogue-store.ts`) with a new id each time, stores `capture_image_id` on the entry and writes the audit record with ids only. Choosing again replaces the pointer (new id). Removing clears the pointer, writes the audit record and deletes the object (and its versions) if the delete permission of ADR 0088 addendum 2 Open (c) is granted, else it only clears the pointer (test for both).
+  - The photo bucket copy survives the capture expiry: a test with a fake clock removes the capture photo (point 8 and its sweep) and the catalogue copy is still served by `GET /catalogue_images/{image_id}`.
+  - **Precedence (the core test table).** `curated.image_id` in an app read is: the entry's own promoted picture if it has one; else (only while the switch is on) the `capture_image_id` when the bean has no CoffeeDB picture and no Open Food Facts `image_id`; else absent. Cases: own picture beats capture; CoffeeDB or Open Food Facts picture beats capture; no source gives capture; when an Open Food Facts picture appears later the capture picture is no longer returned, with no write; switch off or unset gives exactly today's answers (a test that runs the existing M8-T9 read tests with the switch off and with no `capture_image_id`, unchanged); a person-flagged photo can never be set.
+  - Not tested: "CoffeeDB beats capture on a curated bean", because a bean with `catalogue_coffee` never has `curated` (ADR 0069); the cases "Open Food Facts beats capture" and "own picture beats capture" cover the order.
+  - The switch `/cupmark/<stage>/capture-pictures-enabled`, `on` only, cached at most 60 seconds, off when missing, invalid or unreadable (as ADR 0067's), never in the repository; the account export and the app routes never return `capture_image_id` by name.
+  - Tests: `backend/test/admin/capture-picture.test.ts` and the extended read tests. No new resource. The infra part is a separate task, M11-T29, owned by infra-engineer.
+
+### M11-T23 Admin page: choose and remove the fallback picture
+- status: todo (waits for T22 and M11-T13's review card; built dark)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
+- depends: M11-T22, M11-T13
+- implements: ADR 0088 addendum 2 point 2
+- acceptance:
+  - On the proposal's review card and the entry view: the bag's photos as a strip with the front photo preselected, a button "Use as picture" and, when set, a preview with "Remove picture" (confirmation dialog with the dry-run result); a photo flagged as a person is not offered; a note on the page says the picture is a fallback that a roaster's, CoffeeDB's or Open Food Facts's picture replaces, and that it is switched off for the app until the lawyer's answer. No text field (`scripts/check-no-free-text.sh` passes with no allowance).
+  - Tests (jsdom): preselect, refuse a flagged photo, choose, replace, remove, and the page still loads no external script.
+
+### M11-T24 Human: lawyer answer or written go before the capture pictures are switched on
+- status: blocked (owner action; M8-T29 lawyer questions)
+- owner: human
+- depends: M11-T22, M8-T29
+- needs: human. A GitHub issue with the label `human`, created by the lead when T22 is merged. Owner addition 2026-12-09: the dev stage has the switch ON during the test phase. (1) The lead sets `/cupmark/dev/capture-pictures-enabled` to `on` after T22 is deployed to dev (a lead action under ADR 0054, not a builder task) and notes it in the dev deploy note; the owner checks on the phone that a captured coffee shows its photo and that a better source replaces it; The dev switch before the lawyer is acceptable only while dev has internal testers only (ADR 0023, ADR 0036); if external testers join, the lead switches it off first. (2) before prod: the lawyer's answer on packaging artwork, people caught by chance and shop permission, or the owner's written go for prod; prod has its own switch, default off, and its own yes (M11-T20).
+- acceptance:
+  - The dev switch state is recorded in the dev deploy note; the lawyer's answer or the go for prod is recorded in docs/07 (D5) and the ADR before any prod switch. The app needs no build for the switch.
+
+### M11-T25 Contract: the barcode of a bag and the operator lookup
+- status: todo (owner request 2026-12-09, ADR 0088 addendum 3; if M11-T3 has not started, the contract-keeper may fold this into T3; otherwise it stands alone)
+- owner: contract-keeper
+- depends: M11-T3
+- implements: ADR 0088 addendum 3; ADR 0051; CLAUDE.md invariants 1 and 2
+- acceptance:
+  - `contracts/admin.openapi.yaml`: the bag (capture) gets an optional `ean` (pattern `^[0-9]{8,14}$`; checksum-validated server-side, 400 on failure; a 12 or 13 digit code is stored as 13 digits); set by a new `PUT /admin/captures/{capture_id}/ean` (body: the `ean`). ADR 0051's dry-run and `confirmation_id` rule is for writes that change other records; this one changes only the bag's own record, like the upload target of T3, so the lint exemption is listed with the route (no write route without a stated reason). Setting it is not audited separately; deleting the bag is; returned by the bag list. `GET /admin/barcodes/{barcode}` (read only; `barcode` the same pattern; answer: `known`, a closed `source` id of `catalogue`, `curated`, `open_food_facts`, and the coffee's `name` read-only marked `x-free-text-from`, absent when unknown).
+  - No new request string except the digit pattern; the lint passes with no new `x-free-text` marker on a request, and `scripts/check-no-free-text.sh` passes. The app's `contracts/openapi.yaml` and its lint are untouched (test). `audit/v4` is not extended (the lookup is a read; setting the code is part of the bag). Tests: `contracts/test/admin.test.mjs`; version bump noted in `contracts/README.md`.
+
+### M11-T26 Backend: operator barcode lookup and the bag's barcode
+- status: todo (waits for T25 and T5)
+- owner: backend-engineer
+- depends: M11-T25, M11-T5
+- implements: ADR 0088 addendum 3; CLAUDE.md invariants 1, 3
+- acceptance:
+  - `GET /admin/barcodes/{barcode}` behind the operator authorizer (403 for an app token: table test). It is CACHE-ONLY (ADR 0088 addendum 3): it reads `lookupBarcode` of `backend/src/api/catalogue.ts` and an Open Food Facts product that is already cached; it makes no outbound fetch, writes no cache entry and no image copy (the app's Open Food Facts route does both, so it is not reused as it is), counts against no user's cap, and needs no new IAM permission (test with a fake store and a fake fetch that fails the test if called). Anything not in those two caches is answered as unknown. It returns the closed source id and the name, takes no user id, and the app's routes and their authorizer are unchanged (test). No CoffeeDB call (ADR 0067).
+  - `PUT /admin/captures/{capture_id}/ean` stores the code on the bag after the GS1 check digit passes (valid and invalid fixtures for EAN-13, UPC-A, EAN-8 and a 14-digit code; 400 on a bad digit); a 12 digit code is stored as 13 digits.
+  - Tests: `backend/test/admin/barcodes.test.ts`; the existing barcode tests pass unchanged.
+
+### M11-T27 Spike: choose the barcode decoder for the capture page
+- status: todo (can start any time after T1; no deploy)
+- owner: backend-engineer (plain TypeScript, as M4-T40)
+- depends: M11-T1
+- implements: ADR 0088 addendum 3 ("Decoding on the phone")
+- acceptance:
+  - The decoder options of the addendum are tried against a set of at least 20 real barcode photos of coffee bags (the owner's; fixtures with no person in them, or generated test images): (b) a pure-JavaScript ZXing port first; (a) a WebAssembly zxing-cpp build only if (b) reads too few. The task records the licence text of each (permissive only; anything else stops and asks the owner), the added bytes, the read rate and the time per photo on a phone-class device, whether `BarcodeDetector` exists in the target browser (checked on the owner's phone and by documentation), and the CSP effect (`'wasm-unsafe-eval'` for (a) in `infra/src/admin-site.ts`, none for (b)).
+  - The result is an addendum line in ADR 0088 with the chosen library, version pinned by lockfile, and the decision about the CSP; no decoder is fetched at runtime (the build bundles it; a test that the built page loads no external script). A decoder that cannot read the photos reliably leaves the page without scanning (the capture path does not depend on it).
+
+### M11-T28 Admin page: scan a bag's barcode
+- status: todo (waits for T26, T27 and T12)
+- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
+- depends: M11-T26, M11-T27, M11-T12 (and M11-T30 if the wasm decoder is chosen)
+- implements: ADR 0088 addendum 3
+- acceptance:
+  - In a bag, a "Scan barcode" button opens the same camera file input and decodes the still photo on the phone with the decoder of T27 (`BarcodeDetector` first where present); no `getUserMedia`, no live stream, no typed digits (test: the view has no text or number input; `scripts/check-no-free-text.sh` passes with no allowance). The digits are validated (check digit) on the page and by the server.
+  - A known code shows "Known coffee: <name> (source)" and says that the front photo is not needed, the back and detail photos are still welcome, and the bag may be closed with none; an unknown or unreadable code shows nothing different and the operator photographs as usual. The code is stored on the bag with T26's route; offline, the code is queued with the bag like a photo and sent when the connection is back (the lookup shows once online).
+  - Tests (jsdom with a fake decoder and a fake lookup): known, unknown, unreadable, invalid check digit, offline queue; the built page still loads no external script and the CSP stays as T27 decided.
+
+### M11-T29 Infra: switch parameter and permissions for the fallback picture
+- status: todo (waits for T22's code; shown in `cdk diff`, not deployed by this task)
+- owner: infra-engineer
+- depends: M11-T22, M11-T10
+- implements: ADR 0088 addendum 2 points 3 and 5; CLAUDE.md invariants 5 and 9
+- acceptance:
+  - The app API function gets `ssm:GetParameter` on `/cupmark/<stage>/capture-pictures-enabled` only (a standard parameter, off when missing) and an environment variable naming it; the admin API function gets `s3:PutObject` and `s3:DeleteObject` (and the version delete action) on `catalogue/*` of the photo bucket only. The delete actions are outside the guardrail boundary (ADR 0016): the change is listed in the PR for the owner's approval before any deploy (ADR 0088 Open item 2 and addendum 2 Open (c)).
+  - Template tests: exactly these grants and no wider one, the parameter name and tags (`project=cupmark`), no fixed-fee resource, the app pool and routes unchanged. Setting the value `on` in dev is the lead's action under ADR 0054, not part of this task.
+
+### M11-T30 Infra: allow WebAssembly in the admin page's content security policy (only if T27 picks the wasm decoder)
+- status: todo (conditional: closed as not needed if T27 picks the pure-JavaScript decoder)
+- owner: infra-engineer
+- depends: M11-T27
+- implements: ADR 0088 addendum 3 (decoder)
+- acceptance:
+  - `contentSecurityPolicy` in `infra/src/admin-site.ts` gets `'wasm-unsafe-eval'` in `script-src` and nothing else changes (no `unsafe-eval`, no external host); template test with the exact policy string; the wasm file is served from the same origin. Not deployed by this task.
 
 ## M12 Early appeal and offers
 
@@ -8536,3 +8617,23 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - `GET /admin/shelf_stats` is added to the fixed admin route list in `infra/src/admin.ts` behind the operator authorizer, and the route-count test in `infra/test/admin.test.ts` (today exactly 10 routes) is updated to 11 with a test that the route is operator-only.
   - A stage switch for the feature is an SSM parameter created in infra like the existing switches (`infra/src/api.ts`), value off by default in every stage. The admin-read role may read only that one parameter (docs/05 says the role has no write, Scan, S3 or SSM today: this is the one narrow exception, written there); the nightly role may read it and may delete only the statistics items (the admin-only key prefix) when the switch is off, and write them when on; no new Scan permission for the admin-read role, no new resource with a fixed fee.
   - docs/05 is updated (route list, the exception, the roles); `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
+
+
+## M17 Deploy role hardening (follow-up of issue #475, ADR 0054 addendum 2026-12-09)
+
+### M17-T1 Re-bootstrap the cupmark qualifier with a deploy role limited to cupmark stacks
+- status: blocked (owner approval: re-bootstrap changes shared-account roles of the cupmark qualifier only)
+- owner: infra-engineer
+- depends: none
+- implements: ADR 0054 addendum; security review of PR #476
+- acceptance:
+  - A custom bootstrap template (kept in `infra/`) limits the deploy role's CloudFormation actions (`CreateChangeSet`, `ExecuteChangeSet`, `UpdateStack`, `DeleteStack` and the rest) to `stack/cupmark-*/*` and `stack/CDKToolkit-cupmark/*`, instead of `*`; the lookup role gets a Cupmark-scoped policy instead of ReadOnlyAccess.
+  - A test pins those resource limits in the template; `docs/05` and `infra/README.md` say how the owner re-bootstraps; no deploy by this task.
+
+### M17-T2 Narrow the lookup-role reach of CupmarkGitHubDeploy
+- status: todo
+- owner: infra-engineer
+- depends: M17-T1
+- implements: security review of PR #476 (pre-existing)
+- acceptance:
+  - `CupmarkGitHubDeploy` (`infra/src/github-oidc.ts`) and `scripts/smoke/health.sh` (line 48 assumes `cdk-cupmark-lookup-role-*`) no longer depend on a lookup role with account-wide read access; tests pin it.
