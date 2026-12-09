@@ -1,0 +1,70 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "AssumeCupmarkCdkRolesOnly",
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": [
+        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-deploy-role-${ACCOUNT}-${REGION}",
+        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-file-publishing-role-${ACCOUNT}-${REGION}",
+        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-image-publishing-role-${ACCOUNT}-${REGION}"
+      ]
+    },
+    {
+      "Sid": "ReadCupmarkStacks",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:DescribeStacks",
+        "cloudformation:DescribeStackEvents",
+        "cloudformation:DescribeStackResources",
+        "cloudformation:DescribeChangeSet",
+        "cloudformation:ListStackResources",
+        "cloudformation:ListChangeSets",
+        "cloudformation:GetTemplate",
+        "cloudformation:GetTemplateSummary"
+      ],
+      "Resource": [
+        "arn:aws:cloudformation:${REGION}:${ACCOUNT}:stack/cupmark-*/*",
+        "arn:aws:cloudformation:${REGION}:${ACCOUNT}:stack/CDKToolkit-cupmark/*"
+      ]
+    },
+    {
+      "Sid": "ListStacksAndValidate",
+      "Effect": "Allow",
+      "Action": [
+        "cloudformation:ListStacks",
+        "cloudformation:ValidateTemplate"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadTheTwoGuardrailPolicies",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetPolicy",
+        "iam:GetPolicyVersion",
+        "iam:ListPolicyVersions"
+      ],
+      "Resource": [
+        "arn:aws:iam::${ACCOUNT}:policy/CupmarkBoundary",
+        "arn:aws:iam::${ACCOUNT}:policy/CupmarkCfnExecution"
+      ]
+    },
+    {
+      "Sid": "ReadBootstrapVersionParameter",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters"
+      ],
+      "Resource": "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/cdk-bootstrap/cupmark/*"
+    },
+    {
+      "Sid": "ReadWhoAmI",
+      "Effect": "Allow",
+      "Action": "sts:GetCallerIdentity",
+      "Resource": "*"
+    }
+  ]
+}

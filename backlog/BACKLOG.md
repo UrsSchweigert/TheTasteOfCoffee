@@ -8617,3 +8617,23 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
   - `GET /admin/shelf_stats` is added to the fixed admin route list in `infra/src/admin.ts` behind the operator authorizer, and the route-count test in `infra/test/admin.test.ts` (today exactly 10 routes) is updated to 11 with a test that the route is operator-only.
   - A stage switch for the feature is an SSM parameter created in infra like the existing switches (`infra/src/api.ts`), value off by default in every stage. The admin-read role may read only that one parameter (docs/05 says the role has no write, Scan, S3 or SSM today: this is the one narrow exception, written there); the nightly role may read it and may delete only the statistics items (the admin-only key prefix) when the switch is off, and write them when on; no new Scan permission for the admin-read role, no new resource with a fixed fee.
   - docs/05 is updated (route list, the exception, the roles); `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
+
+
+## M17 Deploy role hardening (follow-up of issue #475, ADR 0054 addendum 2026-12-09)
+
+### M17-T1 Re-bootstrap the cupmark qualifier with a deploy role limited to cupmark stacks
+- status: blocked (owner approval: re-bootstrap changes shared-account roles of the cupmark qualifier only)
+- owner: infra-engineer
+- depends: none
+- implements: ADR 0054 addendum; security review of PR #476
+- acceptance:
+  - A custom bootstrap template (kept in `infra/`) limits the deploy role's CloudFormation actions (`CreateChangeSet`, `ExecuteChangeSet`, `UpdateStack`, `DeleteStack` and the rest) to `stack/cupmark-*/*` and `stack/CDKToolkit-cupmark/*`, instead of `*`; the lookup role gets a Cupmark-scoped policy instead of ReadOnlyAccess.
+  - A test pins those resource limits in the template; `docs/05` and `infra/README.md` say how the owner re-bootstraps; no deploy by this task.
+
+### M17-T2 Narrow the lookup-role reach of CupmarkGitHubDeploy
+- status: todo
+- owner: infra-engineer
+- depends: M17-T1
+- implements: security review of PR #476 (pre-existing)
+- acceptance:
+  - `CupmarkGitHubDeploy` (`infra/src/github-oidc.ts`) and `scripts/smoke/health.sh` (line 48 assumes `cdk-cupmark-lookup-role-*`) no longer depend on a lookup role with account-wide read access; tests pin it.
