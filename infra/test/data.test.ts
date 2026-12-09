@@ -205,12 +205,12 @@ describe.each(STAGES)('stage %s', (stage) => {
       });
     });
 
-    it('has no access logging, replication, website, CORS or notifications', () => {
+    it('has no access logging, replication, website, CORS or notifications (the photo bucket has the one CORS rule below)', () => {
       for (const key of [
         'LoggingConfiguration',
         'ReplicationConfiguration',
         'WebsiteConfiguration',
-        'CorsConfiguration',
+        ...(part === 'photos' ? [] : ['CorsConfiguration']),
         'NotificationConfiguration',
       ]) {
         expect(props[key], key).toBeUndefined();
@@ -259,6 +259,13 @@ describe.each(STAGES)('stage %s', (stage) => {
         },
         { Id: 'remove-expired-delete-markers', Status: 'Enabled', ExpiredObjectDeleteMarker: true },
         {
+          Id: 'expire-operator-captures',
+          Status: 'Enabled',
+          Prefix: 'operator-captures/',
+          ExpirationInDays: 90,
+          NoncurrentVersionExpiration: { NoncurrentDays: 1 },
+        },
+        {
           Id: 'expire-raw-uploads',
           Status: 'Enabled',
           Prefix: 'uploads/',
@@ -288,7 +295,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     // Only uploads/ and verified/ expire; stripped photos under labels/ and catalogue
     // images never do (the whole-bucket rule only removes noncurrent versions).
     expect(LABEL_PHOTO_PREFIX).toBe('labels/');
-    expect(rules.filter((r) => r.ExpirationInDays !== undefined).map((r) => r.Prefix).sort()).toEqual(['uploads/', 'verified/']);
+    expect(rules.filter((r) => r.ExpirationInDays !== undefined).map((r) => r.Prefix).sort()).toEqual(['operator-captures/', 'uploads/', 'verified/']);
     // The whole-bucket noncurrent rule (30 days) also matches uploads/; S3 applies the
     // shorter of two matching expirations, so the upload rule's 1 day wins there.
     expect(rules.filter((r) => r.Prefix === undefined && r.NoncurrentVersionExpiration !== undefined)).toHaveLength(1);
@@ -309,9 +316,17 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect(DELETION_LOG_EXPIRE_AFTER_DAYS).toBeGreaterThan(35);
   });
 
-  it('has no CORS configuration on the photo bucket (the iOS app is not a browser, ADR 0016)', () => {
+  it('has exactly one CORS rule on the photo bucket: POST from the admin page origin (ADR 0088 point 4); none on the other buckets', () => {
     const [, b] = bucket(template, stage, 'photos');
-    expect(b.Properties.CorsConfiguration).toBeUndefined();
+    const rules = (b.Properties.CorsConfiguration as { CorsRules: Record<string, unknown>[] }).CorsRules;
+    expect(rules).toHaveLength(1);
+    expect(rules[0]?.AllowedMethods).toEqual(['POST']);
+    expect(rules[0]?.AllowedOrigins).toHaveLength(1);
+    expect(JSON.stringify(rules[0]?.AllowedOrigins)).not.toContain('*');
+    expect(rules[0]?.AllowedHeaders).toBeUndefined();
+    for (const part of ['backups', 'deletion-log']) {
+      expect(bucket(template, stage, part)[1].Properties.CorsConfiguration, part).toBeUndefined();
+    }
   });
 
   it('uses no Fn::ImportValue and no exports', () => {

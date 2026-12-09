@@ -114,7 +114,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('has roles to check', () => {
     expect(roles.map((r) => r.Properties.RoleName).sort()).toEqual(
-      [`cupmark-${stage}-admin-read`, `cupmark-${stage}-api`, `cupmark-${stage}-apple-idp`, `cupmark-${stage}-export-scheduler`, `cupmark-${stage}-health`, `cupmark-${stage}-nightly-aggregates`, `cupmark-${stage}-nightly-scheduler`].sort(),
+      [`cupmark-${stage}-admin-capture`, `cupmark-${stage}-admin-read`, `cupmark-${stage}-api`, `cupmark-${stage}-apple-idp`, `cupmark-${stage}-export-scheduler`, `cupmark-${stage}-health`, `cupmark-${stage}-nightly-aggregates`, `cupmark-${stage}-nightly-scheduler`].sort(),
     );
   });
 
@@ -157,7 +157,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('CupmarkCfnExecution lets CloudFormation read the Lambda code from the Cupmark asset bucket', () => {
     const functions = Object.values(template.Resources).filter((r) => r.Type === 'AWS::Lambda::Function');
-    expect(functions).toHaveLength(5);
+    expect(functions).toHaveLength(6);
     for (const fn of functions) {
       const code = fn.Properties.Code as { S3Bucket: { 'Fn::Sub': string }; S3Key: string };
       const bucket = code.S3Bucket['Fn::Sub'].replace('${AWS::AccountId}', FAKE_ACCOUNT);
@@ -263,13 +263,17 @@ describe('the boundary stays narrow', () => {
     expect(allows(boundary, 'cognito-idp:AdminDeleteUser', pool.replace(REGION, 'eu-west-1'))).toBe(false);
   });
 
-  it('allows object and version deletes only under labels/ and uploads/ of Cupmark photo buckets (ADR 0017)', () => {
+  it('allows object and version deletes only under labels/, uploads/, operator-captures/ and catalogue/ of Cupmark photo buckets (ADR 0017, ADR 0088)', () => {
     for (const stage of STAGES) {
       const photos = `arn:aws:s3:::cupmark-${stage}-photos-${FAKE_ACCOUNT}`;
       for (const action of ['s3:DeleteObject', 's3:DeleteObjectVersion']) {
         expect(allows(boundary, action, `${photos}/labels/x.jpg`), `${action} ${stage} labels`).toBe(true);
         expect(allows(boundary, action, `${photos}/uploads/x.jpg`), `${action} ${stage} uploads`).toBe(true);
-        for (const prefix of ['catalogue/', 'verified/', 'entries/', '']) {
+        // ADR 0088 Open item 2 and addendum 2 Open (c): the operator's captures and the fallback picture copies.
+        expect(allows(boundary, action, `${photos}/operator-captures/v/c/p.jpg`), `${action} ${stage} operator-captures`).toBe(true);
+        expect(allows(boundary, action, `${photos}/catalogue/x.jpg`), `${action} ${stage} catalogue`).toBe(true);
+        expect(allows(boundary, action, `${photos.replace('photos', 'backups')}/operator-captures/x.jpg`), `${action} ${stage} backups`).toBe(false);
+        for (const prefix of ['verified/', 'entries/', '']) {
           expect(allows(boundary, action, `${photos}/${prefix}x.jpg`), `${action} ${stage} ${prefix}`).toBe(false);
         }
       }

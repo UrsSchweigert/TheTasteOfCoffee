@@ -137,7 +137,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(flat(origins[0])).toContain(dist().id);
       expect(flat(origins[0])).toContain('https://');
       expect(flat(origins[0])).not.toMatch(/\*|\/"\]\]\}$/);
-      expect(cors.AllowMethods).toEqual(['GET', 'OPTIONS']);
+      expect(cors.AllowMethods).toEqual(['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']);
       expect(cors.AllowCredentials).toBeUndefined();
       expect(flat(cors)).not.toContain('"*"');
     });
@@ -173,10 +173,13 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(sources[0]).toBe("'self'");
       expect(sources[1]).toBe('https://*.execute-api.eu-central-1.amazonaws.com');
       expect(sources[2]).toBe(`https://cupmark-${stage}-operator.auth.eu-central-1.amazoncognito.com`);
-      expect(sources[3]).toBe('https://<photo-bucket-domain>');
+      expect(sources[3]).toBe(`https://cupmark-${stage}-photos-<photo-bucket-domain>.s3.eu-central-1.amazonaws.com`);
       expect(sources).toHaveLength(4);
-      expect(flat(security.ContentSecurityPolicy)).toContain('DataPhotoBucket');
-      expect(flat(security.ContentSecurityPolicy)).toContain('RegionalDomainName');
+      // From the literal bucket name and the account id, not the bucket's attribute: the bucket's CORS rule
+      // names the distribution, so the distribution must not depend on the bucket (no cycle).
+      expect(flat(security.ContentSecurityPolicy)).toContain('AWS::AccountId');
+      expect(flat(security.ContentSecurityPolicy)).not.toContain('RegionalDomainName');
+      expect(flat(security.ContentSecurityPolicy)).not.toContain('DataPhotoBucket');
     });
 
     it("allows a same-origin service worker (worker-src 'self')", () => {

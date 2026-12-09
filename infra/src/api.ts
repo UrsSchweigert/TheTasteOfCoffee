@@ -20,7 +20,7 @@ import { Construct } from 'constructs';
 import { NAME_PREFIX, STAGE_SETTINGS } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
-import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
+import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
 import { API_ROUTES, NOTIFICATIONS_ROUTE, routeKey } from './routes.ts';
 import type { RouteTarget } from './routes.ts';
@@ -65,6 +65,15 @@ export function picturesSwitchParameter(stage: StageName): string {
  */
 export function descriptionsSwitchParameter(stage: StageName): string {
   return `/cupmark/${stage}/descriptions-enabled`;
+}
+
+/**
+ * The capture pictures switch (ADR 0088 addendum 2 point 5, M11-T29): a standard parameter the
+ * lead sets by hand; the fallback picture of a captured bag is served only while it is exactly
+ * `on`, and off when missing. CDK never creates it, so a deploy never turns it on.
+ */
+export function capturePicturesSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/capture-pictures-enabled`;
 }
 
 /**
@@ -218,6 +227,8 @@ export class CupmarkApi extends Construct {
         PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
         // ADR 0076 (M7-T117): the name of the roaster's description switch.
         DESCRIPTIONS_SWITCH_PARAMETER: descriptionsSwitchParameter(stage),
+        // ADR 0088 addendum 2 (M11-T29): the name of the capture pictures switch.
+        CAPTURE_PICTURES_SWITCH_PARAMETER: capturePicturesSwitchParameter(stage),
         // The backend stores and serves catalogue images under `catalogue/` (ADR 0011),
         // signs label photo uploads to `uploads/` and writes stripped ones to `labels/`
         // (ADR 0016).
@@ -273,6 +284,11 @@ export class CupmarkApi extends Construct {
           actions: ['ssm:GetParameter'],
           resources: [parameterArn(descriptionsSwitchParameter(stage))],
         }),
+        new iam.PolicyStatement({
+          sid: 'CapturePicturesSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(capturePicturesSwitchParameter(stage))],
+        }),
         // Read and write the copies, nothing else: no list, no delete (the lifecycle expires them).
         new iam.PolicyStatement({
           sid: 'CataloguePictures',
@@ -290,6 +306,15 @@ export class CupmarkApi extends Construct {
           sid: 'LabelPhotoUploads',
           actions: ['s3:GetObject', 's3:PutObject'],
           resources: [data.photoBucket.arnForObjects(`${UPLOAD_PHOTO_PREFIX}*`)],
+        }),
+        // ADR 0088 point 4: raw operator shop photos wait under `uploads/operator/` for about
+        // two days. The grants on `uploads/*` above (and the account deletion below) cannot
+        // exclude a prefix, so an explicit Deny takes it away from this role (M11-T10).
+        new iam.PolicyStatement({
+          sid: 'DenyOperatorRawUploads',
+          effect: iam.Effect.DENY,
+          actions: ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:GetObject', 's3:PutObject'],
+          resources: [data.photoBucket.arnForObjects(`${OPERATOR_UPLOAD_PREFIX}*`)],
         }),
         // The stripped photo. Write only: the operator's tooling reads it, not the API.
         new iam.PolicyStatement({

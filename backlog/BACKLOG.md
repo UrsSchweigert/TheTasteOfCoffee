@@ -6895,7 +6895,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `backend/test/admin/capture-decisions.test.ts`; the existing M8-T10 tests pass unchanged.
 
 ### M11-T10 Infra: capture prefix and capture routes
-- status: todo (waits for T3; deploy is M11-T17)
+- status: done (infra, 2026-12-09, not deployed; merges after M11-T5, whose handler `admin-capture` the bundle needs; the owner applies the boundary change before any deploy)
 - owner: infra-engineer
 - batch: capture-server
 - depends: M11-T3, M4-T38 (done; the former dependency on M8-T15 is dropped on 2026-12-09: the capture routes need the admin API and the photo bucket, not the own-database routes; if both tasks touch `infra/src/admin.ts`, the later one rebases)
@@ -7092,7 +7092,7 @@ Later batches (after the walk; the analysis half):
   - Tests (jsdom with a fake decoder and a fake lookup): known, unknown, unreadable, invalid check digit, offline queue; the built page still loads no external script and the CSP stays as T27 decided.
 
 ### M11-T29 Infra: switch parameter and permissions for the fallback picture
-- status: todo (waits for T22's code; shown in `cdk diff`, not deployed by this task)
+- status: done (infra, 2026-12-09, not deployed; merges after M11-T5 and the T22 handler: it waits for T22's handler in the `admin-capture` entry, which serves the picture routes)
 - owner: infra-engineer
 - depends: M11-T22, M11-T10
 - implements: ADR 0088 addendum 2 points 3 and 5; CLAUDE.md invariants 5 and 9
