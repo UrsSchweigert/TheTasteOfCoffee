@@ -45,14 +45,16 @@ export interface S3PhotoDeletionStoreOptions {
   readonly timeoutMs?: number;
 }
 
-/** The store for `bucket`, or undefined if the name is missing or not one of this project's buckets. */
-export function s3PhotoDeletionStore(
-  client: Pick<S3Client, 'send'>,
-  bucket: string | undefined,
-  options: S3PhotoDeletionStoreOptions = {},
-): PhotoDeletionStore | undefined {
-  if (!isOwnBucketName(bucket)) return undefined;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_DELETE_TIMEOUT_MS;
+/**
+ * Deletes every version and delete marker of exactly `key` in `bucket`, and
+ * returns how many. The caller builds `key` from a validated id (the stores in
+ * this folder); the bucket name is checked by the caller's factory. Idempotent.
+ */
+export function deleteAllVersionsOf(client: Pick<S3Client, 'send'>, bucket: string, key: string, timeoutMs: number = DEFAULT_DELETE_TIMEOUT_MS): Promise<number> {
+  return versionDeleter(client, bucket, timeoutMs)(key);
+}
+
+function versionDeleter(client: Pick<S3Client, 'send'>, bucket: string, timeoutMs: number): (key: string) => Promise<number> {
   const signal = (): { abortSignal: AbortSignal } => ({ abortSignal: AbortSignal.timeout(timeoutMs) });
 
   /** Every VersionId under exactly `key` (versions and delete markers), all pages. */
@@ -92,6 +94,17 @@ export function s3PhotoDeletionStore(
     return versionIds.length;
   };
 
+  return deleteAll;
+}
+
+/** The store for `bucket`, or undefined if the name is missing or not one of this project's buckets. */
+export function s3PhotoDeletionStore(
+  client: Pick<S3Client, 'send'>,
+  bucket: string | undefined,
+  options: S3PhotoDeletionStoreOptions = {},
+): PhotoDeletionStore | undefined {
+  if (!isOwnBucketName(bucket)) return undefined;
+  const deleteAll = versionDeleter(client, bucket, options.timeoutMs ?? DEFAULT_DELETE_TIMEOUT_MS);
   return {
     deleteLabel: async (photoId) => deleteAll(labelKey(photoId)),
     deleteUpload: async (photoId) => deleteAll(uploadKey(photoId)),
