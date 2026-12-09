@@ -7683,7 +7683,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Tests: the chip selection from fixture history (ties, fewer than 8, none), the limit of five, toggle off; a UI test picks five notes in 5 taps; VoiceOver labels.
 
 ### M14-T17 iOS: a result moment after a rating
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: RatingResult.swift holds the numbers, the 5 s close and the card; the community line shows only when the rating screen already has numbers, no new request. Tests: RatingResultTests (5), RatingResultUITests (2); BrewPathUITests and RatingStableLayoutUITests passed unchanged. Repeat path stays 4 taps, the card closes by itself.
 - owner: ios-engineer
 - batch: the app batch after ios-nearby (with M14-T21 and M2-T174; the limit stays six; moved 2026-12-08, M7-T121 to T125 go first)
 - depends: M14-T5

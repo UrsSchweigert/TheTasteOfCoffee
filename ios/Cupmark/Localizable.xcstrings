@@ -16748,6 +16748,96 @@
           }
         }
       }
+    },
+    "rating.result.done" : {
+      "comment" : "Closes the short card shown after a rating was saved (M14-T17).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "rating.result.above %@" : {
+      "comment" : "Card after a saved rating: the overall score is higher than the person's own average of this bag; %@ is the difference.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ über deinem Durchschnitt für diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Above your average for this bag by %@"
+          }
+        }
+      }
+    },
+    "rating.result.below %@" : {
+      "comment" : "Card after a saved rating: the overall score is lower than the person's own average of this bag; %@ is the difference.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ unter deinem Durchschnitt für diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Below your average for this bag by %@"
+          }
+        }
+      }
+    },
+    "rating.result.same" : {
+      "comment" : "Card after a saved rating: the overall score equals the person's own average of this bag.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie dein Durchschnitt für diese Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same as your average for this bag"
+          }
+        }
+      }
+    },
+    "rating.result.brew_number %@" : {
+      "comment" : "Card after a saved rating: which brew of the bag this was; %@ is the number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew Nummer %@ aus dieser Packung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew number %@ of this bag"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

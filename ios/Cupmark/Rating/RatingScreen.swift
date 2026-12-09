@@ -42,6 +42,9 @@ struct RatingScreen: View {
 
     @State private var model: RatingFormModel
     @State private var photos: BrewPhotosModel
+    /// The card after a saved rating (M14-T17); nil while rating.
+    @State private var result: RatingResult?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The delete confirmation is open (M2-T57).
     @State private var confirmingDelete = false
     /// The community numbers of the brew's bean (M4-T23): read from the server, kept for the session only.
@@ -154,6 +157,18 @@ struct RatingScreen: View {
         .bagTypeHierarchy()
         .marbleScreen()
         .brewPhotoPresentations(photos)
+        .accessibilityHidden(result != nil)
+        .overlay {
+            if let result {
+                RatingResultCard(
+                    result: result,
+                    community: community.state,
+                    overallLabel: VocabularyLabels.label(for: Vocabulary.Criterion.overall, in: vocabulary, language: language),
+                    close: { dismiss() }
+                )
+                .transition(RatingResultClosing.slides(reduceMotion: reduceMotion) ? .move(edge: .bottom).combined(with: .opacity) : .opacity)
+            }
+        }
         .alert(L10n.brewListDeleteConfirmTitle, isPresented: $confirmingDelete) {
             Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
@@ -169,7 +184,7 @@ struct RatingScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                if mode == .afterBrew {
+                if mode == .afterBrew, result == nil {
                     Button {
                         dismiss()
                     } label: {
@@ -186,13 +201,15 @@ struct RatingScreen: View {
                     Text(L10n.ratingSave)
                 }
                 .tint(Theme.accent)
-                .disabled(!model.canSave)
+                .disabled(!model.canSave || result != nil)
                 .accessibilityIdentifier("rating-save")
             }
         }
         // Save at the thumb (M14-T5): a pill pinned above the home indicator. The bar's Save stays.
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            savePill
+            if result == nil {
+                savePill
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
             // A pull may have removed the brew meanwhile.
@@ -572,8 +589,18 @@ struct RatingScreen: View {
 
     // MARK: - Actions
 
+    /// A written rating shows its short card, which then leaves the screen (M14-T17); saving with nothing to write
+    /// leaves at once.
     private func save() {
-        if model.save() {
+        let hadChanges = !model.wasRated || model.hasChanges
+        guard model.save() else {
+            return
+        }
+        if hadChanges, let saved = RatingResult.of(brew: brewLocalID, store: noteStore) {
+            withAnimation {
+                result = saved
+            }
+        } else {
             dismiss()
         }
     }

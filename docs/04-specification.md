@@ -138,6 +138,8 @@ Three additions keep the picture complete without text:
 - **Flavour notes:** up to five picks from a closed two-level vocabulary (for example fruity > berry, nutty > hazelnut), about 80 terms. Above the link to the categories the rating screen shows "Your usual notes" / "Deine üblichen Aromen" (M14-T16): up to 8 chips of the notes the person picked most often in their own ratings (counted on the phone from the local store, a note once per rating; absent until 3 other brews are rated). A tap on a chip picks or removes the note, within the same limit of five; nothing is stored or sent for the chips.
 - **Buy again:** yes or no.
 
+**After saving a rating (M14-T17).** A short card shows the overall score, how it stands against the person's own average of the bag's other rated brews (computed on the phone; no line where there is none), which brew of the bag this is and, only where the rating screen already holds community numbers, the community's overall line. It asks for nothing and offers nothing. It closes by itself after five seconds, or on a tap, a swipe or "Done"; with VoiceOver on it stays until closed, and with Reduce Motion it only fades. Saving without having written anything closes the screen as before. The repeat-brew path keeps its tap count.
+
 The vocabulary and criteria are versioned. A rating stores the version it was made with, so later changes do not corrupt old aggregates.
 
 ### Personal statistics (free)

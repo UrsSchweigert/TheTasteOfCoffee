@@ -305,6 +305,11 @@ enum L10n {
     static var brewListRated: LocalizedStringKey { "brew_list.rated" }
     static var brewListNotRated: LocalizedStringKey { "brew_list.not_rated" }
     static var ratingTitle: LocalizedStringKey { "rating.title" }
+    static var ratingResultDone: LocalizedStringKey { "rating.result.done" }
+    static func ratingResultAbove(_ difference: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.above \(difference)", bundle: bundle) }
+    static func ratingResultBelow(_ difference: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.below \(difference)", bundle: bundle) }
+    static func ratingResultSame(bundle: Bundle = .main) -> String { String(localized: "rating.result.same", bundle: bundle) }
+    static func ratingResultBrewNumber(_ number: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.brew_number \(number)", bundle: bundle) }
     static var ratingSave: LocalizedStringKey { "rating.save" }
     // The Save pill at the bottom of the rating (M14-T5): how many criteria still have no score, in the two plural
     // forms English and German have, and what VoiceOver reads ("Save, 3 still to score"; `ratingSave` alone when none is missing).
