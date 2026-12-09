@@ -272,6 +272,10 @@ enum L10n {
     static var brewTemperatureValue: LocalizedStringKey { "brew.temperature.value" }
     static var brewTemperatureClear: LocalizedStringKey { "brew.temperature.clear" }
     static var brewWaterType: LocalizedStringKey { "brew.water_type" }
+    /// The number sheet of the brew form (M14-T15): the closing button, the chips' heading and the VoiceOver action.
+    static var brewNumberDone: LocalizedStringKey { "brew.number.done" }
+    static var brewNumberTypical: LocalizedStringKey { "brew.number.typical" }
+    static var brewNumberChoose: LocalizedStringKey { "brew.number.choose" }
     static var brewGrind: LocalizedStringKey { "brew.grind" }
     static var brewGrindClear: LocalizedStringKey { "brew.grind.clear" }
     static var brewGrinder: LocalizedStringKey { "brew.grinder" }

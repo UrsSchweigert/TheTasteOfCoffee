@@ -43,6 +43,7 @@ struct BrewFormScreen: View {
     /// Whether the screen closes itself after a save. `BrewSheet` keeps it open and shows the
     /// rating in its place instead (M2-T20).
     let dismissesOnSave: Bool
+    @State private var numberSheet: BrewNumberSheetRoute?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -119,6 +120,15 @@ struct BrewFormScreen: View {
         .listSectionSpacing(.compact)
         .bagTypeHierarchy()
         .marbleScreen()
+        .sheet(item: $numberSheet) { route in
+            BrewNumberSheet(
+                field: route.field,
+                title: route.title,
+                start: model.sheetStart(for: route.field),
+                chips: model.chipValues(for: route.field),
+                onChange: { value in model.setValue(value, of: route.field) }
+            )
+        }
         .navigationTitle(Text(L10n.brewTitle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -448,7 +458,8 @@ struct BrewFormScreen: View {
             spokenValueText: model.spokenValueText(of: field, locale: locale),
             onIncrement: { model.increment(field) },
             onDecrement: { model.decrement(field) },
-            onClear: { model.clear(field) }
+            onClear: { model.clear(field) },
+            onChoose: { numberSheet = BrewNumberSheetRoute(field: field, title: title) }
         )
         .accessibilityIdentifier(identifier)
     }
@@ -508,6 +519,8 @@ struct BrewStepperRow: View {
     let onIncrement: @MainActor () -> Void
     let onDecrement: @MainActor () -> Void
     let onClear: @MainActor () -> Void
+    /// Opens the number sheet (M14-T15): a tap on the title or the value, and a VoiceOver action. Nil: no sheet.
+    var onChoose: (@MainActor () -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -529,6 +542,10 @@ struct BrewStepperRow: View {
                             .secondaryText()
                     }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    onChoose?()
+                }
             } onIncrement: {
                 onIncrement()
             } onDecrement: {
@@ -536,6 +553,13 @@ struct BrewStepperRow: View {
             }
             .accessibilityLabel(Text(title))
             .accessibilityValue(accessibilityValue)
+            .accessibilityActions {
+                if let onChoose {
+                    Button(L10n.brewNumberChoose) {
+                        onChoose()
+                    }
+                }
+            }
             if valueText != nil {
                 Button {
                     onClear()

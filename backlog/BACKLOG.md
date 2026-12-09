@@ -7665,7 +7665,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - States invariant checks 1 to 9 and no cost.
 
 ### M14-T15 iOS: a wheel or chips for numbers
-- status: todo
+- status: in-progress (built; tests run at the end of the batch; waits for the reviewer)
+- note for the reviewer: a tap on the title or value of a dose, water, temperature or grind row opens `Brew/BrewNumberSheet.swift` (chips from `ReferenceRecipeSet.chipValues`, wheel from `BrewNumberWheel`, both in `BrewNumberWheel.swift`); a VoiceOver action "Choose Value" does the same. The stepper rows keep their identifiers. Tests: `BrewNumberWheelTests`, `BrewNumberSheetUITests` (3 taps to 18 g). No store, contract or catalogue change beyond three strings.
 - owner: ios-engineer
 - batch: ios-design-3 (with M14-T17 and T18)
 - depends: M14-T4 (reference values), M9-T6 (machine methods keep their own wheels; this task touches only gram and degree fields)

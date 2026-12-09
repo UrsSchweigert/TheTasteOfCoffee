@@ -1999,6 +1999,60 @@
         }
       }
     },
+    "brew.number.done" : {
+      "comment" : "Brew form, number sheet: the button that closes the sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fertig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "brew.number.typical" : {
+      "comment" : "Brew form, number sheet: heading of the chips of values that published recipes of the method use.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üblich für diese Methode"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Typical for this method"
+          }
+        }
+      }
+    },
+    "brew.number.choose" : {
+      "comment" : "Brew form: VoiceOver action of a number row that opens the sheet with the wheel and the chips.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wert wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Value"
+          }
+        }
+      }
+    },
     "brew.dose.clear" : {
       "comment" : "Accessibility label of the button that clears the dose.",
       "extractionState" : "manual",
