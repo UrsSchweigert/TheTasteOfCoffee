@@ -166,19 +166,50 @@ final class CataloguePictureLoaderTests: XCTestCase {
         XCTAssertEqual(reader.requested.count, 1)
     }
 
-    func testA503PausesWithABackoffThatGrows() async {
+    func testA503HidesOnlyThatPictureAndTheOthersStillLoad() async {
         var current = Date(timeIntervalSince1970: 1_000_000)
         let reader = FakeReader(answer: .unavailable)
         let loader = CataloguePictureLoader(reader: reader, now: { current })
         let first = await loader.image(for: imageID(908), maxPixelSize: 100)
         XCTAssertNil(first)
+        XCTAssertFalse(loader.isPaused, "one 503 does not stop the other pictures")
+        reader.setAnswer(.image(jpeg()))
+        let other = await loader.image(for: imageID(909), maxPixelSize: 100)
+        XCTAssertNotNil(other)
+        _ = await loader.image(for: imageID(908), maxPixelSize: 100)
+        XCTAssertEqual(reader.requested, [imageID(908), imageID(909)], "the failed picture is not asked again at once")
+        current = current.addingTimeInterval(CataloguePictureLoader.pictureRetryDelay + 1)
+        let later = await loader.image(for: imageID(908), maxPixelSize: 100)
+        XCTAssertNotNil(later)
+    }
+
+    func testAMixOfOkAndTooBigPicturesStillShowsTheOkOnes() async {
+        let reader = FakeReader(answer: .unavailable)
+        let loader = CataloguePictureLoader(reader: reader)
+        var shown = 0
+        for n in 0..<20 {
+            reader.setAnswer(n % 2 == 0 ? .unavailable : .image(jpeg()))
+            if await loader.image(for: imageID(1000 + n), maxPixelSize: 100) != nil {
+                shown += 1
+            }
+        }
+        XCTAssertEqual(shown, 10)
+    }
+
+    func testManyUnavailableAnswersInARowPauseWithABackoffThatGrows() async {
+        var current = Date(timeIntervalSince1970: 1_000_000)
+        let reader = FakeReader(answer: .unavailable)
+        let loader = CataloguePictureLoader(reader: reader, now: { current })
+        for n in 0..<CataloguePictureLoader.unavailableRunBeforePause {
+            _ = await loader.image(for: imageID(1100 + n), maxPixelSize: 100)
+        }
         XCTAssertTrue(loader.isPaused)
         current = current.addingTimeInterval(31)
         XCTAssertFalse(loader.isPaused, "the first pause is 30 seconds")
-        _ = await loader.image(for: imageID(908), maxPixelSize: 100)
+        _ = await loader.image(for: imageID(1200), maxPixelSize: 100)
+        XCTAssertTrue(loader.isPaused, "the run is still unbroken, so it pauses again")
         current = current.addingTimeInterval(31)
         XCTAssertTrue(loader.isPaused, "the second pause is 60 seconds")
-        XCTAssertEqual(reader.requested.count, 2)
     }
 
     func testATransportFailureIsThePlaceholderWithABackoff() async {
