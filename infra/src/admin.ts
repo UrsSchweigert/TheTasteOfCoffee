@@ -3,7 +3,7 @@
 // its own JWT authorizer that accepts only that pool's tokens, in front of the admin
 // read Lambda (M4-T36). The app's pool, API and functions are not touched: an app token
 // has the wrong issuer and the wrong audience here, and an admin token has them wrong
-// there. No CloudFront, bucket or CORS yet (M4-T39), and no access log: API Gateway log
+// there. The page's hosting is in admin-site.ts (M4-T39); CORS names that origin only; no access log: API Gateway log
 // delivery needs account-wide CloudWatch Logs permissions (ADR 0048 addendum).
 //
 // Who is an admin: whoever exists in this pool. Sign-up is off, so only the owner or a
@@ -26,6 +26,7 @@ import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { REVIEW_QUEUE_INDEX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
+import { CupmarkAdminSite } from './admin-site.ts';
 import { ACCESS_TOKEN_VALIDITY, ID_TOKEN_VALIDITY } from './identity.ts';
 
 /** Physical name of the admin pool: `cupmark-<stage>-operator` (ADR 0048). */
@@ -40,14 +41,6 @@ export function operatorDomainPrefix(stage: StageName): string {
 
 /** The group that lists the admins (ADR 0060 addendum). */
 export const ADMIN_GROUP_NAME = 'admins';
-
-/**
- * Where the hosted sign-in sends the admin page back to. A placeholder that no page
- * serves: the page's address is known only when M4-T39 creates its hosting, which
- * replaces these two values.
- */
-export const ADMIN_CALLBACK_URL = 'https://localhost/admin/callback';
-export const ADMIN_SIGN_OUT_URL = 'https://localhost/admin/';
 
 /** Exactly the DynamoDB actions of backend/src/repository/admin-repository.ts (reads only). */
 export const ADMIN_READ_TABLE_ACTIONS = ['dynamodb:GetItem', 'dynamodb:Query'] as const;
@@ -105,6 +98,7 @@ export class CupmarkAdmin extends Construct {
   public readonly readFunction: lambda.Function;
   public readonly httpApi: apigwv2.HttpApi;
   public readonly stage: apigwv2.HttpStage;
+  public readonly site: CupmarkAdminSite;
 
   public constructor(scope: Construct, id: string, props: CupmarkAdminProps) {
     super(scope, id);
@@ -146,6 +140,14 @@ export class CupmarkAdmin extends Construct {
       description: 'Cupmark admins (ADR 0060 addendum); changed only by the owner or a named deputy',
     });
 
+    // The page's hosting (M4-T39). It does not depend on the API; the client's return
+    // addresses and the API's CORS depend on it.
+    this.site = new CupmarkAdminSite(this, 'Site', {
+      stage,
+      data,
+      cognitoDomainPrefix: operatorDomainPrefix(stage),
+    });
+
     this.client = this.userPool.addClient('Client', {
       userPoolClientName: `${NAME_PREFIX}${stage}-operator-web`,
       // A page cannot keep a secret; PKCE protects the authorization code (ADR 0048).
@@ -154,8 +156,8 @@ export class CupmarkAdmin extends Construct {
       oAuth: {
         flows: { authorizationCodeGrant: true, implicitCodeGrant: false, clientCredentials: false },
         scopes: [cognito.OAuthScope.OPENID],
-        callbackUrls: [ADMIN_CALLBACK_URL],
-        logoutUrls: [ADMIN_SIGN_OUT_URL],
+        callbackUrls: [this.site.siteUrl],
+        logoutUrls: [this.site.siteUrl],
       },
       supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.COGNITO],
       accessTokenValidity: ACCESS_TOKEN_VALIDITY,
@@ -199,6 +201,13 @@ export class CupmarkAdmin extends Construct {
       description: `Cupmark ${stage} admin API (operator pool only)`,
       // The Lambda routes on `rawPath`, so the stage is `$default` as for the app's API.
       createDefaultStage: false,
+      // CORS names exactly the page's origin (ADR 0048 point 5): no other origin, no wildcard.
+      corsPreflight: {
+        allowOrigins: [this.site.siteOrigin],
+        allowMethods: [apigwv2.CorsHttpMethod.GET, apigwv2.CorsHttpMethod.OPTIONS],
+        allowHeaders: ['authorization', 'content-type', 'accept'],
+        maxAge: Duration.hours(1),
+      },
     });
 
     this.stage = new apigwv2.HttpStage(this, 'DefaultStage', {

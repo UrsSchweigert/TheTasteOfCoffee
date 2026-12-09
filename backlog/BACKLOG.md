@@ -6,7 +6,7 @@ Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
-Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) M14 (design review: flow, density and delight) and M15 (AI coach, ADR 0078; built after the dial-in tasks M12-T20 to T22 and before the release gates of M6) sit at the end of this file.
+Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) M14 (design review: flow, density and delight) and M15 (AI coach, ADR 0078; built after the dial-in tasks M12-T20 to T22 and before the release gates of M6) and M16 (operator shelf statistics, ADR 0086, built dark) sit at the end of this file.
 
 ---
 
@@ -125,6 +125,14 @@ Goal: the repo builds, tests and checks itself; the shared contract exists.
   - `typescript` is raised to 7.x in `backend/` and `infra/` with `npm ci` clean (no peer overrides), `tsc`, lint, tests and `cdk synth` passing, and the generated-code checks unchanged.
   - Any compiler option or type change that TypeScript 7 requires is listed in the PR, with the strict-mode rules of CLAUDE.md kept (no `any`).
   - The licence allowlist check (M0-T10) passes on the new lockfile.
+
+### M0-T12 CI: run the admin page tests
+- status: todo (added 2026-12-09 with M4-T56, which could not add the job because scripts/check-workflows.test.mjs pins the job list)
+- owner: infra-engineer
+- depends: M4-T56
+- implements: CLAUDE.md definition of done (`npm test` in every package)
+- acceptance:
+  - `.github/workflows/ci.yml` has an `admin` job like `infra` (checkout, setup-node with `admin/package-lock.json` cache, `npm ci`, licence check `node scripts/check-licences.mjs admin`, `npm run typecheck`, `npm test`, `npm run build`) and `ci-ok` needs it; `scripts/check-workflows.mjs` and its tests are updated for the new job (pinned action SHAs, timeout, read-only token); `scripts/licence-policy.json` or the default project list covers `admin`.
 
 ---
 
@@ -3036,6 +3044,8 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 
 ## M4 Paid tier
 
+Admin chain (owner, 2026-12-09, "start going out and scan coffees"): the admin hosting and page (M4-T39, M4-T56, M4-T40) are moved up as the first half of the phone-first shop capture path; the order, batches and owner approvals are in the "Queue order" block at the top of M11.
+
 Goal: subscribers see Explore; free users see the give-to-get teaser. Planned 2026-11-30 into M4-T1 to M4-T42 below (the owner's cost decisions come first); the first free tasks are T1 to T9.
 
 ### Decisions for the owner (M4 planning, 2026-11-30)
@@ -3555,19 +3565,31 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - A separate user pool `cupmark-<stage>-operator` (sign-up disabled, admin-created users, one per admin, a group the owner or a named deputy changes (ADR 0060 addendum), TOTP required, no SMS) and an authorizer for the admin routes that accepts only that pool's tokens; template tests: no fixed-fee resource, tags and prefix present, the app pool untouched.
 
 ### M4-T39 Infra: admin page hosting
-- status: blocked (decision 1 approved by the owner 2026-12-01; waits for T33 and T38; the deploy still needs the owner's approval)
+- status: done (2026-12-09: built, tested and synthesised, not deployed. Deploy blocker for the lead: only `CupmarkCfnExecution` must change (`cloudfront:*` is in its `DenyFixedFeeAndForeignServices` and the region deny catches CloudFront); `CupmarkBoundary` needs no change. The proposed least-weakening change is written as text in docs/05 'Deploy blocker and proposed policy change'; `scripts/aws/` is not edited here. The page calls the regional admin API directly with CORS naming the distribution's origin only; the content security policy uses the regional API host wildcard to avoid a CloudFormation cycle (ADR 0048 addendum 2026-12-09). The upload of the files is taken over by M11-T17)
 - owner: infra-engineer
 - needs: human to deploy (the owner approves the cost and the deploy; expected 0 to 1 EUR a month).
 - depends: M4-T33, M4-T38
 - implements: ADR 0048
 - acceptance:
   - A private S3 bucket and a CloudFront distribution with origin access control on the default CloudFront domain, response headers for a strict content security policy (no inline script from other origins), no WAF, no custom domain, no Route 53; bucket and distribution `cupmark-` prefixed and tagged; template tests assert no WAF, no fixed-fee resource and that the bucket is not public.
-  - Deploys the files of T40 from `admin/` through the existing pipeline's rules (no new deploy role; if one is needed it is an owner action, ADR 0009).
+  - (Taken over by M11-T17, 2026-12-09: the stack holds no file upload, so no extra Lambda and no new deploy role.) Deploying the files of `admin/` and `config.json` is the deploy step of M11-T17.
+  - Added 2026-12-09 for the shop capture (M11): the content security policy `connect-src` names only the admin API origin (ADR 0048 addendum 2026-12-09: regional host wildcard), the operator pool's Cognito endpoint in eu-central-1 and the photo bucket's regional S3 endpoint (the presigned POST of M11-T5), nothing else; the policy allows a same-origin service worker (`worker-src 'self'`); the admin API's CORS allows only the distribution's origin. The distribution's domain is known only after it exists, so the hosting is created first and the CORS values follow from its output in the same stack (no circular reference; template test).
+
+### M4-T56 Admin page: shell, sign-in and the first view (the base of the shop capture)
+- status: done (2026-12-09: `admin/` built and tested, not deployed. Sign-in is the operator pool's hosted page, so the TOTP and password are typed there and the page has no typed-text control; `scripts/check-no-free-text.sh` passes and does not yet scan `admin/`, which is T40's extension. The page reads `config.json` that the deploy step of M11-T17 writes from the stack outputs. Not wired into `ci.yml` yet: a follow-up, because scripts/check-workflows.test.mjs pins the job list)
+- owner: backend-engineer (plain HTML and TypeScript compiled by the existing toolchain; no framework or third-party script loaded at run time, invariant 7)
+- depends: M4-T36, M4-T39 (built and synthesised; no deploy needed to start)
+- implements: ADR 0048; owner request of 2026-11-30; owner request of 2026-12-09 (walk into shops with it)
+- acceptance:
+  - A static page in `admin/` with sign-in through the operator pool (TOTP), a bottom menu that fits a thumb and one first view that is read-only: nightly health and the audit log from the T36 routes. A signed-out visitor sees only the sign-in; a token of the app's pool never signs in.
+  - All the phone-first rules of M4-T40's third bullet, as tests: viewport tag, one column, 44 px tap targets, no fixed width over 360 px in the built CSS, 16 px inputs, light and dark mode, safe areas, no horizontal scroll at 360 px.
+  - Vitest with jsdom for the sign-in and the first view from fixed responses; the built page loads no external script or style; text is `textContent` only (a test with markup). `scripts/check-no-free-text.sh` passes with no allowance in `admin/`; the sign-in code field is an exception only if the check already allows the operator login (otherwise raise it, do not change the check).
+  - Not deployed by this task. The views of M4-T40 and the capture view of M11-T12 are added on top of this shell.
 
 ### M4-T40 Admin web page
-- status: blocked (waits for T36, T39)
+- status: todo (2026-12-09: T36 and T37 are done; builds after M4-T56 and keeps the other views below; the shop capture does not wait for it)
 - owner: backend-engineer (plain HTML and TypeScript compiled by the existing toolchain; no framework or third-party script loaded at run time, invariant 7)
-- depends: M4-T36, M4-T37, M4-T39
+- depends: M4-T56, M4-T36, M4-T37, M4-T39
 - implements: ADR 0048; owner request of 2026-11-30
 - acceptance:
   - A failed audit write raises a metric and an alarm on the existing alerts topic (deferred from M4-T35 by the owner on 2026-12-04; ADR 0048 addendum). The log metric filter is a billed custom metric: state the cost in the pull request.
@@ -3577,7 +3599,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Not deployed by this task.
 
 ### M4-T41 On-demand bean validation (rules first, optional model)
-- status: blocked (owner chose rules only first on 2026-12-01: build the rules part when T35 and T37 are done; the optional model step stays unapproved and is not built)
+- status: todo (T35 and T37 are done, 2026-12-09; owner chose rules only first on 2026-12-01: build the rules part; the optional model step stays unapproved and is not built)
 - owner: backend-engineer
 - needs: human. If the owner wants the model: enable model access in the AWS console for the chosen model in the EU region, confirm the EU inference profile counts as inside the EU, set the per-run item cap and the monthly cost ceiling. The rules part needs no approval and can be built first.
 - depends: M4-T35, M4-T37
@@ -3613,6 +3635,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - acceptance:
   - A function `cupmark-<stage>-admin-write` from `backend/dist/admin-write/index.mjs` (`TABLE_NAME`, `OPERATOR_CLIENT_ID`), reserved concurrency set (not provisioned), no access logs beyond what the read function has; the ten POST routes of the admin contract (`/admin/bean_states`, `/admin/thresholds`, `/admin/placements`, `/admin/proposal_decisions`, `/admin/overrides`, each with `/dry_run`) on the admin HTTP API behind the operator authorizer; no route of another task.
   - Its own role, never the read role widened, on the table ARN only: `dynamodb:GetItem`, `PutItem`, `DeleteItem`, `ConditionCheckItem`; no `Query`, `UpdateItem`, `Scan`, `BatchWriteItem` or index. `dynamodb:LeadingKeys` tightening (`ForAllValues:StringLike`): `PutItem` and `DeleteItem` on `ADMIN_CONFIRM#*`, `ADMIN_CLOSED#*`, `MODERATED_BEANS`, `CONFIG#PLACEMENTS`, `CONFIG#THRESHOLDS`, `AUDIT#*`, `AUDIT_SUBJECT#*`; `GetItem` on those and `BEAN#*`; `ConditionCheckItem` on `BEAN#*` and `MODERATED_BEANS`.
+  - The admin API's CORS (`infra/src/admin.ts`, allowed methods GET and OPTIONS since M4-T39) must add POST for the write routes, still for the distribution's origin only; a template test pins it.
   - Template tests: the read function's role is unchanged and read-only, the write role has exactly these actions and keys, no fixed-fee resource, tags and prefix present.
 
 ### M4-T51 Backend and infra: the nightly rebuild reads the stored thresholds
@@ -5499,12 +5522,13 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
 
 ### M7-T132 iOS: the roaster mark on CoffeeDB rows of the "More Artisans" list
-- status: todo
+- status: done (2026-12-09; the cause on older iOS is unproven, so the owner re-checks the mark on the phone)
 - owner: ios-engineer
 - depends: none
 - implements: owner phone check #448, 2026-12-09 ("works but without roaster icon")
 - acceptance:
   - Every CoffeeDB roaster row in the 50/100 km list shows the roaster mark (M7-T113) where a picture would be, as M7-T107 says; the cause of the missing mark is found and recorded. A UI test checks the mark on such a row. Apple Maps rows are unchanged.
+- note (2026-12-09, ios-engineer): reviewer note: the cause is not reproducible in the code or on the Mac's simulator (iOS 27.2): every CoffeeDB row of the list (matched and unrecognised) already draws `CatalogueSourceMark`, and a screenshot shows it. The one difference from the other glyphs that are known to show on the phone was the asset: the mark was the only SVG in the catalogue (the rest are PNG), and an SVG is drawn at run time by the OS's own SVG renderer, which differs between iOS versions (the owner's phone runs an older iOS than the Mac). It is now a PNG at 1x, 2x and 3x, drawn from the same artwork (source kept in `scripts/art/icon-roaster-mark.svg`). `testEveryCoffeeDBRowShowsTheRoasterMark` checks the cream glyph pixels on a matched, a Potsdam and an unrecognised row. Not proven on the phone: the owner re-checks in the next build.
 
 ### M7-T133 iOS: a world map and flags on the country browse screen
 - status: todo
@@ -5529,13 +5553,14 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Tests for entitled, free and empty; largest text; no rankings request for free users.
 
 ### M7-T135 iOS: the roaster's text directly under the coffee's name, credit in brackets
-- status: todo
+- status: done (2026-12-09)
 - owner: ios-engineer
 - depends: M7-T119
 - implements: owner phone check #448, 2026-12-09; amends M7-T119 (placement)
 - acceptance:
   - On the coffee page the "From the roaster" text stands directly under the coffee's name (no longer at the bottom); "(Data by coffeeDB)" follows directly after the text as a tappable credit in brackets on the same paragraph; the credit is never missing while the text shows (ADR 0076 point 4).
   - Memory only as before; wraps at all text sizes; VoiceOver reads text and credit; tests and a UI test.
+- note (2026-12-09, ios-engineer): reviewer note: `descriptionSection` of `CatalogueCoffeePageScreen` moved under `nameSection`; the credit is a link run in one `AttributedString` (`CatalogueDescriptionSource.paragraph`), so there is no separate credit row while the text shows (the plain credit row stays for a coffee without text). An in-text link cannot have its own 44 pt target; it is reachable through VoiceOver's links rotor and has the credit hint. Tests: `CatalogueDescriptionTests`, `NewTodayUITests`; the credit helper `UITestKit.coffeePageCreditShown` serves `CatalogueBrowseUITests` and `BagLookUITests`.
 
 ### M7-T136 iOS: a "What's new" screen after an update, in plain words
 - status: done (2026-12-09)
@@ -5549,6 +5574,56 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Each version has two to four short lines for people who are not technical (no words like "sync", "cache", "API"); the lines come from the string catalogue in all app languages; a version without lines shows no screen.
   - The last shown version is kept only in the app's local store; nothing is sent, counted or logged. The screen can be opened again from Settings ("What's new").
   - Wraps at all text sizes; VoiceOver reads it; unit tests for "show once per version" and a UI test. No free text.
+
+### M7-T138 iOS: with no overall score yet, the Overall control moves into the very first section of the rating screen
+- status: todo
+- owner: ios-engineer
+- depends: M9-T8
+- implements: owner phone check #456, 2026-12-09 ("not clear enough")
+- acceptance:
+  - When the brew has no overall score yet, the first section of the rating screen shows the Overall control (big, as ADR 0080 point 1), above the brew details and the other scores; the "Overall not rated" line is not shown on its own above it. Once Overall is set, the layout returns to what it is today.
+  - Applies to a first rating (all eight rows open) and to a repeat rating (folded "Same as last time"). Save still needs Overall set; no stored value, contract or sync changes.
+  - Wraps at all text sizes; VoiceOver reads Overall first; tap count of the repeat rating stays 4 (Add Brew, Save, Overall, Save); unit tests and a UI test.
+
+### M7-T137 iOS: rename the "New today" shelf to "Highlight of the day" / "Highlight des Tages"
+- status: done (2026-12-09)
+- owner: ios-engineer
+- batch: ios-polish
+- depends: none
+- implements: owner request, 2026-12-09 (both languages renamed: German "Highlight des Tages", English "Highlight of the day"; before: "New today" / "Neu heute")
+- acceptance:
+  - The header and the VoiceOver label of a card ("<coffee>, <roaster>, highlight of the day" / "..., Highlight des Tages") use the new names, through the String Catalog only; the keys (`home.new_today.*`) and identifiers (`home-new-today-*`) stay. docs/04, docs/design/title-screen-look.md and ios/README.md name the new title; tests that match the text follow. The texts of M7-T131 and M7-T135 and ADR 0073 keep "New today" as history.
+- note (2026-12-09, ios-engineer): reviewer note: strings only plus tests (`NewTodayTests`, `NewTodayUITests`); `check-ios-strings` and the script tests pass.
+
+### M7-T139 Dev tooling: made-up raters in the dev stage
+- status: in-progress
+- owner: backend-engineer
+- batch: alone (touches a real, if dev, account)
+- depends: M3-T9
+- implements: owner decision 2026-12-09 ("fake raters in the dev server"); ADR 0085; addendum to ADR 0054 guardrail 4
+- acceptance:
+  - `scripts/seed-dev-test-data.mjs`: dry run by default, `--apply` writes; refuses any stage but dev, a table not named `cupmark-dev-...`, an untagged table or the wrong account (`--account`); `--remove` lists and `--remove --apply` deletes exactly the items under the reserved prefix.
+  - Tests: node tests with a fake AWS (apply, refusals, remove never touches other items); a backend test through the item decoders and `rebuild()` (every cup counts, 3 raters give aggregates, 20 give top items); every id from `contracts/vocabulary/`.
+  - The lead runs it in dev after review (ADR 0054); done after the numbers show on the tester's phone and the made-up raters are removed again.
+
+### M7-T140 iOS: a source mark on every row of More Artisans (roaster icon for Apple rows, CoffeeDB logo for CoffeeDB rows)
+- status: todo
+- owner: ios-engineer
+- depends: M7-T132, M7-T125
+- implements: owner phone check #462, 2026-12-09 (check 1: "those do - all other roasters do not"); owner 2026-12-09: no permission needed, CoffeeDB's brand page says its assets are free to use without asking; the logo is bundled inside the app
+- acceptance:
+  - Apple Maps rows get the roaster icon (the same artwork as today's mark, so every row has a mark); CoffeeDB rows get the CoffeeDB logo mark in the white colourway (the app is dark). The brand rules allow only the supplied ink, black and white files: no recolouring, redrawing, stretching or effects; clear space of the height of the "C" mark; contrast with the background. The files come from CoffeeDB's brand pack and are bundled in the asset catalogue (never fetched at run time, nothing cached from the network).
+  - Credits: where a CoffeeDB record is shown, "Data by coffeeDB" (badge or the text credit of M7-T135) linked to the record's coffeedb_url; "Powered by coffeeDB" once in Settings or About, linked to coffeedb.pro; Apple Maps rows show the "Apple Maps" credit. The logo is never used as the app's own logo or in a way that suggests coffeeDB endorses the app, and never on screens unrelated to coffee.
+  - Wraps at all text sizes; decoration hidden from VoiceOver, credit in the row label; tests (pixel test like M7-T132 for both marks) and a UI test; docs/04 and the README updated; the licence note of the bundled files is in ios/README.md.
+
+### M7-T141 iOS: the roaster's text moves into the first section of the coffee page, without its own header
+- status: todo
+- owner: ios-engineer
+- depends: M7-T135
+- implements: owner phone check #462, 2026-12-09 ("include the text in the first section without header")
+- acceptance:
+  - On the coffee page the roaster's text sits inside the first section (the card with the name), under the name, with no separate "From the roaster" header; "(Data by coffeeDB)" stays as the bracketed tappable credit at its end and is never missing while the text shows (ADR 0076 point 4).
+  - Without a text nothing changes; wraps at all text sizes; VoiceOver reads name, text and credit in order; docs/04 and the README updated; tests and a UI test (the text is inside the first section and there is no header).
 
 ## M8 Own coffee database
 
@@ -5875,6 +5950,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - batch: alone (human)
 - needs: human. The owner approves the cost (0 to 1 EUR a month, ADR 0048) and the first dev deploy of the admin page hosting (M4-T39) with the files of M4-T40 and M8-T16 to T18; the owner, or the deputy the owner named, creates one login per admin in `cupmark-dev-operator` (TOTP). A `human` issue is opened when this is actionable.
 - depends: M4-T39, M8-T16, M8-T17, M8-T18, M8-T26
+- note (2026-12-09): the hosting deploy, its cost approval and the first admin logins now come earlier through M11-T17 and M11-T18 (the shop capture path); this task then only adds the M8 views to that deploy and the check of them.
 - implements: ADR 0048; ADR 0060 addendum (admins are a group)
 - acceptance:
   - The owner reports that each admin signs in with TOTP and the queue view loads. Prod is not touched.
@@ -5890,6 +5966,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The owner reports each step as pass, or a fix task exists for each failure.
 
 ### M8-T29 Human: licence and content questions for the lawyer
+- added 2026-12-09 (ADR 0088): may we photograph coffee packaging in shops (no people, metadata stripped, kept at most 90 days, never published) and use it to build the catalogue, and later use an operator-approved packaging photo as a bag's picture copy (ADR 0072)? Also: what if a person is caught in a photo by chance?
 - status: blocked (owner action)
 - owner: human
 - batch: alone (human)
@@ -6664,30 +6741,59 @@ Design rules the ADR (T1) must keep (from the owner's request and CLAUDE.md):
 - "Use Claude" is a job, not a publisher: it reads the photo and proposes; every proposal is an operator-review item with a reason id and an audit record (ADR 0048 point 3: a proposal until confirmed). Every field of a proposal maps to the closed vocabulary or is dropped; a value that does not fit becomes a vocabulary proposal (a contract-keeper change the operator reviews), never a string in the API or in app-facing data (invariant 1).
 - Web text is never copied into an entry (ADR 0069: type from the physical package only; no shop-website or Open Food Facts text in entries); web results may only support vocabulary ids.
 
-Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by the first dev bill). Per bag: photo only, one small-model call, about 0.003 to 0.02 EUR; photo plus web search (several model turns, search results read, 2 to 5 search queries), about 0.05 to 0.30 EUR. One shop visit of 60 bags: about 0.2 to 1.2 EUR photo only, 3 to 18 EUR with search. Proposed cap: 15 EUR a month per stage, a hard stop in the code (T6), an alarm at 80 per cent (T11), and a per-run cap of 100 photos; the owner sets the numbers in T2. No fixed monthly fee (invariant 5): S3 storage, SQS requests, Lambda, per-token model use and per-query search only.
+Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by the first dev bill). Per bag (2 to 4 photos, one call with several images): photo only about 0.006 to 0.06 EUR (one photo alone about 0.003 to 0.02 EUR); photo plus web search (several model turns, search results read, 2 to 5 search queries), about 0.05 to 0.30 EUR. One shop visit of 60 bags: about 0.4 to 3.6 EUR photo only, 3 to 18 EUR with search. Proposed cap: 15 EUR a month per stage, a hard stop in the code (T6), an alarm at 80 per cent (T11), and a per-run cap of 100 photos; the owner sets the numbers in T2. No fixed monthly fee (invariant 5): S3 storage, SQS requests, Lambda, per-token model use and per-query search only.
+
+**Queue order (owner, 2026-12-09: "I would like to start going out and scan coffees").** The fastest honest path to a working phone-first capture page in dev, WITHOUT any model or search step (those need the owner's console work and cost; T4, T6, T8, T9, T11, T13 and T14 follow later). Everything in steps 1 to 5 is Node work: no Mac and no macOS run, so it runs in parallel with the iOS home batch. Batches of up to six; contract, deploy and human tasks stand alone.
+
+| Step | Batch | Tasks | Needs the owner? |
+| --- | --- | --- | --- |
+| 1 | alone (design) | M11-T1 | no. The lead writes the ADR; the answers of M11-T2 are already in |
+| 1 (parallel) | admin-host | M4-T39, M4-T56 | no to build; cost 0 to 1 EUR a month, see M11-T17 |
+| 2 | alone (contract) | M11-T3 | no |
+| 3 | capture-server | M11-T5, M11-T10 | no to build |
+| 4 | capture-page | M11-T12 | no to build |
+| 5 | alone (deploy) | M11-T17 | yes: approvals 1 and 2 below; run by the Mac lead (ADR 0054) |
+| 6 | alone (human) | M11-T18 | yes: logins and the walk |
+
+Steps 1 (both batches) and 2 can run at the same time; 3 needs 2; 4 needs the admin-host batch and 3; 5 needs 4; 6 needs 5. Five build batches, one deploy, one human check: seven in all, of which the first two build batches and the contract batch can run today.
+
+What the owner must approve or do, as separate `human` items (the lead opens one GitHub issue per item when its step becomes actionable; none is needed before step 5 except item 1, which can be asked now):
+1. Cost approval for the admin hosting (S3 and CloudFront on the default domain, no WAF, no custom domain; expected 0 to 1 EUR a month; ADR 0048 decision 1 was approved on 2026-12-01, this is the yes to the first deploy) and for the capture storage (S3 and requests only, cents for a shop visit).
+2. Approval of the dev deploy of the operator pool, the admin API, the hosting and the capture routes (`cdk diff` shows only `cupmark-` resources; ADR 0054; dev only, no prod).
+3. Create the admin logins with TOTP in `cupmark-dev-operator` (the owner or the deputy; credentials are never the lead's).
+4. The phone check and the first shop walk (M11-T18); photograph packaging only, no people.
+Not needed for this path: model access, a search key, any spend cap (M11-T14), the lawyer (M8-T29; capture alone publishes nothing).
+
+Minimum viable path to photograph on a shop visit: M11-T1, M4-T39, M4-T56, M11-T3, M11-T5, M11-T10, M11-T12, then deploy (M11-T17) and the walk (M11-T18). The page signs in, starts a visit with a closed shop kind, takes photo after photo, queues them in the phone's browser and uploads them to the private prefix, also after a lost connection. The photos then sit in `operator-captures/` for 90 days (lifecycle of T10) until the analysis tasks (T4, T6, T8, T9, T11, T13, T14) exist; analyse a visit within that time or the photos expire. M4-T40's other views, M4-T50 and M4-T51 are not on this path.
+
+Later batches (after the walk; the analysis half): 
 
 | Batch | Tasks | Notes |
 | --- | --- | --- |
-| alone (design) | M11-T1 | the ADR; amends ADR 0048 point 9 |
-| alone (human) | M11-T2 | the owner's decisions; blocks T6 onward |
-| alone (contract) | M11-T3, then M11-T4 | contract-keeper first, one PR each |
-| backend-1 | M11-T5, T6, T8 | upload, job runner, proposal store (fake model client in tests) |
-| alone (backend) | M11-T7 | web search step, only after the owner's choice |
+| alone (contract) | M11-T4 | start analysis, proposals, audit v4 |
+| backend-1 | M11-T6, T8 | job runner (fake model client in tests), proposal store |
+| infra-2 | M11-T19, M11-T11 | queue, worker and analysis routes; then model permission and the spend alarm |
 | alone (backend) | M11-T9 | writes to the catalogue path, so on its own |
-| infra | M11-T10, T11 | storage and queue; then model permissions and the spend alarm |
-| admin-page | M11-T12, T13 | capture view, then review view |
-| alone (human) | M11-T14, T15 | model access and dev deploy; the phone check in a shop |
+| admin-page-2 | M11-T13 | the analysis button and the review view |
+| alone (human) | M11-T14, T15 | model access and dev deploy of the analysis; the phone check of the analysis in a shop |
+| removed | M11-T7, T16 | no web search, no typed note (owner, 2026-12-07) |
+| alone (contract) | M11-T25 | the bag's barcode and the operator lookup (with or right after T3) |
+| capture-barcode | M11-T26, T27 (T30 only if the wasm decoder wins) | the cache-only lookup route; the decoder spike (T27 can start any time) |
+| capture-barcode-page | M11-T28 | scan on the page; after T12, T26, T27 |
+| alone (contract) | M11-T21 | the fallback picture routes; needs T3 and M8-T11 |
+| fallback-picture | M11-T22, T23, T29 | backend with precedence and the switch; the admin page; the infra grants; after T9 and T13 (the analysis path) |
+| alone (human) | M11-T24 | dev switch on by the lead; lawyer or written go before prod |
 
 ### M11-T1 ADR: operator shop capture and AI proposals
-- status: todo
-- owner: planner (the lead writes it under ADR 0014; the ADR number is the next free one, 0076 at the time of planning, as 0073 to 0075 are reserved)
+- status: done (2026-12-09: ADR 0088 written; it records the owner's answers of M11-T2, the capture path before and without the analysis, and presigned POST instead of PUT for the size limit; open items for the owner are listed at its end)
+- owner: planner (the lead writes it under ADR 0014; the ADR number is the next free one in `docs/decisions/` at writing, 0088 at 2026-12-09)
 - depends: M4-T33, M4-T34 (done), M8-T1 (done, ADR 0069)
 - implements: owner request of 2026-12-07; ADR 0048 (amended: point 9 allowed no photo input to a model); ADR 0060; ADR 0069; ADR 0016 and 0011 (photo handling, metadata strip); CLAUDE.md invariants 1, 5, 6, 7, 8, 9
 - acceptance:
-  - The ADR records the design: (a) capture on the phone-first admin page with the phone camera, many photos in a row, a local queue in the browser (IndexedDB) and a resumable, retrying upload by presigned PUT to a private operator prefix `operator-captures/` of the existing photo bucket (no new bucket), and what happens with no signal in the shop; (b) a visit: a server-generated visit id plus a closed `shop_kind` id list (for example supermarket, discounter, roaster shop, cafe; a new list in `contracts/audit/` or the vocabulary as the contract-keeper decides), no typed shop name, no location; (c) "use Claude": one button per visit, a dry run first (photo count and the estimated cost range), then a server-side job with a per-run cap, a per-photo cap on model turns and queries, and a deadline; (d) what the job returns: proposals only, each with a reason id, a rule or model version and an audit record `mode = proposed`; the operator confirms or rejects on the page, which writes the `decided` record (ADR 0048 points 3 and 4); (e) the mapping rule: every field of a proposal is a vocabulary id or dropped; unknown values become vocabulary proposals (`contracts/` change reviewed by the operator, never applied by the job); the name and maker read from the package are text and follow the owner's answer in T2 (default: held only on the review item, shown as text, never in the app API; the operator types them into the entry form of M8-T17); (f) people and bystanders: the page tells the operator to photograph packaging only; the model call also returns a closed flag for a person visible or a barcode of a person, a photo with that flag is deleted at once and counted; no face is ever stored or analysed beyond that flag; no GPS or other metadata survives (strip on upload, test); (g) retention: photos deleted 30 days after the visit is fully decided, 90 days as a lifecycle backstop, proposals 90 days, audit 24 months.
+  - The ADR records the design: (a) capture on the phone-first admin page with the phone camera, many photos in a row, a local queue in the browser (IndexedDB) and a resumable, retrying upload by presigned POST to a private operator prefix `operator-captures/` of the existing photo bucket (no new bucket), and what happens with no signal in the shop; (b) a visit: a server-generated visit id plus a closed `shop_kind` id list (for example supermarket, discounter, roaster shop, cafe; a new list in `contracts/audit/` or the vocabulary as the contract-keeper decides), no typed shop name, no location; (c) "use Claude": one button per visit, a dry run first (photo count and the estimated cost range), then a server-side job with a per-run cap, a per-photo cap on model turns and queries, and a deadline; (d) what the job returns: proposals only, each with a reason id, a rule or model version and an audit record `mode = proposed`; the operator confirms or rejects on the page, which writes the `decided` record (ADR 0048 points 3 and 4); (e) the mapping rule: every field of a proposal is a vocabulary id or dropped; unknown values become vocabulary proposals (`contracts/` change reviewed by the operator, never applied by the job); the name and maker read from the package are text and follow the owner's answer in T2 (default: held only on the review item, shown as text, never in the app API; the operator types them into the entry form of M8-T17); (f) people and bystanders: the page tells the operator to photograph packaging only; the model call also returns a closed flag for a person visible or a barcode of a person, a photo with that flag is deleted at once and counted; no face is ever stored or analysed beyond that flag; no GPS or other metadata survives (strip on upload, test); (g) retention: photos deleted 30 days after the visit is fully decided, 90 days as a lifecycle backstop, proposals 90 days, audit 24 months.
   - The ADR lists every resource (`cupmark-` prefix, tag `project=cupmark`), its cost model, the estimate range per bag and per visit above as ESTIMATES, the monthly cap with the hard stop (a month-to-date spend counter in the table, refused jobs past the cap) and the alarm, and states that no resource has a fixed fee. It states how the job's model call and any search call stay in eu-central-1 or an EU-only inference profile, or that the search step is off until the owner chooses.
   - It states the invariant checks (1 to 9) one by one, the new audit ids (`audit/v4`), what happens when the model, the search or the budget fails (the item stays unanalysed, the operator can retry, nothing is lost), and amends ADR 0048 point 9 explicitly (photo input is allowed for this job only; the other limits of point 9 stay).
-  - It lists the owner's decisions of M11-T2 with the lead's recommendation for each.
+  - It records the owner's answers of M11-T2 (done, issue #397) as decided, not as open questions, and says the capture path (points a, b, f, g) is built and deployed before and without the analysis (points c, d, e).
 
 ### M11-T2 Human: owner decisions for shop capture and AI proposals
 - status: done (owner answered all seven questions on 2026-12-07, issue #397: (1) money: costs acceptable, our own cap of 15 EUR a month with a hard stop, warning at 80 percent, at most 100 photos per run; (2) EU: Claude through Amazon Bedrock in eu-central-1 or an EU-only route; DeepSeek was offered by the owner and declined after the lead pointed out that it breaks invariants 6 and 7; (3) no web search at first; (4) packaging only, photos with people are deleted and counted, never shown to app users; once the lawyer (M8-T29) has said packaging photos are fine and the operator approves each one, a photo may become the catalogue picture copy of a bag in the lookup (ADR 0072 server copy); (5) no typed note; (6) the name and maker read off the pack are shown as text on the operator's review card only; (7) photos deleted 30 days after a visit is decided (90 days at the latest), proposals kept 90 days; the waits of T1 and the ADR text still apply)
@@ -6705,37 +6811,37 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - The issue shows each answer ticked; T1's ADR gets an addendum with the answers; tasks that depend on an answer are unblocked or dropped (T7 for A; T16 for no note).
 
 ### M11-T3 Contract: operator capture routes (visits and photos)
-- status: todo (can start after T1; no model involved)
+- status: done (2026-12-09, contract-keeper: admin API 0.5.0 and `audit/v4` with the capture routes; `contracts/` tests and lints pass; reviewer approval open. Writes without a dry run are listed with a reason in `ADMIN_OWN_RECORD_WRITES`)
 - owner: contract-keeper
 - depends: M11-T1, M4-T34 (done)
-- implements: M11-T1's ADR points (a), (b), (f), (g); ADR 0051 (dry run as a sibling route); CLAUDE.md invariants 1 and 2
+- implements: ADR 0088 points 1 to 8; ADR 0051 (dry run as a sibling route); CLAUDE.md invariants 1 and 2
 - acceptance:
-  - `contracts/admin.openapi.yaml` gains: `POST /admin/visits` (body: a closed `shop_kind` id; response: server-generated `visit_id`), `GET /admin/visits` (paged, newest first: id, shop kind, time, counts per capture state), `POST /admin/visits/{visit_id}/photos` (returns a presigned PUT target for one JPEG, the maximum size and the content type fixed, and a server-generated `capture_id`), `POST /admin/captures/{capture_id}/complete`, `GET /admin/visits/{visit_id}/captures` (paged: `capture_id`, state id such as `uploaded`, `analysed`, `person_removed`, `failed`, time; no text) and `DELETE /admin/captures/{capture_id}`. The photo itself is read through the existing `GET /admin/photos/{photo_id}` rule of ADR 0069 point 5 (extended to `operator-captures/` here).
+  - `contracts/admin.openapi.yaml` gains: `POST /admin/visits` (body: a closed `shop_kind` id; response: server-generated `visit_id`), `GET /admin/visits` (paged, newest first: id, shop kind, time, counts per capture state), `POST /admin/visits/{visit_id}/captures` (a new bag: returns a server-generated `capture_id`), `POST /admin/captures/{capture_id}/photos` (body: an optional closed `angle` id `front`, `back`, `side`, `other`; returns a presigned POST target for one JPEG, the maximum size and the content type fixed, and a server-generated `photo_id`; at most 6 photos per bag, a 409 beyond), `POST /admin/captures/{capture_id}/photos/{photo_id}/complete`, `GET /admin/visits/{visit_id}/captures` (paged: `capture_id`, bag state id such as `uploaded`, `analysed`, `failed`, time, and its photos as `photo_id`, angle id, photo state id such as `uploaded`, `person_removed`, `failed`; no text), `DELETE /admin/captures/{capture_id}/photos/{photo_id}` and `DELETE /admin/captures/{capture_id}` (the bag and all its photos). A capture is a bag with 1 to 6 photos (ADR 0088 point 3). The closed `angle` list (`front`, `back`, `side`, `other`) is an enum in `contracts/admin.openapi.yaml`, pinned by a test like `shop_kind`. The photo itself is read through the existing `GET /admin/photos/{photo_id}` rule of ADR 0069 point 5 (extended to `operator-captures/` here).
   - The writes follow the dry-run and `confirmation_id` rule where they change the stored data of other records; the upload target and delete follow ADR 0051's pattern (the contract lint says which; no write route without it).
-  - No string field outside the closed lists and server ids; the lint passes with no new `x-free-text` marker (a note field does not exist unless T16 is approved); the shop kind list is in `contracts/` (an `audit/v4` file or the vocabulary, per the ADR) and a test pins its ids. Operator id never in a request.
+  - No string field outside the closed lists and server ids; the lint passes with no new `x-free-text` marker (a note field does not exist unless T16 is approved); the shop kind list is in `contracts/` (in `audit/v4`, which this task creates as v3 plus the ids `capture` (process), `visit` and `capture` (subject kinds), `visit_started` and `capture_deleted` (decisions); v3 not edited; ADR 0088 Audit) and a test pins its ids. Operator id never in a request.
   - Tests: `contracts/test/admin.test.mjs` extended; the app's `openapi.yaml` and its lint untouched (test). Version bump noted in `contracts/README.md`.
 
 ### M11-T4 Contract: start analysis and review proposals; audit ids
 - status: todo (can start after T1 and T3; the routes are contract only, no model is called by the contract)
 - owner: contract-keeper
 - depends: M11-T3
-- implements: M11-T1's ADR points (c), (d), (e); ADR 0048 points 3, 4, 6; ADR 0051
+- implements: ADR 0088 points 9 to 13; ADR 0048 points 3, 4, 6; ADR 0051
 - acceptance:
   - Routes: `POST /admin/visits/{visit_id}/analysis/dry_run` (returns photo count, the per-run cap, the estimated cost range as integers in a closed unit and whether the month's cap would be exceeded; starts nothing) and `POST /admin/visits/{visit_id}/analysis` with `confirmation_id` (starts the job; returns a server-generated `run_id`); `GET /admin/runs/{run_id}` (state id, counts, spend so far as an integer); `GET /admin/capture_proposals` (paged by visit and state, newest first: proposal id, capture id, decision id, reason id, version, a map of vocabulary ids per attribute, optional `name` and `maker` marked `x-free-text` read-only only if T2 item 6 is yes, vocabulary proposals as separate items); `POST /admin/capture_proposals/{proposal_id}/decision` (confirm or reject, dry run sibling, `confirmation_id`).
-  - `contracts/audit/v4/audit.json` is v3 with ids appended, v3 not edited: process ids (`capture_analysis`), subject kinds (`visit`, `capture`), decision ids (`proposed_catalogue_entry`, `proposed_vocabulary_value`, `capture_confirmed`, `capture_rejected`), reason ids (`read_from_pack`, `web_supported`, `no_barcode_found`, `unknown_value`, `person_in_photo`, `model_unreadable`, `budget_stopped`). The admin contract and its lint bind v4.
-  - Lint: the only free-text fields are the two read-only response fields named above (and none if T2 says no); no request carries text; every attribute value is a vocabulary id (the existing lint and a test that fails on a free string).
+  - `contracts/audit/v4/audit.json` (created by M11-T3) gets these ids appended, v3 not edited: process id (`capture_analysis`), decision ids (`proposed_catalogue_entry`, `proposed_vocabulary_value`; confirming and rejecting reuse the existing `confirm_proposal` and `reject_proposal`), reason ids (`read_from_pack`, `web_supported`, `no_barcode_found`, `unknown_value`, `person_in_photo`, `model_unreadable`, `budget_stopped`). The admin contract and its lint bind v4.
+  - The proposal's output schema carries `person_in_photo` per photo (keyed by `photo_id`; a photo with the flag is deleted, its state becomes `person_removed`). Lint: the only free-text fields are the two read-only response fields named above (and none if T2 says no); no request carries text; every attribute value is a vocabulary id (the existing lint and a test that fails on a free string).
   - Tests: `contracts/test/admin.test.mjs`; the existing audit tests pass for v1 to v3 unchanged.
 
 ### M11-T5 Backend: visits, photo upload and the private prefix
-- status: todo (waits for T3)
+- status: todo (waits for T3; first backend task of the shop capture path, no model)
 - owner: backend-engineer
-- batch: backend-1
+- batch: capture-server
 - depends: M11-T3, M4-T36, M4-T37
-- implements: M11-T1's ADR points (a), (b), (f), (g); ADR 0016; CLAUDE.md invariants 1, 3 and 9
+- implements: ADR 0088 points 1 to 8; ADR 0016; CLAUDE.md invariants 1, 3 and 9
 - acceptance:
   - The routes of T3 behind the operator authorizer (403 without the operator claim; an app-pool token never passes: table test). The operator id comes from the token only.
-  - The presigned PUT is for one key under `operator-captures/<visit_id>/<capture_id>.jpg`, a fixed content type and size limit, short expiry; completion checks that the object exists and is a JPEG, strips all metadata (EXIF, GPS) through the existing strip function of the label photo path (test: a fixture with GPS has none afterwards), refuses another type or too large a file, and stores a capture item with state `uploaded`. A second completion of the same capture is a no-op (retry safe, as the upload queue retries).
-  - Deleting a capture deletes every version of its object; deleting a visit's last capture keeps the visit record.
+  - The presigned POST is for one key `uploads/operator/<photo_id>.jpg` (raw staging, ADR 0016), a fixed content type and size limit, short expiry; completion checks that the object exists and is a JPEG, strips all metadata (EXIF, GPS) through the existing strip function of the label photo path, refuses another type or too large a file, and writes the stripped copy as a new object `operator-captures/<visit_id>/<capture_id>/<photo_id>.jpg` (the raw object is never written there), then stores the photo item with state `uploaded`, under its bag item. A bag takes at most 6 photos: the cap counts uploaded plus pending photos (a pending target counts for 15 minutes), and a retry of the same photo reuses its `photo_id`, so retries never lock a bag (a seventh upload target is refused with 409; tests for both). Test: with a GPS fixture, no version of any `operator-captures/` key holds GPS or EXIF (check every version in the S3 fake). A second completion of the same photo is a no-op (retry safe, as the upload queue retries).
+  - Deleting a photo deletes every version of its object; deleting a bag deletes all its photos and their versions; deleting a visit's last capture keeps the visit record.
   - Photos are never returned by any app route (test over the app routes) and only through the admin photo route.
   - Tests with the S3 fakes of `backend/test/s3-fakes.ts`: `backend/test/admin/captures.test.ts`.
 
@@ -6745,11 +6851,12 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
 - batch: backend-1
 - depends: M11-T4, M11-T5, M11-T2
 - needs: human. The owner's answers to M11-T2 items 1 to 3 (cost cap, EU region or profile, third party). Until then the task may only be built against a fake model client; it is not marked done and nothing calls a real model.
-- implements: M11-T1's ADR points (c), (d), (f); ADR 0048 points 3 and 9 (as amended); CLAUDE.md invariants 5, 6, 7, 8
+- implements: ADR 0088 points 9 to 13; ADR 0048 points 3 and 9 (as amended); CLAUDE.md invariants 5, 6, 7, 8
 - acceptance:
   - A `ModelClient` port with one method (photo bytes and a fixed instruction in, a structured result out) and one adapter that calls Amazon Bedrock with the AWS SDK (no third-party SDK) in the configured region only; a test fails if the configured region is not an eu- region or the profile is not an EU profile (invariant 6). The model id and region come from stage configuration; no key exists (IAM role only).
-  - The start route writes a run item and one queue message per photo (T10); the worker reads one photo from the private prefix, calls the model once with an output schema (a closed JSON of vocabulary ids, the closed person flag and the optional name and maker per T2), and stores the raw result only as the structured, validated output (no free model text is kept beyond the two named fields).
-  - Per-run cap (photos), per-photo cap (model turns, queries), deadline per call, and a month-to-date spend counter in the table updated from the token counts the model returns; a run, or a photo, refused once the stage's monthly cap would be exceeded (a `budget_stopped` reason, item stays unanalysed and can be retried next month or after the owner raises the cap). A test with the fake client for: the cap stops runs, a retry after a failure does not double count, a photo with the person flag is deleted at once and counted, a model error leaves the item retryable.
+  - The start route writes a run item and one queue message per bag (T19), taking whole bags up to the cap of 100 photos; the worker reads all photos of one bag from the private prefix (up to 6), calls the model once for the bag with those images and an output schema (a closed JSON of vocabulary ids, the closed person flag per photo (keyed by image position, mapped to `photo_id` by the server) and the optional name and maker per T2), and stores the raw result only as the structured, validated output (no free model text is kept beyond the two named fields).
+  - Test: the fake model returns the person flag per image position; the server maps it to `photo_id`, deletes exactly the flagged photos, counts `person_removed`, and a malformed or missing position makes the bag `model_unreadable`.
+  - Per-run cap (photos, whole bags only), per-bag cap (model turns, queries), deadline per call, and a month-to-date spend counter in the table updated from the token counts the model returns; a run, or a photo, refused once the stage's monthly cap would be exceeded (a `budget_stopped` reason, item stays unanalysed and can be retried next month or after the owner raises the cap). A test with the fake client for: the cap stops runs, a retry after a failure does not double count, a photo with the person flag is deleted at once and counted, a model error leaves the item retryable.
   - Every run, and each stop, writes an audit record (ids and counts only, `mode = proposed`, version = the model id pattern-bounded); a failed audit write does not lose a proposal.
   - Tests: `backend/test/admin/capture-analysis.test.ts` with a fake client; no network call in tests.
 
@@ -6789,22 +6896,34 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - The name and maker (if present) are not applied by the route: the operator enters them in the entry form of M8-T17 (test: the confirm body has no text field).
   - Tests: `backend/test/admin/capture-decisions.test.ts`; the existing M8-T10 tests pass unchanged.
 
-### M11-T10 Infra: capture prefix, analysis queue and routes
-- status: todo (waits for T3 and T4; deploy later)
+### M11-T10 Infra: capture prefix and capture routes
+- status: todo (waits for T3; deploy is M11-T17)
 - owner: infra-engineer
-- batch: infra
-- depends: M11-T3, M11-T4, M4-T38, M8-T15
+- batch: capture-server
+- depends: M11-T3, M4-T38 (done; the former dependency on M8-T15 is dropped on 2026-12-09: the capture routes need the admin API and the photo bucket, not the own-database routes; if both tasks touch `infra/src/admin.ts`, the later one rebases)
 - implements: M11-T1's ADR (resources); CLAUDE.md invariants 5, 6, 9
 - acceptance:
-  - The new admin routes use the operator authorizer only (template test: none on the app authorizer). Captures go to the `operator-captures/` prefix of the existing photo bucket with a lifecycle rule (90 days, noncurrent versions 1 day later) and no public or app-role access (template test: the app functions have no permission on the prefix; only the admin functions read, write and delete it).
-  - A standard SQS queue and a dead-letter queue `cupmark-<stage>-capture-analysis` (pay per request, retention and a visibility timeout set to the worker's deadline, a small maximum receive count), a worker Lambda `cupmark-<stage>-admin-capture-worker` with reserved concurrency of a small number (no provisioned concurrency), log group retention set. Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the app pool and routes unchanged, no other project's resource referenced.
-  - docs/05 (components) and docs/06 (cost lines: S3, SQS, Lambda as estimates) updated; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
+  - The capture routes of T3 (visits, photo upload targets, completion, listing, delete) on the admin HTTP API behind the operator authorizer only (template test: none on the app authorizer), served by a function `cupmark-<stage>-admin-capture` from T5's entry with reserved concurrency (no provisioned concurrency), a log group with retention set, its own role (never a widened read or write role).
+  - Captures go to the `operator-captures/` prefix of the existing photo bucket with a lifecycle rule (expire 90 days, noncurrent versions 1 day later) and no public or app-role access (template test: the app functions have no permission on `operator-captures/`; only the capture function reads, writes and deletes it). The capture function's role allows exactly: `s3:PutObject` and `s3:GetObject` on `uploads/operator/*` (the presigned POST target, and reading the raw upload to check and strip it), and read, write and delete of objects and versions on `operator-captures/*`; the template test allows exactly this and nothing else. The app functions' grant on `uploads/*` (ADR 0016) is narrowed to exclude `uploads/operator/`, or the 2-day reach is recorded in the ADR and docs/05. A CORS rule on the photo bucket allows `POST` from the admin hosting's origin only (a presigned POST needs POST in the rule) (from M4-T39's output), nothing else added.
+  - Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the app pool and routes unchanged, no other project's resource referenced. docs/05 (components) and docs/06 (cost lines: S3, Lambda as estimates) updated; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
+  - Raw uploads land under `uploads/operator/` (ADR 0088 point 4), covered by the existing 1-day rule of `uploads/` (and noncurrent versions 1 day later); template test that this rule exists and applies to that key, so no raw upload with metadata outlives about 2 days. The capture function's permissions: write on `uploads/operator/` and `operator-captures/`, read and delete (object and versions) on `operator-captures/` only; the delete actions are not in the guardrail boundary today (ADR 0016), so the owner must approve the boundary change first (ADR 0088 Open item 2); `cdk diff` shows it.
+  - The analysis queue, its dead-letter queue, the worker and the analysis routes are not here: they are M11-T19.
+
+### M11-T19 Infra: analysis queue, worker and analysis routes
+- status: todo (added 2026-12-09, split out of T10 so the capture path is not held by the analysis half; waits for T4, T6 and T10)
+- owner: infra-engineer
+- batch: infra-2
+- depends: M11-T4, M11-T6, M11-T10
+- implements: M11-T1's ADR (resources); CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - The 30-day sweep (ADR 0088 point 8): a daily schedule and a function `cupmark-<stage>-admin-capture-sweep` (own role, delete on `operator-captures/*` only) that deletes the photos, objects and versions, and capture items of visits decided 30 days ago; a test with a fake clock (a visit decided 29 days ago keeps its photos, 31 days loses them; an undecided visit is left to the 90-day lifecycle). Its logic is a backend function written in the same batch (or a backend task added when this task is planned).
+  - A standard SQS queue and a dead-letter queue `cupmark-<stage>-capture-analysis` (pay per request, retention and a visibility timeout set to the worker's deadline, a small maximum receive count), a worker Lambda `cupmark-<stage>-admin-capture-worker` with a small reserved concurrency (no provisioned concurrency), log group retention set; the analysis, run and proposal routes of T4 on the operator authorizer only; the worker role reads and deletes under `operator-captures/` only. Template tests as in T10 (no NAT, VPC, WAF, fixed fee; names and tags; app pool and routes unchanged). docs/05 and docs/06 updated; `cdk synth` and `npm test` pass. Not deployed.
 
 ### M11-T11 Infra: model permission and the spend alarm
 - status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
 - owner: infra-engineer
 - batch: infra
-- depends: M11-T10, M11-T6, M11-T2
+- depends: M11-T19, M11-T6, M11-T2
 - needs: human. The owner's answers to M11-T2 items 1 and 2 (cap value, region or EU profile); model access enabled in the console is M11-T14.
 - implements: M11-T1's ADR; ADR 0048 point 9 conditions; CLAUDE.md invariants 5, 6, 7, 8
 - acceptance:
@@ -6813,43 +6932,64 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - `cdk synth` and `npm test` pass. Not deployed.
 
 ### M11-T12 Admin page: the capture view (phone first)
-- status: blocked (waits for M4-T40 and T39 and for T5; no model needed)
+- status: todo (2026-12-09: builds after M4-T56 (the page shell), M11-T5 and M11-T10 are merged; no model needed)
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40; no framework, no third-party script, invariant 7)
-- batch: admin-page
-- depends: M4-T40, M11-T5, M11-T10
-- implements: M11-T1's ADR points (a), (b), (f); ADR 0048 (page rules); M4-T40's phone-first requirement
+- batch: capture-page
+- depends: M4-T56, M11-T5, M11-T10 (M4-T40's other views are not needed)
+- implements: ADR 0088 points 1 to 8; ADR 0048 (page rules); M4-T40's phone-first requirement
 - acceptance:
-  - A "Shop visit" view reached from the bottom menu: pick a shop kind from the closed list (large buttons, no typed field), start a visit, then one large capture button that opens the phone camera (`<input type="file" accept="image/*" capture="environment">`) and takes photo after photo in a row without leaving the view; a counter and a strip of thumbnails; a first-time notice "packaging only, no people" that must be acknowledged once per session (test).
-  - A queue in the browser (IndexedDB, no server state, never in `localStorage`): each photo is resized on the phone to a long edge of at most 1600 px as JPEG before queueing, uploaded one at a time by the presigned PUT of T5 with retries and backoff, survives a page reload and a lost connection, resumes on `online`, shows per-photo state (waiting, uploading, uploaded, failed with a retry button), and a confirmed delete of a capture. The app shell works offline when already loaded (a same-origin service worker with no third-party code; the CSP of M4-T39 allows it, test).
+  - A "Shop visit" view reached from the bottom menu: pick a shop kind from the closed list (large buttons, no typed field), start a visit, then one large capture button that opens the phone camera (`<input type="file" accept="image/*" capture="environment">`) and works bag by bag: "New bag" starts a bag, the capture button takes the photos of that bag one after another (1 to 6; the button is disabled at 6), "Next bag" closes it and starts the next; each bag shows as a small strip of its photos with add and delete per photo and a confirmed delete of the whole bag; an optional angle choice per photo from the closed list (front, back, side, other) as large buttons, not required; a counter of bags and photos; a first-time notice "packaging only, no people" that must be acknowledged once per session (test).
+  - A queue in the browser (IndexedDB, no server state, never in `localStorage`): each photo is resized on the phone to a long edge of at most 1600 px as JPEG before queueing (1600 keeps the small print on the back readable; 1280 px is the fallback), uploaded one at a time by the presigned POST of T5 with retries and backoff, survives a page reload and a lost connection, resumes on `online`, shows per-photo state (waiting, uploading, uploaded, failed with a retry button), and a confirmed delete of a photo or a bag. The app shell works offline when already loaded (a same-origin service worker with no third-party code; the CSP of M4-T39 allows it, test).
   - Tap targets of at least 44 px, one column, no horizontal scroll at 360 px, safe areas, light and dark mode (the same tests as M4-T40).
-  - Tests (Vitest with jsdom and a fake IndexedDB): queue order, retry with backoff, resume after a reload, no upload without the notice, resize limit, the view has no text input (`scripts/check-no-free-text.sh` passes with no allowance in `admin/`), the built page still loads no external script or style. Not deployed by this task.
+  - Tests (Vitest with jsdom and a fake IndexedDB): bag grouping and order, the sixth-photo limit, queue order, retry with backoff, resume after a reload, no upload without the notice, resize limit, the view has no text input (`scripts/check-no-free-text.sh` passes with no allowance in `admin/`), the built page still loads no external script or style. Not deployed by this task.
 
 ### M11-T13 Admin page: the analysis button and the review view
 - status: blocked (waits for T12 and T9; the owner's answers of T2)
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40)
-- batch: admin-page
+- batch: admin-page-2
 - depends: M11-T12, M11-T9, M8-T17
-- implements: M11-T1's ADR points (c), (d), (e); ADR 0048 point 8; ADR 0069 point 5
+- implements: ADR 0088 points 9 to 13; ADR 0048 point 8; ADR 0069 point 5
 - acceptance:
-  - On a visit: a button "Analyse with Claude" that first shows the dry run (photo count, per-run cap, the cost range and whether the month's cap would be exceeded), asks for confirmation, then shows the run state (polling, count of photos done, spend so far); a stop reason such as `budget_stopped` is shown with its reason id label.
-  - A review list of the visit's proposals as stacked cards: the photo, the picks as labels from the vocabulary, the reason id, the version, the web-supported flag, a duplicate marker; confirm and reject with the dry-run result and a confirmation dialog that fits a small screen; vocabulary proposals in a separate section, each with a note that confirming only records the decision and opens a contract task. Name and maker, if the owner allowed them, are shown as text (`textContent`, test with markup), with no copy button into an entry other than the operator typing them in the M8-T17 form.
+  - On a visit: a button "Analyse with Claude" that first shows the dry run (bag and photo count, per-run cap, the cost range and whether the month's cap would be exceeded), asks for confirmation, then shows the run state (polling, count of bags done, spend so far); a stop reason such as `budget_stopped` is shown with its reason id label.
+  - A review list of the visit's proposals as stacked cards: the bag's photos as a strip (front, back, side), the picks as labels from the vocabulary, the reason id, the version, the web-supported flag, a duplicate marker; confirm and reject with the dry-run result and a confirmation dialog that fits a small screen; vocabulary proposals in a separate section, each with a note that confirming only records the decision and opens a contract task. Name and maker, if the owner allowed them, are shown as text (`textContent`, test with markup), with no copy button into an entry other than the operator typing them in the M8-T17 form.
   - A photo flagged as a person is not shown (placeholder with its reason id). Every decision appears in the audit log view.
   - Tests: Vitest with jsdom from fixed responses (`admin/test/capture-review.test.ts`): the dry-run and confirm flow, budget stop display, markup in a name, the vocabulary section; the page still loads no external script. Not deployed by this task.
 
-### M11-T14 Human: model access, search key and dev deploy
-- status: blocked (owner action; waits for M11-T2, T6, T10, T11 and T13)
+### M11-T14 Human: model access, search key and dev deploy of the analysis
+- status: blocked (owner action; waits for M11-T2, T6, T19, T11 and T13; the capture path deploys earlier through M11-T17)
 - owner: human
-- depends: M11-T2, M11-T11, M11-T13
+- depends: M11-T2, M11-T11, M11-T13, M11-T18
 - needs: human. In the AWS console (dev account, eu-central-1): enable model access for the chosen Claude model or EU inference profile (and fill in any use-case form the model maker requires); confirm the chosen region or profile shows only EU regions; with search option B or C create the key parameter (never in the repo, chat or an issue); confirm the cap numbers. The lead may then deploy the dev stage under ADR 0054 with the job switch still off and turn it on for the phone check; no prod deploy. A GitHub issue with the label `human` lists these steps.
 - acceptance:
-  - A one-photo dry run in dev (the owner's own packaging photo) returns a proposal; the audit record and the spend counter are written; with the cap set to zero the job refuses with `budget_stopped`. The first dev bill line for the model is noted in docs/06 against the estimate.
+  - A one-bag dry run in dev (the owner's own packaging photos, front and back) returns a proposal; the audit record and the spend counter are written; with the cap set to zero the job refuses with `budget_stopped`. The first dev bill line for the model is noted in docs/06 against the estimate.
 
-### M11-T15 Human: shop walk and phone check
-- status: blocked (owner action; waits for M11-T14)
+### M11-T15 Human: phone check of the analysis in a shop
+- status: blocked (owner action; waits for M11-T14; the first capture-only walk is M11-T18)
 - owner: human
 - depends: M11-T14
 - acceptance:
-  - A GitHub issue with the label `human` lists, one at a time on the phone in a shop: sign in with the code; start a visit; photograph at least 20 bags in a row (the page stays fast); switch the phone to flight mode for five photos and back (they upload by themselves); a photo with a person in it is removed and counted; press "Analyse with Claude", read the cost range, confirm; review the proposals (right bag? right picks? anything invented?); confirm one and reject one; the confirmed one is a draft and not in the app until published; the cost of the visit against the estimate. Findings become fix tasks.
+  - A GitHub issue with the label `human` lists, one at a time on the phone in a shop: sign in with the code; start a visit; photograph at least 20 bags in a row, each with a front and a back photo (the page stays fast); switch the phone to flight mode for five photos and back (they upload by themselves); a photo with a person in it is removed and counted; press "Analyse with Claude", read the cost range, confirm; review the proposals (right bag? right picks? anything invented?); confirm one and reject one; the confirmed one is a draft and not in the app until published; the cost of the visit against the estimate. Findings become fix tasks.
+
+### M11-T17 Dev: deploy the admin page hosting, operator login and capture routes
+- status: blocked (waits for M4-T39, M4-T56, M11-T10, M11-T12 merged; the owner's approvals 1 and 2 of the Queue order)
+- owner: infra-engineer (run by the Mac lead under ADR 0054)
+- batch: alone (deploy)
+- depends: M4-T39, M4-T56, M11-T10, M11-T12
+- needs: human. The owner's yes to the cost (0 to 1 EUR a month for hosting, cents for capture storage) and to the dev deploy; a `human` issue is opened when the dependencies are merged. Any deploy hold the lead has recorded applies.
+- implements: ADR 0054; ADR 0048 point 1; CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - `cdk diff` of the dev stage shows only `cupmark-` changes (the operator pool, the admin API with its read function and capture function, the hosting bucket, distribution, origin access control and response headers policy, the admin API's CORS for the distribution's origin only, and the capture function and its routes); anything else, a WAF, a fixed-fee resource or a resource of another project, stops the task. The admin write function of M4-T50 is not part of it.
+  - The deploy step builds `admin/` (`npm ci`, `npm run build`), uploads `admin/dist/*` to the bucket of the stack output `AdminSiteBucketName` and writes `config.json` next to it, `{"clientId": OperatorClientId, "userPoolId": OperatorUserPoolId, "signInDomain": OperatorHostedDomain, "apiUrl": AdminApiUrl}`, from the stack outputs (taken over from M4-T39). Caching is off, so no invalidation is needed. It also waits for the human change of `CupmarkCfnExecution` for CloudFront (docs/05, 'Deploy blocker and proposed policy change'); no deploy happens before it is applied.
+  - After the deploy the admin routes answer 401 without a token and refuse an app-pool token; the page's address (the distribution's default domain) loads over HTTPS with the strict content security policy; the existing smoke checks pass. The task note records the commit, the time and the result. Prod is not touched.
+
+### M11-T18 Human: operator logins and the first capture-only shop walk
+- status: blocked (owner action; waits for M11-T17)
+- owner: human
+- batch: alone (human)
+- depends: M11-T17
+- needs: human. Create one login per admin in `cupmark-dev-operator` with TOTP (the owner or the deputy; credentials never go through the lead). Then on the phone, one step at a time: open the page, sign in, start a visit with a shop kind, photograph at least 20 bags in a row, put the phone in flight mode for five photos and back (they upload by themselves), reload the page mid-queue (nothing lost), delete one capture. Packaging only, no people. A `human` issue with this checklist is opened when T17 is done. Findings become fix tasks.
+- acceptance:
+  - The owner reports the sign-in works and the photos are counted as uploaded in the visit list. No analysis is run: the analysis button does not exist yet (M11-T13).
 
 ### M11-T16 Admin page: operator note (only if the owner approves the exception)
 - status: removed (owner, 2026-12-07: no typed note, invariant 1 stays intact)
@@ -6861,10 +7001,114 @@ Estimates (ESTIMATE, not measured, prices not checked online; to be replaced by 
   - A contract change marks one operator-only field with `x-free-text: operator_note`, request and read-only response, `maxLength` bounded, rejected by the app lint everywhere else; the page has exactly one new typed input in one named file, rendered as text only; the note is stored with the capture, deleted with it, never in an audit record, a log, an app answer or the model input (tests). `scripts/check-no-free-text.sh` allows exactly that file.
 
 ### Proposed additions (not in the backlog, for the owner or the lead)
-- A barcode read from the photo with the phone's own barcode reader on the capture page (browser BarcodeDetector where available) so the proposal needs no model for the barcode; not planned, because support on iOS Safari is not verified.
-- Using a captured package photo as a curated entry's picture: ADR 0069 point 6 allows only a contributor's photo, so this would need a new decision and the lawyer (D5).
+- (Planned since 2026-12-09, no longer proposals: the barcode scan on the capture page is ADR 0088 addendum 3, M11-T25 to T28; using a captured photo as a coffee's fallback picture is addendum 2, M11-T21 to T24 and T29, which amends ADR 0069 point 6 for the switched-on case and stays dark in prod until the lawyer, D5.)
 - A per-visit "unpublish all drafts" button, if a bad run fills the review queue.
 - Showing the month's model spend on the admin page's health view (a read route).
+
+### M11-T20 Operator: carry confirmed catalogue entries and pictures from dev to prod
+- status: blocked (needs prod to exist with its own approval and cap; the lawyer answer of M8-T29 for shop photos as catalogue pictures; owner decision 2026-12-09, ADR 0088 addendum)
+- owner: backend-engineer
+- depends: M11-T9, M8-T29, M11-T22, M11-T24
+- implements: owner request 2026-12-09 ("the pictures taken I will want to later also be used for the prod environment"); ADR 0088 addendum 2 (the entry's `capture_image_id` copy carries over only after T24, with a new id under prod's own `catalogue/` prefix; prod's switch is separate); only the results carry over, raw capture photos still expire
+- acceptance:
+  - A controlled operator step (dry run first, then a confirmed run, audited with the audit/v4 process) copies confirmed catalogue entries and their chosen picture (the stripped, resized copy) from the dev stage to prod; it never copies raw capture photos or unconfirmed proposals; it reads only `cupmark-` resources and writes only to the prod stage's own resources, with prod credentials a human supplies.
+  - A photo that was flagged with a person is never copied; every copy is listed with ids and counts; no secret in the repo; no new fixed-fee resource.
+  - Tests with fakes for both stages; the lawyer's answer is recorded in the task before the first real run.
+
+### M11-T21 Contract: choose and remove a coffee's fallback picture from a capture photo
+- status: done (2026-12-09, contract-keeper, in the T3 batch: the capture-picture routes, a shared dry run, `capture_image_id` on the entry read, audit ids in v4; the contract does not need M8-T11, its backend task T22 does; tests pass; reviewer approval open)
+- owner: contract-keeper
+- depends: M11-T3 (the contract part needs no M8-T11; M11-T22, the backend task, depends on M8-T11 for the entry and its picture rules)
+- implements: ADR 0088 addendum 2 points 2 to 5; ADR 0051; CLAUDE.md invariants 1 and 2
+- acceptance:
+  - `contracts/admin.openapi.yaml` gains `POST /admin/curated_entries/{entry_id}/capture_picture` (body: a server-generated `photo_id` of a capture photo, no text; dry run sibling and `confirmation_id` as ADR 0051) and `DELETE /admin/curated_entries/{entry_id}/capture_picture`, and a sibling `POST /admin/curated_entries/{entry_id}/capture_picture/dry_run` (body: a closed `action` id `choose` or `remove`, and the `photo_id` for `choose`; returns the effect and a `confirmation_id`) as ADR 0051 requires, both writes taking that `confirmation_id`; the entry read of the admin API shows `capture_image_id` (response only). The flag is `person_in_photo` (T4's per-photo flag): a photo with that flag, whose state is `person_removed`, is refused with 409 (the 409 guards the people rule: a flagged photo is deleted and can never become a picture), as is a photo of another state than `uploaded`; no body field is text.
+  - The app's `contracts/openapi.yaml` is NOT changed: the picture reaches the app through the existing `Bean.curated.image_id` and `GET /catalogue_images/{image_id}`. A test pins that the app contract and its lint are untouched and that no app schema has a field named `capture_image_id`. If the check against `ios/Cupmark/` (M8-T20) shows the app needs a field, this task stops and says so instead of adding it.
+  - `audit/v4` gains the decision ids `capture_picture_chosen` and `capture_picture_removed`; v1 to v3 unchanged. Tests: `contracts/test/admin.test.mjs`; the version bump is noted in `contracts/README.md`.
+
+### M11-T22 Backend: promote a capture photo to a fallback picture, precedence and the switch
+- status: todo (waits for T21, T5 and M11-T9; built dark)
+- owner: backend-engineer
+- depends: M11-T21, M11-T5, M11-T9, M8-T11
+- implements: ADR 0088 addendum 2; ADR 0069 point 6 (server copy); ADR 0067 (switch pattern); CLAUDE.md invariants 1, 3, 5, 9
+- acceptance:
+  - The two routes of T21 behind the operator authorizer. Choosing reads the stripped capture photo (never the raw staging object), checks that it is a JPEG with a long edge of at most 1600 px, writes a new `catalogue/<image_id>.jpg` through the catalogue store (`backend/src/images/catalogue-store.ts`) with a new id each time, stores `capture_image_id` on the entry and writes the audit record with ids only. Choosing again replaces the pointer (new id). Removing clears the pointer, writes the audit record and deletes the object (and its versions) if the delete permission of ADR 0088 addendum 2 Open (c) is granted, else it only clears the pointer (test for both).
+  - The photo bucket copy survives the capture expiry: a test with a fake clock removes the capture photo (point 8 and its sweep) and the catalogue copy is still served by `GET /catalogue_images/{image_id}`.
+  - **Precedence (the core test table).** `curated.image_id` in an app read is: the entry's own promoted picture if it has one; else (only while the switch is on) the `capture_image_id` when the bean has no CoffeeDB picture and no Open Food Facts `image_id`; else absent. Cases: own picture beats capture; CoffeeDB or Open Food Facts picture beats capture; no source gives capture; when an Open Food Facts picture appears later the capture picture is no longer returned, with no write; switch off or unset gives exactly today's answers (a test that runs the existing M8-T9 read tests with the switch off and with no `capture_image_id`, unchanged); a person-flagged photo can never be set.
+  - Not tested: "CoffeeDB beats capture on a curated bean", because a bean with `catalogue_coffee` never has `curated` (ADR 0069); the cases "Open Food Facts beats capture" and "own picture beats capture" cover the order.
+  - The switch `/cupmark/<stage>/capture-pictures-enabled`, `on` only, cached at most 60 seconds, off when missing, invalid or unreadable (as ADR 0067's), never in the repository; the account export and the app routes never return `capture_image_id` by name.
+  - Tests: `backend/test/admin/capture-picture.test.ts` and the extended read tests. No new resource. The infra part is a separate task, M11-T29, owned by infra-engineer.
+
+### M11-T23 Admin page: choose and remove the fallback picture
+- status: todo (waits for T22 and M11-T13's review card; built dark)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
+- depends: M11-T22, M11-T13
+- implements: ADR 0088 addendum 2 point 2
+- acceptance:
+  - On the proposal's review card and the entry view: the bag's photos as a strip with the front photo preselected, a button "Use as picture" and, when set, a preview with "Remove picture" (confirmation dialog with the dry-run result); a photo flagged as a person is not offered; a note on the page says the picture is a fallback that a roaster's, CoffeeDB's or Open Food Facts's picture replaces, and that it is switched off for the app until the lawyer's answer. No text field (`scripts/check-no-free-text.sh` passes with no allowance).
+  - Tests (jsdom): preselect, refuse a flagged photo, choose, replace, remove, and the page still loads no external script.
+
+### M11-T24 Human: lawyer answer or written go before the capture pictures are switched on
+- status: blocked (owner action; M8-T29 lawyer questions)
+- owner: human
+- depends: M11-T22, M8-T29
+- needs: human. A GitHub issue with the label `human`, created by the lead when T22 is merged. Owner addition 2026-12-09: the dev stage has the switch ON during the test phase. (1) The lead sets `/cupmark/dev/capture-pictures-enabled` to `on` after T22 is deployed to dev (a lead action under ADR 0054, not a builder task) and notes it in the dev deploy note; the owner checks on the phone that a captured coffee shows its photo and that a better source replaces it; The dev switch before the lawyer is acceptable only while dev has internal testers only (ADR 0023, ADR 0036); if external testers join, the lead switches it off first. (2) before prod: the lawyer's answer on packaging artwork, people caught by chance and shop permission, or the owner's written go for prod; prod has its own switch, default off, and its own yes (M11-T20).
+- acceptance:
+  - The dev switch state is recorded in the dev deploy note; the lawyer's answer or the go for prod is recorded in docs/07 (D5) and the ADR before any prod switch. The app needs no build for the switch.
+
+### M11-T25 Contract: the barcode of a bag and the operator lookup
+- status: done (2026-12-09, contract-keeper, folded into the T3 batch: `ean` on the bag, `PUT /admin/captures/{capture_id}/ean`, `GET /admin/barcodes/{barcode}`; admin 0.5.0; tests pass; reviewer approval open)
+- owner: contract-keeper
+- depends: M11-T3
+- implements: ADR 0088 addendum 3; ADR 0051; CLAUDE.md invariants 1 and 2
+- acceptance:
+  - `contracts/admin.openapi.yaml`: the bag (capture) gets an optional `ean` (pattern `^[0-9]{8,14}$`; checksum-validated server-side, 400 on failure; a 12 or 13 digit code is stored as 13 digits); set by a new `PUT /admin/captures/{capture_id}/ean` (body: the `ean`). ADR 0051's dry-run and `confirmation_id` rule is for writes that change other records; this one changes only the bag's own record, like the upload target of T3, so the lint exemption is listed with the route (no write route without a stated reason). Setting it is not audited separately; deleting the bag is; returned by the bag list. `GET /admin/barcodes/{barcode}` (read only; `barcode` the same pattern; answer: `known`, a closed `source` id of `catalogue`, `curated`, `open_food_facts`, and the coffee's `name` read-only marked `x-free-text-from`, absent when unknown).
+  - No new request string except the digit pattern; the lint passes with no new `x-free-text` marker on a request, and `scripts/check-no-free-text.sh` passes. The app's `contracts/openapi.yaml` and its lint are untouched (test). `audit/v4` is not extended (the lookup is a read; setting the code is part of the bag). Tests: `contracts/test/admin.test.mjs`; version bump noted in `contracts/README.md`.
+
+### M11-T26 Backend: operator barcode lookup and the bag's barcode
+- status: todo (waits for T25 and T5)
+- owner: backend-engineer
+- depends: M11-T25, M11-T5
+- implements: ADR 0088 addendum 3; CLAUDE.md invariants 1, 3
+- acceptance:
+  - `GET /admin/barcodes/{barcode}` behind the operator authorizer (403 for an app token: table test). It is CACHE-ONLY (ADR 0088 addendum 3): it reads `lookupBarcode` of `backend/src/api/catalogue.ts` and an Open Food Facts product that is already cached; it makes no outbound fetch, writes no cache entry and no image copy (the app's Open Food Facts route does both, so it is not reused as it is), counts against no user's cap, and needs no new IAM permission (test with a fake store and a fake fetch that fails the test if called). Anything not in those two caches is answered as unknown. It returns the closed source id and the name, takes no user id, and the app's routes and their authorizer are unchanged (test). No CoffeeDB call (ADR 0067).
+  - `PUT /admin/captures/{capture_id}/ean` stores the code on the bag after the GS1 check digit passes (valid and invalid fixtures for EAN-13, UPC-A, EAN-8 and a 14-digit code; 400 on a bad digit); a 12 digit code is stored as 13 digits.
+  - Tests: `backend/test/admin/barcodes.test.ts`; the existing barcode tests pass unchanged.
+
+### M11-T27 Spike: choose the barcode decoder for the capture page
+- status: todo (can start any time after T1; no deploy)
+- owner: backend-engineer (plain TypeScript, as M4-T40)
+- depends: M11-T1
+- implements: ADR 0088 addendum 3 ("Decoding on the phone")
+- acceptance:
+  - The decoder options of the addendum are tried against a set of at least 20 real barcode photos of coffee bags (the owner's; fixtures with no person in them, or generated test images): (b) a pure-JavaScript ZXing port first; (a) a WebAssembly zxing-cpp build only if (b) reads too few. The task records the licence text of each (permissive only; anything else stops and asks the owner), the added bytes, the read rate and the time per photo on a phone-class device, whether `BarcodeDetector` exists in the target browser (checked on the owner's phone and by documentation), and the CSP effect (`'wasm-unsafe-eval'` for (a) in `infra/src/admin-site.ts`, none for (b)).
+  - The result is an addendum line in ADR 0088 with the chosen library, version pinned by lockfile, and the decision about the CSP; no decoder is fetched at runtime (the build bundles it; a test that the built page loads no external script). A decoder that cannot read the photos reliably leaves the page without scanning (the capture path does not depend on it).
+
+### M11-T28 Admin page: scan a bag's barcode
+- status: todo (waits for T26, T27 and T12)
+- owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
+- depends: M11-T26, M11-T27, M11-T12 (and M11-T30 if the wasm decoder is chosen)
+- implements: ADR 0088 addendum 3
+- acceptance:
+  - In a bag, a "Scan barcode" button opens the same camera file input and decodes the still photo on the phone with the decoder of T27 (`BarcodeDetector` first where present); no `getUserMedia`, no live stream, no typed digits (test: the view has no text or number input; `scripts/check-no-free-text.sh` passes with no allowance). The digits are validated (check digit) on the page and by the server.
+  - A known code shows "Known coffee: <name> (source)" and says that the front photo is not needed, the back and detail photos are still welcome, and the bag may be closed with none; an unknown or unreadable code shows nothing different and the operator photographs as usual. The code is stored on the bag with T26's route; offline, the code is queued with the bag like a photo and sent when the connection is back (the lookup shows once online).
+  - Tests (jsdom with a fake decoder and a fake lookup): known, unknown, unreadable, invalid check digit, offline queue; the built page still loads no external script and the CSP stays as T27 decided.
+
+### M11-T29 Infra: switch parameter and permissions for the fallback picture
+- status: todo (waits for T22's code; shown in `cdk diff`, not deployed by this task)
+- owner: infra-engineer
+- depends: M11-T22, M11-T10
+- implements: ADR 0088 addendum 2 points 3 and 5; CLAUDE.md invariants 5 and 9
+- acceptance:
+  - The app API function gets `ssm:GetParameter` on `/cupmark/<stage>/capture-pictures-enabled` only (a standard parameter, off when missing) and an environment variable naming it; the admin API function gets `s3:PutObject` and `s3:DeleteObject` (and the version delete action) on `catalogue/*` of the photo bucket only. The delete actions are outside the guardrail boundary (ADR 0016): the change is listed in the PR for the owner's approval before any deploy (ADR 0088 Open item 2 and addendum 2 Open (c)).
+  - Template tests: exactly these grants and no wider one, the parameter name and tags (`project=cupmark`), no fixed-fee resource, the app pool and routes unchanged. Setting the value `on` in dev is the lead's action under ADR 0054, not part of this task.
+
+### M11-T30 Infra: allow WebAssembly in the admin page's content security policy (only if T27 picks the wasm decoder)
+- status: todo (conditional: closed as not needed if T27 picks the pure-JavaScript decoder)
+- owner: infra-engineer
+- depends: M11-T27
+- implements: ADR 0088 addendum 3 (decoder)
+- acceptance:
+  - `contentSecurityPolicy` in `infra/src/admin-site.ts` gets `'wasm-unsafe-eval'` in `script-src` and nothing else changes (no `unsafe-eval`, no external host); template test with the exact policy string; the wasm file is served from the same origin. Not deployed by this task.
 
 ## M12 Early appeal and offers
 
@@ -7930,6 +8174,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - A "Recent" section at the top of each list shows the roasters and coffees the person last opened or used for a bag (at most a constant number, newest first), built from ids already in the local store (no new store schema; if one is needed, stop and split); empty until there is a first use, then the section does not show; recents are never sent, logged or exported beyond what the store already does.
   - No typed text anywhere: no text field, search bar or `searchable` in these lists; `scripts/check-no-free-text.sh` passes unchanged.
   - Tests: the pure sectioning function (letters, diacritics and case folding, umlauts, digits to `#`, empty, one item), the recents function (order, cap, duplicates, ids no longer in the vocabulary dropped), a UI test of the letter jump and of a recent entry, the string audit and the accessibility audit.
+- note (2026-12-09, ios-engineer): STOPPED, nothing built, left todo: the "Recent" section for roasters needs a new local field. The store keeps a bean's `catalogueCoffeeID`, name and link, but not the roaster (`StoredValues`: "`roaster` is not stored: it is held for the session only"), and nothing records which roaster or coffee a person opened. So roaster recents cannot be built from ids already in the store; they need a new stored field or table (a schema change), which this task forbids. Suggested split for the lead: (a) the A to Z rail on the roaster list (`RoasterListScreen`) and the coffee list (`CatalogueCoffeeListScreen`), reusing `PickListSections.indexLetter` and the country list's `CataloguePickIndex`, plus coffee recents from the stored beans' `catalogueCoffeeID` (newest first, only coffees the list offers), no schema change; (b) roaster recents with the store change on its own (CLAUDE.md: a store change keeps a task on its own).
 ### M14-T33 iOS: reference first values for every blank form, also for the common methods
 - status: done (2026-12-08: reviewer approved after one round; full local run with all UI tests passed at 927dfeb, 2176 unit tests; the owner's phone check is open) (2026-12-08, builder: unit tests (whole `CupmarkTests` target, 2174 tests, 0 failures) and the touched UI classes pass on Xcode 27.2, iOS 27.2 simulator; the full UI run and the review are open; every method is seeded in a blank form (`ReferenceRecipeSet.seed(for:)`; `brewedMethods` is gone); a missing value is the middle of the typical range (`BrewReferenceSeed.inferring(from:)`, ADR 0034 addendum); espresso seeds all four values, moka pot dose, water and grind (it has no temperature field); `BrewReferenceSeedTests`, UI: `BrewPathUITests` (espresso, 18 g then 18.1 g). Not done: fully automatic and pod machine, because the app is on vocabulary v6 without the machine fields (M9-T4, M9-T6); M9-T6 carries the rule)
 - owner: ios-engineer
@@ -8161,3 +8406,240 @@ Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coa
   - A pure ranking rule over the person's own ratings, with tests; with too few rated brews it says so and ranks nothing.
   - Scan 2 to 5 barcodes, see the ranked list at once, then the AI explanation with its label; offline, switched off or over the cap the ranked list still works. Scanning here adds nothing to the shelf.
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
+
+## M16 Operator shelf statistics
+
+Owner request, 2026-12-09, decided by the owner: the operator (admin page only, never the app, never a user-facing endpoint) sees for every coffee how many different people have it on a shelf, how many of those bags are finished, and how long bags stayed on the shelf until used up (a boxplot of the days with P5, P25, P50, P75, P95 and the count of finished bags; no mean, owner rule of 2026-12-09 for the admin panel; the app keeps its averages). Exact numbers, also below 3 people; no names, no user ids, no per-person view. This is an exception to invariant 4, recorded in ADR 0086; `CLAUDE.md` is changed by the lead after the owner approves the wording. Built dark, switch off by default per stage. Today the server stores `createdAt` for every shelf entry (the day the bag was added, offline bags stamped at sync, accepted) but no finished date, so the contract adds `finished_date` first. Only people with a new separate opt-in `contribute_shelf_statistics` are counted (not the aggregates consent). Contract, store, sync and the consent screen each stand alone. Task ids assume no other M16 section appears in parallel.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (contract) | M16-T1 | `finished_date` |
+| alone (store) | M16-T2 | local store |
+| alone (sync) | M16-T3 | outbox and pull |
+| alone (contract) | M16-T4 | admin read route |
+| alone (contract) | M16-T5 | consent flag |
+| shelf-stats-backend | M16-T6, T7 | server fields |
+| alone (store) | M16-T8 | local flag |
+| alone (sync) | M16-T9 | profile PUT |
+| alone (ios) | M16-T10 | consent screen and Settings |
+| alone (infra) | M16-T21 | route, switch parameter, narrow IAM |
+| shelf-stats-backend-2 | M16-T11, T12 | nightly pass, route and structural test |
+| alone (admin page) | M16-T13 | view |
+| alone (human) | M16-T14, T15 | wording; lawyer and go |
+
+### M16-T1 Contract: `finished_date` on a shelf entry
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: ADR 0086 point 3; ADR 0038
+- acceptance:
+  - `ShelfEntryInput` gets an optional `finished_date` (`CalendarDate`): only valid when `finished` is true, absent otherwise; the description says it is the device's local calendar date and can be faked; a PUT is a full replace, so a client sends the current value; the API minor version rises; the export gets a column `finished_date`; generated schemas and `ios/Cupmark/Generated/API.swift` follow. The added day is not a field: the server's `createdAt` is used and stays out of the API.
+  - Contract tests and `scripts/check-no-free-text.sh` pass.
+
+### M16-T2 iOS: store the finished date
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M16-T1
+- implements: ADR 0086 point 3
+- acceptance:
+  - A new optional attribute (local schema version step, lightweight migration; old bags keep none, no backfill). Switching a bag to finished (switch or swipe) sets it to today's local calendar date; putting it back clears it; editing the bag, changing its bean or a sync pull keeps it. No new control, no typed text.
+  - Tests: migration; flip, unflip and flip again; changing the bean resets nothing; an edit of another field keeps the date.
+
+### M16-T3 iOS: sync the finished date
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T2, M16-T6
+- implements: ADR 0086 point 3; ADR 0025 rules unchanged
+- acceptance:
+  - `finished_date` travels in the outbox create and replace and is read back from the pull; absent stays absent; conflict and replay tests; a bag finished on one device shows its date on another; `scripts/check-no-free-text.sh` passes.
+
+### M16-T4 Contract: the admin read route for shelf statistics
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: ADR 0086
+- implements: ADR 0086 points 1, 2
+- acceptance:
+  - `contracts/admin.openapi.yaml` gets `GET /admin/shelf_stats` (operator only, paging by bean id) returning per bean id: `people`, `bags`, `finished_bags`, `finished_with_date`, `left_out` (integers) and `days_until_finished` as `p5`, `p25`, `p50`, `p75`, `p95` (numbers, linear interpolation, absent when n = 0) and `n`; plus `computed_at` and `enabled`. No mean or median field; the percentile method is written in the schema description. `additionalProperties: false`; no user id, shelf entry id, name or string other than the bean id and the timestamp; the lint proves the route is not in `openapi.yaml`. Generated types follow.
+
+### M16-T5 Contract: the consent flag for shelf statistics
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: ADR 0086
+- implements: ADR 0086 point 4
+- acceptance:
+  - `Consent` gets an optional boolean `contribute_shelf_statistics`: default false, absent means false, set only by the person, described as "my shelf contents feed combined statistics per coffee that only the operator sees, without a name"; `contribute_to_aggregates` stays as it is and the two are independent. A `PUT /profile` that omits the field sets it to false (full replace; the description says so). The profile export gets a column. Minor version rise, generated types follow; tests and `scripts/check-no-free-text.sh` pass.
+
+### M16-T6 Backend: accept and store the finished date
+- status: todo
+- owner: backend-engineer
+- batch: shelf-stats-backend
+- depends: M16-T1
+- implements: ADR 0086 point 3
+- acceptance:
+  - `POST /shelf` and `PUT /shelf/{id}` store `finished_date`, reject it when `finished` is not true or when it is more than one day in the future (400); returned as stored; the export column is filled; existing entries are untouched; an older app build that omits it simply stores none (a full replace may clear it: the person put the bag back or the build is old, both safe). Tests for create, replace, clear and the export.
+
+### M16-T7 Backend: store and return the consent flag
+- status: todo
+- owner: backend-engineer
+- batch: shelf-stats-backend
+- depends: M16-T5
+- implements: ADR 0086 point 4
+- acceptance:
+  - `PUT /profile` stores `contribute_shelf_statistics` as given (absent stored as false), `GET /profile` and the export return it; withdrawing it is a plain PUT. Tests, including that an old body without the field gives false and that the aggregates flag is untouched by it.
+
+### M16-T8 iOS: store the shelf-statistics consent
+- status: todo
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M16-T5
+- implements: ADR 0086 point 4
+- acceptance:
+  - The local consent record gains the flag (default false, migration keeps false for everyone, never pre-set, never derived from the aggregates consent); the unit tests prove a migrated store has false and nothing else changes.
+
+### M16-T9 iOS: sync the shelf-statistics consent
+- status: todo
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T7, M16-T8
+- implements: ADR 0086 point 4
+- acceptance:
+  - The profile PUT carries the flag with the current value; the pull and a second device show the same value; a failed PUT is retried like the aggregates consent; tests for replay and for a device that has never seen the flag.
+
+### M16-T10 iOS: the choice in onboarding and Settings
+- status: todo
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M16-T9, M16-T14
+- implements: ADR 0086 point 4; the consent wording of M16-T14
+- acceptance:
+  - A separate control, off by default, with the approved wording en and de (including the reason line about deals and discounts with roasters, and no wording that calls sharing required or necessary), in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
+
+### M16-T11 Backend: the nightly shelf pass
+- status: todo
+- owner: backend-engineer
+- batch: shelf-stats-backend-2
+- depends: M16-T4, M16-T6, M16-T7, M16-T21
+- implements: ADR 0086 points 3 to 6
+- acceptance:
+  - `ShelfItem` (or a scan-only schema) must read `createdAt`: today it does not list it and zod strips unknown keys, so the pass would see no start day.
+  - In the existing nightly job, behind the stage switch (off by default): per bean, from the shelf entries of people whose profile has `contribute_shelf_statistics` true: distinct people, bags, finished bags, finished with a finished date, left out (finished date before the `createdAt` day), and the five percentiles of the days (`createdAt` UTC day to `finished_date`, linear interpolation) plus n; no mean. Written as one item per bean under an admin-only prefix that carries no user id or shelf entry id and a `computed_at`; the set is replaced each night.
+  - Switch off: the stored set is deleted and nothing is computed. A failed or partial scan writes no statistics items.
+  - Tests: one person (exact, not suppressed); a person who consented only to aggregates is not counted; a person with only the new flag is counted; withdrawn flag and deleted account vanish at the next run; one person with two bags of a bean counts one person; percentiles for n = 1, 2, 5 and an even and odd n against hand-computed values, no mean in the item; a finished bag without a date or an old bag has no duration; switch off removes the items; a failed scan leaves no new items.
+
+### M16-T12 Backend: serve the statistics to the operator only
+- status: todo
+- owner: backend-engineer
+- batch: shelf-stats-backend-2
+- depends: M16-T11, M16-T21
+- implements: ADR 0086 point 2
+- acceptance:
+  - The admin handler serves the route behind the operator authorizer; a non-operator gets 403; switch off answers `enabled: false` and no numbers. Every admin of the operator group can read it (ADR 0086).
+  - Structural test: no file under the app API handlers, the export, `readAggregate` or the paid routes imports the statistics module or its key prefix, and no app response schema contains the statistics item's shape (its field set, not bare words such as `n` or `bags`). `npm test` in `backend/` passes.
+
+### M16-T13 Admin page: the shelf statistics view
+- status: todo
+- owner: backend-engineer
+- batch: alone (admin page)
+- depends: M16-T12
+- implements: ADR 0086 point 1
+- acceptance:
+  - A table per coffee (bean id resolved to the bean's catalogue name by the page's existing lookup, sortable): a boxplot per coffee (whiskers p5 and p95, box p25 to p75, line p50, drawn as SVG without a third-party script), the five numbers and n under it and on hover, a dashed box with the words "few bags" when n is below 5, nothing drawn when n = 0, the people and finished counts, the time of the last computation, a plain line that below 3 people the numbers describe real people; hidden while `enabled` is false. No per-person view, no export of the table, no new typed input. Rendered as text; tests like the other admin views.
+
+### M16-T14 Docs: invariant 4 exception, wording and consent text
+- status: blocked (waits for the owner's approval of the wording; the `CLAUDE.md` part is already merged in PR #464, so do not do it twice; what is left is the consent text)
+- owner: planner (the lead, after the owner approves)
+- batch: alone (human)
+- depends: ADR 0086
+- needs: human. The owner approves the wording of the exception for `CLAUDE.md` invariant 4; the lead then edits `CLAUDE.md` and `.claude/` in their own pull request.
+- acceptance:
+  - `CLAUDE.md` names ADR 0086 next to invariant 4; the consent text in en and de (the new separate choice in onboarding screen two, the full text behind the info icon, the Settings row, the privacy page) says that shelf contents feed combined statistics per coffee that only the operator sees, without a name, and gives the reason in plain words: combined numbers help us evaluate coffees and negotiate deals and discounts with roasters (ADR 0087 text proposals, en and de). It never says sharing is mandatory or necessary ("helps us", not "required"), names the commercial purpose, and says no personal or per-person data goes to roasters. The app change is M16-T10.
+
+### M16-T15 Human: lawyer check and the owner's go
+- status: blocked (owner action)
+- owner: human
+- batch: alone (human)
+- depends: M16-T13, M16-T14
+- needs: human. A `human` issue with: the lawyer reads the consent wording, the separate opt-in and the exception (a one-person coffee allows inference by someone who knows the person; every admin of the operator group sees the numbers, so the lawyer and the owner also decide whether to keep the group or limit the route to the owner); the owner agrees the consent text and the switch-on per stage; the lawyer also checks that the purpose (negotiating deals with roasters using combined data) is named, that the text never calls sharing required, and that no personal or per-person data goes to roasters (ADR 0086, 0087); after a dev run the owner reads the page. Until the switch is on and the wording is live nothing is counted.
+- acceptance:
+  - Answers and the go are recorded in the issue; each required change is a task.
+
+### M16-T16 Contract: the default of the sharing consent (built dark)
+- status: blocked (waits for the lawyer's answer in M16-T20 on whether the pre-set switch is allowed; the owner decision of 2026-12-09 is in ADR 0087)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M16-T5, M16-T20
+- implements: ADR 0087 points 1, 3, 4
+- acceptance:
+  - The descriptions of `Consent` say what a new person's default is and that the server never rewrites a stored value; no field changes shape. If the lawyer's answer needs a recorded "asked again" marker or a notice version, it is added here, optional and absent for everyone; `scripts/check-no-free-text.sh` and contract tests pass.
+
+### M16-T17 iOS store: the default is a build switch, stored choices never change
+- status: blocked (waits for M16-T16)
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M16-T8, M16-T16
+- implements: ADR 0087 point 3, 5
+- acceptance:
+  - A new account's consent record starts with the default of a build-time switch that is off (so false) until M16-T20; every existing record keeps its value through the migration, proved by tests (true stays true, false stays false, absent stays absent as false); the switch is not in an App Store build until M16-T20.
+
+### M16-T18 iOS sync: the default reaches the server only by the person's own choice
+- status: blocked (waits for M16-T17)
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T9, M16-T17
+- implements: ADR 0087 points 3, 5
+- acceptance:
+  - A pre-set value is sent with the first profile PUT of a new account only when the build switch is on; a pull or a second device never changes a stored choice; replay and conflict tests; a person who switched it off is never switched on by a sync.
+
+### M16-T19 iOS: onboarding page and Settings row with the pre-set switch
+- status: blocked (waits for M16-T18, the lawyer's wording in M16-T20 and the owner's go)
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M16-T18, M16-T20, M16-T10
+- implements: ADR 0087 points 1, 2
+- acceptance:
+  - With the build switch on: onboarding screen two lists both sharing choices (ratings, shelf statistics) with the approved short text and the reason line (combined numbers help us negotiate deals and discounts with roasters; never "required" or "necessary"), the switches pre-set as approved and one clear tap to turn it off on that page; the Settings row shows and changes the state for free and paid people; with the switch off nothing changes from today. If the lawyer says it must stay an active tick, this task is closed unbuilt. Strings en and de through the catalogue, VoiceOver, 44 pt, UI tests for default on, turning off on the page, turning off and on in Settings, and an existing person's stored choice unchanged; the smoke set and `scripts/check-no-free-text.sh` pass.
+
+### M16-T20 Human: the lawyer decides whether a default-on sharing switch is allowed
+- status: blocked (owner action; release gate for M16-T16 to T19)
+- owner: human
+- batch: alone (human)
+- depends: ADR 0087
+- needs: human. A `human` issue for the owner with this text: "The owner wants data sharing on by default, with a way for anyone to turn it off. A pre-ticked box is generally not valid consent under the GDPR (CJEU Planet49). Ask the lawyer: (a) can a pre-set switch work as consent in any wording, (b) can the sharing rest on another legal basis such as legitimate interest, with a notice and an easy objection, or (c) must it stay an active tick; (d) the exact screen wording in en and de and the privacy page; (e) whether people who joined before the change must be asked again; (f) whether the shelf statistics flag of ADR 0086 may share the default; (g) the App Privacy answers; (h) that the commercial purpose (negotiating deals and discounts with roasters using combined data) is named in the consent text and the privacy page, that the text says "helps us" and never that sharing is required, and that no personal or per-person data is passed to roasters (only combined numbers with at least 3 people leave the operator; the exact admin-only numbers never do). Until the answer the default stays off and nothing ships." The owner also decides after the answer; if the answer is (c) the ADR is withdrawn and T16 to T19 are closed unbuilt.
+- acceptance:
+  - The answer and the owner's go are recorded in the issue; each required change is a task; the build switch is turned on only after both.
+
+### M16-T21 Infra: the route, the switch parameter and the narrowest IAM for the shelf statistics
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M16-T4
+- implements: ADR 0086 points 2, 6; ADR 0054 guardrails for any dev deploy
+- acceptance:
+  - `GET /admin/shelf_stats` is added to the fixed admin route list in `infra/src/admin.ts` behind the operator authorizer, and the route-count test in `infra/test/admin.test.ts` (today exactly 10 routes) is updated to 11 with a test that the route is operator-only.
+  - A stage switch for the feature is an SSM parameter created in infra like the existing switches (`infra/src/api.ts`), value off by default in every stage. The admin-read role may read only that one parameter (docs/05 says the role has no write, Scan, S3 or SSM today: this is the one narrow exception, written there); the nightly role may read it and may delete only the statistics items (the admin-only key prefix) when the switch is off, and write them when on; no new Scan permission for the admin-read role, no new resource with a fixed fee.
+  - docs/05 is updated (route list, the exception, the roles); `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
+
+
+## M17 Deploy role hardening (follow-up of issue #475, ADR 0054 addendum 2026-12-09)
+
+### M17-T1 Re-bootstrap the cupmark qualifier with a deploy role limited to cupmark stacks
+- status: blocked (owner approval: re-bootstrap changes shared-account roles of the cupmark qualifier only)
+- owner: infra-engineer
+- depends: none
+- implements: ADR 0054 addendum; security review of PR #476
+- acceptance:
+  - A custom bootstrap template (kept in `infra/`) limits the deploy role's CloudFormation actions (`CreateChangeSet`, `ExecuteChangeSet`, `UpdateStack`, `DeleteStack` and the rest) to `stack/cupmark-*/*` and `stack/CDKToolkit-cupmark/*`, instead of `*`; the lookup role gets a Cupmark-scoped policy instead of ReadOnlyAccess.
+  - A test pins those resource limits in the template; `docs/05` and `infra/README.md` say how the owner re-bootstraps; no deploy by this task.
+
+### M17-T2 Narrow the lookup-role reach of CupmarkGitHubDeploy
+- status: todo
+- owner: infra-engineer
+- depends: M17-T1
+- implements: security review of PR #476 (pre-existing)
+- acceptance:
+  - `CupmarkGitHubDeploy` (`infra/src/github-oidc.ts`) and `scripts/smoke/health.sh` (line 48 assumes `cdk-cupmark-lookup-role-*`) no longer depend on a lookup role with account-wide read access; tests pin it.

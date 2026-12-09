@@ -75,8 +75,12 @@ describe('the Cupmark app', () => {
       expect(counts).toEqual({
         'AWS::DynamoDB::Table': 1,
         // photos, backups, the deletion log (ADR 0017) and the picture copies (ADR 0072).
-        'AWS::S3::Bucket': 4,
-        'AWS::S3::BucketPolicy': 4,
+        'AWS::S3::Bucket': 5,
+        'AWS::S3::BucketPolicy': 5,
+        // The admin page's hosting (M4-T39).
+        'AWS::CloudFront::Distribution': 1,
+        'AWS::CloudFront::OriginAccessControl': 1,
+        'AWS::CloudFront::ResponseHeadersPolicy': 1,
         // The app's pool and the admins' pool (M4-T38), each with a domain and a client.
         'AWS::Cognito::UserPool': 2,
         'AWS::Cognito::UserPoolDomain': 2,
@@ -159,7 +163,9 @@ describe('cdk.json', () => {
 describe('the guard lists', () => {
   it('never allow a type that is also denied', () => {
     for (const type of Object.keys(ALLOWED_RESOURCE_TYPES)) {
-      const denied = DENIED_RESOURCE_TYPES.filter((d) => (d.match.endsWith('::') ? type.startsWith(d.match) : type === d.match));
+      const denied = DENIED_RESOURCE_TYPES.filter(
+        (d) => (d.match.endsWith('::') ? type.startsWith(d.match) : type === d.match) && !(d.except ?? []).includes(type),
+      );
       expect(denied, type).toEqual([]);
     }
   });

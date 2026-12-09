@@ -53,7 +53,7 @@ final class FirstRunHomeUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "shelf-scan").count, 1, "one invitation")
 
         // "New today" stays (ADR 0073).
-        XCTAssertTrue(UITestKit.element("home-new-today-header", in: app).waitForExistence(timeout: 20), "New today is part of the first-run screen")
+        XCTAssertTrue(UITestKit.element("home-new-today-header", in: app).waitForExistence(timeout: 20), "Highlight of the day is part of the first-run screen")
         XCTAssertEqual(app.buttons.matching(identifier: "home-new-today-card").count, 3)
 
         // Nothing else, here or further down.

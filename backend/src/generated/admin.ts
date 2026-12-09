@@ -78,6 +78,7 @@ export const ProcessSchema = z.enum([
   'operator_write',
   'coffeedb_import',
   'brand_roaster_matching',
+  'capture',
 ]);
 export type Process = z.infer<typeof ProcessSchema>;
 
@@ -91,6 +92,8 @@ export const SubjectKindSchema = z.enum([
   'roaster',
   'curated_maker',
   'contribution',
+  'visit',
+  'capture',
 ]);
 export type SubjectKind = z.infer<typeof SubjectKindSchema>;
 
@@ -130,6 +133,10 @@ export const DecisionSchema = z.enum([
   'contribution_rejected',
   'contributor_granted',
   'contributor_revoked',
+  'visit_started',
+  'capture_deleted',
+  'capture_picture_chosen',
+  'capture_picture_removed',
 ]);
 export type Decision = z.infer<typeof DecisionSchema>;
 
@@ -733,6 +740,7 @@ export const AdminCuratedEntrySchema = z.strictObject({
   attributes: CuratedAttributesSchema,
   barcode: BarcodeSchema.optional(),
   image_id: IdSchema.optional(),
+  capture_image_id: IdSchema.optional(),
   updated_at: TimestampSchema,
 });
 export type AdminCuratedEntry = z.infer<typeof AdminCuratedEntrySchema>;
@@ -885,6 +893,145 @@ export const ContributorChangeConfirmedSchema = z.strictObject({
 });
 export type ContributorChangeConfirmed = z.infer<typeof ContributorChangeConfirmedSchema>;
 
+export const ShopKindSchema = z.enum(['supermarket', 'discounter', 'roaster_shop', 'cafe', 'other']);
+export type ShopKind = z.infer<typeof ShopKindSchema>;
+
+export const AngleSchema = z.enum(['front', 'back', 'side', 'other']);
+export type Angle = z.infer<typeof AngleSchema>;
+
+export const CaptureStateSchema = z.enum(['empty', 'uploaded', 'analysed', 'failed']);
+export type CaptureState = z.infer<typeof CaptureStateSchema>;
+
+export const PhotoStateSchema = z.enum(['pending', 'uploaded', 'person_removed', 'failed']);
+export type PhotoState = z.infer<typeof PhotoStateSchema>;
+
+export const CapturePictureActionSchema = z.enum(['choose', 'remove']);
+export type CapturePictureAction = z.infer<typeof CapturePictureActionSchema>;
+
+export const BarcodeSourceSchema = z.enum(['catalogue', 'curated', 'open_food_facts']);
+export type BarcodeSource = z.infer<typeof BarcodeSourceSchema>;
+
+export const EanSchema = z.string().regex(new RegExp('^[0-9]{8,14}$', 'u'));
+export type Ean = z.infer<typeof EanSchema>;
+
+export const VisitStartSchema = z.strictObject({
+  shop_kind: ShopKindSchema,
+});
+export type VisitStart = z.infer<typeof VisitStartSchema>;
+
+export const VisitStartedSchema = z.strictObject({
+  visit_id: IdSchema,
+  started_at: TimestampSchema,
+  audit_id: IdSchema,
+});
+export type VisitStarted = z.infer<typeof VisitStartedSchema>;
+
+export const CaptureCountsSchema = z.strictObject({
+  empty: CounterSchema,
+  uploaded: CounterSchema,
+  analysed: CounterSchema,
+  failed: CounterSchema,
+});
+export type CaptureCounts = z.infer<typeof CaptureCountsSchema>;
+
+export const AdminVisitSchema = z.strictObject({
+  visit_id: IdSchema,
+  shop_kind: ShopKindSchema,
+  started_at: TimestampSchema,
+  captures: CaptureCountsSchema,
+});
+export type AdminVisit = z.infer<typeof AdminVisitSchema>;
+
+export const AdminVisitPageSchema = z.strictObject({
+  items: z.array(AdminVisitSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type AdminVisitPage = z.infer<typeof AdminVisitPageSchema>;
+
+export const CaptureCreatedSchema = z.strictObject({
+  capture_id: IdSchema,
+});
+export type CaptureCreated = z.infer<typeof CaptureCreatedSchema>;
+
+export const AdminCapturePhotoSchema = z.strictObject({
+  photo_id: IdSchema,
+  angle: AngleSchema.optional(),
+  state: PhotoStateSchema,
+});
+export type AdminCapturePhoto = z.infer<typeof AdminCapturePhotoSchema>;
+
+export const AdminCaptureSchema = z.strictObject({
+  capture_id: IdSchema,
+  state: CaptureStateSchema,
+  created_at: TimestampSchema,
+  ean: EanSchema.optional(),
+  photos: z.array(AdminCapturePhotoSchema).max(6),
+});
+export type AdminCapture = z.infer<typeof AdminCaptureSchema>;
+
+export const AdminCapturePageSchema = z.strictObject({
+  items: z.array(AdminCaptureSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type AdminCapturePage = z.infer<typeof AdminCapturePageSchema>;
+
+export const CapturePhotoRequestSchema = z.strictObject({
+  angle: AngleSchema.optional(),
+  photo_id: IdSchema.optional(),
+});
+export type CapturePhotoRequest = z.infer<typeof CapturePhotoRequestSchema>;
+
+export const CapturePhotoUploadFieldsSchema = z.strictObject({
+  key: z.string().regex(new RegExp('^uploads/operator/[0-9A-HJKMNP-TV-Z]{26}\\.jpg$', 'u')).refine((value) => codePointLength(value) <= 47, { error: 'Too long' }),
+  bucket: z.string().regex(new RegExp('^cupmark-[a-z0-9-]{1,55}$', 'u')).refine((value) => codePointLength(value) <= 63, { error: 'Too long' }),
+  content_type: z.string().regex(new RegExp('^image/jpeg$', 'u')).refine((value) => codePointLength(value) <= 10, { error: 'Too long' }),
+  policy: z.string().regex(new RegExp('^[A-Za-z0-9+/=]{1,8192}$', 'u')).refine((value) => codePointLength(value) <= 8192, { error: 'Too long' }),
+  x_amz_algorithm: z.string().regex(new RegExp('^AWS4-HMAC-SHA256$', 'u')).refine((value) => codePointLength(value) <= 16, { error: 'Too long' }),
+  x_amz_credential: z.string().regex(new RegExp('^[A-Z0-9]{16,128}/[0-9]{8}/eu-central-1/s3/aws4_request$', 'u')).refine((value) => codePointLength(value) <= 170, { error: 'Too long' }),
+  x_amz_date: z.string().regex(new RegExp('^[0-9]{8}T[0-9]{6}Z$', 'u')).refine((value) => codePointLength(value) <= 16, { error: 'Too long' }),
+  x_amz_security_token: z.string().regex(new RegExp('^[A-Za-z0-9+/=]{1,4096}$', 'u')).refine((value) => codePointLength(value) <= 4096, { error: 'Too long' }).optional(),
+  x_amz_signature: z.string().regex(new RegExp('^[0-9a-f]{64}$', 'u')).refine((value) => codePointLength(value) <= 64, { error: 'Too long' }),
+});
+export type CapturePhotoUploadFields = z.infer<typeof CapturePhotoUploadFieldsSchema>;
+
+export const CapturePhotoUploadFormSchema = z.strictObject({
+  url: z.string().regex(new RegExp('^https://cupmark-[a-z0-9-]{1,55}\\.s3\\.eu-central-1\\.amazonaws\\.com/$', 'u')).refine((value) => codePointLength(value) <= 120, { error: 'Too long' }),
+  fields: CapturePhotoUploadFieldsSchema,
+});
+export type CapturePhotoUploadForm = z.infer<typeof CapturePhotoUploadFormSchema>;
+
+export const CapturePhotoUploadSchema = z.strictObject({
+  photo_id: IdSchema,
+  upload: CapturePhotoUploadFormSchema,
+  expires_at: TimestampSchema,
+  max_bytes: z.int().min(8388608).max(8388608),
+});
+export type CapturePhotoUpload = z.infer<typeof CapturePhotoUploadSchema>;
+
+export const CaptureEanSchema = z.strictObject({
+  ean: EanSchema,
+});
+export type CaptureEan = z.infer<typeof CaptureEanSchema>;
+
+export const AdminBarcodeLookupSchema = z.strictObject({
+  known: z.boolean(),
+  source: BarcodeSourceSchema.optional(),
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
+});
+export type AdminBarcodeLookup = z.infer<typeof AdminBarcodeLookupSchema>;
+
+export const CapturePictureChoiceSchema = z.strictObject({
+  action: CapturePictureActionSchema,
+  photo_id: IdSchema.optional(),
+});
+export type CapturePictureChoice = z.infer<typeof CapturePictureChoiceSchema>;
+
+export const CapturePictureChoiceConfirmedSchema = z.strictObject({
+  photo_id: IdSchema,
+  confirmation_id: ConfirmationIdSchema,
+});
+export type CapturePictureChoiceConfirmed = z.infer<typeof CapturePictureChoiceConfirmedSchema>;
+
 /** Every component schema of contracts/admin.openapi.yaml, by name. */
 export const componentSchemas = {
   Id: IdSchema,
@@ -997,4 +1144,28 @@ export const componentSchemas = {
   ContributionRejectionConfirmed: ContributionRejectionConfirmedSchema,
   ContributorChange: ContributorChangeSchema,
   ContributorChangeConfirmed: ContributorChangeConfirmedSchema,
+  ShopKind: ShopKindSchema,
+  Angle: AngleSchema,
+  CaptureState: CaptureStateSchema,
+  PhotoState: PhotoStateSchema,
+  CapturePictureAction: CapturePictureActionSchema,
+  BarcodeSource: BarcodeSourceSchema,
+  Ean: EanSchema,
+  VisitStart: VisitStartSchema,
+  VisitStarted: VisitStartedSchema,
+  CaptureCounts: CaptureCountsSchema,
+  AdminVisit: AdminVisitSchema,
+  AdminVisitPage: AdminVisitPageSchema,
+  CaptureCreated: CaptureCreatedSchema,
+  AdminCapturePhoto: AdminCapturePhotoSchema,
+  AdminCapture: AdminCaptureSchema,
+  AdminCapturePage: AdminCapturePageSchema,
+  CapturePhotoRequest: CapturePhotoRequestSchema,
+  CapturePhotoUpload: CapturePhotoUploadSchema,
+  CapturePhotoUploadForm: CapturePhotoUploadFormSchema,
+  CapturePhotoUploadFields: CapturePhotoUploadFieldsSchema,
+  CaptureEan: CaptureEanSchema,
+  AdminBarcodeLookup: AdminBarcodeLookupSchema,
+  CapturePictureChoice: CapturePictureChoiceSchema,
+  CapturePictureChoiceConfirmed: CapturePictureChoiceConfirmedSchema,
 } as const;

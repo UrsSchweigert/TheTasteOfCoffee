@@ -180,3 +180,19 @@ Owner decision: until the admin page exists, a failed audit write is one fixed l
 - A threshold change is stored and audited by `POST /admin/thresholds` and shown by `GET /admin/thresholds`, but the nightly rebuild reads the constants of `aggregation/config.ts` until the task that wires `CONFIG#THRESHOLDS` into it lands (M4-T51). "Reversible by changing a threshold" holds from that task on.
 - The write routes are served by their own Lambda (`admin-write`) with its own role (M4-T50); the read Lambda stays read only.
 - Confirming a `suggest_verify` proposal is added with M4-T41; M4-T37 answers 400 for it.
+
+## Addendum 2026-12-09 (M4-T39: hosting built)
+
+- No personal data passes through CloudFront: the distribution serves only the static files, and the page calls the regional admin API directly (point 1 and the region note stand). A design where the distribution forwarded `/admin/*` to the API was rejected for this reason.
+- The CORS cycle (point 5, "T39 must order the stacks") is broken on the policy side: the content security policy's `connect-src` names the host wildcard `https://*.execute-api.eu-central-1.amazonaws.com` (plus this origin, the operator pool's sign-in endpoint and the photo bucket's regional endpoint), so the distribution does not depend on the API; the admin API's CORS names exactly the distribution's origin. The wildcard admits any API Gateway host of the region for script connections; the access token, not the origin, is the gate.
+- The page bucket is versioned (the stateful guard requires it for every bucket) with noncurrent versions expiring after 30 days; the cost table's "versioned off" no longer holds.
+- The origin access control and the response headers policy cannot be tagged, so `project=cupmark` is on the bucket and the distribution only; they carry the `cupmark-` name. A known limit under invariant 9.
+- CloudFront needs a human change of `CupmarkCfnExecution` before the first deploy (docs/05, "Deploy blocker and proposed policy change").
+
+## Addendum 2026-12-09: guardrail change for CloudFront
+
+`CupmarkCfnExecution` (`scripts/aws/cupmark-cfn-execution-policy.json`) no longer denies `cloudfront:*`. It now allows exactly 20 CloudFront actions: create, get, get-config, update, delete of a distribution, an origin access control and a response headers policy, tag, untag and list tags of a distribution, and `GetCachePolicy` and `GetOriginRequestPolicy` (to reference AWS managed policies). Create actions are on `*` (they take no resource ARN); the others are scoped to this account's resources. Fee-bearing and foreign actions (functions, anycast IP lists, monitoring subscriptions, alias association, real-time logs, key value stores, streaming distributions) stay explicitly denied. Exactly the 20 actions are exempt from the eu-central-1 region deny, because CloudFront requests carry us-east-1.
+
+Invariant 9 tag denies: creating a distribution without request tag `project=cupmark` is denied; update, delete, tag and untag of a distribution not tagged `project=cupmark` is denied.
+
+Known limits: origin access controls and response headers policies support no tag condition keys, so only the account and the action list limit them. Get and GetConfig of a distribution are not tag-scoped (size). The policy has about 90 characters left under the 6144 limit of a managed policy, so the next change needs a split into two managed policies, and `apply-guardrails.sh` attaches only one, so the script must change first. A human applies it: `scripts/aws/apply-guardrails.sh` (dry run), then `--apply`.

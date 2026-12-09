@@ -44,6 +44,9 @@ const SUBJECT_ID: Readonly<Record<AuditSubjectKind, (value: string) => boolean>>
   roaster: (value) => ULID.test(value),
   curated_maker: (value) => ULID.test(value),
   contribution: (value) => ULID.test(value),
+  // Server-generated ids of the operator capture (ADR 0088).
+  visit: (value) => ULID.test(value),
+  capture: (value) => ULID.test(value),
 };
 
 const countShape = Object.fromEntries(AUDIT_COUNT_KEYS.map((key) => [key, z.number().int().min(0).max(MAX_COUNT).optional()])) as Record<

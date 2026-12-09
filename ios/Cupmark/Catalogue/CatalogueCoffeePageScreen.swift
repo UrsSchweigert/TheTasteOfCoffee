@@ -217,8 +217,8 @@ struct CatalogueCoffeePageScreen: View {
         List {
             bagSection
             nameSection
-            factsSection
             descriptionSection
+            factsSection
             creditSection
             addSection
         }
@@ -343,11 +343,12 @@ struct CatalogueCoffeePageScreen: View {
         return (heading, roasterText)
     }
 
-    /// "From the roaster: <name>" with the text, as it is (not translated, no links, no Markdown) and its credit. No
-    /// section without a text or without the roaster's name.
+    /// "From the roaster: <name>" with the text, as it is (not translated, no Markdown), directly under the coffee's name
+    /// (M7-T135, owner 2026-12-09), and its credit in brackets at the end of the same paragraph as a tappable link. No
+    /// section without a text or without the roaster's name; the credit is never missing while the text shows (ADR 0076).
     @ViewBuilder
     private var descriptionSection: some View {
-        if let (heading, roasterText) = shownDescription {
+        if let (heading, roasterText) = shownDescription, let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
             Section {
                 Text(verbatim: heading)
                     .font(.headline)
@@ -355,13 +356,12 @@ struct CatalogueCoffeePageScreen: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("catalogue-coffee-page-description-header")
-                Text(verbatim: roasterText)
+                Text(CatalogueDescriptionSource.paragraph(text: roasterText, credit: L10n.catalogueCreditText(), url: url))
                     .foregroundStyle(Theme.textPrimary)
+                    .tint(Theme.accent)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityHint(Text(L10n.catalogueCoffeeCreditHint))
                     .accessibilityIdentifier("catalogue-coffee-page-description")
-                if let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
-                    CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "catalogue-coffee-page-credit")
-                }
             }
             .surfaceRow()
         }

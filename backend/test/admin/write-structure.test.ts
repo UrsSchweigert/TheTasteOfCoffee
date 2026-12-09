@@ -132,6 +132,13 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminRejectContributionDryRun',
       'adminSetContributor',
       'adminSetContributorDryRun',
+      // M11 (ADR 0088): the capture routes (M11-T5) and the capture picture (M11-T22).
+      'adminStartVisit',
+      'adminCreateCapture',
+      'adminCreateCapturePhoto',
+      'adminCompleteCapturePhoto',
+      'adminChooseCapturePicture',
+      'adminCapturePictureDryRun',
     ]);
     const open = posts.map((post) => post.id).filter((id) => !WRITE_OPERATIONS.includes(id) && !later.has(id));
     expect(open).toEqual([]);

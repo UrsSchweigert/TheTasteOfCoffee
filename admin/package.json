@@ -1,0 +1,24 @@
+{
+  "name": "cupmark-admin",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Cupmark admin page (plain TypeScript, no framework, no third-party script at run time)",
+  "license": "UNLICENSED",
+  "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "typecheck": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "esbuild": "0.28.2",
+    "jsdom": "31.0.1",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}
