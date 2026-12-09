@@ -159,7 +159,7 @@ final class APIClient: Sendable {
     // MARK: - Community and Explore (paid, ADR 0046)
 
     /// `GET /beans/{bean_id}/community`. `notFound` when the bean is not in the catalogue;
-    /// `403` when the caller has no paid access and has not rated the bean. A bean below 5
+    /// `403` when the caller has no paid access and has not rated the bean. A bean below the minimum of
     /// raters answers status `notEnoughRatings` with no number.
     func getBeanCommunity(_ beanID: ResourceID) async throws -> API.Community {
         let data = try await send(.getBeanCommunity, path: ["bean_id": beanID])

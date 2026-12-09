@@ -63,15 +63,23 @@ final class CommunityNumbersTests: XCTestCase {
         XCTAssertEqual(CommunityState.state(from: API.Community(status: .ok, raters: 8), entitlement: entitled), .hidden)
     }
 
-    func testABeanUnderFiveRatersSaysNotEnoughRatingsAndNeverShowsANumber() {
+    func testABeanUnderThreeRatersSaysNotEnoughRatingsAndNeverShowsANumber() {
         XCTAssertEqual(CommunityState.state(from: API.Community(status: .notEnoughRatings), entitlement: entitled), .notEnoughRatings)
-        // A body that says 4 raters with numbers breaks invariant 4: the app shows none of them.
+        // A body that says 2 raters with numbers breaks invariant 4: the app shows none of them, only the server's count.
         for entitlement: Entitlement? in [entitled, .free] {
-            let state = CommunityState.state(from: okBody(raters: 4), entitlement: entitlement)
-            XCTAssertEqual(state, .notEnoughRatings)
+            let state = CommunityState.state(from: okBody(raters: 2), entitlement: entitlement)
+            XCTAssertEqual(state, .fewRatings(raters: 2))
             XCTAssertTrue(state.values.isEmpty)
         }
-        XCTAssertEqual(CommunityState.state(from: okBody(raters: 5), entitlement: entitled).values[.overall]?.raters, 5)
+        XCTAssertEqual(CommunityState.minimumRaters, 3)
+        // 3 and 4 raters are enough.
+        for raters in [3, 4] {
+            XCTAssertEqual(CommunityState.state(from: okBody(raters: raters), entitlement: entitled).values[.overall]?.raters, raters)
+        }
+    }
+
+    func testTheProgressTextNamesTheServersCountAgainstTheMinimum() {
+        XCTAssertEqual(L10n.communityProgress(seen: "2", needed: String(CommunityState.minimumRaters)), "2 of 3 ratings")
     }
 
     func testStaleNumbersAndAMeanOffTheScaleShowNothing() {

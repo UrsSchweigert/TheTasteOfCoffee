@@ -6189,7 +6189,7 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - Deploy: a backend deploy to the dev stage needs the normal dev deploy approval (the lead may approve it, ADR 0054; the ratings deploy hold of M2-T136 is respected). After a deploy, the nightly rebuild (or a manual run on dev) must be run once so items stored under the old threshold are rewritten; say in the pull request whether stored aggregate items of 3 or 4 raters appear only after that run. needs: human only for any prod deploy (none planned).
 
 ### M2-T186 iOS: every place that names or hard-codes 5 raters follows the new number of 3
-- status: todo
+- status: in-progress (2026-12-09; ready for the reviewer. Note for the reviewer: `CommunityState.minimumRaters` is 3; a new state `.fewRatings(raters:)` in `CommunityState` and `BeanPageState` carries the server's count for the "x of 3 ratings" line (de "x von 3 Bewertungen"), only when an answer holds a count below 3; a `not_enough_ratings` body has none and keeps the sentence; `explore-five-raters` is now `explore-min-raters`; the consent text in the app says 3 and a line is in the lawyer checklist; `site/` is untouched on purpose.)
 - owner: ios-engineer
 - batch: alone (touches the community and explore screens and the strings; not batched with the bag-screen batches)
 - depends: M2-T185

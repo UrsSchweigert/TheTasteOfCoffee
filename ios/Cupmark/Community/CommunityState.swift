@@ -3,7 +3,7 @@ import Foundation
 /// What the community read of one bean lets a screen show (M4-T23, ADR 0046, docs/04 "Averages in
 /// context"). Every number comes from the server's body and nothing is computed here: the app never
 /// shows a number the server withheld, and a body that breaks the contract's own limits (fewer than
-/// 5 raters, a mean off the scale) shows nothing.
+/// the minimum of raters, a mean off the scale) shows nothing.
 enum CommunityState: Equatable, Sendable {
     /// No numbers and no line: not read yet, offline or a failed read, `not_available` (numbers too
     /// old), a bean without a server id, an answer that does not hold up. The screen works as before.
@@ -11,8 +11,11 @@ enum CommunityState: Equatable, Sendable {
     /// The server refused the read (403): not entitled and the bean is not one the user rated. The
     /// screen shows the locked line and, where the paywall may open, its entry.
     case locked
-    /// The bean has fewer than 5 raters: the sentence, never a number.
+    /// The bean has fewer than the minimum of raters: the sentence, never a number.
     case notEnoughRatings
+    /// The same, and the answer itself held the count of raters (below the minimum): "x of 3 ratings". The count
+    /// is the server's; the app never invents one.
+    case fewRatings(raters: Int)
     /// The numbers the server returned, by criterion.
     case numbers(CommunityNumbers)
 
@@ -26,7 +29,7 @@ enum CommunityState: Equatable, Sendable {
 
     /// The fewest raters behind any number the app shows (invariant 4; the server enforces it, the
     /// app refuses a body that says otherwise).
-    static let minimumRaters = 5
+    static let minimumRaters = 3
 
     /// The state for a 200 answer. `entitlement` is what the device knows; nil, free and expired
     /// show the overall only even if a body held more (give-to-get, T11), so the device never
@@ -44,7 +47,7 @@ enum CommunityState: Equatable, Sendable {
             return .hidden
         }
         guard raters >= minimumRaters else {
-            return .notEnoughRatings
+            return raters >= 0 ? .fewRatings(raters: raters) : .notEnoughRatings
         }
         let fullView = body.status == .ok && entitlement?.canAddOrEditPaidContent() == true
         var values: [Vocabulary.Criterion: CommunityValue] = [:]

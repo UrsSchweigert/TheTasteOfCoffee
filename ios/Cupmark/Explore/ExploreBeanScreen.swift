@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The bean page of Explore (M4-T25, docs/04 F4): the number of raters and the overall, then, for a user with paid
 /// access, the mean and spread per criterion, the most-picked flavour notes, the buy-again share, the intensities and
-/// the method breakdown. Each part the server left out (fewer than 5 contributors) is simply absent; one line says so
+/// the method breakdown. Each part the server left out (fewer than the minimum of contributors) is simply absent; one line says so
 /// for the whole page. A free user sees the overall of a bean they rated (give-to-get) and the paywall entry, or the
 /// locked state for a bean they did not rate. Every number is the server's; nothing is computed, stored or queued.
 struct ExploreBeanScreen: View {
@@ -88,6 +88,8 @@ struct ExploreBeanScreen: View {
             }
         case .notEnoughRatings:
             messageSection(L10n.coffeeAveragesCommunityNotEnough, identifier: "explore-bean-not-enough")
+        case .fewRatings(let n):
+            messageSection(Text(verbatim: L10n.communityProgress(seen: String(n), needed: String(CommunityState.minimumRaters))), identifier: "explore-bean-not-enough")
         case .notAvailable:
             messageSection(L10n.exploreNotAvailable, identifier: "explore-bean-not-available")
         case .locked:
@@ -116,8 +118,12 @@ struct ExploreBeanScreen: View {
     }
 
     private func messageSection(_ text: LocalizedStringKey, identifier: String) -> some View {
+        messageSection(Text(text), identifier: identifier)
+    }
+
+    private func messageSection(_ text: Text, identifier: String) -> some View {
         Section {
-            Text(text)
+            text
                 .secondaryText()
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -412,18 +418,18 @@ struct ExploreBeanScreen: View {
         }
     }
 
-    /// "Shown when at least 5 people rated", once for the page, and how fresh the numbers are.
+    /// "Shown when at least 3 people rated", once for the page, and how fresh the numbers are.
     private var notesSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.exploreFiveRaters)
+                Text(L10n.exploreMinRaters)
                 Text(L10n.exploreFreshness)
             }
             .font(.footnote)
             .secondaryText()
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("explore-five-raters")
+            .accessibilityIdentifier("explore-min-raters")
         }
         .cardRow()
     }

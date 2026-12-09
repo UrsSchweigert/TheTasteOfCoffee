@@ -68,7 +68,7 @@ enum CommunityText {
 }
 
 /// The community section of the confirm screen (M4-T24): the bean's overall and its raters for a user who may read
-/// them (or the give-to-get overall of a bean the user rated), "not enough ratings yet" under 5 raters and for a
+/// them (or the give-to-get overall of a bean the user rated), "not enough ratings yet" under the minimum of raters and for a
 /// coffee the catalogue does not have yet, and the give-to-get teaser as plain text for anyone else: adding a bag is
 /// logging, where no purchase prompt appears (docs/08). Nothing while hidden (offline, a failed read).
 struct CommunityConfirmSection: View {
@@ -97,6 +97,12 @@ struct CommunityConfirmSection: View {
             CommunityOverallLine(state: state, identifier: "confirm-community-overall")
         case .notEnoughRatings:
             Text(L10n.coffeeAveragesCommunityNotEnough)
+                .font(.footnote)
+                .secondaryText()
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("confirm-community-not-enough")
+        case .fewRatings(let n):
+            Text(verbatim: L10n.communityProgress(seen: String(n), needed: String(CommunityState.minimumRaters)))
                 .font(.footnote)
                 .secondaryText()
                 .fixedSize(horizontal: false, vertical: true)
