@@ -554,16 +554,19 @@ enum L10n {
     static var onboardingChecking: LocalizedStringKey { "onboarding.checking" }
     /// "Step 1 of 3"; the catalog value places the step and the count, both `%@`.
     static func onboardingStep(_ current: String, of total: String) -> String { String(localized: "onboarding.step \(current) \(total)") }
+    static var onboardingContinue: LocalizedStringKey { "onboarding.continue" }
+    static var onboardingIntroLog: LocalizedStringKey { "onboarding.intro.log" }
+    static var onboardingIntroPrivate: LocalizedStringKey { "onboarding.intro.private" }
+    static var onboardingIntroOffline: LocalizedStringKey { "onboarding.intro.offline" }
+    static var onboardingConsentShortShared: LocalizedStringKey { "onboarding.consent.short.shared" }
+    static var onboardingConsentShortSeen: LocalizedStringKey { "onboarding.consent.short.seen" }
+    static var onboardingConsentShortNever: LocalizedStringKey { "onboarding.consent.short.never" }
     static var onboardingLogTitle: LocalizedStringKey { "onboarding.log.title" }
-    static var onboardingLogMessage: LocalizedStringKey { "onboarding.log.message" }
-    static var onboardingPrivateTitle: LocalizedStringKey { "onboarding.private.title" }
-    static var onboardingPrivateMessage: LocalizedStringKey { "onboarding.private.message" }
     static var onboardingConsentTitle: LocalizedStringKey { "onboarding.consent.title" }
     static var onboardingConsentMessage: LocalizedStringKey { "onboarding.consent.message" }
     static var onboardingConsentNotShared: LocalizedStringKey { "onboarding.consent.not_shared" }
     static var onboardingConsentAgree: LocalizedStringKey { "onboarding.consent.agree" }
     static var onboardingConsentChangeLater: LocalizedStringKey { "onboarding.consent.change_later" }
-    static var onboardingNext: LocalizedStringKey { "onboarding.next" }
     static var onboardingFinish: LocalizedStringKey { "onboarding.finish" }
     static var onboardingSkip: LocalizedStringKey { "onboarding.skip" }
     static var onboardingSkipHint: LocalizedStringKey { "onboarding.skip.hint" }

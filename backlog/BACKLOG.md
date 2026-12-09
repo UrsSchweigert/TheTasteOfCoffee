@@ -7733,7 +7733,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Mac: the batch's UI run (smoke set, ADR 0075); this task may be its own pull request if it passes the soft size goal.
 
 ### M14-T21 iOS: onboarding on one page and a short consent page
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: Two screens (intro and layered consent), full consent text unchanged behind info-onboarding-consent, agree control and stored profile unchanged; taps 3 to 2. OnboardingTests, OnboardingUITests (1), the onboarding audit and PaywallUITests pass. A lawyer-checklist entry was added (needs a human issue or a line in #37). The full text still says 5 people: that is M2-T186.
 - owner: ios-engineer
 - batch: ios-design-4 (2026-12-08: goes in the app batch after ios-nearby)
 - depends: M14-T10

@@ -42,12 +42,13 @@ struct OnboardingGate<Content: View>: View {
     }
 }
 
-/// The onboarding pages (M2-T29): two intro pages, then the consent with a plain explanation
-/// and an explicit agree control, off by default (D1, ADR 0017). "Skip" on any page finishes
-/// with consent false. No control takes typed text.
+/// The onboarding pages (M2-T29, shortened by M14-T21): one intro page with three lines, then the consent as three short
+/// lines (what is shared, who sees it, what is never shared), the full text one tap away behind the info icon, and an
+/// explicit agree control, off by default (D1, ADR 0017). "Skip" on any page finishes with consent false. No control
+/// takes typed text.
 struct OnboardingScreen: View {
     @Bindable var model: OnboardingModel
-    @ScaledMetric(relativeTo: .largeTitle) private var pageIconSide: CGFloat = 44
+    @ScaledMetric(relativeTo: .body) private var lineIconSide: CGFloat = 28
 
     var body: some View {
         ScrollView {
@@ -64,10 +65,21 @@ struct OnboardingScreen: View {
                 }
                 // One card per step.
                 VStack(alignment: .leading, spacing: 20) {
-                    pageIcon
-                    Text(title(for: model.page))
-                        .themeTitle(.title2)
-                        .accessibilityAddTraits(.isHeader)
+                    HStack(alignment: .center, spacing: 8) {
+                        Text(title(for: model.page))
+                            .themeTitle(.title2)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 0)
+                        if model.page == .consent {
+                            InfoButton(
+                                L10n.onboardingConsentMessage,
+                                identifier: "info-onboarding-consent",
+                                subject: L10n.onboardingConsentTitle,
+                                more: [L10n.onboardingConsentNotShared]
+                            )
+                        }
+                    }
                     pageBody
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -87,13 +99,14 @@ struct OnboardingScreen: View {
     @ViewBuilder
     private var pageBody: some View {
         switch model.page {
-        case .log:
-            Text(L10n.onboardingLogMessage)
-        case .privateLog:
-            Text(L10n.onboardingPrivateMessage)
+        case .intro:
+            line(Theme.Art.iconCupShot, L10n.onboardingIntroLog, identifier: "onboarding-line-log")
+            line(Theme.Art.iconLock, L10n.onboardingIntroPrivate, identifier: "onboarding-line-private")
+            line(Theme.Art.iconCloudSlash, L10n.onboardingIntroOffline, identifier: "onboarding-line-offline")
         case .consent:
-            Text(L10n.onboardingConsentMessage)
-            Text(L10n.onboardingConsentNotShared)
+            line(Theme.Art.iconGroup, L10n.onboardingConsentShortShared, identifier: "onboarding-line-shared")
+            line(Theme.Art.iconStar, L10n.onboardingConsentShortSeen, identifier: "onboarding-line-seen")
+            line(Theme.Art.iconLock, L10n.onboardingConsentShortNever, identifier: "onboarding-line-never")
             Toggle(isOn: $model.agrees) {
                 Text(L10n.onboardingConsentAgree)
             }
@@ -102,6 +115,24 @@ struct OnboardingScreen: View {
             Text(L10n.onboardingConsentChangeLater)
                 .font(.footnote)
                 .secondaryText()
+        }
+    }
+
+    /// One short line with its picture; the picture is decoration.
+    private func line(_ icon: String, _ text: LocalizedStringKey, identifier: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(decorative: icon)
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: lineIconSide, height: lineIconSide)
+                .foregroundStyle(Theme.accent)
+                .allowsHitTesting(false)
+            Text(text)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier(identifier)
         }
     }
 
@@ -119,7 +150,7 @@ struct OnboardingScreen: View {
             Button {
                 model.next()
             } label: {
-                ThemePillLabel(kind: .amber, title: model.page.isLast ? L10n.onboardingFinish : L10n.onboardingNext)
+                ThemePillLabel(kind: .amber, title: model.page.isLast ? L10n.onboardingContinue : L10n.onboardingFinish)
             }
             .buttonStyle(.titlePill(.amber))
             .accessibilityIdentifier(model.page.isLast ? "onboarding-finish" : "onboarding-next")
@@ -141,28 +172,8 @@ struct OnboardingScreen: View {
 
     private func title(for page: OnboardingPage) -> LocalizedStringKey {
         switch page {
-        case .log: return L10n.onboardingLogTitle
-        case .privateLog: return L10n.onboardingPrivateTitle
+        case .intro: return L10n.onboardingLogTitle
         case .consent: return L10n.onboardingConsentTitle
-        }
-    }
-
-    /// The art picture of each page: the cup shot, the lock and the group (M2-T80). Decorative.
-    private var pageIcon: some View {
-        Image(decorative: pageIconName)
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(width: pageIconSide, height: pageIconSide)
-            .foregroundStyle(Theme.accent)
-            .allowsHitTesting(false)
-    }
-
-    private var pageIconName: String {
-        switch model.page {
-        case .log: Theme.Art.iconCupShot
-        case .privateLog: Theme.Art.iconLock
-        case .consent: Theme.Art.iconGroup
         }
     }
 }

@@ -493,6 +493,7 @@ The numbers of the section above appear where the user looks at them (ADR 0027 a
 
 `Onboarding/` and `Settings/` (M2-T29) implement docs/07 D1 (ADR 0017: opt-in) and the docs/03 risk "Plain consent at onboarding; an opt-out that keeps the personal log working". There is no local-only mode to offer (ADR 0020): onboarding follows Sign in with Apple.
 
+- **Two screens (M14-T21).** An intro (three icon lines: log, private, offline) and the consent (three short lines: what is shared, who sees it, what never is; the full unchanged text and the not-shared list behind `info-onboarding-consent`; the agree control, off by default; "Change later in Settings"). "Get Started", then "Continue": two taps, and Skip stays on both.
 - **When.** `ShelfRoot` puts `OnboardingGate` before the shelf of each account's store. `OnboardingRules.decision` decides from the local profile and `SyncHost.serverProfile` (the last completed pull's `PullReport.profileFound`, else `unreachable` after a failed pull, else `notYet`):
   - a local profile, also one still waiting to be sent, means the shelf, for good: onboarding is never shown again;
   - without one, `GET /profile` 404 shows onboarding, a found profile (stored by the pull, or one this build cannot read) never does;
