@@ -7767,7 +7767,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 ## Next batch, home structure, onboarding and settings
 
 ### M14-T19 ADR: the home screen diet and "Your week"
-- status: todo
+- status: done (2026-12-09)
+- note (2026-12-09, ios-engineer): ADR 0085 written against the 2026-12-08 home (roaster strip stays, no Explore card); docs/04 has the fixed order and "Your week" (rolling seven days).
 - owner: planner (the lead writes it under ADR 0014)
 - batch: alone (design)
 - depends: M14-T13
