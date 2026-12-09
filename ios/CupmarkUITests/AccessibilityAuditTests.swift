@@ -390,12 +390,13 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testBackFromARatingShowsTheBrewList() throws {
         let app = launch(.shelf, size: .standard)
-        // "Your bags" starts collapsed (M2-T82).
+        // The shelf's smoke check (it was testShelfAppears, M2-T63): the scan tile is there. It is on the title screen,
+        // so this comes before "All bags" (M14-T20) opens the full list, which has no scan tile.
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "shelf did not appear")
+        // The bag cards are on "All bags" (M14-T20).
         XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
-        // The shelf's smoke check (it was testShelfAppears, M2-T63): the scan tile is there.
-        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 15), "shelf did not appear")
         // The fixture's first bag has the brews; try each bag until one lists a brew.
         var opened = false
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")

@@ -107,8 +107,18 @@ final class BrewShotUITests: XCTestCase {
 
         // Exactly the chosen brew has it: the bag's brew list is newest first, as the choice was, so the second
         // brew shows the photo on its rating and the first and the third have none.
+        // The title screen is still scrolled down from the pill and the gallery link: the bag tiles are at its top.
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
+        XCTAssertTrue(app.buttons["home-bag-tile"].firstMatch.waitForExistence(timeout: 15), "the shelf has no bag")
         let tile = app.buttons.matching(identifier: "home-bag-tile").allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }.first
-        XCTAssertTrue(UITestKit.openBag(fromTile: try XCTUnwrap(tile, "the shelf has no bag"), in: app), "the bag did not open")
+        let first = try XCTUnwrap(tile, "the shelf has no bag")
+        // "Hittable" is true while the tile's top still sits under the title bar (the status bar tap stops a little short
+        // of the real top, y 4 instead of 48): the tap then lands on the bar. Scroll down until the tile is clear of it.
+        for _ in 0..<4 where first.frame.minY < 40 {
+            UITestKit.scrollDown(app)
+        }
+        XCTAssertGreaterThanOrEqual(first.frame.minY, 40, "the tile is still under the title bar")
+        XCTAssertTrue(UITestKit.openBag(fromTile: first, in: app), "the bag did not open")
         let brews = UITestKit.element("shelf-entry-brews", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(brews, in: app), "the bag has no link to its brews")
         brews.tap()
