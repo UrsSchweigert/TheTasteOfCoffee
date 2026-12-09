@@ -5,6 +5,8 @@
 //   `contributions/<photoId>.jpg` (a trusted contributor's stripped photo; the lifecycle rule of M8-T15
 //   expires it after 180 days as a backstop), `labels/<photoId>.jpg` (a label photo, ADR 0016) and
 //   `catalogue/<imageId>.jpg` (a curated picture, ADR 0011).
+// - Writing is one thing only: a promoted photo's stripped bytes under a new image id in `catalogue/` (M8-T11). infra's
+//   admin write function needs PutObject on `catalogue/*` for it (M8-T15).
 // - Reading is by kind, which the caller found out from the table: a label photo is read only when its
 //   bean is still in the review queue, so this module never decides who may see what.
 // - Deleting removes every version and delete marker of exactly one key (the bucket is versioned, D10),
@@ -13,9 +15,9 @@
 //   ListBucketVersions with the `contributions/*` prefix condition and DeleteObject and
 //   DeleteObjectVersion on `contributions/*` to the admin write function. Nothing is granted here.
 // - Errors carry no bucket, key or id; the caller logs class names only.
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { IdSchema } from '../generated/contract.ts';
-import { catalogueImageKey, isOwnBucketName } from './catalogue-store.ts';
+import { catalogueImageKey, isOwnBucketName, MAX_CATALOGUE_IMAGE_BYTES } from './catalogue-store.ts';
 import { labelKey } from './label-photo-store.ts';
 import { deleteAllVersionsOf } from './photo-deletion-store.ts';
 
@@ -54,7 +56,13 @@ export interface ContributionPhotoDeleter {
   deleteContributionPhoto(photoId: string): Promise<number>;
 }
 
-export type AdminPhotoStore = AdminPhotoReader & ContributionPhotoDeleter;
+/** Writes the one stored size of a curated picture (M8-T11; ADR 0069 point 6). */
+export interface CuratedPictureWriter {
+  /** Writes a stripped JPEG to `catalogue/<imageId>.jpg`. An object is never overwritten: the id is new. Throws on any failure. */
+  putCuratedPicture(imageId: string, jpeg: Uint8Array): Promise<void>;
+}
+
+export type AdminPhotoStore = AdminPhotoReader & ContributionPhotoDeleter & CuratedPictureWriter;
 
 function keyOf(kind: PhotoKind, photoId: string): string {
   switch (kind) {
@@ -92,6 +100,13 @@ export function s3AdminPhotoStore(client: Pick<S3Client, 'send'>, bucket: string
       }
       const bytes = await body.transformToByteArray();
       return bytes.byteLength > MAX_ADMIN_PHOTO_BYTES ? { kind: 'too_large' } : { kind: 'found', bytes };
+    },
+    async putCuratedPicture(imageId, jpeg) {
+      const key = catalogueImageKey(imageId);
+      if (jpeg.byteLength > MAX_CATALOGUE_IMAGE_BYTES) throw new Error('picture over the limit');
+      await client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: jpeg, ContentType: 'image/jpeg', ContentLength: jpeg.byteLength }), {
+        abortSignal: AbortSignal.timeout(timeoutMs),
+      });
     },
     deleteContributionPhoto: (photoId) => deleteAllVersionsOf(client, bucket, contributionPhotoObjectKey(photoId)),
   };

@@ -173,6 +173,8 @@ export type Plan =
       /** The id of the bean or maker the write creates. */
       readonly createdId?: string;
       readonly audit: AuditPlan;
+      /** A promoted photo to copy to `catalogue/` before the items are written (M8-T11); the entry names `imageId`. */
+      readonly pictureCopy?: { readonly sourcePhotoId: string; readonly imageId: string; readonly jpeg: Uint8Array };
       /** Photos of a submission this write decides: their S3 objects are deleted after the transaction (ADR 0069 point 8). */
       readonly deletePhotoIds: readonly string[];
     }

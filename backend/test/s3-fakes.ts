@@ -59,6 +59,14 @@ export class VersionedBucket {
     return versionId;
   }
 
+  /** Adds a version holding exactly `bytes` (a JPEG), as a binary PutObject would. */
+  public putBytes(key: string, bytes: Uint8Array): string {
+    const versionId = this.put(key, Buffer.from(bytes).toString('latin1'));
+    const first = (this.objects.get(key) ?? [])[0];
+    if (first !== undefined) (this.objects.get(key) ?? [])[0] = { ...first, bytes: new Uint8Array(bytes), contentType: 'image/jpeg' };
+    return versionId;
+  }
+
   /** Every key that still has a version or a delete marker. */
   public keys(): string[] {
     return [...this.objects].filter(([, versions]) => versions.length > 0).map(([key]) => key).sort();

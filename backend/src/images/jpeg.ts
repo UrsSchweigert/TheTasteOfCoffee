@@ -221,3 +221,27 @@ export function stripJpeg(input: Uint8Array): Uint8Array | undefined {
   if (adobeTransform !== undefined) header.push(canonicalAdobe(adobeTransform));
   return new Uint8Array(Buffer.concat([...header, ...kept, Uint8Array.of(0xff, MARKER.EOI)]));
 }
+
+/**
+ * The width and height from the frame header of a JPEG, read from the marker segments alone (no decoding), or undefined if no
+ * SOF0, SOF1 or SOF2 is found before the scan. Meant for input that `stripJpeg` has accepted; on anything else it only ever
+ * answers from a well-formed length chain and never reads past the buffer.
+ */
+export function jpegDimensions(input: Uint8Array): { readonly width: number; readonly height: number } | undefined {
+  if (at(input, 0) !== 0xff || at(input, 1) !== MARKER.SOI) return undefined;
+  let pos = 2;
+  for (;;) {
+    if (at(input, pos) !== 0xff) return undefined;
+    while (at(input, pos) === 0xff) pos += 1;
+    const marker = at(input, pos);
+    if (marker === -1 || marker === MARKER.EOI || marker === MARKER.SOS) return undefined;
+    pos += 1;
+    const length = u16(input, pos);
+    if (length < 2 || pos + length > input.length) return undefined;
+    if (marker === MARKER.SOF0 || marker === MARKER.SOF1 || marker === MARKER.SOF2) {
+      const payload = input.subarray(pos + 2, pos + length);
+      return payload.length < 5 ? undefined : { height: u16(payload, 1), width: u16(payload, 3) };
+    }
+    pos += length;
+  }
+}

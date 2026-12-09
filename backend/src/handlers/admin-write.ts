@@ -25,8 +25,9 @@ function build(): typeof api {
   const tableName = process.env[TABLE_NAME_VARIABLE] ?? '';
   if (tableName === '') return undefined;
   const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+  const photoStore = adminPhotoStoreFromEnvironment(process.env.PHOTO_BUCKET);
   return createAdminWriteApi({
-    store: new AdminWriteRepository({ client, tableName, photos: adminPhotoStoreFromEnvironment(process.env.PHOTO_BUCKET) }),
+    store: new AdminWriteRepository({ client, tableName, photos: photoStore, pictures: photoStore }),
     operatorClientId: process.env[OPERATOR_CLIENT_ENV],
     log: (entry) => {
       console.log(JSON.stringify(entry));

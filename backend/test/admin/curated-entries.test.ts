@@ -213,11 +213,6 @@ describe('entries (POST /admin/curated_entries)', () => {
     expect(result.statusCode).toBe(409);
     expect(w.audit()).toEqual([]);
   });
-
-  it('picture_photo_id is 400 until pictures are built (M8-T11)', async () => {
-    const w = world();
-    expect((await w.post('/admin/curated_entries/dry_run', { ...entry, picture_photo_id: PHOTO_1 })).statusCode).toBe(400);
-  });
 });
 
 describe('publishing (POST /admin/curated_publications)', () => {

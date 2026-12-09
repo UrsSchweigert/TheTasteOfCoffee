@@ -48,7 +48,9 @@ import type { BeanStateChange, ContributionRejection, CuratedEntryEdit, CuratedM
 import { AUDIT_REASONS } from '../generated/audit.ts';
 import type { AuditDecision, AuditReason, AuditSetting } from '../generated/audit.ts';
 import { newUlid, ulidTime } from '../ids/ulid.ts';
-import type { ContributionPhotoDeleter } from '../images/admin-photo-store.ts';
+import type { AdminPhotoReader, ContributionPhotoDeleter, CuratedPictureWriter } from '../images/admin-photo-store.ts';
+import { jpegDimensions, stripJpeg } from '../images/jpeg.ts';
+import { MAX_CATALOGUE_IMAGE_BYTES } from '../images/limits.ts';
 import { auditItemsOf } from './audit-repository.ts';
 import { CuratedStore } from './curated-store.ts';
 import type { Plan } from './curated-store.ts';
@@ -129,7 +131,12 @@ export interface AdminWriteRepositoryOptions {
   readonly now?: () => Date;
   /** Deletes a decided submission's photos in S3 (M8-T10). Absent: a write that has photos to delete is not made. */
   readonly photos?: ContributionPhotoDeleter | undefined;
+  /** Reads a contributor's photo and writes the promoted copy under `catalogue/` (M8-T11). Absent: a save that sets a picture is not made (500). */
+  readonly pictures?: (AdminPhotoReader & CuratedPictureWriter) | undefined;
 }
+
+/** The longest edge of a curated picture, in pixels: one stored size (ADR 0069 point 6; no resizer, so a larger photo is refused). */
+export const MAX_CURATED_PICTURE_EDGE = 1600;
 
 /** A write that must delete photos was asked for, and no photo store is configured: nothing was written (the route answers 500). */
 export class PhotoStoreUnavailableError extends Error {
@@ -196,6 +203,7 @@ export class AdminWriteRepository implements AdminWriteStore {
   readonly #now: () => Date;
   readonly #curated: CuratedStore;
   readonly #photos: ContributionPhotoDeleter | undefined;
+  readonly #pictures: (AdminPhotoReader & CuratedPictureWriter) | undefined;
 
   public constructor(options: AdminWriteRepositoryOptions) {
     if (options.tableName === '') throw new InvalidValuesError('a table name is required');
@@ -204,6 +212,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     this.#now = options.now ?? ((): Date => new Date());
     this.#curated = new CuratedStore({ client: options.client, tableName: options.tableName, now: this.#now });
     this.#photos = options.photos;
+    this.#pictures = options.pictures;
   }
 
   // ---- the confirmation ----
@@ -621,6 +630,13 @@ export class AdminWriteRepository implements AdminWriteStore {
     // Fail closed: a write that must delete photos is not made when nothing could delete them.
     const photos = this.#photos;
     if (plan.deletePhotoIds.length > 0 && photos === undefined) throw new PhotoStoreUnavailableError('no photo store to delete the decided photos with');
+    // The picture is copied before the entry names it; a failed copy writes nothing. A copy whose write then loses a race stays
+    // unreferenced under its own new id (the API role cannot delete in `catalogue/`; it is never served as anyone's picture).
+    if (plan.pictureCopy !== undefined) {
+      const pictures = this.#pictures;
+      if (pictures === undefined) throw new PhotoStoreUnavailableError('no photo store to copy the picture with');
+      await pictures.putCuratedPicture(plan.pictureCopy.imageId, plan.pictureCopy.jpeg);
+    }
     const done = await this.#commit([this.#spend(operator, binding, confirmationId), ...plan.items, ...this.#auditPuts(record)]);
     if (!done) return { kind: 'refused' };
     let left = 0;
@@ -648,9 +664,9 @@ export class AdminWriteRepository implements AdminWriteStore {
   }
 
   async #entryPlan(edit: CuratedEntryEdit): Promise<Plan> {
-    // A new picture is made by promoting a contributor's photo (M8-T11); until then only removing one is possible.
-    if (edit.picture_photo_id !== undefined) return { kind: 'invalid' };
-    return this.#curated.planEntrySave({
+    const photoId = edit.picture_photo_id;
+    const imageId = photoId === undefined ? undefined : this.#curated.mintImageId();
+    const plan = await this.#curated.planEntrySave({
       beanId: edit.bean_id,
       barcode: edit.barcode,
       makerId: edit.maker_id,
@@ -658,9 +674,24 @@ export class AdminWriteRepository implements AdminWriteStore {
       vocabularyVersion: edit.vocabulary_version,
       attributes: edit.attributes,
       removePicture: edit.remove_picture,
+      imageId,
       contributionId: edit.contribution_id,
       expectedRevision: edit.expected_revision,
     });
+    if (plan.kind !== 'ok' || photoId === undefined || imageId === undefined) return plan;
+    const pictures = this.#pictures;
+    if (pictures === undefined) throw new PhotoStoreUnavailableError('no photo store to promote the picture with');
+    // Only a photo of a submission still stored is promoted: a label photo (ADR 0016), a curated picture and any other id are 404.
+    if ((await this.#curated.findPhoto(photoId))?.kind !== 'contribution') return { kind: 'not_found' };
+    const read = await pictures.read('contribution', photoId);
+    if (read.kind === 'missing') return { kind: 'not_found' };
+    // Over the admin read limit, or not a JPEG of the accepted kind, or too big for the one stored size: 409.
+    if (read.kind === 'too_large') return { kind: 'refused' };
+    const jpeg = stripJpeg(read.bytes);
+    const size = jpeg === undefined ? undefined : jpegDimensions(jpeg);
+    if (jpeg === undefined || size === undefined || jpeg.byteLength > MAX_CATALOGUE_IMAGE_BYTES) return { kind: 'refused' };
+    if (Math.max(size.width, size.height) > MAX_CURATED_PICTURE_EDGE) return { kind: 'refused' };
+    return { ...plan, fingerprint: `${plan.fingerprint}|picture:${photoId}`, pictureCopy: { sourcePhotoId: photoId, imageId, jpeg } };
   }
 
   public async dryRunCuratedEntry(operator: string, edit: CuratedEntryEdit, binding: Binding): Promise<DryRunResult> {
