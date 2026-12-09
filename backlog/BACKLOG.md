@@ -8288,7 +8288,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - depends: M16-T9, M16-T14
 - implements: ADR 0086 point 4; the consent wording of M16-T14
 - acceptance:
-  - A separate control, off by default, with the approved wording en and de, in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
+  - A separate control, off by default, with the approved wording en and de (including the reason line about deals and discounts with roasters, and no wording that calls sharing required or necessary), in onboarding screen two (layered like the other consent) and as a Settings row; people who already used the app see it once as a choice and nothing is pre-set; no shelf data is sent for statistics by this control (the server reads the stored shelf). Strings through the catalogue, VoiceOver and 44 pt, UI test for on, off and withdraw; `scripts/check-no-free-text.sh` passes; the smoke set passes.
 
 ### M16-T11 Backend: the nightly shelf pass
 - status: todo
@@ -8327,14 +8327,14 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - depends: ADR 0086
 - needs: human. The owner approves the wording of the exception for `CLAUDE.md` invariant 4; the lead then edits `CLAUDE.md` and `.claude/` in their own pull request.
 - acceptance:
-  - `CLAUDE.md` names ADR 0086 next to invariant 4; the consent text in en and de (the new separate choice in onboarding screen two, the full text behind the info icon, the Settings row, the privacy page) says that shelf contents feed combined statistics per coffee that only the operator sees, without a name. The app change is M16-T10.
+  - `CLAUDE.md` names ADR 0086 next to invariant 4; the consent text in en and de (the new separate choice in onboarding screen two, the full text behind the info icon, the Settings row, the privacy page) says that shelf contents feed combined statistics per coffee that only the operator sees, without a name, and gives the reason in plain words: combined numbers help us evaluate coffees and negotiate deals and discounts with roasters (ADR 0087 text proposals, en and de). It never says sharing is mandatory or necessary ("helps us", not "required"), names the commercial purpose, and says no personal or per-person data goes to roasters. The app change is M16-T10.
 
 ### M16-T15 Human: lawyer check and the owner's go
 - status: blocked (owner action)
 - owner: human
 - batch: alone (human)
 - depends: M16-T13, M16-T14
-- needs: human. A `human` issue with: the lawyer reads the consent wording, the separate opt-in and the exception (a one-person coffee allows inference by someone who knows the person; every admin of the operator group sees the numbers, so the lawyer and the owner also decide whether to keep the group or limit the route to the owner); the owner agrees the consent text and the switch-on per stage; after a dev run the owner reads the page. Until the switch is on and the wording is live nothing is counted.
+- needs: human. A `human` issue with: the lawyer reads the consent wording, the separate opt-in and the exception (a one-person coffee allows inference by someone who knows the person; every admin of the operator group sees the numbers, so the lawyer and the owner also decide whether to keep the group or limit the route to the owner); the owner agrees the consent text and the switch-on per stage; the lawyer also checks that the purpose (negotiating deals with roasters using combined data) is named, that the text never calls sharing required, and that no personal or per-person data goes to roasters (ADR 0086, 0087); after a dev run the owner reads the page. Until the switch is on and the wording is live nothing is counted.
 - acceptance:
   - Answers and the go are recorded in the issue; each required change is a task.
 
@@ -8372,13 +8372,13 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - depends: M16-T18, M16-T20, M16-T10
 - implements: ADR 0087 points 1, 2
 - acceptance:
-  - With the build switch on: onboarding screen two shows the switch on with the approved short text and one clear tap to turn it off on that page; the Settings row shows and changes the state for free and paid people; with the switch off nothing changes from today. If the lawyer says it must stay an active tick, this task is closed unbuilt. Strings en and de through the catalogue, VoiceOver, 44 pt, UI tests for default on, turning off on the page, turning off and on in Settings, and an existing person's stored choice unchanged; the smoke set and `scripts/check-no-free-text.sh` pass.
+  - With the build switch on: onboarding screen two lists both sharing choices (ratings, shelf statistics) with the approved short text and the reason line (combined numbers help us negotiate deals and discounts with roasters; never "required" or "necessary"), the switches pre-set as approved and one clear tap to turn it off on that page; the Settings row shows and changes the state for free and paid people; with the switch off nothing changes from today. If the lawyer says it must stay an active tick, this task is closed unbuilt. Strings en and de through the catalogue, VoiceOver, 44 pt, UI tests for default on, turning off on the page, turning off and on in Settings, and an existing person's stored choice unchanged; the smoke set and `scripts/check-no-free-text.sh` pass.
 
 ### M16-T20 Human: the lawyer decides whether a default-on sharing switch is allowed
 - status: blocked (owner action; release gate for M16-T16 to T19)
 - owner: human
 - batch: alone (human)
 - depends: ADR 0087
-- needs: human. A `human` issue for the owner with this text: "The owner wants data sharing on by default, with a way for anyone to turn it off. A pre-ticked box is generally not valid consent under the GDPR (CJEU Planet49). Ask the lawyer: (a) can a pre-set switch work as consent in any wording, (b) can the sharing rest on another legal basis such as legitimate interest, with a notice and an easy objection, or (c) must it stay an active tick; (d) the exact screen wording in en and de and the privacy page; (e) whether people who joined before the change must be asked again; (f) whether the shelf statistics flag of ADR 0086 may share the default; (g) the App Privacy answers. Until the answer the default stays off and nothing ships." The owner also decides after the answer; if the answer is (c) the ADR is withdrawn and T16 to T19 are closed unbuilt.
+- needs: human. A `human` issue for the owner with this text: "The owner wants data sharing on by default, with a way for anyone to turn it off. A pre-ticked box is generally not valid consent under the GDPR (CJEU Planet49). Ask the lawyer: (a) can a pre-set switch work as consent in any wording, (b) can the sharing rest on another legal basis such as legitimate interest, with a notice and an easy objection, or (c) must it stay an active tick; (d) the exact screen wording in en and de and the privacy page; (e) whether people who joined before the change must be asked again; (f) whether the shelf statistics flag of ADR 0086 may share the default; (g) the App Privacy answers; (h) that the commercial purpose (negotiating deals and discounts with roasters using combined data) is named in the consent text and the privacy page, that the text says "helps us" and never that sharing is required, and that no personal or per-person data is passed to roasters (only combined numbers with at least 3 people leave the operator; the exact admin-only numbers never do). Until the answer the default stays off and nothing ships." The owner also decides after the answer; if the answer is (c) the ADR is withdrawn and T16 to T19 are closed unbuilt.
 - acceptance:
   - The answer and the owner's go are recorded in the issue; each required change is a task; the build switch is turned on only after both.

@@ -24,6 +24,21 @@ The lawyer must decide one of three outcomes:
 5. **Built dark.** The change sits behind a switch that is off in every stage and in every build until M16-T20 is done. The default stays off until then, so no one is shared by default before the lawyer's answer. A server-side old value is never rewritten by the change.
 6. No change to which data is shared, to the minimum of 3 raters (ADR 0079) or to any invariant. The consent text and the privacy page change (they must say the default and how to turn it off). No new resource and no cloud cost.
 
+## The reason shown on the onboarding page (owner, 2026-12-09)
+Onboarding screen two lists both sharing choices (ratings in community numbers, and shelf contents in combined statistics seen by the operator) as short plain lines, each with the reason: the combined numbers help us evaluate coffees and negotiate deals and discounts with roasters, which benefits the people who use the app. Both switches are pre-set as this ADR says and are clearly changeable on that page.
+
+Honesty rule: the text never says that sharing is mandatory or "necessary" to use the app. Everything works with both switches off, so it says "helps us", never "required" or "needed". The commercial purpose (negotiating deals with roasters using combined data) is named in this text, in the full text behind the info icon and on the privacy page.
+
+Data rule: no personal or per-person data is passed to roasters, ever. Only combined numbers leave the operator, and only with at least 3 distinct people (ADR 0079). The exact admin-only shelf numbers of ADR 0086 never leave the operator.
+
+Text proposals (not in the app; the lawyer approves the final words; the screen keeps the three short lines of M14-T21):
+- en, ratings: "Share my ratings in combined numbers. This helps us compare coffees and negotiate deals and discounts with roasters. No names, no single ratings."
+- en, shelf: "Count my shelf in combined statistics. Only we see them, without your name. They help us negotiate deals and discounts with roasters."
+- en, line under both: "Everything works with these off. You can change this any time in Settings."
+- de, ratings: "Meine Bewertungen in gemeinsamen Zahlen teilen. Das hilft uns, Kaffees zu vergleichen und Angebote und Rabatte mit Röstereien auszuhandeln. Keine Namen, keine einzelnen Bewertungen."
+- de, shelf: "Mein Regal in gemeinsamen Statistiken mitzählen. Nur wir sehen sie, ohne deinen Namen. Sie helfen uns, Angebote und Rabatte mit Röstereien auszuhandeln."
+- de, line under both: "Alles funktioniert auch ohne. Du kannst das jederzeit in den Einstellungen ändern."
+
 ## Alternatives
 - Free users cannot turn sharing off: rejected by the owner after the warning; consent must be a free choice, and a forced share is not valid consent.
 - Keep the active opt-in: the safest, kept until the lawyer answers.

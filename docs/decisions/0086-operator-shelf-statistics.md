@@ -31,6 +31,8 @@ Below 3 people the numbers describe real people. For a coffee that only one pers
 ## Consent wording needed
 The consent text (onboarding screen two, the full text behind the info icon, and the privacy page) must say, in plain words in en and de, that the contents of the shelf (which coffees, whether a bag is finished and when) feed combined statistics per coffee that only the operator sees, without a name. A lawyer check is a human task (M16-T15); the new wording is shown again to people who already consented (and it belongs to the new separate switch `contribute_shelf_statistics` (default off for everyone, shown to existing users once as a choice, never pre-set). Until a person turns it on their shelf is not counted. No data is counted before the wording is live.
 
+Purpose and honesty (owner, 2026-12-09, wording in ADR 0087): the consent text names why the choice matters: combined numbers help the operator evaluate coffees and negotiate deals and discounts with roasters, to the benefit of users. It says "helps us", never that the choice is required to use the app, because it can stay off. No personal or per-person data goes to roasters; the exact numbers of this ADR never leave the operator, and anything given to a roaster is combined with at least 3 people (ADR 0079).
+
 ## Cost
 No new resource. One extra in-memory pass in the nightly job and at most a few thousand small items (one per bean) written each night: well under a cent a month. One admin read per page view. Invariant 5 holds.
 
