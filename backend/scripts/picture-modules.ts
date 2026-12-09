@@ -29,6 +29,7 @@ interface LockEntry {
   readonly resolved?: string;
   readonly integrity?: string;
   readonly dependencies?: Record<string, string>;
+  readonly optionalDependencies?: Record<string, string>;
 }
 
 export function readLock(dir: string = BACKEND_DIR): Record<string, LockEntry> {

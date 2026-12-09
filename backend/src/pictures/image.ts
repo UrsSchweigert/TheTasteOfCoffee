@@ -100,6 +100,8 @@ interface Size {
   readonly load?: number;
   /** PNG only: 16 bits a sample (IHDR's bit depth), which costs more to decode. */
   readonly deep?: boolean;
+  /** JPEG only: not a baseline or extended-sequential frame (SOF0, SOF1); libjpeg keeps all coefficients of such a picture in memory. */
+  readonly progressive?: boolean;
 }
 
 /** The worst a JPEG frame can be: four components, none subsampled. */
@@ -266,7 +268,7 @@ function jpegSize(bytes: Uint8Array): Size | undefined {
       if (frame !== undefined || scanned) return undefined;
       const load = jpegLoad(bytes, i, length);
       if (load === undefined) return undefined;
-      frame = { height: u16be(bytes, i + 5), width: u16be(bytes, i + 7), load };
+      frame = { height: u16be(bytes, i + 5), width: u16be(bytes, i + 7), load, progressive: marker !== 0xc0 && marker !== 0xc1 };
     } else if (!lengthAsDecoded(bytes, i, marker, length)) {
       return undefined;
     }
@@ -296,7 +298,7 @@ function webpSize(bytes: Uint8Array): Size | undefined {
   return undefined;
 }
 
-function sniff(bytes: Uint8Array): (Sniffed & Pick<Size, 'load' | 'deep'>) | undefined {
+function sniff(bytes: Uint8Array): (Sniffed & Pick<Size, 'load' | 'deep' | 'progressive'>) | undefined {
   let found: { type: PictureType; size: Size | undefined } | undefined;
   if (bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     found = { type: 'jpeg', size: jpegSize(bytes) };
@@ -315,6 +317,19 @@ function sniff(bytes: Uint8Array): (Sniffed & Pick<Size, 'load' | 'deep'>) | und
 export function sniffPicture(bytes: Uint8Array): Sniffed | undefined {
   const found = sniff(bytes);
   return found === undefined ? undefined : { type: found.type, width: found.width, height: found.height };
+}
+
+/** `sniffPicture` with what the memory of a decode depends on: a JPEG's coefficient load (components, by their sampling) and whether it is progressive (M7-T109, ADR 0090). */
+export function sniffPictureDetail(bytes: Uint8Array): (Sniffed & Pick<Size, 'load' | 'progressive'>) | undefined {
+  const found = sniff(bytes);
+  if (found === undefined) return undefined;
+  return {
+    type: found.type,
+    width: found.width,
+    height: found.height,
+    ...(found.load === undefined ? {} : { load: found.load }),
+    ...(found.progressive === undefined ? {} : { progressive: found.progressive }),
+  };
 }
 
 /** Lambda's AWS_LAMBDA_FUNCTION_MEMORY_SIZE (whole MB) as a number; undefined when it is absent or not a plain number (a test, a local run). */

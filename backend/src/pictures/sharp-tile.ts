@@ -17,30 +17,76 @@
 // same quality steps, target size and ADR 0011 stripper (encodeTile). A
 // failure is a fixed word and never a message of the library.
 import sharp from 'sharp';
-import { TILE_SIDE, encodeTile, sniffPicture } from './image.ts';
+import { TILE_SIDE, encodeTile, sniffPictureDetail } from './image.ts';
 import type { TileResult } from './image.ts';
 
 /**
- * The most pixels (width x height) of a picture the sharp path accepts,
- * 200 million (14142 x 14142; the largest phone and medium-format cameras are
- * 100 to 150). Measured on a development Mac, one 100-megapixel picture at a
- * time: baseline JPEG 129 MB in all, PNG 138 MB, WebP 76 MB, progressive JPEG
- * 378 MB (libjpeg keeps the coefficients of a progressive picture, about 2.5
- * bytes a pixel); the function has 1024 MB, so 200 megapixels of the
- * costliest kind (about 700 MB) still fit. libvips is given the same bound
+ * The most pixels (width x height) of a picture the sharp path accepts at
+ * all, 200 million (14142 x 14142; the largest phone and medium-format
+ * cameras are 100 to 150). libvips is given the same bound
  * (limitInputPixels), a second line against a header that lies.
+ *
+ * Memory of a decode (development Mac, one picture a process, peak resident
+ * memory of the whole process, ADR 0090). Most kinds do not depend on the
+ * size: a baseline JPEG (shrunk while it is read, any sampling, CMYK too) 86
+ * MB at 196 megapixels, an 8-bit PNG 149 MB, a PNG with 16 bits a sample 228
+ * MB, a WebP 77 MB at the 16383 x 16383 the format allows. A progressive
+ * JPEG is the exception: libjpeg keeps every coefficient (2 bytes a sample)
+ * until the last scan, so it costs 2 bytes a pixel for every unit of load
+ * (components counted by their sampling: 3 at 4:4:4, 1.5 at 4:2:0, 4 for
+ * four components): measured 6.1 bytes a pixel at 4:4:4 (651 MB at 100
+ * megapixels, 1208 MB at 196), 3.0 at 4:2:0 (646 MB at 196 megapixels), 7.9
+ * for four components (849 MB at 100 megapixels). The budget takes
+ * PROGRESSIVE_BYTES_PER_LOAD (2.5) a pixel and unit of load, with 250 MB for
+ * the function itself (measured 60 to 140 MB) and two copies of the file.
  */
 export const SHARP_MAX_PIXELS = 200_000_000;
+export const PROGRESSIVE_BYTES_PER_LOAD = 2.5;
+export const SHARP_RESERVE_MB = 250;
+const MEGABYTE = 1024 * 1024;
+
+export interface SharpBudgetInput {
+  readonly type: 'jpeg' | 'png' | 'webp';
+  readonly fileBytes: number;
+  /** The function's memory in MB (Lambda's AWS_LAMBDA_FUNCTION_MEMORY_SIZE); undefined: only SHARP_MAX_PIXELS limits. */
+  readonly memoryMb: number | undefined;
+  /** JPEG only: the coefficient load; the worst (4) when absent. */
+  readonly load?: number | undefined;
+  /** JPEG only: not baseline (the header's frame type). */
+  readonly progressive?: boolean | undefined;
+}
+
+/**
+ * The most pixels a picture may have for this function's memory: SHARP_MAX_PIXELS,
+ * or fewer for a progressive JPEG whose coefficients would not fit. At 1024 MB
+ * (the picture function), with a file of 2 MB: progressive 4:4:4 about 108
+ * million pixels, 4:2:0 more than the 200 million, four components about 81
+ * million; every other kind 200 million. 0 when not even the function's own
+ * memory and the file's two copies fit.
+ */
+export function sharpPixelBudget(input: SharpBudgetInput): number {
+  if (input.memoryMb === undefined) return SHARP_MAX_PIXELS;
+  const free = input.memoryMb * MEGABYTE - SHARP_RESERVE_MB * MEGABYTE - 2 * input.fileBytes;
+  if (free <= 0) return 0;
+  if (input.type !== 'jpeg' || input.progressive !== true) return SHARP_MAX_PIXELS;
+  return Math.min(SHARP_MAX_PIXELS, Math.floor(free / (PROGRESSIVE_BYTES_PER_LOAD * (input.load ?? 4))));
+}
+
+export interface SharpTileOptions {
+  /** The function's memory in MB (image.ts `functionMemoryMb`); undefined: no memory limit but SHARP_MAX_PIXELS. */
+  readonly memoryMb?: number | undefined;
+}
 
 // No cache between pictures (a picture is made once) and one libvips thread.
 sharp.cache(false);
 sharp.concurrency(1);
 
-/** The small JPEG tile of a downloaded file of any size up to SHARP_MAX_PIXELS, or the reason it could not be made. Never throws. */
-export async function makeTileWithSharp(bytes: Uint8Array): Promise<TileResult> {
-  const sniffed = sniffPicture(bytes);
+/** The small JPEG tile of a downloaded file within the budget above, or the reason it could not be made. Never throws. */
+export async function makeTileWithSharp(bytes: Uint8Array, options: SharpTileOptions = {}): Promise<TileResult> {
+  const sniffed = sniffPictureDetail(bytes);
   if (sniffed === undefined) return { kind: 'failed', reason: 'not_image' };
-  if (sniffed.width < 1 || sniffed.height < 1 || sniffed.width * sniffed.height > SHARP_MAX_PIXELS) return { kind: 'failed', reason: 'too_big' };
+  const budget = sharpPixelBudget({ type: sniffed.type, fileBytes: bytes.byteLength, memoryMb: options.memoryMb, load: sniffed.load, progressive: sniffed.progressive });
+  if (sniffed.width < 1 || sniffed.height < 1 || sniffed.width * sniffed.height > budget) return { kind: 'failed', reason: 'too_big' };
   try {
     const { data, info } = await sharp(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength), {
       sequentialRead: true,

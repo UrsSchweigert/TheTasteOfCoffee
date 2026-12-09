@@ -17,8 +17,16 @@ describe('the picture function\'s modules', () => {
       expect(entry?.integrity).toMatch(/^sha512-[A-Za-z0-9+/]+=*$/);
       expect(entry?.url).toMatch(/^https:\/\/registry\.npmjs\.org\//);
     }
-    // The binary package is the one sharp itself asks for at that release.
-    expect(lock['node_modules/sharp']?.dependencies).not.toHaveProperty('@img/sharp-linux-arm64');
+  });
+
+  it('the binaries taken for the Lambda are exactly the versions sharp itself pins as optional dependencies (sharp release and libvips release)', () => {
+    const pins = lock['node_modules/sharp']?.optionalDependencies ?? {};
+    for (const name of LAMBDA_BINARY_PACKAGES) {
+      expect(pins[name], name).toBeDefined();
+      expect(lockedTarball(lock, name).version, name).toBe(pins[name]);
+    }
+    // The binary package is an optional dependency of sharp, never a plain one: npm installs it only on its own platform.
+    expect(lock['node_modules/sharp']?.dependencies ?? {}).not.toHaveProperty('@img/sharp-linux-arm64');
   });
 
   it('the pure-JavaScript part is sharp and what it depends on, nothing else', () => {

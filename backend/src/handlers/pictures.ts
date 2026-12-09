@@ -6,6 +6,7 @@
 // stays at 256 MB; this function costs only on a cache miss (a copy is kept a
 // day). Needs the sharp module next to the bundle (scripts/build.ts).
 import { createPictureFetcher } from '../pictures/fetcher.ts';
+import { functionMemoryMb } from '../pictures/image.ts';
 import { makeTileWithSharp } from '../pictures/sharp-tile.ts';
 import { createHandler } from './api.ts';
 
@@ -16,5 +17,6 @@ export const BIG_PICTURE_TIMEOUT_MS = 8_000;
 
 export const handler = createHandler({
   fetch: createPictureFetcher({ maxBytes: MAX_BIG_PICTURE_BYTES, timeoutMs: BIG_PICTURE_TIMEOUT_MS }),
-  makeTile: makeTileWithSharp,
+  // The memory the runtime gives this function: a progressive JPEG whose coefficients would not fit is refused from its header (a fixed word, not a killed function).
+  makeTile: (bytes) => makeTileWithSharp(bytes, { memoryMb: functionMemoryMb(process.env.AWS_LAMBDA_FUNCTION_MEMORY_SIZE) }),
 });

@@ -52,7 +52,7 @@ import { s3PictureStorage } from '../pictures/store.ts';
 import { CoffeeDbStore } from '../repository/coffeedb-store.ts';
 import { AggregateRepository, AuditRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
 
-let api: ((event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>) | undefined;
+type Api = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>;
 
 function optionalImages(s3: S3Client): Pick<ApiDependencies, 'catalogueImages' | 'labelPhotos'> {
   const bucket = process.env[ENV.photoBucket];
@@ -83,7 +83,7 @@ export interface PictureOverrides {
   readonly makeTile?: PictureServiceOptions['makeTile'];
 }
 
-function build(overrides: PictureOverrides): typeof api {
+function build(overrides: PictureOverrides): Api | undefined {
   const tableName = process.env[ENV.tableName] ?? '';
   if (tableName === '') return undefined;
   const s3 = new S3Client({});
@@ -150,8 +150,9 @@ function build(overrides: PictureOverrides): typeof api {
 
 export type ApiHandler = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>;
 
-/** The Lambda handler; the picture function builds its own with other picture limits (pictures.ts). */
+/** The Lambda handler; the picture function builds its own with other picture limits (pictures.ts). One built API per handler, never shared between handlers. */
 export function createHandler(overrides: PictureOverrides = {}): ApiHandler {
+  let api: Api | undefined;
   return async (event) => {
     api ??= build(overrides);
     if (api === undefined) {

@@ -58,7 +58,27 @@ test('the real policy loads and allows only the permissive list, with MPL-2.0 de
   assert.deepEqual([...policy.devOnly.keys()], ['mpl-2.0']);
   assert.equal(policy.devOnly.get('mpl-2.0').adr, 'docs/decisions/0008-mpl-licensed-dev-tooling.md');
   // The only exceptions are sharp's platform packages (libvips, LGPL), for the picture function only (ADR 0090, owner 2026-12-09).
-  assert.ok(policy.exceptions.length > 0);
+  // The exact list: a change needs a reviewer to read it (a new sharp or libvips release brings new versions).
+  assert.deepEqual(
+    policy.exceptions.map((e) => `${e.package}@${e.version}`),
+    [
+      '@img/sharp-libvips-darwin-arm64@1.3.5',
+      '@img/sharp-libvips-darwin-x64@1.3.5',
+      '@img/sharp-libvips-linux-arm@1.3.5',
+      '@img/sharp-libvips-linux-arm64@1.3.5',
+      '@img/sharp-libvips-linux-ppc64@1.3.5',
+      '@img/sharp-libvips-linux-riscv64@1.3.5',
+      '@img/sharp-libvips-linux-s390x@1.3.5',
+      '@img/sharp-libvips-linux-x64@1.3.5',
+      '@img/sharp-libvips-linuxmusl-arm64@1.3.5',
+      '@img/sharp-libvips-linuxmusl-x64@1.3.5',
+      '@img/sharp-wasm32@0.35.6',
+      '@img/sharp-win32-arm64@0.35.6',
+      '@img/sharp-win32-ia32@0.35.6',
+      '@img/sharp-win32-x64@0.35.6',
+    ],
+  );
+  assert.equal(policy.exceptions.length, 14);
   for (const e of policy.exceptions) {
     assert.match(e.package, /^@img\/sharp-/);
     assert.equal(e.adr, 'docs/decisions/0090-sharp-in-the-picture-function.md');
