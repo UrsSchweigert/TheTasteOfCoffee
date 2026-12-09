@@ -5955,6 +5955,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The owner reports each step as pass, or a fix task exists for each failure.
 
 ### M8-T29 Human: licence and content questions for the lawyer
+- added 2026-12-09 (ADR 0088): may we photograph coffee packaging in shops (no people, metadata stripped, kept at most 90 days, never published) and use it to build the catalogue, and later use an operator-approved packaging photo as a bag's picture copy (ADR 0072)? Also: what if a person is caught in a photo by chance?
 - status: blocked (owner action)
 - owner: human
 - batch: alone (human)
@@ -6796,21 +6797,21 @@ Later batches (after the walk; the analysis half):
 - status: todo (can start after T1; no model involved; first contract of the shop capture path, stands alone)
 - owner: contract-keeper
 - depends: M11-T1, M4-T34 (done)
-- implements: M11-T1's ADR points (a), (b), (f), (g); ADR 0051 (dry run as a sibling route); CLAUDE.md invariants 1 and 2
+- implements: ADR 0088 points 1 to 8; ADR 0051 (dry run as a sibling route); CLAUDE.md invariants 1 and 2
 - acceptance:
   - `contracts/admin.openapi.yaml` gains: `POST /admin/visits` (body: a closed `shop_kind` id; response: server-generated `visit_id`), `GET /admin/visits` (paged, newest first: id, shop kind, time, counts per capture state), `POST /admin/visits/{visit_id}/photos` (returns a presigned POST target for one JPEG, the maximum size and the content type fixed, and a server-generated `capture_id`), `POST /admin/captures/{capture_id}/complete`, `GET /admin/visits/{visit_id}/captures` (paged: `capture_id`, state id such as `uploaded`, `analysed`, `person_removed`, `failed`, time; no text) and `DELETE /admin/captures/{capture_id}`. The photo itself is read through the existing `GET /admin/photos/{photo_id}` rule of ADR 0069 point 5 (extended to `operator-captures/` here).
   - The writes follow the dry-run and `confirmation_id` rule where they change the stored data of other records; the upload target and delete follow ADR 0051's pattern (the contract lint says which; no write route without it).
-  - No string field outside the closed lists and server ids; the lint passes with no new `x-free-text` marker (a note field does not exist unless T16 is approved); the shop kind list is in `contracts/` (an `audit/v4` file or the vocabulary, per the ADR) and a test pins its ids. Operator id never in a request.
+  - No string field outside the closed lists and server ids; the lint passes with no new `x-free-text` marker (a note field does not exist unless T16 is approved); the shop kind list is in `contracts/` (in `audit/v4`, which this task creates as v3 plus the ids `capture` (process), `visit` and `capture` (subject kinds), `visit_started` and `capture_deleted` (decisions); v3 not edited; ADR 0088 Audit) and a test pins its ids. Operator id never in a request.
   - Tests: `contracts/test/admin.test.mjs` extended; the app's `openapi.yaml` and its lint untouched (test). Version bump noted in `contracts/README.md`.
 
 ### M11-T4 Contract: start analysis and review proposals; audit ids
 - status: todo (can start after T1 and T3; the routes are contract only, no model is called by the contract)
 - owner: contract-keeper
 - depends: M11-T3
-- implements: M11-T1's ADR points (c), (d), (e); ADR 0048 points 3, 4, 6; ADR 0051
+- implements: ADR 0088 points 9 to 13; ADR 0048 points 3, 4, 6; ADR 0051
 - acceptance:
   - Routes: `POST /admin/visits/{visit_id}/analysis/dry_run` (returns photo count, the per-run cap, the estimated cost range as integers in a closed unit and whether the month's cap would be exceeded; starts nothing) and `POST /admin/visits/{visit_id}/analysis` with `confirmation_id` (starts the job; returns a server-generated `run_id`); `GET /admin/runs/{run_id}` (state id, counts, spend so far as an integer); `GET /admin/capture_proposals` (paged by visit and state, newest first: proposal id, capture id, decision id, reason id, version, a map of vocabulary ids per attribute, optional `name` and `maker` marked `x-free-text` read-only only if T2 item 6 is yes, vocabulary proposals as separate items); `POST /admin/capture_proposals/{proposal_id}/decision` (confirm or reject, dry run sibling, `confirmation_id`).
-  - `contracts/audit/v4/audit.json` is v3 with ids appended, v3 not edited: process ids (`capture_analysis`), subject kinds (`visit`, `capture`), decision ids (`proposed_catalogue_entry`, `proposed_vocabulary_value`, `capture_confirmed`, `capture_rejected`), reason ids (`read_from_pack`, `web_supported`, `no_barcode_found`, `unknown_value`, `person_in_photo`, `model_unreadable`, `budget_stopped`). The admin contract and its lint bind v4.
+  - `contracts/audit/v4/audit.json` (created by M11-T3) gets these ids appended, v3 not edited: process id (`capture_analysis`), decision ids (`proposed_catalogue_entry`, `proposed_vocabulary_value`; confirming and rejecting reuse the existing `confirm_proposal` and `reject_proposal`), reason ids (`read_from_pack`, `web_supported`, `no_barcode_found`, `unknown_value`, `person_in_photo`, `model_unreadable`, `budget_stopped`). The admin contract and its lint bind v4.
   - Lint: the only free-text fields are the two read-only response fields named above (and none if T2 says no); no request carries text; every attribute value is a vocabulary id (the existing lint and a test that fails on a free string).
   - Tests: `contracts/test/admin.test.mjs`; the existing audit tests pass for v1 to v3 unchanged.
 
@@ -6819,10 +6820,10 @@ Later batches (after the walk; the analysis half):
 - owner: backend-engineer
 - batch: capture-server
 - depends: M11-T3, M4-T36, M4-T37
-- implements: M11-T1's ADR points (a), (b), (f), (g); ADR 0016; CLAUDE.md invariants 1, 3 and 9
+- implements: ADR 0088 points 1 to 8; ADR 0016; CLAUDE.md invariants 1, 3 and 9
 - acceptance:
   - The routes of T3 behind the operator authorizer (403 without the operator claim; an app-pool token never passes: table test). The operator id comes from the token only.
-  - The presigned POST is for one key under `operator-captures/<visit_id>/<capture_id>.jpg`, a fixed content type and size limit, short expiry; completion checks that the object exists and is a JPEG, strips all metadata (EXIF, GPS) through the existing strip function of the label photo path (test: a fixture with GPS has none afterwards), refuses another type or too large a file, and stores a capture item with state `uploaded`. A second completion of the same capture is a no-op (retry safe, as the upload queue retries).
+  - The presigned POST is for one key `uploads/operator/<capture_id>.jpg` (raw staging, ADR 0016), a fixed content type and size limit, short expiry; completion checks that the object exists and is a JPEG, strips all metadata (EXIF, GPS) through the existing strip function of the label photo path, refuses another type or too large a file, and writes the stripped copy as a new object `operator-captures/<visit_id>/<capture_id>.jpg` (the raw object is never written there), then stores a capture item with state `uploaded`. Test: with a GPS fixture, no version of any `operator-captures/` key holds GPS or EXIF (check every version in the S3 fake). A second completion of the same capture is a no-op (retry safe, as the upload queue retries).
   - Deleting a capture deletes every version of its object; deleting a visit's last capture keeps the visit record.
   - Photos are never returned by any app route (test over the app routes) and only through the admin photo route.
   - Tests with the S3 fakes of `backend/test/s3-fakes.ts`: `backend/test/admin/captures.test.ts`.
@@ -6833,7 +6834,7 @@ Later batches (after the walk; the analysis half):
 - batch: backend-1
 - depends: M11-T4, M11-T5, M11-T2
 - needs: human. The owner's answers to M11-T2 items 1 to 3 (cost cap, EU region or profile, third party). Until then the task may only be built against a fake model client; it is not marked done and nothing calls a real model.
-- implements: M11-T1's ADR points (c), (d), (f); ADR 0048 points 3 and 9 (as amended); CLAUDE.md invariants 5, 6, 7, 8
+- implements: ADR 0088 points 9 to 13; ADR 0048 points 3 and 9 (as amended); CLAUDE.md invariants 5, 6, 7, 8
 - acceptance:
   - A `ModelClient` port with one method (photo bytes and a fixed instruction in, a structured result out) and one adapter that calls Amazon Bedrock with the AWS SDK (no third-party SDK) in the configured region only; a test fails if the configured region is not an eu- region or the profile is not an EU profile (invariant 6). The model id and region come from stage configuration; no key exists (IAM role only).
   - The start route writes a run item and one queue message per photo (T10); the worker reads one photo from the private prefix, calls the model once with an output schema (a closed JSON of vocabulary ids, the closed person flag and the optional name and maker per T2), and stores the raw result only as the structured, validated output (no free model text is kept beyond the two named fields).
@@ -6885,8 +6886,9 @@ Later batches (after the walk; the analysis half):
 - implements: M11-T1's ADR (resources); CLAUDE.md invariants 5, 6, 9
 - acceptance:
   - The capture routes of T3 (visits, photo upload targets, completion, listing, delete) on the admin HTTP API behind the operator authorizer only (template test: none on the app authorizer), served by a function `cupmark-<stage>-admin-capture` from T5's entry with reserved concurrency (no provisioned concurrency), a log group with retention set, its own role (never a widened read or write role).
-  - Captures go to the `operator-captures/` prefix of the existing photo bucket with a lifecycle rule (90 days, noncurrent versions 1 day later) and no public or app-role access (template test: the app functions have no permission on the prefix; only the capture function reads, writes and deletes it; it needs no other prefix). A CORS rule on the photo bucket allows `PUT` from the admin hosting's origin only (from M4-T39's output), nothing else added.
+  - Captures go to the `operator-captures/` prefix of the existing photo bucket with a lifecycle rule (expire 90 days, noncurrent versions 1 day later) and no public or app-role access (template test: the app functions have no permission on the prefix; only the capture function reads, writes and deletes it; it needs no other prefix). A CORS rule on the photo bucket allows `POST` from the admin hosting's origin only (a presigned POST needs POST in the rule) (from M4-T39's output), nothing else added.
   - Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the app pool and routes unchanged, no other project's resource referenced. docs/05 (components) and docs/06 (cost lines: S3, Lambda as estimates) updated; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
+  - Raw uploads land under `uploads/operator/` (ADR 0088 point 4), covered by the existing 1-day rule of `uploads/` (and noncurrent versions 1 day later); template test that this rule exists and applies to that key, so no raw upload with metadata outlives about 2 days. The capture function's permissions: write on `uploads/operator/` and `operator-captures/`, read and delete (object and versions) on `operator-captures/` only; the delete actions are not in the guardrail boundary today (ADR 0016), so the owner must approve the boundary change first (ADR 0088 Open item 2); `cdk diff` shows it.
   - The analysis queue, its dead-letter queue, the worker and the analysis routes are not here: they are M11-T19.
 
 ### M11-T19 Infra: analysis queue, worker and analysis routes
@@ -6915,7 +6917,7 @@ Later batches (after the walk; the analysis half):
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40; no framework, no third-party script, invariant 7)
 - batch: capture-page
 - depends: M4-T56, M11-T5, M11-T10 (M4-T40's other views are not needed)
-- implements: M11-T1's ADR points (a), (b), (f); ADR 0048 (page rules); M4-T40's phone-first requirement
+- implements: ADR 0088 points 1 to 8; ADR 0048 (page rules); M4-T40's phone-first requirement
 - acceptance:
   - A "Shop visit" view reached from the bottom menu: pick a shop kind from the closed list (large buttons, no typed field), start a visit, then one large capture button that opens the phone camera (`<input type="file" accept="image/*" capture="environment">`) and takes photo after photo in a row without leaving the view; a counter and a strip of thumbnails; a first-time notice "packaging only, no people" that must be acknowledged once per session (test).
   - A queue in the browser (IndexedDB, no server state, never in `localStorage`): each photo is resized on the phone to a long edge of at most 1600 px as JPEG before queueing, uploaded one at a time by the presigned POST of T5 with retries and backoff, survives a page reload and a lost connection, resumes on `online`, shows per-photo state (waiting, uploading, uploaded, failed with a retry button), and a confirmed delete of a capture. The app shell works offline when already loaded (a same-origin service worker with no third-party code; the CSP of M4-T39 allows it, test).
@@ -6927,7 +6929,7 @@ Later batches (after the walk; the analysis half):
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40)
 - batch: admin-page-2
 - depends: M11-T12, M11-T9, M8-T17
-- implements: M11-T1's ADR points (c), (d), (e); ADR 0048 point 8; ADR 0069 point 5
+- implements: ADR 0088 points 9 to 13; ADR 0048 point 8; ADR 0069 point 5
 - acceptance:
   - On a visit: a button "Analyse with Claude" that first shows the dry run (photo count, per-run cap, the cost range and whether the month's cap would be exceeded), asks for confirmation, then shows the run state (polling, count of photos done, spend so far); a stop reason such as `budget_stopped` is shown with its reason id label.
   - A review list of the visit's proposals as stacked cards: the photo, the picks as labels from the vocabulary, the reason id, the version, the web-supported flag, a duplicate marker; confirm and reject with the dry-run result and a confirmation dialog that fits a small screen; vocabulary proposals in a separate section, each with a note that confirming only records the decision and opens a contract task. Name and maker, if the owner allowed them, are shown as text (`textContent`, test with markup), with no copy button into an entry other than the operator typing them in the M8-T17 form.
