@@ -6930,7 +6930,7 @@ Later batches (after the walk; the analysis half):
   - `cdk synth` and `npm test` pass. Not deployed.
 
 ### M11-T12 Admin page: the capture view (phone first)
-- status: built, review fixes applied, waits for reviewer approval (2026-12-09: view, IndexedDB queue, resize, presigned POST upload, same-origin service worker and German/English labels on audit v4 are in `admin/`, tests green; not deployed; deploy must also upload `sw.js`. A per-photo "person in photo" button deletes the photo and counts it on the page: the contract has no field to send the mark)
+- status: done (reviewed twice, approved; 2026-12-09: view, IndexedDB queue, resize, presigned POST upload, same-origin service worker and German/English labels on audit v4 are in `admin/`, tests green; not deployed; deploy must also upload `sw.js`. A per-photo "person in photo" button deletes the photo and counts it on the page: the contract has no field to send the mark)
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40; no framework, no third-party script, invariant 7)
 - batch: capture-page
 - depends: M4-T56, M11-T5, M11-T10 (M4-T40's other views are not needed)
