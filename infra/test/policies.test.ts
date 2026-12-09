@@ -400,7 +400,7 @@ describe('CupmarkCfnExecution and the admin page CloudFront distribution (ADR 00
 
   it('uses no cloudfront wildcard anywhere, as Allow, Deny or NotAction', () => {
     for (const s of execution) {
-      for (const a of [...list(s.Action), ...list(s.NotAction)]) expect(a, `${s.Sid}: ${a}`).not.toMatch(/^cloudfront:.*[*?]/i);
+      for (const a of [...list(s.Action), ...list(s.NotAction)]) expect(a, `${s.Sid ?? 'statement'}: ${a}`).not.toMatch(/^cloudfront:.*[*?]/i);
     }
     expect(rawText).not.toMatch(/cloudfront:\*/i);
   });
