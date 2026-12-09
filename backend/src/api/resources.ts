@@ -20,6 +20,7 @@ export type ApiStore = Pick<
   | 'getShelfEntry'
   | 'replaceShelfEntry'
   | 'deleteShelfEntry'
+  | 'curatedRevisions'
   | 'listBrews'
   | 'createBrew'
   | 'getBrew'
@@ -79,6 +80,24 @@ export interface Resource<I extends { vocabulary_version: number }, O> {
   readonly remove: (store: ApiStore, user: UserId, id: string) => Promise<void>;
 }
 
+/**
+ * Every shelf entry the server answers carries `curated_revision`, the revision of its bean's published curated entry, read when the
+ * answer is made (ADR 0069 point 7): one batched read per page. Absent when the bean has none (never published, or unpublished).
+ * It is catalogue data, not the caller's: it is never stored on the entry and never in the export.
+ */
+async function withCuratedRevisions(store: ApiStore, entries: readonly ShelfEntry[]): Promise<ShelfEntry[]> {
+  if (entries.length === 0) return [];
+  const revisions = await store.curatedRevisions(entries.map((entry) => entry.values.bean_id));
+  return entries.map((entry) => {
+    const revision = revisions.get(entry.values.bean_id);
+    return revision === undefined ? entry : { ...entry, curated_revision: revision };
+  });
+}
+
+async function withCuratedRevision(store: ApiStore, entry: ShelfEntry): Promise<ShelfEntry> {
+  return (await withCuratedRevisions(store, [entry]))[0] ?? entry;
+}
+
 export const shelfResource: Resource<ShelfEntryInput, ShelfEntry> = {
   collection: 'shelf',
   idParam: 'shelf_entry_id',
@@ -92,10 +111,16 @@ export const shelfResource: Resource<ShelfEntryInput, ShelfEntry> = {
   inputSchema: ShelfEntryInputSchema,
   inputSchemaName: 'ShelfEntryInput',
   accepts: () => true,
-  list: (store, user, options) => store.listShelfEntries(user, options),
-  create: (store, user, input) => store.createShelfEntry(user, input),
-  get: (store, user, id) => store.getShelfEntry(user, id),
-  replace: (store, user, id, input) => store.replaceShelfEntry(user, id, input),
+  list: async (store, user, options) => {
+    const page = await store.listShelfEntries(user, options);
+    return { ...page, items: await withCuratedRevisions(store, page.items) };
+  },
+  create: async (store, user, input) => withCuratedRevision(store, await store.createShelfEntry(user, input)),
+  get: async (store, user, id) => {
+    const entry = await store.getShelfEntry(user, id);
+    return entry === undefined ? undefined : withCuratedRevision(store, entry);
+  },
+  replace: async (store, user, id, input) => withCuratedRevision(store, await store.replaceShelfEntry(user, id, input)),
   remove: (store, user, id) => store.deleteShelfEntry(user, id),
 };
 

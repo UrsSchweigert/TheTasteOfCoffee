@@ -28,6 +28,7 @@ import {
   TransactionConflictException,
 } from '@aws-sdk/client-dynamodb';
 import {
+  BatchGetCommand,
   BatchWriteCommand,
   DeleteCommand,
   GetCommand,
@@ -82,6 +83,7 @@ import {
   BeanNotUnverifiedError,
   CatalogueCoffeeTakenError,
   CorruptItemError,
+  CuratedRevisionsUnavailableError,
   DeletionIncompleteError,
   InvalidKeyError,
   InvalidValuesError,
@@ -101,6 +103,7 @@ import {
   canonicalBarcode,
   catalogueCoffeeBeanKey,
   brewKey,
+  beanLabelPhotoIndexKey,
   beanLabelPhotoKey,
   labelPhotoCountKey,
   labelPhotoKey,
@@ -118,6 +121,7 @@ import {
   placementCounterKey,
   moderatedBeanKey,
   placementRegistryKey,
+  parseBeanPk,
   parseBrewSortKey,
   parseRecipeSortKey,
   parseReviewQueueSortKey,
@@ -156,7 +160,11 @@ export interface Page<T> {
   readonly nextCursor?: string;
 }
 
-export type BeanStatus = 'unverified' | 'verified' | 'rejected';
+/**
+ * `draft` is a bean an admin made for a curated entry that is not published yet (M8-T8; ADR 0069 point 1): like a rejected
+ * bean it is answered 404 and takes no new shelf entry, until the first publish makes it `verified`.
+ */
+export type BeanStatus = 'unverified' | 'verified' | 'rejected' | 'draft';
 
 /** The catalogue coffee reference of a bean made from one (M7-T23; ADR 0053 point 6): our ids only. */
 export interface BeanCatalogueCoffeeRef {
@@ -242,6 +250,10 @@ export const ITEM_TYPE = {
   placementCap: 'PLACEMENT_CAP',
   placementRegistry: 'PLACEMENT_REGISTRY',
   tombstone: 'ACCOUNT_TOMBSTONE',
+  curatedMaker: 'CURATED_MAKER',
+  curatedEntry: 'CURATED_ENTRY',
+  contribution: 'CONTRIBUTION',
+  contributionPhoto: 'CONTRIBUTION_PHOTO',
 } as const;
 
 /**
@@ -250,6 +262,11 @@ export const ITEM_TYPE = {
  * minutes; docs/05, Security). ADR 0017, Addendum.
  */
 export const TOMBSTONE_TTL_SECONDS = 2 * 60 * 60;
+
+/** BatchGetItem takes at most 100 keys. */
+export const CURATED_REVISION_BATCH = 100;
+/** Requests of one batch of curated revisions, the first one included, before the read fails (ADR 0069 point 7). */
+export const CURATED_REVISION_ATTEMPTS = 8;
 
 /** BatchWriteItem takes at most 25 requests. */
 export const BATCH_WRITE_SIZE = 25;
@@ -361,7 +378,7 @@ const BrewRefItem = KeyAttributes.extend({ brewId: IdSchema, brewSk: z.string(),
 const RecipeItem = KeyAttributes.extend({ recipeId: IdSchema, values: RecipeInputSchema });
 export const BeanItem = KeyAttributes.extend({
   beanId: IdSchema,
-  status: z.enum(['unverified', 'verified', 'rejected']),
+  status: z.enum(['unverified', 'verified', 'rejected', 'draft']),
   createdAt: z.string(),
   vocabularyVersion: VocabularyVersionSchema,
   barcode: BarcodeSchema.optional(),
@@ -373,8 +390,17 @@ export const BeanItem = KeyAttributes.extend({
   catalogue_coffee_id: IdSchema.optional(),
   /** The bean's roaster as our id and how it got here (ADR 0053 point 6). Only `catalogue` is written for now. */
   roaster_link: z.object({ roaster_id: IdSchema, link_source: RoasterLinkSourceSchema }).optional(),
+  /**
+   * The published curated entry (M8-T8; ADR 0069 point 1): written only by repository/curated-store.ts, with its own source tag
+   * (the group name). Absent while there is no published entry; the draft lives in `CURATED_ENTRIES`. `revision` is the entry's
+   * revision when it was published.
+   */
+  curated: z
+    .object({ name: z.string(), makerId: IdSchema, maker: z.string(), imageId: IdSchema.optional(), revision: z.number().int().min(1).max(1000000) })
+    .optional(),
 });
 const BarcodeItem = KeyAttributes.extend({ beanId: IdSchema });
+const CuratedRevisionItem = z.object({ pk: z.string(), curated: z.object({ revision: z.number().int().min(1).max(1000000) }).optional() });
 /** Epoch seconds, as the table's TTL attribute `expires_at` holds them. */
 const EpochSeconds = z.number().int().nonnegative();
 const OpenFoodFactsCacheItem = z.discriminatedUnion('result', [
@@ -488,6 +514,17 @@ export function beanOf(item: BeanItemShape): BeanRecord {
     picked_attributes: item.pickedAttributes,
     operator_attributes: item.operatorAttributes,
     ...(item.barcode === undefined ? {} : { barcode: item.barcode }),
+    ...(item.curated === undefined
+      ? {}
+      : {
+          curated: {
+            name: item.curated.name,
+            maker_id: item.curated.makerId,
+            maker: item.curated.maker,
+            ...(item.curated.imageId === undefined ? {} : { image_id: item.curated.imageId }),
+            revision: item.curated.revision,
+          },
+        }),
   };
   if (item.catalogue_coffee_id === undefined) return { bean, status: item.status, createdAt: item.createdAt };
   const link = item.roaster_link;
@@ -1141,6 +1178,42 @@ export class Repository {
     return beanOf(item);
   }
 
+  /**
+   * The revision of the published curated entry of each bean, for the beans that have one (ADR 0069 points 1 and 7). A shelf page
+   * carries it as `curated_revision`. One eventually consistent `BatchGetItem` per 100 distinct beans, projected to the key and the
+   * revision (about 0.5 read request units a bean). Keys DynamoDB leaves unprocessed are asked again with a growing, jittered wait,
+   * up to CURATED_REVISION_ATTEMPTS requests; then the read fails (CuratedRevisionsUnavailableError) rather than answer a shelf that
+   * silently lacks a revision. A bean that is missing, or has no published entry, is not in the map.
+   */
+  public async curatedRevisions(beanIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const distinct = [...new Set(beanIds)];
+    const found = new Map<string, number>();
+    for (let start = 0; start < distinct.length; start += CURATED_REVISION_BATCH) {
+      let keys: Key[] = distinct.slice(start, start + CURATED_REVISION_BATCH).map((beanId) => beanMetaKey(beanId));
+      for (let attempt = 1; keys.length > 0; attempt += 1) {
+        if (attempt > CURATED_REVISION_ATTEMPTS) throw new CuratedRevisionsUnavailableError('curated revisions were left unprocessed after retries');
+        if (attempt > 1) await this.#sleep(Math.min(1000, 25 * 2 ** (attempt - 1)) * (0.5 + Math.random() / 2));
+        const result = await this.#client.send(
+          new BatchGetCommand({
+            RequestItems: { [this.#table]: { Keys: keys, ProjectionExpression: 'pk, curated.#revision', ExpressionAttributeNames: { '#revision': 'revision' } } },
+          }),
+        );
+        for (const item of result.Responses?.[this.#table] ?? []) {
+          const parsed = CuratedRevisionItem.safeParse(item);
+          const beanId = parsed.success ? parseBeanPk(parsed.data.pk) : undefined;
+          if (!parsed.success || beanId === undefined) throw new CorruptItemError('a curated revision read returned something other than a bean');
+          if (parsed.data.curated !== undefined) found.set(beanId, parsed.data.curated.revision);
+        }
+        keys = (result.UnprocessedKeys?.[this.#table]?.Keys ?? []).map((key) => {
+          const parsed = KeyAttributes.safeParse(key);
+          if (!parsed.success || parseBeanPk(parsed.data.pk) === undefined) throw new CorruptItemError('an unprocessed key is not a bean');
+          return { pk: parsed.data.pk, sk: parsed.data.sk };
+        });
+      }
+    }
+    return found;
+  }
+
   /** The bean made from a catalogue coffee (M7-T23), or undefined when there is none or it was rejected (the reject frees the pointer). */
   public async findBeanIdByCatalogueCoffee(catalogueCoffeeId: string): Promise<string | undefined> {
     const key = catalogueCoffeeBeanKey(catalogueCoffeeId);
@@ -1550,7 +1623,8 @@ export class Repository {
         {
           Put: {
             TableName: this.#table,
-            Item: { ...beanPhoto, type: ITEM_TYPE.beanLabelPhoto, photoId, createdAt },
+            // The index keys let the operator find the bean by the photo id alone (M8-T10); they go with the item.
+            Item: { ...beanPhoto, ...beanLabelPhotoIndexKey(photoId, createdAt), type: ITEM_TYPE.beanLabelPhoto, photoId, createdAt },
             ConditionExpression: 'attribute_not_exists(pk)',
           },
         },
@@ -1928,9 +2002,9 @@ export class Repository {
     return {
       TableName: this.#table,
       Key: beanMetaKey(beanId),
-      ConditionExpression: 'attribute_exists(pk) AND #status <> :rejected',
+      ConditionExpression: 'attribute_exists(pk) AND #status <> :rejected AND #status <> :draft',
       ExpressionAttributeNames: { '#status': 'status' },
-      ExpressionAttributeValues: { ':rejected': 'rejected' },
+      ExpressionAttributeValues: { ':rejected': 'rejected', ':draft': 'draft' },
     };
   }
 

@@ -5728,7 +5728,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The owner approves the deploy and creates the operator login (human; a `human` issue is opened when it is actionable). Prod is not touched.
 
 ### M8-T8 Backend: curated entries storage and revision
-- status: todo
+- status: in-progress (built on branch `task/m8-t10-curated-backend`, waits for the reviewer)
 - owner: backend-engineer
 - batch: backend-1
 - depends: M8-T1
@@ -5740,9 +5740,10 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - Nothing is read from the `open_food_facts` group or from CoffeeDB data to write `curated` (test; proposal, Licences; ADR 0061).
   - The nightly job still takes community numbers from `operator_attributes` only: its tests pass unchanged, plus one with a curated bean.
   - Tests: `backend/test/repository/curated-store.test.ts`, `backend/test/integration/curated-store.test.ts` (DynamoDB Local). docs/05 Data model updated.
+- note (2026-12-09, backend-engineer, branch `task/m8-t10-curated-backend`): built, waits for review. `repository/curated-store.ts` (reads and write plans; the only builder of the keys `CURATED_MAKERS`, `CURATED_ENTRIES`, `CONTRIBUTION#`), `repository/curated-text.ts` (the text rule: trim, NFC, refuse; 80 and 60 code points), the bean's `curated` group in `BeanItem`/`beanOf`, bean status `draft` (404 for users, not shelvable; `visible()` and `#beanUsable` follow). One revision counter per entry, every write conditional on the revision it read. Judgement calls: a draft lives in `CURATED_ENTRIES` (one small partition), not in the bean; `curated.revision` is the revision at publish; a new picture takes an id from `mintImageId()` and the entry refuses the current id again (the S3 copy is M8-T11). Tests: `test/repository/curated-store.test.ts` (33), `test/aggregation/curated-bean.test.ts` (nightly unchanged with a curated bean), `test/integration/curated-store.test.ts` (DynamoDB Local, not run here: port 8000 taken).
 
 ### M8-T9 Backend: app reads follow the precedence
-- status: todo
+- status: in-progress (built on branch `task/m8-t10-curated-backend`, waits for the reviewer)
 - owner: backend-engineer
 - batch: backend-1
 - depends: M8-T8
@@ -5753,9 +5754,10 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The groups stay apart in the answer; where M8-T1 has the server pick a field, it follows the order per field (name and maker: CoffeeDB, own database, Open Food Facts; properties: CoffeeDB mapping, operator, user picks; picture: operator, Open Food Facts copy). The person's own values (ADR 0052, 0058) stay on the phone. One test per field.
   - A curated value never replaces a CoffeeDB value (test with a bean made from a catalogue coffee).
   - Tests: `backend/test/api/curated-reads.test.ts`; the existing tests of `catalogue.test.ts` and `catalogue-coffees.test.ts` pass unchanged. docs/05 Barcode lookup updated.
+- note (2026-12-09, backend-engineer, branch `task/m8-t10-curated-backend`): built, waits for review. `Repository.curatedRevisions` (one `BatchGetItem` per 100 distinct beans, projection `pk, curated.revision`, unprocessed keys retried up to 8 requests with a jittered wait, then `CuratedRevisionsUnavailableError`, 500); the shelf resource joins `curated_revision` on list, get, create and replace. Judgement calls: the server picks no field, so "one test per field" checks that each source stays in its own group (the order is the app's, M8-T20); `visible()` also drops a stray `curated` from a catalogue-coffee bean; a draft bean is 404. Tests: `test/api/curated-reads.test.ts` (22); the existing catalogue tests pass unchanged.
 
 ### M8-T10 Backend: operator creates, edits, overwrites, publishes and rejects entries
-- status: todo
+- status: in-progress (built on branch `task/m8-t10-curated-backend`, waits for the reviewer)
 - owner: backend-engineer
 - batch: backend-1
 - depends: M8-T8, M4-T37
@@ -5768,6 +5770,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - A published entry is in the app's reads at the next read (test with M8-T9). Unpublishing keeps `operator_attributes` and `verified`; both raise the revision (ADR 0069 point 1).
   - Deciding a submission (accept through the entry save, reject) deletes every version of its photos after any promoted copy is made (ADR 0069 point 8; test with the S3 fakes).
   - Tests: `backend/test/admin/curated-entries.test.ts`.
+- note (2026-12-09, backend-engineer, branch `task/m8-t10-curated-backend`): built, waits for review. Four write routes with dry-run twins (`/admin/curated_makers`, `/admin/curated_entries`, `/admin/curated_publications`, `/admin/contribution_rejections`) and five reads (`/admin/contributions`, `/admin/unverified_beans`, `/admin/photos/{photo_id}`, `/admin/curated_makers`, `/admin/curated_entries`). Judgement calls: (1) `picture_photo_id` is 400 until M8-T11; `capture_image_id` is not served. (2) The server picks no field; an entry save takes every value from the body. (2b) A draft's barcode is kept only in its `CURATED_ENTRIES` item; the bean holds no barcode and there is no `BARCODE#` pointer until publish, which claims it in the same transaction (409 if taken meanwhile; a save is 409 if another bean or draft has the code). (2c) The name's trim happens in the store before the code points are counted (ADR 0069 point 4), but the contract's `maxLength` counts the raw string, so an 80-point name with a trailing space is 400 at the schema; fixing that needs a contract change (contract-keeper, new task) because a `maxLength` cannot trim. A decided submission's `photoIds` is cleared. A cursor whose id is no longer in the list is 400. The publish raises the bean's `vocabularyVersion` to the entry's if higher (commented in code). (3) A new entry is a bean with the status `draft` (404 in every app answer, not shelvable); draft entries live in the `CURATED_ENTRIES` partition. (4) A maker rename changes the maker name of up to 40 published entries in one transaction (tested); more is 400. An entry whose draft has unpublished changes keeps revision above published revision through a rename (both go up by one). (5) The photos of a decided submission are deleted after the transaction, best effort (the write stands, the log says `PhotoDeletionIncomplete`); with photos to delete and no photo store the write is 500 and nothing is written. (6) The admin Lambdas now reach S3 through `images/admin-photo-store.ts`: M8-T15 and M4-T50 must grant GetObject on `contributions/`, `labels/` and `catalogue/` to the read function and list-versions plus delete (object and version) on `contributions/*` to the write function. (7) The item layout of a submission and the prefix `contributions/` are provisional; M8-T13 writes the matching items with `CuratedStore.newContributionItems`. (8) A label photo completed before this change has no `gsi1` key and is not found by the photo route. (9) The integration test against DynamoDB Local is unrun here (port 8000 is taken). (10) Existing structure tests were changed on purpose: route counts, the S3 import allowed for `admin-photo-store.ts`.
 
 ### M8-T11 Backend: pictures of curated entries
 - status: todo
@@ -5830,6 +5833,8 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - acceptance:
   - The new app routes use the app authorizer and the new admin routes the operator authorizer only (template test: no admin route on the app authorizer and the reverse); `CONTRACT_ONLY` in `infra/test/api.test.ts` (the eight curated and contributor operations of contract 0.23.0) is emptied again, as `CONTRACT_ONLY_PATHS` in `backend/test/api/router.test.ts` is by M8-T12 to T14.
   - The function that writes curated pictures may write only under `catalogue/` and read only what M8-T11 needs in the existing photo bucket (template test). The admin function may read `labels/` and `contributions/` (`GET /admin/photos/{photo_id}`) and may `DeleteObject` and `DeleteObjectVersion` on `contributions/*` (deletion on decision, withdrawal and account deletion, ADR 0069 point 8); the account deletion function gets the same delete rights on `contributions/*` (template test). Contribution photos go under `contributions/`, with a lifecycle rule that expires them 180 days after the upload and their noncurrent versions 1 day later (ADR 0069 point 8; template test). No new bucket, table or fixed-fee resource; `cupmark-` names and `project=cupmark` tags (template test).
+  - S3 grants of the admin functions as M8-T10 built them (`images/admin-photo-store.ts`; template test): the admin read function gets GetObject on `contributions/`, `labels/` and `catalogue/`; the admin write function gets `s3:ListBucketVersions` (with the `contributions/*` prefix condition), DeleteObject and DeleteObjectVersion on `contributions/*` only. Both set `PHOTO_BUCKET`.
+  - M8-T13 (submissions) must not be enabled in a deployed stage before this task is deployed, so a submission's photos can always be deleted; the admin page (M8-T16) must not use pictures before M8-T11.
   - docs/05 (components, security) and docs/06 (cents a month for about 1,000 pictures, proposal) updated. `cdk synth` passes. Not deployed.
 
 ### M8-T16 Admin page: review queue

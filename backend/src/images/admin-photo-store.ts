@@ -1,0 +1,103 @@
+// The photo bucket as the admin routes use it (M8-T10; ADR 0069 points 5, 6 and 8): reading a stored
+// photo for review and deleting every version of a decided submission's photos.
+//
+// - Keys are built here from a validated ULID only, never from a request:
+//   `contributions/<photoId>.jpg` (a trusted contributor's stripped photo; the lifecycle rule of M8-T15
+//   expires it after 180 days as a backstop), `labels/<photoId>.jpg` (a label photo, ADR 0016) and
+//   `catalogue/<imageId>.jpg` (a curated picture, ADR 0011).
+// - Reading is by kind, which the caller found out from the table: a label photo is read only when its
+//   bean is still in the review queue, so this module never decides who may see what.
+// - Deleting removes every version and delete marker of exactly one key (the bucket is versioned, D10),
+//   through photo-deletion-store.ts. Only `contributions/` keys are deleted here.
+// - infra grants (M8-T15, M4-T50): GetObject on the three prefixes to the admin read function;
+//   ListBucketVersions with the `contributions/*` prefix condition and DeleteObject and
+//   DeleteObjectVersion on `contributions/*` to the admin write function. Nothing is granted here.
+// - Errors carry no bucket, key or id; the caller logs class names only.
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import { IdSchema } from '../generated/contract.ts';
+import { catalogueImageKey, isOwnBucketName } from './catalogue-store.ts';
+import { labelKey } from './label-photo-store.ts';
+import { deleteAllVersionsOf } from './photo-deletion-store.ts';
+
+/** Prefix of a contributor's stripped photos; equal to infra's lifecycle rule and grants. */
+export const CONTRIBUTION_PREFIX = 'contributions/';
+/** The admin page shows one photo at a time; over this the answer is refused (the proxy response limit is 6 MB as base64). */
+export const MAX_ADMIN_PHOTO_BYTES = 4 * 1024 * 1024;
+/** Deadline of reading one photo. */
+export const ADMIN_PHOTO_READ_TIMEOUT_MS = 4000;
+
+export type PhotoKind = 'contribution' | 'label' | 'curated';
+
+export class InvalidContributionPhotoIdError extends Error {
+  public override readonly name = 'InvalidContributionPhotoIdError';
+}
+
+/** `contributions/<photoId>.jpg`; throws unless the id is a contract `Id` (a ULID). */
+export function contributionPhotoObjectKey(photoId: string): string {
+  if (!IdSchema.safeParse(photoId).success) throw new InvalidContributionPhotoIdError('invalid photo id');
+  return `${CONTRIBUTION_PREFIX}${photoId}.jpg`;
+}
+
+export type AdminPhotoRead =
+  | { readonly kind: 'found'; readonly bytes: Uint8Array }
+  | { readonly kind: 'missing' }
+  | { readonly kind: 'too_large' };
+
+/** Reads the admin photo route needs. */
+export interface AdminPhotoReader {
+  read(kind: PhotoKind, photoId: string): Promise<AdminPhotoRead>;
+}
+
+/** Deletes a decided submission's photos. */
+export interface ContributionPhotoDeleter {
+  /** Deletes every version and delete marker of `contributions/<photoId>.jpg`. Returns how many. Idempotent. */
+  deleteContributionPhoto(photoId: string): Promise<number>;
+}
+
+export type AdminPhotoStore = AdminPhotoReader & ContributionPhotoDeleter;
+
+function keyOf(kind: PhotoKind, photoId: string): string {
+  switch (kind) {
+    case 'contribution':
+      return contributionPhotoObjectKey(photoId);
+    case 'label':
+      return labelKey(photoId);
+    case 'curated':
+      return catalogueImageKey(photoId);
+  }
+}
+
+function errorName(error: unknown): string | undefined {
+  return error instanceof Error ? error.name : undefined;
+}
+
+/** The store over `client` for `bucket`, or undefined if the name is missing or not one of this project's buckets. */
+export function s3AdminPhotoStore(client: Pick<S3Client, 'send'>, bucket: string | undefined, timeoutMs: number = ADMIN_PHOTO_READ_TIMEOUT_MS): AdminPhotoStore | undefined {
+  if (!isOwnBucketName(bucket)) return undefined;
+  return {
+    async read(kind, photoId) {
+      let response;
+      try {
+        response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: keyOf(kind, photoId) }), { abortSignal: AbortSignal.timeout(timeoutMs) });
+      } catch (error) {
+        const name = errorName(error);
+        // A role without s3:ListBucket gets AccessDenied for a missing key.
+        if (name === 'NoSuchKey' || name === 'NotFound' || name === 'AccessDenied') return { kind: 'missing' };
+        throw error;
+      }
+      const body = response.Body;
+      if (body === undefined || response.ContentLength === undefined || response.ContentLength > MAX_ADMIN_PHOTO_BYTES) {
+        if (typeof body === 'object' && 'destroy' in body && typeof body.destroy === 'function') (body as { destroy: () => void }).destroy();
+        return { kind: 'too_large' };
+      }
+      const bytes = await body.transformToByteArray();
+      return bytes.byteLength > MAX_ADMIN_PHOTO_BYTES ? { kind: 'too_large' } : { kind: 'found', bytes };
+    },
+    deleteContributionPhoto: (photoId) => deleteAllVersionsOf(client, bucket, contributionPhotoObjectKey(photoId)),
+  };
+}
+
+/** The store for the admin Lambdas: the bucket from `PHOTO_BUCKET`, a client made here. Undefined when the variable is not a bucket of this project. */
+export function adminPhotoStoreFromEnvironment(bucket: string | undefined): AdminPhotoStore | undefined {
+  return isOwnBucketName(bucket) ? s3AdminPhotoStore(new S3Client({}), bucket) : undefined;
+}

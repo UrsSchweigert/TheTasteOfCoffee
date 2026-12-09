@@ -621,7 +621,7 @@ describe('who may call, and what a request may carry', () => {
       const api = createAdminWriteApi({ store: new AdminWriteRepository({ client: w.table.client, tableName: TABLE }), operatorClientId: OPERATOR_CLIENT });
       expect((await api(event)).statusCode).toBe(404);
     }
-    expect((await w.post('/admin/curated_makers', {})).statusCode).toBe(404);
+    expect((await w.post('/admin/contributors', {})).statusCode).toBe(404);
     expect((await w.post('/admin/brands/' + BEAN + '/roaster_link', {})).statusCode).toBe(404);
   });
 
