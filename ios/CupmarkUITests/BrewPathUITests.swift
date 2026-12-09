@@ -80,16 +80,19 @@ final class BrewPathUITests: XCTestCase {
 
         // Tap 2: Save. The rating follows.
         tap(save)
-        let useLast = app.buttons["rating-use-last"]
-        XCTAssertTrue(useLast.waitForExistence(timeout: 15), "the rating does not offer the last rating")
+        // The seven other scores are the last rating's and folded (M14-T18); the pill of the last rating is gone.
+        let fold = app.buttons["rating-fold"]
+        XCTAssertTrue(fold.waitForExistence(timeout: 15), "the rating does not fold the seven scores of the last rating")
+        XCTAssertFalse(app.buttons["rating-use-last"].exists, "the fold replaces the last-rating pill")
         let pill = app.buttons["rating-save-pill"]
         XCTAssertTrue(pill.waitForExistence(timeout: 10), "the rating has no Save pill")
-        XCTAssertFalse(pill.isEnabled, "nothing is scored yet")
+        XCTAssertFalse(pill.isEnabled, "Overall is not scored yet")
 
-        // Tap 3: start from the last rating.
-        tap(useLast)
+        // Tap 3: Overall.
+        UITestKit.scoreOverall(in: app)
+        taps += 1
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: pill)
-        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "the last rating did not enable Save")
+        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "Overall did not enable Save")
 
         // Tap 4: Save, at the thumb.
         XCTAssertTrue(pill.isHittable, "the Save pill is not in reach")
@@ -151,17 +154,17 @@ final class BrewPathUITests: XCTestCase {
         XCTAssertFalse(UITestKit.element("shelf-entry-finished", in: app).exists, "the icon did not open the bag")
         XCTAssertTrue(save.isEnabled, "the repeat can be saved with no further input")
 
-        // Tap 3: Save. Tap 4: start from the last rating. Tap 5: Save at the thumb.
+        // Tap 3: Save. Tap 4: Overall. Tap 5: Save at the thumb.
         tap(save)
-        let useLast = app.buttons["rating-use-last"]
-        XCTAssertTrue(useLast.waitForExistence(timeout: 15), "the rating does not offer the last rating")
-        tap(useLast)
+        XCTAssertTrue(app.buttons["rating-fold"].waitForExistence(timeout: 15), "the rating does not fold the last rating's scores")
+        UITestKit.scoreOverall(in: app)
+        taps += 1
         let pill = app.buttons["rating-save-pill"]
         let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: pill)
-        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "the last rating did not enable Save")
+        XCTAssertEqual(XCTWaiter().wait(for: [enabled], timeout: 10), .completed, "Overall did not enable Save")
         tap(pill)
         XCTAssertTrue(pill.waitForNonExistence(timeout: 15), "the rating did not close")
-        XCTAssertEqual(taps, 5, "unfold, Repeat, Save, last rating, Save")
+        XCTAssertEqual(taps, 5, "unfold, Repeat, Save, Overall, Save")
 
         // The rest of the row is still the link to the bag.
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 15), "back on the list")

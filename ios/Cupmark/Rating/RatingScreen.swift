@@ -75,7 +75,12 @@ struct RatingScreen: View {
         vocabulary: VocabularyStore,
         language: VocabularyLanguage
     ) {
-        _model = State(initialValue: RatingFormModel(brew: localID, store: store, repeatedFrom: repeatedFrom))
+        var layers = true
+#if DEBUG
+        // The UI tests of the rows themselves keep all eight rows open (UITestKit.ratingRowsOpenArgument).
+        layers = !ProcessInfo.processInfo.arguments.contains("-CupmarkUITestRatingRowsOpen")
+#endif
+        _model = State(initialValue: RatingFormModel(brew: localID, store: store, repeatedFrom: repeatedFrom, layers: layers))
         _photos = State(initialValue: BrewPhotosModel(brew: localID, store: store))
         self.mode = mode
         self.vocabulary = vocabulary
@@ -119,7 +124,7 @@ struct RatingScreen: View {
                 }
                 .surfaceRow()
             }
-            if model.offersLastRating {
+            if model.showsLastRatingPill {
                 lastRatingSection
             }
             Group {
@@ -374,7 +379,7 @@ struct RatingScreen: View {
         Section {
             // Above the bean rows, so it is read before the first one is set.
             communityLine
-            ForEach(Vocabulary.Criterion.allCases) { criterion in
+            ForEach(model.shownCriteria) { criterion in
                 RatingBeanRow(
                     title: VocabularyLabels.label(for: criterion, in: vocabulary, language: language),
                     question: question(for: criterion),
@@ -388,6 +393,11 @@ struct RatingScreen: View {
                     reservedMarkers: model.markersOnceScored(for: criterion),
                     reservedReference: model.referenceLineOnceScored(for: criterion)
                 )
+                // Overall first and large when the other seven are folded (M14-T18).
+                .font(model.usesFold && criterion == .overall ? .title3.weight(.semibold) : nil)
+            }
+            if model.showsFold {
+                foldRow
             }
             // While the rating can be changed the row stays, down to 0 (M14-T35): the tap that scores the last
             // criterion does not take a row away and move what is below.
@@ -404,6 +414,30 @@ struct RatingScreen: View {
             ThemeBeanFormHeader(title: L10n.ratingScoresHeader, info: InfoSpec(L10n.ratingScoresFooter, identifier: "info-rating-scores-footer"))
         }
         .surfaceRow()
+    }
+
+    /// "Same as last time: change" (M14-T18, ADR 0080): the seven other scores are the bag's last rating's; a tap opens
+    /// their rows with those values.
+    private var foldRow: some View {
+        Button {
+            withAnimation {
+                model.openFold()
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(L10n.ratingFold)
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+            }
+            .minimumTapTarget()
+        }
+        .buttonStyle(.borderless)
+        .accessibilityHint(Text(L10n.ratingFoldHint))
+        .accessibilityIdentifier("rating-fold")
     }
 
     private var intensitySection: some View {

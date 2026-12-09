@@ -6479,7 +6479,8 @@ Proposal for the owner (plain words; the ADR in M9-T1 settles it):
   - Tests over the display model; strings en and de.
 
 ### M9-T9 iOS: audits and docs for the methods batch
-- status: todo
+- status: in-progress (docs/04 and ios/README.md updated; the colour, accessibility and string audits pass; the Mac run is the batch's smoke run; waits for the reviewer)
+- note for the reviewer: the Sources and privacy texts need no change: the bean page reads the same `GET /beans/{bean_id}/recipes/top` answer as before (its two machine parts are already in the contract since 0.25.0), the app sends nothing new, and no text names the fields; the machine wheels, the number sheet and the fold are local screens over closed ids. The UI design notes of this repo are `docs/04-specification.md` (F2, F3) and `ios/README.md`; both are updated.
 - owner: ios-engineer
 - batch: ios-methods
 - depends: M9-T5, M9-T6, M9-T7, M9-T8
@@ -7701,7 +7702,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Mac: one UI run for the batch (smoke set, ADR 0075).
 
 ### M14-T18 iOS: rating in two layers
-- status: todo
+- status: in-progress (built; tests run at the end of the batch; waits for the reviewer; M14-T17 is built and waits for the reviewer too, its code is on this branch's base)
+- note for the reviewer: `RatingFormModel(layers:)`, `shownCriteria`, `prefilledOthers`, the fold row in `RatingScreen`; the screen asks for the fold, the model does not by default, so the rows' own UI tests launch with `-CupmarkUITestRatingRowsOpen` (DEBUG, added by `UITestKit.launch` for every "rating" screen) and the fold has its own tests (`RatingFoldTests`, `RatingFoldUITests`); the repeat-path UI tests in `BrewPathUITests` follow the new path (Add Brew, Save, Overall, Save: still 4 taps; Repeat from Your bags: still 5) and `RatingResultUITests.rateARepeat` too. The pill stays where the offer is of another bag or a repeated brew (ADR 0080 point 5). No store, contract or backend change.
 - owner: ios-engineer
 - batch: ios-design-3
 - depends: M14-T14, M14-T5, M14-T17

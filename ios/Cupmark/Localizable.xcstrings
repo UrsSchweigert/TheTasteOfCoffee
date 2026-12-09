@@ -16785,6 +16785,42 @@
         }
       }
     },
+    "rating.fold" : {
+      "comment" : "Rating screen: the row that stands for the seven scores besides Overall, which are prefilled from the last rating of this bag; a tap opens them.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wie beim letzten Mal: ändern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Same as last time: change"
+          }
+        }
+      }
+    },
+    "rating.fold.hint" : {
+      "comment" : "Rating screen: VoiceOver hint of the fold row.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt die sieben anderen Bewertungen mit den Werten vom letzten Mal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows the seven other scores with the values from last time."
+          }
+        }
+      }
+    },
     "rating.result.done" : {
       "comment" : "Closes the short card shown after a rating was saved (M14-T17).",
       "extractionState" : "manual",

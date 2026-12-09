@@ -309,6 +309,9 @@ enum L10n {
     static var brewListRated: LocalizedStringKey { "brew_list.rated" }
     static var brewListNotRated: LocalizedStringKey { "brew_list.not_rated" }
     static var ratingTitle: LocalizedStringKey { "rating.title" }
+    /// The fold of the seven prefilled scores (M14-T18, ADR 0080).
+    static var ratingFold: LocalizedStringKey { "rating.fold" }
+    static var ratingFoldHint: LocalizedStringKey { "rating.fold.hint" }
     static var ratingResultDone: LocalizedStringKey { "rating.result.done" }
     static func ratingResultAbove(_ difference: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.above \(difference)", bundle: bundle) }
     static func ratingResultBelow(_ difference: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.below \(difference)", bundle: bundle) }
