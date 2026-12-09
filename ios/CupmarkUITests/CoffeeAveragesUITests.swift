@@ -10,6 +10,9 @@ import XCTest
 final class CoffeeAveragesUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
+        // One launch reads both bags by scrolling through long lazy lists: about 3 minutes on this Mac's simulator,
+        // over the default allowance (issue #449). The most the runs allow.
+        executionTimeAllowance = 300
     }
 
     @MainActor

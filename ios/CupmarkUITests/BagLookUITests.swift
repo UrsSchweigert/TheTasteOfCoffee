@@ -288,10 +288,18 @@ final class BagLookUITests: XCTestCase {
         let marker = UITestKit.element("catalogue-coffee-page-bag-label-\(label)", in: app)
         XCTAssertTrue(marker.waitForExistence(timeout: 30), "the page's bag: \(labelsDrawn("catalogue-coffee-page-bag", in: app))")
         XCTAssertEqual(labelsDrawn("catalogue-coffee-page-bag", in: app), [label: 1], "one bag, like the card's")
-        // The bag replaces the plain picture: there is no second picture, and the credit stays.
+        // The bag replaces the plain picture: there is no second picture.
         XCTAssertFalse(UITestKit.element("catalogue-page-picture", in: app).exists, "a plain picture beside the bag")
         XCTAssertFalse(UITestKit.element("catalogue-page-picture-placeholder", in: app).exists, "a picture tile beside the bag")
-        XCTAssertTrue(UITestKit.element("catalogue-coffee-page-credit", in: app).exists, "Data by coffeeDB stays")
+    }
+
+    /// "Data by coffeeDB" stays with the bag. It stands under the facts, their explanations and the roaster's text, so
+    /// it is below the fold of the lazy list: a user scrolls to it, and so does this.
+    @MainActor
+    private func assertCreditShown(_ app: XCUIApplication) {
+        let credit = UITestKit.element("catalogue-coffee-page-credit", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(credit, in: app), "Data by coffeeDB stays")
+        XCTAssertEqual(credit.label, "Data by coffeeDB")
     }
 
     /// The owner's card (M7-T111): its picture gives the package's colours but no front (no words found). The bag has
@@ -308,6 +316,7 @@ final class BagLookUITests: XCTestCase {
         XCTAssertFalse(try cardLabelIsCream(card), "an empty cream label on the card's bag")
         openPage(of: card, expecting: "picture", in: app)
         keepScreenshot(app.screenshot(), "coffee-page-no-front-whole-picture")
+        assertCreditShown(app)
     }
 
     /// A plain product shot (M7-T111): no package is found in it, so it gives no look. The card was the bare stock
@@ -328,6 +337,7 @@ final class BagLookUITests: XCTestCase {
         keepScreenshot(app.screenshot(), "new-today-poor-look-picture-on-stock-bag")
         openPage(of: card, expecting: "picture", in: app)
         keepScreenshot(app.screenshot(), "coffee-page-poor-look-picture-on-stock-bag")
+        assertCreditShown(app)
     }
 
     /// A card whose picture gives a front: the front is on the bag, with no cream strip under it (before, the strip
@@ -346,6 +356,7 @@ final class BagLookUITests: XCTestCase {
         // The page the card opens shows the same bag with the front (M7-T111).
         openPage(of: card, expecting: "front", in: app)
         keepScreenshot(app.screenshot(), "coffee-page-front")
+        assertCreditShown(app)
     }
 
     @MainActor
