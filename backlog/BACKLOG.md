@@ -7073,7 +7073,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `backend/test/admin/barcodes.test.ts`; the existing barcode tests pass unchanged.
 
 ### M11-T27 Spike: choose the barcode decoder for the capture page
-- status: todo (can start any time after T1; no deploy)
+- status: in progress (2026-12-09: desk study and decision rule are in ADR 0088 addendum 4; the read-rate, time and size measurement on the owner's 20 photos and phone is still open)
 - owner: backend-engineer (plain TypeScript, as M4-T40)
 - depends: M11-T1
 - implements: ADR 0088 addendum 3 ("Decoding on the phone")
