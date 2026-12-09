@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminApi } from '../src/api.ts';
 import { CHAIN_LABELS, setLanguage } from '../src/labels.ts';
-import { createCaptureView } from '../src/views/capture.ts';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LAT_MILLI, LON_MILLI, createCaptureView } from '../src/views/capture.ts';
 import type { PositionSource } from '../src/views/capture.ts';
 import { jpeg, rig } from './capture-helpers.ts';
 import type { Rig } from './capture-helpers.ts';
 import { CONFIG, fakeFetch, settle } from './helpers.ts';
+
+const ADMIN = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 beforeEach(() => {
   window.sessionStorage.clear();
@@ -14,7 +19,7 @@ beforeEach(() => {
 });
 
 type Answer = { status: number; body?: unknown } | 'throw';
-type Geo = { kind: 'ok'; lat: number; lon: number } | { kind: 'error'; code: number } | { kind: 'throws' };
+type Geo = { kind: 'pending' } | { kind: 'ok'; lat: number; lon: number } | { kind: 'error'; code: number } | { kind: 'throws' };
 
 interface Setup {
   readonly r: Rig;
@@ -22,6 +27,10 @@ interface Setup {
   readonly getCurrentPosition: ReturnType<typeof vi.fn>;
   readonly nearbyCalls: URL[];
   readonly online: { value: boolean };
+  readonly view: ReturnType<typeof createCaptureView>;
+  readonly answerPosition: (lat: number, lon: number) => void;
+  readonly timers: (() => void)[];
+  readonly unauthorized: number[];
 }
 
 async function mount(geo: Geo, answer: Answer): Promise<Setup> {
@@ -33,10 +42,14 @@ async function mount(geo: Geo, answer: Answer): Promise<Setup> {
     return answer;
   });
   const api = new AdminApi(fetchFn, 'token.token.token', CONFIG.apiUrl);
+  let pendingOk: PositionCallback | undefined;
+  const timers: (() => void)[] = [];
+  const unauthorized: number[] = [];
   const getCurrentPosition = vi.fn((ok: PositionCallback, bad: PositionErrorCallback) => {
-    if (geo.kind === 'throws') throw new Error('blocked');
-    if (geo.kind === 'ok') ok({ coords: { latitude: geo.lat, longitude: geo.lon } } as GeolocationPosition);
-    else bad({ code: geo.code } as GeolocationPositionError);
+    if (geo.kind === 'pending') pendingOk = ok;
+    else if (geo.kind === 'throws') throw new Error('blocked');
+    else if (geo.kind === 'ok') ok({ coords: { latitude: geo.lat, longitude: geo.lon } } as GeolocationPosition);
+    else if (geo.kind === 'error') bad({ code: geo.code } as GeolocationPositionError);
   });
   const position: PositionSource = { getCurrentPosition: getCurrentPosition as unknown as Geolocation['getCurrentPosition'] };
   const online = { value: true };
@@ -46,10 +59,10 @@ async function mount(geo: Geo, answer: Answer): Promise<Setup> {
     events: new EventTarget(),
     isOnline: () => online.value,
     now: () => r.server.clock.now,
-    setTimer: () => 0,
+    setTimer: (run) => timers.push(run),
     clearTimer: () => undefined,
     objectUrl: () => undefined,
-    onUnauthorized: () => undefined,
+    onUnauthorized: () => unauthorized.push(1),
     position,
     nearby: (lat, lon) => api.nearbyShops(lat, lon),
   });
@@ -57,7 +70,8 @@ async function mount(geo: Geo, answer: Answer): Promise<Setup> {
   document.body.replaceChildren(host);
   view.show(host);
   await settle();
-  return { r, host, getCurrentPosition, nearbyCalls, online };
+  const answerPosition = (lat: number, lon: number): void => pendingOk?.({ coords: { latitude: lat, longitude: lon } } as GeolocationPosition);
+  return { r, host, getCurrentPosition, nearbyCalls, online, view, answerPosition, timers, unauthorized };
 }
 
 const tap = async (host: HTMLElement, text: string): Promise<void> => {
@@ -224,5 +238,110 @@ describe('Find my shop: every failure leaves the kind buttons and one plain sent
     await settle();
     expect(host.querySelector('.find-shop')).toBeNull();
     expect(host.querySelectorAll('.kind').length).toBe(5);
+  });
+});
+
+describe('Find my shop: an old answer never starts or decorates a later visit', () => {
+  const lidl = ok([{ shop_kind: 'discounter', chain_id: 'lidl', distance_band: 'under_50m' }]);
+
+  it('tapping a kind button while the lookup is busy drops the late answer', async () => {
+    const s = await mount({ kind: 'pending' }, lidl);
+    await tap(s.host, 'Find my shop');
+    expect(s.host.querySelector('.find-note')?.textContent).toBe('Looking for shops nearby...');
+    await tap(s.host, 'Cafe');
+    s.answerPosition(52.52, 13.405);
+    await settle();
+    expect(s.nearbyCalls).toEqual([]);
+    expect(s.host.querySelector('.suggestion')).toBeNull();
+    expect(s.host.querySelector('.credit')).toBeNull();
+  });
+
+  it('a lookup answer that arrives after a kind button was tapped is dropped', async () => {
+    const s = await mount(HERE, lidl);
+    await tap(s.host, 'Find my shop');
+    await tap(s.host, 'Cafe');
+    expect(s.host.querySelector('.suggestion')).toBeNull();
+    await s.r.queue.finishVisit();
+    s.view.show(s.host);
+    await settle();
+    expect(s.host.querySelector('.suggestion')).toBeNull();
+    expect(s.host.querySelector('.credit')).toBeNull();
+  });
+
+  it('finishing a visit shows no old chip and no credit line', async () => {
+    const s = await mount(HERE, lidl);
+    await tap(s.host, 'Find my shop');
+    await tap(s.host, 'Lidl · Discounter · about 50 m');
+    await tap(s.host, 'Finish visit');
+    await tap(s.host, 'Yes, do it');
+    expect(s.host.querySelectorAll('.kind').length).toBe(5);
+    expect(s.host.querySelector('.suggestion')).toBeNull();
+    expect(s.host.querySelector('.credit')).toBeNull();
+    expect(s.host.querySelector('.find-note')?.textContent).toBe('');
+  });
+
+  it('showing the view again forgets a chip', async () => {
+    const s = await mount(HERE, lidl);
+    await tap(s.host, 'Find my shop');
+    expect(s.host.querySelector('.suggestion')).not.toBeNull();
+    s.view.show(s.host);
+    await settle();
+    expect(s.host.querySelector('.suggestion')).toBeNull();
+  });
+});
+
+describe('Find my shop: other guards', () => {
+  it('the page gives up after its own timer when the browser never answers', async () => {
+    const s = await mount({ kind: 'pending' }, ok([]));
+    await tap(s.host, 'Find my shop');
+    expect(s.host.querySelector<HTMLButtonElement>('.find-shop')?.disabled).toBe(true);
+    s.timers.at(-1)?.();
+    await settle();
+    expect(sentence(s.host)).toBe('The position took too long. Pick the kind yourself.');
+    expect(s.host.querySelector<HTMLButtonElement>('.find-shop')?.disabled).toBe(false);
+    expect(s.host.querySelector('.credit')).toBeNull();
+    s.answerPosition(52.52, 13.405);
+    await settle();
+    expect(s.nearbyCalls).toEqual([]);
+  });
+
+  for (const status of [401, 403]) {
+    it(`${String(status)} signs out through the handler and shows no "lookup failed" sentence`, async () => {
+      const s = await mount(HERE, { status });
+      await tap(s.host, 'Find my shop');
+      expect(s.unauthorized.length).toBe(1);
+      expect(s.host.textContent).not.toContain('lookup failed');
+    });
+  }
+
+  it('the status container stays and keeps the focus on the button; the credit line only follows a real lookup', async () => {
+    const s = await mount({ kind: 'error', code: 1 }, ok([]));
+    await tap(s.host, 'Find my shop');
+    expect(s.host.querySelectorAll('[role="status"].find-note').length).toBe(1);
+    expect(document.activeElement).toBe(s.host.querySelector('.find-shop'));
+    expect(s.host.querySelector('.credit')).toBeNull();
+    const looked = await mount(HERE, ok([]));
+    await tap(looked.host, 'Find my shop');
+    expect(looked.host.querySelector('.credit')?.textContent).toBe('© OpenStreetMap contributors');
+  });
+
+  it('the position range is the contract range', () => {
+    const spec = readFileSync(join(ADMIN, '..', 'contracts', 'admin.openapi.yaml'), 'utf8');
+    const range = (name: string): { min: number; max: number } => {
+      const block = spec.split(`\n    ${name}:\n      description`)[1]?.split('\n\n')[0] ?? '';
+      return { min: Number(/minimum: (-?\d+)/.exec(block)?.[1]), max: Number(/maximum: (-?\d+)/.exec(block)?.[1]) };
+    };
+    expect(LAT_MILLI).toEqual(range('LatMilli'));
+    expect(LON_MILLI).toEqual(range('LonMilli'));
+  });
+
+  it('a chain id that is no longer valid is left out of the visit start', async () => {
+    const r = rig();
+    await r.queue.startVisit('cafe', 'not_a_chain');
+    await r.queue.addPhoto(jpeg());
+    await r.queue.releaseHeld();
+    await r.queue.pump();
+    const call = r.calls.find((c) => c.init?.method === 'POST' && c.url.endsWith('/admin/visits'));
+    expect(JSON.parse(String(call?.init?.body))).toEqual({ shop_kind: 'cafe' });
   });
 });

@@ -3,6 +3,7 @@
 // server has said "complete"; a reload or a lost connection loses nothing. A 404 on a delete is
 // success (the thing is already gone).
 import type { AdminApi } from '../api.ts';
+import { isId } from '../labels.ts';
 import { prepare } from './images.ts';
 import type { Encoder } from './images.ts';
 import type { BagRecord, PhotoRecord, Store, VisitRecord } from './store.ts';
@@ -382,7 +383,7 @@ export class CaptureQueue {
     const { api, store } = this.deps;
     let visitId = visitStart.visitId;
     if (visitId === undefined) {
-      const started = await api.startVisit(visitStart.shopKind, visitStart.chainId);
+      const started = await api.startVisit(visitStart.shopKind, visitStart.chainId !== undefined && isId('chains', visitStart.chainId) ? visitStart.chainId : undefined);
       if (started.kind === 'unauthorized' || started.kind === 'forbidden') return { kind: 'unauthorized' };
       if (started.kind !== 'ok') return { kind: 'fail', hard: started.kind === 'bad' };
       visitId = started.value;
