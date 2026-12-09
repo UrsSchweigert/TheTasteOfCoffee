@@ -1,0 +1,188 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "DevTableData",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:DescribeTable",
+        "dynamodb:ListTagsOfResource",
+        "dynamodb:GetItem",
+        "dynamodb:BatchGetItem",
+        "dynamodb:Query",
+        "dynamodb:Scan",
+        "dynamodb:PutItem",
+        "dynamodb:UpdateItem",
+        "dynamodb:DeleteItem",
+        "dynamodb:BatchWriteItem"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-*",
+        "arn:aws:dynamodb:${REGION}:${ACCOUNT}:table/cupmark-dev-*/index/*"
+      ]
+    },
+    {
+      "Sid": "DevBucketObjects",
+      "Effect": "Allow",
+      "Action": [
+        "s3:ListBucket",
+        "s3:GetBucketLocation",
+        "s3:GetObject",
+        "s3:PutObject",
+        "s3:DeleteObject"
+      ],
+      "Resource": [
+        "arn:aws:s3:::cupmark-dev-*",
+        "arn:aws:s3:::cupmark-dev-*/*"
+      ]
+    },
+    {
+      "Sid": "DevParameters",
+      "Effect": "Allow",
+      "Action": [
+        "ssm:GetParameter",
+        "ssm:GetParameters",
+        "ssm:GetParametersByPath",
+        "ssm:PutParameter"
+      ],
+      "Resource": "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/cupmark/dev/*"
+    },
+    {
+      "Sid": "DevFunctions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:ListTags"
+      ],
+      "Resource": "arn:aws:lambda:${REGION}:${ACCOUNT}:function:cupmark-dev-*"
+    },
+    {
+      "Sid": "InvokeDevNightlyAggregates",
+      "Effect": "Allow",
+      "Action": "lambda:InvokeFunction",
+      "Resource": "arn:aws:lambda:${REGION}:${ACCOUNT}:function:cupmark-dev-nightly-aggregates"
+    },
+    {
+      "Sid": "DevLogsRead",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogGroups",
+        "logs:DescribeLogStreams",
+        "logs:GetLogEvents",
+        "logs:FilterLogEvents"
+      ],
+      "Resource": [
+        "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws/lambda/cupmark-dev-*",
+        "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/aws/lambda/cupmark-dev-*:*",
+        "arn:aws:logs:${REGION}:${ACCOUNT}:log-group:/cupmark/dev/*"
+      ]
+    },
+    {
+      "Sid": "CognitoAdminOfTaggedPools",
+      "Effect": "Allow",
+      "Action": [
+        "cognito-idp:DescribeUserPool",
+        "cognito-idp:DescribeUserPoolClient",
+        "cognito-idp:ListUsers",
+        "cognito-idp:AdminGetUser",
+        "cognito-idp:AdminCreateUser",
+        "cognito-idp:AdminSetUserPassword",
+        "cognito-idp:AdminUpdateUserAttributes",
+        "cognito-idp:AdminInitiateAuth"
+      ],
+      "Resource": "arn:aws:cognito-idp:${REGION}:${ACCOUNT}:userpool/*",
+      "Condition": { "StringEquals": { "aws:ResourceTag/project": "cupmark" } }
+    },
+    {
+      "Sid": "ReadMetricsAndCosts",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:GetMetricData",
+        "cloudwatch:GetMetricStatistics",
+        "cloudwatch:ListMetrics",
+        "cloudwatch:DescribeAlarms",
+        "ce:GetCostAndUsage",
+        "ce:GetCostForecast"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadCupmarkBudgets",
+      "Effect": "Allow",
+      "Action": [
+        "budgets:ViewBudget"
+      ],
+      "Resource": "arn:aws:budgets::${ACCOUNT}:budget/cupmark-*"
+    },
+    {
+      "Sid": "DenyEverythingOutsideEuCentral1",
+      "Effect": "Deny",
+      "NotAction": [
+        "iam:*",
+        "sts:*",
+        "budgets:*",
+        "ce:*",
+        "cloudfront:Get*",
+        "cloudfront:List*"
+      ],
+      "Resource": "*",
+      "Condition": { "StringNotEquals": { "aws:RequestedRegion": "${REGION}" } }
+    },
+    {
+      "Sid": "DenyAssumingAnyOtherRole",
+      "Effect": "Deny",
+      "Action": "sts:AssumeRole",
+      "NotResource": [
+        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-deploy-role-${ACCOUNT}-${REGION}",
+        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-file-publishing-role-${ACCOUNT}-${REGION}",
+        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-image-publishing-role-${ACCOUNT}-${REGION}",
+        "arn:aws:iam::${ACCOUNT}:role/cdk-cupmark-lookup-role-${ACCOUNT}-${REGION}"
+      ]
+    },
+    {
+      "Sid": "DenyNewPeopleAndKeys",
+      "Effect": "Deny",
+      "Action": [
+        "iam:CreateUser",
+        "iam:DeleteUser",
+        "iam:CreateAccessKey",
+        "iam:CreateLoginProfile",
+        "iam:UpdateLoginProfile",
+        "iam:AttachUserPolicy",
+        "iam:PutUserPolicy",
+        "iam:PutUserPermissionsBoundary",
+        "iam:CreateGroup",
+        "iam:AddUserToGroup",
+        "iam:AttachGroupPolicy",
+        "iam:PutGroupPolicy",
+        "iam:CreateOpenIDConnectProvider",
+        "iam:CreateSAMLProvider",
+        "iam:SetDefaultPolicyVersion"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenyFixedFeeServicesAndDeletes",
+      "Effect": "Deny",
+      "Action": [
+        "wafv2:*",
+        "waf:*",
+        "rds:*",
+        "es:*",
+        "elasticache:*",
+        "secretsmanager:*",
+        "kms:CreateKey",
+        "ec2:CreateNatGateway",
+        "ec2:CreateVpcEndpoint",
+        "lambda:PutProvisionedConcurrencyConfig",
+        "cloudformation:DeleteStack",
+        "dynamodb:DeleteTable",
+        "s3:DeleteBucket",
+        "s3:DeleteObjectVersion",
+        "cognito-idp:DeleteUserPool"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
