@@ -161,3 +161,28 @@ The owner asked that the capture page can scan a bag's barcode, so that when the
 **Effects on earlier text.** Point 3 stays as written (file input, no media stream). Setting the code on a bag is part of the bag's own record and is not audited separately (deleting a bag is). The analysis (points 9 to 13) may use the stored `ean` to link a proposal to the known coffee (the duplicate marker of M11-T8); it never sends the code to the model as free text. The M4-T39 CSP note changes only if option (a) is chosen.
 
 **Open for the owner:** (a) typed digits for an unreadable code (recommended: no); (b) the decoder choice after the test on real photos (M11-T27).
+
+## Addendum 4 2026-12-09: barcode decoder, desk study (M11-T27, measurement still open)
+
+Sources read this session: the zxing-wasm and zxing-js README pages and MDN's `BarcodeDetector` page. Nothing was downloaded or run, and no photo was decoded: the 20 real bag photos and the owner's phone are not available to an agent, so read rate and time per photo are **not measured**. This addendum records what is known and fixes the decision rule; the task stays open for the measurement.
+
+| | (b) `@zxing/library` (zxing-js) | (a) `zxing-wasm` (reader build) | `BarcodeDetector` |
+|---|---|---|---|
+| Licence | Apache-2.0 | zxing-wasm code MIT; bundled zxing-cpp and its glue Apache-2.0; zint (writer only) BSD-3-Clause. All permissive. | Browser built-in |
+| Added bytes | not stated by the project; to be measured from the built bundle | `.wasm` about 1.04 MiB (reader), plus a small JS loader | 0 |
+| EAN-13, EAN-8, UPC-A | all three | all three (also UPC-E) | Chromium: yes; not on iOS Safari as far as MDN and my knowledge say (MDN's table did not render; confirm on the owner's phone) |
+| Maintenance | maintenance mode, patches only | active | n/a |
+| CSP | none | `'wasm-unsafe-eval'` in `script-src` (WebAssembly compile in Safari), one keyword, no `unsafe-eval` | none |
+| Network | none | **by default the loader fetches the `.wasm` from jsDelivr.** Must be overridden with `prepareZXingModule({ overrides: { locateFile } })` to a same-origin file; the CSP `connect-src` would block the CDN anyway. The file must match the installed version. | none |
+| Photo quality | unmeasured; the older ZXing port is known to be weaker on blurred or rotated stills | unmeasured; zxing-cpp is the maintained engine with rotation handling and a "try harder" mode | unmeasured |
+
+Both libraries run fully on the phone and call no host once the wasm is self-hosted, so neither is a third-party SDK in the sense of invariant 7.
+
+**Decision rule (unchanged from addendum 3, now with the traps named).**
+1. Feature-detect `BarcodeDetector` (and `getSupportedFormats()` containing `ean_13`); use it where present.
+2. Bundled decoder as the main path. Try (b) on the 20 photos first. If it reads fewer than 18 of 20 (90 percent) on the owner's phone, take (a).
+3. If (a) is taken: M11-T30 adds `'wasm-unsafe-eval'` to `script-src` only; the wasm is copied into the build and served from `'self'`; a build test asserts no `cdn.jsdelivr.net` or other external URL in the built files and that `locateFile` is set.
+4. Pin the version by lockfile (`npm ci`); the build bundles it; nothing is fetched at runtime. A decoder that cannot read reliably leaves the page without scanning; capture does not depend on it.
+
+**Open, needs the owner's photos.** Run both decoders on at least 20 barcode photos (fixtures with no person in them) on the phone, record read rate, ms per photo and bundle bytes in this addendum, then close M11-T27 and tell M11-T28 and M11-T30 which way it went. Until then M11-T30 stays blocked.
+
