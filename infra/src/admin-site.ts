@@ -38,6 +38,15 @@ export const REGIONAL_API_ORIGIN = `https://*.execute-api.${REGION}.amazonaws.co
 /** Noncurrent versions of the page's files are kept this long (the bucket is versioned for the stateful guard). */
 export const ADMIN_SITE_NONCURRENT_DAYS = 30;
 
+/**
+ * The photo bucket's regional endpoint, from its literal name. It is not `bucketRegionalDomainName`:
+ * that would make the distribution depend on the bucket while the bucket's CORS rule (M11-T10)
+ * names the distribution's origin, a cycle. The bucket name is fixed (account id suffix).
+ */
+export function photoBucketOrigin(stage: StageName): string {
+  return `https://${bucketName(stage, 'photos')}.s3.${REGION}.amazonaws.com`;
+}
+
 /** Hosted sign-in origin of the operator pool (the token endpoint the page calls). */
 export function operatorHostedOrigin(poolDomainPrefix: string): string {
   return `https://${poolDomainPrefix}.auth.${REGION}.amazoncognito.com`;
@@ -83,7 +92,7 @@ export class CupmarkAdminSite extends Construct {
 
   public constructor(scope: Construct, id: string, props: CupmarkAdminSiteProps) {
     super(scope, id);
-    const { stage, data } = props;
+    const { stage } = props;
     const name = `${NAME_PREFIX}${stage}-admin`;
 
     this.bucket = new s3.Bucket(this, 'Bucket', {
@@ -103,7 +112,7 @@ export class CupmarkAdminSite extends Construct {
         contentSecurityPolicy: {
           contentSecurityPolicy: contentSecurityPolicy(
             operatorHostedOrigin(props.cognitoDomainPrefix),
-            `https://${data.photoBucket.bucketRegionalDomainName}`,
+            photoBucketOrigin(stage),
           ),
           override: true,
         },

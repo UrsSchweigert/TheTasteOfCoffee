@@ -157,7 +157,7 @@ describe('signed in', () => {
 
   it('signs out through the hosted page', async () => {
     const h = await signedIn(routes);
-    h.root.querySelectorAll<HTMLButtonElement>('nav button')[2]?.click();
+    [...h.root.querySelectorAll<HTMLButtonElement>('nav button')].find((b) => b.textContent === 'Sign out')?.click();
     expect(h.navigated.at(-1)).toContain('/logout?');
     expect(h.navigated.at(-1)).toContain('logout_uri=');
   });

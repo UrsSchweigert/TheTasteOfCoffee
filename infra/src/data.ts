@@ -61,6 +61,12 @@ export const PHOTO_NONCURRENT_DAYS = 30;
 export const UPLOAD_PHOTO_PREFIX = 'uploads/';
 export const UPLOAD_EXPIRE_AFTER_DAYS = 1;
 export const UPLOAD_NONCURRENT_DAYS = 1;
+/** Raw staging prefix of the presigned POST (ADR 0088 point 4); under the 1-day rule of `uploads/`. */
+export const OPERATOR_UPLOAD_PREFIX = 'uploads/operator/';
+/** The stripped captures (ADR 0088 point 6); a lifecycle rule expires them after 90 days. */
+export const OPERATOR_CAPTURE_PREFIX = 'operator-captures/';
+export const OPERATOR_CAPTURE_EXPIRE_AFTER_DAYS = 90;
+export const OPERATOR_CAPTURE_NONCURRENT_DAYS = 1;
 /** Stripped label photos of unverified beans (ADR 0016); they never expire by lifecycle. */
 export const LABEL_PHOTO_PREFIX = 'labels/';
 
@@ -175,6 +181,13 @@ export class CupmarkData extends Construct {
           abortIncompleteMultipartUploadAfter: Duration.days(1),
         },
         { id: 'remove-expired-delete-markers', expiredObjectDeleteMarker: true },
+        // ADR 0088 point 8: the stripped operator captures; a backstop to the 30-day sweep.
+        {
+          id: 'expire-operator-captures',
+          prefix: OPERATOR_CAPTURE_PREFIX,
+          expiration: Duration.days(OPERATOR_CAPTURE_EXPIRE_AFTER_DAYS),
+          noncurrentVersionExpiration: Duration.days(OPERATOR_CAPTURE_NONCURRENT_DAYS),
+        },
         {
           id: 'expire-raw-uploads',
           prefix: UPLOAD_PHOTO_PREFIX,

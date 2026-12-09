@@ -19,7 +19,7 @@ import type { StageName } from './config.ts';
 export const BACKEND_DIST_DIR = fileURLToPath(new URL('../../backend/dist/', import.meta.url));
 
 /** The handlers in backend/src/handlers/ that infra deploys. */
-export type BackendHandler = 'api' | 'health' | 'apple-idp' | 'nightly-aggregates' | 'admin-read';
+export type BackendHandler = 'api' | 'health' | 'apple-idp' | 'nightly-aggregates' | 'admin-read' | 'admin-capture';
 
 export const LOG_RETENTION = logs.RetentionDays.TWO_WEEKS;
 

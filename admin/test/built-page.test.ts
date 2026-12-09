@@ -151,13 +151,76 @@ describe('what the built page loads', () => {
     for (const url of urls) expect(url, url).toMatch(/^https:\/\/cognito-idp\.eu-central-1\.amazonaws\.com\/|^https?:\/\/www\.w3\.org\//);
   });
 
-  it('writes exactly three files and no source map', () => {
-    expect(readdirSync(out).sort()).toEqual(['app.css', 'app.js', 'index.html']);
+  it('writes exactly five files (the page, its same-origin service worker and the third-party licences) and no source map', () => {
+    expect(readdirSync(out).sort()).toEqual(['app.css', 'app.js', 'index.html', 'licenses.txt', 'sw.js']);
+  });
+
+  it('registers only its own service worker, which caches the shell and nothing else', () => {
+    expect(js).toContain('serviceWorker.register("sw.js")');
+    const sw = readFileSync(join(out, 'sw.js'), 'utf8');
+    expect(sw).not.toMatch(/https?:\/\//);
+    expect(sw).not.toMatch(/importScripts/);
+    // Only the shell files and config.json are named; no API, config, token or photo path.
+    expect(sw).toContain('app.css');
+    expect(sw).toContain('config.json');
+    expect(sw).not.toMatch(/\/admin\/|oauth2|localStorage|sessionStorage|token/i);
+    expect(sw).toContain('ignoreSearch');
+  });
+
+  it('is allowed by the content security policy of the hosting: a same-origin worker, the photo bucket for the upload', () => {
+    const hosting = readFileSync(join(ADMIN_DIR, '..', 'infra', 'src', 'admin-site.ts'), 'utf8');
+    expect(hosting).toContain(`"worker-src 'self'"`);
+    expect(hosting).toMatch(/connect-src 'self' \$\{REGIONAL_API_ORIGIN\} \$\{cognitoOrigin\} \$\{photoBucketOrigin\}/);
+    expect(hosting).toContain('img-src \'self\' data: blob:');
   });
 
   it('has no typed-text control in the page (invariant 1: the operator code is typed on the hosted page)', () => {
     expect(html).not.toMatch(/<(input|textarea)\b|contenteditable/i);
     expect(js).not.toMatch(/createElement\(["'](?:input|textarea)/);
+    // The one input is the camera: a file input (ADR 0088 point 3), made with a fixed type.
+    expect(js).toMatch(/\{type:"file",accept:"image\/\*",capture:"environment"/);
+    expect(js).not.toMatch(/type:"(?:text|search|number|email|tel|url|password)"/);
+    expect(js).not.toMatch(/\.\.\.\{type:/);
+  });
+});
+
+describe('the barcode decoder (ADR 0088 addendum 3 and 4)', () => {
+  it('is bundled into app.js: the ZXing UPC/EAN reader is in the file, nothing is loaded for it', () => {
+    // The reader's format tables survive minification as string literals.
+    expect(js).toContain('EAN_13');
+    expect(js).toContain('UPC_A');
+    expect(js).toContain('BarcodeDetector');
+    expect(js).not.toMatch(/\bimport\s*\(/);
+    expect(js).not.toMatch(/importScripts|WebAssembly|\.wasm/);
+    expect(readdirSync(out).filter((f) => f.endsWith('.wasm'))).toEqual([]);
+  });
+
+  it('ships the licence texts of the bundled code', () => {
+    const text = readFileSync(join(out, 'licenses.txt'), 'utf8');
+    expect(text).toContain('@zxing/library');
+    expect(text).toContain('Apache License');
+    expect(text).toContain('ts-custom-error');
+    expect(text).toMatch(/MIT|Permission is hereby granted/);
+  });
+
+  it('adds no network address, no live camera stream and no CDN', () => {
+    expect(js).not.toMatch(/getUserMedia|mediaDevices/);
+    expect(js).not.toMatch(/jsdelivr|unpkg|cdnjs/i);
+    const urls = js.match(/https?:\/\/[^"'`\s)]+/g) ?? [];
+    expect(urls.filter((u) => !u.startsWith('https://cognito-idp.eu-central-1.amazonaws.com/') && !u.startsWith('http://www.w3.org/') && !u.startsWith('https://www.w3.org/'))).toEqual([]);
+  });
+
+  it('leaves the content security policy of the hosting as it was: script-src self only, no wasm keyword', () => {
+    const hosting = readFileSync(join(ADMIN_DIR, '..', 'infra', 'src', 'admin-site.ts'), 'utf8');
+    expect(hosting).toContain("script-src 'self'");
+    expect(hosting).not.toMatch(/wasm-unsafe-eval|unsafe-eval|unsafe-inline/);
+  });
+
+  it('pins the decoder exactly (the lockfile fixes the rest), under a permissive licence', () => {
+    const pkg = JSON.parse(readFileSync(join(ADMIN_DIR, 'package.json'), 'utf8')) as { dependencies?: Record<string, string> };
+    expect(pkg.dependencies).toEqual({ '@zxing/library': '0.23.0' });
+    const lock = JSON.parse(readFileSync(join(ADMIN_DIR, 'package-lock.json'), 'utf8')) as { packages: Record<string, { version?: string; license?: string }> };
+    expect(lock.packages['node_modules/@zxing/library']).toMatchObject({ version: '0.23.0', license: 'Apache-2.0' });
   });
 });
 
@@ -179,7 +242,8 @@ describe('the sources', () => {
   it('do not import anything from node_modules at run time', () => {
     for (const file of files(join(ADMIN_DIR, 'src')).filter((f) => f.endsWith('.ts'))) {
       const imports = [...readFileSync(file, 'utf8').matchAll(/from '([^']+)'/g)].map((m) => m[1] ?? '');
-      for (const spec of imports) expect(spec.startsWith('.'), `${file}: ${spec}`).toBe(true);
+      // The one dependency: the ZXing UPC/EAN reader, bundled by the build (ADR 0088 addendum 4).
+      for (const spec of imports) expect(spec.startsWith('.') || spec.startsWith('@zxing/library/cjs/core/'), `${file}: ${spec}`).toBe(true);
     }
   });
 });

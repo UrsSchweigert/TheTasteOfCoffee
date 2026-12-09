@@ -70,6 +70,18 @@
       ]
     },
     {
+      "Sid": "OperatorCaptureAndCataloguePictureDeletes",
+      "Effect": "Allow",
+      "Action": [
+        "s3:DeleteObject",
+        "s3:DeleteObjectVersion"
+      ],
+      "Resource": [
+        "arn:aws:s3:::cupmark-*-photos-*/operator-captures/*",
+        "arn:aws:s3:::cupmark-*-photos-*/catalogue/*"
+      ]
+    },
+    {
       "Sid": "AccountDeletionListPhotoVersions",
       "Effect": "Allow",
       "Action": "s3:ListBucketVersions",

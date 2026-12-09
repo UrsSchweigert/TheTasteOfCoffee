@@ -17,6 +17,7 @@ import {
   cursorKeyParameter,
 } from '../src/api.ts';
 import { ADMIN_READ_ROUTES } from '../src/admin.ts';
+import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
 import { backendBundle } from '../src/functions.ts';
 import { STAGES } from '../src/config.ts';
@@ -373,6 +374,12 @@ describe.each(STAGES)('stage %s', (stage) => {
                 Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/descriptions-enabled`]] },
               },
               {
+                Sid: 'CapturePicturesSwitch',
+                Effect: 'Allow',
+                Action: 'ssm:GetParameter',
+                Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/capture-pictures-enabled`]] },
+              },
+              {
                 Sid: 'CataloguePictures',
                 Effect: 'Allow',
                 Action: ['s3:GetObject', 's3:PutObject'],
@@ -391,6 +398,12 @@ describe.each(STAGES)('stage %s', (stage) => {
                 Resource: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [photoBucketId, 'Arn'] }, '/uploads/*']] },
               },
               {
+                Sid: 'DenyOperatorRawUploads',
+                Effect: 'Deny',
+                Action: ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:GetObject', 's3:PutObject'],
+                Resource: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [photoBucketId, 'Arn'] }, '/uploads/operator/*']] },
+              },
+              {
                 Sid: 'LabelPhotos',
                 Effect: 'Allow',
                 Action: 's3:PutObject',
@@ -406,15 +419,16 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
   });
 
-  interface Stmt { Sid?: string; Action: string | string[]; Resource: unknown; Condition?: unknown }
+  interface Stmt { Sid?: string; Effect?: string; Action: string | string[]; Resource: unknown; Condition?: unknown }
   const statementsOf = (r: Resource): Stmt[] =>
     (r.Properties.Policies as { PolicyDocument: { Statement: Stmt[] } }[]).flatMap((p) => p.PolicyDocument.Statement);
   const actionsOf = (st: Stmt): string[] => (Array.isArray(st.Action) ? st.Action : [st.Action]);
   const resourcesOf = (st: Stmt): unknown[] => (Array.isArray(st.Resource) ? st.Resource : [st.Resource]);
   const [, apiRole] = byName(template, 'AWS::IAM::Role', 'RoleName', `cupmark-${stage}-api`);
+  const allowsOf = (r: Resource): Stmt[] => statementsOf(r).filter((st) => st.Effect !== 'Deny');
 
   it('lets the API role touch the photo bucket only under catalogue/, uploads/ and labels/ (ADR 0016, ADR 0017)', () => {
-    const s3 = statementsOf(apiRole)
+    const s3 = allowsOf(apiRole)
       .filter((st) => actionsOf(st).some((a) => a.startsWith('s3:')))
       .map((st) => ({ actions: st.Action, resource: st.Resource, condition: st.Condition }));
     expect(s3).toEqual([
@@ -440,6 +454,18 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect(DELETION_LOG_PREFIX).toBe('entries/');
   });
 
+  it('denies the API role every object action on uploads/operator/: the raw operator shop uploads are out of its reach (ADR 0088 point 4)', () => {
+    const denies = statementsOf(apiRole).filter((st) => st.Effect === 'Deny');
+    expect(denies).toEqual([
+      {
+        Sid: 'DenyOperatorRawUploads',
+        Effect: 'Deny',
+        Action: ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:GetObject', 's3:PutObject'],
+        Resource: photoObjects('uploads/operator/'),
+      },
+    ]);
+  });
+
   it('has exactly the account-deletion statements on the API role (ADR 0017)', () => {
     const sids = new Set(accountDeletionStatements().map((st) => st.Sid));
     expect(statementsOf(apiRole).filter((st) => st.Sid !== undefined && sids.has(st.Sid))).toEqual(accountDeletionStatements());
@@ -449,7 +475,8 @@ describe.each(STAGES)('stage %s', (stage) => {
   it('allows S3 deletes and version listing only under labels/ and uploads/ of the photo bucket', () => {
     const allowed = [photoObjects('labels/'), photoObjects('uploads/')].map((r) => JSON.stringify(r));
     for (const [, r] of resources(template, 'AWS::IAM::Role')) {
-      for (const st of statementsOf(r)) {
+      for (const st of allowsOf(r)) {
+        if (String(r.Properties.RoleName) === `cupmark-${stage}-admin-capture`) continue; // test/admin-capture.test.ts
         const deletes = actionsOf(st).filter((a) => /^s3:.*delete/i.test(a));
         if (deletes.length > 0) {
           expect(String(r.Properties.RoleName)).toBe(`cupmark-${stage}-api`);
@@ -510,6 +537,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         PICTURES_BUCKET: { Ref: picturesBucketId },
         PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/pictures-enabled`,
         DESCRIPTIONS_SWITCH_PARAMETER: `/cupmark/${stage}/descriptions-enabled`,
+        CAPTURE_PICTURES_SWITCH_PARAMETER: `/cupmark/${stage}/capture-pictures-enabled`,
         PHOTO_BUCKET: { Ref: photoBucketId },
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },
@@ -707,17 +735,17 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 5,
-        'AWS::IAM::Role': 7,
-        'AWS::Lambda::Function': 5,
+        'AWS::Logs::LogGroup': 6,
+        'AWS::IAM::Role': 8,
+        'AWS::Lambda::Function': 6,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
         'AWS::ApiGatewayV2::Stage': 2,
-        // The pick-flow routes use the existing API integration.
-        'AWS::ApiGatewayV2::Integration': 3,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length,
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length,
+        // The pick-flow routes use the existing API integration; the capture function adds one (M11-T10).
+        'AWS::ApiGatewayV2::Integration': 4,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 2,
         'AWS::Lambda::EventInvokeConfig': 1,

@@ -93,7 +93,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   });
 
   it('lets the API role read exactly the one switch parameter, GetParameter only, never create it', () => {
-    const reads = statements.filter((st) => JSON.stringify(st.Resource).includes('pictures-enabled'));
+    const reads = statements.filter((st) => JSON.stringify(st.Resource).includes('/pictures-enabled'));
     expect(reads).toHaveLength(1);
     expect(reads[0]).toMatchObject({ Sid: 'PicturesSwitch', Effect: 'Allow', Action: 'ssm:GetParameter' });
     expect(JSON.stringify(reads[0]?.Resource)).not.toContain('*');

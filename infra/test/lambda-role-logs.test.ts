@@ -19,7 +19,7 @@ interface Statement {
   readonly Resource: unknown;
 }
 
-const PARTS = ['api', 'health', 'apple-idp', 'nightly-aggregates', 'admin-read'] as const;
+const PARTS = ['api', 'health', 'apple-idp', 'nightly-aggregates', 'admin-read', 'admin-capture'] as const;
 
 /** Every `Fn::GetAtt` below `value`, as [logical id, attribute]. */
 function getAtts(value: unknown): [string, string][] {

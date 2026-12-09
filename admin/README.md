@@ -15,5 +15,10 @@ esbuild into `admin/dist/` (`index.html`, `app.css`, `app.js`). Hosted by `infra
 
 - The API is called directly at `apiUrl` (the regional address; its CORS allows this page's origin only).
 - Views today: nightly health (`GET /admin/rebuild_status`) and the audit log (`GET /admin/audit`),
-  both read-only. More views and the capture view are added on top of this shell (M4-T40, M11-T12).
-- Labels are the ids of `contracts/audit/v3/audit.json`, bundled at build time.
+  both read-only. The shop visit (capture) view of M11-T12 is built on this shell: `src/views/capture.ts`, the IndexedDB queue in `src/capture/`, and the same-origin service worker `src/sw.ts` (the build writes `sw.js` next to `app.js`; upload it with the other files). More views are added by M4-T40.
+- Labels are the ids of `contracts/audit/v4/audit.json`, bundled at build time; the angle and state ids of the admin contract are extracted from `contracts/admin.openapi.yaml` into `src/contract-ids.json` by the build (a test fails if the committed copy is stale).
+- Offline: the service worker keeps the page shell and `config.json`, so the page opens without a connection. The sign-in token is kept in memory only, so after a reload the operator must sign in again, which needs the network; offline the page says so. The photo queue (IndexedDB) survives the reload and uploads after the sign-in.
+
+Barcode scan (M11-T28, ADR 0088 addenda 3 and 4): `src/capture/decoder.ts` reads a still photo from the same camera file input (the browser's `BarcodeDetector` where it lists `ean_13`, otherwise the bundled `@zxing/library` UPC/EAN reader, Apache-2.0, pinned to 0.23.0; deep imports of the reader only, no wasm, no runtime fetch, no CSP change). `src/capture/barcode.ts` holds the GS1 check. The code is kept on the bag in the queue and sent with `PUT /admin/captures/{id}/ean`; the lookup is `GET /admin/barcodes/{code}`.
+
+`npm ci` prints an EBADENGINE warning for `@zxing/library` (its `engines` field asks for Node 24 or newer). The library runs only in the browser, never under Node in this repository's build or tests, so the warning is harmless. `npm run build` also writes `dist/licenses.txt` (the Apache-2.0 and MIT notices of the bundled code, read from `node_modules`); the service worker does not cache it.

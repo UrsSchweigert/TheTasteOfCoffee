@@ -59,7 +59,7 @@ function visible(record: BeanRecord | undefined): BeanRecord | undefined {
 }
 
 /** GET /barcodes/{barcode}: the record the canonical EAN-13 points to; undefined is 404. The router joins catalogue_coffee (M7-T13). */
-export async function lookupBarcode(store: CatalogueStore, barcode: string): Promise<BeanRecord | undefined> {
+export async function lookupBarcode(store: Pick<CatalogueStore, 'getBeanByBarcode'>, barcode: string): Promise<BeanRecord | undefined> {
   return visible(await store.getBeanByBarcode(canonicalBarcode(barcode)));
 }
 

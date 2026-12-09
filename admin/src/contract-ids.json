@@ -1,0 +1,25 @@
+{
+  "angle": [
+    "front",
+    "back",
+    "side",
+    "other"
+  ],
+  "photo_state": [
+    "pending",
+    "uploaded",
+    "person_removed",
+    "failed"
+  ],
+  "capture_state": [
+    "empty",
+    "uploaded",
+    "analysed",
+    "failed"
+  ],
+  "barcode_source": [
+    "catalogue",
+    "curated",
+    "open_food_facts"
+  ]
+}

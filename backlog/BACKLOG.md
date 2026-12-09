@@ -6833,7 +6833,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `contracts/test/admin.test.mjs`; the existing audit tests pass for v1 to v3 unchanged.
 
 ### M11-T5 Backend: visits, photo upload and the private prefix
-- status: todo (waits for T3; first backend task of the shop capture path, no model)
+- status: done (2026-12-09, reviewed twice, fixes applied; backend-engineer: `backend/src/admin/capture-api.ts`, `repository/capture-repository.ts`, `images/capture-photo-store.ts`, entry `handlers/admin-capture.ts`; tests `backend/test/admin/captures.test.ts` and `capture-structure.test.ts`; infra wiring is M11-T10)
 - owner: backend-engineer
 - batch: capture-server
 - depends: M11-T3, M4-T36, M4-T37
@@ -6897,7 +6897,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `backend/test/admin/capture-decisions.test.ts`; the existing M8-T10 tests pass unchanged.
 
 ### M11-T10 Infra: capture prefix and capture routes
-- status: todo (waits for T3; deploy is M11-T17)
+- status: done (infra, 2026-12-09, not deployed; merges after M11-T5, whose handler `admin-capture` the bundle needs; the owner applies the boundary change before any deploy)
 - owner: infra-engineer
 - batch: capture-server
 - depends: M11-T3, M4-T38 (done; the former dependency on M8-T15 is dropped on 2026-12-09: the capture routes need the admin API and the photo bucket, not the own-database routes; if both tasks touch `infra/src/admin.ts`, the later one rebases)
@@ -6932,7 +6932,7 @@ Later batches (after the walk; the analysis half):
   - `cdk synth` and `npm test` pass. Not deployed.
 
 ### M11-T12 Admin page: the capture view (phone first)
-- status: todo (2026-12-09: builds after M4-T56 (the page shell), M11-T5 and M11-T10 are merged; no model needed)
+- status: done (reviewed twice, approved; 2026-12-09: view, IndexedDB queue, resize, presigned POST upload, same-origin service worker and German/English labels on audit v4 are in `admin/`, tests green; not deployed; deploy must also upload `sw.js`. A per-photo "person in photo" button deletes the photo and counts it on the page: the contract has no field to send the mark)
 - owner: backend-engineer (plain HTML and TypeScript as M4-T40; no framework, no third-party script, invariant 7)
 - batch: capture-page
 - depends: M4-T56, M11-T5, M11-T10 (M4-T40's other views are not needed)
@@ -7065,7 +7065,7 @@ Later batches (after the walk; the analysis half):
   - No new request string except the digit pattern; the lint passes with no new `x-free-text` marker on a request, and `scripts/check-no-free-text.sh` passes. The app's `contracts/openapi.yaml` and its lint are untouched (test). `audit/v4` is not extended (the lookup is a read; setting the code is part of the bag). Tests: `contracts/test/admin.test.mjs`; version bump noted in `contracts/README.md`.
 
 ### M11-T26 Backend: operator barcode lookup and the bag's barcode
-- status: todo (waits for T25 and T5)
+- status: done (2026-12-09, reviewed twice, fixes applied; backend-engineer: `GET /admin/barcodes/{barcode}` and `PUT /admin/captures/{capture_id}/ean` in `backend/src/admin/capture-api.ts`, `admin/gs1.ts`; tests `backend/test/admin/barcodes.test.ts`)
 - owner: backend-engineer
 - depends: M11-T25, M11-T5
 - implements: ADR 0088 addendum 3; CLAUDE.md invariants 1, 3
@@ -7075,7 +7075,7 @@ Later batches (after the walk; the analysis half):
   - Tests: `backend/test/admin/barcodes.test.ts`; the existing barcode tests pass unchanged.
 
 ### M11-T27 Spike: choose the barcode decoder for the capture page
-- status: todo (can start any time after T1; no deploy)
+- status: done (2026-12-09, lead decision: desk study and decision rule are in ADR 0088 addendum 4; the bundled pure-JavaScript decoder (b) is chosen first, no CSP change, T30 stays closed unless the owner's first shop walk shows it reads too few codes; the read rate is then recorded in addendum 4 and the wasm decoder (a) is taken. The 20-photo measurement is dropped because the owner would test live in the shop anyway)
 - owner: backend-engineer (plain TypeScript, as M4-T40)
 - depends: M11-T1
 - implements: ADR 0088 addendum 3 ("Decoding on the phone")
@@ -7084,7 +7084,7 @@ Later batches (after the walk; the analysis half):
   - The result is an addendum line in ADR 0088 with the chosen library, version pinned by lockfile, and the decision about the CSP; no decoder is fetched at runtime (the build bundles it; a test that the built page loads no external script). A decoder that cannot read the photos reliably leaves the page without scanning (the capture path does not depend on it).
 
 ### M11-T28 Admin page: scan a bag's barcode
-- status: todo (waits for T26, T27 and T12)
+- status: done (reviewed, approved; admin page, 2026-12-09, not deployed: "Scan barcode" per bag decodes the still photo of the same camera input on the phone, BarcodeDetector first, else the bundled @zxing/library 0.23.0 UPC/EAN reader (deep imports, about 80 KB added to app.js, 38.6 to 118.7 KB); GS1 check on the phone; the code is queued with the bag and sent by PUT /admin/captures/{id}/ean; known codes show the coffee and source; CSP and infra untouched)
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
 - depends: M11-T26, M11-T27, M11-T12 (and M11-T30 if the wasm decoder is chosen)
 - implements: ADR 0088 addendum 3
@@ -7094,7 +7094,7 @@ Later batches (after the walk; the analysis half):
   - Tests (jsdom with a fake decoder and a fake lookup): known, unknown, unreadable, invalid check digit, offline queue; the built page still loads no external script and the CSP stays as T27 decided.
 
 ### M11-T29 Infra: switch parameter and permissions for the fallback picture
-- status: todo (waits for T22's code; shown in `cdk diff`, not deployed by this task)
+- status: done (infra, 2026-12-09, not deployed; merges after M11-T5 and the T22 handler: it waits for T22's handler in the `admin-capture` entry, which serves the picture routes)
 - owner: infra-engineer
 - depends: M11-T22, M11-T10
 - implements: ADR 0088 addendum 2 points 3 and 5; CLAUDE.md invariants 5 and 9
@@ -7103,7 +7103,7 @@ Later batches (after the walk; the analysis half):
   - Template tests: exactly these grants and no wider one, the parameter name and tags (`project=cupmark`), no fixed-fee resource, the app pool and routes unchanged. Setting the value `on` in dev is the lead's action under ADR 0054, not part of this task.
 
 ### M11-T30 Infra: allow WebAssembly in the admin page's content security policy (only if T27 picks the wasm decoder)
-- status: todo (conditional: closed as not needed if T27 picks the pure-JavaScript decoder)
+- status: todo (conditional: not needed while the pure-JavaScript decoder is used; opens only if the first shop walk shows it reads too few codes, T27 lead decision 2026-12-09)
 - owner: infra-engineer
 - depends: M11-T27
 - implements: ADR 0088 addendum 3 (decoder)
