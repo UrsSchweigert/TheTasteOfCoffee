@@ -3675,6 +3675,17 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Mac: the local check and the `ios` job.
 - note (2026-12-02): built in the batch `task/m2-t108-ui-batch`. The banner (`TrialBannerSection`) has "View plans" (`trial-banner-view-plans`, opens the paywall, replaces "Subscribe") and "Hide" (`trial-banner-hide`) before and in the last 5 days, and "Stay free" only in the last 5. Hide collapses to a hourglass chip (`trial-banner-chip`, VoiceOver label = days left, hint "Shows the banner again"; the whole row is the target) with a short scale-and-fade (0.25 s), none with Reduce Motion. `TrialChoice` keeps the collapse against the trial end date (`trialBannerCollapsed`), `forgetCachedEntitlement` clears it. Found: the banner never appeared in the UI-test launch, because its `.task` and `.onReceive` sat on a view that is empty until the entitlement is read, and a modifier on an empty view does not run (this is very likely issue #276). The state now lives in `TrialBannerModel`, loaded by the title screen's list. Also found: a plain button in a list row fills the row, so the chip needs a content shape to take taps over its blank part. UI-test launches get a trial end date with `-CupmarkUITestTrialDaysLeft <n>` and forget the banner's choices at launch. Tests: `PaywallTests` (collapsible in every shown state, per end date, cleared at sign-out), `UITestSupportTests`, `PaywallUITests.testTheTrialBannerHidesToTheChipAndExpandsAgainAndViewPlansOpensThePaywall` (20 days and 3 days left).
 
+### M4-T57 iOS: "Hide" on the trial banner makes the banner vanish; no chip stays on the title page
+- status: todo (first task of the next iOS batch; owner request 2026-12-09, verbatim: "the eggtimer on the title page no longer vanishes. can you add that on top of the next batch? it gets smaller but does not vanish.")
+- owner: ios-engineer
+- depends: M4-T44
+- implements: owner request 2026-12-09; replaces the chip rule of M4-T44 (the collapsed hourglass chip that stays at the banner's place)
+- acceptance:
+  - Tapping "Hide" on the trial banner makes the banner vanish from the title page at once (short fade; Reduce Motion: none). No hourglass chip stays on the title page. The remembered state stays per trial end date and is cleared at sign-out, as before, so it does not come back on every launch.
+  - The plans stay reachable: Settings > Subscription keeps "View plans" while the user is not subscribed, and the locked-state entry stays; in the last 5 days of the trial the banner cannot be hidden for good (it comes back at the next launch, so the last-days notice is not lost); this keeps the earlier last-5-days notice, not the old chip.
+  - If the owner meant that the chip should vanish only after some time and not at once, the lead asks on the phone check; the first reading above is the default.
+  - Tests: unit tests for the new rules (hidden is remembered per trial end date, cleared at sign-out, the last 5 days always show it again); UI test: Hide removes the banner and no `trial-banner-chip` exists; the old chip tests are changed, not deleted without a replacement. The smoke set and the UI tests of the changed screen pass.
+
 ### M4-T45 Design: community information on the user's own coffees on the title screen, rankings for community ratings only
 - status: todo
 - owner: planner
