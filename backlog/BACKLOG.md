@@ -5727,7 +5727,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - The owner approves the deploy and creates the operator login (human; a `human` issue is opened when it is actionable). Prod is not touched.
 
 ### M8-T8 Backend: curated entries storage and revision
-- status: todo
+- status: in-progress (built on branch `task/m8-t10-curated-backend`, waits for the reviewer)
 - owner: backend-engineer
 - batch: backend-1
 - depends: M8-T1
@@ -5739,6 +5739,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
   - Nothing is read from the `open_food_facts` group or from CoffeeDB data to write `curated` (test; proposal, Licences; ADR 0061).
   - The nightly job still takes community numbers from `operator_attributes` only: its tests pass unchanged, plus one with a curated bean.
   - Tests: `backend/test/repository/curated-store.test.ts`, `backend/test/integration/curated-store.test.ts` (DynamoDB Local). docs/05 Data model updated.
+- note (2026-12-09, backend-engineer, branch `task/m8-t10-curated-backend`): built, waits for review. `repository/curated-store.ts` (reads and write plans; the only builder of the keys `CURATED_MAKERS`, `CURATED_ENTRIES`, `CONTRIBUTION#`), `repository/curated-text.ts` (the text rule: trim, NFC, refuse; 80 and 60 code points), the bean's `curated` group in `BeanItem`/`beanOf`, bean status `draft` (404 for users, not shelvable; `visible()` and `#beanUsable` follow). One revision counter per entry, every write conditional on the revision it read. Judgement calls: a draft lives in `CURATED_ENTRIES` (one small partition), not in the bean; `curated.revision` is the revision at publish; a new picture takes an id from `mintImageId()` and the entry refuses the current id again (the S3 copy is M8-T11). Tests: `test/repository/curated-store.test.ts` (33), `test/aggregation/curated-bean.test.ts` (nightly unchanged with a curated bean), `test/integration/curated-store.test.ts` (DynamoDB Local, not run here: port 8000 taken).
 
 ### M8-T9 Backend: app reads follow the precedence
 - status: todo

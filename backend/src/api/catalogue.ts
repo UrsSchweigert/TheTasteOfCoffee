@@ -53,9 +53,9 @@ export function acceptsBeanCreate(input: BeanCreate): boolean {
   return input.barcode === undefined || hasValidCheckDigit(input.barcode);
 }
 
-/** The record as users may see it, or undefined for a rejected one (404). */
+/** The record as users may see it, or undefined for a rejected bean or one with only a curated draft (404; ADR 0069 point 1). */
 function visible(record: BeanRecord | undefined): BeanRecord | undefined {
-  return record === undefined || record.status === 'rejected' ? undefined : record;
+  return record === undefined || record.status === 'rejected' || record.status === 'draft' ? undefined : record;
 }
 
 /** GET /barcodes/{barcode}: the record the canonical EAN-13 points to; undefined is 404. The router joins catalogue_coffee (M7-T13). */

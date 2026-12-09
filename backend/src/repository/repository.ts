@@ -101,6 +101,7 @@ import {
   canonicalBarcode,
   catalogueCoffeeBeanKey,
   brewKey,
+  beanLabelPhotoIndexKey,
   beanLabelPhotoKey,
   labelPhotoCountKey,
   labelPhotoKey,
@@ -156,7 +157,11 @@ export interface Page<T> {
   readonly nextCursor?: string;
 }
 
-export type BeanStatus = 'unverified' | 'verified' | 'rejected';
+/**
+ * `draft` is a bean an admin made for a curated entry that is not published yet (M8-T8; ADR 0069 point 1): like a rejected
+ * bean it is answered 404 and takes no new shelf entry, until the first publish makes it `verified`.
+ */
+export type BeanStatus = 'unverified' | 'verified' | 'rejected' | 'draft';
 
 /** The catalogue coffee reference of a bean made from one (M7-T23; ADR 0053 point 6): our ids only. */
 export interface BeanCatalogueCoffeeRef {
@@ -242,6 +247,10 @@ export const ITEM_TYPE = {
   placementCap: 'PLACEMENT_CAP',
   placementRegistry: 'PLACEMENT_REGISTRY',
   tombstone: 'ACCOUNT_TOMBSTONE',
+  curatedMaker: 'CURATED_MAKER',
+  curatedEntry: 'CURATED_ENTRY',
+  contribution: 'CONTRIBUTION',
+  contributionPhoto: 'CONTRIBUTION_PHOTO',
 } as const;
 
 /**
@@ -361,7 +370,7 @@ const BrewRefItem = KeyAttributes.extend({ brewId: IdSchema, brewSk: z.string(),
 const RecipeItem = KeyAttributes.extend({ recipeId: IdSchema, values: RecipeInputSchema });
 export const BeanItem = KeyAttributes.extend({
   beanId: IdSchema,
-  status: z.enum(['unverified', 'verified', 'rejected']),
+  status: z.enum(['unverified', 'verified', 'rejected', 'draft']),
   createdAt: z.string(),
   vocabularyVersion: VocabularyVersionSchema,
   barcode: BarcodeSchema.optional(),
@@ -373,6 +382,14 @@ export const BeanItem = KeyAttributes.extend({
   catalogue_coffee_id: IdSchema.optional(),
   /** The bean's roaster as our id and how it got here (ADR 0053 point 6). Only `catalogue` is written for now. */
   roaster_link: z.object({ roaster_id: IdSchema, link_source: RoasterLinkSourceSchema }).optional(),
+  /**
+   * The published curated entry (M8-T8; ADR 0069 point 1): written only by repository/curated-store.ts, with its own source tag
+   * (the group name). Absent while there is no published entry; the draft lives in `CURATED_ENTRIES`. `revision` is the entry's
+   * revision when it was published.
+   */
+  curated: z
+    .object({ name: z.string(), makerId: IdSchema, maker: z.string(), imageId: IdSchema.optional(), revision: z.number().int().min(1).max(1000000) })
+    .optional(),
 });
 const BarcodeItem = KeyAttributes.extend({ beanId: IdSchema });
 /** Epoch seconds, as the table's TTL attribute `expires_at` holds them. */
@@ -488,6 +505,17 @@ export function beanOf(item: BeanItemShape): BeanRecord {
     picked_attributes: item.pickedAttributes,
     operator_attributes: item.operatorAttributes,
     ...(item.barcode === undefined ? {} : { barcode: item.barcode }),
+    ...(item.curated === undefined
+      ? {}
+      : {
+          curated: {
+            name: item.curated.name,
+            maker_id: item.curated.makerId,
+            maker: item.curated.maker,
+            ...(item.curated.imageId === undefined ? {} : { image_id: item.curated.imageId }),
+            revision: item.curated.revision,
+          },
+        }),
   };
   if (item.catalogue_coffee_id === undefined) return { bean, status: item.status, createdAt: item.createdAt };
   const link = item.roaster_link;
@@ -1550,7 +1578,8 @@ export class Repository {
         {
           Put: {
             TableName: this.#table,
-            Item: { ...beanPhoto, type: ITEM_TYPE.beanLabelPhoto, photoId, createdAt },
+            // The index keys let the operator find the bean by the photo id alone (M8-T10); they go with the item.
+            Item: { ...beanPhoto, ...beanLabelPhotoIndexKey(photoId, createdAt), type: ITEM_TYPE.beanLabelPhoto, photoId, createdAt },
             ConditionExpression: 'attribute_not_exists(pk)',
           },
         },
@@ -1928,9 +1957,9 @@ export class Repository {
     return {
       TableName: this.#table,
       Key: beanMetaKey(beanId),
-      ConditionExpression: 'attribute_exists(pk) AND #status <> :rejected',
+      ConditionExpression: 'attribute_exists(pk) AND #status <> :rejected AND #status <> :draft',
       ExpressionAttributeNames: { '#status': 'status' },
-      ExpressionAttributeValues: { ':rejected': 'rejected' },
+      ExpressionAttributeValues: { ':rejected': 'rejected', ':draft': 'draft' },
     };
   }
 

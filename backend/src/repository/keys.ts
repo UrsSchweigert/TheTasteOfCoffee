@@ -80,6 +80,11 @@ export const PREFIX = {
   captureVisit: 'VISIT#',
   /** The pointer from a bag's id to its visit (M11-T5). */
   capturePointer: 'CAPTURE#',
+  /** The curated makers and the curated entry drafts, one partition each (M8-T8; ADR 0069). Our ids and the admins' typed text only. */
+  curatedMakers: 'CURATED_MAKERS',
+  curatedEntries: 'CURATED_ENTRIES',
+  /** One trusted contributor's submission and its photo records (M8-T10 reads and decides, M8-T13 writes; ADR 0069 point 5). */
+  contribution: 'CONTRIBUTION#',
 } as const;
 
 export const SORT_KEY = {
@@ -818,4 +823,75 @@ export function parseAggregateSortKey(
   if (!sk.startsWith(PREFIX.aggregateMethod)) return undefined;
   const parsed = MethodSchema.safeParse(sk.slice(PREFIX.aggregateMethod.length));
   return parsed.success ? { kind: 'method', method: parsed.data } : undefined;
+}
+
+// ---- curated entries, makers and submissions (M8-T8, M8-T10; ADR 0069) ----
+// Only repository/curated-store.ts and the admin write repository build these
+// (a structural test holds every other module off them). No user id is part of
+// a maker or an entry: a published entry stays when its contributor is gone.
+
+/** `CURATED_MAKERS` / `<makerId>`: one maker's record. The partition is small (the owner's 30 to 50 coffees), so the A to Z list is one Query. */
+export function curatedMakerKey(makerId: string): Key {
+  return { pk: PREFIX.curatedMakers, sk: id(makerId, 'maker id') };
+}
+
+/** `CURATED_ENTRIES` / `<beanId>`: one bean's curated entry (the draft, and the revision counter). */
+export function curatedEntryKey(beanId: string): Key {
+  return { pk: PREFIX.curatedEntries, sk: id(beanId, 'bean id') };
+}
+
+/** The partitions of the curated makers and entries, for the A to Z reads. */
+export function curatedPartitions(): { readonly makers: string; readonly entries: string } {
+  return { makers: PREFIX.curatedMakers, entries: PREFIX.curatedEntries };
+}
+
+/** The submission states of the review queue (`contribution_state` of the admin contract). */
+export type ContributionStateKey = 'pending' | 'accepted' | 'rejected';
+const CONTRIBUTION_STATES: readonly string[] = ['pending', 'accepted', 'rejected'];
+
+/** `CONTRIBUTION#<contributionId>` / `META`: one submission. */
+export function contributionKey(contributionId: string): Key {
+  return { pk: `${PREFIX.contribution}${id(contributionId, 'contribution id')}`, sk: 'META' };
+}
+
+/** `CONTRIBUTION#<contributionId>` / `PHOTO#<photoId>`: one stored photo of a submission. */
+export function contributionPhotoKey(contributionId: string, photoId: string): Key {
+  return { pk: `${PREFIX.contribution}${id(contributionId, 'contribution id')}`, sk: `${PREFIX.labelPhoto}${id(photoId, 'photo id')}` };
+}
+
+/** The partition of one submission: its META item and its photo items. */
+export function contributionPartition(contributionId: string): string {
+  return `${PREFIX.contribution}${id(contributionId, 'contribution id')}`;
+}
+
+/** `gsi1` of a submission: its state, then `<createdAt UTC>#<contributionId>` (oldest first). The index follows the item when the state changes. */
+export function contributionIndexKey(state: string, createdAt: string, contributionId: string): ReviewQueueKey {
+  if (!CONTRIBUTION_STATES.includes(state)) throw new InvalidKeyError('invalid contribution state');
+  return { gsi1pk: `REVIEW#CONTRIBUTION#${state}`, gsi1sk: `${fixedWidthUtc(createdAt, 'contribution time')}#${id(contributionId, 'contribution id')}` };
+}
+
+/** `gsi1` of a submission's photo item: finds the submission by the photo id alone (the admin photo route). */
+export function contributionPhotoIndexKey(photoId: string, contributionId: string): ReviewQueueKey {
+  return { gsi1pk: `CONTRIBUTION_PHOTO#${id(photoId, 'photo id')}`, gsi1sk: id(contributionId, 'contribution id') };
+}
+
+/** `gsi1` of a bean's label photo item: finds the bean by the photo id alone (the admin photo route). Written by completeLabelPhoto. */
+export function beanLabelPhotoIndexKey(photoId: string, createdAt: string): ReviewQueueKey {
+  return { gsi1pk: `LABEL_PHOTO#${id(photoId, 'photo id')}`, gsi1sk: fixedWidthUtc(createdAt, 'label photo time') };
+}
+
+/** The `gsi1` partition of a photo's lookup, by kind. */
+export function photoLookupPartition(kind: 'contribution' | 'label', photoId: string): string {
+  return kind === 'contribution' ? `CONTRIBUTION_PHOTO#${id(photoId, 'photo id')}` : `LABEL_PHOTO#${id(photoId, 'photo id')}`;
+}
+
+/** The `gsi1` partition of the submissions in `state`. */
+export function contributionQueuePartition(state: string): string {
+  if (!CONTRIBUTION_STATES.includes(state)) throw new InvalidKeyError('invalid contribution state');
+  return `REVIEW#CONTRIBUTION#${state}`;
+}
+
+/** The submission id of a `CONTRIBUTION#<id>` partition key, or undefined. */
+export function parseContributionPk(pk: string): string | undefined {
+  return pk.startsWith(PREFIX.contribution) && IdSchema.safeParse(pk.slice(PREFIX.contribution.length)).success ? pk.slice(PREFIX.contribution.length) : undefined;
 }
