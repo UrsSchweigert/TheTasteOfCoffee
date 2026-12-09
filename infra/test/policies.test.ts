@@ -414,6 +414,16 @@ describe('CupmarkCfnExecution and the admin page CloudFront distribution (ADR 00
     const region = execution.find((s) => s.Sid === 'DenyEverythingOutsideEuCentral1');
     expect(region?.Effect).toBe('Deny');
     expect([...cloudfront(region?.NotAction)].sort()).toEqual([...allowed].sort());
+    // The whole list: the four service wildcards that predate this change, then the 20 CloudFront actions.
+    expect(list(region?.NotAction)).toEqual(['iam:*', 'sts:*', 'support:*', 'budgets:*', ...allowed]);
+    const create = execution.find((s) => s.Sid === 'CupmarkCloudFrontCreate');
+    expect(create?.Effect).toBe('Allow');
+    expect(create?.Resource).toBe('*');
+    expect(list(create?.Action)).toEqual([
+      'cloudfront:CreateDistribution',
+      'cloudfront:CreateOriginAccessControl',
+      'cloudfront:CreateResponseHeadersPolicy',
+    ]);
   });
 
   it('denies the fee-bearing and foreign CloudFront actions explicitly', () => {
