@@ -5490,12 +5490,51 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
 - status: todo
 - owner: planner first, then contract-keeper, backend-engineer, ios-engineer
 - depends: M7-T119
-- implements: owner request of 2026-12-08 ("only include coffees that have one in the today shelf"; read as: that have a roaster's description)
+- implements: owner request of 2026-12-08 ("only include coffees that have one in the today shelf"; read as: that have a roaster's description) and, owner 2026-12-09 (phone check #448): every coffee on the shelf has a picture and a text
 - notes: the planner checks first how "New today" gets its coffees and whether the description is known there without extra CoffeeDB reads. If it needs more CoffeeDB reads than today or any cost, the owner is told before it is built.
 - acceptance:
-  - Every coffee on the "New today" shelf has a description that its page shows; coffees without one are left out.
+  - Every coffee on the "New today" shelf has a picture and a description that its page shows; coffees without either are left out (owner, 2026-12-09).
   - With none that qualify, the shelf is hidden and no error shows (test).
   - The description rules of ADR 0076 stay (not stored on the phone; the switch off means no descriptions, and then the planner's recorded fallback applies: show the shelf unfiltered).
+
+### M7-T132 iOS: the roaster mark on CoffeeDB rows of the "More Artisans" list
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: owner phone check #448, 2026-12-09 ("works but without roaster icon")
+- acceptance:
+  - Every CoffeeDB roaster row in the 50/100 km list shows the roaster mark (M7-T113) where a picture would be, as M7-T107 says; the cause of the missing mark is found and recorded. A UI test checks the mark on such a row. Apple Maps rows are unchanged.
+
+### M7-T133 iOS: a world map and flags on the country browse screen
+- status: todo
+- owner: ios-engineer
+- depends: none
+- implements: owner phone check #448, 2026-12-09: "this page needs more love ... a world map in the upper part that colours in whatever is on screen, add the flag to the country ... this page does not yet look sexy"
+- notes: pure drawing, no new data and no network. The planner decides first (short design note) how the map is drawn without a third-party SDK (invariant 7) and with which licence for the outlines (a simple bundled outline, our own or public domain, credited), and shows the owner a mock-up before the build.
+- acceptance:
+  - The top of the screen shows a world map in which the countries listed below are coloured; scrolling the list highlights the countries on screen; a tap on a country on the map opens it.
+  - Each country row shows its flag (drawn from the country id, no network); VoiceOver reads the country name; the map is decorative for VoiceOver with the list as the accessible path.
+  - Dynamic Type, Reduce Motion and dark mode hold; no typed text; a UI test.
+
+### M7-T134 iOS: "Community" with positive numbers, top coffees and bags on a shelf
+- status: todo
+- owner: ios-engineer
+- depends: M7-T127
+- implements: owner phone check #448, 2026-12-09 (not urgent): the Community section and the rankings screen "need love": positive statistics or the community's top coffees in the section; behind it, the bag art, and every bag on a small shelf inside its card; "more sexy"
+- notes: paid data only, invariant 4 (3 raters) holds for every number; nothing is shown that the server did not return. The planner proposes the layout with a mock-up for the owner first.
+- acceptance:
+  - The section shows positive community facts the server already serves (for example the highest rated coffees, or how many people rated), only above the minimum and only for entitled users; free users see the locked state as before.
+  - The rankings screen shows each ranked coffee as its bag art standing on a small shelf inside its card, as on the home screen; the bag art as the screen's backdrop where it fits the cards of M7-T130.
+  - Tests for entitled, free and empty; largest text; no rankings request for free users.
+
+### M7-T135 iOS: the roaster's text directly under the coffee's name, credit in brackets
+- status: todo
+- owner: ios-engineer
+- depends: M7-T119
+- implements: owner phone check #448, 2026-12-09; amends M7-T119 (placement)
+- acceptance:
+  - On the coffee page the "From the roaster" text stands directly under the coffee's name (no longer at the bottom); "(Data by coffeeDB)" follows directly after the text as a tappable credit in brackets on the same paragraph; the credit is never missing while the text shows (ADR 0076 point 4).
+  - Memory only as before; wraps at all text sizes; VoiceOver reads text and credit; tests and a UI test.
 
 ## M8 Own coffee database
 
