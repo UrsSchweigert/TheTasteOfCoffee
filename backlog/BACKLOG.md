@@ -6559,7 +6559,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 | alone (human) | M10-T9 | the phone check |
 
 ### M10-T1 Design: tutorials per brew method
-- status: todo
+- status: done (ADR 0082; the number 0075 in the text below was taken; the budget cap stays open for the owner and blocks M10-T4)
 - owner: planner
 - depends: M9-T1
 - implements: owner request of 2026-12-07
