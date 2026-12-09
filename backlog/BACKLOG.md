@@ -5940,7 +5940,8 @@ Owner ideas of 2026-11-26 for after launch or between M4 and M6. Each is planned
   - The "camera access denied" text with its "Open Settings" button is a different case and stays as it is.
   - Tests: `BrewPhotosModel`/section model test (a tap at the limit adds nothing and raises the message), the existing limit UI tests follow the new behaviour without weakening what they prove. Mac: the `ios` job and the touched UI tests.
 ### M2-T174 iOS: photos are stored small (JPEG at a sensible size), the bag look is no longer a large PNG
-- status: todo
+- status: in-progress (built on the Mac, waits for the reviewer)
+- note for the reviewer: Cup photos 1600 px / 600 KiB, label photos 2048 px / 1 MiB (server limits unchanged, now Limits.serverMaxBytes for the presigned post), both shrink rather than fail; bag look is HEIC with alpha (9.8 KB against 98.7 KB as PNG for the 250x340 art), kept label at most 720 px. No store schema or contract change; old files are not re-encoded (decided: not worth the risk). The backdrop is already no longer made (M2-T196).
 - owner: ios-engineer
 - batch: ios-images (with M2-T172, M2-T173) or the next app batch; store format change: check with the store and sync rules before batching (2026-12-08: not in ios-methods; the app batch after it)
 - depends: none

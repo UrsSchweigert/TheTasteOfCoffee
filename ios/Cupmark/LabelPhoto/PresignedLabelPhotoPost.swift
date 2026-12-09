@@ -120,7 +120,7 @@ struct PresignedLabelPhotoPost: Sendable, Equatable {
         guard host == "\(fields.bucket).s3.eu-central-1.amazonaws.com" else {
             throw ValidationError.bucketMismatch
         }
-        guard (1...LabelPhotoEncoder.Limits.upload.maxBytes).contains(upload.maxBytes) else {
+        guard (1...LabelPhotoEncoder.Limits.serverMaxBytes).contains(upload.maxBytes) else {
             throw ValidationError.invalidField("max_bytes")
         }
         self.photoID = photoID

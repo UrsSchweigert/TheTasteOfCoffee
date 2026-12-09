@@ -12,7 +12,8 @@ struct BagLookRecord: Codable, Equatable, Sendable {
     var version: Int
     /// Which photo the pictures were made from (`BagLookSource.key`).
     var source: String
-    /// The shelf bag in the package's colour (PNG, the bag art's size).
+    /// The shelf bag in the package's colour, at the bag art's size: HEIC with its see-through edge (M2-T174; PNG in
+    /// records of earlier builds, which stay readable).
     var bag: Data?
     /// The package's front for the bag's label (JPEG); nil for colour only.
     var label: Data?
@@ -38,6 +39,10 @@ struct BagLookRecord: Codable, Equatable, Sendable {
 struct BagLookMaker: Sendable {
     /// The longest side the photo is worked on at.
     static let workingPixelSize = 1024
+    /// The label is kept at most this large on its longest side (M2-T174): more than a bag shows on a phone.
+    static let labelPixelSize = 720
+    /// The lossy quality of the kept pictures (M2-T174).
+    static let quality = 0.8
     /// A package smaller or larger than this share of the photo gives no look at all: the mask is not to be trusted.
     static let packageAreaRange = 0.08...0.95
 
@@ -68,14 +73,21 @@ struct BagLookMaker: Sendable {
         }
         guard let base = art(PackageColours.usesBlackArt(for: main)),
               let bag = PackageColours.tinted(art: base, main: main),
-              let bagData = BagLookMaker.encode(bag, as: .png) else {
+              // HEIC keeps the see-through edge of the cut-out; PNG only where it cannot be written.
+              let bagData = BagLookMaker.encode(bag, as: .heic) ?? BagLookMaker.encode(bag, as: .png) else {
             return nil
         }
         var record = none
         record.bag = bagData
         record.accent = accent
         if case .label(let front) = PackageFront.make(image: image, mask: mask, shape: shape, vision: vision, aspect: labelAspect) {
-            record.label = BagLookMaker.encode(front, as: .jpeg)
+            record.label = BagLookMaker.encode(front, as: .jpeg).flatMap { full in
+                guard max(front.width, front.height) > BagLookMaker.labelPixelSize,
+                      let small = BagLookMaker.decode(full, maxPixelSize: BagLookMaker.labelPixelSize) else {
+                    return full
+                }
+                return BagLookMaker.encode(small, as: .jpeg)
+            }
         }
         return record
     }
@@ -99,7 +111,7 @@ struct BagLookMaker: Sendable {
         guard let destination = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else {
             return nil
         }
-        let options: [String: Any] = type == .jpeg ? [kCGImageDestinationLossyCompressionQuality as String: 0.85] : [:]
+        let options: [String: Any] = type == .png ? [:] : [kCGImageDestinationLossyCompressionQuality as String: BagLookMaker.quality]
         CGImageDestinationAddImage(destination, image, options as CFDictionary)
         return CGImageDestinationFinalize(destination) ? data as Data : nil
     }

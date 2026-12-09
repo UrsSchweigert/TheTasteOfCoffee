@@ -646,13 +646,15 @@ final class BrewPhotoStoreTests: XCTestCase {
         let upload = LabelPhotoEncoder.Limits.upload
         XCTAssertLessThan(local.maxPixelSize, upload.maxPixelSize)
         XCTAssertLessThan(local.maxBytes, upload.maxBytes)
-        XCTAssertEqual(local.maxPixelSize, 2048)
-        XCTAssertEqual(local.maxBytes, 2 * 1024 * 1024)
+        XCTAssertEqual(local.maxPixelSize, 1600)
+        XCTAssertEqual(local.maxBytes, 600 * 1024)
+        XCTAssertEqual(upload.maxPixelSize, 2048)
+        XCTAssertEqual(upload.maxBytes, 1024 * 1024)
 
         let photo = try BrewPhotoEncoder.encode(try LabelPhotoEncoderTests.quadrantImage(width: 4032, height: 3024), orientation: .up)
 
-        XCTAssertEqual(photo.pixelWidth, 2048)
-        XCTAssertEqual(photo.pixelHeight, 1536)
+        XCTAssertEqual(photo.pixelWidth, 1600)
+        XCTAssertEqual(photo.pixelHeight, 1200)
         XCTAssertLessThanOrEqual(photo.data.count, local.maxBytes)
         XCTAssertThrowsError(try BrewPhotoEncoder.encode(Data("not an image".utf8))) { error in
             XCTAssertEqual(error as? LabelPhotoEncodingError, .unreadableImage)

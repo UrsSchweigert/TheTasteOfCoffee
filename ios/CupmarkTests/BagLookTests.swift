@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import XCTest
 @testable import Cupmark
 
@@ -294,6 +295,49 @@ final class BagLookPictureTests: XCTestCase {
         XCTAssertNil(record.backdrop, "the photo-derived background is no longer made (M2-T196)")
         let look = try XCTUnwrap(BagLook(record))
         XCTAssertNotNil(look.label)
+    }
+
+    /// M2-T174: the kept bag, made from the real bag art, is far smaller than the PNG it was and keeps its
+    /// see-through surroundings.
+    func testTheKeptBagIsSmallAndKeepsItsOutline() throws {
+        let art = try XCTUnwrap(UIImage(named: "TitleBagKraft", in: Bundle(for: AppBundleToken.self), compatibleWith: nil)?.cgImage)
+        let tinted = try XCTUnwrap(PackageColours.tinted(art: art, main: BagLookFixtures.red))
+        let heic = try XCTUnwrap(BagLookMaker.encode(tinted, as: .heic))
+        let png = try XCTUnwrap(BagLookMaker.encode(tinted, as: .png))
+        print("bag look sizes: HEIC \(heic.count), PNG \(png.count), \(art.width)x\(art.height)")
+        XCTAssertLessThanOrEqual(heic.count, png.count / 4, "HEIC \(heic.count) bytes, PNG \(png.count)")
+        let kept = try XCTUnwrap(BagLookMaker.decode(heic, maxPixelSize: 4000))
+        XCTAssertEqual(kept.width, art.width)
+        XCTAssertEqual(kept.height, art.height)
+        XCTAssertEqual(Self.alpha(of: kept, atX: 0, y: 0), 0, "the corner stays see-through")
+        XCTAssertGreaterThan(try XCTUnwrap(Self.alpha(of: kept, atX: kept.width / 2, y: kept.height / 2)), 250, "the bag stays solid")
+    }
+
+    func testTheMakerKeepsHEICAndASmallLabel() throws {
+        let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: try BagLookFixtures.jpeg(), source: "a"))
+        let bag = try XCTUnwrap(record.bag)
+        XCTAssertEqual(String(decoding: bag.dropFirst(4).prefix(4), as: UTF8.self), "ftyp", "an ISO media (HEIC) file")
+        let label = try XCTUnwrap(record.label.flatMap { BagLookMaker.decode($0, maxPixelSize: 4000) })
+        XCTAssertLessThanOrEqual(max(label.width, label.height), BagLookMaker.labelPixelSize)
+    }
+
+    /// A record of an earlier build holds the bag as a PNG: it still gives its look.
+    func testARecordWithAPNGBagStillGivesItsLook() throws {
+        var record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: try BagLookFixtures.jpeg(), source: "a"))
+        record.bag = BagLookMaker.encode(try XCTUnwrap(BagLookFixtures.art()), as: .png)
+        XCTAssertNotNil(BagLook(record)?.bag)
+    }
+
+    private static func alpha(of image: CGImage, atX x: Int, y: Int) -> UInt8? {
+        var pixel = [UInt8](repeating: 0, count: 4)
+        return pixel.withUnsafeMutableBytes { bytes -> UInt8? in
+            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+                  let context = CGContext(data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
+                                          bytesPerRow: 4, space: space,
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            context.draw(image, in: CGRect(x: -x, y: y - image.height + 1, width: image.width, height: image.height))
+            return bytes[3]
+        }
     }
 
     func testAPhotoWithoutAGoodFrontGivesColoursOnly() throws {
