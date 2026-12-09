@@ -7865,6 +7865,7 @@ Source: the designer and HCI review of 2026-12-07 (26 proposals: quick wins Q1 t
 | dropped | M14-T30, T31 | B5 typed local filter: no for now (owner, 2026-12-07) |
 | next app batch after ios-design-3 | M14-T32 | B5 without typed text: A to Z index rail and recents in the roaster and coffee lists |
 | alone (design), then iOS | M14-T39, T40 | owner feedback of 2026-12-09 on the title screen: one column, one radius, four kinds of element (`docs/design/home-element-system.md`); T40 before M14-T28 |
+| alone (design), then iOS | M14-T41, T42, T43 | owner feedback of 2026-12-09 on the iconography: seven icon families, one tint each (`docs/design/icon-system.md`); T42 after M14-T40 (same rows); T43 blocked on the owner's choice of drawing style |
 
 **Order after the owner's answers (2026-12-07):** ios-design-1, ios-design-2, M14-T14, ios-design-3 (M14-T15 to T18), then M14-T32 (next app batch), M14-T19 (design), ios-design-4 (M14-T20 to T22), M14-T23, M14-T24 then T25, M14-T26, and M14-T27 then T28 (T27 after M14-T20 is seen on the phone; the ADR settles what the home keeps once the bar exists, and both restructure navigation, so never in the same batch). M14-T21 and T22 can run once ios-design-3 is merged and M14-T10 is done (T22 also needs T20).
 
@@ -8318,6 +8319,45 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - UI test (frames against the window, 0.5 pt tolerance; in English, and once in German on the small phone): every head (`home-your-week-header`, `nearby-roasters-header`, `home-new-today-header`, `home-community-header`), every row (`home-your-week`, the plate around `home-explore-near` and `home-explore-browse`, `home-explore-community`, `shelf-photo-gallery`, `shelf-all-bags`) and Add Brew alone start 16 pt from the window's left edge and end 16 pt from its right edge; rows with a one-line title are equally high and at least 44 pt; the heads are equally high; the first `home-new-today-card` starts and the last ends on the column; the first `nearby-tile` starts on the column at rest and, after a swipe, a tile's frame reaches past the column to the window's edge. A head's accessibility frame is its plate. `HomeScreenUITests`, `SmallPhoneLayoutUITests`, `DenseListsUITests`, `NearbyUITests`, `NewTodayUITests`, `CommunityShelfUITests` and `AccessibilityAuditTests` pass without weakening what they prove.
   - Docs in the same pull request: `docs/design/title-screen-look.md` (layers 4.1 to 6 and the token table) and `ios/README.md` ("Title screen") describe the new rows; `docs/04-specification.md` only if point 5 (the new head) is built.
   - Mac: unit tests, the changed UI classes and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (edges line up; heads do not look like buttons; the rows that open a screen look alike; the strips run to the screen's edge; one look at the largest text size).
+
+### M14-T41 Design: the icon system (families, one tint each, asset rules)
+- status: done (2026-12-09: `docs/design/icon-system.md` and the ADR 0032 addendum; no Swift or asset changed)
+- owner: planner (a designer session wrote it for the lead, ADR 0014)
+- batch: alone (design)
+- depends: M14-T39
+- implements: owner feedback of 2026-12-09 with a phone screenshot of the title screen: "the iconography is not uniform in color/tint style etc."
+- acceptance:
+  - `docs/design/icon-system.md` has the inventory of every icon (source, where used, style, tint, rendering, size, what is inconsistent), the icon system (families, tint per family with tokens and contrast in both appearances, sizes with `@ScaledMetric`, art versus SF Symbols, one meaning per icon, asset conventions), before and after sketches of the title screen rows and Settings, the accessibility notes and the checks; ADR 0032 has the addendum; what could not be verified without a device is named.
+
+### M14-T42 iOS: one icon view, seven families, one tint each (no new art)
+- status: todo
+- owner: ios-engineer
+- batch: alone, after M14-T40 (it touches the same rows: `HomeNavigationRow` takes `ThemeIcon(..., family: .row)`)
+- depends: M14-T41, M14-T40
+- implements: `docs/design/icon-system.md` sections 2, 3, 5 and 8; ADR 0032 addendum of 2026-12-09
+- acceptance:
+  - `ios/Cupmark/Theme/ThemeIcon.swift`: `ThemeIcon(_ source: ThemeIcon.Source, family: ThemeIcon.Family)` with sources `.art(Theme.Icon)` and `.system(String)` and families `row`, `inline(Font.TextStyle)`, `control`, `plate(PlateSize)`, `hero`, `source(CatalogueRowSource)` and `brand`; each family sets tint, size (`@ScaledMetric` relative to its text style) and cap as the design doc's table; the row family draws 24 pt in a 28 pt slot; `Theme.Icon` is an enum of the `Icon*` assets. `ThemeRowIcon`, `ThemeGlyph`, `ThemeBeanBadge`, the disc of `ThemeBeanFormHeader`, `ThemeMessageCard`'s picture, the icons of `TitlePillLabel` and `ThemePillLabel`, `CatalogueSourceMark` and `CatalogueRowSourceMark` draw through it (or are replaced by it).
+  - Assets: every `Icon*.imageset` has `"template-rendering-intent": "template"`; `IconAppBean` is renamed `BrandAppBean` and `LogoCoffeeDBMarkWhite` `BrandCoffeeDBMarkWhite` (the coffeeDB PNG byte for byte unchanged), both `original`; `IconBeanAmber` and `IconBeanCream` become `IconBean`, `IconStatistics` and `IconStatisticsCream` become `IconStatistics`, `IconScan` and `IconScanDark` become `IconScan` (the dead copies deleted); `Theme.Art.sizes`, `ThemeArtTests` and the image list of `scripts/ios-scripts.test.mjs` follow.
+  - New colour set `Amber` (light `#94560F`, dark `#E8942A`) as `Theme.amber`; the rating beans are `IconBean` templates in it, the empty bean `TextSecondary` at 35 %.
+  - Retints and replacements of the design doc's section 3: the gear and every header disc and badge cream (plate family); "Your Brew Shots", "All bags", the globe, the sync-issues row and every Settings row in the row family (caramel, one slot); every Settings row has an icon; the scan tiles use `IconScan` in the row family; message card SF heroes in the 40 pt hero frame; `cup.and.saucer` replaced by `IconCupShot`; one source tile (42 pt) on the nearby strip, the roaster page header, "More Artisans" and the pick lists; the one-meaning table applied (drum for More Artisans and Apple places, `arrow.clockwise` for repeat and retry, `bubble.left` for feedback, `IconAddBrew` for brew methods, `sparkle` for what's new, `text.book.closed` for sources). Before the coffeeDB mark is used on the nearby strip and the roaster page header, the lead confirms that the licence note in `ios/README.md` covers those places; if it does not, those two keep the drum and Apple places keep the bean.
+  - Accessibility: every family icon is decorative; the gear and the globe keep their labels and get `.accessibilityShowsLargeContentViewer`; brand marks `accessibilityIgnoresInvertColors()`; no accessibility label, identifier or string changes, and no new string.
+  - Script test (`scripts/ios-scripts.test.mjs`), each shown failing on a fixture: (a) outside `Theme/ThemeIcon.swift` and `Theme/ThemeArt.swift` no Swift file draws an `Icon*` or `Brand*` asset itself (`Image(` / `Image(decorative:` with `Theme.Art.icon`, `Theme.Icon`, or an `"Icon` / `"Brand` literal); (b) no `ThemeIcon(` expression carries its own `.foregroundStyle(` or `.frame(`; (c) every `Icon*.imageset/Contents.json` has the template intent and every `Brand*` set the original intent, and the test's brand list equals the `Brand*` sets on disk; (d) no image set name matches `^Icon.*(Amber|Cream|Dark|White)`; (e) in the title screen's files and `Settings/`, `Image(systemName:` appears only for chevrons.
+  - `scripts/check-ios-colours.mjs`: an `ICON_FAMILIES` list (family, tint, ground) checked at 4.5:1 in both appearances, and a test that fails when `ThemeIcon.swift` declares a family with no entry; new pairings `Amber` on `Surface` and on `FormBackground`; the cream plate glyph on opaque `Espresso` and on the marble plate (worst pixel) under their new labels; the amber disc and badge pairings removed; `ThemeColourTests` mirrors it. The system red delete icons stay the documented 3:1 exception.
+  - Unit test `ThemeIconTests`: each family's base size, text style, cap and tint token; the row slot is 28 at the default size.
+  - Docs in the same pull request: `docs/design/title-screen-look.md` (the icon rows of its tables and "The function icons" point to `icon-system.md`), `ios/README.md` (asset names).
+  - Mac: unit tests, the UI tests of the changed screens (`HomeScreenUITests`, `FirstRunHomeUITests`, `NearbyUITests`, `DenseListsUITests`, `AccessibilityAuditTests` and the UI test class that covers Settings) and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (title screen and Settings: every row icon the same colour and size, titles line up; no amber icon left except the rating beans and the Add Brew pill; gear and header discs cream; one size of source tile on the nearby strip; one look at the largest text size and with Bold Text).
+
+### M14-T43 iOS: one drawing style for the icons
+- status: blocked (needs: human, the owner chooses A or B of `docs/design/icon-system.md` section 6; the lead recommends B)
+- owner: ios-engineer
+- batch: alone
+- depends: M14-T42
+- implements: `docs/design/icon-system.md` sections 2 ("Asset conventions", grid) and 6
+- acceptance:
+  - Option A: every `Icon*` drawing is a custom symbol (`.symbolset`, SF Symbols template, Regular weight, Small, Medium and Large scales) on the 24 pt grid, 1.5 pt stroke, round caps and joins; no interior detail under 1.5 pt. Option B: the generic icons listed in section 6 are SF Symbols through `ThemeIcon(.system(...))`, and bean, roaster drum, Add Brew, Brew Shot, scan and gallery are custom symbols as in A; the unused `Icon*` sets are deleted. Either way no PNG `Icon*` set is left, and `ThemeIcon` draws art symbols with `.font` like system symbols.
+  - Script test: every `Icon*` set is a `.symbolset` (or, where named in the test, a vector PDF with `preserves-vector-representation`); no `.imageset` named `Icon*` remains.
+  - A contact sheet of every icon at 16, 22 and 24 pt beside `chevron.right` and `globe`, in caramel on `Surface` and cream on `Espresso`, is committed to `docs/design/` and linked from `icon-system.md`.
+  - Mac: unit tests, the changed UI tests and the smoke set; the owner's phone check (`human` issue): one weight, one optical size, Bold Text followed.
 
 ## M15 AI coach
 

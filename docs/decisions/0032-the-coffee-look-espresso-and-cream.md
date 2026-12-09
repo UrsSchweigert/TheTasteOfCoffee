@@ -62,3 +62,24 @@ The app uses the default system look: grey grouped forms, a blue accent. The own
 - One edit to a colour set restyles the app; the contrast test says whether the edit is allowed.
 - The macOS accessibility audits keep reporting only (M2-T33); this change should reduce their contrast findings, which is part of how it is judged. The owner judges the look on a device (M2-T34).
 - `Color.secondary` and `.tint(.indigo)`-style literals are removed from screens as part of the task.
+
+## Addendum 2026-12-09: one tint per icon family (M14-T41)
+
+Decided by the lead (ADR 0014; no cloud cost), on the owner's feedback of 2026-12-09: "the iconography is not uniform in color/tint style etc." The audit and the full rules are `docs/design/icon-system.md`.
+
+1. **Every icon belongs to one of seven families: row, inline, control, plate, hero, source and brand.** One view, `ThemeIcon`, draws it and gives it its tint and size. A call site never colours or sizes an icon itself.
+2. **The tints by family:**
+   - row and hero: `AccentColor` on `Surface`.
+   - inline: the colour of its line of text.
+   - control: the control's content colour.
+   - plate: `Cream` on `Espresso`, including the gear, the header discs and the badges, which are no longer amber.
+   - source: the cream roaster drum or the coffeeDB mark on an espresso tile.
+   - brand: never recoloured.
+
+   All of these are pairings already in this ADR or in `scripts/check-ios-colours.mjs`.
+3. **Amber is no longer an icon colour.** It stays for the main action (the amber pill), the score (the rating beans, now a template in a new colour set `Amber`: light `#94560F`, dark `#E8942A`, 5.66 and 6.71 on `Surface`) and the app's own mark.
+4. **The asset decides the rendering:**
+   - `Icon*` sets are templates, with one drawing per concept and no colour copies.
+   - `Brand*` sets keep their own colours: the app bean, and coffeeDB's mark, unchanged from the supplied file.
+5. **One meaning per icon, one icon per meaning** (table in the design doc).
+6. Open, for the owner: the drawing style (one stroke weight). The options are our own redrawn set, or SF Symbols for system concepts with our own symbols for the coffee concepts. That is M14-T43, blocked until the owner chooses. The delete icons keep the system red (owner, M2-T80) until the owner says otherwise.
