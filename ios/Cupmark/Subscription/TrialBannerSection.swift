@@ -14,15 +14,16 @@ struct GiveToGetTeaserSlot: View {
 /// The trial banner at the top of the title screen's list (M4-T22, ADR 0039, M4-T44): the days left of
 /// the first month from the server's entitlement (the dates it sent, the provider's answer, no
 /// request of its own). It always offers two choices: "View plans" (opens the paywall; it opens the
-/// plans, not a purchase) and "Hide" (collapses the banner to a small chip with the hourglass, at any
-/// time, also in the last `TrialBannerState.choiceWindowDays` days; the chip expands it again). In the
-/// last days "Stay free" is a third choice. After the trial the teaser slot and no number. Nothing when
+/// plans, not a purchase) and "Hide" (the banner vanishes at once, no chip stays; M4-T57). Before the
+/// last `TrialBannerState.choiceWindowDays` days Hide is remembered for the trial; in them it only hides
+/// the banner until the next launch. In the last days "Stay free" is a third choice. The plans stay in
+/// Settings > Subscription. After the trial the teaser slot and no number. Nothing when
 /// subscribed. Nothing is sent when the banner is shown or chosen.
 ///
-/// The collapsed state is kept per trial end date (`TrialChoice`) and forgotten at sign-out. The
-/// collapse and the expansion animate shortly; with Reduce Motion nothing moves.
+/// The hidden state is kept per trial end date (`TrialChoice`) and forgotten at sign-out. The fade
+/// is short; with Reduce Motion nothing moves.
 ///
-/// Identifiers: `trial-banner`, `trial-banner-chip`, `trial-banner-hide`, `trial-banner-stay-free`,
+/// Identifiers: `trial-banner`, `trial-banner-hide`, `trial-banner-stay-free`,
 /// `trial-banner-view-plans`.
 struct TrialBannerSection: View {
     @Environment(\.subscriptionStore) private var store
@@ -55,51 +56,21 @@ struct TrialBannerSection: View {
             GiveToGetTeaserSlot()
         case .trial(let daysLeft), .trialEnding(let daysLeft):
             Section {
-                Group {
-                    switch current.form(collapsed: model.collapsed) {
-                    case .chip:
-                        chip(daysLeft: daysLeft)
-                            .transition(transition)
-                    case .banner:
-                        banner(current, daysLeft: daysLeft)
-                            .transition(transition)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                banner(current, daysLeft: daysLeft)
+                    .transition(transition)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
             .cardRow()
         }
     }
 
-    /// The short movement of the collapse and the expansion; none with Reduce Motion.
+    /// The short fade when the banner vanishes; none with Reduce Motion.
     private var transition: AnyTransition {
-        reduceMotion ? .identity : .scale(scale: 0.5, anchor: .topLeading).combined(with: .opacity)
+        reduceMotion ? .identity : .opacity
     }
 
     private var animation: Animation? {
         reduceMotion ? nil : .easeInOut(duration: 0.25)
-    }
-
-    private func chip(daysLeft: Int) -> some View {
-        // The whole row is the button's target: a plain button in a list row fills the row, and without a
-        // content shape only the drawn capsule takes taps.
-        Button {
-            setCollapsed(false)
-        } label: {
-            HStack {
-                ThemeGlyph(Theme.Art.iconHourglass)
-                    .accessibilityHidden(true)
-                    .padding(.horizontal, 12)
-                    .frame(minHeight: 44)
-                    .background(Capsule().fill(Theme.accent.opacity(0.2)))
-                Spacer(minLength: 0)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: L10n.trialBannerDays(daysLeft.formatted(.number.locale(locale)))))
-        .accessibilityHint(Text(L10n.trialBannerChipHint))
-        .accessibilityIdentifier("trial-banner-chip")
     }
 
     @ViewBuilder
@@ -147,7 +118,7 @@ struct TrialBannerSection: View {
                 .accessibilityHint(Text(L10n.trialBannerViewPlansHint))
                 .accessibilityIdentifier("trial-banner-view-plans")
                 Button {
-                    setCollapsed(true)
+                    hide()
                 } label: {
                     Text(L10n.trialBannerHide)
                         .frame(maxWidth: .infinity)
@@ -167,9 +138,9 @@ struct TrialBannerSection: View {
         typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
     }
 
-    private func setCollapsed(_ value: Bool) {
+    private func hide() {
         withAnimation(animation) {
-            model.setCollapsed(value)
+            model.hide(today: API.CalendarDate.utcDay(of: Date()))
         }
     }
 }
@@ -182,7 +153,18 @@ struct TrialBannerSection: View {
 final class TrialBannerModel {
     private(set) var entitlement: Entitlement = .free
     private(set) var stayedFree = false
-    private(set) var collapsed = false
+    /// Hidden for good (before the last days), read from `TrialChoice`.
+    private(set) var hidden = false
+    /// Hidden in the last days: only until the next launch, so it lives in memory, not in the defaults.
+    /// Static, so a title screen built again in the same launch does not bring the banner back.
+    private static var hiddenThisLaunch = false
+    /// The launch's flag as this model sees it: observed, so the view redraws when it changes.
+    private(set) var hiddenForLaunch = TrialBannerModel.hiddenThisLaunch
+
+    /// For tests: a new launch.
+    static func startNewLaunch() {
+        hiddenThisLaunch = false
+    }
     private let choice: TrialChoice
 
     init(choice: TrialChoice = TrialChoice()) {
@@ -194,7 +176,15 @@ final class TrialBannerModel {
         guard let today else {
             return .hidden
         }
-        return TrialBannerState(entitlement: entitlement, today: today, stayedFree: stayedFree)
+        let state = TrialBannerState(entitlement: entitlement, today: today, stayedFree: stayedFree)
+        switch state {
+        case .trial where hidden:
+            return .hidden
+        case .trialEnding where hiddenForLaunch:
+            return .hidden
+        default:
+            return state
+        }
     }
 
     func reload(from provider: (any EntitlementProvider)?) async {
@@ -204,20 +194,23 @@ final class TrialBannerModel {
             entitlement = .free
         }
         stayedFree = choice.hasStayedFree(for: entitlement.trialEndsOn)
-        collapsed = choice.isCollapsed(for: entitlement.trialEndsOn)
+        hidden = choice.isHidden(for: entitlement.trialEndsOn)
+        hiddenForLaunch = TrialBannerModel.hiddenThisLaunch
     }
 
-    /// Collapses the banner to the chip or expands it; remembered against the trial's end date.
-    func setCollapsed(_ value: Bool) {
-        guard let endsOn = entitlement.trialEndsOn else {
+    /// "Hide" on `today`: remembered against the trial's end date before the last days; in them the
+    /// banner is hidden until the next launch only.
+    func hide(today: API.CalendarDate?) {
+        guard let endsOn = entitlement.trialEndsOn, let today else {
             return
         }
-        if value {
-            choice.collapse(endsOn: endsOn)
+        if TrialBannerState(entitlement: entitlement, today: today, stayedFree: stayedFree).isHideableForGood {
+            choice.hide(endsOn: endsOn)
+            hidden = true
         } else {
-            choice.expand()
+            TrialBannerModel.hiddenThisLaunch = true
+            hiddenForLaunch = true
         }
-        collapsed = value
     }
 
     func stayFree() {

@@ -116,46 +116,78 @@ final class PaywallTests: XCTestCase {
         XCTAssertFalse(choice.hasStayedFree(for: nil))
     }
 
-    // MARK: - Collapsed to the chip (M4-T44)
+    // MARK: - Hide makes the banner vanish (M4-T57)
 
-    func testTheBannerCanBeCollapsedBeforeAndInTheLastDays() throws {
+    func testOnlyBeforeTheLastDaysIsHidingRememberedForGood() throws {
         let entitlement = try trial(endsOn: "2026-12-30")
-        // 29 days left and 2 days left: both collapsible (owner decision 2026-12-02).
-        for today in ["2026-12-02", "2026-12-26", "2026-12-29"] {
+        for today in ["2026-12-02", "2026-12-24"] {
             let state = TrialBannerState(entitlement: entitlement, today: try day(today), stayedFree: false)
-            XCTAssertTrue(state.isCollapsible, today)
-            XCTAssertEqual(state.form(collapsed: true), .chip, today)
-            XCTAssertEqual(state.form(collapsed: false), .banner, today)
+            XCTAssertTrue(state.isHideableForGood, today)
         }
+        for today in ["2026-12-26", "2026-12-29", "2026-12-30"] {
+            let state = TrialBannerState(entitlement: entitlement, today: try day(today), stayedFree: false)
+            XCTAssertFalse(state.isHideableForGood, today)
+        }
+        XCTAssertFalse(TrialBannerState.hidden.isHideableForGood)
+        XCTAssertFalse(TrialBannerState.afterTrial.isHideableForGood)
     }
 
-    func testNothingElseCollapsesToTheChip() throws {
-        XCTAssertFalse(TrialBannerState.hidden.isCollapsible)
-        XCTAssertFalse(TrialBannerState.afterTrial.isCollapsible)
-        XCTAssertEqual(TrialBannerState.afterTrial.form(collapsed: true), .banner)
-    }
-
-    func testCollapsingIsRememberedForThatTrialOnlyAndExpandingForgetsIt() throws {
-        let suite = "cupmark-trial-collapse-\(UUID().uuidString)"
+    func testHidingIsRememberedForThatTrialOnly() throws {
+        let suite = "cupmark-trial-hide-\(UUID().uuidString)"
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
         let choice = TrialChoice(suiteName: suite)
-        XCTAssertFalse(choice.isCollapsed(for: try day("2026-12-30")))
-        choice.collapse(endsOn: try day("2026-12-30"))
-        XCTAssertTrue(choice.isCollapsed(for: try day("2026-12-30")))
-        XCTAssertFalse(choice.isCollapsed(for: try day("2027-01-15")), "another trial starts open")
-        XCTAssertFalse(choice.isCollapsed(for: nil))
-        XCTAssertFalse(choice.hasStayedFree(for: try day("2026-12-30")), "collapsing is not staying free")
-        choice.expand()
-        XCTAssertFalse(choice.isCollapsed(for: try day("2026-12-30")))
+        XCTAssertFalse(choice.isHidden(for: try day("2026-12-30")))
+        choice.hide(endsOn: try day("2026-12-30"))
+        XCTAssertTrue(choice.isHidden(for: try day("2026-12-30")))
+        XCTAssertFalse(choice.isHidden(for: try day("2027-01-15")), "another trial starts open")
+        XCTAssertFalse(choice.isHidden(for: nil))
+        XCTAssertFalse(choice.hasStayedFree(for: try day("2026-12-30")), "hiding is not staying free")
     }
 
-    func testForgettingTheCachedEntitlementForgetsTheCollapsedBanner() throws {
-        let suite = "cupmark-trial-forget-collapse-\(UUID().uuidString)"
+    @MainActor
+    func testTheModelHidesTheBannerAndKeepsItHiddenOnTheNextLoadBeforeTheLastDays() async throws {
+        TrialBannerModel.startNewLaunch()
+        let suite = "cupmark-trial-model-\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let provider = FixedEntitlementProvider(try trial(endsOn: "2026-12-30"))
+        let today = try day("2026-12-10")
+        let model = TrialBannerModel(choice: TrialChoice(suiteName: suite))
+        await model.reload(from: provider)
+        XCTAssertEqual(model.state(today: today), .trial(daysLeft: 21))
+        model.hide(today: today)
+        XCTAssertEqual(model.state(today: today), .hidden)
+        let again = TrialBannerModel(choice: TrialChoice(suiteName: suite))
+        await again.reload(from: provider)
+        XCTAssertEqual(again.state(today: today), .hidden, "remembered")
+    }
+
+    @MainActor
+    func testInTheLastDaysHidingLastsUntilTheNextLaunchOnly() async throws {
+        TrialBannerModel.startNewLaunch()
+        defer { TrialBannerModel.startNewLaunch() }
+        let suite = "cupmark-trial-model-ending-\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let provider = FixedEntitlementProvider(try trial(endsOn: "2026-12-30"))
+        let today = try day("2026-12-28")
+        let model = TrialBannerModel(choice: TrialChoice(suiteName: suite))
+        await model.reload(from: provider)
+        XCTAssertEqual(model.state(today: today), .trialEnding(daysLeft: 3))
+        model.hide(today: today)
+        XCTAssertEqual(model.state(today: today), .hidden, "gone for this launch")
+        XCTAssertFalse(TrialChoice(suiteName: suite).isHidden(for: try day("2026-12-30")), "not kept for good")
+        TrialBannerModel.startNewLaunch()
+        let next = TrialBannerModel(choice: TrialChoice(suiteName: suite))
+        await next.reload(from: provider)
+        XCTAssertEqual(next.state(today: today), .trialEnding(daysLeft: 3), "back at the next launch")
+    }
+
+    func testForgettingTheCachedEntitlementForgetsTheHiddenBanner() throws {
+        let suite = "cupmark-trial-forget-hide-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
-        defaults.set("2026-12-30", forKey: TrialChoice.collapsedKey)
+        defaults.set("2026-12-30", forKey: TrialChoice.hiddenKey)
         ServerEntitlementProvider.forgetCachedEntitlement(in: defaults)
-        XCTAssertNil(defaults.string(forKey: TrialChoice.collapsedKey))
+        XCTAssertNil(defaults.string(forKey: TrialChoice.hiddenKey))
     }
 
     func testForgettingTheCachedEntitlementForgetsTheChoice() throws {

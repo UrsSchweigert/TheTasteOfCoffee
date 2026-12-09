@@ -1023,7 +1023,6 @@ enum L10n {
     static var trialBannerViewPlansHint: LocalizedStringKey { "trial_banner.view_plans.hint" }
     static var trialBannerHide: LocalizedStringKey { "trial_banner.hide" }
     static var trialBannerHideHint: LocalizedStringKey { "trial_banner.hide.hint" }
-    static var trialBannerChipHint: LocalizedStringKey { "trial_banner.chip.hint" }
     // M2-T124: the welcome screen and the explainer video row of Settings.
     static var welcomeTitle: LocalizedStringKey { "welcome.title" }
     static var welcomeClose: LocalizedStringKey { "welcome.close" }
