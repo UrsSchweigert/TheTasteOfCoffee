@@ -159,9 +159,21 @@ export interface StageSettings {
    * Sandbox, real ones Production (docs/05 Subscriptions).
    */
   readonly appleEnvironments: AppleEnvironments;
+  /**
+   * The Overpass host of the nearby shops lookup (ADR 0088 addendum 5 point 4, M11-T34): a bare
+   * host name, or '' for none (the lookup then answers available false even with the switch on).
+   * Overridden by `-c cupmark:overpassHost=<host>` (an empty value means none). The main instance
+   * overpass-api.de is not used: its operator discourages apps and commercial use.
+   */
+  readonly overpassHost?: string;
 }
 
+/** Context key that overrides StageSettings.overpassHost. */
+export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
+/** The default instance: overpass.private.coffee, 193.219.97.30, Vienna (AT), checked 2026-12-09 (ADR 0088 addendum 5 note). */
+export const DEFAULT_OVERPASS_HOST = 'overpass.private.coffee';
+
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' },
-  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production' },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', overpassHost: DEFAULT_OVERPASS_HOST },
+  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST },
 };

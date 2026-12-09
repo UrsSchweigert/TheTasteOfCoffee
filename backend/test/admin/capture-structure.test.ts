@@ -25,8 +25,12 @@ describe('the capture code', () => {
 
   it('makes no outbound call and fills no cache: no fetch, no Open Food Facts or CoffeeDB module, no cache write (ADR 0088 addendum 3)', () => {
     for (const name of CAPTURE_FILES) {
-      expect(code(join(SRC, name)), name).not.toMatch(/\bfetch\(|api\/open-food-facts|coffeedb|cacheOpenFoodFactsResult|createBean|countLookup/i);
+      // The one outbound call is the nearby shops lookup (M11-T33), handed `fetch` by the entry and made in admin/nearby-shops.ts only.
+      const pattern = name === 'handlers/admin-capture.ts' ? /api\/open-food-facts|coffeedb|cacheOpenFoodFactsResult|createBean|countLookup/i : /\bfetch\(|api\/open-food-facts|coffeedb|cacheOpenFoodFactsResult|createBean|countLookup/i;
+      expect(code(join(SRC, name)), name).not.toMatch(pattern);
     }
+    // The lookup never reaches for the global fetch itself: it is given one, so a test can refuse every call.
+    expect(code(join(SRC, 'admin', 'nearby-shops.ts'))).not.toMatch(/(?<![.\w])fetch\(/);
   });
 
   it('never reads an aggregate or a user\'s identity (invariants 3 and 4)', () => {
@@ -37,7 +41,10 @@ describe('the capture code', () => {
 
   it('is its own Lambda: the entry holds no SSM, Cognito or Apple client and shares nothing with the app router', () => {
     const entry = code(join(SRC, 'handlers', 'admin-capture.ts'));
-    expect(entry).not.toMatch(/client-ssm|client-cognito|apple|api\/router|api\/config/i);
+    // The one SSM read is the nearby shops switch (M11-T33): GetParameter on one named parameter, nothing else.
+    expect(entry).not.toMatch(/client-cognito|apple|api\/router|api\/config|PutParameter|GetParametersByPath|DeleteParameter/i);
+    expect([...entry.matchAll(/Command\b/g)].length).toBeGreaterThan(0);
+    expect(entry.match(/@aws-sdk\/client-ssm/g)).toHaveLength(1);
     for (const name of CAPTURE_FILES) expect(code(join(SRC, name)), name).not.toMatch(/createApi\b/);
   });
 
@@ -54,7 +61,7 @@ describe('the capture code', () => {
     const text = code(join(SRC, 'admin', 'capture-api.ts'));
     const routes = [...text.matchAll(/operation: '(admin[A-Za-z]+)', method: '([A-Z]+)'/g)].map((match) => [match[1] ?? '', match[2] ?? '']);
     expect(routes.map(([id]) => id)).toEqual([...CAPTURE_OPERATIONS]);
-    expect(routes).toHaveLength(10);
+    expect(routes).toHaveLength(11);
     for (const [id = '', method = ''] of routes) {
       const at = contract.indexOf(`operationId: ${id}`);
       expect(at, id).toBeGreaterThan(0);

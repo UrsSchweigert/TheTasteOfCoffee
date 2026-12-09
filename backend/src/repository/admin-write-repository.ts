@@ -165,7 +165,7 @@ const RegistryItem = z.object({
   placements: z.array(z.strictObject({ placementId: PlacementIdSchema, kind: PlacementKindSchema, regionId: RegionIdSchema.optional(), active: z.boolean() })).optional(),
 });
 
-const AUDIT_FIELDS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id'] as const;
+const AUDIT_FIELDS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id', 'shop_kind', 'chain_id'] as const;
 /** Decisions of a brand link: they change only through the brand route (ADR 0051), never here. */
 const BRAND_LINK_DECISIONS: ReadonlySet<string> = new Set(['suggest_roaster_link', 'link_roaster', 'unlink_roaster']);
 /** The state a confirmed proposal of each decision puts the bean in. Any other decision is not confirmed here. */

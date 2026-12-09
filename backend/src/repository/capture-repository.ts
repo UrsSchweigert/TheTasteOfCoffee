@@ -25,8 +25,8 @@ import { GetCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dyn
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import { AuditRecordSchema, NO_RULE_VERSION } from '../audit/writer.ts';
-import { AngleSchema, CaptureStateSchema, EanSchema, IdSchema, PhotoStateSchema, ShopKindSchema } from '../generated/admin.ts';
-import type { AdminCapture, AdminCapturePhoto, AdminVisit, Angle, ShopKind } from '../generated/admin.ts';
+import { AngleSchema, CaptureStateSchema, ChainIdSchema, EanSchema, IdSchema, PhotoStateSchema, ShopKindSchema } from '../generated/admin.ts';
+import type { AdminCapture, AdminCapturePhoto, AdminVisit, Angle, ChainId, ShopKind } from '../generated/admin.ts';
 import { newUlid } from '../ids/ulid.ts';
 import { auditItemsOf } from './audit-repository.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
@@ -48,7 +48,7 @@ type Item = Record<string, unknown>;
 
 const ITEM_TYPE = { visit: 'CAPTURE_VISIT', bag: 'CAPTURE_BAG', photo: 'CAPTURE_PHOTO', pointer: 'CAPTURE_POINTER' } as const;
 
-const VisitItem = z.object({ sk: IdSchema, shop_kind: ShopKindSchema, started_at: z.string() });
+const VisitItem = z.object({ sk: IdSchema, shop_kind: ShopKindSchema, chain_id: ChainIdSchema.optional(), started_at: z.string() });
 const PointerItem = z.object({ visit_id: IdSchema });
 const BagItem = z.object({
   type: z.literal(ITEM_TYPE.bag),
@@ -113,7 +113,7 @@ export type RemoveCaptureOutcome = { readonly kind: 'not_found' } | { readonly k
 
 /** What the capture routes need of the table. A fake of it is enough for the route tests. */
 export interface CaptureStore {
-  startVisit(operator: string, shopKind: ShopKind): Promise<{ readonly visitId: string; readonly startedAt: string; readonly auditId: string }>;
+  startVisit(operator: string, shopKind: ShopKind, chainId?: ChainId): Promise<{ readonly visitId: string; readonly startedAt: string; readonly auditId: string }>;
   listVisits(options: CapturePageOptions): Promise<CapturePage<AdminVisit>>;
   /** The new bag's id, or undefined if the visit does not exist. */
   createCapture(visitId: string): Promise<string | undefined>;
@@ -174,7 +174,7 @@ export class CaptureRepository implements CaptureStore {
 
   // ---- visits ----
 
-  public async startVisit(operator: string, shopKind: ShopKind): Promise<{ visitId: string; startedAt: string; auditId: string }> {
+  public async startVisit(operator: string, shopKind: ShopKind, chainId?: ChainId): Promise<{ visitId: string; startedAt: string; auditId: string }> {
     const at = this.#now();
     const visitId = newUlid(at.getTime());
     const audit = AuditRecordSchema.parse({
@@ -189,8 +189,11 @@ export class CaptureRepository implements CaptureStore {
       reason_id: 'none',
       version: NO_RULE_VERSION,
       operator_id: operator,
+      // ADR 0088 addendum 5 point 7: the two closed ids appear on this record only.
+      shop_kind: shopKind,
+      ...(chainId === undefined ? {} : { chain_id: chainId }),
     });
-    const visit = { ...captureVisitKey(visitId), type: ITEM_TYPE.visit, shop_kind: shopKind, started_at: at.toISOString() };
+    const visit = { ...captureVisitKey(visitId), type: ITEM_TYPE.visit, shop_kind: shopKind, ...(chainId === undefined ? {} : { chain_id: chainId }), started_at: at.toISOString() };
     await this.#commit([
       { Put: { TableName: this.#table, Item: visit, ConditionExpression: 'attribute_not_exists(pk)' } },
       ...auditItemsOf(audit).map((item) => ({ Put: { TableName: this.#table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } })),
@@ -218,7 +221,7 @@ export class CaptureRepository implements CaptureStore {
       const bags = (await this.#readVisit(row.sk)).bags;
       const counts = { empty: 0, uploaded: 0, analysed: 0, failed: 0 };
       for (const entry of bags) counts[entry.bag.state] += 1;
-      items.push({ visit_id: row.sk, shop_kind: row.shop_kind, started_at: row.started_at, captures: counts });
+      items.push({ visit_id: row.sk, shop_kind: row.shop_kind, ...(row.chain_id === undefined ? {} : { chain_id: row.chain_id }), started_at: row.started_at, captures: counts });
     }
     const last = page.at(-1);
     return rows.length > options.limit && last !== undefined ? { items, nextCursor: encodeCursor(last.sk) } : { items };

@@ -6,7 +6,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
-import { CAPTURE_ROUTES, CAPTURE_TABLE_ACTIONS } from '../src/admin-capture.ts';
+import { CAPTURE_ROUTES, CAPTURE_TABLE_ACTIONS, nearbyShopsSwitchParameter, overpassHostOf } from '../src/admin-capture.ts';
+import { DEFAULT_OVERPASS_HOST } from '../src/config.ts';
 import { ADMIN_LIMITS } from '../src/admin.ts';
 import { STAGES } from '../src/config.ts';
 import { testApp } from './helpers.ts';
@@ -37,7 +38,7 @@ describe('the capture routes and the contract', () => {
     const wanted: string[] = [];
     // In the contract (M11-T4) but not built yet: the analysis start routes come with M11-T6.
     for (const [path, ops] of Object.entries(doc.paths)) {
-      if (!/^\/admin\/(visits|captures|barcodes)|capture_picture/.test(path)) continue;
+      if (!/^\/admin\/(visits|captures|barcodes|nearby_shops)|capture_picture/.test(path)) continue;
       if (path.startsWith('/admin/visits/{visit_id}/analysis')) continue;
       for (const method of Object.keys(ops)) wanted.push(`${method.toUpperCase()} ${path}`);
     }
@@ -82,9 +83,9 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(fn.Properties.Tags).toEqual(expect.arrayContaining([{ Key: 'project', Value: 'cupmark' }]));
     });
 
-    it('gets the table, the operator client id and the photo bucket name, no secret', () => {
+    it('gets the table, the operator client id, the photo bucket name and the names of the nearby shops switch and host (M11-T34), no secret', () => {
       const env = (fn.Properties.Environment as { Variables: Json }).Variables;
-      expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'PHOTO_BUCKET', 'TABLE_NAME']);
+      expect(Object.keys(env).sort()).toEqual(['NEARBY_SHOPS_PARAMETER', 'NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'OVERPASS_HOST', 'PHOTO_BUCKET', 'TABLE_NAME']);
       expect(env.PHOTO_BUCKET).toEqual({ Ref: photosId });
     });
   });
@@ -96,6 +97,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'CapturePictureCopies',
         'CaptureVersions',
         'Logs',
+        'NearbyShopsSwitch',
         'OperatorCaptures',
         'OperatorRawUploads',
         'Table',
@@ -133,7 +135,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       }
       const text = JSON.stringify(statements(role));
       expect(text).not.toContain('/uploads/*');
-      expect(text).not.toMatch(/ssm:|cognito|bedrock|secretsmanager|kms:|sqs:|lambda:/);
+      // The one SSM read is the nearby shops switch (M11-T34), checked in its own test below.
+      expect(JSON.stringify(statements(role).filter((s) => s.Sid !== 'NearbyShopsSwitch'))).not.toMatch(/ssm:|cognito|bedrock|secretsmanager|kms:|sqs:|lambda:/);
     });
 
     it('has the permissions boundary and no managed policy', () => {
@@ -232,6 +235,60 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(reads[0]).toMatchObject({ Effect: 'Allow', Action: 'ssm:GetParameter' });
       expect(JSON.stringify(reads[0]?.Resource)).toContain(`:parameter/cupmark/${stage}/capture-pictures-enabled`);
       expect(JSON.stringify(reads[0]?.Resource)).not.toContain('*');
+    });
+  });
+
+  describe('the nearby shops switch (M11-T34)', () => {
+    it('gives the capture role ssm:GetParameter on exactly one standard parameter and nothing else of SSM', () => {
+      const ssm = statements(role).filter((s) => JSON.stringify(s).includes('ssm:'));
+      expect(ssm).toHaveLength(1);
+      expect(ssm[0]).toMatchObject({ Sid: 'NearbyShopsSwitch', Effect: 'Allow', Action: 'ssm:GetParameter' });
+      const resource = JSON.stringify(ssm[0]?.Resource);
+      expect(resource).toContain(`:parameter/cupmark/${stage}/nearby-shops-enabled`);
+      expect(resource).not.toContain('*');
+      expect(nearbyShopsSwitchParameter(stage)).toBe(`/cupmark/${stage}/nearby-shops-enabled`);
+    });
+
+    it('no other role may read that parameter', () => {
+      for (const [, r] of ofType('AWS::IAM::Role')) {
+        if (r.Properties.RoleName === name) continue;
+        expect(JSON.stringify(statements(r)), String(r.Properties.RoleName)).not.toContain('nearby-shops-enabled');
+      }
+    });
+
+    it('names the parameter and the Overpass host in the environment, creates no parameter and keeps the function outside a VPC', () => {
+      const env = ((fn.Properties.Environment as Json).Variables as Record<string, unknown>);
+      expect(env.NEARBY_SHOPS_PARAMETER).toBe(`/cupmark/${stage}/nearby-shops-enabled`);
+      expect(env.OVERPASS_HOST).toBe(DEFAULT_OVERPASS_HOST);
+      expect(DEFAULT_OVERPASS_HOST).toBe('overpass.private.coffee');
+      expect(JSON.stringify(t.Resources)).not.toContain('overpass-api.de');
+      expect(ofType('AWS::SSM::Parameter')).toEqual([]);
+      expect(fn.Properties.VpcConfig).toBeUndefined();
+      expect(ofType('AWS::EC2::VPC')).toEqual([]);
+      expect(ofType('AWS::EC2::NatGateway')).toEqual([]);
+    });
+
+    it('takes the host from the context, or none, and refuses an invalid one at synth', () => {
+      expect(overpassHostOf(stage, undefined)).toBe('overpass.private.coffee');
+      expect(overpassHostOf(stage, 'overpass.example.eu')).toBe('overpass.example.eu');
+      expect(overpassHostOf(stage, '')).toBe('');
+      for (const bad of ['https://x.example', 'x.example/path', 'UPPER.example', 'localhost', 3]) {
+        expect(() => overpassHostOf(stage, bad)).toThrow(/cupmark:overpassHost/);
+      }
+      const otherCore = testApp({ context: { stage, 'cupmark:overpassHost': 'ovp.dresel.systems' } }).stages[0]?.core;
+      if (otherCore === undefined) throw new Error('stage missing');
+      const resources = (Template.fromStack(otherCore).toJSON() as { Resources: Record<string, Resource> }).Resources;
+      const otherFn = Object.values(resources).find((r) => r.Type === 'AWS::Lambda::Function' && r.Properties.FunctionName === name);
+      const env = (otherFn?.Properties.Environment as { Variables: Json }).Variables;
+      expect(env.OVERPASS_HOST).toBe('ovp.dresel.systems');
+    });
+
+    it('routes GET /admin/nearby_shops on the admin API behind the operator authorizer, and on no other API', () => {
+      const hit = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => r.Properties.RouteKey === 'GET /admin/nearby_shops');
+      expect(hit).toHaveLength(1);
+      const [, r] = hit[0] ?? [];
+      expect((r?.Properties.ApiId as Json).Ref).toBe(adminApiId);
+      expect(r?.Properties.AuthorizationType).toBe('JWT');
     });
   });
 

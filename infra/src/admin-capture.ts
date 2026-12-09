@@ -21,13 +21,14 @@
 // `uploads/operator/*` (api.ts), so a raw operator upload is never within their reach
 // although their ADR 0016 grant on `uploads/*` is unchanged.
 
-import { Duration } from 'aws-cdk-lib';
+import { Duration, Stack } from 'aws-cdk-lib';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import type { HttpUserPoolAuthorizer } from 'aws-cdk-lib/aws-apigatewayv2-authorizers';
 import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
+import { OVERPASS_HOST_CONTEXT_KEY, STAGE_SETTINGS } from './config.ts';
 import type { StageName } from './config.ts';
 import { OPERATOR_CAPTURE_PREFIX, OPERATOR_UPLOAD_PREFIX } from './data.ts';
 import type { CupmarkData } from './data.ts';
@@ -45,6 +46,30 @@ export const CAPTURE_TABLE_ACTIONS = [
   'dynamodb:UpdateItem',
 ] as const;
 
+/**
+ * The nearby shops switch (ADR 0088 addendum 5 point 5, M11-T33/T34): a standard parameter the
+ * lead sets by hand; the lookup is on only while it is exactly `on`, and off when missing. CDK
+ * never creates it, so a deploy never turns it on. Dev on, prod off until the owner decides.
+ */
+export function nearbyShopsSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/nearby-shops-enabled`;
+}
+
+/** A bare host name (same rule as the backend's); anything else fails the synth. */
+const HOST_NAME = /^(?=.{1,100}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
+
+/**
+ * The Overpass host of a stage: the context `cupmark:overpassHost` if given, else the stage
+ * setting. '' means none. An invalid value fails the synth (the backend would never use it).
+ */
+export function overpassHostOf(stage: StageName, context: unknown): string {
+  const value = context ?? STAGE_SETTINGS[stage].overpassHost ?? '';
+  if (typeof value !== 'string' || (value !== '' && !HOST_NAME.test(value))) {
+    throw new Error(`Context "${OVERPASS_HOST_CONTEXT_KEY}" must be a bare lower-case host name, or empty for none`);
+  }
+  return value;
+}
+
 export interface CaptureRoute {
   readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   readonly path: string;
@@ -61,6 +86,7 @@ export const CAPTURE_ROUTES: readonly CaptureRoute[] = [
   { method: 'GET', path: '/admin/visits/{visit_id}/captures' },
   { method: 'POST', path: '/admin/visits/{visit_id}/captures' },
   { method: 'GET', path: '/admin/barcodes/{barcode}' },
+  { method: 'GET', path: '/admin/nearby_shops' },
   { method: 'POST', path: '/admin/captures/{capture_id}/photos' },
   { method: 'POST', path: '/admin/captures/{capture_id}/photos/{photo_id}/complete' },
   { method: 'DELETE', path: '/admin/captures/{capture_id}/photos/{photo_id}' },
@@ -105,12 +131,28 @@ export class CupmarkAdminCapture extends Construct {
         TABLE_NAME: data.table.tableName,
         OPERATOR_CLIENT_ID: props.operatorClientId,
         PHOTO_BUCKET: photos.bucketName,
+        // ADR 0088 addendum 5 (M11-T33): the switch's name (a name only, never a value) and the Overpass host.
+        NEARBY_SHOPS_PARAMETER: nearbyShopsSwitchParameter(stage),
+        OVERPASS_HOST: overpassHostOf(stage, this.node.tryGetContext(OVERPASS_HOST_CONTEXT_KEY)),
       },
       statements: [
         new iam.PolicyStatement({
           sid: 'Table',
           actions: [...CAPTURE_TABLE_ACTIONS],
           resources: [data.table.tableArn],
+        }),
+        // The nearby shops switch: one read of one standard parameter, no other SSM action.
+        new iam.PolicyStatement({
+          sid: 'NearbyShopsSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [
+            Stack.of(this).formatArn({
+              service: 'ssm',
+              resource: 'parameter',
+              // formatArn adds the slash; the parameter name starts with one.
+              resourceName: nearbyShopsSwitchParameter(stage).slice(1),
+            }),
+          ],
         }),
         // The presigned POST is signed with this role, and completion reads the raw upload.
         new iam.PolicyStatement({

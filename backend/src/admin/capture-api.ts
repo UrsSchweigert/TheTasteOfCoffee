@@ -13,6 +13,7 @@
 //   DELETE /admin/captures/{capture_id}                  delete a bag and its photos (audited)
 //   PUT  /admin/captures/{capture_id}/ean                set the bag's barcode (GS1 check)
 //   GET  /admin/barcodes/{barcode}                       cache-only lookup (reads, never writes)
+//   GET  /admin/nearby_shops                             shops near the tapped position, closed ids only (M11-T33)
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
@@ -48,6 +49,9 @@ import {
   CursorSchema,
   EanSchema,
   IdSchema,
+  LatMilliSchema,
+  LonMilliSchema,
+  NearbyShopsSchema,
   VisitStartSchema,
   VisitStartedSchema,
 } from '../generated/admin.ts';
@@ -57,6 +61,7 @@ import { InvalidCursorError } from '../repository/errors.ts';
 import type { CaptureStore } from '../repository/capture-repository.ts';
 import type { Repository } from '../repository/repository.ts';
 import { checkedEan } from './gs1.ts';
+import type { NearbyShopsLookup } from './nearby-shops.ts';
 import { operatorFromEvent } from './operator.ts';
 
 /** The two reads of the barcode lookup: a bean with the code, and an Open Food Facts hit already cached. Nothing else. */
@@ -67,6 +72,8 @@ export interface AdminCaptureDependencies {
   /** The photo bucket. Absent: the photo routes answer 500 (the others work). */
   readonly photos: CapturePhotoStore | undefined;
   readonly barcodes: BarcodeCaches;
+  /** The nearby shops lookup (M11-T33). Absent: the route answers `available: false`. */
+  readonly nearby?: NearbyShopsLookup;
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
   /** One structured line per request. */
@@ -125,8 +132,8 @@ async function startVisit({ event, deps, operator }: RouteContext): Promise<Outc
   if (parseQuery(event, []) === undefined) return bad();
   const body = parseJsonBody(event, VisitStartSchema);
   if (body === undefined) return bad();
-  const visit = await deps.store.startVisit(operator, body.shop_kind);
-  return reply(201, VisitStartedSchema, { visit_id: visit.visitId, started_at: visit.startedAt, audit_id: visit.auditId });
+  const visit = await deps.store.startVisit(operator, body.shop_kind, body.chain_id);
+  return reply(201, VisitStartedSchema, { visit_id: visit.visitId, ...(body.chain_id === undefined ? {} : { chain_id: body.chain_id }), started_at: visit.startedAt, audit_id: visit.auditId });
 }
 
 // ---- bags ----
@@ -261,6 +268,26 @@ async function getBarcode({ event, deps, params }: RouteContext): Promise<Outcom
   return reply(200, AdminBarcodeLookupSchema, { known: false });
 }
 
+// ---- nearby shops (ADR 0088 addendum 5) ----
+
+const MILLI = /^-?[0-9]{1,6}$/;
+
+// The position (lat_milli, lon_milli) is read here and handed to the lookup; it is never
+// logged, stored or echoed: a 400 has no body, and the log line holds the operation and the status only.
+async function nearbyShops({ event, deps, operator }: RouteContext): Promise<Outcome> {
+  const query = parseQuery(event, ['lat_milli', 'lon_milli']);
+  const rawLat = query?.get('lat_milli');
+  const rawLon = query?.get('lon_milli');
+  if (rawLat === undefined || rawLon === undefined || !MILLI.test(rawLat) || !MILLI.test(rawLon)) return bad();
+  const lat = LatMilliSchema.safeParse(Number(rawLat));
+  const lon = LonMilliSchema.safeParse(Number(rawLon));
+  if (!lat.success || !lon.success) return bad();
+  if (deps.nearby === undefined) return reply(200, NearbyShopsSchema, { available: false, candidates: [] });
+  const found = await deps.nearby.lookup(operator, lat.data, lon.data);
+  if (found.kind === 'rate_limited') return { result: empty(429), error: 'NearbyRateLimited' };
+  return reply(200, NearbyShopsSchema, found.body);
+}
+
 // ---- routes ----
 
 interface Route {
@@ -284,6 +311,7 @@ const ROUTES: readonly Route[] = [
   { operation: 'adminDeleteCapturePhoto', method: 'DELETE', pattern: new RegExp(`^/admin/captures/${ID_PART}/photos/${ID_PART}$`), body: false, handle: deletePhoto },
   { operation: 'adminDeleteCapture', method: 'DELETE', pattern: new RegExp(`^/admin/captures/${ID_PART}$`), body: false, handle: deleteCapture },
   { operation: 'adminSetCaptureEan', method: 'PUT', pattern: new RegExp(`^/admin/captures/${ID_PART}/ean$`), body: true, handle: setEan },
+  { operation: 'adminNearbyShops', method: 'GET', pattern: /^\/admin\/nearby_shops$/, body: false, handle: nearbyShops },
   { operation: 'adminGetBarcode', method: 'GET', pattern: new RegExp(`^/admin/barcodes/${ID_PART}$`), body: false, handle: getBarcode },
 ];
 

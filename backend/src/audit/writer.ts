@@ -16,6 +16,7 @@ import {
   AUDIT_SUBJECT_KINDS,
 } from '../generated/audit.ts';
 import type { AuditActor, AuditCountKey, AuditDecision, AuditMode, AuditProcess, AuditReason, AuditSubjectKind } from '../generated/audit.ts';
+import { ChainIdSchema, ShopKindSchema } from '../generated/admin.ts';
 import { AGGREGATION_CONTRACT_VERSION } from '../generated/aggregation.ts';
 import { newUlid } from '../ids/ulid.ts';
 
@@ -26,6 +27,9 @@ export const NO_RULE_VERSION = 'none';
 
 /** The largest count of the admin contract (`Counter`). */
 const MAX_COUNT = 1_000_000_000;
+
+const SHOP_KINDS = ShopKindSchema.options;
+const CHAIN_IDS = ChainIdSchema.options;
 
 const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 /** An opaque account id: the subject of an app or operator token. */
@@ -70,8 +74,12 @@ export const AuditRecordSchema = z
     counts: z.strictObject(countShape).optional(),
     overrides: z.string().regex(ULID).optional(),
     operator_id: z.string().regex(OPAQUE_ID).optional(),
+    // ADR 0088 addendum 5 point 7: closed ids of a visit_started record, and of no other.
+    shop_kind: z.enum(SHOP_KINDS).optional(),
+    chain_id: z.enum(CHAIN_IDS).optional(),
   })
   .refine((record) => SUBJECT_ID[record.subject_kind](record.subject_id), { error: 'the subject id does not match its kind' })
+  .refine((record) => record.decision_id === 'visit_started' || (record.shop_kind === undefined && record.chain_id === undefined), { error: 'shop_kind and chain_id belong to a visit_started record only' })
   .refine((record) => (record.actor === 'operator') === (record.operator_id !== undefined), { error: 'an operator record names its operator, and no other does' });
 
 export type AuditRecord = z.infer<typeof AuditRecordSchema>;
