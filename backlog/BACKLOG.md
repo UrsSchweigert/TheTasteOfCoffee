@@ -8337,3 +8337,48 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - needs: human. A `human` issue with: the lawyer reads the consent wording, the separate opt-in and the exception (a one-person coffee allows inference by someone who knows the person; every admin of the operator group sees the numbers, so the lawyer and the owner also decide whether to keep the group or limit the route to the owner); the owner agrees the consent text and the switch-on per stage; after a dev run the owner reads the page. Until the switch is on and the wording is live nothing is counted.
 - acceptance:
   - Answers and the go are recorded in the issue; each required change is a task.
+
+### M16-T16 Contract: the default of the sharing consent (built dark)
+- status: blocked (waits for the lawyer's answer in M16-T20 on whether the pre-set switch is allowed; the owner decision of 2026-12-09 is in ADR 0087)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M16-T5, M16-T20
+- implements: ADR 0087 points 1, 3, 4
+- acceptance:
+  - The descriptions of `Consent` say what a new person's default is and that the server never rewrites a stored value; no field changes shape. If the lawyer's answer needs a recorded "asked again" marker or a notice version, it is added here, optional and absent for everyone; `scripts/check-no-free-text.sh` and contract tests pass.
+
+### M16-T17 iOS store: the default is a build switch, stored choices never change
+- status: blocked (waits for M16-T16)
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M16-T8, M16-T16
+- implements: ADR 0087 point 3, 5
+- acceptance:
+  - A new account's consent record starts with the default of a build-time switch that is off (so false) until M16-T20; every existing record keeps its value through the migration, proved by tests (true stays true, false stays false, absent stays absent as false); the switch is not in an App Store build until M16-T20.
+
+### M16-T18 iOS sync: the default reaches the server only by the person's own choice
+- status: blocked (waits for M16-T17)
+- owner: ios-engineer
+- batch: alone (sync)
+- depends: M16-T9, M16-T17
+- implements: ADR 0087 points 3, 5
+- acceptance:
+  - A pre-set value is sent with the first profile PUT of a new account only when the build switch is on; a pull or a second device never changes a stored choice; replay and conflict tests; a person who switched it off is never switched on by a sync.
+
+### M16-T19 iOS: onboarding page and Settings row with the pre-set switch
+- status: blocked (waits for M16-T18, the lawyer's wording in M16-T20 and the owner's go)
+- owner: ios-engineer
+- batch: alone (ios)
+- depends: M16-T18, M16-T20, M16-T10
+- implements: ADR 0087 points 1, 2
+- acceptance:
+  - With the build switch on: onboarding screen two shows the switch on with the approved short text and one clear tap to turn it off on that page; the Settings row shows and changes the state for free and paid people; with the switch off nothing changes from today. If the lawyer says it must stay an active tick, this task is closed unbuilt. Strings en and de through the catalogue, VoiceOver, 44 pt, UI tests for default on, turning off on the page, turning off and on in Settings, and an existing person's stored choice unchanged; the smoke set and `scripts/check-no-free-text.sh` pass.
+
+### M16-T20 Human: the lawyer decides whether a default-on sharing switch is allowed
+- status: blocked (owner action; release gate for M16-T16 to T19)
+- owner: human
+- batch: alone (human)
+- depends: ADR 0087
+- needs: human. A `human` issue for the owner with this text: "The owner wants data sharing on by default, with a way for anyone to turn it off. A pre-ticked box is generally not valid consent under the GDPR (CJEU Planet49). Ask the lawyer: (a) can a pre-set switch work as consent in any wording, (b) can the sharing rest on another legal basis such as legitimate interest, with a notice and an easy objection, or (c) must it stay an active tick; (d) the exact screen wording in en and de and the privacy page; (e) whether people who joined before the change must be asked again; (f) whether the shelf statistics flag of ADR 0086 may share the default; (g) the App Privacy answers. Until the answer the default stays off and nothing ships." The owner also decides after the answer; if the answer is (c) the ADR is withdrawn and T16 to T19 are closed unbuilt.
+- acceptance:
+  - The answer and the owner's go are recorded in the issue; each required change is a task; the build switch is turned on only after both.
