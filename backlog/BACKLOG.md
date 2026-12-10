@@ -9630,3 +9630,31 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - implements: ADR 0094 point 9; M2-T39
 - acceptance:
   - The owner reports steps 1 and 2 done; the lead updates M2-T39's note to say the page moved, and closes the issue after step 3.
+
+### M14-T48 iOS: hold each screen back until its data has loaded, then animate it in once
+- status: todo (added 2026-12-10, owner remark: every time the app loads, even twice on the same day, all fetches run and the screen jumps or changes in steps, the highlight too)
+- owner: ios-engineer
+- batch: with other iOS tasks that touch the Home screen (not with the store, sync or contract tasks)
+- depends: M14-T45
+- implements: `docs/design/home-element-system.md`; the loading states of the title page
+- acceptance:
+  - First find out which sections change after first draw (the highlight, community rows, "your usual", counts, nearby, offers, whatever else a fetch or a store read fills in) and list them in the task's notes. Then each such section is held back (a fixed-size placeholder that reserves the final height, no spinner flicker) until its data is ready, and the whole group fades or slides in once, not section by section. A section that fails or has no data collapses once, inside the same animation, and never pops in later.
+  - A cached or local value is shown at once if it is the final value; a later fetch that returns the same value changes nothing on screen. A different value is applied without moving what the person is reading (no layout shift above the fold).
+  - There is a time limit (about 1.5 seconds): sections that are still not ready then appear in their own placeholder state and fill in without moving anything else.
+  - Reduce Motion: no slide, a plain cross-fade only. VoiceOver reads the group once, after it has appeared.
+  - Unit tests for the loading state model (held, ready, timed out, empty, failed, same value, different value); a UI test that the highlight does not change after the screen is first shown when the fetch returns the same value. `scripts/local-check.sh --ui-smoke` passes.
+  - The owner's phone check through a `human` issue: open the app twice on the same day; nothing jumps.
+
+### M14-T49 iOS: the Highlight of the day and the community bags stand on a wooden shelf, with the same bag look as the title shelf
+- status: todo (added 2026-12-10, owner request: put the highlights and the community bags on a wooden shelf like the one at the very top of the app, with the same look and the same bags)
+- owner: ios-engineer (design review by an Opus design agent first, never Fable)
+- batch: with other Home screen tasks (not with the store, sync or contract tasks)
+- depends: M14-T45, M14-T48 (the sections load in one step before they animate in)
+- implements: `docs/design/title-screen-look.md` (the shelf scene: back, tiles with shadow, front), `docs/design/home-element-system.md`
+- acceptance:
+  - A short design note first (`docs/design/`): which sections get a shelf (the "Highlight of the day" cards and the community bag strips; say which strips exist today), how many bags stand on one board, how the board scrolls sideways, how it looks with one, two or three bags, and what the empty and the locked states (ADR 0093: the Highlight is a paid feature, a locked teaser has no CoffeeDB data) look like. The note decides whether the title shelf's art (`TitleShelfBack`, `TitleShelfFront`) is reused as is or whether a shorter board is cut from the same art. No new art without the owner's yes.
+  - The bags are drawn by the same bag look as the title shelf (`BagGraphic`, the look made on the phone, M2-T156 and M7-T108), with the same shadow and standing line. A bag keeps its tap target (at least 44 pt) and its identifiers; the credit "Data by coffeeDB" stays visible and linked where the data comes from CoffeeDB.
+  - The shelf has a section header like the other sections, stays inside the one column of M14-T40, uses the colours of the colour sets in light and dark, and keeps its height small (no more than the title shelf's 20 % of the screen height).
+  - Reduce Motion, Dynamic Type up to the largest accessibility size (the board may grow or the bags may scroll, never clip), VoiceOver reads each bag as a button with its name and says that it stands on a shelf only once, per section.
+  - Unit tests for the layout model (one, two, three, many bags; empty; locked); UI tests that the section's bags are reachable and that the smoke set passes (`scripts/local-check.sh --ui-smoke`); `scripts/check-ios-*.mjs` pass.
+  - The owner's phone check through a `human` issue: the shelf looks like the one at the top, the bags look the same, nothing jumps (M14-T48).
