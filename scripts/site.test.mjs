@@ -48,8 +48,8 @@ for (const [url, lang] of all) {
   const html = read(url);
   const tag = `${lang} ${url}`;
 
-  test(`site (${tag}): no script, inline handler, form, embed, image or inline style`, () => {
-    assert.doesNotMatch(html, /<script|<iframe|<form|<input|<object|<embed|<img|<style|\son[a-z]+=|\sstyle=/i);
+  test(`site (${tag}): no script, inline handler, form, embed or inline style`, () => {
+    assert.doesNotMatch(html, /<script|<iframe|<form|<input|<object|<embed|<style|\son[a-z]+=|\sstyle=/i);
   });
 
   test(`site (${tag}): absolute links are allowed ones, one stylesheet, local links are root-relative and resolve`, () => {
@@ -234,4 +234,155 @@ test('site: the privacy text says how the page itself is hosted, in both languag
   for (const html of [en, de]) assert.doesNotMatch(html, /TODO[^<]*(host|Hoster)/i);
   // The open items left on the two pages are the same in number (the step test above) and none is about the host.
   assert.equal((en.match(/class="todo"/g) || []).length, (de.match(/class="todo"/g) || []).length);
+});
+
+// ---- The product page (home, en and de) ----
+const home = { en: read('/'), de: read('/de/') };
+const assetPath = (u) => join(site, u);
+
+for (const [url, lang] of all) {
+  test(`site (${lang} ${url}): every image has alt, width and height, a local file, and is lazy below the fold`, () => {
+    const html = read(url);
+    const imgs = [...html.matchAll(/<img\b[^>]*>/g)].map((m) => m[0]);
+    imgs.forEach((tag, i) => {
+      assert.match(tag, /\salt="[^"]*"/, `alt missing: ${tag}`);
+      assert.match(tag, /\swidth="\d+"/, tag);
+      assert.match(tag, /\sheight="\d+"/, tag);
+      const src = tag.match(/\ssrc="([^"]+)"/)?.[1];
+      assert.ok(src && src.startsWith('/assets/') && existsSync(assetPath(src)), `no local file for ${tag}`);
+      if (i > 1) assert.match(tag, /loading="lazy"/, `below the fold (after the two hero pictures), not lazy: ${tag}`);
+    });
+    // a CSS phone frame is one role="img" box with the described picture inside
+    for (const m of html.matchAll(/<div class="phone[^"]*"([^>]*)>(.*?)<\/div>/g)) {
+      assert.match(m[1], /role="img"/);
+      assert.match(m[2], /<img [^>]*alt="[^"]+"/);
+    }
+  });
+}
+
+test('site: the home pages show the same pictures in the same places; the German page uses German screenshots where they exist', () => {
+  const imgs = (h) => [...h.matchAll(/<img\b[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1]);
+  const en = imgs(home.en);
+  const de = imgs(home.de);
+  assert.equal(en.length, de.length);
+  assert.ok(en.length >= 6);
+  for (const name of ['shelf', 'brew', 'rating']) {
+    assert.ok(en.includes(`/assets/shots/${name}-en.webp`), name);
+    assert.ok(de.includes(`/assets/shots/${name}-de.webp`), name);
+  }
+  assert.ok(home.en.includes('class="phone') && home.de.includes('class="phone'));
+});
+
+test('site: asset files are modern, small and no wider than allowed', () => {
+  const walk = (d) => readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
+  const widthOf = (f) => {
+    const b = readFileSync(f);
+    if (b.toString('ascii', 8, 12) !== 'WEBP') return null;
+    const k = b.toString('ascii', 12, 16);
+    if (k === 'VP8 ') return b.readUInt16LE(26) & 0x3fff;
+    if (k === 'VP8L') return (b.readUInt32LE(21) & 0x3fff) + 1;
+    if (k === 'VP8X') return 1 + b.readUIntLE(24, 3);
+    return null;
+  };
+  for (const f of walk(join(site, 'assets'))) {
+    if (f.endsWith('.md')) continue;
+    assert.match(f, /\.(webp|jpg|png)$/, f);
+    const size = statSync(f).size;
+    const isShot = f.includes('/shots/');
+    assert.ok(size < (isShot ? 150_000 : 200_000), `${f} is ${size} bytes`);
+    const w = widthOf(f);
+    if (w !== null) assert.ok(w <= (isShot ? 900 : 1600), `${f} is ${w} px wide`);
+  }
+});
+
+test('site: the home page weighs under 1.5 MB with everything it loads', () => {
+  for (const lang of ['en', 'de']) {
+    const html = home[lang];
+    const refs = new Set([...html.matchAll(/(?:src|href)="(\/[^"#]*\.(?:webp|jpg|png|css|svg))"/g)].map((m) => m[1]));
+    const total = Buffer.byteLength(html) + [...refs].reduce((n, u) => n + statSync(assetPath(u)).size, 0);
+    assert.ok(total < 1_500_000, `${lang} home is ${total} bytes`);
+  }
+});
+
+test('site: the art folder states the rights and how the pictures were made', () => {
+  const readme = readFileSync(join(site, 'assets', 'art', 'README.md'), 'utf8');
+  assert.match(readme, /fal-ai\/flux\/schnell/);
+  assert.match(readme, /No real person is depicted/);
+  assert.match(readme, /ours to use as far as the terms/);
+  assert.match(readme, /Seeds/);
+  // every art picture the pages use is listed in the README
+  for (const f of readdirSync(join(site, 'assets', 'art')).filter((n) => n.endsWith('.webp'))) assert.ok(readme.includes(f), `${f} is not described`);
+});
+
+test('site: the plan section lists free and subscription features, with a 30-day start and no price', () => {
+  for (const [lang, h] of Object.entries(home)) {
+    const plans = h.slice(h.indexOf('id="plans"'), h.indexOf('id="fair"'));
+    assert.doesNotMatch(plans, /€|EUR|\$|USD|\b\d+[.,]\d{2}\b/, `${lang}: a price in the plan section`);
+    assert.doesNotMatch(h, /€|EUR\b/, `${lang}: a price on the home page`);
+    assert.equal((plans.match(/class="plan[ "]/g) || []).length, 2);
+    assert.match(plans, /30/);
+    const lists = [...plans.matchAll(/<ul class="ticks">(.*?)<\/ul>/g)].map((m) => (m[1].match(/<li>/g) || []).length);
+    assert.deepEqual(lists, [10, 5]);
+  }
+  assert.match(home.en, /Prices are shown before you subscribe\./);
+  assert.match(home.de, /Die Preise siehst du, bevor du ein Abo abschließt\./);
+  for (const w of ['Scan bags', 'Your shelf', 'Log brews', 'Rate cups', 'Recipes', 'Your own statistics', 'CSV export', 'Works offline', 'Nearby coffee shops', 'Delete your account and data in the app', 'Community numbers and rankings', 'Method breakdown and top recipes', 'Private notes']) assert.ok(home.en.includes(`<li>${w}`), w);
+});
+
+test('site: planned and unfinished features are marked coming soon / planned, honestly (backlog M10, M12)', () => {
+  const marks = { en: ['coming soon', 'planned'], de: ['bald verfügbar', 'geplant'] };
+  for (const [lang, h] of Object.entries(home)) {
+    const personal = h.slice(h.indexOf('id="personal"'), h.indexOf('id="discover"'));
+    const cards = personal.split('<article').slice(1);
+    assert.equal(cards.length, 5);
+    for (const c of cards) assert.match(c, new RegExp(`class="tag">${marks[lang][0]}<`));
+    const learn = h.slice(h.indexOf('id="learn"'), h.indexOf('id="community"'));
+    assert.match(learn, new RegExp(`class="tag">${marks[lang][0]}<`));
+    const discover = h.slice(h.indexOf('id="discover"'), h.indexOf('id="plans"'));
+    assert.equal((discover.match(new RegExp(`class="tag">${marks[lang][1]}<`, 'g')) || []).length, 2);
+  }
+});
+
+test('site: the store button is a disabled look-alike, not a dead link; the primary call to action is the tester page', () => {
+  for (const [lang, h] of Object.entries(home)) {
+    const hero = h.slice(h.indexOf('<section class="hero">'), h.indexOf('</section>'));
+    assert.ok(hero.includes(`href="${lang === 'en' ? '/tester/' : '/de/tester/'}"`));
+    assert.match(hero, /<span class="button off[^"]*" aria-disabled="true">/);
+    assert.doesNotMatch(hero, /href="#"/);
+  }
+});
+
+test('site: community numbers are described with the three-rater rule and the offers as Ad, optional and linked', () => {
+  assert.match(home.en, /only when at least three different people have rated the coffee/);
+  assert.match(home.de, /nur, wenn mindestens drei verschiedene Personen den Kaffee bewertet haben/);
+  assert.ok(home.en.includes('href="/offers/"') && home.de.includes('href="/de/offers/"'));
+  assert.match(home.en, /<strong>Ad<\/strong>/);
+  assert.match(home.de, /<strong>Anzeige<\/strong>/);
+});
+
+test('site: German text uses du, not Sie', () => {
+  const text = home.de.replace(/<[^>]*>/g, ' ');
+  assert.doesNotMatch(text, /\b(Sie|Ihre|Ihr|Ihnen|Ihren|Ihrem)\b/);
+});
+
+test('site: the owner open items of the pages are still there', () => {
+  assert.match(read('/'), /class="todo">TODO store link: replace # with the App Store URL</);
+  assert.match(read('/de/'), /class="todo">TODO store link: # durch die App-Store-URL ersetzen</);
+  assert.match(read('/tester/'), /class="todo">TODO owner: replace the link with the public TestFlight link once it exists</);
+  assert.match(read('/tester/'), /class="todo">TODO owner: contact email</);
+  assert.match(read('/offers/'), /class="todo">TODO mark offers as live once they are</);
+});
+
+test('site: no picture of the site shows the former working name (checked by hand, recorded here)', () => {
+  // A screenshot cannot be searched for text in a unit test. The shelf shots were cropped from y=316 to y=1650 of the 1320x2868
+  // original (above the header with the old name, above the Community card with the stub names); the other four were read
+  // as images and show only pick-list texts. This test pins the crop: a shelf shot is square-ish (660 wide, about 667 high),
+  // so a taller shot, which would include the header or the card, fails.
+  for (const lang of ['en', 'de']) {
+    const b = readFileSync(join(site, 'assets', 'shots', `shelf-${lang}.webp`));
+    const w = b.readUInt16LE(26) & 0x3fff;
+    const h = b.readUInt16LE(28) & 0x3fff;
+    assert.equal(w, 660);
+    assert.ok(h <= 680, `shelf-${lang}.webp is ${h} px high`);
+  }
 });
