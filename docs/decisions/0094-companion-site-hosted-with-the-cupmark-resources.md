@@ -209,6 +209,8 @@ Note (review, 2026-12-10): the deploy role trusts both the `dev` and the `prod` 
 
 Recorded by the infra engineer for M18-T6 (reopened).
 
+[Incomplete, see addendum 5: the second prod deploy failed the same way; the block was the KMS calls ACM makes under the caller's identity.]
+
 ### What happened
 
 The first prod deploy of `cupmark-prod-core` failed on the site distribution with "The specified SSL certificate doesn't exist, isn't in us-east-1 region, isn't valid, or doesn't include a valid certificate chain." CloudFormation rolled the stack back cleanly (the stack is gone; nothing else was changed). The certificate exists, is issued and is in us-east-1. So addendum 3's finding was **wrong in practice**: the documentation names no ACM action for the caller, but CloudFront checks the certificate with the caller's permissions, here the CloudFormation execution role of the `cupmark` bootstrap. That role was blocked twice:
@@ -230,3 +232,29 @@ The first prod deploy of `cupmark-prod-core` failed on the site distribution wit
 `infra/test/policies.test.ts` pins the split (every Deny in the first policy, each under 5144 characters minified for room), the three ACM reads and their scope, the ACM write denies, the region exemptions and that no Route 53 action is allowed; `infra/test/guardrails-script.test.ts` pins the attach, its idempotence and the bootstrap with both ARNs.
 
 Cost: none (IAM managed policies are free).
+
+## Addendum 5 2026-12-10: the execution role was blocked on the certificate's KMS key, not on ACM
+
+Recorded by the infra engineer for M18-T6 (reopened a second time).
+
+### What happened
+
+- **Two prod deploy failures.** The first prod deploy failed as described in addendum 4. After the guardrails of addendum 4 were applied, the second prod deploy failed at the same place, the site distribution's `CreateDistribution`, with the same `InvalidViewerCertificate` error, and CloudFormation rolled the stack back cleanly again.
+- **An isolated test reproduced it.** A small throwaway test stack with only a distribution that uses the certificate failed with the same `InvalidViewerCertificate` when CloudFormation ran it as the execution role (`cdk-cupmark-cfn-exec-role-...`), and succeeded when the account root created the same distribution. So the certificate, its region and its chain were fine; the difference was the caller's permissions.
+- **CloudTrail evidence.** In the failing run, the execution role was denied `kms:DescribeKey` on the AWS-managed key of ACM (`aws/acm`) in us-east-1, by the region deny `DenyEverythingOutsideEuCentral1`. The role made **no ACM call** at all in that run, so the ACM reads of addendum 4 were not what was missing. In the successful run as root, ACM called `kms:DescribeKey` and `kms:CreateGrant` on that key **under the caller's identity**, and CloudFront then called `kms:Decrypt` through the grant. The key policy of `aws/acm` allows both calls to principals of this account (`CreateGrant` only through ACM in us-east-1, `kms:ViaService`), so the role needs no Allow for them, only no Deny.
+
+### The fix
+
+1. `kms:DescribeKey` and `kms:CreateGrant` join the end of the `NotAction` list of `DenyEverythingOutsideEuCentral1`.
+2. A new Deny `DenyKmsOutsideTheCertificateKeys` in `CupmarkCfnExecution` keeps that exemption narrow: it denies both actions on every resource that is **not** a key of this account in us-east-1 (`NotResource` `arn:aws:kms:us-east-1:<this account>:key/*`) whenever the requested region is not eu-central-1. Keys in other regions, keys of other accounts, aliases and wildcard resources stay denied. Every other KMS action (`Decrypt`, `Encrypt`, `ReEncrypt*`, `GenerateDataKey`, grant and key-policy management, ...) stays denied outside eu-central-1, and `kms:CreateKey` stays denied everywhere (`DenyFixedFeeAndForeignServices`).
+3. Neither policy gains a KMS Allow. A first draft added an Allow `CupmarkSiteCertificateKeyRead`; it was dropped, because the key policy already grants these calls to the account's principals.
+4. Like every Deny, the new one lives in `CupmarkCfnExecution`, so a missing second policy can only take permissions away. Both policies stay more than 1000 characters under the managed-policy size limit. `CupmarkBoundary` and the operator policies are unchanged. An admin identity applies the change with `scripts/aws/apply-guardrails.sh --apply` before the prod deploy is retried.
+
+### What this corrects
+
+- Addenda 3 and 4 were **incomplete**. Addendum 3 found that the caller needs no ACM permission; addendum 4 found that it does need ACM reads. Neither looked at the KMS calls ACM makes under the caller's identity, and those were what blocked the deploy.
+- The three ACM read allows of addendum 4 (`CupmarkSiteCertificateRead`, `CupmarkSiteCertificateList`, and their region exemption) **may be unnecessary**, because the role made no ACM call in the failing run. They are kept until a prod deploy succeeds; removing them is a later, separate change, made only with evidence that the deploy works without them.
+
+`infra/test/policies.test.ts` pins the new Deny exactly, that neither KMS call is denied on a us-east-1 key of this account and that both are denied in eu-west-1, in us-west-2 and on another account's key, that the other KMS calls stay denied outside eu-central-1, and that neither policy allows a KMS action. Its policy evaluator now supports `NotResource` and refuses (throws) on a condition key the test does not supply, so a conditioned Deny can no longer be skipped silently.
+
+Cost: none (IAM managed policies are free; the AWS-managed key `aws/acm` has no monthly fee).

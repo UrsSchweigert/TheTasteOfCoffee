@@ -16,9 +16,13 @@ interface Statement {
   readonly Effect: 'Allow' | 'Deny';
   readonly Action?: string | string[];
   readonly NotAction?: string | string[];
-  readonly Resource: string | string[];
+  readonly Resource?: string | string[];
+  readonly NotResource?: string | string[];
   readonly Condition?: Record<string, Record<string, string>>;
 }
+
+/** Condition-key values of a request, besides `aws:RequestedRegion` (for example `aws:RequestTag/project`). */
+type RequestContext = Readonly<Record<string, string>>;
 
 /** A policy file with its `${ACCOUNT}` and `${REGION}` placeholders filled in, as the script does. */
 function policy(file: string): Statement[] {
@@ -37,31 +41,68 @@ function matches(pattern: string, value: string, ignoreCase = false): boolean {
 }
 
 /**
- * Whether a statement's condition holds for a request in `region` (eu-central-1 by
- * default). Only the `aws:RequestedRegion` checks the policies use are understood; a
- * statement with any other condition is treated as not applying.
+ * Whether a statement's condition holds for a request with the given condition-key values.
+ * Only `StringEquals` and `StringNotEquals` are understood. A key the request does not
+ * carry, or any other operator, throws: silently treating the statement as not applying
+ * would hide a Deny (for example a tag condition), so the test must name the value.
  */
-function conditionHolds(s: Statement, region: string): boolean {
+function conditionHolds(s: Statement, context: RequestContext): boolean {
   return Object.entries(s.Condition ?? {}).every(([operator, keys]) =>
     Object.entries(keys).every(([key, value]) => {
-      if (key !== 'aws:RequestedRegion') return false;
-      if (operator === 'StringEquals') return value === region;
-      if (operator === 'StringNotEquals') return value !== region;
-      return false;
+      const actual = context[key];
+      if (actual === undefined) throw new Error(`${s.Sid ?? 'statement'}: the request names no value for condition key ${key}`);
+      if (operator === 'StringEquals') return value === actual;
+      if (operator === 'StringNotEquals') return value !== actual;
+      throw new Error(`${s.Sid ?? 'statement'}: condition operator ${operator} is not understood by this test`);
     }),
   );
 }
 
-/** Whether a policy allows `action` on `resource` in `region`, eu-central-1 by default (an explicit Deny wins). */
-function allows(statements: readonly Statement[], action: string, resource: string, region: string = REGION): boolean {
-  const hit = (s: Statement): boolean =>
-    conditionHolds(s, region) &&
-    list(s.Resource).some((r) => matches(r, resource)) &&
-    (s.Action !== undefined
+/**
+ * Whether `s` applies to `action` on `resource`: the action (or NotAction) and the
+ * resource (or NotResource: every resource that does not match) first, then the condition,
+ * so a statement about other actions never needs its condition keys.
+ */
+function hit(s: Statement, action: string, resource: string, context: RequestContext): boolean {
+  if (s.Resource !== undefined && s.NotResource !== undefined) throw new Error(`${s.Sid ?? 'statement'}: both Resource and NotResource`);
+  if (s.Action !== undefined && s.NotAction !== undefined) throw new Error(`${s.Sid ?? 'statement'}: both Action and NotAction`);
+  const actionMatches =
+    s.Action !== undefined
       ? list(s.Action).some((a) => matches(a, action, true))
-      : !list(s.NotAction).some((a) => matches(a, action, true)));
-  if (statements.some((s) => s.Effect === 'Deny' && hit(s))) return false;
-  return statements.some((s) => s.Effect === 'Allow' && hit(s));
+      : !list(s.NotAction).some((a) => matches(a, action, true));
+  const resourceMatches =
+    s.NotResource !== undefined
+      ? !list(s.NotResource).some((r) => matches(r, resource))
+      : list(s.Resource).some((r) => matches(r, resource));
+  return actionMatches && resourceMatches && conditionHolds(s, context);
+}
+
+/** The Deny statements of a policy that apply to `action` on `resource` in `region`. */
+function denies(
+  statements: readonly Statement[],
+  action: string,
+  resource: string,
+  region: string = REGION,
+  context: RequestContext = {},
+): string[] {
+  const ctx = { ...context, 'aws:RequestedRegion': region };
+  return statements.filter((s) => s.Effect === 'Deny' && hit(s, action, resource, ctx)).map((s) => s.Sid ?? 'statement');
+}
+
+/**
+ * Whether a policy allows `action` on `resource` in `region`, eu-central-1 by default (an
+ * explicit Deny wins). `context` carries any other condition-key values the request has.
+ */
+function allows(
+  statements: readonly Statement[],
+  action: string,
+  resource: string,
+  region: string = REGION,
+  context: RequestContext = {},
+): boolean {
+  const ctx = { ...context, 'aws:RequestedRegion': region };
+  if (denies(statements, action, resource, region, context).length > 0) return false;
+  return statements.some((s) => s.Effect === 'Allow' && hit(s, action, resource, ctx));
 }
 
 type Json = Record<string, unknown>;
@@ -428,10 +469,13 @@ describe('CupmarkCfnExecution and the admin page CloudFront distribution (ADR 00
     expect(region?.Effect).toBe('Deny');
     expect([...cloudfront(region?.NotAction)].sort()).toEqual([...allowed].sort());
     // The whole list: the four service wildcards that predate this change, the 20 CloudFront actions,
-    // then the three ACM reads CloudFront makes with the caller's permissions (ADR 0094 addendum 4).
+    // the three ACM reads (ADR 0094 addendum 4), then the two KMS calls ACM makes under the caller's
+    // identity on the certificate's key, kept to us-east-1 keys of this account by
+    // DenyKmsOutsideTheCertificateKeys (ADR 0094 addendum 5).
     expect(list(region?.NotAction)).toEqual([
       'iam:*', 'sts:*', 'support:*', 'budgets:*', ...allowed,
       'acm:ListCertificates', 'acm:DescribeCertificate', 'acm:GetCertificate',
+      'kms:DescribeKey', 'kms:CreateGrant',
     ]);
     const create = execution.find((s) => s.Sid === 'CupmarkCloudFrontCreate');
     expect(create?.Effect).toBe('Allow');
@@ -455,12 +499,28 @@ describe('CupmarkCfnExecution and the admin page CloudFront distribution (ADR 00
   });
 
   it('lets CloudFormation manage a distribution, an access control and a headers policy of this account only', () => {
-    expect(allows(execution, 'cloudfront:CreateDistribution', '*')).toBe(true);
-    expect(allows(execution, 'cloudfront:UpdateDistribution', dist)).toBe(true);
+    const tagged = { 'aws:RequestTag/project': 'cupmark' };
+    const ours = { 'aws:ResourceTag/project': 'cupmark' };
+    expect(allows(execution, 'cloudfront:CreateDistribution', '*', REGION, tagged)).toBe(true);
+    expect(allows(execution, 'cloudfront:CreateDistribution', '*', 'us-east-1', tagged)).toBe(true);
+    expect(allows(execution, 'cloudfront:UpdateDistribution', dist, REGION, ours)).toBe(true);
     expect(allows(execution, 'cloudfront:DeleteOriginAccessControl', `arn:aws:cloudfront::${FAKE_ACCOUNT}:origin-access-control/E1`)).toBe(true);
     expect(allows(execution, 'cloudfront:UpdateResponseHeadersPolicy', `arn:aws:cloudfront::${FAKE_ACCOUNT}:response-headers-policy/p1`)).toBe(true);
-    expect(allows(execution, 'cloudfront:UpdateDistribution', 'arn:aws:cloudfront::999999999999:distribution/E1')).toBe(false);
+    expect(allows(execution, 'cloudfront:UpdateDistribution', 'arn:aws:cloudfront::999999999999:distribution/E1', REGION, ours)).toBe(false);
     expect(allows(execution, 'cloudfront:UpdateDistribution', `arn:aws:cloudfront::${FAKE_ACCOUNT}:streaming-distribution/E1`)).toBe(false);
+  });
+
+  it('denies a create without the project=cupmark request tag, and changes to a distribution tagged otherwise', () => {
+    expect(denies(execution, 'cloudfront:CreateDistribution', '*', REGION, { 'aws:RequestTag/project': 'other' })).toEqual(['DenyCloudFrontUntaggedCreate']);
+    expect(allows(execution, 'cloudfront:CreateDistribution', '*', 'us-east-1', { 'aws:RequestTag/project': 'other' })).toBe(false);
+    for (const action of ['cloudfront:UpdateDistribution', 'cloudfront:DeleteDistribution', 'cloudfront:TagResource', 'cloudfront:UntagResource']) {
+      expect(denies(execution, action, dist, REGION, { 'aws:ResourceTag/project': 'derschweigert' }), action).toEqual(['DenyCloudFrontForeignDistributions']);
+    }
+  });
+
+  it('refuses to guess a condition key the request does not name (a hidden Deny would pass silently)', () => {
+    expect(() => allows(execution, 'cloudfront:CreateDistribution', '*')).toThrow(/aws:RequestTag\/project/);
+    expect(() => allows(execution, 'cloudfront:UpdateDistribution', dist)).toThrow(/aws:ResourceTag\/project/);
   });
 
   it('refuses untagged creates and changes to distributions not tagged project=cupmark (invariant 9)', () => {
@@ -489,6 +549,7 @@ describe('CupmarkCfnExecution split into two managed policies (ADR 0094 addendum
     expect(executionExtra.filter((s) => s.Effect === 'Deny')).toEqual([]);
     expect(executionMain.filter((s) => s.Effect === 'Deny').map((s) => s.Sid)).toEqual([
       'DenyEverythingOutsideEuCentral1',
+      'DenyKmsOutsideTheCertificateKeys',
       'DenyFixedFeeAndForeignServices',
       'DenyCloudFrontUntaggedCreate',
       'DenyCloudFrontForeignDistributions',
@@ -528,7 +589,7 @@ describe('CupmarkCfnExecution and the site certificate in us-east-1 (ADR 0094 ad
   ];
   const acmAllowed = execution.filter((s) => s.Effect === 'Allow').flatMap((s) => list(s.Action)).filter((a) => /^acm:/i.test(a));
 
-  it('allows exactly the three ACM reads CloudFront makes with the caller\'s permissions, and no ACM wildcard', () => {
+  it('allows exactly the three ACM reads (kept until a deploy shows whether they are needed, addendum 5), and no ACM wildcard', () => {
     expect([...acmAllowed].sort()).toEqual([...READS].sort());
     expect(acmAllowed.filter((a) => a.includes('*'))).toEqual([]);
     expect(executionMain.filter((s) => s.Effect === 'Allow').flatMap((s) => list(s.Action)).filter((a) => /^acm:/i.test(a))).toEqual([]);
@@ -578,7 +639,7 @@ describe('CupmarkCfnExecution and the site certificate in us-east-1 (ADR 0094 ad
     for (const read of READS) expect(denied.some((d) => matches(d, read, true)), read).toBe(false);
   });
 
-  it('exempts only the three ACM reads from the region deny, and denies other ACM calls outside eu-central-1', () => {
+  it('exempts no ACM action but the three reads from the region deny, and denies other ACM calls outside eu-central-1', () => {
     const region = executionMain.find((s) => s.Sid === 'DenyEverythingOutsideEuCentral1');
     expect(list(region?.NotAction).filter((a) => /^acm:/i.test(a))).toEqual(READS);
     for (const action of ['acm:ListTagsForCertificate', 'acm:GetAccountConfiguration', 'acm:SearchCertificates']) {
@@ -600,12 +661,98 @@ describe('CupmarkCfnExecution and the site certificate in us-east-1 (ADR 0094 ad
     }
   });
 
-  it('allows nothing else outside eu-central-1 than before: IAM, budgets, the 20 CloudFront actions and the three ACM reads', () => {
+  it('allows nothing else outside eu-central-1 than before: IAM, budgets, the 20 CloudFront actions, the three ACM reads and the two KMS calls on the certificate key', () => {
     const region = executionMain.find((s) => s.Sid === 'DenyEverythingOutsideEuCentral1');
     const exempt = list(region?.NotAction);
-    expect(exempt.filter((a) => !/^(cloudfront|acm):/.test(a))).toEqual(['iam:*', 'sts:*', 'support:*', 'budgets:*']);
+    expect(exempt.filter((a) => !/^(cloudfront|acm):/.test(a))).toEqual(['iam:*', 'sts:*', 'support:*', 'budgets:*', 'kms:DescribeKey', 'kms:CreateGrant']);
+    expect(exempt.filter((a) => /^kms:/i.test(a) && a.includes('*'))).toEqual([]);
     for (const action of ['dynamodb:PutItem', 's3:CreateBucket', 'lambda:CreateFunction', 'ssm:GetParameter']) {
       expect(allows(execution, action, '*', 'us-east-1'), action).toBe(false);
     }
+  });
+});
+
+describe('CupmarkCfnExecution and the key of the site certificate in us-east-1 (ADR 0094 addendum 5)', () => {
+  // ACM calls KMS under the caller's identity when CloudFront attaches the certificate:
+  // DescribeKey on the AWS-managed key aws/acm, then CreateGrant for CloudFront. The key
+  // policy grants both to principals of this account, so the role needs no Allow, only
+  // no Deny on that key.
+  const CERT_KEY_CALLS = ['kms:DescribeKey', 'kms:CreateGrant'];
+  const key = (region: string, account: string = FAKE_ACCOUNT): string =>
+    `arn:aws:kms:${region}:${account}:key/1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d`;
+
+  it('has the KMS Deny that keeps the exemption to us-east-1 keys of this account, exactly', () => {
+    expect(executionMain.find((s) => s.Sid === 'DenyKmsOutsideTheCertificateKeys')).toEqual({
+      Sid: 'DenyKmsOutsideTheCertificateKeys',
+      Effect: 'Deny',
+      Action: CERT_KEY_CALLS,
+      NotResource: `arn:aws:kms:us-east-1:${FAKE_ACCOUNT}:key/*`,
+      Condition: { StringNotEquals: { 'aws:RequestedRegion': REGION } },
+    });
+  });
+
+  it('denies neither call on a us-east-1 key of this account', () => {
+    for (const action of CERT_KEY_CALLS) {
+      expect(denies(execution, action, key('us-east-1'), 'us-east-1'), action).toEqual([]);
+    }
+  });
+
+  it('denies both calls on keys in other regions and on another account\'s key', () => {
+    for (const action of CERT_KEY_CALLS) {
+      for (const region of ['eu-west-1', 'us-west-2']) {
+        expect(denies(execution, action, key(region), region), `${action} ${region}`).toEqual(['DenyKmsOutsideTheCertificateKeys']);
+        expect(allows(execution, action, key(region), region), `${action} ${region}`).toBe(false);
+      }
+      expect(denies(execution, action, key('us-east-1', '999999999999'), 'us-east-1'), `${action} other account`).toEqual([
+        'DenyKmsOutsideTheCertificateKeys',
+      ]);
+      // An alias or a wildcard resource is no key of this account in us-east-1 either.
+      expect(denies(execution, action, `arn:aws:kms:us-east-1:${FAKE_ACCOUNT}:alias/aws/acm`, 'us-east-1'), `${action} alias`).toEqual([
+        'DenyKmsOutsideTheCertificateKeys',
+      ]);
+      expect(denies(execution, action, '*', 'us-east-1'), `${action} *`).toEqual(['DenyKmsOutsideTheCertificateKeys']);
+    }
+  });
+
+  it('keeps every other KMS call denied outside eu-central-1, also on the certificate key', () => {
+    for (const action of ['kms:Decrypt', 'kms:Encrypt', 'kms:CreateKey', 'kms:ReEncryptFrom', 'kms:ReEncryptTo', 'kms:GenerateDataKey', 'kms:RetireGrant', 'kms:RevokeGrant', 'kms:PutKeyPolicy']) {
+      for (const region of ['us-east-1', 'eu-west-1', 'us-west-2']) {
+        for (const resource of [key(region), '*']) {
+          expect(denies(execution, action, resource, region), `${action} ${region} ${resource}`).toContain('DenyEverythingOutsideEuCentral1');
+          expect(allows(execution, action, resource, region), `${action} ${region} ${resource}`).toBe(false);
+        }
+      }
+    }
+    expect(denies(execution, 'kms:CreateKey', '*')).toEqual(['DenyFixedFeeAndForeignServices']);
+  });
+
+  it('allows no KMS action in either policy: the key policy of aws/acm grants the two calls', () => {
+    const kmsAllowed = (statements: readonly Statement[]): string[] =>
+      statements.filter((s) => s.Effect === 'Allow').flatMap((s) => [...list(s.Action), ...list(s.NotAction)]).filter((a) => /^kms:/i.test(a) || a === '*');
+    expect(kmsAllowed(executionExtra)).toEqual([]);
+    expect(kmsAllowed(executionMain)).toEqual([]);
+    expect(executionExtra.some((s) => s.Sid === 'CupmarkSiteCertificateKeyRead')).toBe(false);
+    for (const action of CERT_KEY_CALLS) {
+      expect(allows(execution, action, key('us-east-1'), 'us-east-1'), action).toBe(false);
+      expect(allows(execution, action, key(REGION)), action).toBe(false);
+    }
+  });
+});
+
+describe('the test helper', () => {
+  const s = (extra: Partial<Statement>): Statement[] => [{ Effect: 'Deny', Action: 'kms:DescribeKey', ...extra }, { Effect: 'Allow', Action: '*', Resource: '*' }];
+
+  it('applies a NotResource Deny to the resources it does not name, and only to those', () => {
+    const deny = s({ NotResource: 'arn:aws:kms:us-east-1:1:key/*' });
+    expect(allows(deny, 'kms:DescribeKey', 'arn:aws:kms:us-east-1:1:key/k')).toBe(true);
+    expect(allows(deny, 'kms:DescribeKey', 'arn:aws:kms:eu-west-1:1:key/k')).toBe(false);
+    expect(allows(deny, 'kms:Decrypt', 'arn:aws:kms:eu-west-1:1:key/k')).toBe(true);
+  });
+
+  it('throws on a condition key or operator it does not understand, instead of skipping the statement', () => {
+    expect(() => allows(s({ Resource: '*', Condition: { StringEquals: { 'kms:ViaService': 'acm.us-east-1.amazonaws.com' } } }), 'kms:DescribeKey', '*')).toThrow(/kms:ViaService/);
+    expect(() => allows(s({ Resource: '*', Condition: { Bool: { 'kms:GrantIsForAWSResource': 'true' } } }), 'kms:DescribeKey', '*', REGION, { 'kms:GrantIsForAWSResource': 'true' })).toThrow(/Bool/);
+    // ... but a statement about another action never needs its keys.
+    expect(allows(s({ Resource: '*', Condition: { StringEquals: { 'kms:ViaService': 'x' } } }), 'kms:Decrypt', '*')).toBe(true);
   });
 });
