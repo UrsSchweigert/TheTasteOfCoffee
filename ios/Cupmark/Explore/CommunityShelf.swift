@@ -120,9 +120,10 @@ extension CommunityShelfBag {
     }
 }
 
-/// The community shelf (M7-T127, M14-T49): the best community coffees on a board of the title shelf, four to a board's
-/// width, scrolled sideways for the fifth. A bag opens the coffee's community page. Identifiers: `home-community-shelf`,
-/// `home-community-bag`.
+/// The community shelf (M7-T127, M14-T49, M14-T54): the best community coffees on pages of the title shelf's board, four
+/// to a page, swiped sideways from page to page with page dots under them (owner, 2026-12-10: a paginated swipe shelf,
+/// not one long board). A bag opens the coffee's community page. Identifiers: `home-community-shelf` (each page),
+/// `home-community-pages`, `home-community-bag`.
 struct CommunityShelfBoard: View {
     let bags: [CommunityShelfBag]
     let pictures: CataloguePictureLoader?
@@ -132,7 +133,7 @@ struct CommunityShelfBoard: View {
     @Environment(\.locale) private var locale
 
     var body: some View {
-        HomeShelfBoard(
+        HomeShelfPagedBoard(
             layout: layout,
             bags: bags.map { $0.item(locale: locale) },
             looks: looks,

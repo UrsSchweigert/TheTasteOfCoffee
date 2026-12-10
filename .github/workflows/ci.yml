@@ -141,6 +141,13 @@ jobs:
           fi
           echo "ios=$ios ($reason)"
           echo "ios=$ios" >> "$GITHUB_OUTPUT"
+      # A pull request that changes the app changes the notes of "What's new" too (M14-T55), so the
+      # screen of the next build is never the old one. Plain Node, no install.
+      - name: What's new follows the app
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/check-whats-new.mjs --diff-only --base "$BASE_SHA"
 
   workflow-lint:
     name: workflow-lint
@@ -228,6 +235,11 @@ jobs:
         run: node scripts/generate-ios-api.mjs --check
       - name: iOS String Catalog is complete
         run: node scripts/check-ios-strings.mjs
+      # "What's new" shows the newest release of one notes file (M14-T55): the file and its checks.
+      - name: What's new notes tests
+        run: node --test scripts/check-whats-new.test.mjs
+      - name: What's new notes are complete
+        run: node scripts/check-whats-new.mjs
       # The hand-written project file and scheme (M2-T33): every id defined once
       # and referenced ids defined, and both test targets in the test action.
       - name: iOS project file is consistent

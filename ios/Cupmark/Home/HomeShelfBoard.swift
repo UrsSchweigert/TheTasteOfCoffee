@@ -39,7 +39,7 @@ struct HomeShelfBoardLayout: Equatable, Sendable {
     /// Points per art pixel: the title scene's (its width limit, and its height limit of a fifth of the screen).
     let scale: CGFloat
     let bagsPerBoard: Int
-    let content: HomeShelfBoardContent
+    private(set) var content: HomeShelfBoardContent
     let columnWidth: CGFloat
     /// The bags' growth at the accessibility text sizes (1 otherwise).
     let growth: CGFloat
@@ -132,6 +132,61 @@ struct HomeShelfBoardLayout: Equatable, Sendable {
     func heightShare(screenHeight: CGFloat) -> CGFloat {
         screenHeight > 0 ? boardHeight / screenHeight : 0
     }
+
+    // MARK: - Pages (M14-T54)
+
+    /// The bags one page of a paged shelf holds: `bagsPerBoard`, or fewer where the larger bags of the accessibility
+    /// sizes do not fit the column; never less than one. A page is one board of the column's width that never scrolls.
+    var bagsPerPage: Int {
+        // A hair of tolerance: four bags fill the column exactly, and the division may land just under 4.
+        let fitting = Int(((columnWidth - 2 * endInset + tileGap) / max(bagWidth + tileGap, 1) + 0.001).rounded(.down))
+        return max(1, min(bagsPerBoard, fitting))
+    }
+
+    /// The same shelf with `count` bags: the layout of one page.
+    func page(holding count: Int) -> HomeShelfBoardLayout {
+        var page = self
+        page.content = .bags(count)
+        return page
+    }
+}
+
+/// The pages of a paged shelf (M14-T54, owner 2026-12-10: "a paginated swipe shelf"): the bags in the server's order,
+/// `perPage` to a page, the last page holding the rest. Pure, so it is tested without a view.
+struct HomeShelfPages: Equatable, Sendable {
+    /// The bags of each page, as index ranges into the list.
+    let pages: [Range<Int>]
+
+    init(count: Int, perPage: Int) {
+        let size = max(1, perPage)
+        let total = max(0, count)
+        pages = stride(from: 0, to: total, by: size).map { start in start..<min(start + size, total) }
+    }
+
+    var pageCount: Int { pages.count }
+    /// Whether the shelf has page dots: only with more than one page.
+    var showsDots: Bool { pageCount > 1 }
+
+    /// The page that holds the bag at `index`, nil outside the list.
+    func page(of index: Int) -> Int? {
+        pages.firstIndex { $0.contains(index) }
+    }
+
+    /// `page` kept inside the pages (a list that got shorter while a later page was shown).
+    func clamped(_ page: Int) -> Int {
+        min(max(0, page), max(0, pageCount - 1))
+    }
+
+    /// The height of a paged shelf: the board, and the row of page dots under it when there is more than one page.
+    func height(board: CGFloat) -> CGFloat {
+        guard pageCount > 0 else {
+            return 0
+        }
+        return board + (showsDots ? HomeShelfPages.dotsHeight : 0)
+    }
+
+    /// The row of page dots: a 44 pt target.
+    static let dotsHeight: CGFloat = 44
 }
 
 /// One bag of a lower shelf (M14-T49): what its label says and what VoiceOver reads. Catalogue and server text,
@@ -165,7 +220,7 @@ struct HomeShelfBoard: View {
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            board
+            HomeShelfPlank(layout: layout, bags: bags, looks: looks, prefix: prefix, bagIdentifier: bagIdentifier, read: read, open: open)
                 .homeColumnMarker("\(prefix)-shelf")
                 .padding(.horizontal, HomeColumn.inset)
         }
@@ -175,8 +230,124 @@ struct HomeShelfBoard: View {
         .accessibilityLabel(Text(L10n.homeShelfSpoken))
         .accessibilityIdentifier("\(prefix)-shelf")
     }
+}
 
-    private var board: some View {
+/// A paged lower shelf (M14-T54, `docs/design/home-shelf-boards.md`, owner 2026-12-10): pages of the shelf, each one
+/// board of the column's width with up to `bagsPerPage` bags (four on the community's, fewer at the accessibility
+/// sizes, where the bags are larger), swiped sideways from page to page, with page dots under them when there is more
+/// than one page. Each page is a container VoiceOver names once ("On a shelf"); the dots are one adjustable element
+/// that reads the page position ("1 of 2") and turns the page. A page change is a plain jump with Reduce Motion.
+/// Identifiers: `<prefix>-shelf` (each page), `<prefix>-pages` (the dots).
+struct HomeShelfPagedBoard: View {
+    let layout: HomeShelfBoardLayout
+    let bags: [HomeShelfBagItem]
+    let looks: NewTodayLooks
+    let prefix: String
+    let bagIdentifier: String
+    let read: NewTodayLooks.ReadPicture?
+    let open: (HomeShelfBagItem) -> Void
+    @State private var page: Int? = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var pages: HomeShelfPages {
+        HomeShelfPages(count: bags.count, perPage: layout.bagsPerPage)
+    }
+
+    var body: some View {
+        let pages = pages
+        let current = pages.clamped(page ?? 0)
+        VStack(spacing: 0) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    ForEach(Array(pages.pages.enumerated()), id: \.offset) { index, range in
+                        HomeShelfPlank(
+                            layout: layout.page(holding: range.count),
+                            bags: Array(bags[range]),
+                            looks: looks,
+                            prefix: prefix,
+                            bagIdentifier: bagIdentifier,
+                            read: read,
+                            open: open
+                        )
+                        .homeColumnMarker("\(prefix)-shelf")
+                        .padding(.horizontal, HomeColumn.inset)
+                        .containerRelativeFrame(.horizontal, alignment: .leading)
+                        .accessibilityElement(children: .contain)
+                        .accessibilityLabel(Text(L10n.homeShelfSpoken))
+                        .accessibilityIdentifier("\(prefix)-shelf")
+                        .id(index)
+                    }
+                }
+                .scrollTargetLayout()
+            }
+            .scrollTargetBehavior(.paging)
+            .scrollPosition(id: $page)
+            .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+            .frame(height: layout.boardHeight)
+            if pages.showsDots {
+                dots(pages, current: current)
+            }
+        }
+        .onChange(of: bags.count) {
+            // A shorter list (a new ranking) never leaves the shelf on a page that is gone.
+            page = self.pages.clamped(page ?? 0)
+        }
+    }
+
+    private func dots(_ pages: HomeShelfPages, current: Int) -> some View {
+        HStack(spacing: 8) {
+            ForEach(0..<pages.pageCount, id: \.self) { index in
+                Circle()
+                    .fill(index == current ? Theme.cream : Theme.cream.opacity(0.4))
+                    .frame(width: 8, height: 8)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minWidth: 44, minHeight: 32)
+        .marblePlate(cornerRadius: HomeColumn.cornerRadius)
+        .frame(maxWidth: .infinity, minHeight: HomeShelfPages.dotsHeight)
+        .contentShape(Rectangle())
+        // One element that VoiceOver adjusts, as the title shelf's dots: swipe up for the next page, down for the previous.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(L10n.homeCarouselPages))
+        .accessibilityValue(Text(verbatim: L10n.homeCarouselPosition((current + 1).formatted(), of: pages.pageCount.formatted())))
+        .accessibilityHint(Text(L10n.homeCarouselAdjustHint))
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment:
+                turn(to: current + 1, of: pages)
+            case .decrement:
+                turn(to: current - 1, of: pages)
+            @unknown default:
+                break
+            }
+        }
+        .accessibilityIdentifier("\(prefix)-pages")
+    }
+
+    private func turn(to target: Int, of pages: HomeShelfPages) {
+        let next = pages.clamped(target)
+        if reduceMotion {
+            page = next
+        } else {
+            withAnimation(.easeInOut(duration: 0.25)) {
+                page = next
+            }
+        }
+    }
+}
+
+/// One board of a lower shelf: the back layer, the bags each with its shadow, the front layer (M14-T49).
+private struct HomeShelfPlank: View {
+    let layout: HomeShelfBoardLayout
+    let bags: [HomeShelfBagItem]
+    let looks: NewTodayLooks
+    let prefix: String
+    let bagIdentifier: String
+    let read: NewTodayLooks.ReadPicture?
+    let open: (HomeShelfBagItem) -> Void
+
+    var body: some View {
         ZStack(alignment: .topLeading) {
             layer(Theme.Art.shelfBack, top: layout.backTop, height: layout.backHeight)
             ForEach(Array(bags.enumerated()), id: \.element.id) { index, item in

@@ -40,6 +40,19 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertTrue(screen(in: again).waitForExistence(timeout: 30), "What's new did not show again at the next start")
     }
 
+    /// M14-T55: the sheet shows the newest release of the notes file in the build (here release 2), not the first
+    /// release's lines that every build showed while the lines were looked up by the unchanged short version.
+    @MainActor
+    func testTheSheetShowsTheNewestReleaseOfTheBuild() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, reset, hidden, "0.0.1 (1)"])
+        XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "What's new did not appear after an update")
+        let lines = app.descendants(matching: .any).matching(identifier: "whats-new-line")
+        XCTAssertTrue(lines.firstMatch.waitForExistence(timeout: 5))
+        let first = lines.element(boundBy: 0).label
+        XCTAssertTrue(first.contains("Home now appears in one go"), "the newest release: '\(first)'")
+        XCTAssertFalse(first.contains("Rate faster"), "not the first release's lines")
+    }
+
     /// M7-T143: the same, closed by a swipe down instead of Got it.
     @MainActor
     func testTheTickHidesItWhenTheSheetIsSwipedAway() throws {

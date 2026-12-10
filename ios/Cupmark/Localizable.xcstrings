@@ -17506,8 +17506,8 @@
         }
       }
     },
-    "whats_new.v0_1_0.line1" : {
-      "comment" : "What's new, line 1 of version 0.1.0: the rating in two layers. Plain words, no technical terms.",
+    "whats_new.r1.line1" : {
+      "comment" : "What's new, line 1 of release 1 (the version 0.1.0 lines): the rating in two layers. Plain words, no technical terms.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -17524,8 +17524,8 @@
         }
       }
     },
-    "whats_new.v0_1_0.line2" : {
-      "comment" : "What's new, line 2 of version 0.1.0: chips and wheels for the brew numbers.",
+    "whats_new.r1.line2" : {
+      "comment" : "What's new, line 2 of release 1 (the version 0.1.0 lines): chips and wheels for the brew numbers.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -17542,8 +17542,8 @@
         }
       }
     },
-    "whats_new.v0_1_0.line3" : {
-      "comment" : "What's new, line 3 of version 0.1.0: the roaster's text and the Highlight of the day.",
+    "whats_new.r1.line3" : {
+      "comment" : "What's new, line 3 of release 1 (the version 0.1.0 lines): the roaster's text and the Highlight of the day.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -17560,8 +17560,8 @@
         }
       }
     },
-    "whats_new.v0_1_0.line4" : {
-      "comment" : "What's new, line 4 of version 0.1.0: numbers of other people from three raters, see-through cards.",
+    "whats_new.r1.line4" : {
+      "comment" : "What's new, line 4 of release 1 (the version 0.1.0 lines): numbers of other people from three raters, see-through cards.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -17574,6 +17574,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Numbers from other people appear once three of them have rated a coffee. Cards are see-through now."
+          }
+        }
+      }
+    },
+    "whats_new.r2.line1" : {
+      "comment" : "What's new, line 1 of release 2 (M14-T48): the title screen appears at once instead of in pieces. Plain words, no technical terms.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Start“ erscheint jetzt in einem Zug, ohne dass Teile nachrutschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home now appears in one go, without parts jumping in later."
+          }
+        }
+      }
+    },
+    "whats_new.r2.line2" : {
+      "comment" : "What's new, line 2 of release 2 (M14-T49, M14-T54): the lower shelves of the title screen; the community shelf is swiped page by page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Highlight des Tages und die Kaffees der Community stehen in Holzregalen; wische im Community-Regal für mehr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Highlight of the day and the community coffees stand on wooden shelves; swipe the community shelf for more."
+          }
+        }
+      }
+    },
+    "whats_new.r2.line3" : {
+      "comment" : "What's new, line 3 of release 2 (M14-T52): a coffee added from a roaster's list wears its own package picture on the shelf.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Kaffee aus der Liste einer Rösterei sieht in deinem Regal jetzt aus wie seine Packung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A coffee you add from a roaster's list now looks like its own bag on your shelf."
+          }
+        }
+      }
+    },
+    "whats_new.r2.line4" : {
+      "comment" : "What's new, line 4 of release 2 (M14-T53, M14-T55): one clear mark of one size for roasters and coffee houses; these notes follow every new build.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röstereien und Cafés in der Nähe haben klare Zeichen in einer Größe, und diese Hinweise passen jetzt immer zu deiner App."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters and coffee houses nearby have clear marks of one size, and these notes now always match your app."
           }
         }
       }

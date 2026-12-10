@@ -100,6 +100,31 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertGreaterThan(markPixels(in: cityless, white: true), 15, "the unrecognised row has no coffeeDB mark")
     }
 
+    /// M14-T53 (owner, 2026-12-10: "please use three different icons. Apple and CoffeeDB roasters: you have the icon. A cup
+    /// shall be a coffee house"): on the nearby strips a coffeeDB roaster wears coffeeDB's white mark as on the rows, an
+    /// Apple Maps roaster the cream drum and a coffee house the cream cup, each in the same 42 pt tile at the tile's
+    /// leading edge (the box sizes are measured by `PlaceSourceMarkTests`; here the pixels say which mark is drawn).
+    @MainActor
+    func testTheStripsMarkEachKindOfPlace() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+        let berlin = app.buttons["nearby-roaster-\(berlinRoaster)"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(berlin, in: app, attempts: 25), "the CoffeeDB tile")
+        XCTAssertGreaterThan(markPixels(in: berlin, white: true), 15, "the coffeeDB roaster's tile has coffeeDB's mark")
+        XCTAssertEqual(markPixels(in: berlin, white: false), 0, "not the drum")
+        let roaster = app.buttons.matching(identifier: "nearby-tile").matching(NSPredicate(format: "label BEGINSWITH %@", "Fixture Roastery")).firstMatch
+        XCTAssertTrue(roaster.exists, "an Apple Maps roaster")
+        XCTAssertGreaterThan(markPixels(in: roaster, white: false, leading: 10), 15, "the Apple Maps roaster has the drum")
+        XCTAssertEqual(markPixels(in: roaster, white: true, leading: 10), 0, "not coffeeDB's mark")
+        let cafe = app.buttons.matching(identifier: "nearby-tile").matching(NSPredicate(format: "label BEGINSWITH %@", "Fixture Cafe")).firstMatch
+        XCTAssertTrue(UITestKit.scrollUntilHittable(cafe, in: app, attempts: 10), "a coffee house")
+        XCTAssertGreaterThan(markPixels(in: cafe, white: false, leading: 10), 15, "the coffee house has the cup")
+        XCTAssertEqual(markPixels(in: cafe, white: true, leading: 10), 0)
+        let strips = XCTAttachment(screenshot: app.screenshot())
+        strips.name = "nearby strips, one mark per kind"
+        strips.lifetime = .keepAlways
+        add(strips)
+    }
+
     /// The same at the largest text size: the tile grows with the text, never beyond 1.6 times, and the row still wraps.
     @MainActor
     func testTheSourceMarkSurvivesTheLargestTextSize() throws {
@@ -116,12 +141,13 @@ final class RoastersNearMeUITests: XCTestCase {
     /// (255/255/255, coffeeDB's mark) or cream (Theme.cream, 243/227/200, the roaster icon). The tile is 42 pt at the default
     /// text size and grows with it (at most 1.6 times), so the box is `tile` points square; the colour windows are tight enough
     /// that light text or a light background elsewhere does not match.
-    private func markPixels(in element: XCUIElement, white: Bool, tile: Double = 42) -> Int {
+    private func markPixels(in element: XCUIElement, white: Bool, tile: Double = 42, leading: Double = 0) -> Int {
         guard let cgImage = element.screenshot().image.cgImage else { return 0 }
         let scale = Double(cgImage.width) / Double(max(element.frame.width, 1))
         let side = Int(tile * scale)
+        let left = Int(leading * scale)
         let top = max((cgImage.height - side) / 2, 0)
-        let box = CGRect(x: 0, y: top, width: min(side, cgImage.width), height: min(side, cgImage.height - top))
+        let box = CGRect(x: left, y: top, width: min(side, cgImage.width - left), height: min(side, cgImage.height - top))
         guard box.width > 0, box.height > 0, let cropped = cgImage.cropping(to: box) else { return 0 }
         var pixels = [UInt8](repeating: 0, count: cropped.width * cropped.height * 4)
         guard let context = CGContext(

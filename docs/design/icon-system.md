@@ -122,6 +122,7 @@ Chevrons stay system symbols: `chevron.right`, `.body.weight(.semibold)`, `Theme
 | a bag, your bags, a coffee | `IconBean` (template) | unchanged |
 | a roaster: a place Apple Maps found (no catalogue record) | `IconRoasterMark` in a source tile | the amber bean on the nearby tile |
 | a coffeeDB record | `LogoCoffeeDBMarkWhite` in a source tile | the roaster drum on the nearby strip and the roaster page header (see "decided by the lead" below) |
+| a coffee house (coffee bar) Apple Maps found | `IconCupShot` in a source tile (M14-T53, owner 2026-12-10: "a cup shall be a coffee house"; the set has no plain cup, so the Brew Shot's cup stands in until one is drawn and approved) | the amber bean on the nearby coffee shop tile |
 | More Artisans (roasters) | `IconRoasterMark` (row family), the same meaning: a roaster | `IconSeal` |
 | verified | `IconSeal` | unchanged |
 | reset the timer | `IconReset` | unchanged |
@@ -299,7 +300,7 @@ Recorded in the addendum of ADR 0032 of 2026-12-09:
 Decided by the owner on 2026-12-09: option A of section 6 (our own set, redrawn in one style, preview approved before assets are replaced).
 
 Two points need a fact checked or are the owner's to veto at the phone check:
-1. Using the coffeeDB mark on the nearby strip and the roaster page header. M7-T140 already bundles and shows it on rows. Its licence note in `ios/README.md` must cover these places too; if it does not, the drum stays there and Apple places get the bean as today.
+1. Using the coffeeDB mark on the nearby strip and the roaster page header. M7-T140 already bundles and shows it on rows. Its licence note in `ios/README.md` must cover these places too; if it does not, the drum stays there and Apple places get the bean as today. Settled by M14-T53 (owner, 2026-12-10: "please use three different icons. Apple and CoffeeDB roasters: you have the icon"): the switch is on, a coffeeDB roaster wears coffeeDB's mark on the rows, the strip and its page header, an Apple Maps roaster the drum and a coffee house the cup, all through one view (`PlaceSourceMark`, `Catalogue/CatalogueSourceMark.swift`) in the same source tile.
 2. The delete icons stay system red. The `ErrorText` recommendation is written down, not applied.
 
 ## 8. How it is checked (M14-T42)

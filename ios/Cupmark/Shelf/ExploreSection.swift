@@ -248,8 +248,9 @@ struct CommunitySection: View {
             HomeSectionHead(title: L10n.homeCommunityHeader, identifier: "home-community-header")
                 .homeRow(above: .block)
             if shelfPhase == .placeholder {
-                // The board's exact height, empty (M14-T48, M14-T49).
-                HomePlaceholder(height: layout(.bags(CommunityShelfModel.maximumBags)).boardHeight)
+                // The shelf's exact height for the most bags, empty (M14-T48, M14-T49): its board and, with more than one
+                // page, the page dots (M14-T54).
+                HomePlaceholder(height: CommunitySection.height(layout(.bags(CommunityShelfModel.maximumBags)), bags: CommunityShelfModel.maximumBags))
                     .homeRow(above: .item, horizontal: 0)
             } else if !shelf.bags.isEmpty {
                 CommunityShelfBoard(bags: shelf.bags, pictures: pictures, looks: looks, layout: layout(.bags(shelf.bags.count)))
@@ -267,6 +268,11 @@ struct CommunitySection: View {
             }
             .homeRow(above: .item)
         }
+    }
+
+    /// The height of the paged community shelf holding `bags` bags.
+    static func height(_ layout: HomeShelfBoardLayout, bags: Int) -> CGFloat {
+        HomeShelfPages(count: bags, perPage: layout.bagsPerPage).height(board: layout.boardHeight)
     }
 
     private func layout(_ content: HomeShelfBoardContent) -> HomeShelfBoardLayout {

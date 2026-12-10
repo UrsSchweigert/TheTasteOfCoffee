@@ -34,6 +34,20 @@ The board's height is the title scene's formula with the board's bag: bag height
 - Fewer bags than the board holds: the board is not stretched and the bags keep their size; they stand from the leading end in the server's order, the rest of the board is empty wood (owner, 2026-12-10). One Highlight bag stands at the place of the first of three.
 - More bags than fit (the fifth community bag; at the largest text sizes, below): the board scrolls sideways as one piece, bags and wood together. The scroll view is as wide as the screen with the column's 16 pt content margin (a kind D strip of `home-element-system.md`): at rest the board starts on the column; scrolled, it runs to the screen's edge, and a bag cut by the edge is the sign that it scrolls. A board that fits does not bounce.
 - The order is the server's (the day's order, the ranking's places); the phone never reorders.
+- The community shelf does not scroll as one long board any more: see "Pages of the community shelf" (M14-T54). The paragraph above stays true for the Highlight's board.
+
+## Pages of the community shelf (M14-T54)
+
+Owner, 2026-12-10, after the phone check: "The community coffees are on a giant shelf rather than a paginated swipe shelf." The community bags now stand on pages of the shelf (`HomeShelfPagedBoard`, the pure model `HomeShelfPages` in `Home/HomeShelfBoard.swift`):
+
+- Each page is one board of the column's width, the same art, height, bag size, label and shadow as above, holding up to four bags (`communityBagsPerBoard`). The last page holds the rest and leaves the rest of its board empty, as a board with fewer bags always did. No bags: no shelf (unchanged).
+- At the accessibility text sizes the bags are 1.3 times larger, so a page holds as many of them as fit the column (`HomeShelfBoardLayout.bagsPerPage`, at least one): a page never scrolls inside itself and no bag is cut by the screen's edge.
+- The pages sit side by side in a horizontal scroll view with the system's paging (`scrollTargetBehavior(.paging)`), each page the scroll view's width; a sideways swipe turns one page, a vertical swipe scrolls the screen. At rest a page starts on the column.
+- With more than one page the title shelf's page dots stand under the board (the same plate and dots, a 44 pt row): one VoiceOver element "Shelf pages" / "Regalseiten" with the value "1 of 2" that turns the page with a swipe up or down. One page has no dots.
+- VoiceOver: each page is a container named "On a shelf" once; each bag a button with its label and identifier as before (`home-community-bag`); each page has the identifier `home-community-shelf`, the dots `home-community-pages`.
+- Reduce Motion: a page turned by VoiceOver jumps without animation; the user's own swipe is the system's scroll.
+- While the ranking loads, the held place is as high as the shelf of five bags: the board and the dots row.
+- Checked by `HomeShelfPagesTests` (one page, several pages, a short last page, empty, no page scrolls, the held height) and `HomeShelfBoardUITests` (a swipe reaches the second page; at the largest text size every bag is on a page).
 
 ## The label on every bag
 

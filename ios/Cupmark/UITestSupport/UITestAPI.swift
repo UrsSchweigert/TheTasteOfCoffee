@@ -131,6 +131,13 @@ enum UITestAPI {
             if path == "/beans/\(UITestFixtures.describedBeanID)", let body = try? JSONEncoder().encode(UITestFixtures.describedBean()) {
                 return (200, body)
             }
+            if mode == .many, let id = UITestFixtures.moreRankedBeanIDs.first(where: { path == "/beans/\($0)" }) {
+                var bean = UITestFixtures.describedBean()
+                bean.beanId = id
+                if let body = try? JSONEncoder().encode(bean) {
+                    return (200, body)
+                }
+            }
         }
         if method == "GET", path == "/catalogue_images/\(UITestFixtures.catalogueImageID)", UITestFixtures.hasPackagePhotos {
             // The catalogue bean's Open Food Facts picture (M2-T129): a JPEG, as the server copies it.
@@ -271,6 +278,8 @@ enum UITestCommunityMode: String, Sendable {
 enum UITestRankingsMode: String, Sendable {
     /// Status `ok`: the two fixture beans and one bean the catalogue cannot read, best first.
     case ok
+    /// Status `ok` with five beans that can all be read (M14-T54): the community shelf's four and a second page.
+    case many
     /// Status `ok` with no item: nothing ranks yet.
     case empty
     /// Status `not_available`: the ranking is too old.
@@ -293,6 +302,14 @@ enum UITestRankingsMode: String, Sendable {
                 API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9),
                 API.RankingItem(beanId: UITestFixtures.unreadBeanID, overall: 3.6),
             ])
+        case .many:
+            let more = UITestFixtures.moreRankedBeanIDs.enumerated().map { index, id in
+                API.RankingItem(beanId: id, overall: 3.5 - Double(index) * 0.2)
+            }
+            page = API.RankingPage(status: .ok, items: [
+                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2),
+                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9),
+            ] + more)
         case .empty:
             page = API.RankingPage(status: .ok, items: [])
         case .notAvailable:

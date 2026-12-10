@@ -52,6 +52,9 @@ enum UITestFixtures {
     static let rankingsArgument = "-CupmarkUITestRankings"
     /// A ranked bean the catalogue cannot read (its `GET /beans/<id>` answers 503): Explore shows a plain title for it.
     static let unreadBeanID = "01JD00000000000000000000B9"
+    /// Three more ranked beans of the `many` ranking (M14-T54), so the community shelf has a second page: each answers as
+    /// the described bean under its own id.
+    static let moreRankedBeanIDs = ["01JD00000000000000000000BA", "01JD00000000000000000000BB", "01JD00000000000000000000BC"]
 
     /// Launch argument (M2-T125, M2-T129): on the describe screen a made-up label photo is attached; on the `shelf`
     /// launch the first bag has its own label photo on the device and the catalogue bean has an Open Food Facts picture

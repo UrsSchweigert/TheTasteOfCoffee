@@ -365,10 +365,10 @@ struct SettingsScreen: View {
         }
     }
 
-    /// "What's new" (M7-T136): the lines of the running version again, pushed. Only while the version has lines.
+    /// "What's new" (M7-T136, M14-T55): the lines of the installed build again, pushed. Only while it has lines.
     @ViewBuilder
     private var whatsNewRows: some View {
-        let lines = WhatsNewLines.lines(for: WhatsNewVersion().short)
+        let lines = WhatsNewLines.current()
         if !lines.isEmpty {
             NavigationLink {
                 WhatsNewScreen(lines: lines)
