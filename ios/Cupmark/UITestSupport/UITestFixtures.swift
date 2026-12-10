@@ -74,6 +74,20 @@ enum UITestFixtures {
     /// plain product shot), so the look is poor and a "New today" card is the stock bag with the whole picture on it.
     static let plainProductShotArgument = "-CupmarkUITestPlainProductShot"
 
+    /// Launch argument (M14-T48), followed by a number of seconds: `GET /catalogue_daily` answers that much later, so a
+    /// test sees "Highlight of the day" come after the loading gate's time limit.
+    static let slowDailyArgument = "-CupmarkUITestSlowDaily"
+
+    /// How long the stub waits before it answers `path`: the seconds of `slowDailyArgument` for the day's coffees,
+    /// nothing for every other request.
+    static func answerDelay(path: String) -> TimeInterval {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard path == "/catalogue_daily", let index = arguments.firstIndex(of: slowDailyArgument), index + 1 < arguments.endIndex else {
+            return 0
+        }
+        return TimeInterval(arguments[index + 1]) ?? 0
+    }
+
     /// A made-up package on a white table: a blue bag with a red band. No text: the stand-in for Vision says where
     /// words would be.
     static func packageJPEG() -> Data {

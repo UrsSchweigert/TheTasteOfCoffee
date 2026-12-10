@@ -71,6 +71,10 @@ Two variants, same plate, same edges, same chevron:
 
 State cards (searching, a note, the trial banner, the permission tile) are kind D at column width: same plate, same radius. Controls inside them keep their own kind (a pill for an action).
 
+*Shelf board* (M14-T49, `home-shelf-boards.md`; it replaces the Highlight's tile row and the community strip): the title shelf's board with bags on it, laid out like a tile strip (full-width scroll view, the board starting on the column at rest, scrolled to the screen's edge when its bags need more than the column), as high as its bags and the wood. Three bags on the Highlight's board, four on the community's.
+
+**Loading (M14-T48).** A section that a read fills in after the first draw is held behind an empty place of its final height (no spinner) and the held sections below the top appear together, once (`HomeLoadGate`). The gaps above are unchanged: a held place carries the same `homeRow(above:)` gaps as its content.
+
 ### What each thing becomes
 
 | # | Today | Becomes | Change |

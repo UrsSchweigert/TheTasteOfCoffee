@@ -152,7 +152,9 @@ final class NewTodayLooksTests: XCTestCase {
         XCTAssertTrue(HomeBagArt.names.contains(CatalogueCoffeeBag.art(forCoffee: "")))
         let page = CatalogueCoffeeBag.layout(isAccessibilitySize: false)
         XCTAssertEqual(page.bagHeight, CatalogueCoffeeBag.height, accuracy: 0.5)
-        XCTAssertGreaterThan(page.bagHeight, 2 * NewTodayCardView.artHeight)
+        // Bigger than a bag of the Highlight's shelf (M14-T49) on a 393 by 852 pt phone.
+        let shelf = HomeShelfBoardLayout(bagsPerBoard: HomeShelfBoardLayout.highlightBagsPerBoard, content: .bags(3), columnWidth: 361, screenHeight: 852)
+        XCTAssertGreaterThan(page.bagHeight, shelf.bagHeight)
         XCTAssertEqual(CatalogueCoffeeBag.layout(isAccessibilitySize: true).bagHeight, CatalogueCoffeeBag.heightAtAccessibilitySizes, accuracy: 0.5)
     }
 

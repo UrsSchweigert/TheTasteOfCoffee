@@ -65,6 +65,9 @@ struct BagFigureComposition: Equatable {
         /// The coffee's whole picture where the label is, shown whole and not distorted (M7-T111): a "New today"
         /// card and the coffee page, where no front could be cut or the picture gives no look at all.
         case picture
+        /// The coffee's whole picture with the cream strip and the name under it, like the photo label (M14-T49): a
+        /// bag of a lower shelf of the title screen that has a picture but no front and carries its name.
+        case pictureStrip
 
         /// What a UI test reads (`BagFigureMarker`).
         var marker: String {
@@ -75,6 +78,7 @@ struct BagFigureComposition: Equatable {
             case .front: return "front"
             case .bare: return "bare"
             case .picture: return "picture"
+            case .pictureStrip: return "picture-strip"
             }
         }
     }
@@ -83,18 +87,24 @@ struct BagFigureComposition: Equatable {
     let label: Label
 
     /// `hasText`: a name or a score is written on the bag. `hasPhoto`: the caller has the coffee's whole picture to
-    /// put on a bag without texts (M7-T111); a cut front always comes first, and a bag with texts never takes it.
+    /// put on a bag (M7-T111): alone where nothing is written, above the strip with the name where something is (a
+    /// lower shelf of the title screen, M14-T49). A cut front always comes first. The title shelf and the bag screen
+    /// never give a picture, so they draw what they always drew.
     init(_ choice: BagGraphicChoice, hasText: Bool, hasPhoto: Bool = false) {
         switch choice {
         case .art(let name):
             picture = .art(name)
-            label = hasPhoto && !hasText ? .picture : .plain
+            switch (hasPhoto, hasText) {
+            case (true, false): label = .picture
+            case (true, true): label = .pictureStrip
+            case (false, _): label = .plain
+            }
         case .look(let look):
             picture = .tinted
             switch (look.label != nil, hasText) {
             case (true, true): label = .photo
             case (true, false): label = .front
-            case (false, true): label = .colour
+            case (false, true): label = hasPhoto ? .pictureStrip : .colour
             case (false, false): label = hasPhoto ? .picture : .bare
             }
         }
@@ -161,6 +171,10 @@ struct BagFigure: View {
                         if let photo {
                             pictureLabel(photo)
                         }
+                    }
+                case .pictureStrip:
+                    if let photo {
+                        pictureStripLabel(photo)
                     }
                 case .plain:
                     plainLabel
@@ -331,13 +345,48 @@ struct BagFigure: View {
                         photoScore(score)
                     }
                 }
-            Text(verbatim: title ?? String())
-                .font(.system(size: layout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
-                .foregroundStyle(Theme.espresso)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
-                .frame(width: layout.stripNameWidth, height: layout.photoStripHeight)
+            stripName
+                .frame(width: frame.width)
+                .background(Theme.cream)
+        }
+        .frame(width: frame.width, height: frame.height)
+        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+        .offset(x: frame.minX, y: frame.minY)
+        .allowsHitTesting(false)
+    }
+
+    /// The name on the cream strip under a front or a picture: the strip's full width, up to two lines.
+    private var stripName: some View {
+        Text(verbatim: title ?? String())
+            .font(.system(size: layout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
+            .foregroundStyle(Theme.espresso)
+            .multilineTextAlignment(.center)
+            .lineLimit(2)
+            .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
+            .frame(width: layout.stripNameWidth, height: layout.photoStripHeight)
+    }
+
+    /// The coffee's whole picture with the name under it (M14-T49): the photo label's frame and strip, the picture
+    /// shown whole on cream above the strip (never stretched or cut), the score on its plate in the corner. A canvas,
+    /// like `pictureLabel`, so the picture is no accessibility element.
+    private func pictureStripLabel(_ picture: CGImage) -> some View {
+        let frame = layout.photoLabelFrame
+        return VStack(spacing: 0) {
+            Canvas { context, size in
+                let fitted = BagFigure.fitted(CGSize(width: picture.width, height: picture.height), in: size)
+                guard fitted.width > 0, fitted.height > 0 else {
+                    return
+                }
+                context.draw(Image(decorative: picture, scale: 1), in: fitted)
+            }
+            .frame(width: layout.photoSize.width, height: layout.photoSize.height)
+            .background(Theme.cream)
+            .overlay(alignment: .topTrailing) {
+                if let score {
+                    photoScore(score)
+                }
+            }
+            stripName
                 .frame(width: frame.width)
                 .background(Theme.cream)
         }

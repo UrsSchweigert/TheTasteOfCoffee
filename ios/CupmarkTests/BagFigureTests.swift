@@ -87,8 +87,24 @@ final class BagFigureTests: XCTestCase {
             }
             let named = BagFigureComposition(choice, hasText: true, hasPhoto: true).label
             XCTAssertNotEqual(named, .picture, "a bag with a name keeps its label for the name")
-            XCTAssertEqual(named, BagFigureComposition(choice, hasText: true).label)
         }
+    }
+
+    /// A bag of a lower shelf of the title screen (M14-T49) carries its name and may have the coffee's whole picture:
+    /// a cut front is the photo label (the name on its strip), and without a front the picture stands above the same
+    /// strip with the name. Never an empty label, never a picture without the name.
+    func testANamedBagWithAPictureShowsThePictureAboveTheName() throws {
+        let withFront = try look()
+        let colourOnly = try look(words: [])
+        XCTAssertEqual(BagFigureComposition(.look(withFront), hasText: true, hasPhoto: true).label, .photo)
+        XCTAssertEqual(BagFigureComposition(.look(colourOnly), hasText: true, hasPhoto: true).label, .pictureStrip)
+        let stock = BagFigureComposition(.art(HomeBagArt.names[2]), hasText: true, hasPhoto: true)
+        XCTAssertEqual(stock.picture, .art(HomeBagArt.names[2]))
+        XCTAssertEqual(stock.label, .pictureStrip)
+        XCTAssertEqual(BagFigureComposition.Label.pictureStrip.marker, "picture-strip")
+        // Without a picture a named bag is what the title shelf draws.
+        XCTAssertEqual(BagFigureComposition(.art(HomeBagArt.names[2]), hasText: true).label, .plain)
+        XCTAssertEqual(BagFigureComposition(.look(colourOnly), hasText: true).label, .colour)
     }
 
     /// The picture is shown whole and keeps its shape: a wide one has the box's width, a tall one its height, both
@@ -299,9 +315,13 @@ final class BagFigureTests: XCTestCase {
         return try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
     }
 
-    /// The four places draw `BagFigure`; none draws the look's pictures itself, so they cannot differ again.
+    /// The four places draw `BagFigure`; none draws the look's pictures itself, so they cannot differ again. The lower
+    /// shelves of the title screen (Highlight, Community) draw their bags on `HomeShelfBoard` (M14-T49).
     func testEveryPlaceDrawsTheBagWithTheOneView() throws {
-        let places = ["Home/HomeCarouselView.swift", "Shelf/BagGraphic.swift", "Theme/Theme.swift", "Shelf/NewTodaySection.swift"]
+        let places = ["Home/HomeCarouselView.swift", "Shelf/BagGraphic.swift", "Theme/Theme.swift", "Home/HomeShelfBoard.swift"]
+        for section in ["Shelf/NewTodaySection.swift", "Explore/CommunityShelf.swift"] {
+            XCTAssertTrue(try source(section).contains("HomeShelfBoard("), "\(section) stands its bags on the shelf board")
+        }
         for place in places {
             // The shadow under a shelf bag is not the bag: it stays with the shelf.
             let text = try source(place).replacingOccurrences(of: "Theme.Art.bagShadow", with: "")

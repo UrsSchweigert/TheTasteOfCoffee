@@ -233,15 +233,28 @@ struct CommunitySection: View {
     let shelf: CommunityShelfModel
     let pictures: CataloguePictureLoader?
     let looks: NewTodayLooks
+    /// The loading gate's phase of the bags (M14-T48): held behind an empty place of the shelf's height until the
+    /// ranking is in. The head and the row are local and appear with the group.
+    var shelfPhase: HomeSectionPhase = .shown
+    /// Whether the bags are on screen (they fade in with the group, or into their place when they came late).
+    var shelfRevealed = true
+    var screenWidth: CGFloat = 0
+    var screenHeight: CGFloat = 0
     @Environment(\.rootNavigationPath) private var rootPath
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Section {
             HomeSectionHead(title: L10n.homeCommunityHeader, identifier: "home-community-header")
                 .homeRow(above: .block)
-            if !shelf.bags.isEmpty {
-                CommunityShelfRow(bags: shelf.bags, pictures: pictures, looks: looks)
+            if shelfPhase == .placeholder {
+                // The board's exact height, empty (M14-T48, M14-T49).
+                HomePlaceholder(height: layout(.bags(CommunityShelfModel.maximumBags)).boardHeight)
                     .homeRow(above: .item, horizontal: 0)
+            } else if !shelf.bags.isEmpty {
+                CommunityShelfBoard(bags: shelf.bags, pictures: pictures, looks: looks, layout: layout(.bags(shelf.bags.count)))
+                    .homeRow(above: .item, horizontal: 0)
+                    .environment(\.homeRevealed, shelfRevealed)
             }
             // Paid: open to everyone; the screen shows the locked state with the paywall entry to a user without paid
             // access (M4-T25, unchanged).
@@ -254,5 +267,15 @@ struct CommunitySection: View {
             }
             .homeRow(above: .item)
         }
+    }
+
+    private func layout(_ content: HomeShelfBoardContent) -> HomeShelfBoardLayout {
+        HomeShelfBoardLayout(
+            bagsPerBoard: HomeShelfBoardLayout.communityBagsPerBoard,
+            content: content,
+            columnWidth: screenWidth - 2 * HomeColumn.inset,
+            screenHeight: screenHeight,
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+        )
     }
 }

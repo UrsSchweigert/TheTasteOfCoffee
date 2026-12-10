@@ -117,7 +117,7 @@ final class BagLookUITests: XCTestCase {
     /// itself is decoration and hidden from VoiceOver.
     private static let markers = "-CupmarkUITestBagMarkers"
     private static let noLabelText = "-CupmarkUITestNoLabelText"
-    private static let labels = ["photo", "front", "colour", "bare", "picture", "plain"]
+    private static let labels = ["photo", "front", "colour", "bare", "picture", "picture-strip", "plain"]
 
     /// The labels the app says it drew under `prefix`, each with how often.
     @MainActor
@@ -272,12 +272,12 @@ final class BagLookUITests: XCTestCase {
         return card
     }
 
-    /// Whether the middle of the label area of a card's bag is cream. The bag is 72 points high at the card's top,
-    /// in its middle (`NewTodayCardView`: 8 points of padding).
+    /// Whether the middle of the picture area of a bag of the Highlight's shelf is cream (M14-T49: the card is the bag
+    /// itself, standing on the board). The front or the picture is pixels 70 to 246 of the 340 the bag is high, the
+    /// cream strip with the name 246 to 312.
     @MainActor
     private func cardLabelIsCream(_ card: XCUIElement) throws -> Bool {
-        let down: CGFloat = (8 + 72 * 210 / 340) / card.frame.height
-        return try isCream(card.screenshot().image, x: 0.5, y: down)
+        try isCream(card.screenshot().image, x: 0.5, y: 158 / 340)
     }
 
     /// Opens the coffee page of `card` and says which label its bag is drawn with, once it is not the stock bag's.
@@ -302,14 +302,15 @@ final class BagLookUITests: XCTestCase {
 
     /// The owner's card (M7-T111): its picture gives the package's colours but no front (no words found). The bag has
     /// the package's colour and the whole picture where the label is; before, it was a bare coloured bag and the
-    /// picture was never seen (and before that it had an empty cream label). The two cards without a picture keep
-    /// the stock bag. The page the card opens shows the same bag, bigger, and no plain picture.
+    /// picture was never seen (and before that it had an empty cream label). On the Highlight's shelf (M14-T49) the
+    /// picture stands above the cream strip with the coffee's name; the two bags without a picture are the stock bags
+    /// with the name on their label. The page the card opens shows the same bag, bigger, and no plain picture.
     @MainActor
     func testANewTodayCardWhoseLookHasNoFrontShowsTheWholePictureOnTheBag() throws {
         let arguments = ["-CupmarkUITestCataloguePick", "ok", BagLookUITests.markers, BagLookUITests.noLabelText]
         let app = UITestKit.launch(screen: "shelf", extraArguments: arguments)
         let card = firstCard(app)
-        XCTAssertEqual(labelsDrawn("home-new-today", in: app), ["picture": 1, "plain": 2], "the picture on the first card's bag; two stock bags")
+        XCTAssertEqual(labelsDrawn("home-new-today", in: app), ["picture-strip": 1, "plain": 2], "the picture and the name on the first bag; two stock bags with their names")
         keepScreenshot(app.screenshot(), "new-today-no-front-whole-picture")
         XCTAssertFalse(try cardLabelIsCream(card), "an empty cream label on the card's bag")
         openPage(of: card, expecting: "picture", in: app)
@@ -327,9 +328,9 @@ final class BagLookUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no Highlight of the day header on the title screen")
         let card = app.buttons.matching(identifier: "home-new-today-card").element(boundBy: 0)
         XCTAssertTrue(card.waitForExistence(timeout: 30), "the cards did not appear")
-        let marker = UITestKit.element("home-new-today-label-picture", in: app)
+        let marker = UITestKit.element("home-new-today-label-picture-strip", in: app)
         XCTAssertTrue(marker.waitForExistence(timeout: 30), "the picture is not on the first card's bag: \(labelsDrawn("home-new-today", in: app))")
-        XCTAssertEqual(labelsDrawn("home-new-today", in: app), ["picture": 1, "plain": 2], "the picture on the first card's stock bag; two bare stock bags")
+        XCTAssertEqual(labelsDrawn("home-new-today", in: app), ["picture-strip": 1, "plain": 2], "the picture and the name on the first card's stock bag; two stock bags with their names")
         XCTAssertFalse(UITestKit.element("home-new-today-look", in: app).exists, "the picture gives no look: the bag is the stock bag")
         XCTAssertTrue(card.frame.insetBy(dx: -2, dy: -2).contains(marker.frame.origin), "the picture is on the first card")
         keepScreenshot(app.screenshot(), "new-today-poor-look-picture-on-stock-bag")
@@ -338,20 +339,17 @@ final class BagLookUITests: XCTestCase {
         assertCreditShown(app)
     }
 
-    /// A card whose picture gives a front: the front is on the bag, with no cream strip under it (before, the strip
-    /// was there, empty).
+    /// A card whose picture gives a front: on the Highlight's shelf (M14-T49) the front is the bag's label with the
+    /// cream strip and the coffee's name under it, as on the title shelf (before, the card's bag had the front alone).
     @MainActor
     func testANewTodayCardWhoseLookHasAFrontShowsTheFront() throws {
         let arguments = ["-CupmarkUITestCataloguePick", "ok", "-CupmarkUITestPackageLook", BagLookUITests.markers]
         let app = UITestKit.launch(screen: "shelf", extraArguments: arguments)
         let card = firstCard(app)
-        XCTAssertEqual(labelsDrawn("home-new-today", in: app), ["front": 1, "plain": 2], "the front on the first card; two stock bags")
+        XCTAssertEqual(labelsDrawn("home-new-today", in: app), ["photo": 1, "plain": 2], "the front with the name on the first bag; two stock bags with their names")
         keepScreenshot(app.screenshot(), "new-today-front")
         XCTAssertFalse(try cardLabelIsCream(card), "cream where the front is")
-        // Where the empty strip was: pixels 246 to 312 of the 340 the bag is high.
-        let strip: CGFloat = (8 + 72 * 285 / 340) / card.frame.height
-        XCTAssertFalse(try isCream(card.screenshot().image, x: 0.5, y: strip), "an empty cream strip under the front")
-        // The page the card opens shows the same bag with the front (M7-T111).
+        // The page the card opens shows the same bag with the front alone (M7-T111): no name is written there.
         openPage(of: card, expecting: "front", in: app)
         keepScreenshot(app.screenshot(), "coffee-page-front")
         assertCreditShown(app)

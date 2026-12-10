@@ -15,34 +15,44 @@ struct NearbySection: View {
     let lookup: ExploreSectionModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// The search is not in yet (M14-T48): each strip keeps an empty place of a strip's height, with no spinner.
+    var isHeld = false
+    /// The roaster row is local; it appears with the title screen's group even when the strips are late.
+    var lookupRevealed = true
+    /// The height a strip of tiles is held at: a tile with a two-line name and its town, at the text size.
+    @ScaledMetric(relativeTo: .footnote) private var heldStripHeight: CGFloat = 76
 
     var body: some View {
         switch model.section {
         case .hidden:
-            RoasterLookupRow(model: lookup)
+            lookupRow
         case .needsPermission(let authorization):
             Section {
                 NearbyPermissionTile(authorization: authorization, request: { model.requestAuthorization() })
                     .homeRow(above: .block)
             }
-            RoasterLookupRow(model: lookup)
+            lookupRow
+        case .strips where isHeld:
+            heldStrip(title: L10n.nearbyRoastersHeader, radius: roasterRadius, identifier: "nearby-roasters-header")
+            lookupRow
+            heldStrip(title: L10n.nearbyCoffeeShopsHeader, radius: coffeeShopRadius, identifier: "nearby-coffee-shops-header")
         case .strips:
             if model.showsRoasters {
                 strip(
                     kind: .roaster,
                     title: L10n.nearbyRoastersHeader,
-                    radius: VocabularyLabels.label(for: model.settings.roasterRadius, in: vocabulary, language: language),
+                    radius: roasterRadius,
                     identifier: "nearby-roasters-header",
                     content: model.roasters,
                     entries: model.roasterEntries
                 )
             }
-            RoasterLookupRow(model: lookup)
+            lookupRow
             if model.showsCoffeeShops {
                 strip(
                     kind: .coffeeShop,
                     title: L10n.nearbyCoffeeShopsHeader,
-                    radius: VocabularyLabels.label(for: model.settings.coffeeShopRadius, in: vocabulary, language: language),
+                    radius: coffeeShopRadius,
                     identifier: "nearby-coffee-shops-header",
                     content: model.coffeeShops,
                     entries: []
@@ -51,16 +61,45 @@ struct NearbySection: View {
         }
     }
 
+    private var roasterRadius: String {
+        VocabularyLabels.label(for: model.settings.roasterRadius, in: vocabulary, language: language)
+    }
+
+    private var coffeeShopRadius: String {
+        VocabularyLabels.label(for: model.settings.coffeeShopRadius, in: vocabulary, language: language)
+    }
+
+    private var lookupRow: some View {
+        RoasterLookupRow(model: lookup)
+            .environment(\.homeRevealed, lookupRevealed)
+    }
+
+    private func head(title: LocalizedStringKey, radius: String, identifier: String) -> some View {
+        HomeSectionHead(title: title, identifier: identifier) {
+            Text(verbatim: radius)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.cream)
+                .lineLimit(1)
+                .fixedSize()
+        }
+    }
+
+    /// A strip whose search is not in yet (M14-T48): the head's and a strip's room, empty; nothing to read or touch.
+    private func heldStrip(title: LocalizedStringKey, radius: String, identifier: String) -> some View {
+        Section {
+            head(title: title, radius: radius, identifier: "\(identifier)-held")
+                .hidden()
+                .accessibilityHidden(true)
+                .homeRow(above: .block)
+            HomePlaceholder(height: heldStripHeight)
+                .homeRow(above: .item, horizontal: 0)
+        }
+    }
+
     private func strip(kind: NearbyKind, title: LocalizedStringKey, radius: String, identifier: String, content: NearbyStripContent, entries: [NearbyRoasterEntry]) -> some View {
         Section {
-            HomeSectionHead(title: title, identifier: identifier) {
-                Text(verbatim: radius)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.cream)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .homeRow(above: .block)
+            head(title: title, radius: radius, identifier: identifier)
+                .homeRow(above: .block)
             NearbyStrip(kind: kind, content: content, entries: entries, retry: { model.screenAppeared() })
                 .homeColumnMarker(identifier.replacingOccurrences(of: "-header", with: "-strip"))
                 .homeRow(above: .item, horizontal: 0)

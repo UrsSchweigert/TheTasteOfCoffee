@@ -142,6 +142,13 @@ struct ShelfScreen: View {
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State private var newToday = NewTodayModel()
     @State private var communityShelf = CommunityShelfModel()
+    /// The loading gate (M14-T48): what a read fills in after the first draw is held back and appears in one step.
+    @State private var gate = HomeLoadGate()
+    /// The held group below the top has faded in (one animation, after the gate opened).
+    @State private var groupRevealed = false
+    /// The sections that came after the time limit and have faded into their own placeholder since.
+    @State private var lateRevealed: Set<HomeHeldSection> = []
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     /// The welcome (M2-T124): made for the signed-in account when the screen first appears. It is offered once per
     /// account on this device (M14-T10); afterwards it is a row in Settings.
     @State private var welcome: WelcomeModel?
@@ -231,6 +238,91 @@ struct ShelfScreen: View {
         )
     }
 
+    /// The bag looks of the coffees of a held section (M7-T108), made before the section appears (M14-T48), so a bag
+    /// does not change from the stock bag to its look once it is on screen. The same picture reads the bags make when
+    /// they appear; the session holds them, so nothing is read twice. Bounded by the gate's time limit like the rest.
+    private func preloadLooks(_ imageIDs: [String?]) async {
+        guard let client = apiClient else {
+            return
+        }
+        let pictures = store.catalogueSession.pictures(reading: client)
+        let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
+        await withTaskGroup(of: Void.self) { group in
+            for imageID in Set(imageIDs.compactMap { $0 }) {
+                group.addTask { @MainActor in
+                    await looks.load(imageID) { id in
+                        await pictures.data(for: id)
+                    }
+                }
+            }
+        }
+    }
+
+    /// "Highlight of the day" is in (M14-T48): the cards and their looks.
+    private func loadHighlight() async {
+        await loadNewToday()
+        let cards = newToday.cards
+        await preloadLooks(cards.map(\.imageID))
+        guard !Task.isCancelled else {
+            return
+        }
+        gate.report(.highlight, cards.isEmpty ? .empty : .ready, value: cards.map(\.id).hashValue)
+    }
+
+    /// The community bags are in (M14-T48): the bags and their looks.
+    private func loadCommunity() async {
+        await loadCommunityShelf()
+        let bags = communityShelf.bags
+        await preloadLooks(bags.map(\.imageID))
+        guard !Task.isCancelled else {
+            return
+        }
+        gate.report(.community, bags.isEmpty ? .empty : .ready, value: bags.map(\.id).hashValue)
+    }
+
+    /// The nearby section is in once its searches have answered (M14-T48); without strips (switched off, no
+    /// permission) at once.
+    private func reportNearbyIfSettled() {
+        if nearby.isSettled {
+            gate.report(.nearby, .ready)
+        }
+    }
+
+    /// Whether the rows of a held section are on screen (M14-T48): with the group, or, for a section that came after
+    /// the time limit, once it has faded into its placeholder.
+    private func isRevealed(_ section: HomeHeldSection) -> Bool {
+        groupRevealed && (!gate.isLate(section) || lateRevealed.contains(section))
+    }
+
+    private var revealAnimation: Animation {
+        HomeReveal.animation(reduceMotion: HomeReveal.reduceMotion(system: systemReduceMotion))
+    }
+
+    /// The group appears: its rows are built invisible in the gate's update and fade in one turn later, so the fade
+    /// runs on views that are already there (a row that a list inserts does not take a transition of its own).
+    private func revealGroup() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(30))
+            withAnimation(revealAnimation) {
+                groupRevealed = true
+            }
+        }
+    }
+
+    /// Late sections that have their data now fade into their placeholders, without moving anything else.
+    private func revealLate(_ shown: Set<HomeHeldSection>) {
+        let due = shown.intersection(gate.lateSections).subtracting(lateRevealed)
+        guard !due.isEmpty else {
+            return
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(30))
+            withAnimation(revealAnimation) {
+                lateRevealed.formUnion(due)
+            }
+        }
+    }
+
     private func checkExploreSection(again: Bool = false) async {
         guard let client = apiClient else {
             await exploreSection.check(read: nil, session: nil)
@@ -309,129 +401,14 @@ struct ShelfScreen: View {
     private func list(screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
         let blocks = blocks
         return List {
-            if model.issueCount > 0 {
-                Section {
-                    HomeNavigationRow(
-                        title: L10n.syncIssuesTitle,
-                        icon: .art(.cloudIssue),
-                        value: model.issueCount.formatted(.number),
-                        identifier: "shelf-sync-issues"
-                    ) {
-                        isShowingSyncIssues = true
-                    }
-                    .homeRow(above: .block)
-                }
+            // The top (M14-T48): local values only, drawn once the store and the cached entitlement are in, so the
+            // trial banner never pushes the scene down a moment later.
+            if gate.isTopReady {
+                topRows(blocks: blocks, screenWidth: screenWidth, screenHeight: screenHeight)
             }
-            if model.questionCount > 0 {
-                Section {
-                    HomeNavigationRow(
-                        title: L10n.pendingBeansRow,
-                        icon: .symbol("questionmark.circle"),
-                        value: model.questionCount.formatted(.number),
-                        identifier: "shelf-pending-beans"
-                    ) {
-                        isConfirmingBeans = true
-                    }
-                    .homeRow(above: .block)
-                }
-            }
-            // The days left of the free month, and near its end the choice (M4-T22); nothing for most users.
-            TrialBannerSection(model: trialBanner)
-            // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
-            // pill buttons, the bags as cards, the last photos, and the cup shots; the finished bags are a subsection of "Your bags" (M2-T173).
-            // The logo with the app's name and the gear for Settings are the row in the top safe-area
-            // inset (there is no navigation bar on this screen); Statistics is a row in Settings; the
-            // inset is reserved, so the shelf starts below it.
-            Section {
-                HomeCarouselView(
-                    model: carousel,
-                    rows: model.sceneRows,
-                    vocabulary: vocabulary,
-                    language: language,
-                    screenHeight: screenHeight,
-                    fallbackWidth: screenWidth,
-                    onScan: { isScanning = true },
-                    // The order of the bags (M2-T78): written at once; the store's save reloads the scene.
-                    onMove: { id, offset in _ = model.moveBag(id, by: offset) },
-                    // "Set as primary" in a tile's menu (M2-T123): first in the order, used by Add Brew; the
-                    // carousel then goes to the first page (M2-T153).
-                    onMakeDefault: { id in model.makeDefault(id) == .moved },
-                    // The tile is a button; the entry route is registered at the stack root.
-                    onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) },
-                    burst: addedBag,
-                    // The bags that look like their package (M2-T156), made once per photo and only drawn here.
-                    looks: store.bagLookLibrary.looks,
-                    // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
-                    isInvitation: blocks.contains(.firstBagInvitation)
-                )
-                .homeColumnMarker("home-scene")
-                .marbleRow(horizontal: HomeColumn.inset, top: HomeSceneLayout.carouselTop(rowAbove: hasRowAboveScene), bottom: 0)
-            }
-            if blocks.contains(.addBrew) {
-                addBrewSection
-            }
-            // "Your week" (M14-T20, ADR 0089): the person's own numbers, one tap to Statistics.
-            if blocks.contains(.yourWeek) {
-                YourWeekSection(model: yourWeek, vocabulary: vocabulary, language: language)
-            }
-            // Nearby roasters and coffee shops (M2-T73b): two strips of tiles between "Your week" and
-            // "Highlight of the day", or one permission tile, or nothing when Settings hides it.
-            if blocks.contains(.nearby) {
-                NearbySection(model: nearby, lookup: exploreSection, vocabulary: vocabulary, language: language)
-            }
-            // "New today" (M7-T102, ADR 0073 point 5): up to three coffees of the day, under the nearby strips and above
-            // the community; nothing at all while there are none.
-            NewTodaySection(
-                model: newToday,
-                pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
-                looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
-            )
-            // "Community" (M7-T124): under "New today", above the rows to the Brew Shots and all bags.
-            if blocks.contains(.community) {
-                CommunitySection(
-                    shelf: communityShelf,
-                    pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
-                    looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
-                )
-            }
-            // The Brew Shots and the full list of bags are one tap behind a row each (M14-T20, ADR 0089); a shelf that
-            // could not be read says so here, since the list of bags is no longer on this screen.
-            if model.loadFailed {
-                Section {
-                    Text(L10n.shelfStoreErrorTitle)
-                        .secondaryText()
-                        .padding(HomeColumn.contentPadding)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .homeRowPlate()
-                        .homeRow(above: .block)
-                }
-            }
-            // "Your collection" (M14-T40): one head over the two rows below, in one section so the head stands at the
-            // same distance as the others and every row stands under a head.
-            if blocks.contains(.brewShots) || blocks.contains(.allBags) {
-                Section {
-                    HomeSectionHead(title: L10n.homeCollectionHeader, identifier: "home-collection-header")
-                        .homeRow(above: .block)
-                    if blocks.contains(.brewShots) {
-                        HomeLinkRow(
-                            title: L10n.homePhotosHeader,
-                            icon: .cupShot,
-                            identifier: "shelf-photo-gallery"
-                        ) {
-                            rootPath?.wrappedValue.append(BrewPhotoGalleryRoute())
-                        }
-                    }
-                    if blocks.contains(.allBags) {
-                        HomeLinkRow(
-                            title: L10n.homeAllBags,
-                            icon: .bean,
-                            identifier: "shelf-all-bags"
-                        ) {
-                            rootPath?.wrappedValue.append(AllBagsRoute())
-                        }
-                    }
-                }
-            }
+            // Everything below is the held group (M14-T48): each section filled in by a read keeps a placeholder of
+            // its final height until it is in, and the group appears at once.
+            lowerRows(blocks: blocks, screenWidth: screenWidth, screenHeight: screenHeight)
         }
         // Explicit: the top margin below is a margin of the inset grouped style (it has no effect on a
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
@@ -599,10 +576,13 @@ struct ShelfScreen: View {
         .onAppear {
             isOnScreen = true
             reloadHome()
+            // The store is read: the top of the screen may be drawn (M14-T48).
+            gate.report(.store, .ready)
             offerWelcomeIfDue()
             askForConfirmationIfDue()
             offerWhatsNewIfDue()
             startNearby()
+            reportNearbyIfSettled()
             Task {
                 await checkExploreSection(again: true)
             }
@@ -620,26 +600,49 @@ struct ShelfScreen: View {
         .task(id: addedBag) {
             await finishAddedBagEffect()
         }
-        // The free Explore rows follow `GET /roaster_countries` (M7-T85); nothing on the screen waits for it.
+        // The free Explore rows follow `GET /roaster_countries` (M7-T85); the held group waits for the answer at most
+        // until the gate's time limit (M14-T48), then the globe fills in by itself.
         .task {
             await checkExploreSection()
+            gate.report(.lookup, .ready)
         }
         // "New today" (M7-T102): one read per sign-in and day; the held answer is used when the screen is shown again.
         .task {
-            await loadNewToday()
+            await loadHighlight()
         }
         .task {
-            await loadCommunityShelf()
+            await loadCommunity()
         }
         // The trial banner reads the entitlement here (M4-T44, M4-T57), and again whenever the cached answer changes.
+        // It is the cached answer (no request), so the top of the screen waits for it (M14-T48).
         .task {
             await trialBanner.reload(from: entitlementProvider)
+            gate.report(.entitlement, .ready)
+        }
+        // The loading gate's time limit (M14-T48): what is not in by then appears in its own placeholder later.
+        .task {
+            try? await Task.sleep(for: HomeLoadGate.timeLimit)
+            guard !Task.isCancelled else {
+                return
+            }
+            gate.timeOut()
+        }
+        .onChange(of: gate.isOpen) { _, isOpen in
+            if isOpen {
+                revealGroup()
+            }
+        }
+        .onChange(of: gate.shownSections) { _, shown in
+            revealLate(shown)
+        }
+        .onChange(of: nearby.isSettled) { _, _ in
+            reportNearbyIfSettled()
         }
         .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
             Task {
                 await trialBanner.reload(from: entitlementProvider)
                 // A purchase shows the community shelf; an ended entitlement clears it (M7-T127).
-                await loadCommunityShelf()
+                await loadCommunity()
                 // The welcome's first month follows the server's answer, also while it is open.
                 await welcome?.reload(from: entitlementProvider)
             }
@@ -660,12 +663,171 @@ struct ShelfScreen: View {
                 Task {
                     await checkExploreSection(again: true)
                     // Only a day that has passed asks again (the held answer is current until `next_change_at`).
-                    await loadNewToday()
-                    await loadCommunityShelf()
+                    await loadHighlight()
+                    await loadCommunity()
                 }
             } else if phase == .background {
                 // The next opening asks again.
                 askedForConfirmation = false
+            }
+        }
+    }
+
+    /// The rows above the held group: the notes and the trial banner, the shelf scene, Add Brew and "Your week".
+    @ViewBuilder
+    private func topRows(blocks: [HomeBlock], screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
+        if model.issueCount > 0 {
+            Section {
+                HomeNavigationRow(
+                    title: L10n.syncIssuesTitle,
+                    icon: .art(.cloudIssue),
+                    value: model.issueCount.formatted(.number),
+                    identifier: "shelf-sync-issues"
+                ) {
+                    isShowingSyncIssues = true
+                }
+                .homeRow(above: .block)
+            }
+        }
+        if model.questionCount > 0 {
+            Section {
+                HomeNavigationRow(
+                    title: L10n.pendingBeansRow,
+                    icon: .symbol("questionmark.circle"),
+                    value: model.questionCount.formatted(.number),
+                    identifier: "shelf-pending-beans"
+                ) {
+                    isConfirmingBeans = true
+                }
+                .homeRow(above: .block)
+            }
+        }
+        // The days left of the free month, and near its end the choice (M4-T22); nothing for most users.
+        TrialBannerSection(model: trialBanner)
+        // The title screen (M2-T55, M2-T59): the shelf carousel with the scan tile first, the two
+        // pill buttons, the bags as cards, the last photos, and the cup shots; the finished bags are a subsection of "Your bags" (M2-T173).
+        // The logo with the app's name and the gear for Settings are the row in the top safe-area
+        // inset (there is no navigation bar on this screen); Statistics is a row in Settings; the
+        // inset is reserved, so the shelf starts below it.
+        Section {
+            HomeCarouselView(
+                model: carousel,
+                rows: model.sceneRows,
+                vocabulary: vocabulary,
+                language: language,
+                screenHeight: screenHeight,
+                fallbackWidth: screenWidth,
+                onScan: { isScanning = true },
+                // The order of the bags (M2-T78): written at once; the store's save reloads the scene.
+                onMove: { id, offset in _ = model.moveBag(id, by: offset) },
+                // "Set as primary" in a tile's menu (M2-T123): first in the order, used by Add Brew; the
+                // carousel then goes to the first page (M2-T153).
+                onMakeDefault: { id in model.makeDefault(id) == .moved },
+                // The tile is a button; the entry route is registered at the stack root.
+                onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) },
+                burst: addedBag,
+                // The bags that look like their package (M2-T156), made once per photo and only drawn here.
+                looks: store.bagLookLibrary.looks,
+                // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
+                isInvitation: blocks.contains(.firstBagInvitation)
+            )
+            .homeColumnMarker("home-scene")
+            .marbleRow(horizontal: HomeColumn.inset, top: HomeSceneLayout.carouselTop(rowAbove: hasRowAboveScene), bottom: 0)
+        }
+        if blocks.contains(.addBrew) {
+            addBrewSection
+        }
+        // "Your week" (M14-T20, ADR 0089): the person's own numbers, one tap to Statistics.
+        if blocks.contains(.yourWeek) {
+            YourWeekSection(model: yourWeek, vocabulary: vocabulary, language: language)
+        }
+    }
+
+    /// The held group (M14-T48): the nearby strips with the roaster row, "Highlight of the day", "Community" and the
+    /// collection rows.
+    @ViewBuilder
+    private func lowerRows(blocks: [HomeBlock], screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
+        // Nearby roasters and coffee shops (M2-T73b): two strips of tiles between "Your week" and
+        // "Highlight of the day", or one permission tile, or nothing when Settings hides it.
+        if blocks.contains(.nearby) {
+            NearbySection(
+                model: nearby,
+                lookup: exploreSection,
+                vocabulary: vocabulary,
+                language: language,
+                isHeld: gate.phase(of: .nearby) == .placeholder,
+                lookupRevealed: groupRevealed
+            )
+            .environment(\.homeRevealed, isRevealed(.nearby))
+        }
+        // "New today" (M7-T102, ADR 0073 point 5): up to three coffees of the day, under the nearby strips and above
+        // the community; nothing at all while there are none.
+        NewTodaySection(
+            model: newToday,
+            pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
+            looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision)),
+            phase: gate.phase(of: .highlight),
+            screenWidth: screenWidth,
+            screenHeight: screenHeight
+        )
+        .environment(\.homeRevealed, isRevealed(.highlight))
+        // "Community" (M7-T124): under "New today", above the rows to the Brew Shots and all bags.
+        if blocks.contains(.community) {
+            CommunitySection(
+                shelf: communityShelf,
+                pictures: apiClient.map { client in store.catalogueSession.pictures(reading: client) },
+                looks: store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision)),
+                shelfPhase: gate.phase(of: .community),
+                shelfRevealed: isRevealed(.community),
+                screenWidth: screenWidth,
+                screenHeight: screenHeight
+            )
+            .environment(\.homeRevealed, groupRevealed)
+        }
+        // The Brew Shots and the full list of bags are one tap behind a row each (M14-T20, ADR 0089); a shelf that
+        // could not be read says so here, since the list of bags is no longer on this screen.
+        if model.loadFailed {
+            Section {
+                Text(L10n.shelfStoreErrorTitle)
+                    .secondaryText()
+                    .padding(HomeColumn.contentPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .homeRowPlate()
+                    .homeRow(above: .block)
+            }
+            .environment(\.homeRevealed, groupRevealed)
+        }
+        // "Your collection" (M14-T40): one head over the two rows below, in one section so the head stands at the
+        // same distance as the others and every row stands under a head.
+        if blocks.contains(.brewShots) || blocks.contains(.allBags) {
+            collectionRows(blocks: blocks)
+                .environment(\.homeRevealed, groupRevealed)
+        }
+    }
+
+    /// "Your collection": the head, "Your Brew Shots" and "All bags".
+    @ViewBuilder
+    private func collectionRows(blocks: [HomeBlock]) -> some View {
+        Section {
+            HomeSectionHead(title: L10n.homeCollectionHeader, identifier: "home-collection-header")
+                .homeRow(above: .block)
+            if blocks.contains(.brewShots) {
+                HomeLinkRow(
+                    title: L10n.homePhotosHeader,
+                    icon: .cupShot,
+                    identifier: "shelf-photo-gallery"
+                ) {
+                    rootPath?.wrappedValue.append(BrewPhotoGalleryRoute())
+                }
+            }
+            if blocks.contains(.allBags) {
+                HomeLinkRow(
+                    title: L10n.homeAllBags,
+                    icon: .bean,
+                    identifier: "shelf-all-bags"
+                ) {
+                    rootPath?.wrappedValue.append(AllBagsRoute())
+                }
             }
         }
     }

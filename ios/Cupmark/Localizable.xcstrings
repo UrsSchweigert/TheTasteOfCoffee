@@ -14761,6 +14761,24 @@
         }
       }
     },
+    "home.shelf.spoken" : {
+      "comment" : "What VoiceOver says once when it enters the bags of a lower shelf of the title screen (Highlight of the day, Community): the bags stand on a wooden shelf like the one at the top (M14-T49).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Regal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On a shelf"
+          }
+        }
+      }
+    },
     "home.new_today.spoken %@ %@" : {
       "comment" : "VoiceOver label of a Highlight of the day card: the coffee, the roaster, then that it is the highlight of the day (M7-T102).",
       "extractionState" : "manual",

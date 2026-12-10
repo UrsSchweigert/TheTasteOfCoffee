@@ -75,13 +75,14 @@ final class HomeGapUITests: XCTestCase {
         let pairs: [(String, String, CGFloat, String)] = [
             // A head and its first row: itemGap.
             ("home-your-week-header-plate", "home-your-week-plate", Self.itemGap, "Your week head to its card"),
-            ("home-new-today-header-plate", "home-new-today-card", Self.itemGap, "New today head to its cards"),
+            ("home-new-today-header-plate", "home-new-today-shelf-plate", Self.itemGap, "New today head to its shelf"),
             ("home-collection-header-plate", "shelf-photo-gallery-plate", Self.itemGap, "Your collection head to its first row"),
             // Two rows of one block: itemGap.
             ("shelf-photo-gallery-plate", "shelf-all-bags-plate", Self.itemGap, "the two rows of Your collection"),
             // Above a head: blockGap.
             ("home-your-week-plate", "nearby-roasters-header-plate", Self.blockGap, "Your week to the nearby roasters head"),
-            ("home-new-today-card", "home-community-header-plate", Self.blockGap, "New today to the Community head"),
+            ("home-new-today-shelf-plate", "home-community-header-plate", Self.blockGap, "New today's shelf to the Community head"),
+            ("home-community-header-plate", "home-community-shelf-plate", Self.itemGap, "the Community head to its shelf"),
             ("home-explore-community-plate", "home-collection-header-plate", Self.blockGap, "Community to Your collection head"),
             // The nearby block (M14-T45 review): head to strip, and the heads and blocks around it.
             ("nearby-roasters-header-plate", "nearby-roasters-strip-plate", Self.itemGap, "the nearby roasters head to its strip"),
