@@ -223,3 +223,7 @@ Owner request (verbatim): "can you base the selection supermarket/discounter for
 **Consequences.** One new closed list, one new read-only route, one optional field on the visit, audit v5, one header change, one switch. The operator gets a one-tap start where OSM knows the shop and loses nothing where it does not. OpenStreetMap data is community-made: a missing or wrong tag gives no suggestion or a wrong one; the operator's tap is the check, so the visit is never wrong because of the lookup. Credit: the page shows "© OpenStreetMap contributors" in a small line under the chips (the ODbL attribution) after a lookup was made, a fixed string, not data.
 
 **Open for the owner.** (a) The one lawyer line above (recommendation: add to the M8-T29 questions, do not decide). (b) Whether prod should have the lookup at all before the lawyer line is answered (recommendation: off).
+
+## Addendum 2026-12-10: CLAUDE.md wording approved
+
+The owner answered yes to both parts of "Open for the owner" item 3 (issue #505): (a) a sixth exception to invariant 1 for the name and maker text the capture analysis reads off a bag, response only and read-only on the operator's card; (b) invariant 6 now also covers the capture analysis's model calls through the EU inference profile, never a global profile. CLAUDE.md carries the wording. Items 1, 2 and 4 stay open (M11-T14, M11-T17).
