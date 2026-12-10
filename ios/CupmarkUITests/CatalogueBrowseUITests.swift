@@ -131,6 +131,29 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertTrue(bag.waitForExistence(timeout: 15), "the bag is on the shelf")
     }
 
+    /// M14-T52 (owner, 2026-12-10: "When adding a specialty roaster to the shelf, the label graphic is not added"): the
+    /// bag added from a roaster's list wears its coffee's package, as its row and page did, and not the plain stock bag.
+    @MainActor
+    func testABagAddedFromARoastersListWearsItsCoffeesPackage() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [
+            "-CupmarkUITestCataloguePick", "ok", "-CupmarkUITestPackageLook", "-CupmarkUITestBagMarkers",
+        ])
+        openRoasterPage(app)
+        let add = app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 15), "Add to shelf on the coffee row")
+        add.tap()
+        let save = app.buttons["catalogue-confirm-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 15), "the confirm screen")
+        XCTAssertTrue(save.isHittable || UITestKit.scrollUntilHittable(save, in: app))
+        save.tap()
+        let bag = app.buttons.matching(NSPredicate(format: "identifier == 'home-bag-tile' AND label CONTAINS 'Cupmark Pick Lot'")).firstMatch
+        XCTAssertTrue(bag.waitForExistence(timeout: 30), "the bag is on the shelf")
+        XCTAssertTrue(UITestKit.openBag(fromTile: bag, in: app), "the bag did not open")
+        let worn = NSPredicate(format: "identifier IN %@", ["shelf-entry-bag-label-front", "shelf-entry-bag-label-colour"])
+        XCTAssertTrue(app.descendants(matching: .any).matching(worn).firstMatch.waitForExistence(timeout: 30), "the bag wears its coffee's package, not the stock bag")
+        XCTAssertFalse(UITestKit.element("shelf-entry-bag-label-plain", in: app).exists, "not the plain stock bag")
+    }
+
     /// "Learn more" opens the read-only coffee page; its own "Add to shelf" leads to the same confirm screen.
     @MainActor
     func testLearnMoreOpensTheCoffeePageWhichCanAddToShelf() throws {
