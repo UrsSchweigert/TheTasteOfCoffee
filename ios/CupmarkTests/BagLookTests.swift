@@ -111,6 +111,24 @@ private final class Counter: @unchecked Sendable {
     }
 }
 
+/// The paths a stub was asked for, from any thread.
+private final class RequestLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var paths: [String] = []
+
+    var values: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return paths
+    }
+
+    func add(_ path: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        paths.append(path)
+    }
+}
+
 /// The picture work of the bag that looks like its package (M2-T156): colours, the front and when there is none, the
 /// background's contrast and the maker.
 final class BagLookPictureTests: XCTestCase {
@@ -575,6 +593,121 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertNotNil(store.bagLookLibrary.look(of: entry.localID))
         XCTAssertTrue(looks.record(of: entry.localID)?.source.hasPrefix("catalogue:") == true)
         XCTAssertEqual(requests.value, 1)
+    }
+
+    // MARK: - A bag added from a roaster's list (M14-T52)
+
+    private static let pickedCoffeeID = "01JD0000000000000000000CF1"
+    private static let pickedPictureID = "01JD0000000000000000000PC1"
+
+    /// A synced bag of a CoffeeDB coffee as the roaster's list adds it (M7-T27): the bean keeps the coffee's id, name and
+    /// credit link, and no picture of any kind.
+    private func bagOfCatalogueCoffee(in store: AccountStore) throws -> StoredShelfEntry {
+        var api = try StoreFixtures.bean()
+        api.barcode = nil
+        api.openFoodFacts = nil
+        api.openFoodFactsMatch = false
+        api.catalogueCoffee = API.BeanCatalogueCoffee(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        )
+        let bean = StoredBean(api)
+        try store.addBean(bean, syncState: .synced)
+        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        return entry
+    }
+
+    private func coffeeDetail(imageID: String?) throws -> Data {
+        try JSONEncoder().encode(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: imageID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+    }
+
+    /// The owner's finding of 2026-12-10: "When adding a specialty roaster to the shelf, the label graphic is not added."
+    /// Cause: the look was made only from an own photo or an Open Food Facts picture; a bag of a CoffeeDB coffee has
+    /// neither, so it kept the stock bag although its card and page wore the coffee's package. Now its look is made from
+    /// the coffee's picture, read through our API, and held in memory only: nothing is written to the look cache.
+    func testABagAddedFromARoastersListWearsItsCoffeesPictureInMemoryOnly() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        XCTAssertTrue(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store).isEmpty, "no own or Open Food Facts picture")
+        let picture = try BagLookFixtures.jpeg()
+        let detail = try coffeeDetail(imageID: Self.pickedPictureID)
+        let paths = RequestLog()
+        let server = try StubServer { request in
+            paths.add(request.path)
+            if request.path.hasSuffix("/catalogue_coffees/\(Self.pickedCoffeeID)") {
+                return StubResponse(status: 200, body: detail)
+            }
+            if request.path.hasSuffix("/catalogue_pictures/\(Self.pickedPictureID)") {
+                return StubResponse(status: 200, body: picture)
+            }
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        let operations = try store.outboxOperations().count
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: client)
+        await refresh(library, entry.localID, client: client)
+
+        XCTAssertNotNil(library.look(of: entry.localID), "the bag wears its coffee's package")
+        XCTAssertFalse(isKept(entry.localID), "nothing of a CoffeeDB picture is written to the device")
+        XCTAssertNil(looks.record(of: entry.localID))
+        XCTAssertEqual(paths.values.filter { $0.contains("/catalogue_coffees/") }.count, 1, "the coffee is read once")
+        XCTAssertEqual(paths.values.filter { $0.contains("/catalogue_pictures/") }.count, 1, "the picture is read once")
+        XCTAssertEqual(try store.outboxOperations().count, operations, "nothing is queued to be sent")
+        XCTAssertNil(try store.shelfEntry(localID: entry.localID)?.bean?.openFoodFactsImageID, "the store keeps no picture id")
+
+        // A new start (a new library, the session's answers still held) makes it again from memory, with no request.
+        let again = BagLookLibrary(store: store, files: looks, maker: .app(vision: store.packageVision))
+        await refresh(again, entry.localID, client: client)
+        XCTAssertNotNil(again.look(of: entry.localID))
+        XCTAssertEqual(paths.values.count, 2, "the coffee and its picture are held for the session")
+    }
+
+    /// The coffee answered by the session (the page it was added from) is not read again; a coffee without a picture
+    /// keeps the stock bag; a refused read (no access) is not asked again in this session; an own photo wins.
+    func testACatalogueCoffeeBagWithoutAPictureOrAccessKeepsTheStockBagAndAnOwnPhotoWins() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        let requests = Counter()
+        let server = try StubServer { _ in
+            requests.add()
+            return StubResponse(status: 403)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: client)
+        await refresh(library, entry.localID, client: client)
+        XCTAssertNil(library.look(of: entry.localID), "no access: the stock bag")
+        XCTAssertEqual(requests.value, 1, "a refusal is not asked again in this session")
+
+        // The session holds the coffee without a picture (the page read it): no request, the stock bag.
+        let other = try makeStore()
+        let plain = try bagOfCatalogueCoffee(in: other)
+        other.catalogueSession.hold(try JSONDecoder().decode(API.CatalogueCoffeeDetail.self, from: try coffeeDetail(imageID: nil)))
+        await refresh(other.bagLookLibrary, plain.localID, client: client)
+        XCTAssertNil(other.bagLookLibrary.look(of: plain.localID))
+        XCTAssertEqual(requests.value, 1, "the held answer is used")
+
+        // An own photo of the bag wins, and its look is kept as always.
+        try bags.write(labelPhoto: try BagLookFixtures.jpeg(), for: entry.localID)
+        library.photoChanged(of: entry.localID)
+        await refresh(library, entry.localID, client: client)
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertTrue(looks.record(of: entry.localID)?.source.hasPrefix("own:") == true)
     }
 
     func testACataloguePictureThatFailsIsAskedAgainOnlyAfterARetry() async throws {

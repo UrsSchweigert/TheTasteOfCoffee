@@ -871,10 +871,15 @@ enum L10n {
     static var testDataFailed: LocalizedStringKey { "test_data.failed" }
     /// "2 test bags, 9 brews"; the catalog value places the two numbers, both `%@`.
     static func testDataSummary(_ bags: String, _ brews: String, bundle: Bundle = .main) -> String { String(localized: "test_data.summary \(bags) \(brews)", bundle: bundle) }
-    static var whatsNewV010Line1: LocalizedStringKey { "whats_new.v0_1_0.line1" }
-    static var whatsNewV010Line2: LocalizedStringKey { "whats_new.v0_1_0.line2" }
-    static var whatsNewV010Line3: LocalizedStringKey { "whats_new.v0_1_0.line3" }
-    static var whatsNewV010Line4: LocalizedStringKey { "whats_new.v0_1_0.line4" }
+    // The lines of each release of `WhatsNew/WhatsNewNotes.json` (M14-T55); the screen reads them by the file's keys.
+    static var whatsNewR1Line1: LocalizedStringKey { "whats_new.r1.line1" }
+    static var whatsNewR1Line2: LocalizedStringKey { "whats_new.r1.line2" }
+    static var whatsNewR1Line3: LocalizedStringKey { "whats_new.r1.line3" }
+    static var whatsNewR1Line4: LocalizedStringKey { "whats_new.r1.line4" }
+    static var whatsNewR2Line1: LocalizedStringKey { "whats_new.r2.line1" }
+    static var whatsNewR2Line2: LocalizedStringKey { "whats_new.r2.line2" }
+    static var whatsNewR2Line3: LocalizedStringKey { "whats_new.r2.line3" }
+    static var whatsNewR2Line4: LocalizedStringKey { "whats_new.r2.line4" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }

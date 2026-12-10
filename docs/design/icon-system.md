@@ -2,7 +2,7 @@
 
 **Status (2026-12-09):** M14-T42 is built (`ios/Cupmark/Theme/ThemeIcon.swift`, `Theme.Icon`, `Theme.Brand`, the asset renames and intents, `Amber`, the checks of section 8), waiting for the owner's phone check. Decided on the way and not in the text below: the rating bean is `ThemeRatingBean` in the same file (a data mark, not an eighth family); `control` takes its size (`pill`, `tile`, `compact`); the source family keeps the roaster drum on the nearby strip's coffeeDB tiles and on the roaster page header, and the bean for an Apple Maps place, until the lead confirms that the licence note of `ios/README.md` covers those two places (`CatalogueRowSource.markCoversStripTilesAndPageHeader`, one value); the scan tiles use the row family's 24 pt icon.
 
-**M14-T43 part 1 (2026-12-10):** the set is drawn (`art/icons/`, 29 SVGs) and the preview sheet is `docs/design/icon-set-preview.html` (PNG beside it), waiting for the owner's approval in M14-T44. Format chosen: plain SVG; the Bold Text gap is named on the sheet.
+**M14-T43 part 1 (2026-12-10):** the set is drawn (`art/icons/`, 29 SVGs; 30 since M14-T53 added `IconCoffeeHouse`) and the preview sheet is `docs/design/icon-set-preview.html` (PNG beside it), waiting for the owner's approval in M14-T44. Format chosen: plain SVG; the Bold Text gap is named on the sheet.
 
 Design review of the app's iconography, written for the owner's feedback of 2026-12-09, given with a phone screenshot of the title screen (375 pt wide, German): "the iconography is not uniform in color/tint style etc."
 
@@ -122,6 +122,7 @@ Chevrons stay system symbols: `chevron.right`, `.body.weight(.semibold)`, `Theme
 | a bag, your bags, a coffee | `IconBean` (template) | unchanged |
 | a roaster: a place Apple Maps found (no catalogue record) | `IconRoasterMark` in a source tile | the amber bean on the nearby tile |
 | a coffeeDB record | `LogoCoffeeDBMarkWhite` in a source tile | the roaster drum on the nearby strip and the roaster page header (see "decided by the lead" below) |
+| a coffee house (coffee bar) Apple Maps found | `IconCoffeeHouse` in a source tile (M14-T53, owner 2026-12-10: "a cup shall be a coffee house" and "I want an extra icon": a plain cup with a handle, a saucer and two curls of steam, no lens, so `IconCupShot` keeps its one meaning, the Brew Shot) | the amber bean on the nearby coffee shop tile |
 | More Artisans (roasters) | `IconRoasterMark` (row family), the same meaning: a roaster | `IconSeal` |
 | verified | `IconSeal` | unchanged |
 | reset the timer | `IconReset` | unchanged |
@@ -299,7 +300,7 @@ Recorded in the addendum of ADR 0032 of 2026-12-09:
 Decided by the owner on 2026-12-09: option A of section 6 (our own set, redrawn in one style, preview approved before assets are replaced).
 
 Two points need a fact checked or are the owner's to veto at the phone check:
-1. Using the coffeeDB mark on the nearby strip and the roaster page header. M7-T140 already bundles and shows it on rows. Its licence note in `ios/README.md` must cover these places too; if it does not, the drum stays there and Apple places get the bean as today.
+1. Using the coffeeDB mark on the nearby strip and the roaster page header. M7-T140 already bundles and shows it on rows. Its licence note in `ios/README.md` must cover these places too; if it does not, the drum stays there and Apple places get the bean as today. Settled by M14-T53 (owner, 2026-12-10: "please use three different icons. Apple and CoffeeDB roasters: you have the icon"): the switch is on, a coffeeDB roaster wears coffeeDB's mark on the rows, the strip and its page header, an Apple Maps roaster the drum and a coffee house its own plain cup (`IconCoffeeHouse`, the 30th drawing of `art/icons/`), all through one view (`PlaceSourceMark`, `Catalogue/CatalogueSourceMark.swift`) in the same source tile. The licence note in `ios/README.md` covers the strip tile and the roaster page header, so `markCoversStripTilesAndPageHeader = true` stays: confirmed by the lead 2026-12-10, reviewer agrees.
 2. The delete icons stay system red. The `ErrorText` recommendation is written down, not applied.
 
 ## 8. How it is checked (M14-T42)

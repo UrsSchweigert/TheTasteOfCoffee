@@ -3,7 +3,7 @@
 // in M14-T44. Self-contained: the new SVGs are inline, the old icons and the kept SF Symbols are
 // small PNG masks embedded as data URIs. English only (a design document, not app text).
 // Usage: node art/icons/build-preview.mjs   then see art/icons/README.md for the PNG render.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ORDER } from './src/icons.mjs';
@@ -21,6 +21,10 @@ const SF = ['chevron.right', 'checkmark', 'camera', 'info.circle', 'arrow.clockw
 const SIX = ['IconBean', 'IconRoasterMark', 'IconAddBrew', 'IconCupShot', 'IconScan', 'IconGallery'];
 const SIX_WORDS = { IconBean: 'bean', IconRoasterMark: 'roaster drum', IconAddBrew: 'Add Brew', IconCupShot: 'Brew Shot', IconScan: 'scan', IconGallery: 'gallery' };
 
+// Icons drawn after the set was approved have no old PNG: the sheet says "new" in that column.
+const oldPng = (name) => join(here, 'reference', 'old', `${name}.png`);
+const HAS_OLD = ORDER.filter((name) => existsSync(oldPng(name)));
+const ADDED = ORDER.filter((name) => !HAS_OLD.includes(name));
 const png = (path) => `data:image/png;base64,${readFileSync(path).toString('base64')}`;
 const short = (n) => n.replace(/^Icon/, '');
 
@@ -62,7 +66,7 @@ const COLUMNS = [
 ];
 
 const newIcon = (name, size) => `<svg class="i" width="${size}" height="${size}" aria-hidden="true"><use href="#${name}"/></svg>`;
-const oldIcon = (name, size) => `<span class="m old-${name}" style="width:${size}px;height:${size}px"></span>`;
+const oldIcon = (name, size) => !HAS_OLD.includes(name) ? `<small>new</small>` : `<span class="m old-${name}" style="width:${size}px;height:${size}px"></span>`;
 const sfIcon = (name, size) => `<span class="m sf-${name.replace(/\./g, '-')}" style="width:${size}px;height:${size}px"></span>`;
 
 function cells(draw) {
@@ -77,10 +81,10 @@ const maskVar = (id, file) => `--mask-${id}:url(${png(file)});`;
 const maskClass = (cls, id) => `.${cls}{-webkit-mask-image:var(--mask-${id});mask-image:var(--mask-${id})}`;
 const sfId = (name) => name.replace(/\./g, '-');
 const css = `:root{${[
-  ...ORDER.map((name) => maskVar(`old-${name}`, join(here, 'reference', 'old', `${name}.png`))),
+  ...HAS_OLD.map((name) => maskVar(`old-${name}`, oldPng(name))),
   ...SF.map((name) => maskVar(`sf-${sfId(name)}`, join(here, 'reference', 'sf', `${name}.png`))),
 ].join('')}}
-${[...ORDER.map((name) => maskClass(`old-${name}`, `old-${name}`)), ...SF.map((name) => maskClass(`sf-${sfId(name)}`, `sf-${sfId(name)}`))].join('\n')}`;
+${[...HAS_OLD.map((name) => maskClass(`old-${name}`, `old-${name}`)), ...SF.map((name) => maskClass(`sf-${sfId(name)}`, `sf-${sfId(name)}`))].join('\n')}`;
 
 const sixCards = SIX.map(
   (name) => `<div class="six"><div class="pair"><div class="big dark">${newIcon(name, 96)}</div><div class="big light">${newIcon(name, 96)}</div></div><div class="pair small"><div class="big dark">${oldIcon(name, 48)}</div><div class="big light">${oldIcon(name, 48)}</div></div><b>${short(name)}</b><span>${SIX_WORDS[name]}; old one below</span></div>`,
@@ -138,6 +142,10 @@ ${css}
 <p>Bean, roaster drum, Add Brew, Brew Shot, scan, gallery. Each tile shows the new drawing at 96 pt in caramel on dark and on light Surface, and the old icon below it at 48 pt in the same tint (the old files come in their own colours; here they are shown as plain shapes so the weights can be compared).</p>
 <div class="sixrow">${sixCards}</div>
 
+${ADDED.length ? `<h2>Added after the approval</h2>
+<p>Drawn later in the same grid and checked by the same script: <code>${ADDED.join('</code>, <code>')}</code>. <code>IconCoffeeHouse</code> (M14-T53, owner 2026-12-10: "I want an extra icon"): a plain cup with a handle on a saucer and two curls of steam, the mark of a coffee house; no lens, so it never reads as the Brew Shot.</p>
+<div class="sixrow">${ADDED.map((name) => `<div class="six"><div class="pair"><div class="big dark">${newIcon(name, 96)}</div><div class="big light">${newIcon(name, 96)}</div></div><div class="pair small"><div class="big dark">${newIcon('IconCupShot', 48)}</div><div class="big light">${newIcon('IconRoasterMark', 48)}</div></div><b>${short(name)}</b><span>beside the Brew Shot cup and the roaster drum</span></div>`).join('')}</div>
+` : ''}
 <h2>New icons beside the SF Symbols that stay</h2>
 <p>24 pt, caramel on Surface, dark and light. Left of the line: six coffee icons and six others of the new set. Right: <code>${SF.join('</code>, <code>')}</code> (Regular weight). Check that the weight and the optical size sit well together.</p>
 ${beside(C.surfaceDark, C.accentDark)}

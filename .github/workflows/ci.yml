@@ -142,6 +142,36 @@ jobs:
           echo "ios=$ios ($reason)"
           echo "ios=$ios" >> "$GITHUB_OUTPUT"
 
+  # A pull request that changes the app gives "What's new" something new to say (M14-T55): a new
+  # release entry, or an edit of the lines of the newest one. Its own job (lead, 2026-12-10), so a
+  # missing notes line fails ci-ok but never stops `changes` and with it the macOS `ios` results.
+  # On a push there is no pull request base; the job passes with a note. Plain Node, no install.
+  whats-new:
+    name: whats-new
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history, so the pull request's base commit is present for the diff.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: What's new follows the app
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "whats-new: not a pull request, nothing to compare"
+            exit 0
+          fi
+          node scripts/check-whats-new.mjs --diff-only --base "$BASE_SHA"
+
   workflow-lint:
     name: workflow-lint
     if: github.event_name != 'schedule'
@@ -228,6 +258,11 @@ jobs:
         run: node scripts/generate-ios-api.mjs --check
       - name: iOS String Catalog is complete
         run: node scripts/check-ios-strings.mjs
+      # "What's new" shows the newest release of one notes file (M14-T55): the file and its checks.
+      - name: What's new notes tests
+        run: node --test scripts/check-whats-new.test.mjs
+      - name: What's new notes are complete
+        run: node scripts/check-whats-new.mjs
       # The hand-written project file and scheme (M2-T33): every id defined once
       # and referenced ids defined, and both test targets in the test action.
       - name: iOS project file is consistent
@@ -626,7 +661,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ !cancelled() && github.event_name != 'schedule' }}
-    needs: [changes, workflow-lint, contracts, ios, backend, infra]
+    needs: [changes, workflow-lint, contracts, whats-new, ios, backend, infra]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -640,6 +675,7 @@ jobs:
             contracts=${{ needs.contracts.result }}
             backend=${{ needs.backend.result }}
             infra=${{ needs.infra.result }}
+            whats-new=${{ needs.whats-new.result }}
         run: |
           set -euo pipefail
           echo "Job results: $OTHER_RESULTS ios=$IOS_RESULT (changes said ios=$CHANGES_IOS)"

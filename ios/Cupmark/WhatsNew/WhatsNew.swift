@@ -7,29 +7,65 @@ import SwiftUI
 // thing kept is the version string last hidden, on this device only (the app's defaults, like the welcome's "seen",
 // privacy manifest reason `CA92.1`). Nothing is sent, counted or logged.
 
-/// The lines of each app version, from the String Catalog in every language of the app (M7-T136). Two to four short
-/// lines per version, in plain words (no "sync", "cache", "API"); a version without lines has no screen, so adding a
-/// version to the app never shows an empty or a stale screen. The lines belong to the version's `CFBundleShortVersionString`.
+/// One release of the notes file (M14-T55): its number, the day it was written, the backlog tasks it covers and the
+/// catalogue keys of its two to four lines (`whats_new.r<release>.line<n>`, English and German in the String Catalog).
+struct WhatsNewRelease: Decodable, Equatable, Sendable {
+    let release: Int
+    let date: String
+    let tasks: [String]
+    let lines: [String]
+}
+
+/// The lines "What's new" shows (M7-T136, M14-T55). They come from one file the build includes,
+/// `WhatsNew/WhatsNewNotes.json`, a list of releases, newest last; the screen shows the newest release in the installed
+/// build. The app's short version stays 0.1.0 while TestFlight builds come and go, so a lookup by version (as before
+/// M14-T55) showed the first lines at every build. `scripts/check-whats-new.mjs` keeps the file current: on a pull
+/// request that changes the app it fails unless the file changes too (a new line, a new release, or at least the
+/// task's id in the newest release), and it checks the keys, the 2 to 4 lines and both languages. Plain words only (no
+/// "sync", "cache", "API"); a file without a usable release shows no screen, never an empty one.
 enum WhatsNewLines {
-    /// The shortest and the longest list of a version.
+    /// The shortest and the longest list of a release.
     static let allowedCounts = 2...4
+    /// The notes file in the app bundle.
+    static let resourceName = "WhatsNewNotes"
 
-    /// The keys of the lines by app version. The first entry is the version that brought the two-layer rating, the chips and
-    /// wheels, the roaster's text, "Highlight of the day", community numbers from three people and see-through cards.
-    static let keysByVersion: [String: [String]] = [
-        "0.1.0": [
-            "whats_new.v0_1_0.line1", "whats_new.v0_1_0.line2", "whats_new.v0_1_0.line3", "whats_new.v0_1_0.line4"
-        ]
-    ]
-
-    /// The keys of `version`'s lines; empty for a version without lines.
-    static func keys(for version: String) -> [String] {
-        keysByVersion[version] ?? []
+    private struct File: Decodable {
+        let releases: [WhatsNewRelease]
     }
 
-    /// The lines of `version` in the language of `bundle` (the app bundle; tests pass a language's `.lproj`).
-    static func lines(for version: String, bundle: Bundle = .main) -> [String] {
-        keys(for: version).map { key in bundle.localizedString(forKey: key, value: nil, table: nil) }
+    /// Every release of the notes file in `bundle`, by release number; empty when the file is missing or unreadable.
+    static func releases(bundle: Bundle = .main) -> [WhatsNewRelease] {
+        guard
+            let url = bundle.url(forResource: resourceName, withExtension: "json"),
+            let data = try? Data(contentsOf: url),
+            let file = try? JSONDecoder().decode(File.self, from: data)
+        else {
+            return []
+        }
+        return file.releases.sorted { $0.release < $1.release }
+    }
+
+    /// The release the installed build shows: the newest one, when it has two to four lines.
+    static func newest(bundle: Bundle = .main) -> WhatsNewRelease? {
+        guard let newest = releases(bundle: bundle).last, allowedCounts.contains(newest.lines.count) else {
+            return nil
+        }
+        return newest
+    }
+
+    /// The keys of the lines the installed build shows; empty without a usable release.
+    static func keys(bundle: Bundle = .main) -> [String] {
+        newest(bundle: bundle)?.lines ?? []
+    }
+
+    /// `keys` in the language of `strings` (the app bundle; tests pass a language's `.lproj`). `notes` holds the file.
+    static func lines(keys: [String], strings: Bundle = .main) -> [String] {
+        keys.map { key in strings.localizedString(forKey: key, value: nil, table: nil) }
+    }
+
+    /// The lines the installed build shows, in the app's language.
+    static func current(bundle: Bundle = .main) -> [String] {
+        lines(keys: keys(bundle: bundle), strings: bundle)
     }
 }
 
@@ -62,8 +98,8 @@ struct WhatsNewSetting: @unchecked Sendable {
     }
 }
 
-/// The running app's version: `CFBundleShortVersionString` and the build. The lines are looked up by the short version;
-/// "hidden" is kept for the short version and the build together, so every new build shows the screen again (M7-T143).
+/// The running app's version: `CFBundleShortVersionString` and the build. "Hidden" is kept for the short version and the
+/// build together, so every new build shows the screen again (M7-T143). The lines do not depend on it (M14-T55).
 struct WhatsNewVersion: Equatable, Sendable {
     let short: String
     let build: String
@@ -111,7 +147,7 @@ enum WhatsNewDecision: Equatable, Sendable {
 final class WhatsNewModel {
     @ObservationIgnored private let setting: WhatsNewSetting
     @ObservationIgnored private let version: WhatsNewVersion
-    /// The lines of the running version, in the app's language; empty when it has none.
+    /// The lines of the newest release in the installed build, in the app's language; empty when it has none.
     private(set) var lines: [String]
     /// True once the screen was offered in this run: it comes once per start, not at every return to the home screen.
     @ObservationIgnored private var offeredInThisRun = false
@@ -119,10 +155,10 @@ final class WhatsNewModel {
     init(setting: WhatsNewSetting = .standard, version: WhatsNewVersion = WhatsNewVersion(), bundle: Bundle = .main) {
         self.setting = setting
         self.version = version
-        self.lines = WhatsNewLines.lines(for: version.short, bundle: bundle)
+        self.lines = WhatsNewLines.current(bundle: bundle)
     }
 
-    /// Whether Settings offers the row: only while the running version has lines.
+    /// Whether Settings offers the row: only while the installed build has lines.
     var hasLines: Bool { !lines.isEmpty }
 
     /// True once per start of the app while the running build is not hidden, when the screen should appear now.

@@ -10,6 +10,7 @@ extension Theme {
         case bean = "IconBean"
         case clear = "IconClear"
         case clock = "IconClock"
+        case coffeeHouse = "IconCoffeeHouse"
         case cloudIssue = "IconCloudIssue"
         case cloudSlash = "IconCloudSlash"
         case cupShot = "IconCupShot"

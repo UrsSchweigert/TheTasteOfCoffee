@@ -501,7 +501,7 @@ struct NearbyTile: View {
         } label: {
             HStack(spacing: 8) {
                 // One source tile, opaque espresso whatever the photo is (M14-T42).
-                NearbyPlaceMark()
+                NearbyPlaceMark(kind: place.kind)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: place.name)
                         .font(.footnote.weight(.semibold))

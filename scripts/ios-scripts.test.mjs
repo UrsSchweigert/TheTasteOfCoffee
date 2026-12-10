@@ -3510,7 +3510,7 @@ test('the function icons replace the SF Symbols the gap lists named, each icon i
   const all = Object.entries(sources).filter(([rel]) => !rel.startsWith('Theme/ThemeArt'));
   const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
   const functionIcons = [...swift.matchAll(/^\s+case (\w+) = "Icon\w+"$/gm)].map((m) => m[1]);
-  assert.equal(functionIcons.length, 29);
+  assert.equal(functionIcons.length, 30);
   for (const icon of functionIcons) {
     assert.ok(all.some(([, source]) => new RegExp(`(Theme\\.Icon\\.|\\.art\\(\\.|icon: \\.)${icon}\\b`).test(stripSwiftComments(source))), `${icon} is not used by any screen`);
   }

@@ -120,7 +120,7 @@ final class BagLookLibrary {
         // Only the first source, as the bag screen shows it: a poor own photo does not fall back to another picture.
         guard let source = BagPackagePhotoSource.candidates(ofShelfEntry: entry, in: store).first else {
             files.remove(entry)
-            forget(entry)
+            await settleCatalogueCoffee(entry, in: store)
             return
         }
         var ownData: Data?
@@ -186,6 +186,92 @@ final class BagLookLibrary {
         }
         files.write(made.0, for: entry)
         publish(made.1, key: key, for: entry)
+    }
+
+    // MARK: - A bag of a catalogue coffee (M14-T52)
+
+    /// The catalogue coffee of a stored bag without an own photo, nil for any other bag.
+    private static func catalogueCoffeeID(of entry: UUID, in store: AccountStore) -> String? {
+        guard
+            let stored = try? store.shelfEntry(localID: entry),
+            stored.syncState != .pendingDelete,
+            store.bagLabelPhotoFile(ofShelfEntry: entry) == nil
+        else {
+            return nil
+        }
+        return stored.bean?.catalogueCoffeeID
+    }
+
+    /// A bag added from a roaster's list (a CoffeeDB coffee, M7-T27) has no own photo and no Open Food Facts picture, so
+    /// it wore the stock bag while the same coffee's card and page showed its package (M14-T52, owner 2026-12-10). Its
+    /// look is made the way a card's is (`NewTodayLooks`): from the coffee's picture, read through our API, in memory only.
+    /// Nothing of the picture or the look is written (ADR 0072: no CoffeeDB picture on the device's disk), and the store
+    /// keeps no picture id: the id comes from the coffee's answer held for this session (at most 24 hours), else from one
+    /// read of the coffee (`GET /catalogue_coffees/{id}`). A coffee without a picture, a failed read, the pictures switched
+    /// off or a poor look leave the stock bag; a failed read is asked again after the pause, a refusal (no access, the
+    /// coffee gone) and a poor look only after `retryFailed()`.
+    private func settleCatalogueCoffee(_ entry: UUID, in store: AccountStore) async {
+        guard let coffeeID = BagLookLibrary.catalogueCoffeeID(of: entry, in: store) else {
+            forget(entry)
+            return
+        }
+        let key = "coffee:\(coffeeID)"
+        if keys[entry] == key {
+            return
+        }
+        forget(entry)
+        if failed.contains(key) {
+            return
+        }
+        if let retryAt = loadRetries[key], now() < retryAt {
+            return
+        }
+        guard let client, let coffeeResource = ResourceID(coffeeID) else {
+            // Nothing was asked: a later refresh with a client does.
+            return
+        }
+        let session = store.catalogueSession
+        var detail = session.coffee(coffeeID)
+        if detail == nil {
+            do {
+                let read = try await client.getCatalogueCoffee(coffeeResource)
+                session.hold(read)
+                detail = read
+            } catch APIError.notFound, APIError.entitlementRequired, APIError.unauthorized {
+                // Not for this session: the coffee is gone, or the account has no access to the catalogue.
+                failed.insert(key)
+                return
+            } catch {
+                loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
+                return
+            }
+        }
+        loadRetries[key] = nil
+        guard let imageID = detail?.imageId else {
+            // The coffee has no picture: the stock bag, settled until the next start.
+            publish(nil, key: key, for: entry)
+            return
+        }
+        guard let data = await session.pictures(reading: client).data(for: imageID) else {
+            loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
+            return
+        }
+        let maker = maker
+        let made = await Task.detached(priority: .utility) { () -> (hasRun: Bool, look: BagLook?) in
+            guard let record = maker.make(from: data, source: key) else {
+                return (false, nil)
+            }
+            return (true, BagLook(record))
+        }.value
+        guard made.hasRun, let look = made.look else {
+            failed.insert(key)
+            return
+        }
+        // Only while the bag is still this coffee's and has no own photo: never after it was removed or the store closed.
+        guard !isStopped, BagLookLibrary.catalogueCoffeeID(of: entry, in: store) == coffeeID else {
+            return
+        }
+        publish(look, key: key, for: entry)
     }
 
     /// Whether `key` still names the bag's photo. The own photo is read again, as another photo keeps the file name;

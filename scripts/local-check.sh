@@ -311,6 +311,8 @@ if wanted scripts; then
   step scripts . "node scripts/generate-ios-vocabulary.mjs --check"
   step scripts . "node scripts/generate-ios-api.mjs --check"
   step scripts . "node scripts/check-ios-strings.mjs"
+  step scripts . "node scripts/check-whats-new.mjs"
+  step scripts . "node scripts/check-whats-new.mjs --diff-only --base \$(git merge-base origin/main HEAD)"
   step scripts . "node scripts/check-xcode-project.mjs"
   step scripts . "node scripts/check-ios-accessibility.mjs"
   step scripts . "node scripts/check-ios-colours.mjs"

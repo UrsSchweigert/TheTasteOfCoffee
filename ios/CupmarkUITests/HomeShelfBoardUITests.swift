@@ -98,6 +98,74 @@ final class HomeShelfBoardUITests: XCTestCase {
         XCTAssertLessThan(shelf.frame.maxY, app.buttons["home-explore-community"].frame.minY, "the shelf stands above the row")
     }
 
+    /// M14-T54 (owner, 2026-12-10: "a paginated swipe shelf"): five community coffees are two pages, four bags on the
+    /// first and one on the second, each page one board of the column's width. A swipe on the shelf turns to the second
+    /// page; the page dots read the position; each page is named "On a shelf" once.
+    @MainActor
+    func testASwipeTurnsTheCommunityShelfToItsSecondPage() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [
+            "-CupmarkUITestEntitlement", "subscribed", "-CupmarkUITestRankings", "many",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL",
+        ])
+        let row = app.buttons["home-explore-community"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "the community row")
+        let dots = UITestKit.element("home-community-pages", in: app)
+        XCTAssertTrue(dots.waitForExistence(timeout: 20), "the page dots")
+        XCTAssertTrue(UITestKit.scrollToMiddle(dots, in: app))
+        XCTAssertEqual(dots.value as? String, "1 of 2")
+        XCTAssertEqual(dots.label, "Shelf pages")
+        let window = app.windows.firstMatch.frame
+        let all = app.buttons.matching(identifier: "home-community-bag")
+        XCTAssertEqual(all.count, 5, "five coffees")
+        let onScreen = { all.allElementsBoundByIndex.filter { $0.isHittable && window.contains(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) } }
+        let first = onScreen()
+        XCTAssertEqual(first.count, 4, "four bags on the first page")
+        let shelf = board("home-community", in: app)
+        XCTAssertEqual(shelf.label, "On a shelf")
+        XCTAssertLessThanOrEqual(shelf.frame.maxX, window.maxX + Self.tolerance, "a page is no wider than the screen")
+        assertStandOnTheBoard(first, board: shelf, "Community page 1")
+        XCTAssertLessThan(shelf.frame.maxY, dots.frame.minY + Self.tolerance, "the dots are under the shelf")
+
+        let firstStart = first[0].frame.minX
+        first[1].swipeLeft()
+        let turned = NSPredicate(format: "value == %@", "2 of 2")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: turned, object: dots)], timeout: 5), .completed, "the second page")
+        let second = onScreen()
+        XCTAssertEqual(second.count, 1, "the fifth bag alone on the second page")
+        XCTAssertFalse(first.contains { $0.isHittable }, "the first page's bags have gone")
+        XCTAssertEqual(second.first?.frame.minX ?? 0, firstStart, accuracy: 1, "the page starts where the first did")
+    }
+
+    /// At the largest text size the bags are larger: a page holds fewer of them and every bag is reached by turning
+    /// the pages; the shelf never scrolls inside a page.
+    @MainActor
+    func testAtTheLargestTextSizeEveryCommunityBagIsOnAPage() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [
+            "-CupmarkUITestEntitlement", "subscribed", "-CupmarkUITestRankings", "many",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
+        ])
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the shelf did not appear")
+        let dots = UITestKit.element("home-community-pages", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(dots, in: app, attempts: 30), "the page dots")
+        XCTAssertTrue(UITestKit.scrollToMiddle(dots, in: app))
+        let window = app.windows.firstMatch.frame
+        let all = app.buttons.matching(identifier: "home-community-bag")
+        var seen = Set<String>()
+        for _ in 0..<6 {
+            for bag in all.allElementsBoundByIndex where bag.isHittable && window.contains(CGPoint(x: bag.frame.midX, y: bag.frame.midY)) {
+                XCTAssertLessThanOrEqual(bag.frame.maxX, window.maxX + Self.tolerance, "a bag is never cut by the screen's edge")
+                seen.insert(bag.label)
+            }
+            // "2 of 3": the last page is reached when both numbers are the same.
+            let numbers = ((dots.value as? String) ?? "").split(separator: " ")
+            guard numbers.count == 3, numbers[0] != numbers[2] else {
+                break
+            }
+            all.allElementsBoundByIndex.first { $0.isHittable }?.swipeLeft()
+        }
+        XCTAssertEqual(seen.count, 5, "every bag was on a page: \(seen)")
+    }
+
     /// At the largest text size the bags are larger and the Highlight's board scrolls sideways; every bag can be
     /// brought into reach and stays a button with its name.
     @MainActor

@@ -320,7 +320,9 @@ final class BagFigureTests: XCTestCase {
     func testEveryPlaceDrawsTheBagWithTheOneView() throws {
         let places = ["Home/HomeCarouselView.swift", "Shelf/BagGraphic.swift", "Theme/Theme.swift", "Home/HomeShelfBoard.swift"]
         for section in ["Shelf/NewTodaySection.swift", "Explore/CommunityShelf.swift"] {
-            XCTAssertTrue(try source(section).contains("HomeShelfBoard("), "\(section) stands its bags on the shelf board")
+            // The community shelf is pages of the same board (M14-T54).
+            let text = try source(section)
+            XCTAssertTrue(text.contains("HomeShelfBoard(") || text.contains("HomeShelfPagedBoard("), "\(section) stands its bags on the shelf board")
         }
         for place in places {
             // The shadow under a shelf bag is not the bag: it stays with the shelf.
