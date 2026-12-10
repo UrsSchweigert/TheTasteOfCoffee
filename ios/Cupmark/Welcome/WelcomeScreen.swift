@@ -99,8 +99,8 @@ struct WelcomeScreen: View {
                 .font(.headline)
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            way(title: L10n.welcomeFreeTitle, text: L10n.welcomeFreeBody, icon: Theme.Art.iconBeanAmber)
-            way(title: L10n.welcomeSubscriptionTitle, text: L10n.welcomeSubscriptionBody, icon: Theme.Art.iconGroup)
+            way(title: L10n.welcomeFreeTitle, text: L10n.welcomeFreeBody, icon: Theme.Icon.bean)
+            way(title: L10n.welcomeSubscriptionTitle, text: L10n.welcomeSubscriptionBody, icon: Theme.Icon.group)
             Text(L10n.paywallCoverage)
                 .font(.footnote)
                 .secondaryText()
@@ -118,7 +118,7 @@ struct WelcomeScreen: View {
         }
     }
 
-    private func way(title: LocalizedStringKey, text: LocalizedStringKey, icon: String) -> some View {
+    private func way(title: LocalizedStringKey, text: LocalizedStringKey, icon: Theme.Icon) -> some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -129,7 +129,7 @@ struct WelcomeScreen: View {
                     .foregroundStyle(Theme.textPrimary)
             }
         } icon: {
-            ThemeRowIcon(icon: icon)
+            ThemeIcon(.art(icon), family: .row)
         }
         .accessibilityElement(children: .combine)
     }
@@ -176,7 +176,7 @@ struct ExplainerVideoButton: View {
                     .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.leading)
             } icon: {
-                ThemeRowIcon(icon: Theme.Art.iconPlay)
+                ThemeIcon(.art(.play), family: .row)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .minimumTapTarget()

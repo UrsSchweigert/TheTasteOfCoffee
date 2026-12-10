@@ -2626,10 +2626,10 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // scene row's top inset.
   assert.match(shelfCode, /\.safeAreaInset\(edge: \.top, spacing: 0\)\s*\{\s*titleRow\s*\}/);
   assert.match(shelfCode, /\.contentMargins\(\.top, 0, for: \.scrollContent\)/);
-  assert.match(shelfCode, /marbleRow\(horizontal: HomeColumn\.inset, top: HomeSceneLayout\.carouselTopInset\)/);
+  assert.match(shelfCode, /marbleRow\(horizontal: HomeColumn\.inset, top: HomeSceneLayout\.carouselTop\(rowAbove: hasRowAboveScene\), bottom: 0\)/);
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
   assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 1, 'the name is drawn once, in the top row (M2-T123)');
-  assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*Image\(decorative: Theme\.Art\.iconAppBean\)/, 'the logo and the name are at the left of the row');
+  assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*ThemeIcon\(\.brand\(\.appBean\), family: \.brand\)/, 'the logo and the name are at the left of the row');
   assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
   assert.match(shelfCode, /\.accessibilityAddTraits\(\.isHeader\)\s*\n\s*\.accessibilityIdentifier\(/);
   assert.ok(shelfFile.includes('"shelf-title"'), 'the title heading keeps its identifier');
@@ -2661,10 +2661,12 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
   // texture took every touch above the bottom bar): every art use is a decorative image with no hit-testing.
   const theme = masked('ios/Cupmark/Theme/Theme.swift');
-  for (const view of ['MarbleBackground', 'TitlePillArt', 'TitlePillLabel']) {
+  for (const view of ['MarbleBackground', 'TitlePillArt']) {
     const body = theme.slice(theme.indexOf(`struct ${view}:`), theme.indexOf('\n}\n', theme.indexOf(`struct ${view}:`)));
     assert.match(body, /\.allowsHitTesting\(false\)/, `${view} takes no touches`);
   }
+  // The pill's icon is drawn by `ThemeIcon`, which takes no touches itself (M14-T42).
+  assert.match(theme, /ThemeIcon\(source, family: \.control\(\.pill\)\)/, 'the title pill label draws its icon through ThemeIcon');
   // Every `Image(...)` of the art in app code is `Image(decorative:)`, and each is followed by hit-testing off
   // within the same expression (a few lines), in Theme and Home and the two places the art is also used.
   const artFiles = [`${dir}/HomeCarouselView.swift`, `${dir}/HomeViews.swift`, 'ios/Cupmark/Theme/Theme.swift', 'ios/Cupmark/Shelf/ShelfScreen.swift', 'ios/Cupmark/Settings/SettingsScreen.swift'];
@@ -2902,12 +2904,9 @@ const ART_SETS = {
   TitlePillAmber: ['title-pill-amber.png', 700, 180],
   IconSettings: ['icon-settings.png', 256, 256],
   IconStatistics: ['icon-statistics.png', 256, 256],
-  IconStatisticsCream: ['icon-statistics-cream.png', 256, 256],
   IconScan: ['icon-scan.png', 256, 256],
-  IconScanDark: ['icon-scan-dark.png', 256, 256],
-  IconBeanAmber: ['icon-bean-amber.png', 256, 256],
-  IconAppBean: ['icon-app-bean.png', 256, 256],
-  IconBeanCream: ['icon-bean-cream.png', 256, 256],
+  IconBean: ['icon-bean-amber.png', 256, 256],
+  BrandAppBean: ['icon-app-bean.png', 256, 256],
   IconGallery: ['icon-gallery.png', 256, 256],
   IconCupShot: ['icon-cup-shot.png', 256, 256],
   IconAddBrew: ['icon-add-brew.png', 256, 256],
@@ -2980,7 +2979,12 @@ test('every title screen art image set has its Contents.json, its file and the e
   assert.equal(new Set(bags).size, 1);
   // The Swift names list matches this list (ThemeArt.swift, checked by ThemeArtTests on a Mac).
   const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
-  const swiftNames = [...swift.matchAll(/static let \w+ = "((?:Title|Icon)\w+)"/g)].map((m) => m[1]).sort();
+  // M14-T42: the `Icon*` and `Brand*` names are the cases of `Theme.Icon` and `Theme.Brand`; the roaster mark (24 px, three
+  // scales) and the coffeeDB file (3x only) are not 256 px single images and are checked on their own.
+  const swiftNames = [...swift.matchAll(/(?:static let \w+|case \w+) = "((?:Title|Icon|Brand)\w+)"/g)]
+    .map((m) => m[1])
+    .filter((name) => !['IconRoasterMark', 'BrandCoffeeDBMarkWhite'].includes(name))
+    .sort();
   assert.deepEqual(swiftNames, Object.keys(ART_SETS).sort());
   // M2-T59 replaced the multiplied cream marble and the crema texture.
   assert.ok(!existsSync(join(catalogue, 'Marble.imageset')));
@@ -3325,17 +3329,17 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   }
   // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
   // M2-T122: Settings has no header with the gear any more (M2-T81 put it there); the navigation title names the screen.
-  assert.match(sources['Statistics/StatisticsScreen.swift'], /icon: Theme\.Art\.iconStatistics/);
-  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconBeanAmber/);
-  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconCupShot/);
-  assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Art\.iconCupShot/);
+  assert.match(sources['Statistics/StatisticsScreen.swift'], /icon: Theme\.Icon\.statistics/);
+  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Icon\.bean/);
+  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Icon\.cupShot/);
+  assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Icon\.cupShot/);
   assert.match(sources['Auth/SignInView.swift'], /ThemeBeanBadge\(\)/, 'sign in: the bean glyph header above the title');
   assert.match(sources['Export/ExportScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.exportTitle/, 'export: a header with text on the first section (M2-T81)');
   // The pills of the deletion progress screen and the skip button of onboarding.
   assert.equal((sources['AccountDeletion/AccountDeletionScreen.swift'].match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 6);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /ThemePillLabel\(kind: \.dark, title: L10n\.onboardingSkip\)/);
   // The art icons exist in the catalogue.
-  for (const name of ['IconSettings', 'IconStatistics', 'IconBeanAmber', 'IconCupShot']) {
+  for (const name of ['IconSettings', 'IconStatistics', 'IconBean', 'IconCupShot']) {
     assert.ok(readFileSync(join(repoRoot, 'ios/Cupmark/Assets.xcassets', `${name}.imageset`, 'Contents.json'), 'utf8').includes('filename'), name);
   }
   // A bean badge is never inside a card (amber on the plate over a cream `Surface` is 3.2:1). Reliable by simple
@@ -3393,13 +3397,13 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
   const expectIcon = (rel, pattern) => assert.match(sources[rel], pattern, `${rel}: ${pattern}`);
   // M2-T118: Add Brew is the filled button of the bag screen's action row.
-  expectIcon('Shelf/ShelfEntryEditorScreen.swift', /BagActionTile\(icon: \.art\(Theme\.Art\.iconAddBrew\), title: L10n\.shelfEntryActionBrew, isPrimary: true\)/);
-  expectIcon('Statistics/CoffeeAveragesSection.swift', /icon: Theme\.Art\.iconStatistics/);
-  expectIcon('BrewPhoto/BrewPhotoGalleryScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconGallery/);
-  expectIcon('BrewPhoto/BrewPhotoViewerScreen.swift', /ThemeRowIcon\(icon: icon\)/);
-  expectIcon('Scanner/ScannerScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconScan/);
-  expectIcon('Lookup/LookupScreen.swift', /\.art\(Theme\.Art\.iconBeanAmber\)/);
-  expectIcon('Shelf/AddToShelf.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Art\.iconBeanAmber/);
+  expectIcon('Shelf/ShelfEntryEditorScreen.swift', /BagActionTile\(icon: \.art\(Theme\.Icon\.addBrew\), title: L10n\.shelfEntryActionBrew, isPrimary: true\)/);
+  expectIcon('Statistics/CoffeeAveragesSection.swift', /icon: Theme\.Icon\.statistics/);
+  expectIcon('BrewPhoto/BrewPhotoGalleryScreen.swift', /ThemeMessageCard\(icon: Theme\.Icon\.gallery/);
+  expectIcon('BrewPhoto/BrewPhotoViewerScreen.swift', /ThemeIcon\(\.art\(icon\), family: \.row\)/);
+  expectIcon('Scanner/ScannerScreen.swift', /ThemeMessageCard\(icon: Theme\.Icon\.scan/);
+  expectIcon('Lookup/LookupScreen.swift', /\.art\(Theme\.Icon\.bean\)/);
+  expectIcon('Shelf/AddToShelf.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Icon\.bean/);
   // M2-T81: no lone badge row on the bean, brew and recipe screens (it looked like a button); their sections have headers with text.
   for (const rel of ['BeanEntry/BeanEntryScreen.swift', 'Lookup/BeanDetailView.swift', 'Brew/BrewListScreen.swift', 'Brew/RecipeViews.swift']) {
     assert.doesNotMatch(sources[rel], /ThemeBeanBadge\(/, `${rel}: no lone badge row`);
@@ -3407,10 +3411,10 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   // Pills for the main actions: the timer's three (start and stop are the same slot), the rating's "use last", the camera bar.
   const timer = sources['Brew/BrewTimerRow.swift'];
   assert.equal((timer.match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 3, 'start, stop and reset are title pills');
-  for (const icon of ['iconReset', 'iconStop', 'iconPlay']) assert.match(timer, new RegExp(`icon: Theme\\.Art\\.${icon}`), `the timer pill uses ${icon} (M2-T80)`);
+  for (const icon of ['reset', 'stop', 'play']) assert.match(timer, new RegExp(`icon: Theme\\.Icon\\.${icon}`), `the timer pill uses ${icon} (M2-T80)`);
   expectIcon('Rating/RatingScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "arrow\.uturn\.backward", title: lastRatingTitle\)/);
   // M14-T9: the pills' colours come from ScannerEntries (unit-tested there); the describe pill keeps its list icon.
-  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: kind, icon: Theme\.Art\.iconList/);
+  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: kind, icon: Theme\.Icon\.list/);
   // Headers carry the bean glyph on the brew-side form screens. Limit: the guard asks for at least one
   // ThemeBeanFormHeader per file, and for the files whose header sections are all bean headers, the count of
   // plain ThemeFormHeader left must be zero; it does not match each Section to its header.
@@ -3447,7 +3451,7 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
     assert.ok(tinted >= toggles, `${rel}: ${toggles} toggles, ${tinted} tinted`);
   }
   // The art icons exist in the catalogue.
-  for (const name of ['IconAddBrew', 'IconCupShot', 'IconGallery', 'IconScan', 'IconBeanAmber', 'IconStatistics']) {
+  for (const name of ['IconAddBrew', 'IconCupShot', 'IconGallery', 'IconScan', 'IconBean', 'IconStatistics']) {
     assert.ok(readFileSync(join(repoRoot, 'ios/Cupmark/Assets.xcassets', `${name}.imageset`, 'Contents.json'), 'utf8').includes('filename'), name);
   }
 });
@@ -3528,10 +3532,10 @@ test('the function icons replace the SF Symbols the gap lists named, each icon i
   const sources = iosCupmarkSources();
   const all = Object.entries(sources).filter(([rel]) => !rel.startsWith('Theme/ThemeArt'));
   const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
-  const functionIcons = [...swift.slice(swift.indexOf('static let functionIcons')).matchAll(/^\s+(icon\w+),?$/gm)].map((m) => m[1]);
-  assert.equal(functionIcons.length, 21);
+  const functionIcons = [...swift.matchAll(/^\s+case (\w+) = "Icon\w+"$/gm)].map((m) => m[1]);
+  assert.equal(functionIcons.length, 29);
   for (const icon of functionIcons) {
-    assert.ok(all.some(([, source]) => new RegExp(`Theme\\.Art\\.${icon}\\b`).test(stripSwiftComments(source))), `${icon} is not used by any screen`);
+    assert.ok(all.some(([, source]) => new RegExp(`(Theme\\.Icon\\.|\\.art\\(\\.|icon: \\.)${icon}\\b`).test(stripSwiftComments(source))), `${icon} is not used by any screen`);
   }
   // The replaced symbols are gone from the screens (they may stay where recorded: swipe actions, the system's photo and camera symbols).
   const replaced = ['exclamationmark.triangle', 'exclamationmark.icloud', 'icloud.slash', 'xmark.circle.fill', 'square.and.arrow.up', 'rectangle.portrait.and.arrow.right',
@@ -3549,8 +3553,11 @@ test('the function icons replace the SF Symbols the gap lists named, each icon i
   // The glyph is a template, decorative, without touches.
   const blocks = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeBlocks.swift'), 'utf8');
   const glyph = blocks.slice(blocks.indexOf('struct ThemeGlyph'));
-  assert.match(glyph, /Image\(decorative: icon\)\s*\n\s*\.renderingMode\(\.template\)/);
-  assert.match(glyph, /\.allowsHitTesting\(false\)/);
+  assert.match(glyph, /ThemeIcon\(\.art\(icon\), family: \.inline\(style\)\)/);
+  const iconView = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeIcon.swift'), 'utf8');
+  assert.match(iconView, /Image\(decorative: icon\.rawValue\)\s*\n\s*\.renderingMode\(\.template\)/);
+  assert.match(iconView, /\.allowsHitTesting\(false\)/);
+  assert.match(iconView, /\.accessibilityHidden\(true\)/);
 });
 
 // ---- The tint is explicit (M2-T81) ----
@@ -3578,7 +3585,7 @@ test('the app root sets the accent tint, and links, buttons and icons name their
     'Brew/BrewFormScreen.swift', 'Rating/RatingScreen.swift', 'BrewPhoto/BrewPhotosSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift',
     'RootView.swift', 'AccountDeletion/AccountDeletionScreen.swift',
   ];
-  const explicit = /\.foregroundStyle\(|ThemeRowIcon\(|\.accentText\(\)|\.secondaryText\(\)|\.tint\(/;
+  const explicit = /\.foregroundStyle\(|ThemeIcon\(\.[a-z]+\([^)]*\), family: \.row|\.accentText\(\)|\.secondaryText\(\)|\.tint\(/;
   for (const rel of screens) {
     const lines = stripSwiftComments(sources[rel]).split('\n');
     lines.forEach((line, index) => {
@@ -3656,7 +3663,7 @@ test('the bag groups are collapsible, collapsed by default, and the notes stay v
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/SectionCollapse.swift'), 'utf8'), /titleStyle: titleStyle, singleLine: true/);
   assert.match(themeSrc, /titleStyle: Font\.TextStyle = \.title2/);
   const homeViews = readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeViews.swift'), 'utf8');
-  assert.doesNotMatch(homeViews, /Theme\.Art\.iconGallery/);
+  assert.doesNotMatch(homeViews, /Theme\.Icon\.gallery/);
   for (const [rel, source] of Object.entries(sources)) {
     assert.doesNotMatch(source, /Dein Regal"|Your shelf"|Letzte Fotos|Latest photos|Deine Tassen|Your cups/, `${rel}: an old section name`);
   }
@@ -3750,12 +3757,12 @@ test('a header puts the info icon to the right of its glyph, in both shared head
   const sources = iosCupmarkSources();
   const blocks = stripSwiftComments(sources['Theme/ThemeBlocks.swift']);
   const bean = blocks.slice(blocks.indexOf('struct ThemeBeanFormHeader'), blocks.indexOf('struct ThemeRowIcon'));
-  const glyphAt = bean.indexOf('Image(decorative: icon)');
+  const glyphAt = bean.indexOf('ThemeIcon(.art(icon), family: .plate(.disc))');
   const infoAt = bean.indexOf('HeaderInfoButton(');
   assert.ok(glyphAt >= 0 && infoAt > glyphAt, 'bean header: glyph, then info icon');
   assert.match(bean, /HStack\(spacing: 12\) \{[\s\S]*HeaderInfoButton\(/, 'one row, also when the header stacks');
   const collapsible = stripSwiftComments(sources['Shelf/SectionCollapse.swift']);
-  const artAt = collapsible.indexOf('Image(decorative: icon)');
+  const artAt = collapsible.indexOf('ThemeIcon(.art(icon), family: .plate(.disc))');
   const slotAt = collapsible.indexOf('.anchorPreference(key: InfoSlotKey.self');
   const chevronAt = collapsible.indexOf('Image(systemName: "chevron.down")');
   assert.ok(artAt >= 0 && slotAt > artAt && chevronAt > slotAt, 'collapsible header: art, info icon, chevron');
@@ -3955,7 +3962,7 @@ test('the title screen is one column: rows use HomeColumn.inset or 0, plates and
       const code = line.replace(/\/\/.*$/, '');
       const where = `${name}:${index + 1}`;
       for (const match of code.matchAll(/marbleRow\(horizontal:\s*([^,)]+)/g)) {
-        if (!/^(HomeColumn\.inset|0)$/.test(match[1].trim())) {
+        if (!/^(HomeColumn\.inset|0|horizontal)$/.test(match[1].trim())) {
           problems.push(`${where}: marbleRow(horizontal: ${match[1].trim()})`);
         }
       }
@@ -3986,4 +3993,178 @@ test('the title screen is one column: rows use HomeColumn.inset or 0, plates and
   const row = stripSwiftComments(sources['Home/HomeColumn.swift']);
   assert.doesNotMatch(row, /\.isLink/);
   assert.doesNotMatch(stripSwiftComments(sources['Home/HomeLinkRow.swift']), /\.isLink/);
+});
+
+// ---- One icon view, seven families (M14-T42, docs/design/icon-system.md section 8) ----
+
+/** Where an `Icon*` or `Brand*` asset may be drawn: only the icon view and the file that names the assets. */
+const ICON_DRAWING_FILES = new Set(['Theme/ThemeIcon.swift', 'Theme/ThemeArt.swift']);
+/** The marks that are never recoloured, as the catalogue holds them. */
+const BRAND_MARKS = ['BrandAppBean', 'BrandCoffeeDBMarkWhite'];
+/** The files of the title screen and Settings, where an SF Symbol is drawn only as a chevron. */
+const SYSTEM_SYMBOL_FILES = [
+  'Home/HomeColumn.swift', 'Home/HomeLinkRow.swift', 'Home/YourWeekSection.swift', 'Shelf/ShelfScreen.swift',
+  'Shelf/ExploreSection.swift', 'Shelf/NewTodaySection.swift', 'Subscription/SubscriptionSettingsSection.swift',
+  'Nearby/NearbyViews.swift', 'Home/HomeCarouselView.swift', 'Home/HomeViews.swift', 'Subscription/TrialBannerSection.swift',
+];
+
+/** (a) Files that draw an icon or brand asset themselves: `Image(` or `Image(decorative:` with an `Icon*` or `Brand*` name. */
+function iconDrawingProblems(sources) {
+  const problems = [];
+  const drawing = /\bImage\(\s*(?:decorative:\s*)?[^\n)]*(?:Theme\.Art\.icon|Theme\.Icon|Theme\.Brand|"(?:Icon|Brand))/;
+  for (const [rel, source] of Object.entries(sources)) {
+    if (ICON_DRAWING_FILES.has(rel)) continue;
+    stripSwiftComments(source).split('\n').forEach((line, index) => {
+      if (drawing.test(line)) problems.push(`${rel}:${index + 1}: draws an icon asset itself; use ThemeIcon: ${line.trim()}`);
+    });
+  }
+  return problems;
+}
+
+/** The modifiers chained on each `ThemeIcon(...)` expression, as `{ rel, line, modifiers }`. */
+function themeIconExpressions(rel, source) {
+  const code = stripSwiftComments(source);
+  const out = [];
+  const balanced = (from) => {
+    let depth = 0;
+    for (let i = from; i < code.length; i += 1) {
+      if (code[i] === '(') depth += 1;
+      if (code[i] === ')') {
+        depth -= 1;
+        if (depth === 0) return i;
+      }
+    }
+    return -1;
+  };
+  for (const match of code.matchAll(/\bThemeIcon\(/g)) {
+    const open = match.index + match[0].length - 1;
+    let end = balanced(open);
+    if (end < 0) continue;
+    const modifiers = [];
+    for (;;) {
+      const rest = /^\s*\.(\w+)/.exec(code.slice(end + 1));
+      if (!rest) break;
+      modifiers.push(rest[1]);
+      const next = end + 1 + rest[0].length;
+      if (code[next] !== '(') {
+        end = next - 1;
+        continue;
+      }
+      const close = balanced(next);
+      if (close < 0) break;
+      end = close;
+    }
+    out.push({ rel, line: code.slice(0, match.index).split('\n').length, modifiers });
+  }
+  return out;
+}
+
+/** (b) A `ThemeIcon(` expression that sets its own colour or frame. */
+function iconStylingProblems(sources) {
+  const problems = [];
+  for (const [rel, source] of Object.entries(sources)) {
+    for (const { line, modifiers } of themeIconExpressions(rel, source)) {
+      for (const bad of ['foregroundStyle', 'frame', 'foregroundColor', 'tint']) {
+        if (modifiers.includes(bad)) problems.push(`${rel}:${line}: a ThemeIcon sets its own .${bad}(; the family decides`);
+      }
+    }
+  }
+  return problems;
+}
+
+/** (c) and (d) over a list of `{ name, contents }` image sets: the intent of each and the names. */
+function iconAssetProblems(sets, brandMarks = BRAND_MARKS) {
+  const problems = [];
+  for (const { name, contents } of sets) {
+    const intent = contents?.properties?.['template-rendering-intent'];
+    if (name.startsWith('Icon') && intent !== 'template') problems.push(`${name}: an Icon* set is a template, its intent is ${intent}`);
+    if (name.startsWith('Brand') && intent !== 'original') problems.push(`${name}: a Brand* set is never recoloured, its intent is ${intent}`);
+    if (/^Icon.*(Amber|Cream|Dark|White)/.test(name)) problems.push(`${name}: a colour or an appearance in an image set name`);
+  }
+  const onDisk = sets.map((set) => set.name).filter((name) => name.startsWith('Brand')).sort();
+  if (JSON.stringify(onDisk) !== JSON.stringify([...brandMarks].sort())) {
+    problems.push(`the brand marks of the test (${brandMarks.join(', ')}) are not the Brand* sets of the catalogue (${onDisk.join(', ')})`);
+  }
+  return problems;
+}
+
+/** (e) `Image(systemName:` in the title screen's files and Settings that is not a chevron. */
+function systemSymbolProblems(sources) {
+  const problems = [];
+  for (const [rel, source] of Object.entries(sources)) {
+    if (!SYSTEM_SYMBOL_FILES.includes(rel) && !rel.startsWith('Settings/')) continue;
+    stripSwiftComments(source).split('\n').forEach((line, index) => {
+      if (/\bImage\(systemName:/.test(line) && !/Image\(systemName:\s*(?:"chevron\.|systemName\)|action\.systemImage\))/.test(line)) {
+        problems.push(`${rel}:${index + 1}: an SF Symbol that is not a chevron; draw it with ThemeIcon(.system(...), family:): ${line.trim()}`);
+      }
+    });
+  }
+  return problems;
+}
+
+function iconAssetSets() {
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  return readdirSync(catalogue)
+    .filter((entry) => /^(Icon|Brand)\w*\.imageset$/.test(entry))
+    .map((entry) => ({ name: entry.replace(/\.imageset$/, ''), contents: JSON.parse(readFileSync(join(catalogue, entry, 'Contents.json'), 'utf8')) }));
+}
+
+test('no Swift file outside ThemeIcon and ThemeArt draws an Icon or Brand asset itself (M14-T42 a)', () => {
+  assert.deepEqual(iconDrawingProblems(iosCupmarkSources()), []);
+  // Shown failing on fixtures: each way of drawing an asset by hand.
+  const bad = {
+    'Home/A.swift': 'Image(decorative: Theme.Icon.bean.rawValue)',
+    'Home/B.swift': 'Image(decorative: Theme.Art.iconBeanAmber)',
+    'Home/C.swift': 'Image("IconScan")',
+    'Home/D.swift': 'Image(decorative: "BrandAppBean")',
+    'Theme/ThemeIcon.swift': 'Image(decorative: icon.rawValue + "IconX")',
+    'Home/E.swift': '// Image(decorative: Theme.Icon.bean) in a comment\nImage(systemName: "chevron.right")',
+  };
+  const problems = iconDrawingProblems(bad);
+  assert.deepEqual(problems.map((p) => p.split(':')[0]).sort(), ['Home/A.swift', 'Home/B.swift', 'Home/C.swift', 'Home/D.swift']);
+});
+
+test('no ThemeIcon expression carries its own foregroundStyle or frame (M14-T42 b)', () => {
+  assert.deepEqual(iconStylingProblems(iosCupmarkSources()), []);
+  const bad = {
+    'A.swift': 'ThemeIcon(.art(.bean), family: .row)\n    .foregroundStyle(Theme.amber)',
+    'B.swift': 'ThemeIcon(.system("globe"), family: .row).frame(width: 30, height: 30)',
+    'C.swift': 'ThemeIcon(.art(.bean), family: .row)\n    .accessibilityHidden(true)\n    .frame(width: 30)',
+    // Not an icon's own style: a modifier after a closing brace, and the next view's modifier.
+    'D.swift': 'Label { Text("a") } icon: {\n    ThemeIcon(.art(.bean), family: .row)\n}\n.foregroundStyle(Theme.textPrimary)',
+    'E.swift': 'ThemeIcon(.art(.bean), family: .row)\nText("x").foregroundStyle(Theme.textPrimary)',
+  };
+  assert.deepEqual(iconStylingProblems(bad).map((p) => p.split(':')[0]), ['A.swift', 'B.swift', 'C.swift']);
+});
+
+test('every Icon image set is a template, every Brand set is original, and no set name carries a colour (M14-T42 c, d)', () => {
+  const sets = iconAssetSets();
+  assert.ok(sets.filter((set) => set.name.startsWith('Icon')).length >= 29, 'the Icon* sets are read');
+  assert.deepEqual(iconAssetProblems(sets), []);
+  // The test's brand list is the Brand* sets of the catalogue.
+  assert.deepEqual(sets.filter((set) => set.name.startsWith('Brand')).map((set) => set.name).sort(), [...BRAND_MARKS].sort());
+  // Shown failing on fixtures.
+  const template = { properties: { 'template-rendering-intent': 'template' } };
+  const original = { properties: { 'template-rendering-intent': 'original' } };
+  const brands = BRAND_MARKS.map((mark) => ({ name: mark, contents: original }));
+  assert.ok(iconAssetProblems([{ name: 'IconBean', contents: {} }, ...brands]).some((p) => p.startsWith('IconBean: an Icon* set is a template')));
+  assert.ok(iconAssetProblems([{ name: 'BrandAppBean', contents: template }, { name: 'BrandCoffeeDBMarkWhite', contents: original }]).some((p) => p.startsWith('BrandAppBean: a Brand* set is never recoloured')));
+  for (const name of ['IconBeanAmber', 'IconStatisticsCream', 'IconScanDark', 'IconLogoWhite']) {
+    assert.ok(iconAssetProblems([{ name, contents: template }, ...brands]).some((p) => p.includes('a colour or an appearance')), name);
+  }
+  assert.ok(iconAssetProblems([{ name: 'BrandAppBean', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the catalogue');
+  assert.ok(iconAssetProblems([...brands, { name: 'BrandNew', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the test');
+});
+
+test('the title screen and Settings draw an SF Symbol only as a chevron (M14-T42 e)', () => {
+  const sources = iosCupmarkSources();
+  for (const rel of SYSTEM_SYMBOL_FILES) assert.ok(rel in sources, `${rel} exists`);
+  assert.ok(Object.keys(sources).some((rel) => rel.startsWith('Settings/')));
+  assert.deepEqual(systemSymbolProblems(sources), []);
+  const bad = {
+    'Home/HomeColumn.swift': 'Image(systemName: "globe")',
+    'Settings/SettingsScreen.swift': 'Image(systemName: "gear")\nImage(systemName: "chevron.right")',
+    'Brew/BrewFormScreen.swift': 'Image(systemName: "arrow.clockwise")',
+  };
+  assert.deepEqual(systemSymbolProblems(bad).map((p) => p.split(':')[0]), ['Home/HomeColumn.swift', 'Settings/SettingsScreen.swift']);
 });

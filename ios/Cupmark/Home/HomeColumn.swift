@@ -62,10 +62,18 @@ extension HomeSectionHead where Trailing == EmptyView {
     }
 }
 
-/// The icon of a navigation row: a one-colour art icon or an SF Symbol, in the accent colour, 24 pt scaled.
+/// The icon of a navigation row: a one-colour art icon or an SF Symbol, drawn by `ThemeIcon`'s row family (caramel,
+/// 24 pt in a 28 pt slot, M14-T42).
 enum HomeRowIcon {
-    case art(String)
+    case art(Theme.Icon)
     case symbol(String)
+
+    var source: ThemeIcon.Source {
+        switch self {
+        case .art(let icon): .art(icon)
+        case .symbol(let name): .system(name)
+        }
+    }
 }
 
 /// The inside of a navigation row (kind B): icon, title, an optional value and the amber chevron. No plate; the
@@ -77,12 +85,11 @@ struct HomeRowContent: View {
     var showsChevron = true
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .body) private var minHeight: CGFloat = HomeColumn.rowMinHeight
-    @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 24
 
     var body: some View {
         let large = dynamicTypeSize.isAccessibilitySize
         HStack(alignment: .center, spacing: 12) {
-            iconView
+            ThemeIcon(icon.source, family: .row)
             titleText(large: large)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let value {
@@ -125,27 +132,6 @@ struct HomeRowContent: View {
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
     }
-
-    @ViewBuilder
-    private var iconView: some View {
-        let side = min(iconSide, 44)
-        switch icon {
-        case .art(let name):
-            Image(decorative: name)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: side, height: side)
-                .foregroundStyle(Theme.accent)
-                .allowsHitTesting(false)
-        case .symbol(let name):
-            Image(systemName: name)
-                .font(.body)
-                .foregroundStyle(Theme.accent)
-                .frame(width: side, height: side)
-                .accessibilityHidden(true)
-        }
-    }
 }
 
 /// One navigation row (kind B): a button that opens a screen, as wide as the column, with the plate, the radius
@@ -172,7 +158,27 @@ struct HomeNavigationRow: View {
     }
 }
 
+/// How far a list row of the title screen stands below the row above it (M14-T45): a head and its content, and two
+/// rows of one block, are `itemGap` apart; a head, or a block that has none, stands `blockGap` below the block before.
+enum HomeGap {
+    case item
+    case block
+
+    var points: CGFloat {
+        switch self {
+        case .item: HomeColumn.itemGap
+        case .block: HomeColumn.blockGap
+        }
+    }
+}
+
 extension View {
+    /// A list row of the title screen at the column's inset with the gap above it and none below it, so the distance
+    /// between two rows is exactly one token (the list adds no section spacing and no row spacing of its own).
+    func homeRow(above gap: HomeGap, horizontal: CGFloat = HomeColumn.inset) -> some View {
+        marbleRow(horizontal: horizontal, top: gap.points, bottom: 0)
+    }
+
     /// The plate of a row, a card or a tile of the title screen: `Surface` with the accent hairline, at the column's radius.
     func homeRowPlate() -> some View {
         themeCard(cornerRadius: HomeColumn.cornerRadius)

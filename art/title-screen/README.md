@@ -64,11 +64,8 @@ Sizes are pixels and bytes. Total of the image files: 723,352 bytes (about 706 K
 | `TitlePillAmber` | `title-pill-amber.png` | 700x180 | 66,967 | Bright amber pill, dark espresso text on it (shading flattened, see below) |
 | `IconSettings` | `icon-settings.png` | 256x256 | 13,751 | Gear, cream |
 | `IconStatistics` | `icon-statistics.png` | 256x256 | 4,387 | Bars, amber |
-| `IconStatisticsCream` | `icon-statistics-cream.png` | 256x256 | 4,346 | Bars, cream |
 | `IconScan` | `icon-scan.png` | 256x256 | 7,041 | Scan frame with a bag, cream |
-| `IconScanDark` | `icon-scan-dark.png` | 256x256 | 7,219 | Scan frame, dark espresso (on a cream tile) |
-| `IconBeanAmber` | `icon-bean-amber.png` | 256x256 | 9,832 | Bean, amber |
-| `IconBeanCream` | `icon-bean-cream.png` | 256x256 | 9,464 | Bean, cream |
+| `IconBean` | `icon-bean-amber.png` | 256x256 | 9,832 | Bean (the file is amber; the set is a template, M14-T42, so the family's colour is drawn) |
 | `IconGallery` | `icon-gallery.png` | 256x256 | 8,638 | Photo gallery, cream |
 | `IconCupShot` | `icon-cup-shot.png` | 256x256 | 12,524 | Cup with a camera badge, cream |
 | `IconAddBrew` | `icon-add-brew.png` | 256x256 | 10,430 | Cup with a plus badge, cream |

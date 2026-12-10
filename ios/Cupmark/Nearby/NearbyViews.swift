@@ -23,7 +23,7 @@ struct NearbySection: View {
         case .needsPermission(let authorization):
             Section {
                 NearbyPermissionTile(authorization: authorization, request: { model.requestAuthorization() })
-                    .marbleRow(horizontal: HomeColumn.inset)
+                    .homeRow(above: .block)
             }
             RoasterLookupRow(model: lookup)
         case .strips:
@@ -60,9 +60,10 @@ struct NearbySection: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            .marbleRow(horizontal: HomeColumn.inset)
+            .homeRow(above: .block)
             NearbyStrip(kind: kind, content: content, entries: entries, retry: { model.screenAppeared() })
-                .marbleRow(horizontal: 0)
+                .homeColumnMarker(identifier.replacingOccurrences(of: "-header", with: "-strip"))
+                .homeRow(above: .item, horizontal: 0)
         }
     }
 }
@@ -109,7 +110,7 @@ struct NearbyStrip: View {
                 Button {
                     retry()
                 } label: {
-                    TitlePillLabel(kind: .dark, icon: Theme.Art.iconReset, title: L10n.nearbyRetry)
+                    TitlePillLabel(kind: .dark, systemImage: "arrow.clockwise", title: L10n.nearbyRetry)
                 }
                 .buttonStyle(.titlePill(.dark))
                 .padding(.horizontal, HomeColumn.inset)
@@ -318,6 +319,7 @@ struct PlaceNoteButton: View {
                 open(place)
             } label: {
                 icon
+                    .foregroundStyle(tint)
                     .minimumTapTarget()
             }
             .buttonStyle(.borderless)
@@ -334,6 +336,7 @@ struct PlaceNoteButton: View {
                 }
             } label: {
                 icon
+                    .foregroundStyle(tint)
             }
             .accessibilityLabel(Text(L10n.nearbyNoteButton))
             .accessibilityIdentifier(identifier)
@@ -341,9 +344,7 @@ struct PlaceNoteButton: View {
     }
 
     private var icon: some View {
-        Image(systemName: "note.text")
-            .accessibilityHidden(true)
-            .foregroundStyle(tint)
+        ThemeIcon(.system("note.text"), family: .control(.tile))
             .minimumTapTarget()
     }
 
@@ -440,7 +441,7 @@ struct NearbyCatalogueTile: View {
     }
 }
 
-/// One place as a card (M2-T89): the amber bean, the name and the city, on one of 50 roast photos chosen from the name,
+/// One place as a card (M2-T89): the source tile (the bean), the name and the city, on one of 50 roast photos chosen from the name,
 /// under an espresso scrim; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
 /// reads them. The strings are untrusted map text, shown verbatim.
 struct NearbyTile: View {
@@ -453,7 +454,6 @@ struct NearbyTile: View {
     var opensSheet = false
     /// What a tap does: opens the place's sheet, or Apple Maps (M4-T20).
     let open: @MainActor () -> Void
-    @ScaledMetric(relativeTo: .footnote) private var beanSide: CGFloat = 28
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: HomeColumn.cornerRadius, style: .continuous)
@@ -461,14 +461,8 @@ struct NearbyTile: View {
             open()
         } label: {
             HStack(spacing: 8) {
-                // Opaque espresso under the amber bean, as on the other bean badges, whatever the photo is.
-                Image(decorative: Theme.Art.iconBeanAmber)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: min(beanSide, 56), height: min(beanSide, 56))
-                    .padding(4)
-                    .background(Theme.espresso, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                    .allowsHitTesting(false)
+                // One source tile, opaque espresso whatever the photo is (M14-T42).
+                NearbyPlaceMark()
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: place.name)
                         .font(.footnote.weight(.semibold))
@@ -567,7 +561,7 @@ struct NearbyPermissionTile: View {
                     openURL(url)
                 }
             } label: {
-                TitlePillLabel(kind: .dark, icon: Theme.Art.iconSettings, title: L10n.nearbyPermissionButton)
+                TitlePillLabel(kind: .dark, icon: Theme.Icon.settings, title: L10n.nearbyPermissionButton)
             }
             .buttonStyle(.titlePill(.dark))
             .accessibilityHint(Text(authorization == .notDetermined ? L10n.nearbyPermissionHintAsk : L10n.nearbyPermissionHintSettings))

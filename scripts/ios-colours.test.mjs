@@ -132,13 +132,15 @@ test('colour sets: the values of ADR 0032 and every pairing at 4.5:1 in both app
     // The title screen (M2-T59, docs/design/title-screen-look.md): the same in both appearances.
     Cream: ['F3E3C8', 'F3E3C8'],
     Espresso: ['2A1810', '2A1810'],
+    // The rating beans (M14-T42): the one amber that is not the main action's pill.
+    Amber: ['94560F', 'E8942A'],
   };
   for (const [name, [light, dark]] of Object.entries(expected)) {
     assert.equal(hexOf(sets[name].light), light, `${name} light`);
     assert.equal(hexOf(sets[name].dark), dark, `${name} dark`);
   }
   assert.deepEqual(colours.contrastProblems(sets), []);
-  assert.equal(colours.PAIRINGS.length, 20);
+  assert.equal(colours.PAIRINGS.length, 22);
   for (const [fg, bg, ratios] of colours.PAIRINGS) {
     for (const mode of colours.APPEARANCES) {
       const ratio = colours.contrastRatio(sets[fg][mode], sets[bg][mode]);
@@ -194,20 +196,17 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   const backdrop = pairings.filter(({ label }) => label.startsWith('Cream on the marble plate over the dimmed bag backdrop'));
   assert.equal(backdrop.length, 2);
   for (const { label, ratio } of backdrop) assert.ok(ratio >= colours.MIN_CONTRAST, `${label}: ${ratio}`);
-  assert.equal(pairings.length, 82);
+  assert.equal(pairings.length, 72);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the nearby tile scrim')).length, 2);
   // (the icons on the two pills are the pill text pairings: no second entry)
   assert.equal(pairings.filter(({ label }) => label.includes('function icon on the')).length, 0);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Accent function icon')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('TextSecondary function icon')).length, 2);
   assert.equal(pairings.filter(({ label }) => label.startsWith('ErrorText function icon')).length, 4);
-  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream brew badge icons')).length, 2);
-  assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean badge')).length, 2);
-  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream settings badge icon')).length, 2);
-  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream gallery glyph')).length, 2);
-  assert.equal(pairings.filter(({ label }) => label.startsWith('Amber statistics glyph')).length, 2);
-  assert.equal(pairings.filter(({ label }) => label.startsWith('Amber bean glyph')).length, 2);
-  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream gear on its marble plate')).length, 4);
+  // M14-T42: one cream plate glyph on opaque espresso (discs, badges); nothing amber stands on a disc any more.
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream plate glyph on opaque Espresso')).length, 2);
+  assert.equal(pairings.filter(({ label }) => /^Amber .* (badge|disc|glyph)/.test(label)).length, 0);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream plate glyph (the gear) on the marble plate')).length, 4);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the header plate')).length, 6);
   const worst = Math.min(...pairings.map(({ ratio }) => ratio));
   assert.ok(worst >= 5, `the margin is at least 5:1, the worst is ${worst}`);
@@ -272,4 +271,27 @@ test('the delete icons keep the system red: a documented 3:1 lower bound for gra
   assert.ok(Math.abs(light.ratio - 3.44) < 0.05 && Math.abs(dark.ratio - 4.75) < 0.05, `${light.ratio} ${dark.ratio}`);
   assert.deepEqual(colours.graphicsProblems(sets), []);
   assert.ok(!colours.imagePairings(sets).some(({ label }) => label.includes('System red')), 'not counted as a 4.5 pairing');
+});
+
+test('the icon families: every family of ThemeIcon.swift has an entry at 4.5:1 in both appearances (M14-T42)', () => {
+  const sets = colours.readColourSets();
+  const opacities = colours.readOpacities();
+  const source = readFileSync(join(colours.THEME_DIR, 'ThemeIcon.swift'), 'utf8');
+  assert.deepEqual(colours.iconFamilyProblems(sets, opacities, source), []);
+  assert.deepEqual(
+    [...new Set(colours.ICON_FAMILIES.map((entry) => entry.family))].sort(),
+    colours.declaredIconFamilies(source).sort(),
+    'the families of the check are the families of the view',
+  );
+  // Shown failing: a family with no entry, and an entry that falls below 4.5:1.
+  const withNew = source.replace('        case brand\n', '        case brand\n        case sticker\n');
+  assert.notEqual(withNew, source, 'the fixture changed the source');
+  assert.ok(colours.iconFamilyProblems(sets, opacities, withNew).some((p) => p.startsWith('icon family sticker is declared')));
+  const weak = structuredClone(sets);
+  weak.AccentColor.light = weak.Surface.light;
+  assert.ok(colours.iconFamilyProblems(weak, opacities, source).some((p) => p.startsWith('icon family row: AccentColor on Surface (light)')));
+  assert.ok(colours.iconFamilyProblems(sets, opacities, 'enum Nothing {}').some((p) => p.includes('declares none')));
+  // Amber is the score only: the rating bean's pairings are in the palette.
+  assert.ok(colours.PAIRINGS.some(([fg, bg]) => fg === 'Amber' && bg === 'Surface'));
+  assert.ok(colours.PAIRINGS.some(([fg, bg]) => fg === 'Amber' && bg === 'FormBackground'));
 });

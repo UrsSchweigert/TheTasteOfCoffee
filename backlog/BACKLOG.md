@@ -8353,7 +8353,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - `docs/design/icon-system.md` has the inventory of every icon (source, where used, style, tint, rendering, size, what is inconsistent), the icon system (families, tint per family with tokens and contrast in both appearances, sizes with `@ScaledMetric`, art versus SF Symbols, one meaning per icon, asset conventions), before and after sketches of the title screen rows and Settings, the accessibility notes and the checks; ADR 0032 has the addendum; what could not be verified without a device is named.
 
 ### M14-T42 iOS: one icon view, seven families, one tint each (no new art)
-- status: todo
+- status: needs-mac-verification (built 2026-12-09 on branch `task/m14-t42-icons-gaps`, batched with M14-T45; unit tests, the UI tests of the changed screens and the checks ran on the Mac, see the pull request; waits for the reviewer, then the owner's phone check in a `human` issue. For the lead: the licence note of `ios/README.md` was written for rows, so the nearby strip's coffeeDB tile and the roaster page header keep the roaster drum and an Apple Maps place keeps the bean until `CatalogueRowSource.markCoversStripTilesAndPageHeader` is turned on)
 - owner: ios-engineer
 - batch: alone, after M14-T40 (it touches the same rows: `HomeNavigationRow` takes `ThemeIcon(..., family: .row)`)
 - depends: M14-T41, M14-T40
@@ -8415,7 +8415,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - The lead closes the issue when the owner approves; only then does M14-T43 part 2 start.
 
 ### M14-T45 iOS: the title screen's vertical gaps (itemGap and blockGap applied)
-- status: todo
+- status: needs-mac-verification (built 2026-12-09 on branch `task/m14-t42-icons-gaps`, batched with M14-T42; `HomeGapUITests` measures 24 and 8 on a 375 pt simulator; waits for the reviewer, then the owner's phone check with M14-T42)
 - owner: ios-engineer
 - batch: alone, or with M14-T42 (same files)
 - depends: M14-T40

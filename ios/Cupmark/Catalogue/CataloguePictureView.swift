@@ -122,11 +122,10 @@ struct CataloguePictureView: View {
         } else {
             ZStack {
                 Theme.surface
-                Image(systemName: "cup.and.saucer")
-                    .font(.title3)
-                    .foregroundStyle(Theme.textSecondary)
-                    .accessibilityHidden(true)
+                // One cup, the Brew Shot's (M14-T42: it was a second cup drawing, `cup.and.saucer`).
+                ThemeIcon(.art(.cupShot), family: .inline(.title3))
             }
+            .foregroundStyle(Theme.textSecondary)
         }
     }
 }

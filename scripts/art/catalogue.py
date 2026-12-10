@@ -16,11 +16,8 @@ SETS = {
     'TitlePillAmber': ('final2/pill-amber.png', 'title-pill-amber.png'),
     'IconSettings': ('final2/icons/gear.png', 'icon-settings.png'),
     'IconStatistics': ('final2/icons/statistics.png', 'icon-statistics.png'),
-    'IconStatisticsCream': ('final2/icons/statistics-cream.png', 'icon-statistics-cream.png'),
     'IconScan': ('final2/icons/scan.png', 'icon-scan.png'),
-    'IconScanDark': ('final2/icons/scan-dark.png', 'icon-scan-dark.png'),
-    'IconBeanAmber': ('final2/icons/bean-amber.png', 'icon-bean-amber.png'),
-    'IconBeanCream': ('final2/icons/bean-cream.png', 'icon-bean-cream.png'),
+    'IconBean': ('final2/icons/bean-amber.png', 'icon-bean-amber.png'),
     'IconGallery': ('final2/icons/gallery.png', 'icon-gallery.png'),
     'IconCupShot': ('final2/icons/cup-shot.png', 'icon-cup-shot.png'),
     'IconAddBrew': ('final2/icons/add-brew.png', 'icon-add-brew.png'),
@@ -47,7 +44,10 @@ SETS = {
     'IconHand': ('final2/icons80/hand.png', 'icon-hand.png'),
     'IconClear': ('final2/icons80/clear.png', 'icon-clear.png'),
 }
-CONTENTS = '{\n  "images" : [\n    {\n      "filename" : "%s",\n      "idiom" : "universal"\n    }\n  ],\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }\n}\n'
+CONTENTS = '{\n  "images" : [\n    {\n      "filename" : "%s",\n      "idiom" : "universal"\n    }\n  ],\n  "info" : {\n    "author" : "xcode",\n    "version" : 1\n  }%s\n}\n'
+# M14-T42: every Icon* set is a one-colour template (the call site and the family decide the colour); the Title* art is not.
+# Brand* sets (original rendering intent) are not made by this script.
+TEMPLATE = ',\n  "properties" : {\n    "template-rendering-intent" : "template"\n  }'
 count = 0
 for name, (src, dst) in SETS.items():
     if not os.path.exists(os.path.join(work, src)):
@@ -56,5 +56,5 @@ for name, (src, dst) in SETS.items():
     d = os.path.join(cat, name + '.imageset')
     os.makedirs(d, exist_ok=True)
     shutil.copy(os.path.join(work, src), os.path.join(d, dst))
-    open(os.path.join(d, 'Contents.json'), 'w').write(CONTENTS % dst)
+    open(os.path.join(d, 'Contents.json'), 'w').write(CONTENTS % (dst, TEMPLATE if name.startswith('Icon') else ''))
 print(count, 'image sets written')

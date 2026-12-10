@@ -365,20 +365,6 @@ private struct BeanGlyph: View {
     let side: CGFloat
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            Image(decorative: Theme.Art.iconBeanAmber)
-                .resizable()
-                .scaledToFit()
-                .saturation(0)
-                .opacity(0.35)
-            Image(decorative: Theme.Art.iconBeanAmber)
-                .resizable()
-                .scaledToFit()
-                .mask(alignment: .leading) {
-                    Rectangle()
-                        .frame(width: side * CGFloat(fill))
-                }
-        }
-        .frame(width: side, height: side)
+        ThemeRatingBean(fill: fill, side: side)
     }
 }

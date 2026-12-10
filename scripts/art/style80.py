@@ -5,7 +5,7 @@ import os, sys
 from PIL import Image
 work = sys.argv[1]
 cat = os.path.join(os.path.dirname(__file__), '..', '..', 'ios', 'Cupmark', 'Assets.xcassets')
-names = [('IconSettings', 'icon-settings.png'), ('IconBeanCream', 'icon-bean-cream.png'), ('IconGallery', 'icon-gallery.png'), ('IconStatisticsCream', 'icon-statistics-cream.png')]
+names = [('IconSettings', 'icon-settings.png'), ('IconBean', 'icon-bean-amber.png'), ('IconGallery', 'icon-gallery.png'), ('IconStatistics', 'icon-statistics.png')]
 sheet = Image.new('RGB', (1024, 1024), (0x2A, 0x18, 0x10))
 for i, (n, f) in enumerate(names):
     im = Image.open(os.path.join(cat, n + '.imageset', f)).convert('RGBA').resize((384, 384), Image.LANCZOS)

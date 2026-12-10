@@ -111,7 +111,7 @@ function swiftFiles(dir) {
 // ---- The palette: named colour sets and their contrast (ADR 0032) ----
 
 export const ASSETS_DIR = join(APP_DIR, 'Assets.xcassets');
-export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'Cream', 'Espresso'];
+export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'Cream', 'Espresso', 'Amber'];
 export const APPEARANCES = ['light', 'dark'];
 /** Minimum WCAG 2.x contrast ratio for normal text and for controls the ADR lists. */
 export const MIN_CONTRAST = 4.5;
@@ -145,6 +145,9 @@ export const PAIRINGS = [
   ['AverageMarker', 'Surface', { light: 7.48, dark: 8.75 }],
   // The title screen's bar and plates (M2-T59): cream text on dark espresso, the same in both appearances.
   ['Cream', 'Espresso', { light: CREAM_ON_ESPRESSO, dark: CREAM_ON_ESPRESSO }],
+  // The rating beans (M14-T42, docs/design/icon-system.md section 2): amber is the score, so it stands only on cards and forms.
+  ['Amber', 'Surface', { light: 5.66, dark: 6.71 }],
+  ['Amber', 'FormBackground', { light: 4.94, dark: 7.64 }],
 ];
 
 /**
@@ -161,7 +164,6 @@ export const PAIRINGS = [
  *   lightest [68,41,28] inside the text zone (pixels 90..610 by 20..160).
  * - pillAmber: TitlePillAmber after `scripts/art/flatten_amber.py`, every opaque pixel (the pill's
  *   darkest edge was 2.4:1 with dark text before it was flattened).
- * - beanAmber: the opaque pixels of IconBeanAmber, one flat colour; a picture, not text, but held to 4.5:1 too.
  * - bagLabel: the label area of the three bags (pixels 76..208 by 132..288 of 250x340), where the
  *   app writes the bag's name in espresso.
  * - bagArt: the lightest pixel of the three whole bag pictures (the cream bag's), under the default
@@ -174,10 +176,6 @@ export const IMAGES = {
   pillAmber: { darkest: [201, 124, 45], lightest: [252, 212, 99] },
   bagLabel: { darkest: [213, 196, 153], lightest: [244, 231, 199] },
   bagArt: { lightest: [251, 244, 218] },
-  // IconBeanAmber (M2-T56b: the glyph in the brew form's section headers, on the header plate): one flat colour.
-  beanAmber: { darkest: [232, 148, 42], lightest: [232, 148, 42] },
-  // IconStatistics (M2-T79b: the Statistics screen's header glyph, on the same opaque espresso disc): the same flat amber.
-  statisticsAmber: { darkest: [232, 148, 42], lightest: [232, 148, 42] },
 };
 /** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
 export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
@@ -218,7 +216,7 @@ export function imagePairings(sets, opacities = readOpacities()) {
       // The footers, notes and plain headers (sectionNotePlate, M2-T79) and the A to Z index are this same plate.
       // The gear at the top right (M2-T60) is the cream icon on the same plate, in a circle, over the marble.
       // The cream cup shot picture in the gallery link of the photo section header (the header of the old photo grid, M2-T86; the grid is gone, M14-T38) sits on the same marble plate: this pairing covers it.
-      out.push({ label: `Cream gear on its marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
+      out.push({ label: `Cream plate glyph (the gear) on the marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       out.push({ label: `Cream on the dark pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.pillDark[pixel])) });
       out.push({ label: `Espresso on the amber pill, ${pixel} pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.pillAmber[pixel])) });
       // The function icons on the pills (M2-T80) are drawn in the pill's text colour, so they are the pairings above (no second entry).
@@ -252,20 +250,10 @@ export function imagePairings(sets, opacities = readOpacities()) {
     // coffeeDB's white logo mark sits on the opaque espresso tile of a More Artisans row (M7-T140).
     out.push({ label: `White coffeeDB mark on its espresso tile (${mode})`, ratio: contrastRatio([1, 1, 1], sets.Espresso[mode]) });
     out.push({ label: `Cream on the opaque plate and the title bar (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
-    // The bean glyph in the header of a brew form section (ThemeBeanFormHeader, M2-T56b) sits on a disc of
-    // opaque Espresso of its own, not on the translucent plate (amber on that plate over cream is 3.2:1).
-    out.push({ label: `Amber bean glyph on its opaque espresso disc (${mode})`, ratio: contrastRatio(unit(IMAGES.beanAmber.darkest), sets.Espresso[mode]) });
-    // The cream badge pictures (ThemeBeanBadge: IconSettings on Settings, IconCupShot on the brew list, IconAddBrew on the
-    // recipes; M2-T79b, M2-T79c) sit on an opaque Espresso plate since M2-T79c, not on the translucent marble plate.
-    out.push({ label: `Cream settings badge icon on its opaque espresso plate (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
-    out.push({ label: `Cream brew badge icons on their opaque espresso plate (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
-    // The gallery picture (cream) in the header disc of the photo viewer's details (ThemeBeanFormHeader with icon, M2-T79c).
-    out.push({ label: `Cream gallery glyph on its opaque espresso disc (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
-    // The amber bean as a badge (ThemeBeanBadge's default; sign in, bean entry, bean detail) is on an opaque Espresso plate
-    // of its own since M2-T79c: the same pairing as the disc.
-    out.push({ label: `Amber bean badge on its opaque espresso plate (${mode})`, ratio: contrastRatio(unit(IMAGES.beanAmber.darkest), sets.Espresso[mode]) });
-    // The statistics glyph in the header of the Statistics screen (ThemeBeanFormHeader with icon, M2-T79b), on the same disc.
-    out.push({ label: `Amber statistics glyph on its opaque espresso disc (${mode})`, ratio: contrastRatio(unit(IMAGES.statisticsAmber.darkest), sets.Espresso[mode]) });
+    // The plate family of `ThemeIcon` (M14-T42): every header disc, bean badge and the settings badge draw their glyph in cream on a
+    // disc or plate of opaque Espresso of their own; nothing amber stands on a disc any more. The gear and the default-bag star
+    // stand on the marble plate (pairings above, worst marble and bag pixel).
+    out.push({ label: `Cream plate glyph on opaque Espresso (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
     // The function icons on the cards and form rows (M2-T80): the accent (star of a rated brew, the row and card pictures), the
     // secondary text colour (an unrated star, the recipe mark) and the error text colour (warning, cloud with an issue) on the
     // opaque Surface, and the error colour on the form background.
@@ -283,10 +271,80 @@ export function imagePairings(sets, opacities = readOpacities()) {
     }
     // The nearby tile (M2-T89): cream name and city on the espresso scrim over a photo. The photo is not measured; the
     // worst case is a pure white pixel under the scrim's weakest end, so any photo passes. The amber bean beside the text
-    // sits on an opaque espresso plate (the pairing of the amber bean badge above).
+    // sits in the source tile of opaque espresso (cream or white on it, `ICON_FAMILIES`).
     out.push({ label: `Cream on the nearby tile scrim over a white pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], [1, 1, 1], opacities.nearbyScrimOpacity)) });
   }
   return out;
+}
+
+/**
+ * The families of `ThemeIcon` (M14-T42, docs/design/icon-system.md section 2): the tint of each and the ground it stands on,
+ * checked at 4.5:1 in both appearances. A family declared in `Theme/ThemeIcon.swift` without an entry here fails the check.
+ * `ground`: a colour set, `marble-plate` (the espresso plate over the lightest and darkest marble pixel, the worst of both),
+ * `pill-dark` or `pill-amber` (the worst pixel of the pill art). The `inline` tint is the colour of the line it stands in, so
+ * every colour a line can have is listed; the `control` tints are the two pill colours and the filled tile's `OnAccent`.
+ * The destructive row's system red is the documented 3:1 exception below, not an entry.
+ */
+export const ICON_FAMILIES = [
+  { family: 'row', tint: 'AccentColor', ground: 'Surface' },
+  { family: 'row', tint: 'TextSecondary', ground: 'Surface' },
+  { family: 'inline', tint: 'TextSecondary', ground: 'Surface' },
+  { family: 'inline', tint: 'ErrorText', ground: 'Surface' },
+  { family: 'inline', tint: 'ErrorText', ground: 'FormBackground' },
+  { family: 'inline', tint: 'AccentColor', ground: 'Surface' },
+  { family: 'inline', tint: 'TextPrimary', ground: 'Surface' },
+  { family: 'control', tint: 'Cream', ground: 'pill-dark' },
+  { family: 'control', tint: 'Espresso', ground: 'pill-amber' },
+  { family: 'control', tint: 'OnAccent', ground: 'AccentColor' },
+  { family: 'control', tint: 'AccentColor', ground: 'Surface' },
+  { family: 'plate', tint: 'Cream', ground: 'Espresso' },
+  { family: 'plate', tint: 'Cream', ground: 'marble-plate' },
+  { family: 'hero', tint: 'AccentColor', ground: 'Surface' },
+  { family: 'source', tint: 'Cream', ground: 'Espresso' },
+  { family: 'source', tint: 'White', ground: 'Espresso' },
+  { family: 'brand', tint: 'White', ground: 'Espresso' },
+];
+
+/** The ratio of one `ICON_FAMILIES` entry in one appearance. */
+function iconFamilyRatio(sets, { tint, ground }, mode, opacities) {
+  const fg = sets[tint][mode];
+  if (ground === 'pill-dark' || ground === 'pill-amber') {
+    const pill = ground === 'pill-dark' ? IMAGES.pillDark : IMAGES.pillAmber;
+    return Math.min(...['darkest', 'lightest'].map((pixel) => contrastRatio(fg, unit(pill[pixel]))));
+  }
+  if (ground === 'marble-plate') {
+    return Math.min(
+      ...['darkest', 'lightest'].map((pixel) => contrastRatio(fg, mix(sets.Espresso[mode], unit(IMAGES.marble[pixel]), opacities.marblePlateOpacity))),
+    );
+  }
+  return contrastRatio(fg, sets[ground][mode]);
+}
+
+/** The families `ThemeIcon.swift` declares: the cases of `enum Family`. */
+export function declaredIconFamilies(themeIconSource) {
+  const body = /enum Family\b[^{]*\{([\s\S]*?)\n    \}/.exec(themeIconSource)?.[1] ?? '';
+  return [...body.matchAll(/^\s*case (\w+)/gm)].map((m) => m[1]);
+}
+
+/** Entries below 4.5:1 in either appearance and declared families with no entry, as printable lines. */
+export function iconFamilyProblems(sets, opacities, themeIconSource) {
+  const problems = [];
+  for (const entry of ICON_FAMILIES) {
+    for (const mode of APPEARANCES) {
+      const ratio = iconFamilyRatio(sets, entry, mode, opacities);
+      if (ratio < MIN_CONTRAST) {
+        problems.push(`icon family ${entry.family}: ${entry.tint} on ${entry.ground} (${mode}) is ${ratio.toFixed(2)}:1, below ${MIN_CONTRAST}:1`);
+      }
+    }
+  }
+  const declared = declaredIconFamilies(themeIconSource);
+  if (declared.length === 0) problems.push('icon families: ThemeIcon.swift declares none (the check cannot find `enum Family`)');
+  for (const family of declared) {
+    if (!ICON_FAMILIES.some((entry) => entry.family === family)) {
+      problems.push(`icon family ${family} is declared in ThemeIcon.swift and has no entry in ICON_FAMILIES (scripts/check-ios-colours.mjs)`);
+    }
+  }
+  return problems;
 }
 
 /**
@@ -394,6 +452,7 @@ export function checkRepository() {
     problems.push(...contrastProblems(sets));
     problems.push(...imageProblems(sets));
     problems.push(...graphicsProblems(sets));
+    problems.push(...iconFamilyProblems(sets, readOpacities(), readFileSync(join(THEME_DIR, 'ThemeIcon.swift'), 'utf8')));
     problems.push(...finishedGroupProblems(sets, readFileSync(join(APP_DIR, 'Shelf', 'ShelfViews.swift'), 'utf8')));
   } catch (error) {
     problems.push(`Assets.xcassets: ${error.message}`);

@@ -160,7 +160,6 @@ struct ShelfScreen: View {
     @Environment(AuthModel.self) private var auth: AuthModel?
     @Environment(\.scenePhase) private var scenePhase
     /// The logo beside the app's name in the top row (M2-T123).
-    @ScaledMetric(relativeTo: .title3) private var scaledLogoSide: CGFloat = 24
 
     /// The position, the map search and the town cache, for the nearby section and "More Artisans" (M7-T88).
     private let nearbyServices: NearbyServices
@@ -294,6 +293,19 @@ struct ShelfScreen: View {
         return HomeBlocks.list(bagCount: model.rows.count, brewCount: model.brewCount)
     }
 
+    /// Whether a row stands above the scene: the sync issues, the pending beans or the trial banner.
+    private var hasRowAboveScene: Bool {
+        if model.issueCount > 0 || model.questionCount > 0 {
+            return true
+        }
+        switch trialBanner.state(today: API.CalendarDate.utcDay(of: Date())) {
+        case .trial, .trialEnding:
+            return true
+        case .hidden, .afterTrial:
+            return false
+        }
+    }
+
     private func list(screenWidth: CGFloat, screenHeight: CGFloat) -> some View {
         let blocks = blocks
         return List {
@@ -301,13 +313,13 @@ struct ShelfScreen: View {
                 Section {
                     HomeNavigationRow(
                         title: L10n.syncIssuesTitle,
-                        icon: .art(Theme.Art.iconCloudIssue),
+                        icon: .art(.cloudIssue),
                         value: model.issueCount.formatted(.number),
                         identifier: "shelf-sync-issues"
                     ) {
                         isShowingSyncIssues = true
                     }
-                    .marbleRow(horizontal: HomeColumn.inset)
+                    .homeRow(above: .block)
                 }
             }
             if model.questionCount > 0 {
@@ -320,7 +332,7 @@ struct ShelfScreen: View {
                     ) {
                         isConfirmingBeans = true
                     }
-                    .marbleRow(horizontal: HomeColumn.inset)
+                    .homeRow(above: .block)
                 }
             }
             // The days left of the free month, and near its end the choice (M4-T22); nothing for most users.
@@ -352,7 +364,8 @@ struct ShelfScreen: View {
                     // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
                     isInvitation: blocks.contains(.firstBagInvitation)
                 )
-                .marbleRow(horizontal: HomeColumn.inset, top: HomeSceneLayout.carouselTopInset)
+                .homeColumnMarker("home-scene")
+                .marbleRow(horizontal: HomeColumn.inset, top: HomeSceneLayout.carouselTop(rowAbove: hasRowAboveScene), bottom: 0)
             }
             if blocks.contains(.addBrew) {
                 addBrewSection
@@ -390,7 +403,7 @@ struct ShelfScreen: View {
                         .padding(HomeColumn.contentPadding)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .homeRowPlate()
-                        .marbleRow(horizontal: HomeColumn.inset)
+                        .homeRow(above: .block)
                 }
             }
             // "Your collection" (M14-T40): one head over the two rows below, in one section so the head stands at the
@@ -398,11 +411,11 @@ struct ShelfScreen: View {
             if blocks.contains(.brewShots) || blocks.contains(.allBags) {
                 Section {
                     HomeSectionHead(title: L10n.homeCollectionHeader, identifier: "home-collection-header")
-                        .marbleRow(horizontal: HomeColumn.inset)
+                        .homeRow(above: .block)
                     if blocks.contains(.brewShots) {
                         HomeLinkRow(
                             title: L10n.homePhotosHeader,
-                            icon: Theme.Art.iconCupShot,
+                            icon: .cupShot,
                             identifier: "shelf-photo-gallery"
                         ) {
                             rootPath?.wrappedValue.append(BrewPhotoGalleryRoute())
@@ -411,7 +424,7 @@ struct ShelfScreen: View {
                     if blocks.contains(.allBags) {
                         HomeLinkRow(
                             title: L10n.homeAllBags,
-                            icon: Theme.Art.iconBeanAmber,
+                            icon: .bean,
                             identifier: "shelf-all-bags"
                         ) {
                             rootPath?.wrappedValue.append(AllBagsRoute())
@@ -423,7 +436,7 @@ struct ShelfScreen: View {
         // Explicit: the top margin below is a margin of the inset grouped style (it has no effect on a
         // plain list with headers on iOS 17/18), so the style must not depend on what `automatic` resolves to.
         .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
+        .listSectionSpacing(.custom(0))
         // The title screen's one column (M14-T40): the list adds no side margin, every row places itself at
         // `HomeColumn.inset` (a tile strip at 0, with its own content margin).
         .contentMargins(.horizontal, 0, for: .scrollContent)
@@ -433,6 +446,8 @@ struct ShelfScreen: View {
         // M2-T64: takes the list's own first-section gap away (the scene starts right under the gear's
         // row); the gear's 44 pt row is reserved by the inset below, so nothing is ever under the gear.
         .contentMargins(.top, 0, for: .scrollContent)
+        // Rows carry their gap above only (M14-T45): the end of the list gets one block gap.
+        .contentMargins(.bottom, HomeColumn.blockGap, for: .scrollContent)
         .safeAreaInset(edge: .top, spacing: 0) {
             titleRow
         }
@@ -663,7 +678,8 @@ struct ShelfScreen: View {
                 // one (M14-T2, ADR 0074 a): Add Brew, Save, last rating, Save is the repeat in 4 taps.
                 brewing = BrewRoute(shelfEntryLocalID: id, start: store.addBrewStart(forBag: id))
             }
-            .marbleRow(horizontal: HomeColumn.inset)
+            // The scene and the pills are one block: the pills stand one item gap under the scene's controls.
+            .homeRow(above: .item)
         }
     }
 
@@ -676,12 +692,7 @@ struct ShelfScreen: View {
     private var titleRow: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
-                Image(decorative: Theme.Art.iconAppBean)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: min(scaledLogoSide, 40), height: min(scaledLogoSide, 40))
-                    .clipShape(RoundedRectangle(cornerRadius: min(scaledLogoSide, 40) * 0.22, style: .continuous))
-                    .allowsHitTesting(false)
+                ThemeIcon(.brand(.appBean), family: .brand)
                 Text(L10n.appTitle)
                     .font(.title3.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
@@ -701,12 +712,7 @@ struct ShelfScreen: View {
             .offerPreviewSwitch()
             Spacer(minLength: 0)
             NavigationLink(value: SettingsRoute()) {
-                Image(decorative: Theme.Art.iconSettings)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 26, height: 26)
-                    .allowsHitTesting(false)
-                    .frame(width: 40, height: 40)
+                ThemeIcon(.art(.settings), family: .plate(.gear))
                     .marblePlate(cornerRadius: 20) // home-column-exception: the gear is a circle
                     .overlay {
                         Circle().strokeBorder(Theme.cream.opacity(0.35), lineWidth: 1)
@@ -715,6 +721,9 @@ struct ShelfScreen: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text(L10n.settingsTitle))
+            .accessibilityShowsLargeContentViewer {
+                Text(L10n.settingsTitle)
+            }
             .accessibilityIdentifier("shelf-settings")
         }
         .frame(minHeight: HomeSceneLayout.gearRowHeight)

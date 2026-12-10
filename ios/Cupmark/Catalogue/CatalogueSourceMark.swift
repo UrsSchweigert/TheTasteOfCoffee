@@ -1,81 +1,66 @@
 import SwiftUI
 
-/// The mark of a roaster that comes from CoffeeDB (M7-T107, owner 2026-12-07), shown the way the amber bean marks a local
-/// place on the nearby strip (`NearbyTile`): a small glyph in cream on an opaque espresso badge, left of the text.
-///
-/// The glyph is a drum roaster (M7-T113, owner 2026-12-08): our own one-colour vector drawing in the asset catalogue
-/// (`IconRoasterMark`, a template image; drawn for this app, no third-party file), in place of the database symbol it
-/// had before. It is not CoffeeDB's own logo or badge: whether and how that may be used is still open (ADR 0072, issue
-/// #37). It is decoration: hidden from VoiceOver, so a row's label stays what it was; the credit is the text "Data by
-/// coffeeDB" next to each record and "Powered by coffeeDB" on the Sources page.
-struct CatalogueSourceMark: View {
-    /// The image set of the drum roaster in the asset catalogue.
-    static let asset = "IconRoasterMark"
-
-    @ScaledMetric(relativeTo: .footnote) private var side: CGFloat = 20
-
-    var body: some View {
-        Image(decorative: CatalogueSourceMark.asset)
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .foregroundStyle(Theme.cream)
-            .frame(width: min(side, 40), height: min(side, 40))
-            .padding(6)
-            .background(Theme.espresso, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .accessibilityHidden(true)
-            .allowsHitTesting(false)
-    }
-}
-
-/// Where a row of "More Artisans" or of a country's roasters comes from (M7-T140, owner 2026-12-09): the mark at the start
-/// of the row says it, so every row has one.
+/// Where a row or a tile comes from (M7-T140, owner 2026-12-09; M14-T42): the mark at the start says it, so every row has
+/// one, in one square espresso tile of one size, drawn by `ThemeIcon`'s source family (`docs/design/icon-system.md`).
 enum CatalogueRowSource: Equatable {
-    /// A roaster of the coffeeDB index: coffeeDB's own logo mark.
+    /// A roaster of the coffeeDB index: coffeeDB's own logo mark (`BrandCoffeeDBMarkWhite`).
     case coffeeDB
-    /// A place Apple Maps found: the roaster icon, the same artwork as `CatalogueSourceMark`.
+    /// A place Apple Maps found: a cream glyph, the roaster drum (`IconRoasterMark`).
     case appleMaps
 
-    /// The coffeeDB mark in the white colourway (the app is dark): the supplied file, never recoloured, redrawn or
-    /// stretched. It is bundled in the asset catalogue and never fetched (`ios/README.md`, licence note).
-    static let coffeeDBAsset = "LogoCoffeeDBMarkWhite"
     /// The height of the coffeeDB mark in points at the default text size. coffeeDB's brand rules ask for clear space of
     /// the mark's height on every side, so the tile is three times this wide and high.
     static let markHeight: CGFloat = 14
     /// The side of the tile (the mark's height plus the clear space on both sides) at the default text size.
     static let tileSide: CGFloat = markHeight * 3
+
+    /// Whether the coffeeDB mark may stand on the tiles of the nearby strip and in the header of a roaster's page, not only
+    /// on the rows of the lists. The licence note in `ios/README.md` was written for rows ("it appears only on rows of
+    /// coffeeDB roasters"), so until the lead confirms that it covers those two places they keep the roaster drum, and a
+    /// place Apple Maps found keeps the bean (M14-T42). The lead flips this one value; nothing else changes.
+    static let markCoversStripTilesAndPageHeader = false
 }
 
-/// The mark of one row, in a square espresso tile of one size for both sources, so the texts of the rows line up. The
-/// coffeeDB mark stands in the middle with a clear space of its own height all around (the tile is opaque espresso, so the
-/// white mark has full contrast); the roaster icon is the cream glyph of `CatalogueSourceMark`. Decoration: hidden from
-/// VoiceOver, the credit is in the row's label and text.
+/// The mark of one row of "More Artisans" or of a country's roasters: coffeeDB's own mark on a coffeeDB row, the roaster
+/// drum on an Apple Maps row, one tile for both so the texts of the rows line up. Decoration: hidden from VoiceOver, the
+/// credit is in the row's label and text.
 struct CatalogueRowSourceMark: View {
     let source: CatalogueRowSource
-    @ScaledMetric(relativeTo: .footnote) private var scale: CGFloat = 1
 
     var body: some View {
-        let factor = min(scale, 1.6)
-        let tile = CatalogueRowSource.tileSide * factor
-        ZStack {
-            switch source {
-            case .coffeeDB:
-                Image(decorative: CatalogueRowSource.coffeeDBAsset)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(height: CatalogueRowSource.markHeight * factor)
-            case .appleMaps:
-                Image(decorative: CatalogueSourceMark.asset)
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .foregroundStyle(Theme.cream)
-                    .frame(width: tile * 0.55, height: tile * 0.55)
-            }
+        switch source {
+        case .coffeeDB:
+            ThemeIcon(.brand(.coffeeDBMarkWhite), family: .source(.coffeeDB))
+        case .appleMaps:
+            ThemeIcon(.art(.roasterMark), family: .source(.appleMaps))
         }
-        .frame(width: tile, height: tile)
-        .background(Theme.espresso, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .accessibilityHidden(true)
-        .allowsHitTesting(false)
+    }
+}
+
+/// The mark of a roaster of the coffeeDB index on the nearby strip and in the header of its page (M7-T107): the source
+/// tile (42 pt, M14-T42; it was a 20 pt glyph on a 6 pt badge). Until the licence note covers those places
+/// (`CatalogueRowSource.markCoversStripTilesAndPageHeader`) it is the drum, our own one-colour drawing (`IconRoasterMark`,
+/// a template; drawn for this app, no third-party file); with it, coffeeDB's own mark like the rows of the lists.
+/// Decoration: hidden from VoiceOver, so a row's label stays what it was; the credit is the text "Data by coffeeDB" next to
+/// each record and "Powered by coffeeDB" on the Sources page.
+struct CatalogueSourceMark: View {
+    var body: some View {
+        if CatalogueRowSource.markCoversStripTilesAndPageHeader {
+            ThemeIcon(.brand(.coffeeDBMarkWhite), family: .source(.coffeeDB))
+        } else {
+            ThemeIcon(.art(.roasterMark), family: .source(.appleMaps))
+        }
+    }
+}
+
+/// The mark of a place that Apple Maps found, on the nearby strip's tile: the bean in the source tile until the licence
+/// question above is settled, the drum after it (the one-meaning table: a roaster Apple Maps found is the drum).
+struct NearbyPlaceMark: View {
+    var body: some View {
+        if CatalogueRowSource.markCoversStripTilesAndPageHeader {
+            ThemeIcon(.art(.roasterMark), family: .source(.appleMaps))
+        } else {
+            ThemeIcon(.art(.bean), family: .source(.appleMaps))
+        }
     }
 }

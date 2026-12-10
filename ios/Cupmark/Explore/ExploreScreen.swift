@@ -86,7 +86,7 @@ struct ExploreScreen: View {
                 .accessibilityIdentifier("explore-coffee")
             }
         } header: {
-            ThemeBeanFormHeader(title: L10n.exploreCoffeesHeader, icon: Theme.Art.iconBeanAmber)
+            ThemeBeanFormHeader(title: L10n.exploreCoffeesHeader, icon: Theme.Icon.bean)
         }
         .cardRow()
     }
@@ -97,7 +97,7 @@ struct ExploreScreen: View {
             valuePicker
             rankingContent
         } header: {
-            ThemeBeanFormHeader(title: L10n.exploreRankingsHeader, icon: Theme.Art.iconStar)
+            ThemeBeanFormHeader(title: L10n.exploreRankingsHeader, icon: Theme.Icon.star)
         }
         .cardRow()
     }

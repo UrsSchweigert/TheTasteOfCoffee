@@ -131,11 +131,15 @@ struct SettingsScreen: View {
                     get: { model.contributesToAggregates },
                     set: { value in model.setContributesToAggregates(value) }
                 )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(L10n.settingsConsentToggle)
-                        Text(L10n.settingsConsentSummary)
-                            .font(.footnote)
-                            .secondaryText()
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L10n.settingsConsentToggle)
+                            Text(L10n.settingsConsentSummary)
+                                .font(.footnote)
+                                .secondaryText()
+                        }
+                    } icon: {
+                        ThemeIcon(.art(.group), family: .row)
                     }
                 }
                 .tint(Theme.accent)
@@ -151,7 +155,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.settingsConsentSaveFailed)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconWarning)
+                    ThemeGlyph(Theme.Icon.warning)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)
@@ -169,9 +173,14 @@ struct SettingsScreen: View {
     private var notesRows: some View {
         Group {
             RowWithInfo(InfoSpec(L10n.settingsNotesFooter, identifier: "info-settings-notes-note"), subject: L10n.settingsNotesRow) {
-                Text(L10n.settingsNotesRow)
-                    .foregroundStyle(Theme.textPrimary)
-                    .minimumTapTarget()
+                Label {
+                    Text(L10n.settingsNotesRow)
+                } icon: {
+                    // The lock says "only on this phone" (private notes are never sent or synced).
+                    ThemeIcon(.art(.lock), family: .row)
+                }
+                .foregroundStyle(Theme.textPrimary)
+                .minimumTapTarget()
             }
         }
     }
@@ -189,9 +198,7 @@ struct SettingsScreen: View {
                     Label {
                         Text(L10n.settingsFeedbackRow)
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconShare)
-                            .foregroundStyle(Theme.accent)
-                            .accessibilityHidden(true)
+                        ThemeIcon(.system("bubble.left"), family: .row)
                     }
                     .foregroundStyle(Theme.textPrimary)
                 }
@@ -216,9 +223,7 @@ struct SettingsScreen: View {
                     Label {
                         Text(L10n.settingsMethodsTitle)
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconList)
-                            .foregroundStyle(Theme.accent)
-                            .accessibilityHidden(true)
+                        ThemeIcon(.art(.addBrew), family: .row)
                     }
                     .foregroundStyle(Theme.textPrimary)
                 }
@@ -238,7 +243,11 @@ struct SettingsScreen: View {
                     get: { model.brewPhotosInBackup },
                     set: { value in model.setBrewPhotosInBackup(value) }
                 )) {
-                    Text(L10n.settingsPhotoBackupToggle)
+                    Label {
+                        Text(L10n.settingsPhotoBackupToggle)
+                    } icon: {
+                        ThemeIcon(.art(.gallery), family: .row)
+                    }
                 }
                 .tint(Theme.accent)
                 .minimumTapTarget()
@@ -250,7 +259,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.settingsPhotoBackupApplyFailed)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconWarning)
+                    ThemeGlyph(Theme.Icon.warning)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.errorText)
@@ -266,7 +275,11 @@ struct SettingsScreen: View {
             Group {
                 RowWithInfo(InfoSpec(L10n.settingsNearbyFooter, identifier: "info-settings-nearby-footer"), subject: L10n.settingsNearbyToggle) {
                     Toggle(isOn: Binding(get: { nearby.isShown }, set: { nearby.setShown($0) })) {
-                        Text(L10n.settingsNearbyToggle)
+                        Label {
+                            Text(L10n.settingsNearbyToggle)
+                        } icon: {
+                            ThemeIcon(.art(.roasterMark), family: .row)
+                        }
                     }
                     .tint(Theme.accent)
                     .minimumTapTarget()
@@ -320,9 +333,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.exportTitle)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconShare)
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityHidden(true)
+                    ThemeIcon(.art(.share), family: .row)
                 }
                 .foregroundStyle(Theme.textPrimary)
             }
@@ -341,9 +352,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.settingsWhatsNewRow)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconList)
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityHidden(true)
+                    ThemeIcon(.system("sparkle"), family: .row)
                 }
                 .foregroundStyle(Theme.textPrimary)
             }
@@ -370,9 +379,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.sourcesTitle)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconList)
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityHidden(true)
+                    ThemeIcon(.system("text.book.closed"), family: .row)
                 }
                 .foregroundStyle(Theme.textPrimary)
             }
@@ -392,9 +399,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.accountSignOut)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconSignOut)
-                        .foregroundStyle(Theme.accent)
-                        .accessibilityHidden(true)
+                    ThemeIcon(.art(.signOut), family: .row)
                 }
                 .foregroundStyle(Theme.textPrimary)
             }
@@ -422,8 +427,7 @@ struct SettingsScreen: View {
                 Label {
                     Text(L10n.accountDeletionTitle)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconDeleteAccount)
-                        .accessibilityHidden(true)
+                    ThemeIcon(.art(.deleteAccount), family: .row, isDestructive: true)
                 }
                 .foregroundStyle(.red)
                 // The whole width left of the info icon opens the screen, not only the words.
@@ -450,8 +454,7 @@ struct SettingsScreen: View {
                         Label {
                             Text(L10n.localDataRemove)
                         } icon: {
-                            ThemeGlyph(Theme.Art.iconTrash)
-                                .accessibilityHidden(true)
+                            ThemeIcon(.art(.trash), family: .row, isDestructive: true)
                         }
                         // A destructive row: the system red, named, not the inherited tint; dimmed when nothing can be removed (M2-T81).
                         .foregroundStyle(localData.otherAccountCount == 0 ? Theme.textSecondary : Color.red)

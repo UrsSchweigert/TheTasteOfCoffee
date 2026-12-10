@@ -45,7 +45,7 @@ struct AddToShelfBar: View {
             isAdding = true
         } label: {
             // The amber pill with the bean picture (M2-T79c).
-            ThemePillLabel(kind: .amber, icon: Theme.Art.iconBeanAmber, title: L10n.shelfAdd)
+            ThemePillLabel(kind: .amber, icon: Theme.Icon.bean, title: L10n.shelfAdd)
         }
         .buttonStyle(.titlePill(.amber))
         .accessibilityIdentifier("add-to-shelf")

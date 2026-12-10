@@ -44,7 +44,7 @@ struct YourWeekSection: View {
         let texts = YourWeekTexts(week, vocabulary: vocabulary, language: language)
         Section {
             HomeSectionHead(title: L10n.homeWeekTitle, identifier: "home-your-week-header")
-                .marbleRow(horizontal: HomeColumn.inset)
+                .homeRow(above: .block)
             Button {
                 rootPath?.wrappedValue.append(StatisticsRoute())
             } label: {
@@ -70,7 +70,7 @@ struct YourWeekSection: View {
             .accessibilityHint(Text(L10n.homeWeekHint))
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("home-your-week")
-            .marbleRow(horizontal: HomeColumn.inset)
+            .homeRow(above: .item)
         }
     }
 

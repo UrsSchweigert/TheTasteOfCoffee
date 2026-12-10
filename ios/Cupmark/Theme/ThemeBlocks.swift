@@ -38,15 +38,6 @@ enum ThemeBlockMetrics {
     static let headerGlyphBaseSide: CGFloat = 28
     static let maximumHeaderGlyphSide: CGFloat = 44
     static let headerGlyphPadding: CGFloat = 4
-
-    static func headerGlyphSide(scaled: CGFloat) -> CGFloat {
-        min(scaled, maximumHeaderGlyphSide)
-    }
-
-    /// The glyph grows with the text up to `maximumGlyphSide`.
-    static func glyphSide(scaled: CGFloat) -> CGFloat {
-        min(scaled, maximumGlyphSide)
-    }
 }
 
 extension View {
@@ -91,33 +82,27 @@ extension View {
     }
 }
 
-/// The header picture of a screen on the marble: the bean glyph (or another art icon) on an opaque espresso plate. Decorative:
-/// hidden from VoiceOver, no touches.
+/// The header picture of a screen on the marble: an icon in cream (`ThemeIcon`, plate family) on an opaque espresso plate.
+/// Decorative: hidden from VoiceOver, no touches.
 struct ThemeBeanBadge: View {
-    /// A name of `Theme.Art`: the amber bean by default, the cream gear on Settings (M2-T79b).
-    var icon: String = Theme.Art.iconBeanAmber
-    @ScaledMetric(relativeTo: .title) private var scaledSide: CGFloat = 56
+    /// The bean by default, the gear on Settings (M2-T79b).
+    var icon: Theme.Icon = .bean
 
     var body: some View {
-        let side = ThemeBlockMetrics.glyphSide(scaled: scaledSide)
-        Image(decorative: icon)
-            .resizable()
-            .scaledToFit()
-            .frame(width: side, height: side)
-            .allowsHitTesting(false)
+        ThemeIcon(.art(icon), family: .plate(.badge))
             .padding(ThemeBlockMetrics.glyphPadding)
-            // Opaque espresso, not the translucent plate (M2-T79c): the amber bean on the plate over the
-            // lightest marble pixel is only 4.5:1, on espresso 7.0:1; the cream icons are 13.4:1.
+            // Opaque espresso, not the translucent plate (M2-T79c): cream on espresso is 13.4:1, on the plate over the
+            // lightest marble pixel 8.7:1.
             .background(Theme.espresso, in: RoundedRectangle(cornerRadius: ThemeBlockMetrics.glyphCornerRadius, style: .continuous))
             .accessibilityHidden(true)
     }
 }
 
-/// The picture at the top of a `ThemeMessageCard`: an SF Symbol (a few cards keep one, see the design doc) or an art icon (`Theme.Art`, M2-T79c) drawn as a template in `Accent` (8.2:1 light, 8.4:1 dark
-/// on `Surface`).
+/// The picture at the top of a `ThemeMessageCard`: an SF Symbol (a few cards keep one, see the design doc) or an art icon
+/// (`Theme.Icon`), both drawn by `ThemeIcon` (hero family: 40 pt, `Accent`, 8.2:1 light, 8.4:1 dark on `Surface`).
 enum ThemeCardSymbol: Equatable {
     case system(String)
-    case art(String)
+    case art(Theme.Icon)
 }
 
 /// A full-screen state as a card on the marble (not configured, no vocabulary, sign in again, the
@@ -128,8 +113,6 @@ struct ThemeMessageCard<Message: View, Actions: View>: View {
     let title: LocalizedStringKey
     private let message: Message
     private let actions: Actions
-    @ScaledMetric(relativeTo: .largeTitle) private var scaledArt: CGFloat = 40
-
     init(
         systemImage: String,
         title: LocalizedStringKey,
@@ -142,9 +125,9 @@ struct ThemeMessageCard<Message: View, Actions: View>: View {
         self.actions = actions()
     }
 
-    /// The same card with a picture of `Theme.Art` at the top (M2-T79c).
+    /// The same card with an icon of `Theme.Icon` at the top (M2-T79c).
     init(
-        icon: String,
+        icon: Theme.Icon,
         title: LocalizedStringKey,
         @ViewBuilder message: () -> Message,
         @ViewBuilder actions: () -> Actions
@@ -203,19 +186,9 @@ extension ThemeMessageCard {
     fileprivate var symbolView: some View {
         switch symbol {
         case .system(let name):
-            Image(systemName: name)
-                .font(.largeTitle)
-                .foregroundStyle(Theme.accent)
-                .accessibilityHidden(true)
-        case .art(let name):
-            let side = min(scaledArt, 72)
-            Image(decorative: name)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: side, height: side)
-                .foregroundStyle(Theme.accent)
-                .allowsHitTesting(false)
+            ThemeIcon(.system(name), family: .hero)
+        case .art(let icon):
+            ThemeIcon(.art(icon), family: .hero)
         }
     }
 }
@@ -228,8 +201,8 @@ extension ThemeMessageCard where Actions == EmptyView {
         }
     }
 
-    /// A card with no buttons and a picture of `Theme.Art` (M2-T79c).
-    init(icon: String, title: LocalizedStringKey, @ViewBuilder message: () -> Message) {
+    /// A card with no buttons and an icon of `Theme.Icon` (M2-T79c).
+    init(icon: Theme.Icon, title: LocalizedStringKey, @ViewBuilder message: () -> Message) {
         self.init(icon: icon, title: title, message: message) {
             EmptyView()
         }
@@ -237,20 +210,19 @@ extension ThemeMessageCard where Actions == EmptyView {
 }
 
 /// The label of a title pill in a form or on a card: the text, an optional icon picture before it
-/// (`Theme.Art`, drawn in the pill's text colour) and an optional spinner while the action runs.
+/// (`ThemeIcon`, control family, in the pill's text colour) and an optional spinner while the action runs.
 /// The text wraps to two lines and then shrinks (`TitlePillMetrics`).
 /// Not merged with `TitlePillLabel`: that one has a required icon and leading text on the title
 /// screen; this one centres its text and has an optional icon and spinner.
 struct ThemePillLabel: View {
     let kind: TitlePillKind
-    let icon: String?
+    let icon: Theme.Icon?
     /// An SF Symbol for the few pills that keep one (the rating's undo arrow), drawn in the pill's text colour.
     let systemImage: String?
     let title: LocalizedStringKey
     let showsProgress: Bool
-    @ScaledMetric(relativeTo: .headline) private var scaledIcon: CGFloat = 30
 
-    init(kind: TitlePillKind, icon: String? = nil, systemImage: String? = nil, title: LocalizedStringKey, showsProgress: Bool = false) {
+    init(kind: TitlePillKind, icon: Theme.Icon? = nil, systemImage: String? = nil, title: LocalizedStringKey, showsProgress: Bool = false) {
         self.kind = kind
         self.icon = icon
         self.systemImage = systemImage
@@ -266,19 +238,9 @@ struct ThemePillLabel: View {
                     .accessibilityHidden(true)
             }
             if let icon {
-                let side = TitlePillMetrics.iconSide(scaled: scaledIcon)
-                Image(decorative: icon)
-                    .renderingMode(.template)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: side, height: side)
-                    .foregroundStyle(kind.contentColour)
-                    .allowsHitTesting(false)
+                ThemeIcon(.art(icon), family: .control(.pill))
             } else if let systemImage {
-                Image(systemName: systemImage)
-                    .font(.headline)
-                    .foregroundStyle(kind.contentColour)
-                    .accessibilityHidden(true)
+                ThemeIcon(.system(systemImage), family: .control(.pill))
             }
             Text(title)
                 .font(.headline)
@@ -288,6 +250,8 @@ struct ThemePillLabel: View {
                 .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
         }
         .frame(maxWidth: .infinity)
+        // The icon takes the colour of the pill's text.
+        .foregroundStyle(kind.contentColour)
     }
 }
 
@@ -435,9 +399,9 @@ struct ThemeChipButton<Content: View>: View {
 /// `CollapsibleSectionHeader` has the same order, followed by its chevron.
 struct ThemeBeanFormHeader: View {
     let title: LocalizedStringKey
-    /// A picture of `Theme.Art`: amber (the bean, the statistics glyph, M2-T79b) or cream (the gallery
-    /// glyph, M2-T79c). Each is one flat colour, and the contrast check measured both on the espresso disc.
-    var icon: String = Theme.Art.iconBeanAmber
+    /// An icon of `Theme.Icon`, drawn in cream (`ThemeIcon`, plate family) on the espresso disc (M14-T42: one tint for
+    /// every header disc; it was amber for the bean and statistics, cream for the others).
+    var icon: Theme.Icon = .bean
     /// One line at the usual text sizes (M2-T110, every header since M2-T114): the title shrinks before it would wrap.
     var singleLine = true
     /// The title is not read by VoiceOver (the screen's navigation title says it); the icon stays (M2-T115).
@@ -447,20 +411,13 @@ struct ThemeBeanFormHeader: View {
     /// The title's text style; nil takes the screen's (`bagTypeHierarchy()`), else `.title2`.
     var titleStyle: Font.TextStyle?
     @Environment(\.sectionTitleStyle) private var screenTitleStyle
-    @ScaledMetric(relativeTo: .title2) private var scaledSide: CGFloat = ThemeBlockMetrics.headerGlyphBaseSide
 
     var body: some View {
         ThemeSectionHeader(title: title, titleStyle: BagTypeScale.headerStyle(own: titleStyle, screen: screenTitleStyle), singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
             // One row of their own, so the order also holds when the header stacks at the accessibility sizes.
             HStack(spacing: 12) {
-                let side = ThemeBlockMetrics.headerGlyphSide(scaled: scaledSide)
-                Image(decorative: icon)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: side, height: side)
-                    .allowsHitTesting(false)
-                    // A disc of opaque espresso of its own: amber on the translucent plate over cream is
-                    // only 3.2:1, on espresso 7.0:1 (`scripts/check-ios-colours.mjs`).
+                ThemeIcon(.art(icon), family: .plate(.disc))
+                    // A disc of opaque espresso of its own: cream on it is 13.4:1 (`scripts/check-ios-colours.mjs`).
                     .padding(ThemeBlockMetrics.headerGlyphPadding)
                     .background(Theme.espresso, in: Circle())
                     .accessibilityHidden(true)
@@ -474,48 +431,30 @@ struct ThemeBeanFormHeader: View {
     }
 }
 
-/// A one-colour art icon in the accent colour, for the leading icon of a row on a `Surface` card
-/// (M2-T79b): the amber of the art is too pale on a light card, so it is drawn as a template in
-/// `Accent` (8.2:1 light, 8.4:1 dark on `Surface`, ADR 0032). Decorative, no touches.
+/// The leading icon of a row on a `Surface` card (M2-T79b): `ThemeIcon`'s row family, caramel (`Accent`), 24 pt in a
+/// 28 pt slot (M14-T42). Decorative, no touches.
 struct ThemeRowIcon: View {
-    let icon: String
-    @ScaledMetric(relativeTo: .body) private var scaledSide: CGFloat = 24
+    let icon: Theme.Icon
 
     var body: some View {
-        Image(decorative: icon)
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(width: scaledSide, height: scaledSide)
-            .foregroundStyle(Theme.accent)
-            .allowsHitTesting(false)
+        ThemeIcon(.art(icon), family: .row)
     }
 }
 
-/// A function icon of `Theme.Art` (M2-T80: share, trash, warning, lock, star, clock and the others) in the place of an
-/// SF Symbol. It is a template: it takes the colour of the `foregroundStyle` of the control it sits in (cream on the dark
-/// pill, espresso on the amber pill, `Accent` on a `Surface` card), so it follows the plate under it and the pairings
-/// are the ones of the text there. Decorative and without touches: the control around it has the accessibility label.
-/// Its side grows with Dynamic Type up to twice its base size.
+/// A function icon of `Theme.Icon` (M2-T80: share, trash, warning, lock, star, clock and the others) in the place of an
+/// SF Symbol, in a line of text or a control: `ThemeIcon`'s inline family. It takes the colour of the `foregroundStyle`
+/// of the line or control it sits in, so the pairings are the ones of the text there. Decorative and without touches:
+/// the control around it has the accessibility label. Its side grows with Dynamic Type up to twice its base size.
 struct ThemeGlyph: View {
-    let icon: String
-    @ScaledMetric private var scaledSide: CGFloat
+    let icon: Theme.Icon
+    let style: Font.TextStyle
 
-    init(_ icon: String, side: CGFloat = 22, relativeTo style: Font.TextStyle = .body) {
+    init(_ icon: Theme.Icon, relativeTo style: Font.TextStyle = .body) {
         self.icon = icon
-        _scaledSide = ScaledMetric(wrappedValue: side, relativeTo: style)
-        baseSide = side
+        self.style = style
     }
 
-    private let baseSide: CGFloat
-
     var body: some View {
-        let side = min(scaledSide, baseSide * 2)
-        Image(decorative: icon)
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(width: side, height: side)
-            .allowsHitTesting(false)
+        ThemeIcon(.art(icon), family: .inline(style))
     }
 }

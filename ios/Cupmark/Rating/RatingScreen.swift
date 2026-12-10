@@ -117,7 +117,7 @@ struct RatingScreen: View {
                     Label {
                         Text(L10n.ratingReadOnly)
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconLock)
+                        ThemeGlyph(Theme.Icon.lock)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("rating-read-only")
@@ -151,7 +151,7 @@ struct RatingScreen: View {
                     Label {
                         Text(RatingScreen.message(for: failure))
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("rating-error")
@@ -525,7 +525,7 @@ struct RatingScreen: View {
                     HStack {
                         Text(verbatim: VocabularyLabels.label(for: note, in: vocabulary, language: language))
                         Spacer()
-                        ThemeGlyph(Theme.Art.iconClear)
+                        ThemeGlyph(Theme.Icon.clear)
                             .secondaryText()
                             .accessibilityHidden(true)
                     }
@@ -565,7 +565,7 @@ struct RatingScreen: View {
                 Label {
                     Text(L10n.brewListDelete)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconTrash)
+                    ThemeGlyph(Theme.Icon.trash)
                         .accessibilityHidden(true)
                 }
                 .frame(minHeight: 44)

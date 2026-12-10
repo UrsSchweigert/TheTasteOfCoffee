@@ -611,7 +611,7 @@ struct CataloguePickProblemSection: View {
             Label {
                 Text(message)
             } icon: {
-                ThemeGlyph(Theme.Art.iconCloudSlash)
+                ThemeGlyph(Theme.Icon.cloudSlash)
                     .accessibilityHidden(true)
             }
             .accessibilityIdentifier("catalogue-pick-problem")
@@ -642,7 +642,7 @@ private struct CataloguePickDescribeSection: View {
                 Label {
                     Text(L10n.scannerPickListEntry)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconList)
+                    ThemeGlyph(Theme.Icon.list)
                         .accessibilityHidden(true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

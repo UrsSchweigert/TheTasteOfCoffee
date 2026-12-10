@@ -61,7 +61,8 @@ struct TrialBannerSection: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(HomeColumn.contentPadding)
                     .homeRowPlate()
-                    .marbleRow(horizontal: HomeColumn.inset)
+                    .homeColumnMarker("trial-banner-card")
+                    .homeRow(above: .block)
             }
         }
     }
@@ -91,7 +92,7 @@ struct TrialBannerSection: View {
                 Label {
                     Text(verbatim: L10n.trialBannerDays(days))
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconHourglass)
+                    ThemeGlyph(Theme.Icon.hourglass)
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(Theme.textPrimary)

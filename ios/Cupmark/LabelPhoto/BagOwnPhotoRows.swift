@@ -65,7 +65,7 @@ struct BagOwnPhotoRows: View {
                     .font(.footnote)
             }
         } icon: {
-            ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
+            ThemeGlyph(Theme.Icon.warning, relativeTo: .footnote)
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
@@ -247,7 +247,7 @@ struct NoShelfLabelHint: View {
                 .foregroundStyle(Theme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         } icon: {
-            ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
+            ThemeGlyph(Theme.Icon.warning, relativeTo: .footnote)
                 .accessibilityHidden(true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

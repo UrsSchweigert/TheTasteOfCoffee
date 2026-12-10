@@ -103,7 +103,7 @@ struct CatalogueCoffeeConfirmScreen: View {
                     Label {
                         Text(ShelfEntryEditorScreen.message(for: bagFailure))
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("shelf-entry-error")
@@ -146,7 +146,7 @@ struct CatalogueCoffeeConfirmScreen: View {
             Label {
                 Text(CatalogueCoffeeConfirmScreen.message(for: failure))
             } icon: {
-                ThemeGlyph(failure == .coffeeGone || failure == .beanUnavailable ? Theme.Art.iconCloudSlash : Theme.Art.iconWarning)
+                ThemeGlyph(failure == .coffeeGone || failure == .beanUnavailable ? Theme.Icon.cloudSlash : Theme.Icon.warning)
                     .accessibilityHidden(true)
             }
             .accessibilityIdentifier("catalogue-confirm-error")

@@ -244,11 +244,11 @@ struct LookupFallbackView: View {
     /// (the raised hand, the hourglass, the slashed cloud and the warning of M2-T80).
     static func symbol(for reason: LookupModel.PickListReason) -> ThemeCardSymbol {
         switch reason {
-        case .rejected: .art(Theme.Art.iconHand)
-        case .noProduct: .art(Theme.Art.iconBeanAmber)
-        case .limitReached: .art(Theme.Art.iconHourglass)
-        case .unavailable: .art(Theme.Art.iconCloudSlash)
-        case .failed: .art(Theme.Art.iconWarning)
+        case .rejected: .art(Theme.Icon.hand)
+        case .noProduct: .art(Theme.Icon.bean)
+        case .limitReached: .art(Theme.Icon.hourglass)
+        case .unavailable: .art(Theme.Icon.cloudSlash)
+        case .failed: .art(Theme.Icon.warning)
         }
     }
 }
@@ -262,7 +262,7 @@ struct PendingBeanView: View {
 
     var body: some View {
         // A card on the marble that scrolls at the largest text sizes (M2-T33, M2-T56a).
-        ThemeMessageCard(icon: Theme.Art.iconBeanAmber, title: L10n.lookupPendingTitle) {
+        ThemeMessageCard(icon: Theme.Icon.bean, title: L10n.lookupPendingTitle) {
             VStack(spacing: 8) {
                 Text(L10n.lookupPendingMessage)
                 // Digits only, checked by CanonicalBarcode; not translatable text.

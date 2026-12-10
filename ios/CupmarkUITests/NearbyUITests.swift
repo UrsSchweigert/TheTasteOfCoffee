@@ -52,8 +52,8 @@ final class NearbyUITests: XCTestCase {
 
         // The coffee shops are the strip under the roasters.
         let shop = tile("Fixture Cafe A", in: app)
-        XCTAssertTrue(shop.waitForExistence(timeout: 10))
-        XCTAssertTrue(UITestKit.scrollUntilHittable(shop, in: app))
+        // The list builds only the rows near the window, so on a short phone the shop strip is built by scrolling to it.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(shop, in: app), "the coffee shop strip is not in reach")
         XCTAssertLessThan(tile("Fixture Cafe A", in: app).frame.minX, tile("Fixture Cafe C", in: app).frame.minX)
         XCTAssertLessThan(tile("Fixture Cafe C", in: app).frame.minX, tile("Fixture Cafe B", in: app).frame.minX)
 

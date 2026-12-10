@@ -148,11 +148,8 @@ struct HomeCarouselView: View {
     /// The bag VoiceOver focus is moved to after it was added or made primary.
     @AccessibilityFocusState private var focusedBag: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 34
-    @ScaledMetric(relativeTo: .title3) private var scaledInvitationIcon: CGFloat = 44
     /// UI tests only: the launch argument `-CupmarkTilesPerPage 2` makes a
     /// page two tiles, so the few seeded bags still need the arrows and show the dots.
     private static let tilesPerPageOverride: Int? = {
@@ -640,13 +637,7 @@ struct HomeCarouselView: View {
     /// The mark of the primary bag, which Add Brew uses: a small star on a marble plate at the bag's top
     /// corner. Decorative (the tile's hint says it), no touches.
     private var defaultMark: some View {
-        Image(decorative: Theme.Art.iconStarFill)
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 12, height: 12)
-            .foregroundStyle(Theme.cream)
-            .frame(width: 20, height: 20)
+        ThemeIcon(.art(.starFill), family: .plate(.mini))
             .marblePlate(cornerRadius: 10)
             .padding(2)
             .allowsHitTesting(false)
@@ -666,16 +657,12 @@ struct HomeCarouselView: View {
 
     // MARK: - The scan tile
 
-    /// A card with the footprint of a bag (M2-T107), with an icon (at most 40 % of the tile's width, so it
-    /// stays calm beside the bags) and the label centred under it.
+    /// A card with the footprint of a bag (M2-T107), with the scan icon (the row family, M14-T42) and the label centred
+    /// under it.
     private var scanTile: some View {
-        let side = HomeSceneLayout.scanIconSide(scaled: scaledScanIcon, tileWidth: layout.bagWidth)
-        return VStack(spacing: 4) {
-            Image(decorative: colorScheme == .dark ? Theme.Art.iconScan : Theme.Art.iconScanDark)
-                .resizable()
-                .scaledToFit()
-                .frame(width: side, height: side)
-                .allowsHitTesting(false)
+        VStack(spacing: 4) {
+            // The tile is a `Surface` card, so the icon is the row family's caramel (M14-T42).
+            ThemeIcon(.art(.scan), family: .row)
             Text(L10n.rootScanBag)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.textPrimary)
@@ -692,13 +679,8 @@ struct HomeCarouselView: View {
     /// The first-run invitation (M14-T13): the scan tile's card as wide as a page of bags, the icon beside the words
     /// "Add your first bag" in the size of a header. The words shrink and wrap before they are cut.
     private var invitationTile: some View {
-        let side = min(scaledInvitationIcon, layout.scanHeight * 0.5)
-        return HStack(spacing: 12) {
-            Image(decorative: colorScheme == .dark ? Theme.Art.iconScan : Theme.Art.iconScanDark)
-                .resizable()
-                .scaledToFit()
-                .frame(width: side, height: side)
-                .allowsHitTesting(false)
+        HStack(spacing: 12) {
+            ThemeIcon(.art(.scan), family: .row)
             Text(L10n.homeFirstBag)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Theme.textPrimary)

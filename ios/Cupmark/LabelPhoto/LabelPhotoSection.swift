@@ -60,7 +60,7 @@ struct LabelPhotoSection: View {
                     permissionDenied
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
-                        captureButton(L10n.labelPhotoTake, icon: Theme.Art.iconScan, identifier: "label-photo-take")
+                        captureButton(L10n.labelPhotoTake, icon: Theme.Icon.scan, identifier: "label-photo-take")
                         PackagePhotoInstruction(identifier: "label-photo-instruction")
                     }
                 }
@@ -95,7 +95,7 @@ struct LabelPhotoSection: View {
                         .font(.footnote)
                 }
             } icon: {
-                ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
+                ThemeGlyph(Theme.Icon.warning, relativeTo: .footnote)
                     .accessibilityHidden(true)
             }
             .accessibilityElement(children: .combine)
@@ -167,7 +167,7 @@ struct LabelPhotoSection: View {
             Label {
                 Text(L10n.labelPhotoRemove)
             } icon: {
-                ThemeGlyph(Theme.Art.iconTrash)
+                ThemeGlyph(Theme.Icon.trash)
                     .accessibilityHidden(true)
             }
             // The whole width left of the info icon is the target.
@@ -200,7 +200,7 @@ struct LabelPhotoSection: View {
         }
     }
 
-    private func captureButton(_ title: LocalizedStringKey, icon: String? = nil, identifier: String) -> some View {
+    private func captureButton(_ title: LocalizedStringKey, icon: Theme.Icon? = nil, identifier: String) -> some View {
         Button {
             isCapturing = true
         } label: {

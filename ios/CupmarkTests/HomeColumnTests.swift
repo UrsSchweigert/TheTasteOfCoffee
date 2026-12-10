@@ -13,6 +13,14 @@ final class HomeColumnTests: XCTestCase {
         XCTAssertEqual(HomeColumn.rowMinHeight, 52)
     }
 
+    /// The gaps are the two tokens (M14-T45): a head and its content, and two rows of one block, are `itemGap`; a head, or a
+    /// block that has none, is `blockGap` below the block before.
+    func testTheGapsOfARowAreTheTwoTokens() {
+        XCTAssertEqual(HomeGap.item.points, HomeColumn.itemGap)
+        XCTAssertEqual(HomeGap.block.points, HomeColumn.blockGap)
+        XCTAssertGreaterThan(HomeGap.block.points, HomeGap.item.points, "a block is set off more than the items inside it")
+    }
+
     func testThreeTilesFillTheColumnExactly() {
         // 320, 375 and 430 pt wide phones: the column is 32 pt narrower.
         for column in [288, 343, 398] as [CGFloat] {

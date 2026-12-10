@@ -60,7 +60,7 @@ final class ThemeColourTests: XCTestCase {
         let colors: [Entry]
     }
 
-    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "SwipeActionDestructive", "ErrorText", "AverageMarker", "Cream", "Espresso"]
+    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "SwipeActionDestructive", "ErrorText", "AverageMarker", "Cream", "Espresso", "Amber"]
 
     /// Every pairing of ADR 0032, point 2: foreground, background.
     static let pairings: [(foreground: String, background: String)] = [
@@ -86,7 +86,10 @@ final class ThemeColourTests: XCTestCase {
         ("AverageMarker", "ListBackground"),
         ("AverageMarker", "Surface"),
         // The title screen's bar and plates (M2-T59): cream text on dark espresso.
-        ("Cream", "Espresso")
+        ("Cream", "Espresso"),
+        // The rating beans (M14-T42): amber is the score, drawn as a template on cards and forms.
+        ("Amber", "Surface"),
+        ("Amber", "FormBackground")
     ]
 
     static let minimumContrast = 4.5
@@ -182,7 +185,9 @@ final class ThemeColourTests: XCTestCase {
             "AverageMarker": ("005C66", "5FD0C8"),
             // The title screen (M2-T59): the same in both appearances.
             "Cream": ("F3E3C8", "F3E3C8"),
-            "Espresso": ("2A1810", "2A1810")
+            "Espresso": ("2A1810", "2A1810"),
+            // The rating beans (M14-T42).
+            "Amber": ("94560F", "E8942A")
         ]
         for (name, values) in expected {
             XCTAssertEqual(sets[name]?[.light]?.hex, values.light, "\(name) light")
@@ -276,28 +281,6 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
-    /// The amber bean glyph in the brew form's section headers (`ThemeBeanFormHeader`, M2-T56b) is drawn on a
-    /// disc of opaque `Espresso`; the glyph is one flat colour (232, 148, 42).
-    func testTheAmberBeanGlyphOnItsEspressoDiscPasses() throws {
-        let sets = try Self.loadAll()
-        let bean = RGB(red: 232.0 / 255, green: 148.0 / 255, blue: 42.0 / 255)
-        for appearance in Appearance.allCases {
-            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
-            XCTAssertGreaterThanOrEqual(Self.contrast(bean, espresso), Self.minimumContrast, "amber bean glyph on its disc (\(appearance))")
-        }
-    }
-
-    /// The statistics glyph in the Statistics screen's header (`ThemeBeanFormHeader`, M2-T79b) is one flat
-    /// amber (232, 148, 42) on the same opaque `Espresso` disc as the bean.
-    func testTheAmberStatisticsGlyphOnItsEspressoDiscPasses() throws {
-        let sets = try Self.loadAll()
-        let glyph = RGB(red: 232.0 / 255, green: 148.0 / 255, blue: 42.0 / 255)
-        for appearance in Appearance.allCases {
-            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
-            XCTAssertGreaterThanOrEqual(Self.contrast(glyph, espresso), Self.minimumContrast, "amber statistics glyph on its disc (\(appearance))")
-        }
-    }
-
     /// The function icons (M2-T80, `ThemeGlyph` and the pill icons) are templates drawn in the colour of their control, at
     /// least 4.5:1 in both appearances. On the pills they are the pill words' pairings (tested above); here the
     /// accent, the secondary text and the error text colour on the opaque `Surface`, the error colour also on the form background.
@@ -332,19 +315,16 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
-    /// The header badges (`ThemeBeanBadge`, M2-T79b and M2-T79c) sit on an opaque `Espresso` plate: the cream gear,
-    /// cup shot and brew pictures, and the amber bean. The cream gallery glyph is on the opaque `Espresso` disc of
-    /// `ThemeBeanFormHeader`. The cream ones also pass on the translucent marble plate at both extreme marble
-    /// pixels, the stricter pairing that is no longer drawn (kept as a lower bound).
+    /// The plate family of `ThemeIcon` (M14-T42): every header badge (`ThemeBeanBadge`) and disc (`ThemeBeanFormHeader`)
+    /// draws its glyph in cream on opaque `Espresso`; nothing amber stands on a plate any more. Cream also passes on the
+    /// translucent marble plate at both extreme marble pixels (the gear, the bag's star: the lower bound).
     func testTheBadgesOnTheirOpaqueEspressoPlatePass() throws {
         let sets = try Self.loadAll()
         let marble = [RGB(red: 29.0 / 255, green: 7.0 / 255, blue: 0), RGB(red: 210.0 / 255, green: 142.0 / 255, blue: 90.0 / 255)]
-        let amber = RGB(red: 232.0 / 255, green: 148.0 / 255, blue: 42.0 / 255)
         for appearance in Appearance.allCases {
             let cream = try XCTUnwrap(sets["Cream"]?[appearance])
             let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
-            XCTAssertGreaterThanOrEqual(Self.contrast(amber, espresso), Self.minimumContrast, "amber bean badge on its opaque plate (\(appearance))")
-            XCTAssertGreaterThanOrEqual(Self.contrast(cream, espresso), Self.minimumContrast, "cream badge and gallery glyph on espresso (\(appearance))")
+            XCTAssertGreaterThanOrEqual(Self.contrast(cream, espresso), Self.minimumContrast, "cream plate glyph on espresso (\(appearance))")
             let opacity = Theme.marblePlateOpacity
             for pixel in marble {
                 let plate = RGB(

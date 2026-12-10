@@ -45,6 +45,9 @@ enum Theme {
     /// Dark espresso (`#2A1810`, the same in both appearances): text on the amber pill and on the
     /// bag labels, and the opaque plate and title bar that cream text sits on (M2-T59).
     static let espresso = Color("Espresso")
+    /// The rating beans, the one amber that is not the main action's pill (M14-T42): light `#94560F` (5.66:1 on
+    /// `Surface`), dark `#E8942A` (6.71:1). Amber means the score, the main action and the app's own mark, nothing else.
+    static let amber = Color("Amber")
     /// How much espresso lies over the blurred bag graphic behind a bag's screen (`BagBackdrop`, M2-T177): a fixed
     /// amount, whatever the bag's colours. `scripts/check-ios-colours.mjs` recomputes the plates' cream text over
     /// the lightest pixel a bag can have (white) under it.
@@ -406,10 +409,6 @@ enum TitlePillMetrics {
     static let minimumHeight: CGFloat = 56
     /// The icon scales with the text up to this side.
     static let maximumIconSide: CGFloat = 44
-
-    static func iconSide(scaled: CGFloat) -> CGFloat {
-        min(scaled, maximumIconSide)
-    }
 }
 
 /// The picture of a pill, drawn behind the label of a `TitlePillButtonStyle`. The 700 by 180 art
@@ -449,21 +448,28 @@ struct TitlePillArt: View {
 /// at its end, in the pill's colour; it is untrusted text, shown verbatim.
 struct TitlePillLabel: View {
     let kind: TitlePillKind
-    /// A name of `Theme.Art`; the icons are one-colour pictures, drawn here in the pill's colour.
-    let icon: String
+    /// One of the one-colour icons, or an SF Symbol, drawn here in the pill's colour (`ThemeIcon`, control family).
+    let source: ThemeIcon.Source
     let title: LocalizedStringKey
-    var detail: String? = nil
-    @ScaledMetric(relativeTo: .headline) private var scaledIcon: CGFloat = 30
+    var detail: String?
+
+    init(kind: TitlePillKind, icon: Theme.Icon, title: LocalizedStringKey, detail: String? = nil) {
+        self.kind = kind
+        self.source = .art(icon)
+        self.title = title
+        self.detail = detail
+    }
+
+    init(kind: TitlePillKind, systemImage: String, title: LocalizedStringKey, detail: String? = nil) {
+        self.kind = kind
+        self.source = .system(systemImage)
+        self.title = title
+        self.detail = detail
+    }
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(decorative: icon)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: TitlePillMetrics.iconSide(scaled: scaledIcon), height: TitlePillMetrics.iconSide(scaled: scaledIcon))
-                .foregroundStyle(kind.contentColour)
-                .allowsHitTesting(false)
+            ThemeIcon(source, family: .control(.pill))
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.headline)
@@ -481,6 +487,8 @@ struct TitlePillLabel: View {
                 }
             }
         }
+        // The icon takes the colour of the pill's text (`ThemeIcon`, control family).
+        .foregroundStyle(kind.contentColour)
         .frame(maxWidth: .infinity)
     }
 }

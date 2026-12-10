@@ -65,14 +65,14 @@ struct ScannerScreen: View {
         case .unavailable(let reason):
             // A card on the marble; it scrolls at the largest text sizes instead of cutting off
             // the message (M2-T33, M2-T56a).
-            ThemeMessageCard(icon: Theme.Art.iconScan, title: Self.title(for: reason)) {
+            ThemeMessageCard(icon: Theme.Icon.scan, title: Self.title(for: reason)) {
                 Text(Self.message(for: reason))
             } actions: {
                 entryPills(overCamera: false)
                 settingsPill
             }
         case .scanned(let barcode):
-            ThemeMessageCard(icon: Theme.Art.iconScan, title: L10n.scannerScannedTitle) {
+            ThemeMessageCard(icon: Theme.Icon.scan, title: L10n.scannerScannedTitle) {
                 // Digits only, checked by CanonicalBarcode; not translatable text.
                 Text(verbatim: barcode.digits)
             }
@@ -122,7 +122,7 @@ struct ScannerScreen: View {
             onPickListEntry()
         } label: {
             if showsIcon {
-                ThemePillLabel(kind: kind, icon: Theme.Art.iconList, title: L10n.scannerPickListEntry)
+                ThemePillLabel(kind: kind, icon: Theme.Icon.list, title: L10n.scannerPickListEntry)
             } else {
                 ThemePillLabel(kind: kind, title: L10n.scannerPickListEntry)
             }

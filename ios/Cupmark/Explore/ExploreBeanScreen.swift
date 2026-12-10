@@ -150,7 +150,7 @@ struct ExploreBeanScreen: View {
             .accessibilityLabel(Text(verbatim: CommunityText.spoken(value, unverified: unverified, locale: locale)))
             .accessibilityIdentifier("explore-bean-overall")
         } header: {
-            ThemeBeanFormHeader(title: L10n.exploreOverallHeader, icon: Theme.Art.iconBeanAmber)
+            ThemeBeanFormHeader(title: L10n.exploreOverallHeader, icon: Theme.Icon.bean)
         }
         .cardRow()
     }
@@ -163,7 +163,7 @@ struct ExploreBeanScreen: View {
                     criterionRow(row)
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exploreCriteriaHeader, icon: Theme.Art.iconStatistics)
+                ThemeBeanFormHeader(title: L10n.exploreCriteriaHeader, icon: Theme.Icon.statistics)
             }
             .cardRow()
         }
@@ -221,7 +221,7 @@ struct ExploreBeanScreen: View {
                     .accessibilityIdentifier("explore-bean-buy-again")
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exploreTasteHeader, icon: Theme.Art.iconBeanAmber)
+                ThemeBeanFormHeader(title: L10n.exploreTasteHeader, icon: Theme.Icon.bean)
             }
             .cardRow()
         }
@@ -245,7 +245,7 @@ struct ExploreBeanScreen: View {
                     .accessibilityIdentifier("explore-bean-intensity")
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exploreIntensitiesHeader, icon: Theme.Art.iconStatistics)
+                ThemeBeanFormHeader(title: L10n.exploreIntensitiesHeader, icon: Theme.Icon.statistics)
             }
             .cardRow()
         }
@@ -274,7 +274,7 @@ struct ExploreBeanScreen: View {
                     .accessibilityIdentifier("explore-bean-method")
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exploreMethodsHeader, icon: Theme.Art.iconStatistics)
+                ThemeBeanFormHeader(title: L10n.exploreMethodsHeader, icon: Theme.Icon.statistics)
             }
             .cardRow()
         }
@@ -306,7 +306,7 @@ struct ExploreBeanScreen: View {
             } header: {
                 ThemeBeanFormHeader(
                     title: L10n.exploreRecipesHeader,
-                    icon: Theme.Art.iconStatistics,
+                    icon: Theme.Icon.statistics,
                     info: InfoSpec(L10n.exploreRecipesNote, identifier: "info-explore-recipes")
                 )
             } footer: {

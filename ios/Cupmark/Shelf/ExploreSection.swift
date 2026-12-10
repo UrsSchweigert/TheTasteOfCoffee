@@ -141,15 +141,16 @@ struct RoasterLookupRow: View {
                 nearButton
                     .homeRowPlate()
                     .homeColumnMarker("home-explore-near")
-                    .marbleRow(horizontal: HomeColumn.inset)
+                    .homeRow(above: .block)
                 globeRow
                     .homeRowPlate()
                     .homeColumnMarker("home-explore-browse")
-                    .marbleRow(horizontal: HomeColumn.inset)
+                    .homeRow(above: .item)
             } else {
                 lookupRow
                     .homeRowPlate()
-                    .marbleRow(horizontal: HomeColumn.inset)
+                    .homeColumnMarker("home-lookup")
+                    .homeRow(above: .block)
             }
         }
     }
@@ -177,7 +178,7 @@ struct RoasterLookupRow: View {
         Button {
             rootPath?.wrappedValue.append(NearMeRoute())
         } label: {
-            HomeRowContent(title: L10n.homeExploreNear, icon: .art(Theme.Art.iconSeal))
+            HomeRowContent(title: L10n.homeExploreNear, icon: .art(.roasterMark))
                 .contentShape(Rectangle())
                 .minimumTapTarget()
         }
@@ -194,17 +195,19 @@ struct RoasterLookupRow: View {
             Label {
                 Text(L10n.homeExploreAll)
             } icon: {
-                Image(systemName: "globe")
-                    .font(.title3)
+                // The same slot and tint as every row icon (M14-T42); the long press shows it large at accessibility sizes.
+                ThemeIcon(.system("globe"), family: .row)
             }
             .labelStyle(.iconOnly)
-            .accentText()
             .frame(maxWidth: .infinity, minHeight: ExploreRowParts.minimumSide, maxHeight: .infinity)
             .contentShape(Rectangle())
             .minimumTapTarget()
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
+        .accessibilityShowsLargeContentViewer {
+            Text(L10n.homeExploreAllAccessibility)
+        }
         .accessibilityIdentifier("home-explore-browse")
     }
 
@@ -235,21 +238,21 @@ struct CommunitySection: View {
     var body: some View {
         Section {
             HomeSectionHead(title: L10n.homeCommunityHeader, identifier: "home-community-header")
-                .marbleRow(horizontal: HomeColumn.inset)
+                .homeRow(above: .block)
             if !shelf.bags.isEmpty {
                 CommunityShelfRow(bags: shelf.bags, pictures: pictures, looks: looks)
-                    .marbleRow(horizontal: 0)
+                    .homeRow(above: .item, horizontal: 0)
             }
             // Paid: open to everyone; the screen shows the locked state with the paywall entry to a user without paid
             // access (M4-T25, unchanged).
             HomeNavigationRow(
                 title: L10n.homeExploreCommunity,
-                icon: .art(Theme.Art.iconGroup),
+                icon: .art(Theme.Icon.group),
                 identifier: "home-explore-community"
             ) {
                 rootPath?.wrappedValue.append(ExploreRoute())
             }
-            .marbleRow(horizontal: HomeColumn.inset)
+            .homeRow(above: .item)
         }
     }
 }

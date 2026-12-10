@@ -47,7 +47,7 @@ struct StatisticsScreen: View {
                     Label {
                         Text(L10n.statisticsLoadFailed)
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                 }
@@ -110,7 +110,7 @@ struct StatisticsScreen: View {
                 emptyText(L10n.statisticsBrewsEmpty)
             }
         } header: {
-            ThemeBeanFormHeader(title: L10n.statisticsBrewsHeader, icon: Theme.Art.iconStatistics)
+            ThemeBeanFormHeader(title: L10n.statisticsBrewsHeader, icon: Theme.Icon.statistics)
         }
         .cardRow()
     }
