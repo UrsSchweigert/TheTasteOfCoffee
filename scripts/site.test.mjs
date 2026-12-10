@@ -366,8 +366,8 @@ test('site: German text uses du, not Sie', () => {
 });
 
 test('site: the owner open items of the pages are still there', () => {
-  assert.match(read('/'), /class="todo">TODO store link: replace # with the App Store URL</);
-  assert.match(read('/de/'), /class="todo">TODO store link: # durch die App-Store-URL ersetzen</);
+  assert.match(read('/'), /<!-- TODO store link: replace # with the App Store URL -->/);
+  assert.match(read('/de/'), /<!-- TODO store link: # durch die App-Store-URL ersetzen -->/);
   assert.match(read('/tester/'), /class="todo">TODO owner: replace the link with the public TestFlight link once it exists</);
   assert.match(read('/tester/'), /class="todo">TODO owner: contact email</);
   assert.match(read('/offers/'), /class="todo">TODO mark offers as live once they are</);
