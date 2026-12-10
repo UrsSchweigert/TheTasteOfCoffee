@@ -97,7 +97,8 @@
         "cloudfront:GetOriginRequestPolicy",
         "acm:ListCertificates",
         "acm:DescribeCertificate",
-        "acm:GetCertificate"
+        "acm:GetCertificate",
+        "kms:DescribeKey"
       ],
       "Resource": "*",
       "Condition": {
