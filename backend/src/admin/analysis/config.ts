@@ -9,7 +9,7 @@ import { RuleVersionSchema } from '../../generated/admin.ts';
 export const MICRO_PER_CENT = 1_000_000;
 
 export interface AnalysisConfig {
-  /** The Bedrock region of the call; an `eu-` region (the data stays in eu-central-1, the call may go to another EU region through the profile). */
+  /** The Bedrock region of the call: exactly eu-central-1. Another EU region is reached only through the `eu.` inference profile. */
   readonly region: string;
   /** A model id or an EU inference profile id (`eu.` prefix). Never a global or another geography's profile. */
   readonly modelId: string;
