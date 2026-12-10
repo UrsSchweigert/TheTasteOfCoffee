@@ -138,8 +138,8 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('CupmarkCfnExecution lets CloudFormation create and configure every bucket of the stack, unchanged by ADR 0017', () => {
     const buckets = Object.values(template.Resources).filter((r) => r.Type === 'AWS::S3::Bucket');
-    // Photos, backups, deletion log, picture copies and the admin page's files (M4-T39).
-    expect(buckets).toHaveLength(5);
+    // Photos, backups, deletion log, picture copies, the admin page's files (M4-T39) and the companion site's (M18-T2).
+    expect(buckets).toHaveLength(6);
     for (const b of buckets) {
       const arn = `arn:aws:s3:::${arnOf(b.Properties.BucketName, template.Resources)}`;
       for (const action of [
