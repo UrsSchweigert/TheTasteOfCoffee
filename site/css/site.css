@@ -233,6 +233,13 @@ footer.site { margin-top: 0; }
 .duo-item p { max-width: 34rem; }
 @media (min-width: 48rem) { .duo { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
+/* Hero signature: decorative handwritten wordmark that writes itself in once; static when motion is reduced. */
+.hero .signature { display: block; width: min(15rem, 70%); height: auto; margin: 1.5rem 0 0; opacity: .92; clip-path: inset(0 100% 0 0); animation: sign-in 2.2s .5s cubic-bezier(.4, 0, .2, 1) forwards; }
+@keyframes sign-in { to { clip-path: inset(0 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .hero .signature { animation: none; clip-path: none; } }
+
+/* Top banner: the product is still in development. */
+.devbanner { background: #f0a43a; color: #2a1810; text-align: center; font-size: .95rem; line-height: 1.4; padding: .5rem 1rem; }
 /* Photo atmosphere: faint duotone photographs (assets/bg, already tinted to espresso and cream) behind some home sections.
    Decorative img elements (empty alt, aria-hidden): out of flow, no pointer events, behind the content. If a rule or file is missing the section keeps its flat tone. */
 .photo { isolation: isolate; overflow: hidden; }

@@ -250,7 +250,7 @@ for (const [url, lang] of all) {
       assert.match(tag, /\sheight="\d+"/, tag);
       const src = tag.match(/\ssrc="([^"]+)"/)?.[1];
       assert.ok(src && src.startsWith('/assets/') && existsSync(assetPath(src)), `no local file for ${tag}`);
-      if (i > 2 || tag.includes("aria-hidden")) assert.match(tag, /loading="lazy"/, `below the fold (after the hero picture, its backdrop and the phone) or decorative, not lazy: ${tag}`);
+      if (i > 3 || tag.includes("aria-hidden")) assert.match(tag, /loading="lazy"/, `below the fold (after the hero picture, its backdrop, the signature and the phone) or decorative, not lazy: ${tag}`);
     });
     // a CSS phone frame is one role="img" box with the described picture inside
     for (const m of html.matchAll(/<div class="phone[^"]*"([^>]*)>(.*?)<\/div>/g)) {
