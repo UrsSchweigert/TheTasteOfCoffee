@@ -100,8 +100,8 @@ test('content type and cache control per file type; the directory copy is text/h
   assert.equal(r.opt(by['css/site.css'], '--content-type'), 'text/css; charset=utf-8');
   assert.equal(r.opt(by['css/site.css'], '--cache-control'), 'public, max-age=300');
   assert.equal(r.opt(by['assets/shots/brew-en.webp'], '--cache-control'), 'public, max-age=86400');
-  assert.equal(r.opt(by['favicon.svg'], '--content-type'), 'image/svg+xml');
-  assert.equal(r.opt(by['favicon.svg'], '--cache-control'), 'public, max-age=86400');
+  assert.equal(r.opt(by['favicon.png'], '--content-type'), 'image/png');
+  assert.equal(r.opt(by['favicon.png'], '--cache-control'), 'public, max-age=86400');
   for (const c of r.puts) assert.equal(r.opt(c, '--bucket'), `cupmark-dev-site-${ACCOUNT}`);
 });
 

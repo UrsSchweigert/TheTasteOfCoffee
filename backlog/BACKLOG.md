@@ -5501,8 +5501,9 @@ The owner's words: "in the \"Röstereien in der Nähe\" - can you also include a
   - Readable at the largest Dynamic Type size; `scripts/check-ios-strings.mjs` and `scripts/check-no-free-text.sh` pass.
 
 ### M7-T129 Rename the app before release
-- status: blocked (owner action: check and reserve the new name first)
-- owner: human, then ios-engineer
+- status: todo (owner, 2026-12-10: do the rename in the app batch right after the Home batch M14-T48/T49, together with M14-T51; the owner's own steps below run in parallel and stay in a `human` issue)
+- owner: ios-engineer (the owner's steps: human)
+- batch: ios-brand-1, with M14-T51 (and M14-T50 only if the Mac is free), after the Home batch
 - depends: none
 - implements: owner decision of 2026-12-08 to rename before release (another coffee app already uses the working name)
 - notes: the new name is chosen but deliberately not written in this public repository until the owner has reserved it.
@@ -9672,3 +9673,29 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Unit tests for the layout model (one, two, three, many bags; empty; locked); UI tests that the section's bags are reachable and that the smoke set passes (`scripts/local-check.sh --ui-smoke`); `scripts/check-ios-*.mjs` pass.
   - The owner's phone check through a `human` issue: the shelf looks like the one at the top, the bags look the same, nothing jumps (M14-T48).
 - notes (2026-12-10): decisions in `docs/design/home-shelf-boards.md`. Two sections get a board (the Highlight's three cards and the community strip of up to five bags; the nearby strips hold places, not bags, and keep their tiles). The title shelf's `TitleShelfBack` and `TitleShelfFront` are reused as is at the title scene's scale (no board cut, no new art); a board wider than the column (scrolling) stretches the art along its length. Three bags on the Highlight's board (the title shelf's bag size; the board is as high as the title scene), four on the community's (240 of 1200 px, 72 %); fewer keep their size, more scroll sideways with the board; at accessibility sizes the bags are 1.3 times larger and the board scrolls and grows. Every bag has the title shelf's label (the name; the community score on the community bags; no score on the Highlight); a bag with a front shows the photo label with the name on its strip, a bag with only the whole picture shows it above the same strip (new composition `pictureStrip`), a bag without a picture is the stock bag with the name. Nothing is written under the bags any more (the roaster and the maker stay in VoiceOver's label). The board is one container VoiceOver names once ("On a shelf" / "Im Regal", one new string); bags keep their identifiers and labels. Empty: no board. Locked (ADR 0093): the layout model has the state (three stock bags, no data); the teaser view is M12-T62's. The Highlight had no "Data by coffeeDB" credit on the title screen before (it is on the coffee page a tap away) and has none now: for the owner to say whether the board should carry one.
+
+### M14-T50 iOS tests: a faster full UI run (two simulators at once, no fixed pauses)
+- status: todo (added 2026-12-10, owner yes after the full UI run of that day took 6843 s for 268 tests and a Haiku read of the result bundle)
+- owner: ios-engineer
+- batch: alone (test tooling, no app code)
+- depends: none
+- implements: ADR 0075 (the full suite runs before every build and every night); ADR 0056 (UI tests run on the Mac only)
+- notes: measured on 2026-12-10: median test 19.5 s, 310 app launches (about 15 percent of the time), about a quarter of the time is waiting for the app to settle, 13 fixed `Thread.sleep` calls; the slowest classes are SmallPhoneLayoutUITests (787 s), BagScreenUITests (586 s) and HomeScreenUITests (233 s). Shorter timeouts save almost nothing on a green run; do not split the slowest test.
+- acceptance:
+  - (a) `scripts/local-check.sh --ui-full` and the nightly run can use two simulators at once (parallel testing with a worker count of 2, or two cloned simulators with the tests split by class into two balanced groups); the worker count is a flag with 1 as the safe default; one manual comparison run is recorded in the task notes (wall time and failures against 6843 s and the failures of a serial run on the same commit).
+  - (b) Disk and memory care: the run warns under 30 GB free (as today), erases its cloned simulators afterwards, and says in `scripts/nightly/README` how much memory two simulators need.
+  - (c) The 13 fixed `Thread.sleep` calls in the UI tests (BagLookUITests, BagSwipeUITests, BagScreenUITests, BagOrderUITests) are replaced by waits on the real state, with the same assertions.
+  - (d) If two simulators make tests flaky (more failures than the serial run on the same commit), the default stays at 1 and the finding is written down; no coverage is dropped either way (the smoke set and the full suite keep their lists).
+  - (e) `node --test scripts/ios-scripts.test.mjs` and the script tests for the changed scripts pass.
+
+### M14-T51 iOS: the handwritten signature instead of the letters of the app name
+- status: todo (added 2026-12-10, owner request: use the signature instead of the letters, in the batch after the Home batch)
+- owner: ios-engineer (design review by an Opus design agent first, never Fable)
+- batch: ios-brand-1, with M7-T129 (the same strings and the same screens)
+- depends: M7-T129 (the signature shows the new name), M14-T45
+- implements: the owner's choice of 2026-12-10: signature number 1 of six handwritten renderings, white strokes on transparent, already on the companion site (`site/assets/brand/`, a transparent png and a webp, 852 by 324 px); `docs/design/title-screen-look.md`
+- notes: where the app writes its name in styled letters today (the title screen head, the welcome screens, the about or consent header, the paywall header, share and export cards: the engineer lists every place first), the signature picture is shown instead. Plain text uses of the name (system alerts, the share sheet title, the app name under the icon, strings in the catalogue) stay text. The picture is copied into the asset catalogue under a neutral name (`WordmarkSignature`), not under the app's name, and is not new art (already approved by the owner).
+- acceptance:
+  - A short design note first (`docs/design/`): the list of places and, for each, size, colour on the espresso and on the cream backgrounds (the picture is white: where the ground is light, say whether a dark tint of the same picture is used, rendered from the same asset as a template image, no new art), how it sits on the small phone (375 pt), the dark mode, and the write-in animation (once, optional, off with Reduce Motion).
+  - Every listed place shows the signature as an image with the app name as its VoiceOver label and no visible text duplicate; Dynamic Type does not break the layout; the small phone keeps its fit (`SmallPhoneLayoutUITests`, `HomeSceneLayoutTests` pass).
+  - A test finds the asset in the catalogue (the name is neutral) and that no styled-letter name view remains in the listed places; UI tests for the title screen and one more place; `scripts/check-no-free-text.sh` passes.
