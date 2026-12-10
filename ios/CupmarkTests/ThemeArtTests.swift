@@ -25,7 +25,7 @@ final class ThemeArtTests: XCTestCase {
     /// M14-T43: every `Icon*` set is a vector template (the approved SVG of `art/icons/`): it loads, is a template image
     /// and has a drawing size.
     func testEveryIconLoadsAsATemplateImage() throws {
-        XCTAssertEqual(Theme.Icon.allCases.count, 29)
+        XCTAssertEqual(Theme.Icon.allCases.count, 30, "29 of M14-T43 and IconCoffeeHouse of M14-T53")
         for icon in Theme.Icon.allCases {
             let image = try XCTUnwrap(UIImage(named: icon.rawValue, in: Bundle.main, compatibleWith: nil), "\(icon.rawValue) does not load")
             XCTAssertEqual(image.renderingMode, .alwaysTemplate, "\(icon.rawValue) is not a template")

@@ -7,10 +7,12 @@
 //    backlog/BACKLOG.md; two to four lines whose keys are `whats_new.r<release>.line<n>` in order, each in
 //    ios/Cupmark/Localizable.xcstrings with a non-empty value in every language of the app.
 // 2. The file follows the app (`--diff-only --base <commit>`, plain Node, no install): when the changes from <commit>
-//    to HEAD touch the app (anything under ios/Cupmark/ except UITestSupport/ and Generated/), the notes file must
-//    change too: a new line or release, or at least the task's id added to the newest release (the record that the
-//    task was looked at; a change nobody notices adds only its id). So nothing that reaches a build is forgotten, and
-//    no one has to remember a version number: the app's short version stays as it is.
+//    to HEAD touch the app (anything under ios/Cupmark/ except UITestSupport/ and Generated/), the notes must say
+//    something new: a NEW release entry (more releases than at <commit>), or an edit of the newest release that is not
+//    shipped yet: its `lines` list changed, or the English or German text of one of its lines changed in the String
+//    Catalog. Adding only a task id, whitespace or a reordering of the file does not count (lead, 2026-12-10, review of
+//    M14-T55). So every build carries a new release entry, or an edit of the newest unshipped one, and no one has to
+//    remember a version number: the app's short version stays as it is.
 //
 // Usage:
 //   node scripts/check-whats-new.mjs                       the file
@@ -92,16 +94,55 @@ export function isAppPath(path) {
   return path.startsWith('ios/Cupmark/') && !QUIET_APP_PATHS.some((prefix) => path.startsWith(prefix));
 }
 
-/** Problems when the changed paths touch the app and leave the notes file as it was. */
-export function checkFollowsApp(paths) {
+/** The texts of a release's lines in the catalog, per key and language (for comparing two versions). */
+function lineTexts(release, catalog) {
+  const strings = catalog?.strings ?? {};
+  const keys = Array.isArray(release?.lines) ? release.lines : [];
+  return JSON.stringify(
+    keys.map((key) => {
+      const localizations = strings[key]?.localizations ?? {};
+      return [key, Object.keys(localizations).sort().map((language) => [language, localizations[language]?.stringUnit?.value ?? null])];
+    }),
+  );
+}
+
+/**
+ * Whether the notes at HEAD say something the notes at the base did not: a new release entry, or the newest release's
+ * `lines` list or the catalog text of its lines changed. `before` and `after` are `{ notes, catalog }`; a missing
+ * notes file at the base counts as no releases.
+ */
+export function notesSaySomethingNew(before, after) {
+  const old = Array.isArray(before?.notes?.releases) ? before.notes.releases : [];
+  const now = Array.isArray(after?.notes?.releases) ? after.notes.releases : [];
+  if (now.length === 0) return false;
+  if (now.length > old.length) return true;
+  const newest = now[now.length - 1];
+  const same = old.find((release) => release?.release === newest?.release);
+  if (!same) return true;
+  if (JSON.stringify(same.lines ?? null) !== JSON.stringify(newest.lines ?? null)) return true;
+  return lineTexts(same, before?.catalog) !== lineTexts(newest, after?.catalog);
+}
+
+/** Problems when the changed paths touch the app and the notes say nothing new (see `notesSaySomethingNew`). */
+export function checkFollowsApp(paths, before, after) {
   const app = paths.filter((path) => isAppPath(path) && path !== NOTES_PATH);
-  if (app.length === 0 || paths.includes(NOTES_PATH)) {
+  if (app.length === 0 || notesSaySomethingNew(before, after)) {
     return [];
   }
   return [
-    `the app changed (${app.slice(0, 3).join(', ')}${app.length > 3 ? ', ...' : ''}) but ${NOTES_PATH} did not: ` +
-      'add a line or a release for what a person will notice, or at least the task id to the newest release',
+    `the app changed (${app.slice(0, 3).join(', ')}${app.length > 3 ? ', ...' : ''}) but ${NOTES_PATH} has no new release ` +
+      'and the newest release\'s lines did not change: add a release (or edit the lines of the newest one if it is not shipped ' +
+      'yet) for what a person will notice; a task id alone does not count',
   ];
+}
+
+/** A JSON file at a commit, or undefined when it is not there or not JSON. */
+export function fileAt(commit, path, cwd = root) {
+  try {
+    return JSON.parse(execFileSync('git', ['show', `${commit}:${path}`], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 }));
+  } catch {
+    return undefined;
+  }
 }
 
 /** The paths changed from `base` to HEAD. */
@@ -120,7 +161,11 @@ async function main(argv) {
       console.log('check-whats-new: no base commit, nothing to compare');
       return 0;
     }
-    problems.push(...checkFollowsApp(changedPaths(base)));
+    const catalogPath = 'ios/Cupmark/Localizable.xcstrings';
+    const before = { notes: fileAt(base, NOTES_PATH), catalog: fileAt(base, catalogPath) };
+    // HEAD, like the changed paths, so a check of a commit never reads files that are not committed.
+    const after = { notes: fileAt('HEAD', NOTES_PATH), catalog: fileAt('HEAD', catalogPath) };
+    problems.push(...checkFollowsApp(changedPaths(base), before, after));
   } else {
     const { LANGUAGES } = await import('../contracts/lib/vocabulary.mjs');
     const notes = JSON.parse(readFileSync(NOTES_FILE, 'utf8'));

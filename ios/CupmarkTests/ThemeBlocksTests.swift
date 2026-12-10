@@ -143,8 +143,8 @@ final class ThemeBlocksTests: XCTestCase {
 
     /// The function icons of M2-T80 build as glyphs at the default size and at a large one, and each has its name.
     func testTheFunctionIconGlyphsBuild() {
-        XCTAssertEqual(Theme.Icon.allCases.count, 29)
-        XCTAssertEqual(Set(Theme.Icon.allCases.map(\.rawValue)).count, 29, "an icon is listed twice")
+        XCTAssertEqual(Theme.Icon.allCases.count, 30, "29 of M14-T43 and IconCoffeeHouse of M14-T53")
+        XCTAssertEqual(Set(Theme.Icon.allCases.map(\.rawValue)).count, 30, "an icon is listed twice")
         for icon in Theme.Icon.allCases {
             XCTAssertTrue(icon.rawValue.hasPrefix("Icon"), icon.rawValue)
             XCTAssertNotNil(UIImage(named: icon.rawValue), "\(icon.rawValue) does not load")

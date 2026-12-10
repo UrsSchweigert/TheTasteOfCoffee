@@ -329,6 +329,25 @@ test('ci.yml: ci-ok needs every blocking job, including changes and ios, and run
   assert.equal(ciOkStep.env.CHANGES_IOS, '${{ needs.changes.outputs.ios }}');
 });
 
+test('ci.yml: "What\'s new" follows the app in its own job, not in changes, and ci-ok needs it (M14-T55)', () => {
+  const job = ci.jobs['whats-new'];
+  assert.ok(job, 'the whats-new job exists');
+  assert.equal(job.if, "github.event_name != 'schedule'", 'runs on every pull request and push, so ci-ok never sees it skipped');
+  assert.equal(job.needs, undefined, 'needs nothing: a missing notes line never waits for or stops another job');
+  assert.ok(ci.jobs['ci-ok'].needs.includes('whats-new'));
+  assert.match(ciOkStep.env.OTHER_RESULTS, /whats-new=\$\{\{ needs\.whats-new\.result \}\}/);
+  assert.equal(job.steps[0].with['fetch-depth'], 0, 'the base commit is present');
+  assert.equal(job.steps[0].with['persist-credentials'], false);
+  const node = job.steps.find((step) => String(step.uses ?? '').startsWith('actions/setup-node@'));
+  assert.equal(node?.with?.['node-version-file'], '.nvmrc', 'Node pinned like the other jobs');
+  const check = job.steps.find((step) => step.name === "What's new follows the app");
+  assert.equal(check.env.BASE_SHA, '${{ github.event.pull_request.base.sha }}');
+  assert.match(check.run, /node scripts\/check-whats-new\.mjs --diff-only --base "\$BASE_SHA"/);
+  assert.doesNotMatch(check.run, /\$\{\{/, 'values arrive through env');
+  const inChanges = JSON.stringify(ci.jobs.changes);
+  assert.doesNotMatch(inChanges, /check-whats-new/, 'the changes job (and so the ios job) does not run it');
+});
+
 test('path filter: changes that cannot affect the app give ios=false', () => {
   assert.equal(filterAfter(editing('backend/src/a.ts')).ios, 'false');
   assert.equal(filterAfter(editing('docs/README.md', 'backlog/BACKLOG.md')).ios, 'false');

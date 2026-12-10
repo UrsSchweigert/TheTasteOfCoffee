@@ -100,6 +100,16 @@ export const ICONS = {
     stroke(line(3, 21, 13, 21)),
   ],
 
+  // A plain cup with a handle on a saucer, two curls of steam: a coffee house (M14-T53, owner 2026-12-10).
+  // No lens, so it never reads as the Brew Shot.
+  IconCoffeeHouse: () => [
+    stroke(P().M(4, 9.5).L(16, 9.5).L(16, 12.5).Q(16, 17.5, 10, 17.5).Q(4, 17.5, 4, 12.5).Z()),
+    stroke(P().M(16, 11).L(18, 11).Q(20.75, 11, 20.75, 13.25).Q(20.75, 15.5, 18, 15.5).L(15.2, 15.5)),
+    stroke(P().M(8, 6.5).C(6.75, 5.5, 9.25, 4.25, 8, 3)),
+    stroke(P().M(12, 6.5).C(10.75, 5.5, 13.25, 4.25, 12, 3)),
+    stroke(line(3, 20.5, 17, 20.5)),
+  ],
+
   // Corner brackets and a scan line: read a bag.
   IconScan: () => [
     stroke(poly([[3.25, 8.5], [3.25, 3.25], [8.5, 3.25]], 2)),

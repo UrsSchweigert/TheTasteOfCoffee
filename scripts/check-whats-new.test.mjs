@@ -7,11 +7,11 @@ import {
   BACKLOG_FILE,
   CATALOG_FILE,
   NOTES_FILE,
-  NOTES_PATH,
   backlogTasks,
   checkFollowsApp,
   checkNotes,
   isAppPath,
+  notesSaySomethingNew,
 } from './check-whats-new.mjs';
 
 const languages = ['en', 'de'];
@@ -77,14 +77,45 @@ test('the tasks are ids of the backlog', () => {
   assert.deepEqual([...backlogTasks('### M14-T55 iOS: x\n### M7-T1 y\n- M2-T3 no')], ['M14-T55', 'M7-T1']);
 });
 
-test('an app change without a change of the notes fails; tests, stubs and docs do not count', () => {
-  assert.equal(checkFollowsApp(['ios/Cupmark/Home/HomeShelfBoard.swift']).length, 1);
-  assert.match(checkFollowsApp(['ios/Cupmark/Localizable.xcstrings'])[0], /did not/);
-  assert.deepEqual(checkFollowsApp(['ios/Cupmark/Home/HomeShelfBoard.swift', NOTES_PATH]), []);
-  assert.deepEqual(checkFollowsApp(['ios/CupmarkUITests/HomeScreenUITests.swift', 'ios/CupmarkTests/X.swift']), []);
-  assert.deepEqual(checkFollowsApp(['ios/Cupmark/UITestSupport/UITestAPI.swift', 'ios/Cupmark/Generated/API.swift']), []);
-  assert.deepEqual(checkFollowsApp(['ios/README.md', 'docs/04-specification.md', 'backend/src/x.ts']), []);
+const r1 = release(1, ['whats_new.r1.line1', 'whats_new.r1.line2']);
+const r2 = release(2, ['whats_new.r2.line1', 'whats_new.r2.line2']);
+const shipped = { notes: { releases: [r1] }, catalog };
+const app = ['ios/Cupmark/Home/HomeShelfBoard.swift'];
+
+test('an app change without anything new in the notes fails; tests, stubs and docs do not count', () => {
+  assert.equal(checkFollowsApp(app, shipped, shipped).length, 1);
+  assert.match(checkFollowsApp(['ios/Cupmark/Localizable.xcstrings'], shipped, shipped)[0], /no new release/);
+  assert.deepEqual(checkFollowsApp(['ios/CupmarkUITests/HomeScreenUITests.swift', 'ios/CupmarkTests/X.swift'], shipped, shipped), []);
+  assert.deepEqual(checkFollowsApp(['ios/Cupmark/UITestSupport/UITestAPI.swift', 'ios/Cupmark/Generated/API.swift'], shipped, shipped), []);
+  assert.deepEqual(checkFollowsApp(['ios/README.md', 'docs/04-specification.md', 'backend/src/x.ts'], shipped, shipped), []);
   assert.equal(isAppPath('ios/Cupmark/WhatsNew/WhatsNew.swift'), true);
+});
+
+test('a new release entry passes, also when the base had no notes file', () => {
+  assert.deepEqual(checkFollowsApp(app, shipped, { notes: { releases: [r1, r2] }, catalog }), []);
+  assert.deepEqual(checkFollowsApp(app, { notes: undefined, catalog: undefined }, shipped), []);
+});
+
+test('an edit of the newest release passes: its lines list or the text of one of its lines', () => {
+  const twoLines = { notes: { releases: [r1, r2] }, catalog };
+  const threeLines = { notes: { releases: [r1, { ...r2, lines: [...r2.lines, 'whats_new.r2.line3'] }] }, catalog };
+  assert.equal(notesSaySomethingNew(twoLines, threeLines), true);
+  const reworded = { notes: twoLines.notes, catalog: { strings: { ...catalog.strings, 'whats_new.r2.line1': text('Three, better', 'Drei, besser') } } };
+  assert.equal(notesSaySomethingNew(twoLines, reworded), true);
+  assert.deepEqual(checkFollowsApp(app, twoLines, reworded), []);
+});
+
+test('a task id alone, whitespace, a known id again or an older release\'s change does not pass', () => {
+  const withId = { notes: { releases: [{ ...r1, tasks: [...r1.tasks, 'M7-T136'] }] }, catalog };
+  assert.equal(checkFollowsApp(app, shipped, withId).length, 1, 'only a task id added');
+  const reparsed = { notes: JSON.parse(`  ${JSON.stringify(shipped.notes, null, 4)}\n\n`), catalog };
+  assert.equal(checkFollowsApp(app, shipped, reparsed).length, 1, 'only whitespace');
+  const sameId = { notes: { releases: [{ ...r1, tasks: ['M14-T55'] }] }, catalog };
+  assert.equal(checkFollowsApp(app, shipped, sameId).length, 1, 'an id that was there already');
+  const both = { notes: { releases: [r1, r2] }, catalog };
+  const oldReworded = { notes: both.notes, catalog: { strings: { ...catalog.strings, 'whats_new.r1.line1': text('Uno', 'Eins') } } };
+  assert.equal(checkFollowsApp(app, both, oldReworded).length, 1, 'only a shipped release changed');
+  assert.equal(notesSaySomethingNew(shipped, { notes: { releases: [] }, catalog }), false, 'no release at all');
 });
 
 test('the repository\'s own notes file is complete', async () => {

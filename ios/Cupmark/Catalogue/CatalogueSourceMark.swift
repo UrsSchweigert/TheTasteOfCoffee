@@ -29,8 +29,8 @@ enum PlaceMarkKind: CaseIterable, Equatable, Sendable {
     case coffeeDBRoaster
     /// A roaster Apple Maps found: the roaster drum (`IconRoasterMark`).
     case appleRoaster
-    /// A coffee house (coffee bar) Apple Maps found: the cup (`IconCupShot`, the only cup of the icon set; see the note
-    /// of M14-T53: a plain cup without the Brew Shot's lens is not drawn yet).
+    /// A coffee house (coffee bar) Apple Maps found: its own plain cup (`IconCoffeeHouse`, drawn for M14-T53, owner
+    /// 2026-12-10: "I want an extra icon"), so the Brew Shot's cup (`IconCupShot`) keeps its one meaning.
     case coffeeHouse
 
     /// What the tile draws.
@@ -38,7 +38,7 @@ enum PlaceMarkKind: CaseIterable, Equatable, Sendable {
         switch self {
         case .coffeeDBRoaster: .brand(.coffeeDBMarkWhite)
         case .appleRoaster: .art(.roasterMark)
-        case .coffeeHouse: .art(.cupShot)
+        case .coffeeHouse: .art(.coffeeHouse)
         }
     }
 
