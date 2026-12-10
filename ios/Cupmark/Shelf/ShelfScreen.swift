@@ -241,32 +241,48 @@ struct ShelfScreen: View {
     /// The bag looks of the coffees of a held section (M7-T108), made before the section appears (M14-T48), so a bag
     /// does not change from the stock bag to its look once it is on screen. The same picture reads the bags make when
     /// they appear; the session holds them, so nothing is read twice. Bounded by the gate's time limit like the rest.
-    private func preloadLooks(_ imageIDs: [String?]) async {
+    /// `limit` caps the wait (M14-T57); without one the looks are waited for in full. The looks still out after the cap
+    /// go on in the background and show when they are good.
+    private func preloadLooks(_ imageIDs: [String?], within limit: Duration? = nil) async {
         guard let client = apiClient else {
             return
         }
         let pictures = store.catalogueSession.pictures(reading: client)
         let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
-        await withTaskGroup(of: Void.self) { group in
-            for imageID in Set(imageIDs.compactMap { $0 }) {
-                group.addTask { @MainActor in
-                    await looks.load(imageID) { id in
-                        await pictures.data(for: id)
+        let work = Task { @MainActor in
+            await withTaskGroup(of: Void.self) { group in
+                for imageID in Set(imageIDs.compactMap { $0 }) {
+                    group.addTask { @MainActor in
+                        await looks.load(imageID) { id in
+                            await pictures.data(for: id)
+                        }
                     }
                 }
             }
         }
+        if let limit {
+            await HomeLookWait.wait(for: work, within: limit)
+        } else {
+            await work.value
+        }
+        // Published now, not 250 ms later, so the decision sees the looks made so far.
+        looks.flushPending()
     }
 
     /// "Highlight of the day" is in (M14-T48): the cards and their looks.
+    /// The Highlight of the day shows only the cards whose picture gives a good bag look (M14-T57, owner 2026-12-10). The
+    /// looks of all of them are made first, for at most the gate's time limit; a look still out then is not waited for,
+    /// and its card is left out until it is good.
     private func loadHighlight() async {
         await loadNewToday()
         let cards = newToday.cards
-        await preloadLooks(cards.map(\.imageID))
+        await preloadLooks(cards.map(\.imageID), within: HomeLoadGate.timeLimit)
         guard !Task.isCancelled else {
             return
         }
-        gate.report(.highlight, cards.isEmpty ? .empty : .ready, value: cards.map(\.id).hashValue)
+        let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
+        let shown = looks.qualifying(cards)
+        gate.report(.highlight, shown.isEmpty ? .empty : .ready, value: shown.map(\.id).hashValue)
     }
 
     /// The community bags are in (M14-T48): the bags and their looks.
