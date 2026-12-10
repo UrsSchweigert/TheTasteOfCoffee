@@ -95,7 +95,7 @@ describe('confirming a suggest_verify proposal', () => {
     const result = await w.post(PATH, { ...w.decide, confirmation_id: id });
     expect(result.statusCode).toBe(200);
     // The whole item: verified, off the review queue, picks and operator attributes untouched, nothing else changed.
-    const { gsi1pk: _a, gsi1sk: _b, ...kept } = strongBean();
+    const kept = Object.fromEntries(Object.entries(strongBean()).filter(([name]) => name !== 'gsi1pk' && name !== 'gsi1sk'));
     expect(w.beanItem()).toEqual({ ...kept, status: 'verified', updatedAt: NOW.toISOString() });
     expect(w.closed()).toHaveLength(1);
     const written = w.records().filter((item) => item.mode === 'decided');
