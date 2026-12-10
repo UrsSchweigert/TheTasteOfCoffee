@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { buildShotlist, generate as generateShotlist } from './art/tutorials/shotlist.mjs';
 import {
   assetName, buildCalls, contactSheetHtml, falClient, listPictures, main, methodEntries, scrub, selectPictures,
 } from './art/tutorials/make-tutorial-pictures.mjs';
@@ -174,7 +175,7 @@ test('run writes pictures, log with every prompt and seed, cost, contact sheet a
   assert.equal(manifest.spent_usd, 0.14);
   assert.equal(manifest.pictures[0].asset, 'tutorial_alpha_heat');
   assert.match(readFileSync(path.join(out, 'contact-sheet.html'), 'utf8'), /tutorial_alpha_heat/);
-  assert.deepEqual(json(ledger).runs, [{ date: '2026-12-11', mode: 'sample', calls: 5, failed: 0, cost_usd: 0.14 }]);
+  assert.deepEqual(json(ledger).runs, [{ date: '2026-12-11', mode: 'sample', cap_usd: 15, calls: 5, failed: 0, cost_usd: 0.14 }]);
 });
 
 test('the cap is for the whole milestone: spent so far counts, the run stops at cap minus spent', async () => {
@@ -295,3 +296,98 @@ test('finish.py: image set named like the picture, 800 px long side, JPEG q78, C
     assert.equal(spawnSync('python3', [finishPy, 'finish', out, assets]).status, 0);
     assert.notEqual(readFileSync(path.join(set, 'tutorial_a_x.jpg'), 'utf8').slice(0, 3), 'old');
   });
+
+test('a client that throws loses no money: the ledger already holds the first call and the call that threw', async () => {
+  const out = path.join(tmp(), 'out');
+  const ledger = ledgerIn();
+  let n = 0;
+  const seenLedger = [];
+  const client = async ({ outPrefix }) => {
+    n += 1;
+    seenLedger.push(json(ledger).runs.at(-1).calls); // the entry is on disk before the call is made
+    if (n === 2) throw new Error('boom');
+    writeFileSync(`${outPrefix}.png`, 'x');
+    return { files: [`${outPrefix}.png`] };
+  };
+  const { log } = capture();
+  await assert.rejects(main(base(['--all', '--run', '--cap', '15', '--out', out, '--ledger', ledger]), { client, log }), /boom/);
+  assert.deepEqual(seenLedger, [1, 2]);
+  const run = json(ledger).runs[0];
+  assert.equal(run.calls, 2);
+  assert.equal(run.failed, 1);
+  assert.equal(run.cost_usd, 0.05);
+  assert.equal(run.cap_usd, 15);
+  // log.md and manifest.json were written as well (finally block)
+  assert.match(readFileSync(path.join(out, 'log.md'), 'utf8'), /FAILED: exception: boom/);
+  assert.equal(json(path.join(out, 'manifest.json')).spent_usd, 0.05);
+});
+
+test('the ledger and the log are updated after every call, not only at the end', async () => {
+  const out = path.join(tmp(), 'out');
+  const ledger = ledgerIn();
+  const costs = [];
+  const client = async ({ outPrefix }) => {
+    costs.push(json(ledger).runs.at(-1).cost_usd);
+    if (costs.length > 1) assert.match(readFileSync(path.join(out, 'log.md'), 'utf8'), /Total counted/);
+    writeFileSync(`${outPrefix}.png`, 'x');
+    return { files: [`${outPrefix}.png`] };
+  };
+  const { log } = capture();
+  await main(base(['--all', '--run', '--cap', '15', '--out', out, '--ledger', ledger]), { client, log });
+  assert.deepEqual(costs.slice(0, 3), [0.025, 0.05, 0.09]);
+});
+
+const heroesReal = () => json(path.join(dir, 'heroes.v1.json')).heroes;
+
+test('heroes: one picture per method, the named step, else the first step', () => {
+  const names = selectPictures(stepList, 'heroes', null, { beta: 'fill' }).map((p) => p.name);
+  assert.deepEqual(names, ['tutorial_alpha_heat', 'tutorial_beta_fill', 'tutorial_gamma_rinse', 'tutorial_delta_clean']);
+  assert.throws(() => selectPictures(stepList, 'heroes', null, { beta: 'nope' }), /hero step/);
+  assert.throws(() => selectPictures(stepList, 'heroes', null, { zeta: 'x' }), /unknown method/);
+});
+
+test('heroes of the real step list: 13 pictures, one per method, cost 0.325 USD, every hero is a real step with a prompt', async () => {
+  const real = json(REAL_SHAPE);
+  const heroes = heroesReal();
+  const picks = selectPictures(real, 'heroes', null, heroes);
+  assert.equal(picks.length, 13);
+  assert.equal(new Set(picks.map((p) => p.method)).size, 13);
+  for (const [m, step] of Object.entries(heroes)) assert.ok(picks.some((p) => p.method === m && p.step === step), `${m}.${step}`);
+  const { lines, log } = capture();
+  const code = await main(['--heroes', '--steps', REAL_SHAPE, '--prompts', REPO_PROMPTS, '--ledger', ledgerIn()], { log });
+  assert.equal(code, 0);
+  assert.match(lines[0], /DRY RUN \(heroes\): 13 pictures, estimated cost 0\.325 USD/);
+});
+
+test('heroes run writes 13 pictures, a contact sheet and a ledger entry of mode heroes', async () => {
+  const { client, calls } = fakeClient();
+  const out = path.join(tmp(), 'out');
+  const ledger = ledgerIn();
+  const { log } = capture();
+  const code = await main(['--heroes', '--run', '--cap', '15', '--steps', REAL_SHAPE, '--prompts', REPO_PROMPTS, '--out', out, '--ledger', ledger], { client, log });
+  assert.equal(code, 0);
+  assert.equal(calls.length, 13);
+  assert.equal(json(ledger).runs[0].mode, 'heroes');
+  assert.equal(json(ledger).runs[0].cost_usd, 0.325);
+  assert.match(readFileSync(path.join(out, 'contact-sheet.html'), 'utf8'), /tutorial_v60_pour_slowly/);
+});
+
+test('shot list: one numbered shot per step with caption and framing hint, a check-off table per method', () => {
+  const texts = { en: { 'alpha.heat': 'Heat the water.', 'alpha.grind': 'Grind.', 'alpha.pour': 'Pour.', 'beta.heat': 'Heat.', 'beta.fill': 'Fill.', 'gamma.rinse': 'Rinse.', 'gamma.press': 'Press.', 'delta.clean': 'Clean.' } };
+  const md = buildShotlist(stepList, texts, json(PROMPTS));
+  assert.match(md, /## Alpha \(3 shots\)/);
+  assert.match(md, /1\. `tutorial_alpha_heat` \(step `heat`\): Heat the water\.\n   Frame: a kettle on a stove\./);
+  assert.equal((md.match(/^\| # \|/gm) ?? []).length, 4);
+  assert.match(md, /\| 3 \| `tutorial_alpha_pour` \| \[ \] \| \[ \] \| \[ \] \|/);
+  assert.throws(() => buildShotlist(stepList, { en: {} }, json(PROMPTS)), /no English text/);
+});
+
+test('docs/design/tutorial-shotlist.md matches the JSON (run scripts/art/tutorials/shotlist.mjs to update it)', () => {
+  const real = existsSync(REAL_FILE);
+  const text = generateShotlist(real
+    ? { steps: REAL_FILE, texts: path.join(repo, 'contracts/reference/tutorial-texts.v1.json'), prompts: REPO_PROMPTS }
+    : { steps: REAL_SHAPE, texts: path.join(dir, 'fixtures/tutorial-texts.real-shape.json'), prompts: REPO_PROMPTS });
+  assert.equal(readFileSync(path.join(repo, 'docs/design/tutorial-shotlist.md'), 'utf8'), text);
+  assert.equal((text.match(/^## /gm) ?? []).length, 13);
+  assert.equal((text.match(/^\d+\. `tutorial_/gm) ?? []).length, 97);
+});

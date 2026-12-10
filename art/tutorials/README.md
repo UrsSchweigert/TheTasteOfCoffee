@@ -3,7 +3,7 @@
 One flat illustrated picture per step of the brew tutorials (ADR 0082, M10). The files live in the app's asset catalogue,
 `ios/Cupmark/Assets.xcassets/tutorial_<method>_<step>.imageset/`; this folder holds the rights statement and the cost log. How they are made, with
 every prompt and seed: `scripts/art/tutorials/` (the prompts and seeds are in `prompts.v1.json`, the run log of each run is summarised below)
-and `scripts/art/README.md`. No pictures have been made yet (M10-T4 waits for the owner's budget cap and look at the sample).
+and `scripts/art/README.md`. The AI renders only one placeholder picture per method (`--heroes`, 13 pictures); the owner photographs the steps later with the shot list `docs/design/tutorial-shotlist.md`. No pictures have been made yet (M10-T4 waits for the owner's budget cap and look at the sample).
 
 ## Rights statement
 

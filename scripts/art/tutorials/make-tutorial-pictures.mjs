@@ -3,11 +3,13 @@
 // Reads the step list and the prompt file, calls fal.ai through scripts/art/fal.mjs and writes the
 // pictures to an EMPTY output directory, with a log of every prompt, seed and cost.
 //
-//   node scripts/art/tutorials/make-tutorial-pictures.mjs [--sample | --all] [--run --out <dir> --cap <usd>]
+//   node scripts/art/tutorials/make-tutorial-pictures.mjs [--sample | --all | --heroes] [--run --out <dir> --cap <usd>]
 //        [--method <id>] [--steps <file>] [--prompts <file>] [--ledger <file>] [--finish] [--assets <dir>]
 //
 // Default is a DRY RUN: it prints the number of calls and the estimated cost and writes nothing.
 // --run makes real calls (this needs the owner's confirmed cap, M10-T4); nothing else does.
+// --heroes: one picture per method (the placeholder set, owner 2026-12-10; real photographs come later). The hero step of a
+// method is set in heroes.v1.json ({ "heroes": { "<method id>": "<step id>" } }); a method not listed uses its first step.
 // --cap is the cap of the WHOLE milestone, not of one run: art/tutorials/ledger.json (committed) records every
 // run, and a run stops when spent so far plus this run would pass the cap. --cap is required with --run.
 // The key is read by fal.mjs from FAL_KEY (or an outbound proxy adds it). It is never printed,
@@ -33,6 +35,7 @@ const repo = path.resolve(here, '../../..');
 export const FAL_SCRIPT = path.join(repo, 'scripts/art/fal.mjs');
 export const DEFAULT_STEPS = path.join(repo, 'contracts/reference/tutorials.v1.json');
 export const DEFAULT_PROMPTS = path.join(here, 'prompts.v1.json');
+export const DEFAULT_HEROES = path.join(here, 'heroes.v1.json');
 export const DEFAULT_LEDGER = path.join(repo, 'art/tutorials/ledger.json');
 export const DEFAULT_ASSETS = path.join(repo, 'ios/Cupmark/Assets.xcassets');
 export const DEFAULT_CAP_USD = 15; // shown in a dry run only; a run needs --cap
@@ -79,10 +82,23 @@ export function listPictures(stepList) {
 }
 
 // Sample: one method complete (default the first) plus the first picture of the next two methods.
-export function selectPictures(stepList, mode, sampleMethod) {
+export function selectPictures(stepList, mode, sampleMethod, heroes = {}) {
   const all = listPictures(stepList);
   if (mode === 'all') return all;
   const entries = methodEntries(stepList);
+  if (mode === 'heroes') {
+    // one picture per method: the step named in the heroes map, else the first step
+    const chosen = new Set();
+    for (const [method, steps] of entries) {
+      if (steps.length === 0) continue;
+      const wanted = heroes[method];
+      const hero = wanted === undefined ? steps[0] : steps.find((x) => x.id === wanted);
+      if (!hero) throw new Error(`hero step "${wanted}" is not a step of method ${method}`);
+      chosen.add(hero.picture);
+    }
+    for (const method of Object.keys(heroes)) if (!entries.some(([m]) => m === method)) throw new Error(`hero entry for unknown method ${method}`);
+    return all.filter((p) => chosen.has(p.name));
+  }
   const methods = entries.map(([m]) => m);
   const steps = Object.fromEntries(entries);
   const main = sampleMethod ?? methods[0];
@@ -155,7 +171,7 @@ export function falClient({ falScript = FAL_SCRIPT } = {}) {
 }
 
 export function parseArgs(argv) {
-  const o = { mode: null, run: false, cap: null, ledger: DEFAULT_LEDGER, out: null, steps: DEFAULT_STEPS, prompts: DEFAULT_PROMPTS,
+  const o = { mode: null, heroMap: DEFAULT_HEROES, run: false, cap: null, ledger: DEFAULT_LEDGER, out: null, steps: DEFAULT_STEPS, prompts: DEFAULT_PROMPTS,
     finish: false, assets: DEFAULT_ASSETS, method: null };
   const need = (i) => {
     if (i + 1 >= argv.length) throw new Error(`missing value for ${argv[i]}`);
@@ -165,6 +181,8 @@ export function parseArgs(argv) {
     const a = argv[i];
     if (a === '--sample') o.mode = 'sample';
     else if (a === '--all') o.mode = 'all';
+    else if (a === '--heroes') o.mode = 'heroes';
+    else if (a === '--hero-map') { o.heroMap = need(i); i++; }
     else if (a === '--run') o.run = true;
     else if (a === '--finish') o.finish = true;
     else if (a === '--cap') { o.cap = Number(need(i)); i++; }
@@ -213,7 +231,8 @@ export async function main(argv, { client = falClient(), log = console.log, now 
   if (!existsSync(o.prompts)) { log(`error: prompt file not found: ${o.prompts}`); return 2; }
   let calls, missing, ledger;
   try {
-    const pictures = selectPictures(readJson(o.steps), o.mode, o.method);
+    const heroes = o.mode === 'heroes' && existsSync(o.heroMap) ? (readJson(o.heroMap).heroes ?? {}) : {};
+    const pictures = selectPictures(readJson(o.steps), o.mode, o.method, heroes);
     ({ calls, missing } = buildCalls(pictures, readJson(o.prompts), path.dirname(path.resolve(o.prompts))));
     ledger = readLedger(o.ledger);
   } catch (e) { log(`error: ${e.message}`); return 2; }
@@ -239,37 +258,61 @@ export async function main(argv, { client = falClient(), log = console.log, now 
   let spent = 0;
   let stopped = false;
   const lines = [`# Tutorial pictures (${o.mode}), milestone cap ${usd(cap)} USD, spent before this run ${usd(spentBefore)} USD`, ''];
-  for (const c of calls) {
-    if (spentBefore + spent + c.cost > cap) {
-      stopped = true;
-      log(`STOP: the milestone cap of ${usd(cap)} USD would be exceeded by ${c.name} (spent so far ${usd(spentBefore + spent)} USD).`);
-      break;
-    }
-    const outPrefix = path.join(o.out, 'pictures', c.name);
-    const res = await client({ model: c.model, request: c.request, outPrefix });
-    spent += c.cost; // a failed or timed out call may still be billed: count it
-    const stamp = `- ${c.model} | ${c.name} | seed ${c.seed} | ~$${usd(c.cost)} | prompt: ${c.prompt}`;
-    if (!res.files?.length) {
-      failed.push(c.name);
-      lines.push(`${stamp} | FAILED: ${scrub(res.error ?? 'no image')}`);
-      log(`failed: ${c.name}`);
-      continue;
-    }
-    lines.push(stamp);
-    done.push({ name: c.name, method: c.method, step: c.step, asset: assetName(c.name), model: c.model, seed: c.seed, cost: c.cost, prompt: c.prompt, file: res.files[0] });
-    log(`made: ${c.name}`);
-  }
-  spent = Number(spent.toFixed(3));
-  lines.push('', `Total counted: ${usd(spent)} USD for ${done.length} pictures, ${failed.length} failed${stopped ? ', stopped at the cap' : ''}.`);
-  writeFileSync(path.join(o.out, 'log.md'), scrub(lines.join('\n')) + '\n');
-  writeFileSync(path.join(o.out, 'manifest.json'), scrub(JSON.stringify({ mode: o.mode, cap_usd: cap, spent_before_usd: spentBefore, spent_usd: spent, stopped_at_cap: stopped,
-    failed, pictures: done.map((d) => ({ ...d, file: path.basename(d.file) })) }, null, 2)) + '\n');
-  writeFileSync(path.join(o.out, 'contact-sheet.html'), contactSheetHtml(done, `Tutorial pictures (${o.mode})`));
-  if (calls.length && (done.length || failed.length)) {
-    ledger.runs.push({ date: now().toISOString().slice(0, 10), mode: o.mode, calls: done.length + failed.length, failed: failed.length, cost_usd: spent });
+  // This run's ledger entry is written BEFORE each call with that call's list price already counted, so a kill, a crash or an
+  // exception never loses spent money. log.md, manifest.json and the contact sheet are rewritten after every step too.
+  const entry = { date: now().toISOString().slice(0, 10), mode: o.mode, cap_usd: cap, calls: 0, failed: 0, cost_usd: 0 };
+  let entryAdded = false;
+  const saveLedger = () => {
+    if (!entryAdded) { ledger.runs.push(entry); entryAdded = true; }
+    entry.failed = failed.length;
+    entry.cost_usd = Number(spent.toFixed(3));
     mkdirSync(path.dirname(path.resolve(o.ledger)), { recursive: true });
     writeFileSync(o.ledger, JSON.stringify(ledger, null, 2) + '\n');
+  };
+  const saveOutput = () => {
+    const text = [...lines, '', `Total counted: ${usd(spent)} USD for ${done.length} pictures, ${failed.length} failed${stopped ? ', stopped at the cap' : ''}.`];
+    writeFileSync(path.join(o.out, 'log.md'), scrub(text.join('\n')) + '\n');
+    writeFileSync(path.join(o.out, 'manifest.json'), scrub(JSON.stringify({ mode: o.mode, cap_usd: cap, spent_before_usd: spentBefore, spent_usd: Number(spent.toFixed(3)), stopped_at_cap: stopped,
+      failed, pictures: done.map((d) => ({ ...d, file: path.basename(d.file) })) }, null, 2)) + '\n');
+    writeFileSync(path.join(o.out, 'contact-sheet.html'), contactSheetHtml(done, `Tutorial pictures (${o.mode})`));
+  };
+  try {
+    for (const c of calls) {
+      if (spentBefore + spent + c.cost > cap) {
+        stopped = true;
+        log(`STOP: the milestone cap of ${usd(cap)} USD would be exceeded by ${c.name} (spent so far ${usd(spentBefore + spent)} USD).`);
+        break;
+      }
+      spent += c.cost; // counted before the call: a failed, timed out or crashed call may still be billed
+      entry.calls += 1;
+      saveLedger();
+      const outPrefix = path.join(o.out, 'pictures', c.name);
+      const stamp = `- ${c.model} | ${c.name} | seed ${c.seed} | ~$${usd(c.cost)} | prompt: ${c.prompt}`;
+      let res;
+      try {
+        res = await client({ model: c.model, request: c.request, outPrefix });
+      } catch (e) {
+        failed.push(c.name);
+        lines.push(`${stamp} | FAILED: exception: ${scrub(e?.message ?? e)}`);
+        throw e;
+      }
+      if (!res.files?.length) {
+        failed.push(c.name);
+        lines.push(`${stamp} | FAILED: ${scrub(res.error ?? 'no image')}`);
+        log(`failed: ${c.name}`);
+      } else {
+        lines.push(stamp);
+        done.push({ name: c.name, method: c.method, step: c.step, asset: assetName(c.name), model: c.model, seed: c.seed, cost: c.cost, prompt: c.prompt, file: res.files[0] });
+        log(`made: ${c.name}`);
+      }
+      saveLedger();
+      saveOutput();
+    }
+  } finally {
+    if (entryAdded) saveLedger();
+    saveOutput();
   }
+  spent = Number(spent.toFixed(3));
   log(`Spent (counted) ${usd(spent)} USD, ${usd(spentBefore + spent)} USD in all. Log: ${path.join(o.out, 'log.md')}; contact sheet: ${path.join(o.out, 'contact-sheet.html')}`);
 
   const py = (args) => spawnSync('python3', [path.join(here, 'finish.py'), ...args], { encoding: 'utf8', timeout: 120000 });

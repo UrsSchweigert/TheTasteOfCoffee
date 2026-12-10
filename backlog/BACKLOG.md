@@ -6703,12 +6703,12 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
   - The owner reads the texts (a GitHub issue with the label `human`, one checklist per method group) before pictures are made; changes become edits of this task.
 
 ### M10-T3 Tooling: the tutorial picture script
-- status: done (script, prompt file shape, fake-client tests in `scripts/art-tutorials.test.mjs`; the prompts of the real pictures are written when M10-T2's step list exists; no call to fal was made)
+- status: done (script with --sample, --all and --heroes (one placeholder picture per method, owner 2026-12-10), a ledger for the milestone cap, `prompts.v1.json` with a prompt and seed for all 97 pictures, `shotlist.mjs` and `docs/design/tutorial-shotlist.md` for the photographs, fake-client tests in `scripts/art-tutorials.test.mjs`; no call to fal was made)
 - owner: infra-engineer
 - depends: M10-T1
 - implements: ADR 0082; D17 (fal.ai approved for the app's art)
 - acceptance:
-  - `scripts/art/tutorials/` with a script that reads the step list and a prompt file (one prompt and seed per picture, in the repo), calls the models of `scripts/art/README.md` through `scripts/art/fal.mjs` (key from `FAL_KEY` or the proxy, never printed or written), stops at the budget cap, writes the pictures to an empty work directory and then runs the finishing step (resize, compress, asset names) into `ios/Cupmark/Assets.xcassets/Tutorial*.imageset/`, and writes a contact sheet for review. A dry run prints the call count and the estimated cost without calling anything. Node tests for the cap, the dry run and the file names (no call to fal in tests).
+  - `scripts/art/tutorials/` with a script that reads the step list and a prompt file (one prompt and seed per picture, in the repo), calls the models of `scripts/art/README.md` through `scripts/art/fal.mjs` (key from `FAL_KEY` or the proxy, never printed or written), stops at the budget cap, writes the pictures to an empty work directory and then runs the finishing step (resize, compress) into `ios/Cupmark/Assets.xcassets/<picture name>.imageset/` (image sets are named exactly like the picture, `tutorial_<method>_<step>`), and writes a contact sheet for review. A dry run prints the call count and the estimated cost without calling anything. Node tests for the cap, the dry run and the file names (no call to fal in tests).
   - `scripts/art/README.md` and `art/tutorials/README.md` (rights statement) updated.
 
 ### M10-T4 Pictures: the first sample for the owner, then all
