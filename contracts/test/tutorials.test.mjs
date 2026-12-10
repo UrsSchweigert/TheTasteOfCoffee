@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MAX_TEXT_LENGTH, checkTutorials, loadRecipes, loadTutorialTexts, loadTutorials, numbersIn } from '../lib/tutorials.mjs';
+import { MAX_TEXT_LENGTH, checkTutorials, loadRecipes, loadTutorialTexts, loadTutorials, numberProblems, numbersIn } from '../lib/tutorials.mjs';
+import { REVIEW_FILE, loadEnglishMethodLabels, renderReview } from '../lib/tutorial-review.mjs';
 import { LANGUAGES, listVersions, loadVocabulary } from '../lib/vocabulary.mjs';
 
 const file = loadTutorials();
@@ -71,8 +72,8 @@ test('the lint fails: missing method, step count, picture, missing or long text,
   t.en['v60.serve'] = 'x'.repeat(MAX_TEXT_LENGTH + 1);
   assert.match(run(file, t).join('\n'), /the limit is 160/);
   t = structuredClone(texts);
-  t.en['v60.serve'] = 'Pour 77 g of water.';
-  assert.match(run(file, t).join('\n'), /the number 77/);
+  t.en['v60.serve'] = 'Pour 77 to 78 g of water.';
+  assert.match(run(file, t).join('\n'), /not inside the 10th to 90th percentile/);
   t = structuredClone(texts);
   t.de['v60.orphan'] = 'Text';
   assert.match(run(file, t).join('\n'), /belongs to no step/);
@@ -92,4 +93,43 @@ test('machine methods have no numbers at all (the wheels are not a recipe)', () 
       }
     }
   }
+});
+
+test('numbers only stand in ranges inside p10 to p90 of the method, in the right unit', () => {
+  assert.deepEqual(numberProblems('Add 13 to 30 g of coffee.', 'v60', recipes), []);
+  assert.deepEqual(numberProblems('Heat water to between 90 and 100 °C.', 'v60', recipes), []);
+  assert.deepEqual(numberProblems('Wait 5 bis 10 Minuten.', 'french_press', recipes), []);
+  assert.match(numberProblems('Add 12 to 30 g of coffee.', 'v60', recipes).join(), /not inside/);
+  assert.match(numberProblems('Add 13 to 31 g of coffee.', 'v60', recipes).join(), /not inside/);
+  assert.match(numberProblems('Wait 3 to 5 minutes.', 'chemex', recipes).join(), /not inside/);
+  assert.deepEqual(numberProblems('Wait 130 to 240 seconds.', 'v60', recipes), []);
+  assert.match(numberProblems('Wait 130 to 240 g.', 'v60', recipes).join(), /not inside/);
+  assert.match(numberProblems('Use 20 g of coffee.', 'v60', recipes).join(), /not part of a range/);
+  assert.match(numberProblems('Add 5 to 6 g.', 'cold_brew', recipes).join(), /not inside/);
+  assert.match(numberProblems('Add 18 to 18 g.', 'espresso', recipes).join(), /not inside/);
+});
+
+test('the en and de texts name the same ranges', () => {
+  const t = structuredClone(texts);
+  t.de['v60.add_coffee'] = t.de['v60.add_coffee'].replace('13 bis 30', '14 bis 30');
+  assert.match(run(file, t).join('\n'), /ranges in the en and de texts differ/);
+});
+
+test('the safety flag means the text carries a safety line: both texts name heat, steam, flame, hot or pressure', () => {
+  assert.ok(Object.values(file.tutorials).flat().some((s) => s.safety));
+  const f = structuredClone(file);
+  f.tutorials.v60.find((s) => s.id === 'serve').safety = true;
+  assert.match(run(f).join('\n'), /flagged as a safety step, but the en text has no/);
+  assert.equal(file.tutorials.moka_pot.find((s) => s.id === 'cool_and_pour').safety, true);
+  assert.match(texts.en['moka_pot.cool_and_pour'], /Do not unscrew the pot while it is hot\./);
+});
+
+test('the siphon texts warn about a wet bulb, and no text says foil side up', () => {
+  for (const key of ['siphon.fill_lower', 'siphon.heat_up']) assert.match(`${texts.en[key]} ${texts.de[key]}`, /dry|trocken/);
+  for (const lang of LANGUAGES) for (const text of Object.values(texts[lang])) assert.ok(!/foil|Folie/i.test(text));
+});
+
+test('docs/design/tutorial-texts-for-review.md is the generated reading list and is up to date', () => {
+  const expected = renderReview(file, texts, loadEnglishMethodLabels());
+  assert.equal(readFileSync(REVIEW_FILE, 'utf8'), expected, 'run: node contracts/bin/tutorial-review.mjs');
 });

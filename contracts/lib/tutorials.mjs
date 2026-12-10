@@ -23,24 +23,56 @@ export const loadTutorials = (path = TUTORIALS_FILE) => JSON.parse(readFileSync(
 export const loadTutorialTexts = (path = TUTORIAL_TEXTS_FILE) => JSON.parse(readFileSync(path, 'utf8'));
 export const loadRecipes = (path = RECIPES_FILE) => JSON.parse(readFileSync(path, 'utf8'));
 
-/** The numbers a method's texts may contain: the vocabulary ranges and the reference recipe ranges. */
-export function allowedNumbers(method, vocabulary, recipes) {
-  const allowed = new Set();
-  for (const range of Object.values(vocabulary.brew.ranges)) {
-    allowed.add(range.minimum);
-    allowed.add(range.maximum);
-  }
+/** Words that make a line a safety line: hot, steam, flame, heat or pressure (en, de). */
+export const SAFETY_WORDS = {
+  en: /\b(hot|steam|flame|heat|heater|boil|boiling|burn|pressure|squirts?)\b/i,
+  de: /(heiß|dampf|flamme|hitze|brenner|verbrenn|koch|druck|spritz)/i,
+};
+
+/** Unit of a written range, and the recipe fields it can be measured against (minutes are turned into seconds). */
+export const UNITS = {
+  g: { fields: ['dose_g', 'water_g'], factor: 1 },
+  '°C': { fields: ['water_temp_c'], factor: 1 },
+  seconds: { fields: ['brew_time_s'], factor: 1 },
+  Sekunden: { fields: ['brew_time_s'], factor: 1 },
+  minutes: { fields: ['brew_time_s'], factor: 60 },
+  Minuten: { fields: ['brew_time_s'], factor: 60 },
+};
+const RANGE = /(\d+(?:[.,]\d+)?) (?:to|bis|and|und) (\d+(?:[.,]\d+)?) (g|°C|seconds|Sekunden|minutes|Minuten)(?![\p{L}])/gu;
+const toNumber = (n) => Number(n.replace(',', '.'));
+
+/** The ranges written in a text, as { from, to, unit }, and the digits left when they are cut out. */
+export function rangesIn(text) {
+  const ranges = [...text.matchAll(RANGE)].map((m) => ({ from: toNumber(m[1]), to: toNumber(m[2]), unit: m[3] }));
+  const rest = text.replace(RANGE, '');
+  return { ranges, rest };
+}
+
+/**
+ * Problems of the numbers in one text. A number is only allowed inside a range
+ * "<a> to <b> <unit>" with p10 <= a < b <= p90 of the matching field of the
+ * reference recipes for that method. A method without such a field has no numbers.
+ */
+export function numberProblems(text, method, recipes) {
+  const out = [];
+  const { ranges, rest } = rangesIn(text);
   const typical = recipes.typical_ranges?.[method];
-  if (typical) {
-    for (const value of Object.values(typical)) {
-      if (value && typeof value === 'object') for (const n of Object.values(value)) allowed.add(n);
-    }
+  for (const r of ranges) {
+    const unit = UNITS[r.unit];
+    const from = r.from * unit.factor;
+    const to = r.to * unit.factor;
+    const fits = unit.fields.some((field) => {
+      const range = typical?.[field];
+      return range && range.p10 <= from && from < to && to <= range.p90;
+    });
+    if (!fits) out.push(`the range ${r.from} to ${r.to} ${r.unit} is not inside the 10th to 90th percentile of the reference recipes for ${method}`);
   }
-  return allowed;
+  for (const n of rest.match(/\d+(?:[.,]\d+)?/g) ?? []) out.push(`the number ${n} is not part of a range of the form "<a> to <b> <unit>"`);
+  return out;
 }
 
 /** Numbers written in a text; a decimal comma (German) counts as a point. */
-export const numbersIn = (text) => (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map((n) => Number(n.replace(',', '.')));
+export const numbersIn = (text) => (text.match(/\d+(?:[.,]\d+)?/g) ?? []).map(toNumber);
 
 export function checkTutorials(file, texts, vocabulary, recipes, newestVersion = Math.max(...listVersions())) {
   const problems = [];
@@ -62,7 +94,6 @@ export function checkTutorials(file, texts, vocabulary, recipes, newestVersion =
     if (!Array.isArray(steps)) { problems.push(`${method}: steps is not a list`); continue; }
     if (steps.length < MIN_STEPS || steps.length > MAX_STEPS) problems.push(`${method}: ${steps.length} steps, expected ${MIN_STEPS} to ${MAX_STEPS}`);
     const ids = new Set();
-    const allowed = allowedNumbers(method, vocabulary, recipes);
     let safety = 0;
     for (const step of steps) {
       const where = `${method}.${step.id}`;
@@ -75,12 +106,17 @@ export function checkTutorials(file, texts, vocabulary, recipes, newestVersion =
       if (typeof step.safety !== 'boolean') problems.push(`${where}: safety must be true or false`);
       if (step.safety) safety += 1;
       keys.add(where);
+      if (texts.en[where] && texts.de[where]) {
+        const pairs = (t) => JSON.stringify(rangesIn(t).ranges.map((r) => [r.from, r.to, r.unit === 'Sekunden' ? 'seconds' : r.unit === 'Minuten' ? 'minutes' : r.unit]));
+        if (pairs(texts.en[where]) !== pairs(texts.de[where])) problems.push(`${where}: the ranges in the en and de texts differ`);
+      }
       for (const lang of LANGUAGES) {
         const text = texts[lang][where];
         if (typeof text !== 'string' || text.trim() === '') { problems.push(`${where}: no ${lang} text`); continue; }
         if (text.length > MAX_TEXT_LENGTH) problems.push(`${where}: ${lang} text has ${text.length} characters, the limit is ${MAX_TEXT_LENGTH}`);
         if (text !== text.trim() || /\s{2,}|[\r\n\t]/.test(text)) problems.push(`${where}: ${lang} text has stray white space`);
-        for (const n of numbersIn(text)) if (!allowed.has(n)) problems.push(`${where}: ${lang} text has the number ${n}, which no range of the vocabulary or the reference recipes contains for ${method}`);
+        for (const p of numberProblems(text, method, recipes)) problems.push(`${where}: ${lang} text: ${p}`);
+        if (step.safety === true && !SAFETY_WORDS[lang].test(text)) problems.push(`${where}: flagged as a safety step, but the ${lang} text has no hot, steam, flame, heat or pressure word`);
       }
     }
     if (safety === 0 && !NO_HOT_WATER_METHODS.includes(method)) problems.push(`${method}: no step has a safety line`);

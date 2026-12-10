@@ -37,3 +37,9 @@ The owner wants a tutorial for the preparation method a person chose: step by st
 
 ## Consequences
 The owner must name the picture budget cap (open). The app grows by about 5 to 7 MB. Revisit if the owner finds the style wrong in the sample (M10-T4).
+
+## Amendment of 2026-12-10 to point 3 (M10-T2)
+- The contract file `contracts/reference/tutorial-texts.v1.json` (en and de, key `<method>.<step>`) is the only source of the step texts. The catalogue entries `tutorial.<method>.<step>` are generated from it by a script (M10-T7) and are never edited by hand. Owner edits go into the JSON. After the app has shipped a text, a change means a new file, `tutorial-texts.v2.json`.
+- `contracts/reference/tutorials.v1.json` keeps the step order, the picture names and a `safety` flag. The flag means: this step's text carries a safety line (a hazard named with a hot, steam, flame, heat or pressure word, in both languages).
+- The lint (`contracts/lib/tutorials.mjs`) allows a number in a text only inside a range "a to b unit" (g, degrees Celsius, seconds, minutes) with the 10th percentile at most a, a below b, and b at most the 90th percentile of the reference recipes for that method; a method without that field has no numbers. Texts are rounded inward to whole steps. Where the published recipes vary too much for one person (Chemex dose and water, the water of V60 and Kalita), the text names no amount and the screen shows the person's own amount.
+- The owner's reading list `docs/design/tutorial-texts-for-review.md` is generated from the JSON (`node contracts/bin/tutorial-review.mjs`); a test fails when it is out of date.

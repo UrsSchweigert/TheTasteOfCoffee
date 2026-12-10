@@ -2,7 +2,7 @@
   "kind": "tutorials",
   "version": 1,
   "vocabulary_version": 7,
-  "note": "Which tutorial steps each brew method has, in order, with the name of the picture of each step. Ids and picture names only; the step texts are in tutorial-texts.v1.json and, in the app, in the string catalogue under tutorial.<method>.<step>.",
+  "note": "Which tutorial steps each brew method has, in order, with the name of the picture of each step. Ids and picture names only. safety is true when the text of the step carries a safety line. The step texts are in tutorial-texts.v1.json, the only source; the app catalogue entries tutorial.<method>.<step> are generated from it.",
   "tutorials": {
     "fully_automatic": [
       {
@@ -112,7 +112,7 @@
       {
         "id": "pull_shot",
         "picture": "tutorial_espresso_pull_shot",
-        "safety": true
+        "safety": false
       },
       {
         "id": "clean_up",
@@ -154,7 +154,7 @@
       {
         "id": "cool_and_pour",
         "picture": "tutorial_moka_pot_cool_and_pour",
-        "safety": false
+        "safety": true
       }
     ],
     "batch_filter": [
@@ -250,12 +250,12 @@
       {
         "id": "bloom",
         "picture": "tutorial_v60_bloom",
-        "safety": true
+        "safety": false
       },
       {
         "id": "pour_slowly",
         "picture": "tutorial_v60_pour_slowly",
-        "safety": true
+        "safety": false
       },
       {
         "id": "wait_for_drain",
@@ -277,7 +277,7 @@
       {
         "id": "warm_press",
         "picture": "tutorial_french_press_warm_press",
-        "safety": true
+        "safety": false
       },
       {
         "id": "add_coffee",
@@ -287,7 +287,7 @@
       {
         "id": "pour_water",
         "picture": "tutorial_french_press_pour_water",
-        "safety": true
+        "safety": false
       },
       {
         "id": "stir_and_wait",
@@ -314,7 +314,12 @@
       {
         "id": "rinse_filter",
         "picture": "tutorial_aeropress_rinse_filter",
-        "safety": true
+        "safety": false
+      },
+      {
+        "id": "attach_cap",
+        "picture": "tutorial_aeropress_attach_cap",
+        "safety": false
       },
       {
         "id": "add_coffee",
@@ -324,7 +329,7 @@
       {
         "id": "pour_water",
         "picture": "tutorial_aeropress_pour_water",
-        "safety": true
+        "safety": false
       },
       {
         "id": "stir",
@@ -337,8 +342,8 @@
         "safety": true
       },
       {
-        "id": "serve",
-        "picture": "tutorial_aeropress_serve",
+        "id": "clean_up",
+        "picture": "tutorial_aeropress_clean_up",
         "safety": false
       }
     ],
@@ -356,7 +361,7 @@
       {
         "id": "rinse_filter",
         "picture": "tutorial_chemex_rinse_filter",
-        "safety": true
+        "safety": false
       },
       {
         "id": "add_coffee",
@@ -366,12 +371,12 @@
       {
         "id": "bloom",
         "picture": "tutorial_chemex_bloom",
-        "safety": true
+        "safety": false
       },
       {
         "id": "pour_slowly",
         "picture": "tutorial_chemex_pour_slowly",
-        "safety": true
+        "safety": false
       },
       {
         "id": "serve",
@@ -388,7 +393,7 @@
       {
         "id": "rinse_filter",
         "picture": "tutorial_kalita_rinse_filter",
-        "safety": true
+        "safety": false
       },
       {
         "id": "add_coffee",
@@ -398,12 +403,12 @@
       {
         "id": "bloom",
         "picture": "tutorial_kalita_bloom",
-        "safety": true
+        "safety": false
       },
       {
         "id": "pour_in_rounds",
         "picture": "tutorial_kalita_pour_in_rounds",
-        "safety": true
+        "safety": false
       },
       {
         "id": "wait_for_drain",
@@ -477,11 +482,11 @@
       {
         "id": "add_coffee",
         "picture": "tutorial_siphon_add_coffee",
-        "safety": true
+        "safety": false
       },
       {
-        "id": "steep",
-        "picture": "tutorial_siphon_steep",
+        "id": "stir_and_steep",
+        "picture": "tutorial_siphon_stir_and_steep",
         "safety": false
       },
       {
