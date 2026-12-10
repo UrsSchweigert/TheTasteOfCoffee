@@ -66,6 +66,8 @@ export const PREFIX = {
   adminConfirmation: 'ADMIN_CONFIRM#',
   /** A decision record that a later operator write closed (confirmed, rejected or overridden): at most one such write (M4-T37). */
   adminClosed: 'ADMIN_CLOSED#',
+  /** One marker per rules proposal already made for a bean, so a second run writes nothing new (M4-T41). */
+  validationMark: 'VALIDATION_MARK#',
   audit: 'AUDIT#',
   auditSubject: 'AUDIT_SUBJECT#',
   auditOnce: 'AUDIT_ONCE#',
@@ -446,6 +448,15 @@ export function adminConfirmationKey(confirmationId: string): Key {
 /** `ADMIN_CLOSED#<auditId>` / `META`: written once, in the transaction of the write that confirms, rejects or overrides that record. */
 export function adminClosedKey(auditId: string): Key {
   return { pk: `${PREFIX.adminClosed}${id(auditId, 'audit id')}`, sk: 'META' };
+}
+
+/**
+ * `VALIDATION_MARK#<beanId>` / `<rule version>#<decision id>#<reason id>`: the proposal the rules made for a bean. Written in the
+ * transaction of that proposal's audit record, with the same retention; only the validation repository builds it (M4-T41).
+ */
+export function validationMarkKey(beanId: string, ruleVersion: string, decision: string, reason: string): Key {
+  if (!/^[a-z0-9._-]{1,32}$/.test(ruleVersion) || !SETTING_WORD.test(decision) || !SETTING_WORD.test(reason)) throw new InvalidKeyError('invalid validation marker');
+  return { pk: `${PREFIX.validationMark}${id(beanId, 'bean id')}`, sk: `${ruleVersion}#${decision}#${reason}` };
 }
 
 const SETTING_WORD = /^[a-z][a-z0-9_]{1,39}$/;

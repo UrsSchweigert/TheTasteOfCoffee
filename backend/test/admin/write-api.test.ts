@@ -476,7 +476,7 @@ describe('confirm or reject a proposal (POST /admin/proposal_decisions)', () => 
     expect((await w.post('/admin/proposal_decisions', { ...reject, confirmation_id: await w.dry('/admin/proposal_decisions', reject) })).statusCode).toBe(200);
   });
 
-  it('an unknown proposal is 404; a record that is not a proposal is 400; a verify proposal is not confirmed here', async () => {
+  it('an unknown proposal is 404; a record that is not a proposal is 400; a verify proposal is confirmed as a verify (M4-T41, test/admin/verify-proposal.test.ts)', async () => {
     const w = world();
     const body = { proposal_id: newUlid(PROPOSAL_TIME), confirm: false, reason_id: 'owner_decision' };
     expect((await w.post('/admin/proposal_decisions/dry_run', body)).statusCode).toBe(404);
@@ -485,7 +485,7 @@ describe('confirm or reject a proposal (POST /admin/proposal_decisions)', () => 
     expect((await w.post('/admin/proposal_decisions/dry_run', { ...body, proposal_id: decided })).statusCode).toBe(400);
     const verify = newUlid(PROPOSAL_TIME + 2);
     w.table.put(proposal(verify, 'suggest_verify'));
-    expect((await w.post('/admin/proposal_decisions/dry_run', { ...body, proposal_id: verify, confirm: true })).statusCode).toBe(400);
+    expect((await w.post('/admin/proposal_decisions/dry_run', { ...body, proposal_id: verify, confirm: true })).statusCode).toBe(200);
     expect((await w.post('/admin/proposal_decisions/dry_run', { ...body, proposal_id: verify })).statusCode).toBe(200);
   });
 });
