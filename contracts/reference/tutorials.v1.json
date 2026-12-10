@@ -1,0 +1,499 @@
+{
+  "kind": "tutorials",
+  "version": 1,
+  "vocabulary_version": 7,
+  "note": "Which tutorial steps each brew method has, in order, with the name of the picture of each step. Ids and picture names only; the step texts are in tutorial-texts.v1.json and, in the app, in the string catalogue under tutorial.<method>.<step>.",
+  "tutorials": {
+    "fully_automatic": [
+      {
+        "id": "fill_water",
+        "picture": "tutorial_fully_automatic_fill_water",
+        "safety": false
+      },
+      {
+        "id": "fill_beans",
+        "picture": "tutorial_fully_automatic_fill_beans",
+        "safety": false
+      },
+      {
+        "id": "choose_strength",
+        "picture": "tutorial_fully_automatic_choose_strength",
+        "safety": false
+      },
+      {
+        "id": "choose_amount",
+        "picture": "tutorial_fully_automatic_choose_amount",
+        "safety": false
+      },
+      {
+        "id": "place_cup",
+        "picture": "tutorial_fully_automatic_place_cup",
+        "safety": false
+      },
+      {
+        "id": "start_brew",
+        "picture": "tutorial_fully_automatic_start_brew",
+        "safety": true
+      },
+      {
+        "id": "clean_up",
+        "picture": "tutorial_fully_automatic_clean_up",
+        "safety": false
+      }
+    ],
+    "pod_machine": [
+      {
+        "id": "fill_water",
+        "picture": "tutorial_pod_machine_fill_water",
+        "safety": false
+      },
+      {
+        "id": "heat_up",
+        "picture": "tutorial_pod_machine_heat_up",
+        "safety": false
+      },
+      {
+        "id": "open_lid",
+        "picture": "tutorial_pod_machine_open_lid",
+        "safety": false
+      },
+      {
+        "id": "insert_pod",
+        "picture": "tutorial_pod_machine_insert_pod",
+        "safety": false
+      },
+      {
+        "id": "place_cup",
+        "picture": "tutorial_pod_machine_place_cup",
+        "safety": false
+      },
+      {
+        "id": "choose_amount",
+        "picture": "tutorial_pod_machine_choose_amount",
+        "safety": false
+      },
+      {
+        "id": "start_brew",
+        "picture": "tutorial_pod_machine_start_brew",
+        "safety": true
+      },
+      {
+        "id": "clean_up",
+        "picture": "tutorial_pod_machine_clean_up",
+        "safety": false
+      }
+    ],
+    "espresso": [
+      {
+        "id": "warm_up",
+        "picture": "tutorial_espresso_warm_up",
+        "safety": true
+      },
+      {
+        "id": "weigh_dose",
+        "picture": "tutorial_espresso_weigh_dose",
+        "safety": false
+      },
+      {
+        "id": "level_and_tamp",
+        "picture": "tutorial_espresso_level_and_tamp",
+        "safety": false
+      },
+      {
+        "id": "flush_group",
+        "picture": "tutorial_espresso_flush_group",
+        "safety": true
+      },
+      {
+        "id": "lock_in",
+        "picture": "tutorial_espresso_lock_in",
+        "safety": false
+      },
+      {
+        "id": "pull_shot",
+        "picture": "tutorial_espresso_pull_shot",
+        "safety": true
+      },
+      {
+        "id": "clean_up",
+        "picture": "tutorial_espresso_clean_up",
+        "safety": true
+      }
+    ],
+    "moka_pot": [
+      {
+        "id": "fill_base",
+        "picture": "tutorial_moka_pot_fill_base",
+        "safety": true
+      },
+      {
+        "id": "add_funnel",
+        "picture": "tutorial_moka_pot_add_funnel",
+        "safety": false
+      },
+      {
+        "id": "level_grounds",
+        "picture": "tutorial_moka_pot_level_grounds",
+        "safety": false
+      },
+      {
+        "id": "screw_together",
+        "picture": "tutorial_moka_pot_screw_together",
+        "safety": true
+      },
+      {
+        "id": "heat_gently",
+        "picture": "tutorial_moka_pot_heat_gently",
+        "safety": true
+      },
+      {
+        "id": "watch_flow",
+        "picture": "tutorial_moka_pot_watch_flow",
+        "safety": true
+      },
+      {
+        "id": "cool_and_pour",
+        "picture": "tutorial_moka_pot_cool_and_pour",
+        "safety": false
+      }
+    ],
+    "batch_filter": [
+      {
+        "id": "place_filter",
+        "picture": "tutorial_batch_filter_place_filter",
+        "safety": false
+      },
+      {
+        "id": "add_coffee",
+        "picture": "tutorial_batch_filter_add_coffee",
+        "safety": false
+      },
+      {
+        "id": "fill_water",
+        "picture": "tutorial_batch_filter_fill_water",
+        "safety": false
+      },
+      {
+        "id": "close_and_start",
+        "picture": "tutorial_batch_filter_close_and_start",
+        "safety": true
+      },
+      {
+        "id": "wait_for_brew",
+        "picture": "tutorial_batch_filter_wait_for_brew",
+        "safety": false
+      },
+      {
+        "id": "serve",
+        "picture": "tutorial_batch_filter_serve",
+        "safety": true
+      },
+      {
+        "id": "clean_up",
+        "picture": "tutorial_batch_filter_clean_up",
+        "safety": false
+      }
+    ],
+    "cold_brew": [
+      {
+        "id": "grind_coarse",
+        "picture": "tutorial_cold_brew_grind_coarse",
+        "safety": false
+      },
+      {
+        "id": "add_coffee",
+        "picture": "tutorial_cold_brew_add_coffee",
+        "safety": false
+      },
+      {
+        "id": "add_water",
+        "picture": "tutorial_cold_brew_add_water",
+        "safety": false
+      },
+      {
+        "id": "stir_and_cover",
+        "picture": "tutorial_cold_brew_stir_and_cover",
+        "safety": false
+      },
+      {
+        "id": "steep",
+        "picture": "tutorial_cold_brew_steep",
+        "safety": false
+      },
+      {
+        "id": "strain",
+        "picture": "tutorial_cold_brew_strain",
+        "safety": false
+      },
+      {
+        "id": "serve",
+        "picture": "tutorial_cold_brew_serve",
+        "safety": false
+      }
+    ],
+    "v60": [
+      {
+        "id": "heat_water",
+        "picture": "tutorial_v60_heat_water",
+        "safety": true
+      },
+      {
+        "id": "rinse_filter",
+        "picture": "tutorial_v60_rinse_filter",
+        "safety": false
+      },
+      {
+        "id": "add_coffee",
+        "picture": "tutorial_v60_add_coffee",
+        "safety": false
+      },
+      {
+        "id": "bloom",
+        "picture": "tutorial_v60_bloom",
+        "safety": true
+      },
+      {
+        "id": "pour_slowly",
+        "picture": "tutorial_v60_pour_slowly",
+        "safety": true
+      },
+      {
+        "id": "wait_for_drain",
+        "picture": "tutorial_v60_wait_for_drain",
+        "safety": false
+      },
+      {
+        "id": "serve",
+        "picture": "tutorial_v60_serve",
+        "safety": false
+      }
+    ],
+    "french_press": [
+      {
+        "id": "heat_water",
+        "picture": "tutorial_french_press_heat_water",
+        "safety": true
+      },
+      {
+        "id": "warm_press",
+        "picture": "tutorial_french_press_warm_press",
+        "safety": true
+      },
+      {
+        "id": "add_coffee",
+        "picture": "tutorial_french_press_add_coffee",
+        "safety": false
+      },
+      {
+        "id": "pour_water",
+        "picture": "tutorial_french_press_pour_water",
+        "safety": true
+      },
+      {
+        "id": "stir_and_wait",
+        "picture": "tutorial_french_press_stir_and_wait",
+        "safety": false
+      },
+      {
+        "id": "press_down",
+        "picture": "tutorial_french_press_press_down",
+        "safety": true
+      },
+      {
+        "id": "pour_at_once",
+        "picture": "tutorial_french_press_pour_at_once",
+        "safety": false
+      }
+    ],
+    "aeropress": [
+      {
+        "id": "heat_water",
+        "picture": "tutorial_aeropress_heat_water",
+        "safety": true
+      },
+      {
+        "id": "rinse_filter",
+        "picture": "tutorial_aeropress_rinse_filter",
+        "safety": true
+      },
+      {
+        "id": "add_coffee",
+        "picture": "tutorial_aeropress_add_coffee",
+        "safety": false
+      },
+      {
+        "id": "pour_water",
+        "picture": "tutorial_aeropress_pour_water",
+        "safety": true
+      },
+      {
+        "id": "stir",
+        "picture": "tutorial_aeropress_stir",
+        "safety": false
+      },
+      {
+        "id": "press_gently",
+        "picture": "tutorial_aeropress_press_gently",
+        "safety": true
+      },
+      {
+        "id": "serve",
+        "picture": "tutorial_aeropress_serve",
+        "safety": false
+      }
+    ],
+    "chemex": [
+      {
+        "id": "heat_water",
+        "picture": "tutorial_chemex_heat_water",
+        "safety": true
+      },
+      {
+        "id": "fold_filter",
+        "picture": "tutorial_chemex_fold_filter",
+        "safety": false
+      },
+      {
+        "id": "rinse_filter",
+        "picture": "tutorial_chemex_rinse_filter",
+        "safety": true
+      },
+      {
+        "id": "add_coffee",
+        "picture": "tutorial_chemex_add_coffee",
+        "safety": false
+      },
+      {
+        "id": "bloom",
+        "picture": "tutorial_chemex_bloom",
+        "safety": true
+      },
+      {
+        "id": "pour_slowly",
+        "picture": "tutorial_chemex_pour_slowly",
+        "safety": true
+      },
+      {
+        "id": "serve",
+        "picture": "tutorial_chemex_serve",
+        "safety": true
+      }
+    ],
+    "kalita": [
+      {
+        "id": "heat_water",
+        "picture": "tutorial_kalita_heat_water",
+        "safety": true
+      },
+      {
+        "id": "rinse_filter",
+        "picture": "tutorial_kalita_rinse_filter",
+        "safety": true
+      },
+      {
+        "id": "add_coffee",
+        "picture": "tutorial_kalita_add_coffee",
+        "safety": false
+      },
+      {
+        "id": "bloom",
+        "picture": "tutorial_kalita_bloom",
+        "safety": true
+      },
+      {
+        "id": "pour_in_rounds",
+        "picture": "tutorial_kalita_pour_in_rounds",
+        "safety": true
+      },
+      {
+        "id": "wait_for_drain",
+        "picture": "tutorial_kalita_wait_for_drain",
+        "safety": false
+      },
+      {
+        "id": "serve",
+        "picture": "tutorial_kalita_serve",
+        "safety": false
+      }
+    ],
+    "cezve": [
+      {
+        "id": "add_water",
+        "picture": "tutorial_cezve_add_water",
+        "safety": false
+      },
+      {
+        "id": "add_coffee",
+        "picture": "tutorial_cezve_add_coffee",
+        "safety": false
+      },
+      {
+        "id": "stir",
+        "picture": "tutorial_cezve_stir",
+        "safety": false
+      },
+      {
+        "id": "heat_gently",
+        "picture": "tutorial_cezve_heat_gently",
+        "safety": true
+      },
+      {
+        "id": "watch_foam",
+        "picture": "tutorial_cezve_watch_foam",
+        "safety": true
+      },
+      {
+        "id": "let_settle",
+        "picture": "tutorial_cezve_let_settle",
+        "safety": false
+      },
+      {
+        "id": "pour_gently",
+        "picture": "tutorial_cezve_pour_gently",
+        "safety": true
+      }
+    ],
+    "siphon": [
+      {
+        "id": "fill_lower",
+        "picture": "tutorial_siphon_fill_lower",
+        "safety": true
+      },
+      {
+        "id": "set_upper",
+        "picture": "tutorial_siphon_set_upper",
+        "safety": false
+      },
+      {
+        "id": "heat_up",
+        "picture": "tutorial_siphon_heat_up",
+        "safety": true
+      },
+      {
+        "id": "seal_upper",
+        "picture": "tutorial_siphon_seal_upper",
+        "safety": false
+      },
+      {
+        "id": "add_coffee",
+        "picture": "tutorial_siphon_add_coffee",
+        "safety": true
+      },
+      {
+        "id": "steep",
+        "picture": "tutorial_siphon_steep",
+        "safety": false
+      },
+      {
+        "id": "draw_down",
+        "picture": "tutorial_siphon_draw_down",
+        "safety": true
+      },
+      {
+        "id": "serve",
+        "picture": "tutorial_siphon_serve",
+        "safety": false
+      }
+    ]
+  }
+}

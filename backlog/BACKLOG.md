@@ -6694,7 +6694,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
   - Size: the pictures are shipped as compressed images; the ADR gives the expected app growth (target at most 8 MB) and, if more, the plan to fetch nothing from the network (the app stays offline-capable) and cut resolution instead.
 
 ### M10-T2 Content: the step texts for every method, en and de
-- status: todo
+- status: in-review (files and lint done 2026-12-10: `contracts/reference/tutorials.v1.json`, `tutorial-texts.v1.json`, `contracts/lib/tutorials.mjs`; reading list `docs/design/tutorial-texts-for-review.md`; done when the owner has read the texts and the reviewer approved; owner edits become edits of this task)
 - owner: planner
 - depends: M10-T1, M9-T2
 - implements: ADR 0075
