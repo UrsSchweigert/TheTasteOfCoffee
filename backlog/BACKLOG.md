@@ -8478,6 +8478,13 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Adding makes three bags (one finished) with at least three rated brews each, scores varied on the scale, flavour notes and methods from the closed vocabulary, some brews in the last week, no photo; a catalogue coffee the account already has is used for a bag. Adding twice adds nothing. Removing deletes exactly what was added.
   - The rows are local-only: store schema 12 adds `LocalOnlyMark`; no outbox operation is ever made for a marked item or a brew of a marked bag (create, edit, rating, coffee change, delete); a delete removes the row at once. Documented in docs/04 and ADR 0091. Unit tests (gate, plan, add, twice, removing, local-only edits, a real bag still queues, migration 11 to 12) and a UI test.
 
+### M7-T145 iOS: remove the Test data row before the public launch
+- status: todo (added 2026-12-10 from the review of M7-T144; the row's gate cannot tell App Review's sandbox receipt from TestFlight's, guideline 2.2 risk, ADR 0091)
+- owner: ios-engineer
+- depends: M7-T144
+- acceptance:
+  - `Settings/TestData/`, the `testData` row of `SettingsLayout`, its strings and tests are removed in the same change as M2-T176 (or the row is hidden behind a build flag that the App Store archive never sets, if the owner wants to keep it for later test builds). The local-only mark stays (it is harmless). ADR 0091 is updated.
+
 ### M14-T47 Design: make the bag, brew and Explore screens look like one family with the title page
 - status: todo (added 2026-12-10, owner remark in the phone check of #451: "bag, brew, explore 50 and 100 and browse globe" do not look well integrated visually; the owner will send screenshots, ask for them before starting)
 - owner: planner (design review; the lead writes the ADR under ADR 0014), then ios-engineer tasks

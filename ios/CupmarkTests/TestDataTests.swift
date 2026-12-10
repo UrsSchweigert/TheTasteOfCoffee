@@ -234,6 +234,50 @@ final class TestDataTests: XCTestCase {
         XCTAssertEqual(try store.testDataSummary().bags, TestDataPlan.bags.count)
     }
 
+    func testTestDataDeletedByHandCannotLeaveAddAndRemoveStuck() throws {
+        let store = try AccountStore.inMemory()
+        try store.addTestData()
+        // The person deletes every test brew and bag by hand; the marked test beans stay.
+        for entry in try store.context.fetch(FetchDescriptor<StoredShelfEntry>()) {
+            for brew in entry.liveBrewsNewestFirst {
+                try store.markDeleted(brew)
+            }
+            try store.markDeleted(entry)
+        }
+        XCTAssertFalse(try store.testDataSummary().isEmpty, "Remove stays possible: marks are left")
+        XCTAssertFalse(try store.hasTestData(), "no test bag is left, so adding is not 'already there'")
+
+        XCTAssertEqual(try store.addTestData(), .added(bags: TestDataPlan.bags.count, brews: TestDataPlan.bags.map(\.brewDaysAgo.count).reduce(0, +)))
+        XCTAssertEqual(try store.context.fetch(FetchDescriptor<StoredBean>()).count, TestDataPlan.bags.count, "no orphaned bean is left over")
+
+        // And again by hand, then Remove alone cleans everything, orphaned beans included.
+        for entry in try store.context.fetch(FetchDescriptor<StoredShelfEntry>()) {
+            for brew in entry.liveBrewsNewestFirst {
+                try store.markDeleted(brew)
+            }
+            try store.markDeleted(entry)
+        }
+        try store.removeTestData()
+        XCTAssertTrue(try store.context.fetch(FetchDescriptor<StoredBean>()).isEmpty)
+        XCTAssertTrue(try store.context.fetch(FetchDescriptor<LocalOnlyMark>()).isEmpty)
+        XCTAssertTrue(try store.testDataSummary().isEmpty)
+    }
+
+    func testAFailedRemovalLeavesEverythingInPlace() throws {
+        let store = try AccountStore.inMemory()
+        try store.addTestData()
+        let before = try store.testDataSummary()
+        store.willSave = { throw LocalStoreError.invalidDate }
+
+        XCTAssertThrowsError(try store.removeTestData())
+
+        store.willSave = nil
+        XCTAssertEqual(try store.testDataSummary(), before)
+        XCTAssertEqual(try store.context.fetch(FetchDescriptor<StoredBean>()).count, TestDataPlan.bags.count)
+        XCTAssertEqual(try store.localOnlyMarks(tag: .testData).count, before.marks)
+        XCTAssertEqual(try store.outboxOperations().count, 0)
+    }
+
     // MARK: - The model
 
     @MainActor

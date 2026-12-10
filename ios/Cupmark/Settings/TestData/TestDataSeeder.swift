@@ -61,8 +61,11 @@ enum TestDataOutcome: Equatable, Sendable {
 struct TestDataSummary: Equatable, Sendable {
     var bags = 0
     var brews = 0
+    /// Every mark of the test data still in the store, also one of a bean whose bags the person deleted by hand. Remove
+    /// stays possible while there is one, so the screen cannot get stuck.
+    var marks = 0
 
-    var isEmpty: Bool { bags == 0 && brews == 0 }
+    var isEmpty: Bool { marks == 0 && bags == 0 && brews == 0 }
 }
 
 enum TestDataError: Error, Equatable {
@@ -73,9 +76,14 @@ enum TestDataError: Error, Equatable {
 }
 
 extension AccountStore {
-    /// Whether the store holds test data.
+    /// Whether the store holds test bags. Only a marked bag counts: marks that are left over (a bean whose bags the person
+    /// deleted by hand) do not, so adding works again; `addTestData` clears them first.
     func hasTestData() throws -> Bool {
-        try !localOnlyMarks(tag: .testData).isEmpty
+        let ids = Set(try localOnlyMarks(tag: .testData).map(\.localID))
+        guard !ids.isEmpty else {
+            return false
+        }
+        return try context.fetch(FetchDescriptor<StoredShelfEntry>()).contains { entry in ids.contains(entry.localID) }
     }
 
     /// The bags and the brews of the test data, brews of a test bag included.
@@ -88,7 +96,7 @@ extension AccountStore {
         let brews = try context.fetch(FetchDescriptor<StoredBrew>()).filter { brew in
             ids.contains(brew.localID) || brew.shelfEntry.map { entry in ids.contains(entry.localID) } == true
         }
-        return TestDataSummary(bags: bags.count, brews: brews.count)
+        return TestDataSummary(bags: bags.count, brews: brews.count, marks: ids.count)
     }
 
     /// Adds the bags of `TestDataPlan` with their rated brews, all marked local-only, in one write: it all happens or
@@ -100,6 +108,8 @@ extension AccountStore {
         if try hasTestData() {
             return .alreadyThere
         }
+        // Marks left over from test rows the person deleted by hand go first, so they cannot block this.
+        try removeTestData()
         let methods = Array(Vocabulary.Method.allCases.prefix(3))
         let origins = Vocabulary.Origin.allCases
         guard !methods.isEmpty, !origins.isEmpty else {
@@ -188,6 +198,10 @@ extension AccountStore {
                 removed.bags += 1
             }
             for bean in try context.fetch(FetchDescriptor<StoredBean>()) where ids.contains(bean.localID) {
+                // A test bean that a bag of the person's own was put on stays (it only loses its mark, below).
+                guard bean.shelfEntries.allSatisfy({ entry in ids.contains(entry.localID) }) else {
+                    continue
+                }
                 try deleteFromDevice(bean)
                 gone.insert(bean.localID)
             }
