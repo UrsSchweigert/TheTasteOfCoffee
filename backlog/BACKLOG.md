@@ -9748,3 +9748,15 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - acceptance:
   - The screen and the Settings row show the newest release of the file in the build; a new build with a new release shows the new lines (and, as before, every new build shows the screen until hidden for it).
   - Unit tests `WhatsNewTests` (the newest release whatever the version, numbering and keys, both languages, a build without notes shows nothing); Node tests `scripts/check-whats-new.test.mjs`; UI test `WhatsNewUITests.testTheSheetShowsTheNewestReleaseOfTheBuild`.
+
+### M14-T56 iOS: a CoffeeDB roaster's coffee opens its page without freezing the app (build 100 froze; bag pictures missing)
+- status: blocked (added 2026-12-10 for the owner's urgent report on TestFlight build 100; branch `task/m14-t56-home-freeze-fix`; cause not found, no fix shipped; the owner decides between reverting the Home batch and a further fix)
+- owner: ios-engineer
+- batch: none (urgent, own branch)
+- depends: M14-T48, M14-T49, M14-T54
+- implements: owner, 2026-12-10 (the app freezes, watchdog 0x8BADF00D, main thread stuck over 5 s in SwiftUI layout, after a CoffeeDB roaster is opened from the strip or "More Artisans" and one of its coffees is tapped; CoffeeDB pictures no longer show on bags)
+- notes: cause: not found. Ruled out on the simulator with the stubs (`RoasterCoffeeOpenUITests`: nearby strip, roaster page, coffee page, subscribed Home with many-rankings community shelf and New today cards; 12 and 300 coffees): no freeze, the coffee page opens in about 1 s. The stub is far lighter than a real account (real pictures, Vision looks, real bags), so the freeze probably needs real data. Suspects in the Home batch (c30944a2, 5a425d42): the paged shelf boards (`HomeShelfPagedBoard`: `scrollPosition(id:)` written by the scroll view, `containerRelativeFrame`); the loading gate's observable `loads`, written on every report; and `ShelfScreen`'s body reading `store.bagLookLibrary.looks`, which re-runs the whole Home including the GeometryReader on every look. The picture symptom is unexplained (the `BagFigure` label change `pictureStrip` is the only picture-path change in the batch). Fix: none verified. Fixture added for the next look: `-CupmarkUITestLongRoaster` (300 coffees in a `many` roaster list).
+- acceptance:
+  - Opening a CoffeeDB roaster from the strip or "More Artisans" and tapping a coffee of a list of 300, with real pictures, does not freeze (device check on TestFlight).
+  - Bags show their CoffeeDB pictures again.
+  - UI test `RoasterCoffeeOpenUITests` stays green.
