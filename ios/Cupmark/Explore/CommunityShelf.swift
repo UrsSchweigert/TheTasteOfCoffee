@@ -99,97 +99,57 @@ final class CommunityShelfModel {
     }
 }
 
-/// The shelf: side by side and scrolled sideways at normal text sizes, one under the other at accessibility sizes. A bag
-/// opens the coffee's community page. Identifier: `home-community-bag`.
-struct CommunityShelfRow: View {
+extension CommunityShelfBag {
+    /// The bag as it stands on the community shelf (M14-T49): the coffee's name and the community score on its label,
+    /// what VoiceOver read before ("place, coffee and maker, score").
+    func item(locale: Locale) -> HomeShelfBagItem {
+        let overall = self.overall.formatted(StatisticsRules.meanStyle().locale(locale))
+        let spokenCoffee = [title, maker].compactMap { $0 }.joined(separator: ", ")
+        return HomeShelfBagItem(
+            id: id,
+            title: title,
+            score: overall,
+            imageID: imageID,
+            artName: artName,
+            spokenLabel: L10n.exploreRankSpoken(
+                rank.formatted(.number.locale(locale)),
+                spokenCoffee,
+                AccessibilityValue.ofScale(overall, maximum: Vocabulary.Ranges.scale.maximum, locale: locale)
+            )
+        )
+    }
+}
+
+/// The community shelf (M7-T127, M14-T49): the best community coffees on a board of the title shelf, four to a board's
+/// width, scrolled sideways for the fifth. A bag opens the coffee's community page. Identifiers: `home-community-shelf`,
+/// `home-community-bag`.
+struct CommunityShelfBoard: View {
     let bags: [CommunityShelfBag]
     let pictures: CataloguePictureLoader?
     let looks: NewTodayLooks
+    let layout: HomeShelfBoardLayout
     @Environment(\.rootNavigationPath) private var rootPath
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.locale) private var locale
-    @ScaledMetric(relativeTo: .footnote) private var cardWidth: CGFloat = 112
 
     var body: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(spacing: HomeColumn.tileGap) {
-                ForEach(bags) { bag in
-                    button(bag)
-                }
-            }
-            .padding(.horizontal, HomeColumn.inset)
-        } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: HomeColumn.tileGap) {
-                    ForEach(bags) { bag in
-                        button(bag)
-                            .frame(width: cardWidth)
-                    }
-                }
-                .padding(.horizontal, HomeColumn.inset)
-            }
+        HomeShelfBoard(
+            layout: layout,
+            bags: bags.map { $0.item(locale: locale) },
+            looks: looks,
+            prefix: "home-community",
+            bagIdentifier: "home-community-bag",
+            read: pictureReader
+        ) { item in
+            rootPath?.wrappedValue.append(ExploreBeanRoute(beanID: item.id, title: item.title))
         }
     }
 
-    private func button(_ bag: CommunityShelfBag) -> some View {
-        let overall = bag.overall.formatted(StatisticsRules.meanStyle().locale(locale))
-        let spokenCoffee = [bag.title, bag.maker].compactMap { $0 }.joined(separator: ", ")
-        return Button {
-            rootPath?.wrappedValue.append(ExploreBeanRoute(beanID: bag.beanID, title: bag.title))
-        } label: {
-            card(bag, overall: overall)
-                .minimumTapTarget()
+    private var pictureReader: NewTodayLooks.ReadPicture? {
+        guard let pictures else {
+            return nil
         }
-        .buttonStyle(.borderless)
-        .accessibilityLabel(Text(verbatim: L10n.exploreRankSpoken(
-            bag.rank.formatted(.number.locale(locale)),
-            spokenCoffee,
-            AccessibilityValue.ofScale(overall, maximum: Vocabulary.Ranges.scale.maximum, locale: locale)
-        )))
-        .accessibilityIdentifier("home-community-bag")
-        .task(id: bag.imageID) {
-            guard let pictures else {
-                return
-            }
-            await looks.load(bag.imageID) { imageID in
-                await pictures.data(for: imageID)
-            }
+        return { imageID in
+            await pictures.data(for: imageID)
         }
-    }
-
-    private func card(_ bag: CommunityShelfBag, overall: String) -> some View {
-        let stacked = dynamicTypeSize.isAccessibilitySize
-        let layout = stacked
-            ? AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-            : AnyLayout(VStackLayout(alignment: .center, spacing: 6))
-        let scene = HomeSceneLayout.Scene.self
-        let figure = HomeSceneLayout(bagWidth: NewTodayCardView.artHeight * CGFloat(scene.tileWidth / scene.tileHeight))
-        return layout {
-            BagFigure(choice: looks.choice(imageID: bag.imageID, art: bag.artName), layout: figure, photo: looks.photo(imageID: bag.imageID))
-                .accessibilityHidden(true)
-            VStack(alignment: stacked ? .leading : .center, spacing: 2) {
-                Text(verbatim: bag.title)
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(stacked ? nil : 3)
-                if let maker = bag.maker {
-                    Text(verbatim: maker)
-                        .font(.caption)
-                        .secondaryText()
-                        .lineLimit(stacked ? nil : 2)
-                }
-                Text(verbatim: overall)
-                    .font(.footnote.weight(.semibold))
-                    .monospacedDigit()
-                    .accentText()
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .multilineTextAlignment(stacked ? .leading : .center)
-            .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .top)
-        .themeCard(cornerRadius: HomeColumn.cornerRadius)
-        .contentShape(RoundedRectangle(cornerRadius: HomeColumn.cornerRadius, style: .continuous))
     }
 }

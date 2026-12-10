@@ -241,17 +241,18 @@ struct CommunitySection: View {
     var screenWidth: CGFloat = 0
     var screenHeight: CGFloat = 0
     @Environment(\.rootNavigationPath) private var rootPath
-    @ScaledMetric(relativeTo: .footnote) private var heldShelfHeight: CGFloat = 170
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Section {
             HomeSectionHead(title: L10n.homeCommunityHeader, identifier: "home-community-header")
                 .homeRow(above: .block)
             if shelfPhase == .placeholder {
-                HomePlaceholder(height: heldShelfHeight)
+                // The board's exact height, empty (M14-T48, M14-T49).
+                HomePlaceholder(height: layout(.bags(CommunityShelfModel.maximumBags)).boardHeight)
                     .homeRow(above: .item, horizontal: 0)
             } else if !shelf.bags.isEmpty {
-                CommunityShelfRow(bags: shelf.bags, pictures: pictures, looks: looks)
+                CommunityShelfBoard(bags: shelf.bags, pictures: pictures, looks: looks, layout: layout(.bags(shelf.bags.count)))
                     .homeRow(above: .item, horizontal: 0)
                     .environment(\.homeRevealed, shelfRevealed)
             }
@@ -266,5 +267,15 @@ struct CommunitySection: View {
             }
             .homeRow(above: .item)
         }
+    }
+
+    private func layout(_ content: HomeShelfBoardContent) -> HomeShelfBoardLayout {
+        HomeShelfBoardLayout(
+            bagsPerBoard: HomeShelfBoardLayout.communityBagsPerBoard,
+            content: content,
+            columnWidth: screenWidth - 2 * HomeColumn.inset,
+            screenHeight: screenHeight,
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+        )
     }
 }

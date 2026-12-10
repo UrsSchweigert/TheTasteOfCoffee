@@ -439,6 +439,7 @@ enum L10n {
     // The New today section of the title screen (M7-T102).
     static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
     static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
+    static var homeShelfSpoken: LocalizedStringKey { "home.shelf.spoken" }
     static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
     // The roaster row and "Community" on the title screen (M7-T85, M7-T124).
     static var homeCollectionHeader: LocalizedStringKey { "home.collection.header" }
