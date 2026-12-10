@@ -98,9 +98,24 @@
         "acm:ListCertificates",
         "acm:DescribeCertificate",
         "acm:GetCertificate",
-        "kms:DescribeKey"
+        "kms:DescribeKey",
+        "kms:CreateGrant"
       ],
       "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestedRegion": "${REGION}"
+        }
+      }
+    },
+    {
+      "Sid": "DenyKmsOutsideTheCertificateKeys",
+      "Effect": "Deny",
+      "Action": [
+        "kms:DescribeKey",
+        "kms:CreateGrant"
+      ],
+      "NotResource": "arn:aws:kms:us-east-1:${ACCOUNT}:key/*",
       "Condition": {
         "StringNotEquals": {
           "aws:RequestedRegion": "${REGION}"

@@ -103,12 +103,6 @@
           "aws:RequestedRegion": "us-east-1"
         }
       }
-    },
-    {
-      "Sid": "CupmarkSiteCertificateKeyRead",
-      "Effect": "Allow",
-      "Action": "kms:DescribeKey",
-      "Resource": "arn:aws:kms:us-east-1:${ACCOUNT}:key/*"
     }
   ]
 }
