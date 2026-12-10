@@ -322,7 +322,7 @@ test('site: the plan section lists free and subscription features, with a 30-day
     assert.equal((plans.match(/class="plan[ "]/g) || []).length, 2);
     assert.match(plans, /30/);
     const lists = [...plans.matchAll(/<ul class="ticks">(.*?)<\/ul>/g)].map((m) => (m[1].match(/<li>/g) || []).length);
-    assert.deepEqual(lists, [10, 7]);
+    assert.deepEqual(lists, [11, 8]);
   }
   assert.match(home.en, /Prices will be announced before launch\./);
   assert.match(home.de, /Preise werden vor dem Livegang bekannt gegeben\./);
