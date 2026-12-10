@@ -3131,6 +3131,7 @@ const SCREEN_STRUCTS = {
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
   // M9-T5: Settings > Brewing methods.
   'Settings/BrewMethodsScreen.swift': ['BrewMethodsScreen'],
+  'Settings/TestData/TestDataScreen.swift': ['TestDataScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen'],
   'Shelf/ShelfScreen.swift': ['ShelfScreen'],
   'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],

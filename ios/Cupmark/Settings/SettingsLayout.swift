@@ -60,6 +60,8 @@ enum SettingsRow: CaseIterable, Hashable, Sendable {
     case sources
     /// "Send Feedback" (M4-T27).
     case feedback
+    /// "Test data" (M7-T144), only in a TestFlight, sandbox or Debug build (`TestDataGate`).
+    case testData
 }
 
 /// Which row stands in which group, in the order of the screen; pure, so a test lists the rows before and after.
@@ -70,7 +72,7 @@ enum SettingsLayout {
     /// The rows of `group`, top to bottom.
     static func rows(in group: SettingsGroup) -> [SettingsRow] {
         switch group {
-        case .yourData: return [.methods, .nearby, .photoBackup, .export, .localData]
+        case .yourData: return [.methods, .nearby, .photoBackup, .export, .localData, .testData]
         case .privacy: return [.consent, .notes, .signOut, .deleteAccount]
         case .subscription: return [.subscription]
         case .about: return [.whatsNew, .explainerVideo, .sources, .feedback]

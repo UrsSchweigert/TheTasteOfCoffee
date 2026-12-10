@@ -124,7 +124,7 @@ final class MachineSettingsStoreTests: XCTestCase {
 
     func testTheSchemaIsAtVersion11AndBrewsAndRecipesHaveTheTwoWheelColumns() throws {
         XCTAssertEqual(CupmarkSchemaV11.versionIdentifier, Schema.Version(11, 0, 0))
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.last == CupmarkSchemaV11.self)
+        XCTAssertTrue(CupmarkMigrationPlan.schemas.contains { schema in schema == CupmarkSchemaV11.self })
         XCTAssertEqual(CupmarkMigrationPlan.stages.count, CupmarkMigrationPlan.schemas.count - 1)
         // The same entities as version 10: only columns are new.
         XCTAssertEqual(

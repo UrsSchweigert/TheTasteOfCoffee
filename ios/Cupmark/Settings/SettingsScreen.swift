@@ -23,6 +23,8 @@ struct SettingsScreen: View {
     private let nearby: NearbySettingsModel?
     private let vocabulary: VocabularyStore?
     private let language: VocabularyLanguage
+    /// Whether this build is a test build (M7-T144); the "Test data" row exists only then.
+    private let testDataGate: TestDataGate
     @State private var isConfirmingRemoval = false
     @State private var isConfirmingSignOut = false
     /// For the sign-out row (M2-T51); nil in previews and the UI-test screen, which show no row.
@@ -42,13 +44,15 @@ struct SettingsScreen: View {
         folders: BrewPhotoFolders? = .standard,
         nearby: NearbySettingsModel? = nil,
         vocabulary: VocabularyStore? = nil,
-        language: VocabularyLanguage = .en
+        language: VocabularyLanguage = .en,
+        testDataGate: TestDataGate = .live
     ) {
         self.account = account
         self.store = store
         self.nearby = nearby
         self.vocabulary = vocabulary
         self.language = language
+        self.testDataGate = testDataGate
         _model = State(initialValue: SettingsModel(store: store, backup: backup, folders: folders))
         _localData = State(initialValue: account.map { LocalDataModel(account: $0) })
     }
@@ -109,6 +113,7 @@ struct SettingsScreen: View {
         case .photoBackup: brewPhotoBackupRows
         case .export: exportRows
         case .localData: localDataRows
+        case .testData: testDataRows
         case .consent: consentRows
         case .notes: notesRows
         case .signOut: signOutRows
@@ -338,6 +343,25 @@ struct SettingsScreen: View {
                 .foregroundStyle(Theme.textPrimary)
             }
             .accessibilityIdentifier("settings-export")
+        }
+    }
+
+    /// "Test data" (M7-T144): pushes the screen that adds and removes the test bags. Only in a test build.
+    @ViewBuilder
+    private var testDataRows: some View {
+        if testDataGate.isOpen {
+            NavigationLink {
+                TestDataScreen(store: store)
+            } label: {
+                Label {
+                    Text(L10n.settingsTestDataRow)
+                } icon: {
+                    ThemeIcon(.system("testtube.2"), family: .row)
+                }
+                .foregroundStyle(Theme.textPrimary)
+            }
+            .minimumTapTarget()
+            .accessibilityIdentifier("settings-test-data")
         }
     }
 
