@@ -70,7 +70,8 @@ export const AuditRecordSchema = z
     mode: z.enum(AUDIT_MODES),
     decision_id: z.enum(AUDIT_DECISIONS),
     reason_id: z.enum(AUDIT_REASONS),
-    version: z.enum([NO_RULE_VERSION, NIGHTLY_RULE_VERSION]),
+    // The rule version of the nightly run, `none`, or the label of the model a capture analysis proposal came from (the contract's RuleVersion pattern; ADR 0088).
+    version: z.string().regex(/^[a-z0-9._-]{1,32}$/),
     counts: z.strictObject(countShape).optional(),
     overrides: z.string().regex(ULID).optional(),
     operator_id: z.string().regex(OPAQUE_ID).optional(),

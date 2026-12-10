@@ -80,6 +80,16 @@ export const PREFIX = {
   captureVisit: 'VISIT#',
   /** The pointer from a bag's id to its visit (M11-T5). */
   capturePointer: 'CAPTURE#',
+  /** One analysis run and its bags (M11-T6; ADR 0088 points 9 to 13). */
+  analysisRun: 'ANALYSIS_RUN#',
+  /** The dry run's confirmation of an analysis, one per dry run; apart from the operator writes' confirmations (M11-T6). */
+  analysisConfirmation: 'ANALYSIS_CONFIRM#',
+  /** The month's analysis spend counter, one item per UTC month and stage (M11-T6). */
+  analysisSpend: 'ANALYSIS_SPEND#',
+  /** The capture analysis proposals, one partition, newest first (M11-T8). */
+  captureProposals: 'CAPTURE_PROPOSALS',
+  /** The name and maker text of one proposal, an item of its own so that its shorter TTL deletes it (M11-T8; ADR 0088 point 12). */
+  captureProposalText: 'CAPTURE_PROPOSAL_TEXT#',
   /** The curated makers and the curated entry drafts, one partition each (M8-T8; ADR 0069). Our ids and the admins' typed text only. */
   curatedMakers: 'CURATED_MAKERS',
   curatedEntries: 'CURATED_ENTRIES',
@@ -894,4 +904,44 @@ export function contributionQueuePartition(state: string): string {
 /** The submission id of a `CONTRIBUTION#<id>` partition key, or undefined. */
 export function parseContributionPk(pk: string): string | undefined {
   return pk.startsWith(PREFIX.contribution) && IdSchema.safeParse(pk.slice(PREFIX.contribution.length)).success ? pk.slice(PREFIX.contribution.length) : undefined;
+}
+
+// ---- operator capture analysis (M11-T6 and M11-T8; ADR 0088 points 9 to 13; only repository/analysis-repository.ts builds these) ----
+
+/** `ANALYSIS_RUN#<runId>` / `META`: one run. */
+export function analysisRunKey(runId: string): Key {
+  return { pk: `${PREFIX.analysisRun}${id(runId, 'run id')}`, sk: 'META' };
+}
+
+/** `ANALYSIS_RUN#<runId>` / `BAG#<captureId>`: one bag of a run. */
+export function analysisRunBagKey(runId: string, captureId: string): Key {
+  return { pk: `${PREFIX.analysisRun}${id(runId, 'run id')}`, sk: `BAG#${id(captureId, 'capture id')}` };
+}
+
+/** The partition of one run: its item and its bags. */
+export function analysisRunPartition(runId: string): string {
+  return `${PREFIX.analysisRun}${id(runId, 'run id')}`;
+}
+
+/** `ANALYSIS_CONFIRM#<confirmationId>` / `META`: one analysis dry run's confirmation. Single use, 10 minutes, TTL `expires_at`. */
+export function analysisConfirmationKey(confirmationId: string): Key {
+  return { pk: `${PREFIX.analysisConfirmation}${id(confirmationId, 'confirmation id')}`, sk: 'META' };
+}
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** `ANALYSIS_SPEND#<yyyy-mm>` / `META`: the month's spend counter (UTC month). */
+export function analysisSpendKey(month: string): Key {
+  if (!MONTH.test(month)) throw new InvalidKeyError('invalid month');
+  return { pk: `${PREFIX.analysisSpend}${month}`, sk: 'META' };
+}
+
+/** `CAPTURE_PROPOSALS` / `<proposalId>`: one proposal. ULIDs sort by time, so the partition reads newest first. */
+export function captureProposalKey(proposalId: string): Key {
+  return { pk: PREFIX.captureProposals, sk: id(proposalId, 'proposal id') };
+}
+
+/** `CAPTURE_PROPOSAL_TEXT#<proposalId>` / `META`: the text read off the pack for one proposal. */
+export function captureProposalTextKey(proposalId: string): Key {
+  return { pk: `${PREFIX.captureProposalText}${id(proposalId, 'proposal id')}`, sk: 'META' };
 }

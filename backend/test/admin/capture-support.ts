@@ -11,6 +11,7 @@ import type { ApiResult } from '../../src/api/http.ts';
 import type { LogEntry } from '../../src/api/router.ts';
 import { captureKey, operatorUploadKey, s3CapturePhotoStore } from '../../src/images/capture-photo-store.ts';
 import type { CapturePhotoStore } from '../../src/images/capture-photo-store.ts';
+import type { AdminCaptureDependencies } from '../../src/admin/capture-api.ts';
 import { CaptureRepository } from '../../src/repository/capture-repository.ts';
 import { VersionedBucket } from '../s3-fakes.ts';
 import { AdminTable } from './admin-table.ts';
@@ -66,7 +67,14 @@ export interface World {
   upload(photoId: string, bytes: Uint8Array): void;
 }
 
-export function world(options: { caches?: BarcodeCaches; withPhotos?: boolean; maxBytes?: number; nearby?: NearbyShopsLookup } = {}): World {
+/** What a test needs to build the analysis on this world's table, bucket and clock (M11-T6). */
+export interface AnalysisParts {
+  readonly table: AdminTable;
+  readonly photos: CapturePhotoStore;
+  readonly now: () => Date;
+}
+
+export function world(options: { caches?: BarcodeCaches; withPhotos?: boolean; maxBytes?: number; nearby?: NearbyShopsLookup; analysis?: (parts: AnalysisParts) => NonNullable<AdminCaptureDependencies['analysis']> } = {}): World {
   const table = new AdminTable();
   const bucket = new VersionedBucket(PHOTO_BUCKET);
   const logs: LogEntry[] = [];
@@ -84,6 +92,7 @@ export function world(options: { caches?: BarcodeCaches; withPhotos?: boolean; m
     photos: options.withPhotos === false ? undefined : photos,
     barcodes: caches,
     ...(options.nearby === undefined ? {} : { nearby: options.nearby }),
+    ...(options.analysis === undefined ? {} : { analysis: options.analysis({ table, photos, now: () => clock.now }) }),
     operatorClientId: OPERATOR_CLIENT,
     log: (entry) => logs.push(entry),
   });

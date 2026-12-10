@@ -6879,7 +6879,7 @@ Later batches (after the walk; the analysis half):
   - Tests with the S3 fakes of `backend/test/s3-fakes.ts`: `backend/test/admin/captures.test.ts`.
 
 ### M11-T6 Backend: the analysis job runner and the budget guard
-- status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
+- status: needs-review (2026-12-10, backend-engineer, built dark on `task/m11-t6-analysis-runner`: `backend/src/admin/analysis/` (config and EU guard, `ModelClient` port, Bedrock adapter, instruction, runner), `repository/analysis-repository.ts`, the four analysis routes in `admin/capture-api.ts`; tests `capture-analysis.test.ts`, `capture-analysis-structure.test.ts`; no real model call, no queue or Lambda wiring (M11-T19, M11-T14); reviewer approval open)
 - owner: backend-engineer
 - batch: backend-1
 - depends: M11-T4, M11-T5, M11-T2
@@ -6905,7 +6905,7 @@ Later batches (after the walk; the analysis half):
   - Per-photo query cap, per-query cost added to the spend counter of T6, a search error leaves the proposal photo-only. Tests with a fake search client: `backend/test/admin/capture-search.test.ts`.
 
 ### M11-T8 Backend: the proposal store and mapping to the vocabulary
-- status: todo (can start after T4 and T5 with a fake model output; no model call)
+- status: needs-review (2026-12-10, backend-engineer, same branch: `admin/analysis/mapping.ts`, the proposal items in `repository/analysis-repository.ts`, `GET /admin/capture_proposals`; tests `capture-proposals.test.ts`; name and maker kept 30 days in a text item of their own; a vocabulary proposal holds the attribute only, per the contract; reviewer approval open)
 - owner: backend-engineer
 - batch: backend-1
 - depends: M11-T4, M11-T5
@@ -6953,7 +6953,7 @@ Later batches (after the walk; the analysis half):
   - A standard SQS queue and a dead-letter queue `cupmark-<stage>-capture-analysis` (pay per request, retention and a visibility timeout set to the worker's deadline, a small maximum receive count), a worker Lambda `cupmark-<stage>-admin-capture-worker` with a small reserved concurrency (no provisioned concurrency), log group retention set; the analysis, run and proposal routes of T4 on the operator authorizer only; the worker role reads and deletes under `operator-captures/` only. Template tests as in T10 (no NAT, VPC, WAF, fixed fee; names and tags; app pool and routes unchanged). docs/05 and docs/06 updated; `cdk synth` and `npm test` pass. Not deployed.
 
 ### M11-T11 Infra: model permission and the spend alarm
-- status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
+- status: needs-review (2026-12-10, backend-engineer, built dark on `task/m11-t6-analysis-runner`: `backend/src/admin/analysis/` (config and EU guard, `ModelClient` port, Bedrock adapter, instruction, runner), `repository/analysis-repository.ts`, the four analysis routes in `admin/capture-api.ts`; tests `capture-analysis.test.ts`, `capture-analysis-structure.test.ts`; no real model call, no queue or Lambda wiring (M11-T19, M11-T14); reviewer approval open)
 - owner: infra-engineer
 - batch: infra
 - depends: M11-T19, M11-T6, M11-T2

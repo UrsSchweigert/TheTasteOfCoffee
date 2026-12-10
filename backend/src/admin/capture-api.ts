@@ -14,6 +14,11 @@
 //   PUT  /admin/captures/{capture_id}/ean                set the bag's barcode (GS1 check)
 //   GET  /admin/barcodes/{barcode}                       cache-only lookup (reads, never writes)
 //   GET  /admin/nearby_shops                             shops near the tapped position, closed ids only (M11-T33)
+//   POST /admin/visits/{visit_id}/analysis/dry_run       what an analysis would take and cost; starts nothing (M11-T6)
+//   POST /admin/visits/{visit_id}/analysis               start it, with the dry run's confirmation (M11-T6)
+//   GET  /admin/runs/{run_id}                            one run's state, counts and spend (M11-T6)
+//   GET  /admin/capture_proposals                        the proposals, newest first (M11-T8)
+// The four analysis routes answer 404 until `analysis` is configured: the analysis is built dark (M11-T14 wires it).
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
@@ -38,6 +43,12 @@ import type { ApiEvent, ApiResult } from '../api/http.ts';
 import type { LogEntry } from '../api/router.ts';
 import {
   AdminBarcodeLookupSchema,
+  AdminCaptureProposalPageSchema,
+  AnalysisRunSchema,
+  AnalysisStartConfirmedSchema,
+  AnalysisStartSchema,
+  DryRunSchema,
+  ProposalStateSchema,
   AdminCapturePageSchema,
   AdminCapturePhotoSchema,
   AdminVisitPageSchema,
@@ -58,8 +69,10 @@ import {
 import type { CapturePhotoStore } from '../images/capture-photo-store.ts';
 import { stripJpeg } from '../images/jpeg.ts';
 import { InvalidCursorError } from '../repository/errors.ts';
+import type { AnalysisStore } from '../repository/analysis-repository.ts';
 import type { CaptureStore } from '../repository/capture-repository.ts';
 import type { Repository } from '../repository/repository.ts';
+import type { AnalysisService } from './analysis/runner.ts';
 import { checkedEan } from './gs1.ts';
 import type { NearbyShopsLookup } from './nearby-shops.ts';
 import { operatorFromEvent } from './operator.ts';
@@ -74,6 +87,8 @@ export interface AdminCaptureDependencies {
   readonly barcodes: BarcodeCaches;
   /** The nearby shops lookup (M11-T33). Absent: the route answers `available: false`. */
   readonly nearby?: NearbyShopsLookup;
+  /** The capture analysis (M11-T6, M11-T8). Absent: its four routes answer 404 (built dark). */
+  readonly analysis?: { readonly service: AnalysisService; readonly store: Pick<AnalysisStore, 'readRun' | 'listProposals'> };
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
   /** One structured line per request. */
@@ -288,6 +303,49 @@ async function nearbyShops({ event, deps, operator }: RouteContext): Promise<Out
   return reply(200, NearbyShopsSchema, found.body);
 }
 
+// ---- the analysis (M11-T6, M11-T8; ADR 0088 points 9 to 13) ----
+
+async function analysisDryRun({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
+  const visitId = idParam(params[0]);
+  if (visitId === undefined || parseQuery(event, []) === undefined || parseJsonBody(event, AnalysisStartSchema) === undefined) return bad();
+  if (deps.analysis === undefined) return notFound();
+  const dry = await deps.analysis.service.dryRun(operator, visitId);
+  return dry.kind === 'not_found' ? notFound() : reply(200, DryRunSchema, { confirmation_id: dry.confirmationId, expires_at: dry.expiresAt, effect: dry.effect });
+}
+
+async function analysisStart({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
+  const visitId = idParam(params[0]);
+  if (visitId === undefined || parseQuery(event, []) === undefined) return bad();
+  const body = parseJsonBody(event, AnalysisStartConfirmedSchema);
+  if (body === undefined) return bad();
+  if (deps.analysis === undefined) return notFound();
+  const started = await deps.analysis.service.start(operator, visitId, body.confirmation_id);
+  if (started.kind === 'not_found') return notFound();
+  if (started.kind === 'refused') return conflict('ConfirmationRefused');
+  return reply(200, AppliedSchema, { audit_id: started.auditId, run_id: started.runId });
+}
+
+async function getRun({ event, deps, params }: RouteContext): Promise<Outcome> {
+  const runId = idParam(params[0]);
+  if (runId === undefined || parseQuery(event, []) === undefined) return bad();
+  if (deps.analysis === undefined) return notFound();
+  const run = await deps.analysis.store.readRun(runId);
+  return run === undefined ? notFound() : reply(200, AnalysisRunSchema, run);
+}
+
+async function listProposals({ event, deps }: RouteContext): Promise<Outcome> {
+  const query = parseQuery(event, ['cursor', 'limit', 'visit_id', 'state']);
+  const page = query === undefined ? undefined : paging(query);
+  const rawVisit = query?.get('visit_id');
+  const rawState = query?.get('state');
+  const visit = rawVisit === undefined ? undefined : IdSchema.safeParse(rawVisit);
+  const state = rawState === undefined ? undefined : ProposalStateSchema.safeParse(rawState);
+  if (page === undefined || visit?.success === false || state?.success === false) return bad();
+  if (deps.analysis === undefined) return notFound();
+  const found = await deps.analysis.store.listProposals({ visitId: visit?.data, state: state?.data }, page);
+  return reply(200, AdminCaptureProposalPageSchema, withCursor(found));
+}
+
 // ---- routes ----
 
 interface Route {
@@ -311,6 +369,10 @@ const ROUTES: readonly Route[] = [
   { operation: 'adminDeleteCapturePhoto', method: 'DELETE', pattern: new RegExp(`^/admin/captures/${ID_PART}/photos/${ID_PART}$`), body: false, handle: deletePhoto },
   { operation: 'adminDeleteCapture', method: 'DELETE', pattern: new RegExp(`^/admin/captures/${ID_PART}$`), body: false, handle: deleteCapture },
   { operation: 'adminSetCaptureEan', method: 'PUT', pattern: new RegExp(`^/admin/captures/${ID_PART}/ean$`), body: true, handle: setEan },
+  { operation: 'adminStartAnalysisDryRun', method: 'POST', pattern: new RegExp(`^/admin/visits/${ID_PART}/analysis/dry_run$`), body: true, handle: analysisDryRun },
+  { operation: 'adminStartAnalysis', method: 'POST', pattern: new RegExp(`^/admin/visits/${ID_PART}/analysis$`), body: true, handle: analysisStart },
+  { operation: 'adminGetRun', method: 'GET', pattern: new RegExp(`^/admin/runs/${ID_PART}$`), body: false, handle: getRun },
+  { operation: 'adminListCaptureProposals', method: 'GET', pattern: /^\/admin\/capture_proposals$/, body: false, handle: listProposals },
   { operation: 'adminNearbyShops', method: 'GET', pattern: /^\/admin\/nearby_shops$/, body: false, handle: nearbyShops },
   { operation: 'adminGetBarcode', method: 'GET', pattern: new RegExp(`^/admin/barcodes/${ID_PART}$`), body: false, handle: getBarcode },
 ];

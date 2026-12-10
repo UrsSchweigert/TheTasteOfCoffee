@@ -61,7 +61,7 @@ describe('the capture code', () => {
     const text = code(join(SRC, 'admin', 'capture-api.ts'));
     const routes = [...text.matchAll(/operation: '(admin[A-Za-z]+)', method: '([A-Z]+)'/g)].map((match) => [match[1] ?? '', match[2] ?? '']);
     expect(routes.map(([id]) => id)).toEqual([...CAPTURE_OPERATIONS]);
-    expect(routes).toHaveLength(11);
+    expect(routes).toHaveLength(15);
     for (const [id = '', method = ''] of routes) {
       const at = contract.indexOf(`operationId: ${id}`);
       expect(at, id).toBeGreaterThan(0);

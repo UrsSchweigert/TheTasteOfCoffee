@@ -111,6 +111,8 @@ export interface CapturePhotoStore {
   presignUpload(photoId: string, issuedAt: Date): Promise<CapturePhotoUpload | undefined>;
   /** Reads `uploads/operator/<photoId>.jpg`. Throws on S3 errors other than a missing object. */
   getUpload(photoId: string): Promise<UploadRead>;
+  /** Reads the stripped copy under `operator-captures/` (M11-T6: the analysis). Undefined if there is none. Throws on S3 errors other than a missing object. */
+  getCapture(visitId: string, captureId: string, photoId: string): Promise<Uint8Array | undefined>;
   /** Writes the stripped bytes to the capture key, as a new object version. Throws on any failure. */
   putCapture(visitId: string, captureId: string, photoId: string, jpeg: Uint8Array): Promise<void>;
   /** Deletes every version of the staging and the capture object of a photo. Idempotent. */
@@ -169,6 +171,23 @@ export function s3CapturePhotoStore(client: S3Client, bucket: string | undefined
       const bytes = await response.Body.transformToByteArray();
       if (bytes.byteLength > maxBytes) return { kind: 'too_large' };
       return { kind: 'found', bytes };
+    },
+
+    async getCapture(visitId, captureId, photoId) {
+      let response;
+      try {
+        response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: captureKey(visitId, captureId, photoId) }), { abortSignal: AbortSignal.timeout(readTimeoutMs) });
+      } catch (error) {
+        const name = errorName(error);
+        if (name === 'NoSuchKey' || name === 'NotFound') return undefined;
+        throw error;
+      }
+      const length = response.ContentLength;
+      if (response.Body === undefined || length === undefined || length > maxBytes) {
+        discard(response.Body);
+        return undefined;
+      }
+      return response.Body.transformToByteArray();
     },
 
     async putCapture(visitId, captureId, photoId, jpeg) {
