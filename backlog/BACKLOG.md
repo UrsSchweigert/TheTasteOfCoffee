@@ -9554,7 +9554,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - `scripts/deploy/site-sync.sh dev` and then `scripts/smoke/site.sh` against the output `SiteUrl` pass. The task note records the commit, the time and the result (not the distribution domain). Prod is not touched.
 
 ### M18-T6 Guardrails: what attaching an existing ACM certificate needs
-- status: todo
+- status: in-review (2026-12-10: no ACM permission is needed; the CloudFormation handler permissions of AWS::CloudFront::Distribution, the Service Authorization Reference and the CloudFront Developer Guide name none for the caller; recorded in ADR 0094 addendum 3; no policy change, nothing for the owner to apply)
 - owner: infra-engineer
 - depends: none
 - needs: human only if a policy must change: the owner (or an admin identity, not `CupmarkOperator`) applies it with `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`).
@@ -9565,7 +9565,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - `infra/test/guardrails-script.test.ts` and `infra/test/policies.test.ts` pin the size limit of each managed policy and that no Route 53 action is allowed.
 
 ### M18-T7 Infra: the owner's domain and existing certificate on the prod distribution
-- status: blocked (waits for M18-T2 merged and M18-T6)
+- status: in-review (2026-12-10, branch task/m18-prod-site; built on M18-T2 of the same base; no deploy)
 - owner: infra-engineer
 - depends: M18-T2, M18-T6
 - implements: ADR 0094 point 4 and addendum 2
@@ -9578,7 +9578,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - (f) `docs/05` and `infra/README.md` describe the single deploy and the alias records without the domain, ARN or zone id. `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
 
 ### M18-T8 Infra and workflow: prod uploads of the site files
-- status: blocked (waits for M18-T1 answer 3)
+- status: in-review (2026-12-10, branch task/m18-prod-site; the inline policy UploadCupmarkSiteFiles reaches the live role by the owner's deploy of cupmark-github-oidc or by the lead's put-role-policy of the same document; plus the owner's drafts override: `site-sync.sh prod --allow-drafts` from the workflow input `allow_drafts`, default false)
 - owner: infra-engineer
 - depends: M18-T1, M18-T3, M18-T4
 - needs: human. The owner deploys the changed `CupmarkGitHubDeploy` (ADR 0018: an owner step), and approves every run of the new job in the `prod` environment. If the owner chose uploads from the Mac in M18-T1, this task becomes a runbook entry only.

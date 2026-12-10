@@ -28,7 +28,7 @@ import {
   GITHUB_SUBJECT_PREFIX,
   OIDC_PROVIDER_LOGICAL_ID,
 } from '../src/github-oidc.ts';
-import { githubOidcApp, githubOidcViolationsAfter, readCdkJson, testApp } from './helpers.ts';
+import { githubOidcApp, githubOidcViolationsAfter, readCdkJson, testApp, violationsAfter } from './helpers.ts';
 
 type Json = Record<string, unknown>;
 interface CfnTemplate {
@@ -84,7 +84,22 @@ function expectedTrust(federated: unknown): Json {
   };
 }
 
-/** The inline policy scripts/aws/apply-guardrails.sh step 3 wrote before M1-T9. */
+/**
+ * M18-T8 (ADR 0094 point 6): the site upload policy, written out literally. The lead applies the
+ * same document to the live role (put-role-policy), or the owner deploys this stack.
+ */
+const SITE_UPLOAD_POLICY = {
+  PolicyName: 'UploadCupmarkSiteFiles',
+  PolicyDocument: {
+    Version: '2012-10-17',
+    Statement: [
+      { Sid: 'ListSiteBuckets', Effect: 'Allow', Action: 's3:ListBucket', Resource: 'arn:aws:s3:::cupmark-*-site-*' },
+      { Sid: 'WriteSiteObjects', Effect: 'Allow', Action: ['s3:PutObject', 's3:DeleteObject'], Resource: 'arn:aws:s3:::cupmark-*-site-*/*' },
+    ],
+  },
+};
+
+/** The inline policy scripts/aws/apply-guardrails.sh step 3 wrote before M1-T9, then the site upload policy (M18-T8). */
 const EXPECTED_POLICIES = [
   {
     PolicyName: 'AssumeCdkBootstrapRoles',
@@ -99,6 +114,7 @@ const EXPECTED_POLICIES = [
       ],
     },
   },
+  SITE_UPLOAD_POLICY,
 ];
 
 const EXISTING_PROVIDER = inAccount(':oidc-provider/token.actions.githubusercontent.com');
@@ -295,6 +311,68 @@ describe('create mode (-c cupmark:githubOidcProvider=create)', () => {
   it('passes every guard, with template validation on', () => {
     expect(formatViolations(checkApp(githubOidcApp({ providerMode: 'create', validateTemplates: true }).app))).toBe('');
     expect(formatViolations(checkApp(app))).toBe('');
+  });
+});
+
+describe('the site upload policy (M18-T8)', () => {
+  const policies = (templateOf(githubOidcApp().stack).Resources.DeployRole?.Properties.Policies ?? []) as { PolicyName: string; PolicyDocument: Json }[];
+
+  it('is the only addition: the bootstrap policy is unchanged, and nothing else is granted', () => {
+    expect(policies.map((p) => p.PolicyName)).toEqual(['AssumeCdkBootstrapRoles', 'UploadCupmarkSiteFiles']);
+    expect(policies[0]).toEqual(EXPECTED_POLICIES[0]);
+    expect(policies[1]).toEqual(SITE_UPLOAD_POLICY);
+    const actions = policies.flatMap((p) => (p.PolicyDocument.Statement as { Action: string | string[] }[]).flatMap((st) => [st.Action].flat()));
+    expect(actions.sort()).toEqual(['s3:DeleteObject', 's3:ListBucket', 's3:PutObject', 'sts:AssumeRole']);
+    // No read of objects, no bucket settings, no CloudFront (no invalidation), no Route 53.
+    expect(JSON.stringify(policies)).not.toMatch(/s3:GetObject|s3:PutBucket|s3:\*|cloudfront|route53|acm:/);
+  });
+
+  it('names only the site buckets: not the admin page, photo, backup or picture buckets', () => {
+    const match = (pattern: string, name: string): boolean =>
+      new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`).test(name);
+    const bucket = 'cupmark-*-site-*';
+    for (const ok of ['cupmark-dev-site-123456789012', 'cupmark-prod-site-123456789012']) expect(match(bucket, ok), ok).toBe(true);
+    for (const other of [
+      'cupmark-prod-admin-123456789012',
+      'cupmark-prod-photos-123456789012',
+      'cupmark-prod-backups-123456789012',
+      'cupmark-prod-deletion-log-123456789012',
+      'cupmark-catalogue-pictures-prod',
+      'cdk-cupmark-assets-123456789012-eu-central-1',
+    ]) {
+      expect(match(bucket, other), other).toBe(false);
+    }
+  });
+
+  it('is the same in import mode, so the role check compares it too', () => {
+    const imported = templateOf(githubOidcApp({ importMode: true }).stack).Resources.DeployRole?.Properties.Policies;
+    expect(imported).toEqual(policies);
+  });
+
+  it('a stage role may not name the site bucket wildcards', () => {
+    const violations = violationsAfter((stack) => {
+      new iam.Role(stack, 'Throwaway', {
+        roleName: 'cupmark-dev-throwaway',
+        assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
+        inlinePolicies: {
+          x: new iam.PolicyDocument({
+            statements: [new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: ['arn:aws:s3:::cupmark-*-site-*/*'] })],
+          }),
+        },
+      });
+    });
+    expectViolation(violations, 'iam', /cupmark-\*-site-\*\/\*" has a wildcard/);
+  });
+
+  it.each([
+    ['every Cupmark bucket', 'arn:aws:s3:::cupmark-*'],
+    ['every object of every Cupmark bucket', 'arn:aws:s3:::cupmark-*/*'],
+    ['another project\'s site buckets', 'arn:aws:s3:::other-*-site-*/*'],
+  ])('the deploy role may not name %s', (_label, resource) => {
+    const violations = githubOidcViolationsAfter((stack) => {
+      stack.role.addPropertyOverride('Policies.1.PolicyDocument.Statement.1.Resource', resource);
+    });
+    expectViolation(violations, 'iam', /has a wildcard|is not a Cupmark resource/);
   });
 });
 

@@ -4,10 +4,17 @@
 // CachingOptimized policy, which honours the Cache-Control the sync script sets), and the headers
 // policy is for a page with no script at all.
 //
-// No WAF, no custom domain or certificate (prod gets those in M18-T7), no Route 53, no access log
-// bucket, no CloudFront function or Lambda@Edge, no cache policy of our own. Every name starts
-// with `cupmark-<stage>-site`. The construct uploads no files: `scripts/deploy/site-sync.sh`
-// does, from the stack outputs.
+// No WAF, no Route 53, no access log bucket, no CloudFront function or Lambda@Edge, no cache
+// policy of our own. Every name starts with `cupmark-<stage>-site`. The construct uploads no
+// files: `scripts/deploy/site-sync.sh` does, from the stack outputs.
+//
+// Prod only (M18-T7, ADR 0094 point 4 and addendum 2): with the contexts `cupmark:siteDomain` and
+// `cupmark:siteCertificateArn` (from the `prod` environment secrets SITE_DOMAIN and
+// SITE_CERTIFICATE_ARN, never written in the repo), the distribution also answers the apex and
+// `www` names, with the certificate the owner created by hand in us-east-1, attached by ARN
+// (SNI only, TLSv1.2_2021). No ACM resource, no `Certificate.fromCertificateArn` (an imported
+// resource), no lookup: the two values are written into the distribution's L1 properties. The
+// guards in guards.ts allow exactly this on exactly this distribution.
 
 import { CfnOutput, Duration, RemovalPolicy } from 'aws-cdk-lib';
 import * as cloudfront from 'aws-cdk-lib/aws-cloudfront';
@@ -59,8 +66,57 @@ export const SITE_PERMISSIONS_POLICY = [
   'xr-spatial-tracking=()',
 ].join(', ');
 
+/** Context keys of the prod site's names and certificate (M18-T7). Both or neither; prod only. */
+export const SITE_DOMAIN_CONTEXT_KEY = 'cupmark:siteDomain';
+export const SITE_CERTIFICATE_ARN_CONTEXT_KEY = 'cupmark:siteCertificateArn';
+
+/** The distribution's comment, by which the guards find the one distribution that may carry the names. */
+export function siteDistributionComment(stage: StageName): string {
+  return `${NAME_PREFIX}${stage}-site`;
+}
+
+/** Only the stage that may carry the owner's names and certificate. */
+export const SITE_CUSTOM_DOMAIN_STAGE: StageName = 'prod';
+/** Viewer certificate settings of the prod site (ADR 0094 point 4). */
+export const SITE_SSL_SUPPORT_METHOD = 'sni-only';
+export const SITE_MINIMUM_PROTOCOL_VERSION = 'TLSv1.2_2021';
+/** CloudFront takes ACM certificates only from us-east-1 (ADR 0094 addendum, the one exception to invariant 6). */
+export const SITE_CERTIFICATE_REGION = 'us-east-1';
+
+/**
+ * An apex domain: lower-case labels, at least two, a letter-only top-level label, not starting
+ * with `www.` (the `www` name is added by the construct).
+ */
+const APEX_DOMAIN = /^(?=.{4,253}$)(?!www\.)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+export function isApexDomain(value: unknown): value is string {
+  return typeof value === 'string' && APEX_DOMAIN.test(value);
+}
+
+/** `arn:aws:acm:us-east-1:<account>:certificate/<uuid>`, for exactly that account. */
+export function isSiteCertificateArn(value: unknown, account: string): value is string {
+  if (typeof value !== 'string' || !/^\d{12}$/.test(account)) return false;
+  return new RegExp(
+    `^arn:aws:acm:${SITE_CERTIFICATE_REGION}:${account}:certificate/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`,
+  ).test(value);
+}
+
+/** The two names the prod distribution answers: the apex and `www`. */
+export function siteAliases(domainName: string): string[] {
+  return [domainName, `www.${domainName}`];
+}
+
+export interface SiteCustomDomain {
+  /** The apex; `www.` is added. Never written in the repo (GitHub environment secret SITE_DOMAIN). */
+  readonly domainName: string;
+  /** The owner's certificate in us-east-1 (GitHub environment secret SITE_CERTIFICATE_ARN). */
+  readonly certificateArn: string;
+}
+
 export interface CupmarkSiteProps {
   readonly stage: StageName;
+  /** Prod only (M18-T7): the apex and `www` names and the existing certificate. */
+  readonly customDomain?: SiteCustomDomain | undefined;
 }
 
 export class CupmarkSite extends Construct {
@@ -72,8 +128,11 @@ export class CupmarkSite extends Construct {
 
   public constructor(scope: Construct, id: string, props: CupmarkSiteProps) {
     super(scope, id);
-    const { stage } = props;
-    const name = `${NAME_PREFIX}${stage}-site`;
+    const { stage, customDomain } = props;
+    const name = siteDistributionComment(stage);
+    if (customDomain !== undefined && stage !== SITE_CUSTOM_DOMAIN_STAGE) {
+      throw new Error(`The site's domain and certificate are for ${SITE_CUSTOM_DOMAIN_STAGE} only, not ${stage}`);
+    }
 
     this.bucket = new s3.Bucket(this, 'Bucket', {
       ...privateBucketProps(),
@@ -133,6 +192,18 @@ export class CupmarkSite extends Construct {
         ttl: Duration.seconds(60),
       })),
     });
+
+    if (customDomain !== undefined) {
+      // L1 properties, not the L2 `certificate` prop: that would need an imported certificate
+      // resource (Certificate.fromCertificateArn), which the import guard forbids.
+      const cfn = this.distribution.node.defaultChild as cloudfront.CfnDistribution;
+      cfn.addPropertyOverride('DistributionConfig.Aliases', siteAliases(customDomain.domainName));
+      cfn.addPropertyOverride('DistributionConfig.ViewerCertificate', {
+        AcmCertificateArn: customDomain.certificateArn,
+        SslSupportMethod: SITE_SSL_SUPPORT_METHOD,
+        MinimumProtocolVersion: SITE_MINIMUM_PROTOCOL_VERSION,
+      });
+    }
 
     this.siteUrl = `https://${this.distribution.distributionDomainName}/`;
 

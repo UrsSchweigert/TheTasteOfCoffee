@@ -41,11 +41,11 @@ writeFileSync(join(bin, 'aws'), FAKE_AWS);
 chmodSync(join(bin, 'aws'), 0o755);
 
 let n = 0;
-function run(stage, { arn = USER_ARN, env = {}, site = realSite, actions = false } = {}) {
+function run(stage, { arn = USER_ARN, env = {}, site = realSite, actions = false, args = [] } = {}) {
   n += 1;
   const dir = join(work, `run${n}`);
   mkdirSync(dir);
-  const r = spawnSync('bash', [script, stage], {
+  const r = spawnSync('bash', [script, stage, ...args], {
     encoding: 'utf8',
     env: {
       PATH: `${bin}:/usr/bin:/bin:${dirname(process.execPath)}`,
@@ -143,7 +143,7 @@ test('an empty bucket deletes nothing', () => {
 });
 
 test('an unknown stage or no argument exits 2 before any call', () => {
-  for (const args of [[], ['staging'], ['dev', 'prod']]) {
+  for (const args of [[], ['staging'], ['dev', 'prod'], ['--allow-drafts'], ['prod', '--allow-drafts', '--allow-drafts'], ['prod', '--allow-draft'], ['prod', '--force']]) {
     const r = spawnSync('bash', [script, ...args], { encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, FAKE_DIR: work } });
     assert.equal(r.status, 2, args.join(' '));
   }
@@ -208,6 +208,56 @@ test('prod: refuses while a page has an open item or a draft marker, before any 
     assert.match(r.stderr, /privacy\.html/);
     assert.equal(r.calls.length, 0, 'no AWS call before the refusal');
   }
+});
+
+// The owner's override (2026-12-10): --allow-drafts, from the workflow input allow_drafts (default false).
+function draftSite() {
+  const site = cleanSite();
+  mkdirSync(join(site, 'de', 'privacy'), { recursive: true });
+  writeFileSync(join(site, 'privacy.html'), '<html><p class="todo">a</p><p class="draft wide">b</p><span class="tag todo">c</span></html>');
+  writeFileSync(join(site, 'de', 'privacy', 'index.html'), '<html><p class="todo">x</p></html>');
+  return site;
+}
+
+test('prod --allow-drafts: warns with each file and its number of markers, then publishes', () => {
+  const site = draftSite();
+  const r = run('prod', { arn: ROLE_ARN, actions: true, site, args: ['--allow-drafts'] });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /WARNING: --allow-drafts/);
+  assert.match(r.stderr, /^ {2}site\/privacy\.html: 3$/m);
+  assert.match(r.stderr, /^ {2}site\/de\/privacy\/index\.html: 1$/m);
+  assert.match(r.stdout, /::warning title=Drafts published::--allow-drafts: 4 open items or draft markers in 2 pages go to prod/);
+  assert.deepEqual(r.puts.map((c) => r.key(c)).sort(), ['de/privacy/', 'de/privacy/index.html', 'index.html', 'other.css', 'privacy.html']);
+  // The caller is still checked with the override.
+  assert.ok(r.calls.some((c) => c[0] === 'sts'));
+});
+
+test('prod --allow-drafts: the flag may come first; a clean site prints no warning', () => {
+  const r = spawnSync('bash', [script, '--allow-drafts', 'prod'], {
+    encoding: 'utf8',
+    env: { PATH: `${bin}:/usr/bin:/bin:${dirname(process.execPath)}`, HOME: work, FAKE_DIR: mkdtempSync(join(work, 'first-')), FAKE_ARN: ROLE_ARN, AWS_REGION: 'eu-central-1', FAKE_BUCKET: `cupmark-prod-site-${ACCOUNT}`, SITE_SYNC_SITE_DIR: cleanSite(), GITHUB_ACTIONS: 'true' },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.doesNotMatch(r.stderr + r.stdout, /WARNING|::warning/);
+});
+
+test('prod without --allow-drafts still refuses the same site, before any AWS call, and names the override', () => {
+  const r = run('prod', { arn: ROLE_ARN, actions: true, site: draftSite() });
+  assert.equal(r.status, 2);
+  assert.equal(r.calls.length, 0);
+  assert.match(r.stderr, /site\/privacy\.html/);
+  assert.match(r.stderr, /allow_drafts/);
+});
+
+test('--allow-drafts is refused for dev, and changes nothing about the caller checks', () => {
+  const dev = run('dev', { args: ['--allow-drafts'] });
+  assert.equal(dev.status, 2);
+  assert.match(dev.stderr, /prod only/);
+  assert.equal(dev.calls.length, 0);
+  // With the override, a wrong caller is still refused before any change.
+  const wrong = run('prod', { arn: OTHER_ARN, actions: true, site: draftSite(), args: ['--allow-drafts'] });
+  assert.equal(wrong.status, 2);
+  assert.equal(wrong.changed, 0);
 });
 
 test('prod: refuses the real site/ today (it still has open items); dev accepts it', () => {

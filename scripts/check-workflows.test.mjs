@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkWorkflow, STRICT_FILES } from './check-workflows.mjs';
+import { checkWorkflow, STRICT_FILES, URL_SCRIPTS } from './check-workflows.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHA = 'd23441a48e516b6c34aea4fa41551a30e30af803';
@@ -45,7 +45,7 @@ test('the committed ci.yml passes the strict check', () => {
 });
 
 test('every strict file is committed and passes with its own policy', () => {
-  assert.deepEqual([...STRICT_FILES.keys()].sort(), ['aws-oidc-check.yml', 'ci.yml', 'claude.yml', 'deploy.yml', 'ios-audits.yml', 'ios-newest-report.yml']);
+  assert.deepEqual([...STRICT_FILES.keys()].sort(), ['aws-oidc-check.yml', 'ci.yml', 'claude.yml', 'deploy.yml', 'ios-audits.yml', 'ios-newest-report.yml', 'site-prod.yml']);
   for (const [name, policy] of STRICT_FILES) {
     assert.deepEqual(checkWorkflow(readWorkflow(name), { strict: true, ...policy }), [], name);
   }
@@ -906,6 +906,83 @@ test('ci-ok: fails when any other job is not success, also when ios was rightly 
   }
 });
 
+// ---- The prod upload of the companion site (M18-T8, ADR 0094 point 6) ----
+
+const siteProd = createRequire(join(root, 'contracts', 'package.json'))('yaml').parse(readWorkflow('site-prod.yml'));
+
+test('site-prod.yml: by hand only, from main, one job in the environment prod with only id-token: write and contents: read', () => {
+  assert.deepEqual(Object.keys(siteProd.on), ['workflow_dispatch']);
+  assert.deepEqual(siteProd.on.workflow_dispatch.inputs, {
+    allow_drafts: {
+      description: 'Publish even though pages still have open items or draft markers (prints them as a warning)',
+      type: 'boolean',
+      default: false,
+      required: false,
+    },
+  });
+  assert.deepEqual(siteProd.permissions, {});
+  assert.deepEqual(Object.keys(siteProd.jobs), ['upload-prod']);
+  const job = siteProd.jobs['upload-prod'];
+  assert.equal(job.environment, 'prod');
+  assert.equal(job.if, "github.ref == 'refs/heads/main'");
+  assert.deepEqual(job.permissions, { 'id-token': 'write', contents: 'read' });
+  assert.deepEqual(job.concurrency, { group: 'site-prod', 'cancel-in-progress': false });
+  assert.deepEqual(STRICT_FILES.get('site-prod.yml'), { jobWrites: { 'upload-prod': ['id-token'] } });
+});
+
+test('site-prod.yml: checks the address, checks out, assumes the deploy role in eu-central-1, syncs prod, then smoke checks apex and www', () => {
+  const steps = siteProd.jobs['upload-prod'].steps;
+  const uses = (prefix) => steps.findIndex((st) => typeof st.uses === 'string' && st.uses.startsWith(prefix));
+  const runs = (text) => steps.findIndex((st) => typeof st.run === 'string' && st.run.includes(text));
+  const order = [runs('SITE_DOMAIN must be'), uses('actions/checkout@'), uses('aws-actions/configure-aws-credentials@'), runs('scripts/deploy/site-sync.sh'), runs('scripts/smoke/site.sh')];
+  assert.ok(order.every((i) => i >= 0), JSON.stringify(order));
+  assert.deepEqual([...order].sort((a, b) => a - b), order);
+  assert.equal(steps.length, 5);
+  assert.deepEqual(steps[uses('actions/checkout@')].with, { 'persist-credentials': false });
+  assert.deepEqual(steps[uses('aws-actions/configure-aws-credentials@')].with, {
+    'role-to-assume': '${{ secrets.AWS_DEPLOY_ROLE_ARN }}',
+    'aws-region': 'eu-central-1',
+    'role-session-name': 'cupmark-site-prod',
+  });
+  // The override reaches the script only when the input is exactly true.
+  const sync = steps[runs('scripts/deploy/site-sync.sh')];
+  assert.deepEqual(sync.env, { ALLOW_DRAFTS: '${{ inputs.allow_drafts }}' });
+  assert.match(sync.run, /if \[ "\$ALLOW_DRAFTS" = "true" \]; then\n\s+scripts\/deploy\/site-sync\.sh prod --allow-drafts\n\s*else\n\s+scripts\/deploy\/site-sync\.sh prod\n\s*fi/);
+  const smoke = steps[runs('scripts/smoke/site.sh')];
+  assert.deepEqual(smoke.env, { SITE_DOMAIN: '${{ secrets.SITE_DOMAIN }}' });
+  assert.match(smoke.run, /scripts\/smoke\/site\.sh "https:\/\/\$SITE_DOMAIN"\n/);
+  assert.match(smoke.run, /scripts\/smoke\/site\.sh "https:\/\/www\.\$SITE_DOMAIN"/);
+  // The address check masks it and fails without it; it is never echoed in clear.
+  const check = steps[runs('SITE_DOMAIN must be')];
+  assert.deepEqual(check.env, { SITE_DOMAIN: '${{ secrets.SITE_DOMAIN }}' });
+  assert.match(check.run, /echo "::add-mask::\$SITE_DOMAIN"/);
+  for (const st of steps) {
+    if (typeof st.run !== 'string') continue;
+    for (const line of st.run.split('\n').filter((l) => /\becho\b/.test(l) && l.includes('$SITE_DOMAIN'))) {
+      assert.match(line, /::add-mask::/, line);
+    }
+  }
+  // Only these secrets and no variable reach the job; no domain is written in the file.
+  const text = readWorkflow('site-prod.yml');
+  assert.deepEqual([...new Set(text.match(/\b(?:secrets|vars)\.[A-Z_]+/g))].sort(), ['secrets.AWS_DEPLOY_ROLE_ARN', 'secrets.SITE_DOMAIN']);
+  const code = text.split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n');
+  assert.doesNotMatch(code, /cloudfront|route53|cdk (deploy|destroy|bootstrap)|npm (ci|install)/);
+});
+
+test('site-prod.yml: the address check accepts an apex and refuses anything else', () => {
+  const check = siteProd.jobs['upload-prod'].steps.find((st) => typeof st.run === 'string' && st.run.includes('SITE_DOMAIN must be'));
+  const runCheck = (value) =>
+    spawnSync('bash', ['-c', check.run], { encoding: 'utf8', env: { PATH: '/usr/bin:/bin', SITE_DOMAIN: value } });
+  const ok = runCheck('cupmark-site.example.org');
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.match(ok.stdout, /::add-mask::cupmark-site\.example\.org/);
+  for (const bad of ['', 'https://cupmark-site.example.org', 'www.cupmark-site.example.org', 'Cupmark-Site.example.org', 'cupmark-site.example.org/', 'localhost']) {
+    const r = runCheck(bad);
+    assert.equal(r.status, 1, bad);
+    assert.match(r.stdout, /::error title=(No|Bad) site address::/);
+  }
+});
+
 // ---- The deploy workflow (M1-T7, ADR 0019) ----
 
 const deploy = createRequire(join(root, 'contracts', 'package.json'))('yaml').parse(readWorkflow('deploy.yml'));
@@ -943,6 +1020,18 @@ jobs:
   has(check(job(undefined, 'scripts/smoke/health.sh dev')), 'must name the job\'s environment (none)');
   // Advisory files report it too.
   has(checkWorkflow(job('dev', 'npx cdk deploy --all'), { strict: false }), 'cdk deploy --all');
+  // M18-T8: the site smoke check takes a quoted https address, not a stage, in a job with an environment.
+  assert.deepEqual(URL_SCRIPTS, ['scripts/smoke/site.sh']);
+  assert.deepEqual(check(job('prod', 'scripts/smoke/site.sh "https://$SITE_DOMAIN"')), []);
+  assert.deepEqual(check(job('dev', 'scripts/smoke/site.sh "https://$SITE_URL"')), []);
+  has(check(job('prod', 'scripts/smoke/site.sh prod')), 'must be given a quoted https:// address');
+  has(check(job('prod', 'scripts/smoke/site.sh http://$SITE_DOMAIN')), 'must be given a quoted https:// address');
+  has(check(job('prod', 'scripts/smoke/site.sh')), 'must be given a quoted https:// address');
+  has(check(job(undefined, 'scripts/smoke/site.sh "https://$SITE_DOMAIN"')), 'in a job with the environment dev or prod');
+  // The sync script is a stage script like the others.
+  assert.deepEqual(check(job('prod', 'scripts/deploy/site-sync.sh prod --allow-drafts')), []);
+  has(check(job('prod', 'scripts/deploy/site-sync.sh dev')), 'must name the job\'s environment (prod)');
+  has(check(job('prod', 'scripts/deploy/site-sync.sh --allow-drafts prod')), 'must name the job\'s environment (prod)');
 });
 
 test('deploy.yml: dev after CI on main, prod and rollbacks only by hand', () => {
@@ -994,7 +1083,9 @@ for (const [stage, id] of Object.entries(DEPLOY_JOBS)) {
     const deployStep = steps[runs('scripts/deploy/deploy-stage.sh')];
     assert.equal(deployStep.run, `scripts/deploy/deploy-stage.sh ${stage}`);
     // The mailbox is an environment secret (masked); a variable would be printed in clear.
-    assert.deepEqual(deployStep.env, { OFF_CONTACT: '${{ secrets.OFF_CONTACT }}', OFF_LOOKUP_CAP: '${{ vars.OFF_LOOKUP_CAP }}' });
+    // M18-T7: prod also gets the site's apex and certificate, as secrets.
+    const site = stage === 'prod' ? { SITE_DOMAIN: '${{ secrets.SITE_DOMAIN }}', SITE_CERTIFICATE_ARN: '${{ secrets.SITE_CERTIFICATE_ARN }}' } : {};
+    assert.deepEqual(deployStep.env, { OFF_CONTACT: '${{ secrets.OFF_CONTACT }}', OFF_LOOKUP_CAP: '${{ vars.OFF_LOOKUP_CAP }}', ...site });
     assert.equal(steps[0].name, 'Re-check the gate', 'the re-check is the first step');
     assert.deepEqual(steps[0].env, {
       DEPLOY_ENABLED: '${{ vars.CUPMARK_DEPLOY_ENABLED }}',
@@ -1009,6 +1100,7 @@ for (const [stage, id] of Object.entries(DEPLOY_JOBS)) {
     assert.deepEqual([...new Set(text.match(/\b(?:secrets|vars)\.[A-Z_]+/g))].sort(), [
       'secrets.AWS_DEPLOY_ROLE_ARN',
       'secrets.OFF_CONTACT',
+      ...(stage === 'prod' ? ['secrets.SITE_CERTIFICATE_ARN', 'secrets.SITE_DOMAIN'] : []),
       'vars.CUPMARK_DEPLOY_ENABLED',
       'vars.OFF_LOOKUP_CAP',
     ]);
@@ -1016,10 +1108,21 @@ for (const [stage, id] of Object.entries(DEPLOY_JOBS)) {
 }
 
 test('deploy.yml: the prod job is the dev job with dev replaced by prod (they cannot drift apart)', () => {
-  const asProd = JSON.stringify(deploy.jobs['deploy-dev'].steps).replaceAll('dev', 'prod');
-  assert.equal(JSON.stringify(deploy.jobs['deploy-prod'].steps), asProd);
-  const { if: devIf, ...devRest } = deploy.jobs['deploy-dev'];
-  const { if: prodIf, ...prodRest } = deploy.jobs['deploy-prod'];
+  // The one planned difference (M18-T7): the prod deploy step also gets SITE_DOMAIN and SITE_CERTIFICATE_ARN.
+  const withoutSite = (job) => ({
+    ...job,
+    steps: job.steps.map((st) => {
+      if (st.env === undefined) return st;
+      const { SITE_DOMAIN: _d, SITE_CERTIFICATE_ARN: _a, ...env } = st.env;
+      return { ...st, env };
+    }),
+  });
+  const devJob = deploy.jobs['deploy-dev'];
+  const prodJob = withoutSite(deploy.jobs['deploy-prod']);
+  const asProd = JSON.stringify(devJob.steps).replaceAll('dev', 'prod');
+  assert.equal(JSON.stringify(prodJob.steps), asProd);
+  const { if: devIf, ...devRest } = devJob;
+  const { if: prodIf, ...prodRest } = prodJob;
   assert.equal(JSON.stringify(prodRest), JSON.stringify(devRest).replaceAll('dev', 'prod'));
   assert.equal(prodIf, `github.event_name == 'workflow_dispatch' && ${devIf.replace("'dev'", "'prod'")}`);
 });

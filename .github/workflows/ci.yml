@@ -205,6 +205,10 @@ jobs:
       # The companion page in site/ stays static and true to the decisions (M2-T38).
       - name: Companion page tests
         run: node --test scripts/site.test.mjs
+      # No file outside docs/ and backlog/ names an unknown domain; the owner's site domain
+      # reaches prod only through the environment secret SITE_DOMAIN (M18-T7, ADR 0094).
+      - name: Domain names
+        run: node --test scripts/repo-domains.test.mjs
       # The reference recipe set stays numbers and vocabulary ids only (M2-T46).
       - name: Reference recipe tests
         run: node --test scripts/reference-recipes.test.mjs

@@ -101,8 +101,8 @@ else if (has('iam list-open-id-connect-providers ')) out(['arn:aws:iam::' + ACCO
 else if (has('iam get-open-id-connect-provider ')) out(['sts.amazonaws.com']);
 else if (has('iam get-role ') && has('Role.AssumeRolePolicyDocument')) out(state.trust);
 else if (has('iam get-role ') && has('Role.{')) out({ RoleName: 'CupmarkGitHubDeploy', Path: '/', MaxSessionDuration: 3600, Description: 'Cupmark GitHub Actions OIDC deploy role (CDK bootstrap roles only)', PermissionsBoundary: null, Tags: state.tagged ? [{ Key: 'project', Value: 'cupmark' }] : null });
-else if (has('iam list-role-policies ')) out([fixtures.policyName]);
-else if (has('iam get-role-policy ')) out(fixtures.policy);
+else if (has('iam list-role-policies ')) out(Object.keys(fixtures.policies));
+else if (has('iam get-role-policy ')) out(fixtures.policies[args[args.indexOf('--policy-name') + 1]]);
 else if (has('iam list-attached-role-policies ')) out([]);
 else if (has('iam update-assume-role-policy ')) {
   const file = args[args.indexOf('--policy-document') + 1].replace(/^file:\\/\\//, '');
@@ -159,7 +159,8 @@ function runScript(args: string[], change: (s: State) => void = () => undefined,
   change(state);
   writeFileSync(join(dir, 'state.json'), JSON.stringify(state));
   const policies = ROLE.Policies as { PolicyName: string; PolicyDocument: unknown }[];
-  writeFileSync(join(dir, 'fixtures.json'), JSON.stringify({ policyName: policies[0]?.PolicyName, policy: policies[0]?.PolicyDocument }));
+  // Every inline policy of the template (the bootstrap roles, and the site upload of M18-T8), by name.
+  writeFileSync(join(dir, 'fixtures.json'), JSON.stringify({ policies: Object.fromEntries(policies.map((p) => [p.PolicyName, p.PolicyDocument])) }));
   writeFileSync(join(dir, 'import.json'), JSON.stringify(IMPORT_TEMPLATE));
   writeFileSync(join(dir, 'committed.json'), JSON.stringify(COMMITTED_TEMPLATE));
   writeFileSync(join(bin, 'aws'), `#!${process.execPath}\n${FAKE_AWS}`);
