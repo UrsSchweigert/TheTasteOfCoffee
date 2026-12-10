@@ -240,3 +240,23 @@ footer.site { margin-top: 0; }
 
 /* Top banner: the product is still in development. */
 .devbanner { background: #f0a43a; color: #2a1810; text-align: center; font-size: .95rem; line-height: 1.4; padding: .5rem 1rem; }
+/* Photo atmosphere: faint duotone photographs (assets/bg, already tinted to espresso and cream) behind some home sections.
+   Decorative img elements (empty alt, aria-hidden): out of flow, no pointer events, behind the content. If a rule or file is missing the section keeps its flat tone. */
+.photo { isolation: isolate; overflow: hidden; }
+img.bg { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; max-width: none; object-fit: cover; z-index: -1; pointer-events: none; opacity: var(--o, .1); transform: scale(1.15); -webkit-mask-image: var(--fade, none); mask-image: var(--fade, none); }
+img.bg.fl { --fade: linear-gradient(90deg, transparent 0%, #000 65%); }
+img.bg.fr { --fade: linear-gradient(270deg, transparent 0%, #000 65%); }
+.hero img.bg { object-position: 30% 40%; --o: .26; }
+#shelf img.bg { object-position: 50% 62%; --o: .15; }
+#community img.bg { object-position: 50% 35%; --o: .2; }
+#personal img.bg { object-position: 50% 30%; --o: .13; }
+#discover img.bg { object-position: 50% 45%; --o: .11; }
+.band img.bg { object-position: center; --o: .2; }
+@media (prefers-color-scheme: dark) {
+  #discover img.bg { --o: .1; }
+}
+@media (max-width: 47.99rem) {
+  img.bg.fl, img.bg.fr { --fade: linear-gradient(0deg, transparent 0%, #000 75%); }
+  img.bg { transform: scale(1.1); }
+}
+@media print { img.bg { display: none; } }

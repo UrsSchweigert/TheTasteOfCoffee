@@ -250,7 +250,7 @@ for (const [url, lang] of all) {
       assert.match(tag, /\sheight="\d+"/, tag);
       const src = tag.match(/\ssrc="([^"]+)"/)?.[1];
       assert.ok(src && src.startsWith('/assets/') && existsSync(assetPath(src)), `no local file for ${tag}`);
-      if (i > 2) assert.match(tag, /loading="lazy"/, `below the fold (after the three hero pictures), not lazy: ${tag}`);
+      if (i > 3 || tag.includes("aria-hidden")) assert.match(tag, /loading="lazy"/, `below the fold (after the hero picture, its backdrop, the signature and the phone) or decorative, not lazy: ${tag}`);
     });
     // a CSS phone frame is one role="img" box with the described picture inside
     for (const m of html.matchAll(/<div class="phone[^"]*"([^>]*)>(.*?)<\/div>/g)) {
@@ -384,5 +384,34 @@ test('site: no picture of the site shows the former working name (checked by han
     const h = b.readUInt16LE(28) & 0x3fff;
     assert.equal(w, 660);
     assert.ok(h <= 680, `shelf-${lang}.webp is ${h} px high`);
+  }
+});
+
+test('site: photo backgrounds are decorative img layers, small, local and listed in their README', () => {
+  assert.doesNotMatch(css, /url\(/);
+  const rule = css.match(/img\.bg \{[^}]*\}/)[0];
+  assert.match(rule, /pointer-events: none/);
+  assert.match(rule, /z-index: -1/);
+  assert.match(rule, /position: absolute/);
+  const readme = readFileSync(join(site, 'assets', 'bg', 'README.md'), 'utf8');
+  assert.match(readme, /AI-generated/);
+  assert.doesNotMatch(readme, /Cupmark/);
+  for (const f of readdirSync(join(site, 'assets', 'bg')).filter((n) => n.endsWith('.webp'))) {
+    assert.ok(readme.includes(f), `${f} is not described`);
+    assert.ok(statSync(join(site, 'assets', 'bg', f)).size < 120_000, `${f} is too heavy`);
+  }
+  for (const [lang, html] of Object.entries(home)) {
+    const layers = [...html.matchAll(/<img class="bg[^>]*>/g)].map((m) => m[0]);
+    assert.equal(layers.length, 6, `${lang}: six photo layers`);
+    for (const l of layers) {
+      assert.match(l, /alt=""/);
+      assert.match(l, /aria-hidden="true"/);
+      assert.match(l, /src="\/assets\/bg\/[a-z-]+\.webp"/);
+      assert.ok(existsSync(assetPath(l.match(/src="([^"]+)"/)[1])));
+    }
+    for (const m of html.matchAll(/<img class="art"[^>]*>/g)) assert.match(m[0], /alt=""/);
+    const refs = new Set([...html.matchAll(/(?:src|href)="(\/[^"#]*\.(?:webp|jpg|png|css|svg))"/g)].map((m) => m[1]));
+    const total = Buffer.byteLength(html) + [...refs].reduce((n, u) => n + statSync(assetPath(u)).size, 0);
+    assert.ok(total < 1_200_000, `${lang} home is ${total} bytes`);
   }
 });
