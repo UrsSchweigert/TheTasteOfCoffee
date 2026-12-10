@@ -856,6 +856,20 @@ enum L10n {
     static var whatsNewHideForVersion: LocalizedStringKey { "whats_new.hide_for_version" }
     static var whatsNewGotIt: LocalizedStringKey { "whats_new.got_it" }
     static var settingsWhatsNewRow: LocalizedStringKey { "settings.whats_new" }
+    // Test data of TestFlight builds (M7-T144).
+    static var settingsTestDataRow: LocalizedStringKey { "settings.test_data" }
+    static var testDataTitle: LocalizedStringKey { "test_data.title" }
+    static var testDataAdd: LocalizedStringKey { "test_data.add" }
+    static var testDataRemove: LocalizedStringKey { "test_data.remove" }
+    static var testDataHint: LocalizedStringKey { "test_data.hint" }
+    static var testDataRemoveConfirmTitle: LocalizedStringKey { "test_data.remove.confirm.title" }
+    static var testDataRemoveConfirmMessage: LocalizedStringKey { "test_data.remove.confirm.message" }
+    static var testDataAdded: LocalizedStringKey { "test_data.added" }
+    static var testDataAlreadyThere: LocalizedStringKey { "test_data.already_there" }
+    static var testDataRemoved: LocalizedStringKey { "test_data.removed" }
+    static var testDataFailed: LocalizedStringKey { "test_data.failed" }
+    /// "2 test bags, 9 brews"; the catalog value places the two numbers, both `%@`.
+    static func testDataSummary(_ bags: String, _ brews: String, bundle: Bundle = .main) -> String { String(localized: "test_data.summary \(bags) \(brews)", bundle: bundle) }
     static var whatsNewV010Line1: LocalizedStringKey { "whats_new.v0_1_0.line1" }
     static var whatsNewV010Line2: LocalizedStringKey { "whats_new.v0_1_0.line2" }
     static var whatsNewV010Line3: LocalizedStringKey { "whats_new.v0_1_0.line3" }

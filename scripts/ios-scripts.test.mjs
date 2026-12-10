@@ -10,6 +10,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES, loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import { loadOpenApi } from '../contracts/lib/openapi.mjs';
+import { checkFolder, checkSvg, pathBounds } from '../art/icons/check-icons.mjs';
+import { ORDER as ICON_ORDER } from '../art/icons/src/icons.mjs';
 import {
   GENERATED_FILE,
   PROJECT_FILE,
@@ -3043,9 +3045,12 @@ test('the art README states the rights and the open licence check, and scripts/a
   }
   assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /NODE_USE_ENV_PROXY=1/);
   assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /sync_mode/);
-  for (const file of files) {
+  // recursive: scripts/art/tutorials/ (M10-T3) holds the tutorial picture script, its prompts and fixtures
+  const allFiles = readdirSync(directory, { recursive: true }).filter((f) => statSync(join(directory, f)).isFile());
+  for (const file of allFiles) {
     const text = readFileSync(join(directory, file), 'utf8');
-    assert.doesNotMatch(text, /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
+    // picture names (tutorial_<method>_<step>, M10-T3) are long snake_case words, not tokens
+    assert.doesNotMatch(text.replace(/tutorial_[a-z0-9_]+/g, ''), /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
     assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, `${file}: a key-like id`);
     assert.doesNotMatch(text, /authorization['"]?\s*[:=]\s*['"`]?[A-Za-z0-9_-]{8,}/i, `${file}: an Authorization header with a value`);
     assert.doesNotMatch(text, /\/tmp\/|\/home\//, `${file}: an absolute path`);
@@ -3131,6 +3136,7 @@ const SCREEN_STRUCTS = {
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
   // M9-T5: Settings > Brewing methods.
   'Settings/BrewMethodsScreen.swift': ['BrewMethodsScreen'],
+  'Settings/TestData/TestDataScreen.swift': ['TestDataScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen'],
   'Shelf/ShelfScreen.swift': ['ShelfScreen'],
   'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],
@@ -4167,4 +4173,62 @@ test('the title screen and Settings draw an SF Symbol only as a chevron (M14-T42
     'Brew/BrewFormScreen.swift': 'Image(systemName: "arrow.clockwise")',
   };
   assert.deepEqual(systemSymbolProblems(bad).map((p) => p.split(':')[0]), ['Home/HomeColumn.swift', 'Settings/SettingsScreen.swift']);
+});
+
+test('the icon drawings of art/icons/svg follow the grid rules (M14-T43 part 1)', () => {
+  const dir = join(repoRoot, 'art', 'icons', 'svg');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.svg')).sort();
+  assert.ok(files.length >= 29, `${files.length} icons`);
+  assert.deepEqual(files.map((f) => f.replace(/\.svg$/, '')), [...ICON_ORDER].sort(), 'one SVG per drawing');
+  const iconSets = readdirSync(join(repoRoot, 'ios', 'Cupmark', 'Assets.xcassets')).filter((n) => /^Icon.*\.imageset$/.test(n)).map((n) => n.replace('.imageset', ''));
+  for (const name of iconSets) assert.ok(files.includes(`${name}.svg`), `${name} has a drawing`);
+  for (const f of files) assert.deepEqual(checkSvg(readFileSync(join(dir, f), 'utf8')), [], f);
+  assert.deepEqual(checkFolder(dir), []);
+  const run = spawnSync(process.execPath, [join(repoRoot, 'art', 'icons', 'check-icons.mjs')], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test('every icon stays inside the 2 pt clear space, round caps included (M14-T43)', () => {
+  const dir = join(repoRoot, 'art', 'icons', 'svg');
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.svg'))) {
+    const d = /<path\b[^>]*\bd="([^"]+)"/.exec(readFileSync(join(dir, f), 'utf8'))[1];
+    const b = pathBounds(d);
+    for (const v of [b.minX, b.minY]) assert.ok(v >= 2 - 0.002, `${f} starts at ${v}`);
+    for (const v of [b.maxX, b.maxY]) assert.ok(v <= 22 + 0.002, `${f} ends at ${v}`);
+  }
+  // The bounds are measured, not guessed: a capsule from x 2.75 to 12 with a 0.75 cap spans 2 to 12.75.
+  const b = pathBounds('M2.75 11.25L12 11.25A0.75 0.75 0 0 1 12 12.75L2.75 12.75A0.75 0.75 0 0 1 2.75 11.25Z');
+  assert.ok(Math.abs(b.minX - 2) < 0.01 && Math.abs(b.maxX - 12.75) < 0.01 && Math.abs(b.minY - 11.25) < 0.01);
+  const tmp = mkdtempSync(join(tmpdir(), 'icons-'));
+  try {
+    writeFileSync(join(tmp, 'IconBad.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M0.22 5L5 5L5 6L0.22 6Z"/></svg>');
+    const bad = spawnSync(process.execPath, [join(repoRoot, 'art', 'icons', 'check-icons.mjs'), tmp], { encoding: 'utf8' });
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /IconBad\.svg: leaves the 2 pt clear space/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('the SVG check fails on a wrong viewBox, a second colour, an image, text, a gradient, opacity and a stroke', () => {
+  const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M3 3L5 3L5 5Z"/></svg>';
+  assert.deepEqual(checkSvg(ok), []);
+  const bad = {
+    'viewBox is not': ok.replace('0 0 24 24', '0 0 32 32'),
+    'more than one colour': ok.replace('</svg>', '<path fill="#f00" d="M3 3L5 3L5 5Z"/></svg>'),
+    'contains <image>': ok.replace('</svg>', '<image href="a.png"/></svg>'),
+    'contains <text>': ok.replace('</svg>', '<text>a</text></svg>'),
+    'gradient': ok.replace('</svg>', '<linearGradient id="g"/></svg>'),
+    'opacity': ok.replace('fill="#000"', 'fill="#000" opacity="0.5"'),
+    'contains a stroke': ok.replace('fill="#000"', 'fill="#000" stroke="#000"'),
+  };
+  for (const [needle, text] of Object.entries(bad)) assert.ok(checkSvg(text).some((p) => p.includes(needle)), needle);
+});
+
+test('the icon preview sheet shows every new icon and states the format', () => {
+  const html = readFileSync(join(repoRoot, 'docs', 'design', 'icon-set-preview.html'), 'utf8');
+  for (const name of ICON_ORDER) assert.ok(html.includes(`<symbol id="${name}"`), `${name} on the sheet`);
+  assert.match(html, /Format chosen: plain SVG/);
+  assert.match(html, /Bold Text/);
+  assert.ok(!/<image\b/.test(html) && !/https?:\/\/(?!www\.w3\.org)/.test(html), 'self-contained');
 });

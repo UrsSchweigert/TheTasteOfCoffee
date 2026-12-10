@@ -1,0 +1,24 @@
+{
+  "kind": "tutorials",
+  "version": 1,
+  "vocabulary_version": 7,
+  "note": "Small test fixture in the real shape of contracts/reference/tutorials.v1.json.",
+  "tutorials": {
+    "alpha": [
+      { "id": "heat", "picture": "tutorial_alpha_heat", "safety": true },
+      { "id": "grind", "picture": "tutorial_alpha_grind", "safety": false },
+      { "id": "pour", "picture": "tutorial_alpha_pour", "safety": false }
+    ],
+    "beta": [
+      { "id": "heat", "picture": "tutorial_alpha_heat", "safety": true },
+      { "id": "fill", "picture": "tutorial_beta_fill", "safety": false }
+    ],
+    "gamma": [
+      { "id": "rinse", "picture": "tutorial_gamma_rinse", "safety": false },
+      { "id": "press", "picture": "tutorial_gamma_press", "safety": false }
+    ],
+    "delta": [
+      { "id": "clean", "picture": "tutorial_delta_clean", "safety": false }
+    ]
+  }
+}

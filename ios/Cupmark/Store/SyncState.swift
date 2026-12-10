@@ -1,6 +1,8 @@
 import Foundation
 
-/// Where a local item stands against the server. Stored as its raw value
+/// Where a local item stands against the server. A local-only item (`LocalOnlyMark`, M7-T144) is the exception to the
+/// pairing of state and outbox: a brew added to a test bag stays `pendingCreate` (and an edited test row `pendingUpdate`)
+/// with no operation, for good, because nothing is ever queued for it. Nothing reads such a state as "changes waiting". Stored as its raw value
 /// (`syncStateRaw`), never as an enum attribute, so predicates can compare plain strings.
 enum SyncState: String, CaseIterable, Sendable {
     /// The server has the same values.

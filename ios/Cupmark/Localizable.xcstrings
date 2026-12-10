@@ -17254,6 +17254,222 @@
         }
       }
     },
+    "settings.test_data" : {
+      "comment" : "Row in Settings of a test build that opens the test data screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test data"
+          }
+        }
+      }
+    },
+    "test_data.title" : {
+      "comment" : "Title of the test data screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test data"
+          }
+        }
+      }
+    },
+    "test_data.add" : {
+      "comment" : "Button that adds a few test bags with rated brews to this phone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testpackungen und Brews hinzufügen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add test bags and brews"
+          }
+        }
+      }
+    },
+    "test_data.remove" : {
+      "comment" : "Button that removes the test bags and brews again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testdaten entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove test data"
+          }
+        }
+      }
+    },
+    "test_data.hint" : {
+      "comment" : "Note under the buttons of the test data screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur auf diesem Gerät. Nichts wird gesendet oder synchronisiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only on this phone. Nothing is sent or synced."
+          }
+        }
+      }
+    },
+    "test_data.remove.confirm.title" : {
+      "comment" : "Title of the confirmation before the test data is removed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testdaten entfernen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove test data?"
+          }
+        }
+      }
+    },
+    "test_data.remove.confirm.message" : {
+      "comment" : "Message of that confirmation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Testpackungen und ihre Brews werden gelöscht. Deine eigenen Packungen bleiben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test bags and their brews are deleted. Your own bags stay."
+          }
+        }
+      }
+    },
+    "test_data.added" : {
+      "comment" : "Shown after the test data was added.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testdaten hinzugefügt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test data added."
+          }
+        }
+      }
+    },
+    "test_data.already_there" : {
+      "comment" : "Shown when the test data was added before.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Testdaten sind schon da."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The test data is already there."
+          }
+        }
+      }
+    },
+    "test_data.removed" : {
+      "comment" : "Shown after the test data was removed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Testdaten entfernt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test data removed."
+          }
+        }
+      }
+    },
+    "test_data.failed" : {
+      "comment" : "Shown when adding or removing the test data did not work.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das hat nicht geklappt. Bitte versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That did not work. Please try again."
+          }
+        }
+      }
+    },
+    "test_data.summary %@ %@" : {
+      "comment" : "Count line of the test data screen: the number of test bags, then the number of brews.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Testpackungen, %2$@ Brews"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ test bags, %2$@ brews"
+          }
+        }
+      }
+    },
     "settings.whats_new" : {
       "comment" : "Row in the About group of Settings that opens \"What's new\" again.",
       "extractionState" : "manual",
