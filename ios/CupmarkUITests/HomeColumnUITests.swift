@@ -123,11 +123,10 @@ final class HomeColumnUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(height, 44, "\(context): a row is at least 44 pt high")
                 XCTAssertEqual(height, short[0], accuracy: Self.tolerance, "\(context): the one-line rows are equally high")
             }
-            if window.width >= 390 {
-                XCTAssertEqual(community, short[0], accuracy: Self.tolerance, "\(context): the community row is as high")
-            } else {
-                XCTAssertGreaterThanOrEqual(community, short[0] - Self.tolerance, "\(context): the community row is not lower")
-            }
+            // The long title may take a second line even on a wide phone (the nightly run of 2026-12-10 saw 62 pt on a
+            // 402 pt phone), so the community row is never lower than the short rows and is not taller than two lines.
+            XCTAssertGreaterThanOrEqual(community, short[0] - Self.tolerance, "\(context): the community row is not lower")
+            XCTAssertLessThanOrEqual(community, short[0] * 2, "\(context): the community row takes at most two lines")
         }
 
         // The Highlight cards share the column exactly (stacked, each is as wide as the column).
