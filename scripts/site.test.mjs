@@ -369,7 +369,9 @@ test('site: the owner open items of the pages are still there', () => {
   assert.match(read('/'), /<!-- TODO store link: replace # with the App Store URL -->/);
   assert.match(read('/de/'), /<!-- TODO store link: # durch die App-Store-URL ersetzen -->/);
   assert.match(read('/tester/'), /class="todo">TODO owner: replace the link with the public TestFlight link once it exists</);
-  assert.match(read('/tester/'), /class="todo">TODO owner: contact email</);
+  // the contact email was given by the owner on 2026-12-10 and is no longer an open item
+  assert.match(read('/tester/'), /href="mailto:info@derschweigert\.de"/);
+  assert.match(read('/de/tester/'), /href="mailto:info@derschweigert\.de"/);
   assert.match(read('/offers/'), /class="todo">TODO mark offers as live once they are</);
 });
 
