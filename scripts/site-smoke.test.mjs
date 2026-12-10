@@ -59,7 +59,7 @@ function good() {
   return {
     [`https://${HOST}/`]: page('en'),
     [`https://${HOST}/de/`]: page('de'),
-    [`https://${HOST}/style.css`]: page('', 'text/css'),
+    [`https://${HOST}/css/site.css`]: page('', 'text/css'),
     [`http://${HOST}/`]: { status: 301, headers: { Location: `https://${HOST}/` }, body: '' },
     [`https://${HOST}/does-not-exist-cupmark-smoke/`]: { ...page('en'), status: 404 },
     [`https://${HOST}/README.md`]: { ...page('en'), status: 404 },
@@ -92,7 +92,7 @@ const patch = (routes, url, change) => {
 test('a passing site exits 0 and names every check', () => {
   const r = run(good());
   assert.equal(r.status, 0, r.stderr);
-  for (const s of ['ok /', 'ok /de/', 'ok /style.css', 'ok http redirect', 'passed']) assert.match(r.stdout, new RegExp(s.replace('/', '\\/')));
+  for (const s of ['ok /', 'ok /de/', 'ok /css/site.css', 'ok http redirect', 'passed']) assert.match(r.stdout, new RegExp(s.replace('/', '\\/')));
 });
 
 test('a trailing slash on the address is accepted', () => {
@@ -123,14 +123,14 @@ test('/de/ must be lang de', () => {
   assert.match(missing.stderr, /FAIL: \/de\/: expected 200, got 404/);
 });
 
-test('/style.css must be 200 text/css', () => {
-  const r = run(patch(good(), `https://${HOST}/style.css`, (x) => ({ headers: { ...x.headers, 'Content-Type': 'text/html' } })));
+test('/css/site.css must be 200 text/css', () => {
+  const r = run(patch(good(), `https://${HOST}/css/site.css`, (x) => ({ headers: { ...x.headers, 'Content-Type': 'text/html' } })));
   assert.equal(r.status, 1);
-  assert.match(r.stderr, /FAIL: \/style\.css: expected content type text\/css/);
+  assert.match(r.stderr, /FAIL: \/css\/site\.css: expected content type text\/css/);
 });
 
 test('each security header is required on every answer, the 404s included', () => {
-  for (const url of [`https://${HOST}/`, `https://${HOST}/de/`, `https://${HOST}/style.css`, `https://${HOST}/README.md`]) {
+  for (const url of [`https://${HOST}/`, `https://${HOST}/de/`, `https://${HOST}/css/site.css`, `https://${HOST}/README.md`]) {
     const path = url.slice(`https://${HOST}`.length);
     for (const [header, re] of [
       ['Content-Security-Policy', /content security policy/],
@@ -162,7 +162,7 @@ test('a different content security policy, HSTS with includeSubDomains or preloa
 });
 
 test('a Set-Cookie on any answer fails', () => {
-  for (const path of ['/', '/de/', '/style.css', '/README.md']) {
+  for (const path of ['/', '/de/', '/css/site.css', '/README.md']) {
     const r = run(patch(good(), `https://${HOST}${path}`, (x) => ({ headers: { ...x.headers, 'Set-Cookie': 'a=b' } })));
     assert.equal(r.status, 1, path);
     assert.match(r.stderr, /sets a cookie/);
@@ -195,7 +195,7 @@ test('a failed request is named, and only the first failure is reported', () => 
   assert.match(r.stderr, /FAIL: \/de\/: the request failed/);
   assert.equal(r.stderr.match(/FAIL/g).length, 1);
   // Two things wrong: the first one in order is the one named.
-  const two = patch(patch(good(), `https://${HOST}/`, () => ({ status: 500 })), `https://${HOST}/style.css`, () => ({ status: 500 }));
+  const two = patch(patch(good(), `https://${HOST}/`, () => ({ status: 500 })), `https://${HOST}/css/site.css`, () => ({ status: 500 }));
   assert.match(run(two).stderr, /FAIL: \/: /);
 });
 

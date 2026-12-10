@@ -85,7 +85,7 @@ test('uploads every file of site/ and a <dir>/ copy of each directory index, not
   const keys = r.puts.map((c) => r.key(c)).sort();
   assert.deepEqual(keys, [...published, ...dirCopies].sort());
   assert.ok(keys.includes('de/'), 'the German page has the key de/');
-  assert.ok(keys.includes('index.html') && keys.includes('de/index.html') && keys.includes('style.css'));
+  assert.ok(keys.includes('index.html') && keys.includes('de/index.html') && keys.includes('css/site.css'));
   assert.ok(!keys.some((k) => k.endsWith('.md')));
   assert.ok(!keys.includes(''), 'the root has no extra key');
 });
@@ -97,8 +97,9 @@ test('content type and cache control per file type; the directory copy is text/h
   assert.equal(r.opt(by['index.html'], '--cache-control'), 'public, max-age=300');
   assert.equal(r.opt(by['de/'], '--content-type'), 'text/html; charset=utf-8');
   assert.equal(r.opt(by['de/'], '--cache-control'), 'public, max-age=300');
-  assert.equal(r.opt(by['style.css'], '--content-type'), 'text/css; charset=utf-8');
-  assert.equal(r.opt(by['style.css'], '--cache-control'), 'public, max-age=86400');
+  assert.equal(r.opt(by['css/site.css'], '--content-type'), 'text/css; charset=utf-8');
+  assert.equal(r.opt(by['css/site.css'], '--cache-control'), 'public, max-age=300');
+  assert.equal(r.opt(by['assets/shots/brew-en.webp'], '--cache-control'), 'public, max-age=86400');
   assert.equal(r.opt(by['favicon.svg'], '--content-type'), 'image/svg+xml');
   assert.equal(r.opt(by['favicon.svg'], '--cache-control'), 'public, max-age=86400');
   for (const c of r.puts) assert.equal(r.opt(c, '--bucket'), `cupmark-dev-site-${ACCOUNT}`);
@@ -185,7 +186,7 @@ function cleanSite() {
   const site = join(work, `clean${n}`);
   mkdirSync(site, { recursive: true });
   writeFileSync(join(site, 'index.html'), '<html lang="en"><body><p class="lead">Hello</p></body></html>');
-  writeFileSync(join(site, 'style.css'), 'body{}');
+  writeFileSync(join(site, 'other.css'), 'body{}');
   return site;
 }
 
@@ -194,7 +195,7 @@ test('prod: the deploy role in GitHub Actions uploads to the prod bucket, masks 
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, new RegExp(`::add-mask::${ACCOUNT}`));
   for (const c of r.puts) assert.equal(r.opt(c, '--bucket'), `cupmark-prod-site-${ACCOUNT}`);
-  assert.deepEqual(r.puts.map((c) => r.key(c)).sort(), ['index.html', 'style.css']);
+  assert.deepEqual(r.puts.map((c) => r.key(c)).sort(), ['index.html', 'other.css']);
   assert.ok(!r.calls.some((c) => c[0] === 'cloudfront'));
 });
 

@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
-const css = readFileSync(join(site, 'style.css'), 'utf8');
+const css = readFileSync(join(site, 'css', 'site.css'), 'utf8');
 
 // The pages, English path to German path. The German imprint is /de/impressum/.
 const MAP = {
@@ -366,8 +366,8 @@ test('site: German text uses du, not Sie', () => {
 });
 
 test('site: the owner open items of the pages are still there', () => {
-  assert.match(read('/'), /class="todo">TODO store link: replace # with the App Store URL</);
-  assert.match(read('/de/'), /class="todo">TODO store link: # durch die App-Store-URL ersetzen</);
+  assert.match(read('/'), /<!-- TODO store link: replace # with the App Store URL -->/);
+  assert.match(read('/de/'), /<!-- TODO store link: # durch die App-Store-URL ersetzen -->/);
   assert.match(read('/tester/'), /class="todo">TODO owner: replace the link with the public TestFlight link once it exists</);
   assert.match(read('/tester/'), /class="todo">TODO owner: contact email</);
   assert.match(read('/offers/'), /class="todo">TODO mark offers as live once they are</);

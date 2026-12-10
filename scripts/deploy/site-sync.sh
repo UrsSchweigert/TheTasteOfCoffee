@@ -18,7 +18,7 @@
 # 4. finds the bucket: the output SiteBucketName of cupmark-<stage>-core; when the caller may not
 #    read stacks (the deploy role may not), the fixed name cupmark-<stage>-site-<account>;
 # 5. uploads every file of site/ except *.md and dotfiles with a content type per extension and
-#    Cache-Control `public, max-age=300` for HTML, `public, max-age=86400` for everything else;
+#    Cache-Control `public, max-age=300` for HTML and CSS, `public, max-age=86400` for everything else;
 #    each <dir>/index.html is uploaded a second time under the key `<dir>/` (a CloudFront S3 origin
 #    answers only the root without a function; ADR 0094 point 2);
 # 6. deletes bucket objects that are no longer in site/ (the bucket keeps old versions 30 days).
@@ -89,7 +89,7 @@ content_type() {
   esac
 }
 cache_control() {
-  if [[ "$1" == *.html ]]; then echo "$HTML_CACHE"; else echo "$OTHER_CACHE"; fi
+  if [[ "$1" == *.html || "$1" == *.css ]]; then echo "$HTML_CACHE"; else echo "$OTHER_CACHE"; fi
 }
 for f in "${files[@]}"; do
   content_type "$f" >/dev/null || { echo "No content type known for the extension of $f." >&2; exit 2; }
