@@ -6,7 +6,7 @@ Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
-Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) M14 (design review: flow, density and delight) and M15 (AI coach, ADR 0078; built after the dial-in tasks M12-T20 to T22 and before the release gates of M6) and M16 (operator shelf statistics, ADR 0086, built dark) sit at the end of this file.
+Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) M14 (design review: flow, density and delight) and M15 (AI coach, ADR 0078; built after the dial-in tasks M12-T20 to T22 and before the release gates of M6) and M16 (operator shelf statistics, ADR 0086, built dark) sit at the end of this file, followed by M17 (deploy role hardening) and M18 (companion site hosting, ADR 0094).
 
 ---
 
@@ -9494,3 +9494,141 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - implements: security review of PR #476 (pre-existing)
 - acceptance:
   - `CupmarkGitHubDeploy` (`infra/src/github-oidc.ts`) and `scripts/smoke/health.sh` (line 48 assumes `cdk-cupmark-lookup-role-*`) no longer depend on a lookup role with account-wide read access; tests pin it.
+
+
+## M18 Companion site hosting (ADR 0094; owner decision 2026-12-10: host the companion site with the Cupmark resources)
+
+The companion site (`site/`) moves from the old page on the DerSchweigert site to the owner's new domain (the domain named in the owner's private notes; never written into the repo, an issue or a pull request until the name is reserved and public), served by a private `cupmark-<stage>-site-<account>` bucket and a CloudFront distribution of this repo. Dev gets the default CloudFront domain only. The repo never creates a Route 53 record or zone and never reads the owner's zone; the owner adds DNS records by hand. Order: T1 (owner answers) and T2 to T4 in parallel, T5 dev, then T6 and T7 for the certificate, T8 for prod uploads, T9 docs, T10 the final texts, T11 prod, T12 the old page later.
+
+### M18-T1 Human: the owner's answers to ADR 0094
+- status: blocked (owner decision)
+- owner: human
+- batch: alone (human)
+- depends: none
+- needs: human. A `human` issue with the six owner questions of ADR 0094: (1) the ACM certificate in us-east-1 as a narrow exception to invariant 6 (public pages only, no personal or user data, prod only), or option B (API Gateway in eu-central-1) instead; (2) apex and `www`, or the apex only; (3) prod uploads through the GitHub `prod` job with a narrow S3 statement on `CupmarkGitHubDeploy`, or by the owner from the Mac; (4) the finished texts into `site/` and whether any of them must stay out of the public repo; (5) whether the domain has existing records (mail or other) that the new apex and `www` records must not collide with; (6) the domain visible in Certificate Transparency logs from deploy 1.
+- implements: ADR 0094 "Owner questions"; CLAUDE.md "Stop and ask the human" (changing an invariant)
+- acceptance:
+  - The owner's answers are recorded in an addendum to ADR 0094 and its status changed. If the owner accepts the certificate exception, the lead adds it to invariant 6 in `CLAUDE.md` in the same pull request (as for ADR 0078 and 0088). If the owner refuses it, the lead amends ADR 0094 to option B and rewrites M18-T6 and M18-T7 before either starts.
+
+### M18-T2 Infra: companion site hosting on the default CloudFront domain
+- status: todo
+- owner: infra-engineer
+- depends: none
+- implements: ADR 0094 points 1 to 3 and 10; CLAUDE.md invariants 5, 6, 9; pattern of `infra/src/admin-site.ts` (ADR 0048, M4-T39)
+- acceptance:
+  - A construct `infra/src/site.ts` in the stage's core stack creates, for both stages: a private bucket `bucketName(stage, 'site')` (block public access, SSE-S3, TLS only, versioned, noncurrent versions expire after 30 days, retained on delete); an origin access control `cupmark-<stage>-site-oac`; a response headers policy `cupmark-<stage>-site-headers` with exactly the content security policy, HSTS (two years, no `includeSubDomains`, no `preload`), `nosniff`, frame `DENY`, `no-referrer` and the `Permissions-Policy` of ADR 0094 point 3; a distribution with comment `cupmark-<stage>-site`, price class 100, HTTP/2 and 3, redirect to HTTPS, GET and HEAD only, `defaultRootObject` `index.html`, the managed `CachingOptimized` cache policy, origin 403 and 404 answered as 404 with `/index.html` as the body, logging off.
+  - Stack outputs `SiteBucketName`, `SiteDistributionId`, `SiteUrl`.
+  - Template tests: the bucket is not public and only this distribution may read it; bucket and distribution are tagged `project=cupmark` and named `cupmark-`; no `AWS::WAFv2::*`, `AWS::CloudFront::Function`, `AWS::CloudFront::CachePolicy`, `AWS::CloudFront::RealtimeLogConfig`, `AWS::Route53::*` or `AWS::CertificateManager::*` resource, no logging config, no alias and no certificate on the dev distribution; the header values are pinned; the existing admin page's distribution is unchanged.
+  - The construct needs no change to `CupmarkCfnExecution` or `CupmarkBoundary` (a test checks every CloudFront action the template needs is in the 20 the guardrail allows).
+  - `docs/05` (Components: the site hosting) and `docs/06` (its cost line, 0 to 5 cents a month per stage, ESTIMATE) are updated in the same pull request. `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
+
+### M18-T3 Script: sync `site/` to the site bucket
+- status: todo
+- owner: infra-engineer
+- depends: M18-T2
+- implements: ADR 0094 points 2 and 6
+- acceptance:
+  - `scripts/deploy/site-sync.sh dev|prod` checks the region (eu-central-1) and the caller (dev: the `cupmark-operator` profile's user; prod: the assumed `CupmarkGitHubDeploy` role in GitHub Actions; anything else exits 2 before any change), reads the bucket from the output `SiteBucketName` of `cupmark-<stage>-core`, uploads `site/` without `*.md` files with a content type per extension, `Cache-Control: public, max-age=300` for HTML and `public, max-age=86400` for every other file, uploads each `<dir>/index.html` a second time under the key `<dir>/` as `text/html`, and deletes bucket objects no longer in `site/`.
+  - For `prod` it exits 2 before any upload while any HTML file in `site/` contains `class="todo"` or `class="draft"`.
+  - It never calls CloudFront (no invalidation), never prints the account id (masked in Actions as `deploy-stage.sh` does), and names no domain.
+  - Tests (node test runner, with a stubbed `aws` on `PATH`, in the style of the existing script tests) cover: the key list for the current `site/` (including `de/`), the headers per file type, the `*.md` exclusion, the delete of a stale key, the prod refusal on a draft, a wrong caller and a wrong region refused. Every relative link in `site/*.html` resolves to an uploaded key (test).
+
+### M18-T4 Script: smoke check of the published site
+- status: todo
+- owner: infra-engineer
+- depends: M18-T2
+- implements: ADR 0094 points 3, 6 and 7
+- acceptance:
+  - `scripts/smoke/site.sh <https-url>` checks, and exits non-zero naming the first failure: `/` answers 200 `text/html` with `<html lang="en">`; `/de/` answers 200 with `<html lang="de">`; `/style.css` answers 200 `text/css`; every answer carries the content security policy, HSTS, `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy` of ADR 0094 point 3, and no `Set-Cookie`; the `http://` address redirects to `https://`; an unknown path answers 404; a `*.md` path answers 404.
+  - Tests with a stubbed `curl` cover a passing site and each failure. The script reads no AWS credentials and names no domain.
+
+### M18-T5 Dev: deploy the site hosting, sync and smoke check
+- status: blocked (waits for M18-T2, T3, T4 merged)
+- owner: infra-engineer (run by the Mac lead under ADR 0054)
+- batch: alone (deploy)
+- depends: M18-T2, M18-T3, M18-T4
+- needs: human only if the CloudFront statements of `CupmarkCfnExecution` (ADR 0048 addendum 2026-12-09) are not applied yet; that is the same owner step as M11-T17, not a second one. Hosting itself is the owner's decision of 2026-12-10, and dev deploys are the lead's under ADR 0054 (memory: the lead may approve dev deploys).
+- implements: ADR 0054; ADR 0094
+- acceptance:
+  - `cdk diff` of the dev stage shows only the new `cupmark-dev-site` resources (bucket, bucket policy, origin access control, headers policy, distribution) and the outputs; anything else stops the task.
+  - `scripts/deploy/site-sync.sh dev` and then `scripts/smoke/site.sh` against the output `SiteUrl` pass. The task note records the commit, the time and the result (not the distribution domain). Prod is not touched.
+
+### M18-T6 Guardrails: the ACM statement for the site certificate
+- status: blocked (waits for M18-T1: only if the owner accepts the certificate exception)
+- owner: infra-engineer
+- depends: M18-T1
+- needs: human. The owner (or an admin identity, not `CupmarkOperator`) applies the changed policy with `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`). A `human` issue is opened when the pull request is merged.
+- implements: ADR 0094 point 4 (Guardrail)
+- acceptance:
+  - `scripts/aws/cupmark-boundary-policy.json` gains one statement: `acm:RequestCertificate` and `acm:AddTagsToCertificate` with `aws:RequestedRegion` `us-east-1` and request tag `project=cupmark`; `acm:DescribeCertificate` and `acm:DeleteCertificate` on `arn:aws:acm:us-east-1:${ACCOUNT}:certificate/*` with resource tag `project=cupmark`. Nothing else changes; `route53:*` stays denied everywhere.
+  - The task finds out from the AWS documentation whether CloudFront requires the caller of `CreateDistribution` or `UpdateDistribution` with an ACM certificate to hold an ACM permission, and records the answer in ADR 0094. If it does: `CupmarkCfnExecution` is first split into two managed policies (`apply-guardrails.sh` attaches both), `acm:*` leaves its deny list, and a us-east-1 `acm:DescribeCertificate` allow on certificates tagged `project=cupmark` is added; otherwise that policy is unchanged.
+  - `infra/test/guardrails-script.test.ts` and `infra/test/policies.test.ts` pin the new statements, the size limit of each managed policy and that no Route 53 action is allowed.
+
+### M18-T7 Infra: the site certificate and the owner's domain on the prod distribution
+- status: blocked (waits for M18-T1 and M18-T6)
+- owner: infra-engineer
+- depends: M18-T1, M18-T2, M18-T6
+- implements: ADR 0094 point 4
+- acceptance:
+  - A custom resource in the core stack (function `cupmark-prod-site-certificate`, boundary-bound role with only the ACM rights of M18-T6) requests in us-east-1 one public certificate for the apex and the `www` name of the context `cupmark:siteDomain` (or the apex only, per the owner's answer to M18-T1), DNS validation, tags `Name=cupmark-prod-site` and `project=cupmark`; it returns the certificate ARN and every validation record name and value as stack outputs; it does not wait for issue; on delete it deletes the certificate.
+  - With the context `cupmark:siteDomainAttach=true` as well, the distribution gets the names and the certificate (SNI only, minimum TLSv1.2_2021); the custom resource fails before the distribution changes if the certificate is not `ISSUED`.
+  - The synth fails if `cupmark:siteDomain` is set for dev, or if `cupmark:siteDomainAttach` is set without `cupmark:siteDomain`. `scripts/deploy/deploy-stage.sh` passes `SITE_DOMAIN` (an environment secret, masked) and `SITE_DOMAIN_ATTACH` as these contexts when set; without them the prod synth is the same as before this task.
+  - Template tests (with a placeholder domain under `example.org`): no `AWS::Route53::*` resource, no hosted-zone lookup, no `AWS::CertificateManager::Certificate` in eu-central-1, the certificate request carries the tags, dev has no alias. A repo test fails if any file outside `docs/` and `backlog/` names a domain other than the allowed placeholders and the existing hosts.
+  - `docs/05` and `infra/README.md` describe deploys 1 and 2 and the owner's DNS step without the domain. `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
+
+### M18-T8 Infra and workflow: prod uploads of the site files
+- status: blocked (waits for M18-T1 answer 3)
+- owner: infra-engineer
+- depends: M18-T1, M18-T3, M18-T4
+- needs: human. The owner deploys the changed `CupmarkGitHubDeploy` (ADR 0018: an owner step), and approves every run of the new job in the `prod` environment. If the owner chose uploads from the Mac in M18-T1, this task becomes a runbook entry only.
+- implements: ADR 0094 point 6
+- acceptance:
+  - `CupmarkGitHubDeploy` (`infra/src/github-oidc.ts`) gains one inline statement: `s3:ListBucket` on `arn:aws:s3:::cupmark-*-site-*` and `s3:PutObject`, `s3:DeleteObject` on `arn:aws:s3:::cupmark-*-site-*/*`; a test pins it and that nothing else changed; `scripts/aws/check-github-deploy-role.sh` knows the statement.
+  - A `workflow_dispatch` job (in `.github/workflows/deploy.yml` or a new workflow) runs in the GitHub environment `prod`, assumes `CupmarkGitHubDeploy` with region eu-central-1, runs `scripts/deploy/site-sync.sh prod` and then `scripts/smoke/site.sh` against the owner's domain from the environment secret (masked); `scripts/check-workflows.test.mjs` is updated for the new job.
+
+### M18-T9 Docs: the site's own hosting in its privacy text and the runbook
+- status: todo
+- owner: infra-engineer
+- depends: M18-T2
+- implements: ADR 0094 point 7; M2-T39 open item "what the host of the page logs"
+- acceptance:
+  - `site/index.html` and `site/de/index.html` say, in the section on the page itself, that the site is served from Amazon Web Services (files in Frankfurt, eu-central-1, delivered through Amazon CloudFront), that no access logs are kept, no cookies are set and nothing is loaded from another host; the open item for the host's logging is closed in both languages; `scripts/site.test.mjs` pins both sentences and that the number of open items still matches between the languages.
+  - `infra/README.md` gains a "Companion site" section: the dev sync and smoke commands, the prod path, deploys 1 and 2, and the owner's DNS steps of ADR 0094 point 5 without any domain, zone id or account id.
+
+### M18-T10 Human: the final texts of the companion site into `site/`
+- status: blocked (owner action; waits for M18-T1 answer 4)
+- owner: human
+- batch: alone (human)
+- depends: M18-T1
+- needs: human. The owner brings the finished pages into `site/` (or sends them to the lead): operator name and address, contact, publication date, Impressum, governing law, and the privacy text and terms after the lawyer check (memory: one lawyer letter; dev may show the draft, prod stays gated). The texts kept outside this repo on the DerSchweigert site are the starting point. A `human` issue with this checklist is opened when M18-T1 is answered.
+- implements: ADR 0094 point 6; M2-T39
+- acceptance:
+  - No HTML file in `site/` contains `class="todo"` or `class="draft"`; `scripts/site.test.mjs` passes (its open-item counts updated by the lead in the same pull request). Until then `site-sync.sh prod` refuses to run.
+
+### M18-T11 Human: prod deploys, certificate validation, DNS records and the first prod upload
+- status: blocked (waits for M18-T5, M18-T7, M18-T8, M18-T9, M18-T10)
+- owner: human
+- batch: alone (human)
+- depends: M18-T5, M18-T7, M18-T8, M18-T9, M18-T10
+- needs: human. A `human` issue with this checklist, opened when the dependencies are done. No zone id, record value, account id or domain is written into the issue; the lead sends the values to the owner privately.
+  1. Set the secret `SITE_DOMAIN` in the GitHub environment `prod` to the domain in your notes.
+  2. Approve prod deploy 1 (the core stack with the site bucket, distribution and the certificate request). Cost: 0 to 5 cents a month (ESTIMATE).
+  3. In the Route 53 console, in the hosted zone of the domain (yours; this repo never touches it), create the certificate's validation CNAME records exactly as the lead sends them from the stack outputs, TTL 300. Do not change or remove any other record. Keep these records for good (ACM renews with them).
+  4. Wait until the certificate shows `Issued` in ACM (region us-east-1, tag `Name=cupmark-prod-site`), usually minutes; tell the lead.
+  5. Set `SITE_DOMAIN_ATTACH` in the `prod` environment and approve prod deploy 2 (the names and the certificate on the distribution).
+  6. In the same hosted zone create alias records: A and AAAA for the apex, and A and AAAA for `www` (if chosen in M18-T1), each with "Alias to CloudFront distribution" and the distribution whose description is `cupmark-prod-site`.
+  7. Approve the prod site upload job (M18-T8), or run the upload yourself if you chose that in M18-T1.
+  8. Open `https://<your domain>/` and `/de/` on the phone and on the Mac.
+- implements: ADR 0094 points 4 to 6; CLAUDE.md "Stop and ask the human" (prod deploys, real accounts)
+- acceptance:
+  - `scripts/smoke/site.sh` passes against `https://` the apex (and `www` if chosen); the lead records the time and result in the task note and ticks the issue. Nothing outside `cupmark-` resources was created or changed by the repo.
+
+### M18-T12 Human (later): retire the old page at derschweigert/cupmark
+- status: blocked (waits for M18-T11)
+- owner: human
+- batch: alone (human)
+- depends: M18-T11
+- needs: human. Everything here is outside this repo (invariant 9). A `human` issue with this checklist, opened when M18-T11 is done: (1) in App Store Connect, set the privacy policy URL (with `#privacy`), the support URL and the marketing URL to the new address, and update the TestFlight test information; (2) on the DerSchweigert site, from your own checkout, replace the page at `/cupmark` with a short note or redirect to the new address; (3) after a few months, when old builds and mails no longer link to it, remove the old page.
+- implements: ADR 0094 point 9; M2-T39
+- acceptance:
+  - The owner reports steps 1 and 2 done; the lead updates M2-T39's note to say the page moved, and closes the issue after step 3.
