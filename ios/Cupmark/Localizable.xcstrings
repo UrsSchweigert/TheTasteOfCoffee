@@ -17218,6 +17218,60 @@
         }
       }
     },
+    "whats_new.r4.line1" : {
+      "comment" : "What's new, line 1 of release 4 (M14-T57): the Highlight of the day and the shelf bags get their package look and name again, even while a picture loads.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Highlight des Tages und die Kaffees im Regal zeigen wieder Packung und Namen, auch während ein Bild lädt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Highlight of the day and the bags on your shelf show their package and name again, even while a picture loads."
+          }
+        }
+      }
+    },
+    "whats_new.r4.line2" : {
+      "comment" : "What's new, line 2 of release 4 (M14-T57): a bag whose picture loads again is not held back for a minute.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Bild, dessen Laden abgebrochen wurde, wird beim nächsten Anzeigen sofort wieder geladen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A picture whose loading was cut short is loaded again the next time it shows."
+          }
+        }
+      }
+    },
+    "whats_new.r4.line3" : {
+      "comment" : "What's new, line 3 of release 4 (M14-T57): the Highlight of the day shows only coffees whose bag picture reads well.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Highlight des Tages zeigt nur Kaffees, deren Packungsbild sich gut als Beutel darstellen lässt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Highlight of the day shows only coffees whose package picture looks good as a bag."
+          }
+        }
+      }
+    },
     "whats_new.title" : {
       "comment" : "Title of the screen that says what is new after an update (M7-T136).",
       "extractionState" : "manual",

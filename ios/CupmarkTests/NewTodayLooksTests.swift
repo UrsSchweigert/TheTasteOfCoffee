@@ -183,6 +183,72 @@ final class NewTodayLooksTests: XCTestCase {
         XCTAssertNotNil(looks.choice(for: card).look, "the look arrives after the retry")
     }
 
+    /// M14-T57 (owner, 2026-12-10): the Highlight shows only the cards whose picture gives a good look. A good one is kept,
+    /// a poor one (the picture is no image the maker can read) and a card with no picture are left out.
+    func testTheHighlightKeepsOnlyTheCardsWhoseLookIsGood() async throws {
+        let looks = looks()
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let good = card(image: "good", index: 0)
+        await settle(looks, good.imageID, read: read(reader))
+        let poor = card(image: "poor", index: 1)
+        reader.answer = Data([1, 2, 3])
+        await settle(looks, poor.imageID, read: read(reader))
+        let none = card(image: nil, index: 2)
+        XCTAssertEqual(looks.qualifying([good, poor, none]).map(\.id), [good.id])
+    }
+
+    /// All three failed: nothing qualifies, so the section is hidden like an empty one (M14-T57).
+    func testWhenNoLookIsGoodNothingQualifies() async throws {
+        let looks = looks()
+        let reader = Reader()
+        reader.answer = Data([1, 2, 3])
+        let cards = (0..<3).map { card(image: "poor\($0)", index: $0) }
+        for item in cards {
+            await settle(looks, item.imageID, read: read(reader))
+        }
+        XCTAssertTrue(looks.qualifying(cards).isEmpty)
+    }
+
+    /// A look still out when the wait ends is not waited for: the Home goes on at the limit, not when the look is made
+    /// (M14-T57).
+    func testASlowWaitEndsAtTheLimitAndDoesNotWaitForTheWork() async {
+        let slow = Task<Void, Never> { @MainActor in
+            do {
+                try await Task.sleep(for: .seconds(20))
+            } catch {
+                // Cancelled: the test is over.
+            }
+        }
+        let started = Date()
+        await HomeLookWait.wait(for: slow, within: .milliseconds(100))
+        slow.cancel()
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5, "the cap, not the 20 s of the work")
+    }
+
+    /// A load cancelled while the picture is read (the card's row went off screen, or the Home was covered and the bag's
+    /// task restarted) is no failure: the card appearing again asks at once, not after the pause (owner, 2026-12-10:
+    /// the Highlight bags stayed plain after the Home came back).
+    func testACancelledLoadIsAskedAgainAtOnceNotAfterThePause() async throws {
+        let looks = looks()
+        let card = card(image: "pic")
+        let waiting = Task { @MainActor in
+            await looks.load(card.imageID) { _ in
+                // Like the picture loader: nil when the wait is cancelled.
+                try? await Task.sleep(for: .seconds(30))
+                return nil
+            }
+        }
+        try await Task.sleep(for: .milliseconds(50))
+        waiting.cancel()
+        await waiting.value
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        await settle(looks, card.imageID, read: read(reader))
+        XCTAssertEqual(reader.reads, 1, "asked again at once, not held back by the pause")
+        XCTAssertNotNil(looks.choice(for: card).look, "the look arrives at the next appearance")
+    }
+
     func testWorkThatCouldNotRunIsTriedAgainAfterThePause() async throws {
         let looks = looks(BagLookFixtures.vision(maskFails: true))
         let reader = Reader()

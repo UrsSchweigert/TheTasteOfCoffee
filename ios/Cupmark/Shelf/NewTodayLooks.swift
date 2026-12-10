@@ -18,6 +18,30 @@ import Observation
 ///   earliest `retryPause` later; a poor look is remembered and not made again. One load per picture at a time.
 /// - The coffee page (`CatalogueCoffeePageScreen`) draws its bag from the same looks, so the card and the page it
 ///   opens show the same bag and the picture is read once.
+/// Waits for background work at most `limit` (M14-T57): the Highlight decides which cards it shows when the work is done
+/// or the limit has passed, whichever comes first. The work itself goes on after the limit.
+enum HomeLookWait {
+    @MainActor
+    static func wait(for work: Task<Void, Never>, within limit: Duration) async {
+        let (stream, continuation) = AsyncStream<Void>.makeStream()
+        let watcher = Task {
+            await work.value
+            continuation.yield(())
+            continuation.finish()
+        }
+        let timer = Task {
+            try? await Task.sleep(for: limit)
+            continuation.yield(())
+            continuation.finish()
+        }
+        for await _ in stream {
+            break
+        }
+        watcher.cancel()
+        timer.cancel()
+    }
+}
+
 @MainActor
 @Observable
 final class NewTodayLooks {
@@ -96,6 +120,20 @@ final class NewTodayLooks {
         imageID.flatMap { id in photos[id] }
     }
 
+    /// Whether the picture gives a good bag look, made and not poor. The Highlight of the day shows only such cards
+    /// (owner, 2026-12-10): a card with no picture, a picture that did not load, or a poor look is left out.
+    func hasGoodLook(_ imageID: String?) -> Bool {
+        guard let imageID else {
+            return false
+        }
+        return looks[imageID] != nil
+    }
+
+    /// The cards whose picture gives a good look, in their order.
+    func qualifying(_ cards: [NewTodayCard]) -> [NewTodayCard] {
+        cards.filter { card in hasGoodLook(card.imageID) }
+    }
+
     /// Makes the look of `imageID` unless it is there, known to be poor, being made, or failed less than
     /// `retryPause` ago. `read` gives the picture's bytes (the session's picture loader), nil when it cannot.
     func load(_ imageID: String?, read: ReadPicture?) async {
@@ -110,7 +148,11 @@ final class NewTodayLooks {
             loading.remove(imageID)
         }
         guard let data = await read(imageID) else {
-            retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
+            // A load cancelled while the picture was read (the row went off screen, the bag's task restarted) is not a
+            // failure: the next appearance asks at once (owner, 2026-12-10).
+            if !Task.isCancelled {
+                retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
+            }
             return
         }
         let maker = maker

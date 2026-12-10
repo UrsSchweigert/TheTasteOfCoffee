@@ -9760,3 +9760,16 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Opening a CoffeeDB roaster from the strip or "More Artisans" and tapping a coffee of a list of 300, with real pictures, does not freeze (device check on TestFlight).
   - Bags show their CoffeeDB pictures again.
   - UI test `RoasterCoffeeOpenUITests` stays green.
+
+### M14-T57 iOS: the Highlight of the day and the shelf bags keep their look and name while a picture loads
+- status: needs-mac-verification (built 2026-12-10 on branch `task/m14-t57-highlight-bag-look`; unit tests and the smoke set run on the Mac, see the report; waits for the reviewer and the owner's phone check)
+- owner: ios-engineer
+- batch: none (own branch, after M14-T56)
+- depends: M14-T49, M14-T52, M14-T56
+- implements: owner, 2026-12-10 (a coffee added from a CoffeeDB roaster's list gets its look and label; the bags of the Highlight of the day stayed plain, without a label)
+- notes: cause: a picture load cancelled while the card was read (the bag's task restarts when the Home goes off screen, or a row leaves the screen, `CataloguePictureLoader.waiterLeft` cancels a load nobody waits for) came back as "no picture", and `NewTodayLooks.load` and `BagLookLibrary.settleCatalogueCoffee` then kept the bag on its stock look for 60 seconds. Every appearance inside that minute asked nothing, so the Highlight bags stayed plain. Fix: a cancelled read is no failure (`Task.isCancelled` checked before the pause is set), so the next appearance asks at once. Test-data bags (picks only, no picture) keep the stock bag with their name line, by design: no picture, no look.
+- acceptance:
+  - A Highlight bag whose picture load was cancelled gets its look at the next appearance, not after the pause (`NewTodayLooksTests.testACancelledLoadIsAskedAgainAtOnceNotAfterThePause`).
+  - The Highlight shows only cards whose picture gives a good look: a poor or missing look is left out, all left out hides the section, and a look still out after the gate's time limit is not waited for (`NewTodayLooksTests.testTheHighlightKeepsOnlyTheCardsWhoseLookIsGood`, `testWhenNoLookIsGoodNothingQualifies`, `testASlowWaitEndsAtTheLimitAndDoesNotWaitForTheWork`). Design note `docs/design/home-shelf-boards.md`.
+  - Unit tests of `NewTodayLooks` and `BagLookLibrary` stay green; the smoke set passes.
+  - Owner's phone check (a `human` issue): the Highlight bags show their package and name after opening and returning to Home.

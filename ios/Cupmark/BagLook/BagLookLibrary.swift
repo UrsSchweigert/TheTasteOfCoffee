@@ -278,7 +278,10 @@ final class BagLookLibrary {
             return
         }
         guard let data = await session.pictures(reading: client).data(for: imageID) else {
-            loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
+            // Cancelled while the picture was read: no failure, the next refresh asks at once (owner, 2026-12-10).
+            if !Task.isCancelled {
+                loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
+            }
             return
         }
         let maker = maker
