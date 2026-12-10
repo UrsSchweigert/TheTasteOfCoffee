@@ -220,6 +220,23 @@ The only S3 delete and list actions any role holds are the api role's account-de
 
 See docs/05, "Admin infrastructure", and the ADR 0048 addendum of 2026-12-07. Owner steps, in order, after a dev deploy has run (no policy change is needed): read the stack outputs `OperatorUserPoolId` and `AdminApiUrl`; create each admin with `aws cognito-idp admin-create-user` (no invitation message, a temporary password you choose and share out of band, nothing in the repository), add them to the group `admins`, and let them sign in once on the hosted domain to set the password and scan the TOTP code. Only the owner and a named deputy may hold `cognito-idp:AdminCreateUser` on this pool. The page, its address and the callback URLs come with M4-T39.
 
+## Companion site (`src/site.ts`, M18; ADR 0094; not deployed)
+
+The static pages in `site/` (overview, tester call, privacy, terms, imprint; English and German) are served from a private bucket `cupmark-<stage>-site-<account>` behind one CloudFront distribution `cupmark-<stage>-site` on the default CloudFront domain, in the stage's core stack. Outputs: `SiteBucketName`, `SiteDistributionId`, `SiteUrl`. No WAF, function, access log, cache policy of our own, Route 53 resource or certificate in the template (the prod domain and certificate are M18-T7). The construct uploads nothing; the files go up with the script below.
+
+**Dev (the lead, ADR 0054, profile `cupmark-operator`, region eu-central-1):**
+
+```
+AWS_PROFILE=cupmark-operator scripts/deploy/site-sync.sh dev
+scripts/smoke/site.sh "<SiteUrl output of cupmark-dev-core, without the trailing slash>"
+```
+
+`site-sync.sh` uploads `site/` (no `*.md`, no dotfiles) with a content type per extension and `Cache-Control: public, max-age=300` for HTML and `public, max-age=86400` for everything else, uploads each `<dir>/index.html` a second time under the key `<dir>/` (CloudFront answers only the root `index.html` without a function), and deletes keys no longer in `site/`. It exits 2 before any change for a wrong region or caller. No invalidation: a page change is live within 5 minutes, other files within a day (a changed picture gets a new name). `site.sh` checks the pages, the security headers on every answer, no cookie, the http redirect and the 404s; it needs no AWS credentials.
+
+**Prod (owner-approved, ADR 0094 point 6):** a `workflow_dispatch` job in the GitHub environment `prod`, which the owner approves for each run, assumes `CupmarkGitHubDeploy` and runs the same script, then the smoke check against the owner's address from an environment secret (M18-T8). The script refuses prod while any page in `site/` has `class="todo"` or `class="draft"`. Until M18-T8 lands the role has no S3 rights for this.
+
+**The owner's domain on prod (M18-T7, T11), in two deploys:** deploy 1 (context `cupmark:siteDomain`, from the environment secret `SITE_DOMAIN`) requests the certificate and prints its validation records as stack outputs; the records are created in the project's DNS zone (the lead does this with the `cupmark-operator` profile inside its guardrails; the zone is never created by the stack and no other record is touched); when ACM shows the certificate as issued, deploy 2 (`cupmark:siteDomainAttach`) attaches the names and the certificate to the distribution; then the lead creates the alias records (A and AAAA, apex and `www`) pointing at the distribution. No domain, zone id or account id is written in the repo; they come from the environment secret or the lead's chat.
+
 ## First-deploy setup (one script)
 
 The AWS steps of issues #45 (guardrails), #46 (the trust part) and #48 (the import) in one script, `scripts/aws/first-deploy-setup.sh`. The owner runs it in AWS CloudShell (eu-central-1), never an agent or CI. The detailed manual steps below ("One-time import (owner)", "Before the first deploy (owner)") stay the reference for what it does.

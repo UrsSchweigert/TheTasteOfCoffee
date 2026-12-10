@@ -18,6 +18,7 @@ import type { BackendSettings, OpenFoodFactsSettings } from './api.ts';
 import { CupmarkData } from './data.ts';
 import { CupmarkExport } from './export.ts';
 import { CupmarkIdentity } from './identity.ts';
+import { CupmarkSite } from './site.ts';
 
 export interface CupmarkStageProps {
   readonly stage: StageName;
@@ -67,6 +68,8 @@ export class CupmarkStage extends Stage {
   public readonly api: CupmarkApi;
   /** The admin pool, authorizer, read function and API (M4-T38). */
   public readonly admin: CupmarkAdmin;
+  /** The companion site's hosting (ADR 0094, M18-T2). */
+  public readonly site: CupmarkSite;
   public readonly weeklyExport: CupmarkExport;
   public readonly nightly: CupmarkNightly;
 
@@ -95,6 +98,8 @@ export class CupmarkStage extends Stage {
     });
 
     this.admin = new CupmarkAdmin(this.core, 'Admin', { stage: props.stage, data: this.data });
+
+    this.site = new CupmarkSite(this.core, 'Site', { stage: props.stage });
 
     this.weeklyExport = new CupmarkExport(this.core, 'Export', { stage: props.stage, data: this.data });
     this.nightly = new CupmarkNightly(this.core, 'Nightly', {

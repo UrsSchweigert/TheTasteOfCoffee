@@ -1,6 +1,6 @@
 # 0094 The companion site is hosted with the Cupmark resources
 
-- Status: accepted for the hosting (owner, 2026-12-10); proposed for the certificate in us-east-1 (an exception to invariant 6 that only the owner can accept) and for the points listed under "Owner questions"
+- Status: accepted (owner, 2026-12-10): the hosting, and by the answers of the addendum of 2026-12-10 the certificate in us-east-1 (prod only, public pages only), apex and `www`, prod uploads through the GitHub `prod` job, and the DNS work by the lead (invariant 9, second exception)
 - Date: 2026-12-10
 - Decided by: owner (host the companion site with this repo's own AWS resources, "keep it together", not on the old DerSchweigert site; the owner registered the new domain through Route 53 in the same account). Agent (lead, under ADR 0014) for the design below.
 
@@ -138,3 +138,23 @@ The repo never touches it (invariant 9). After the site is live on the owner's d
 - The prod deploy of the core stack gains the site construct; every prod deploy stays owner-approved, and deploys 1 and 2 of point 4 are owner steps with DNS work between them.
 - `CupmarkBoundary` gains one ACM statement (us-east-1, tag-scoped); `CupmarkGitHubDeploy` gains one S3 statement (site buckets only). Both are human-applied.
 - Revisit: invalidation if a page must change faster than 5 minutes; a function if the site grows many directories; option B if the owner refuses the certificate exception.
+
+## Addendum 2026-12-10: the owner's answers
+
+Recorded from the owner's answers of 2026-12-10 to the six questions above, and one new rule of the same day.
+
+1. **Certificate in us-east-1: accepted** as a narrow exception to invariant 6. Prod only, public pages only, no personal or user data, the certificate is not data; the stored files and every other resource stay in eu-central-1. It is recorded here only. `CLAUDE.md` is not edited for it (the lead's decision of the same day; invariant 6 keeps its text). Option B is dropped.
+2. **Apex and `www` both serve the site**, with no redirect (a redirect needs a function).
+3. **Prod uploads go through the GitHub `prod` job**, the owner approving each run, with the narrow S3 statement on `CupmarkGitHubDeploy` of point 6 (M18-T8). Not from the Mac.
+4. **Texts.** The owner brings the finished pages into `site/` (M18-T10); the prod sync refuses a draft until then. (The owner's answer did not name a text that must stay out of the public repo.)
+5. **The domain has no existing DNS records**, so the new records cannot collide with mail or other records.
+6. **The domain in public Certificate Transparency logs from the first prod deploy is fine.**
+7. **New owner rule (invariant 9, second exception; being merged into `CLAUDE.md` in a separate pull request).** The project domain's Route 53 hosted zone and records, its certificates and all site resources are part of this project. The lead may manage them in dev and prod with the `cupmark-operator` profile, inside its guardrails; the owner applies guardrail policy changes.
+
+### What this changes in the DNS design (point 5)
+
+- The owner no longer adds records by hand. After deploy 1 the **lead** creates the certificate's validation CNAME records in the existing hosted zone, and after deploy 2 the alias A and AAAA records for the apex and `www` pointing at the distribution (CloudFront alias target; no `AssociateAlias`).
+- Unchanged: the lead **never creates a hosted zone** (no new zone, ever), **never changes or deletes any other record**, adds records only for the validation names and the two alias names, and the stack still creates no Route 53 resource (no `HostedZone.fromLookup`, no `ARecord`, no Route 53 permission in `CupmarkCfnExecution` or `CupmarkBoundary`).
+- The lead works with the `cupmark-operator` profile inside its guardrails. `CupmarkOperator` has no Route 53 or ACM permission today. If the lead is to create records with that profile, the **owner must add** a narrow Route 53 statement to the operator's policy (`scripts/aws/cupmark-operator-*-policy.json`; `route53:ChangeResourceRecordSets`, `ListResourceRecordSets`, `GetChange`, `ListHostedZones` and `GetHostedZone` limited to that one zone's ARN, and `acm:DescribeCertificate` in us-east-1 for the tagged certificate) and apply it with `scripts/aws/create-operator-user.sh`. This is a guardrail policy change, which the owner applies; the follow-up task is M18-T11 (the lead's step) and the policy change is listed in the pull request that adds it. Until then the owner creates the records by hand, as in the original design.
+- The zone id and the domain stay out of the repo, an issue and a pull request: they come from a `prod` environment secret or the lead's chat.
+- The hosted zone's existing registration records (NS and SOA) are not touched.

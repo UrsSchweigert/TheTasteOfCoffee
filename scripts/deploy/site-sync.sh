@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# Uploads the companion site (site/) to the site bucket of a stage (M18-T3, ADR 0094 points 2 and 6).
+#
+#   scripts/deploy/site-sync.sh dev|prod
+#
+# dev:  run by the lead on the Mac with the cupmark-operator profile (ADR 0054), as the IAM user
+#       CupmarkOperator.
+# prod: run only by a GitHub Actions job in the environment `prod` (the owner approves each run)
+#       after configure-aws-credentials has assumed CupmarkGitHubDeploy (M18-T8).
+# Any other caller exits 2 before any change.
+#
+# What it does, in this order, and nothing else:
+# 1. checks the stage and the region (eu-central-1);
+# 2. prod only: refuses while any HTML file in site/ still has an open item (class="todo") or a
+#    draft marker (class="draft"), so a draft never reaches the real domain;
+# 3. reads the caller's account and ARN (`aws sts get-caller-identity`), masks the account in Actions
+#    and checks the caller as above. The account id and the bucket name are never printed;
+# 4. finds the bucket: the output SiteBucketName of cupmark-<stage>-core; when the caller may not
+#    read stacks (the deploy role may not), the fixed name cupmark-<stage>-site-<account>;
+# 5. uploads every file of site/ except *.md and dotfiles with a content type per extension and
+#    Cache-Control `public, max-age=300` for HTML, `public, max-age=86400` for everything else;
+#    each <dir>/index.html is uploaded a second time under the key `<dir>/` (a CloudFront S3 origin
+#    answers only the root without a function; ADR 0094 point 2);
+# 6. deletes bucket objects that are no longer in site/ (the bucket keeps old versions 30 days).
+#
+# It never calls CloudFront (no invalidation: the HTML lifetime is 5 minutes), names no domain.
+# Tests: scripts/site-sync.test.mjs (SITE_SYNC_SITE_DIR points the script at a fixture; tests only).
+#
+# Exit 2: usage, configuration or caller error, before anything is uploaded or deleted.
+set -euo pipefail
+
+REGION="eu-central-1"
+DEPLOY_ROLE="CupmarkGitHubDeploy"
+OPERATOR_USER="CupmarkOperator"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+SITE="${SITE_SYNC_SITE_DIR:-$HERE/../../site}"
+HTML_CACHE="public, max-age=300"
+OTHER_CACHE="public, max-age=86400"
+export AWS_PAGER=""
+
+usage() {
+  echo "Usage: $0 dev|prod" >&2
+  exit 2
+}
+[[ $# -eq 1 ]] || usage
+STAGE="$1"
+case "$STAGE" in
+  dev | prod) ;;
+  *) usage ;;
+esac
+STACK="cupmark-$STAGE-core"
+[[ -d "$SITE" ]] || { echo "No site directory." >&2; exit 2; }
+SITE="$(cd "$SITE" && pwd)"
+
+in_actions() { [[ "${GITHUB_ACTIONS:-}" == "true" ]]; }
+
+# 1. region (invariant 6): the environment first, else the profile's configured region.
+current_region="${AWS_REGION:-${AWS_DEFAULT_REGION:-}}"
+if [[ -z "$current_region" ]]; then
+  current_region="$(aws configure get region 2>/dev/null || true)"
+fi
+if [[ "$current_region" != "$REGION" ]]; then
+  echo "The AWS region must be $REGION; got '${current_region:-none}'." >&2
+  exit 2
+fi
+
+# The files to publish, relative to site/: no markdown, no dotfiles.
+files=()
+while IFS= read -r f; do files+=("$f"); done < <(
+  cd "$SITE" && find . -type f ! -name '*.md' ! -name '.*' | sed 's|^\./||' | LC_ALL=C sort
+)
+[[ ${#files[@]} -gt 0 ]] || { echo "site/ holds no files." >&2; exit 2; }
+
+content_type() {
+  case "${1##*.}" in
+    html) echo "text/html; charset=utf-8" ;;
+    css) echo "text/css; charset=utf-8" ;;
+    svg) echo "image/svg+xml" ;;
+    png) echo "image/png" ;;
+    jpg | jpeg) echo "image/jpeg" ;;
+    webp) echo "image/webp" ;;
+    ico) echo "image/x-icon" ;;
+    txt) echo "text/plain; charset=utf-8" ;;
+    xml) echo "application/xml" ;;
+    json) echo "application/json" ;;
+    webmanifest) echo "application/manifest+json" ;;
+    woff2) echo "font/woff2" ;;
+    *) return 1 ;;
+  esac
+}
+cache_control() {
+  if [[ "$1" == *.html ]]; then echo "$HTML_CACHE"; else echo "$OTHER_CACHE"; fi
+}
+for f in "${files[@]}"; do
+  content_type "$f" >/dev/null || { echo "No content type known for the extension of $f." >&2; exit 2; }
+done
+
+# 2. prod: no draft or open item goes to the real domain.
+if [[ "$STAGE" == "prod" ]]; then
+  drafts="$(cd "$SITE" && grep -rlE --include='*.html' 'class="([^"]* )?(todo|draft)( [^"]*)?"' . || true)"
+  if [[ -n "$drafts" ]]; then
+    echo "Refusing to publish to prod: these pages still have an open item (class=\"todo\") or a draft marker (class=\"draft\"):" >&2
+    echo "$drafts" | sed 's|^\./|  site/|' >&2
+    exit 2
+  fi
+fi
+
+# 3. the caller.
+identity="$(aws sts get-caller-identity --region "$REGION" --query '[Account,Arn]' --output text)"
+read -r ACCOUNT ARN <<<"$identity"
+if [[ ! "$ACCOUNT" =~ ^[0-9]{12}$ ]]; then
+  echo "Could not read the account id from the caller identity." >&2
+  exit 2
+fi
+if in_actions; then echo "::add-mask::$ACCOUNT"; fi
+if [[ "$STAGE" == "prod" ]]; then
+  if ! in_actions || [[ "$ARN" != "arn:aws:sts::$ACCOUNT:assumed-role/$DEPLOY_ROLE/"* ]]; then
+    echo "prod: only the role $DEPLOY_ROLE in a GitHub Actions job may upload; refusing." >&2
+    exit 2
+  fi
+else
+  if [[ "$ARN" != "arn:aws:iam::$ACCOUNT:user/$OPERATOR_USER" ]]; then
+    echo "dev: only the IAM user $OPERATOR_USER (profile cupmark-operator) may upload; refusing." >&2
+    exit 2
+  fi
+fi
+
+# 4. the bucket.
+BUCKET="$(aws cloudformation describe-stacks --region "$REGION" --stack-name "$STACK" \
+  --query "Stacks[0].Outputs[?OutputKey=='SiteBucketName'].OutputValue | [0]" --output text 2>/dev/null || true)"
+if [[ -z "$BUCKET" || "$BUCKET" == "None" ]]; then
+  if [[ "$ARN" == "arn:aws:sts::$ACCOUNT:assumed-role/$DEPLOY_ROLE/"* ]]; then
+    BUCKET="cupmark-$STAGE-site-$ACCOUNT"
+  else
+    echo "The output SiteBucketName of $STACK is not readable. Is the stack deployed with the site hosting (M18-T2)?" >&2
+    exit 2
+  fi
+fi
+if [[ "$BUCKET" != "cupmark-$STAGE-site-$ACCOUNT" ]]; then
+  echo "The bucket is not cupmark-$STAGE-site-<account>; refusing." >&2
+  exit 2
+fi
+
+put() { # file key
+  aws s3api put-object --region "$REGION" --bucket "$BUCKET" --key "$2" --body "$SITE/$1" \
+    --content-type "$(content_type "$1")" --cache-control "$(cache_control "$1")" >/dev/null
+}
+
+# 5. upload.
+wanted=()
+for f in "${files[@]}"; do
+  put "$f" "$f"
+  wanted+=("$f")
+  echo "put $f"
+  if [[ "$f" == */index.html ]]; then
+    dirkey="${f%index.html}"
+    put "$f" "$dirkey"
+    wanted+=("$dirkey")
+    echo "put $dirkey"
+  fi
+done
+
+# 6. delete what is no longer in site/.
+existing="$(aws s3api list-objects-v2 --region "$REGION" --bucket "$BUCKET" --query 'Contents[].Key' --output text | tr '\t' '\n')"
+deleted=0
+while IFS= read -r key; do
+  [[ -n "$key" && "$key" != "None" ]] || continue
+  keep=0
+  for w in "${wanted[@]}"; do
+    if [[ "$w" == "$key" ]]; then keep=1; break; fi
+  done
+  if [[ $keep -eq 0 ]]; then
+    aws s3api delete-object --region "$REGION" --bucket "$BUCKET" --key "$key" >/dev/null
+    echo "deleted $key"
+    deleted=$((deleted + 1))
+  fi
+done <<<"$existing"
+
+echo "Synced ${#wanted[@]} keys to the $STAGE site bucket, deleted $deleted."

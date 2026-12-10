@@ -9501,7 +9501,7 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 The companion site (`site/`) moves from the old page on the DerSchweigert site to the owner's new domain (the domain named in the owner's private notes; never written into the repo, an issue or a pull request until the name is reserved and public), served by a private `cupmark-<stage>-site-<account>` bucket and a CloudFront distribution of this repo. Dev gets the default CloudFront domain only. The repo never creates a Route 53 record or zone and never reads the owner's zone; the owner adds DNS records by hand. Order: T1 (owner answers) and T2 to T4 in parallel, T5 dev, then T6 and T7 for the certificate, T8 for prod uploads, T9 docs, T10 the final texts, T11 prod, T12 the old page later.
 
 ### M18-T1 Human: the owner's answers to ADR 0094
-- status: blocked (owner decision)
+- status: done (2026-12-10; the owner's answers are recorded in the ADR 0094 addendum of 2026-12-10: certificate in us-east-1 accepted for prod, apex and `www`, prod uploads through the GitHub `prod` job, no existing DNS records, Certificate Transparency visibility fine, and the new invariant 9 rule that lets the lead manage the project domain's zone records; `CLAUDE.md` is not edited for the certificate)
 - owner: human
 - batch: alone (human)
 - depends: none
@@ -9511,7 +9511,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The owner's answers are recorded in an addendum to ADR 0094 and its status changed. If the owner accepts the certificate exception, the lead adds it to invariant 6 in `CLAUDE.md` in the same pull request (as for ADR 0078 and 0088). If the owner refuses it, the lead amends ADR 0094 to option B and rewrites M18-T6 and M18-T7 before either starts.
 
 ### M18-T2 Infra: companion site hosting on the default CloudFront domain
-- status: todo
+- status: in-review
 - owner: infra-engineer
 - depends: none
 - implements: ADR 0094 points 1 to 3 and 10; CLAUDE.md invariants 5, 6, 9; pattern of `infra/src/admin-site.ts` (ADR 0048, M4-T39)
@@ -9523,7 +9523,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - `docs/05` (Components: the site hosting) and `docs/06` (its cost line, 0 to 5 cents a month per stage, ESTIMATE) are updated in the same pull request. `npm test` in `infra/` and `cdk synth` pass. No deploy by this task.
 
 ### M18-T3 Script: sync `site/` to the site bucket
-- status: todo
+- status: in-review
 - owner: infra-engineer
 - depends: M18-T2
 - implements: ADR 0094 points 2 and 6
@@ -9534,7 +9534,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Tests (node test runner, with a stubbed `aws` on `PATH`, in the style of the existing script tests) cover: the key list for the current `site/` (including `de/`), the headers per file type, the `*.md` exclusion, the delete of a stale key, the prod refusal on a draft, a wrong caller and a wrong region refused. Every relative link in `site/*.html` resolves to an uploaded key (test).
 
 ### M18-T4 Script: smoke check of the published site
-- status: todo
+- status: in-review
 - owner: infra-engineer
 - depends: M18-T2
 - implements: ADR 0094 points 3, 6 and 7
@@ -9587,7 +9587,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - A `workflow_dispatch` job (in `.github/workflows/deploy.yml` or a new workflow) runs in the GitHub environment `prod`, assumes `CupmarkGitHubDeploy` with region eu-central-1, runs `scripts/deploy/site-sync.sh prod` and then `scripts/smoke/site.sh` against the owner's domain from the environment secret (masked); `scripts/check-workflows.test.mjs` is updated for the new job.
 
 ### M18-T9 Docs: the site's own hosting in its privacy text and the runbook
-- status: todo
+- status: in-review
 - owner: infra-engineer
 - depends: M18-T2
 - implements: ADR 0094 point 7; M2-T39 open item "what the host of the page logs"
@@ -9610,13 +9610,13 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - owner: human
 - batch: alone (human)
 - depends: M18-T5, M18-T7, M18-T8, M18-T9, M18-T10
-- needs: human. A `human` issue with this checklist, opened when the dependencies are done. No zone id, record value, account id or domain is written into the issue; the lead sends the values to the owner privately.
-  1. Set the secret `SITE_DOMAIN` in the GitHub environment `prod` to the domain in your notes.
+- needs: human for the approvals and the secret; the lead for the DNS records (owner rule of 2026-12-10, ADR 0094 addendum: the lead may manage the project domain's zone records with the `cupmark-operator` profile inside its guardrails, never creates a hosted zone and never touches another record; the owner applies any guardrail policy change this needs). A `human` issue with this checklist, opened when the dependencies are done. No zone id, record value, account id or domain is written into the issue; the zone id and the domain come from the `prod` environment secrets or the lead's chat.
+  1. The owner sets the secret `SITE_DOMAIN` in the GitHub environment `prod` to the domain in your notes.
   2. Approve prod deploy 1 (the core stack with the site bucket, distribution and the certificate request). Cost: 0 to 5 cents a month (ESTIMATE).
-  3. In the Route 53 console, in the hosted zone of the domain (yours; this repo never touches it), create the certificate's validation CNAME records exactly as the lead sends them from the stack outputs, TTL 300. Do not change or remove any other record. Keep these records for good (ACM renews with them).
+  3. The lead creates, in the existing hosted zone of the domain, the certificate's validation CNAME records exactly as the stack outputs print them, TTL 300 (no other record is changed or removed; no hosted zone is created). The records stay for good (ACM renews with them). If the operator's policy has no Route 53 statement yet, the owner first adds it (see the ADR addendum) or creates the records by hand in the Route 53 console.
   4. Wait until the certificate shows `Issued` in ACM (region us-east-1, tag `Name=cupmark-prod-site`), usually minutes; tell the lead.
   5. Set `SITE_DOMAIN_ATTACH` in the `prod` environment and approve prod deploy 2 (the names and the certificate on the distribution).
-  6. In the same hosted zone create alias records: A and AAAA for the apex, and A and AAAA for `www` (if chosen in M18-T1), each with "Alias to CloudFront distribution" and the distribution whose description is `cupmark-prod-site`.
+  6. The lead creates, in the same hosted zone, the alias records A and AAAA for the apex and A and AAAA for `www` (both chosen in M18-T1), each as an alias to the CloudFront distribution whose comment is `cupmark-prod-site`.
   7. Approve the prod site upload job (M18-T8), or run the upload yourself if you chose that in M18-T1.
   8. Open `https://<your domain>/` and `/de/` on the phone and on the Mac.
 - implements: ADR 0094 points 4 to 6; CLAUDE.md "Stop and ask the human" (prod deploys, real accounts)
