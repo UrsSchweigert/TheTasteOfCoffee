@@ -374,6 +374,8 @@ struct ShelfScreen: View {
                 screenHeight: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
             )
         }
+        // Off while a screen is pushed over the Home: its bags start no new looks (M14-T56).
+        .environment(\.homeOnScreen, isOnScreen)
     }
 
     /// The blocks the home screen shows now (M14-T13): with no bag and no brew, the invitation and "New today" only.
@@ -727,7 +729,7 @@ struct ShelfScreen: View {
                 onOpen: { id in rootPath?.wrappedValue.append(ShelfEntryRoute(localID: id)) },
                 burst: addedBag,
                 // The bags that look like their package (M2-T156), made once per photo and only drawn here.
-                looks: store.bagLookLibrary.looks,
+                lookOf: { [library = store.bagLookLibrary] id in library.look(of: id) },
                 // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
                 isInvitation: blocks.contains(.firstBagInvitation)
             )

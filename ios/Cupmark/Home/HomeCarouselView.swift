@@ -129,8 +129,10 @@ struct HomeCarouselView: View {
     /// The bag that was just added (M2-T101): a particle burst from its place, or with Reduce Motion a fading
     /// outline; VoiceOver focus moves to its tile. Nil when there is none or the launch switched it off.
     var burst: BagBurst? = nil
-    /// The bags that look like their package (M2-T156); a bag without a look is drawn as always.
-    var looks: [UUID: BagLook] = [:]
+    /// The look of a bag that looks like its package (M2-T156), by the bag's id; nil draws the bag as always. A closure,
+    /// not the dictionary: the carousel reads only the looks it draws, so a new look does not re-render the whole Home
+    /// (M14-T56).
+    var lookOf: (UUID) -> BagLook? = { _ in nil }
     /// The first-run home screen (M14-T13): the scan tile is one large invitation, "Add your first bag", as wide as
     /// a page of bags. The same button, action and identifier (`shelf-scan`).
     var isInvitation = false
@@ -571,7 +573,7 @@ struct HomeCarouselView: View {
             Button {
                 tap { onOpen(id) }
             } label: {
-                bagFace(title: title, score: score, art: HomeBagArt.name(for: id), look: looks[id])
+                bagFace(title: title, score: score, art: HomeBagArt.name(for: id), look: lookOf(id))
                     .overlay(alignment: .topTrailing) {
                         if isDefault {
                             defaultMark

@@ -46,16 +46,25 @@ final class BagLookLibrary {
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var client: APIClient?
     @ObservationIgnored private var isStopped = false
+    /// The looks made since the last publish: shown once for a group, at most every quarter second (M14-T56).
+    @ObservationIgnored private let looksBatch = LookBatch<UUID, BagLook>()
 
     init(store: AccountStore, files: BagLookStore?, maker: BagLookMaker, now: @escaping () -> Date = { Date() }) {
         self.store = store
         self.files = files
         self.maker = maker
         self.now = now
+        looksBatch.onFlush = { [weak self] changes in
+            self?.applyLooks(changes)
+        }
     }
 
     func look(of entry: UUID) -> BagLook? {
-        looks[entry]
+        // A look (or its removal) that waits for the coalesced publish is already the answer (M14-T56).
+        if let pending = looksBatch.pendingChange(for: entry) {
+            return pending
+        }
+        return looks[entry]
     }
 
     /// Brings the looks of `entries` up to date, in their order. Returns at once; `waitUntilIdle()` waits.
@@ -87,6 +96,8 @@ final class BagLookLibrary {
 
     func waitUntilIdle() async {
         await worker?.value
+        // What the round made is shown now, not after the coalescing pause (M14-T56).
+        looksBatch.flush()
     }
 
     /// The store was closed (sign-out, account deletion): nothing more is made or written.
@@ -94,6 +105,7 @@ final class BagLookLibrary {
         isStopped = true
         queue = []
         worker?.cancel()
+        looksBatch.cancel()
         looks = [:]
         keys = [:]
     }
@@ -104,13 +116,26 @@ final class BagLookLibrary {
             await settle(entry)
         }
         worker = nil
+        looksBatch.flush()
     }
 
     private func forget(_ entry: UUID) {
         keys[entry] = nil
-        if looks[entry] != nil {
-            looks[entry] = nil
+        if looks[entry] != nil || looksBatch.pendingChange(for: entry) != nil {
+            looksBatch.set(entry, nil)
         }
+    }
+
+    /// Publishes a group of changes of `looks` in one assignment (M14-T56).
+    private func applyLooks(_ changes: [UUID: BagLook?]) {
+        guard !isStopped else {
+            return
+        }
+        var next = looks
+        for (entry, look) in changes {
+            next[entry] = look
+        }
+        looks = next
     }
 
     private func settle(_ entry: UUID) async {
@@ -169,12 +194,12 @@ final class BagLookLibrary {
             return
         }
         let maker = maker
-        let made = await Task.detached(priority: .utility) { () -> (BagLookRecord, BagLook?)? in
+        let made = await BagLookWorkGate.shared.run { () -> (BagLookRecord, BagLook?)? in
             guard let record = maker.make(from: data, source: key) else {
                 return nil
             }
             return (record, BagLook(record))
-        }.value
+        }
         guard let made else {
             failed.insert(key)
             return
@@ -257,12 +282,12 @@ final class BagLookLibrary {
             return
         }
         let maker = maker
-        let made = await Task.detached(priority: .utility) { () -> (hasRun: Bool, look: BagLook?) in
+        let made = await BagLookWorkGate.shared.run { () -> (hasRun: Bool, look: BagLook?) in
             guard let record = maker.make(from: data, source: key) else {
                 return (false, nil)
             }
             return (true, BagLook(record))
-        }.value
+        }
         guard made.hasRun, let look = made.look else {
             failed.insert(key)
             return
@@ -292,7 +317,7 @@ final class BagLookLibrary {
             return
         }
         keys[entry] = key
-        looks[entry] = look
+        looksBatch.set(entry, look)
     }
 
     /// The own photo of `entry` was written again: its look is made again at the next refresh.

@@ -17650,6 +17650,42 @@
         }
       }
     },
+    "whats_new.r3.line1" : {
+      "comment" : "What's new, line 1 of release 3 (M14-T56): the freeze when opening a roaster's coffee is fixed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Kaffee einer Rösterei lässt sich wieder öffnen, ohne dass die App hängen bleibt, und die Packungsbilder erscheinen wieder."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A roaster's coffee opens again without the app freezing, and the package pictures show again."
+          }
+        }
+      }
+    },
+    "whats_new.r3.line2" : {
+      "comment" : "What's new, line 2 of release 3 (M14-T56): the bag pictures are made one at a time, so Home stays quick.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home bleibt flott, auch wenn viele Packungen im Regal stehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Home stays quick, even with many bags on your shelf."
+          }
+        }
+      }
+    },
     "home.week.spoken %@ %@ %@" : {
       "comment" : "What VoiceOver reads for the Your week card: the three numbers.",
       "extractionState" : "manual",

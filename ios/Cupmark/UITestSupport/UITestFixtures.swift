@@ -623,11 +623,20 @@ enum UITestFixtures {
         API.BeanAttributes(process: Vocabulary.Process.allCases.last, roastLevel: Vocabulary.RoastLevel.allCases.first, origin: Vocabulary.Origin.allCases.first)
     }
 
+    /// Launch argument (M14-T56), used with `-CupmarkUITestCataloguePick many`: a roaster's list holds 300 made-up
+    /// coffees instead of 12, the length of the list that froze the app in build 100.
+    static let longRoasterArgument = "-CupmarkUITestLongRoaster"
+
+    /// The coffees of a roaster's list in a `many` launch: 12, or 300 with `longRoasterArgument` (the first is the pick's own).
+    static func roasterCoffeeCount(longList: Bool) -> Int {
+        longList ? 300 : 12
+    }
+
     /// The offered coffees of the first roaster: since contract 0.24.0 a list holds offered coffees only.
     static func pickCoffees(many: Bool = false) -> API.CatalogueCoffeePage {
         var extra: [API.CatalogueCoffee] = []
         if many {
-            for index in 1..<12 {
+            for index in 1..<roasterCoffeeCount(longList: ProcessInfo.processInfo.arguments.contains(longRoasterArgument)) {
                 extra.append(API.CatalogueCoffee(
                     catalogueCoffeeId: manyID("C", index),
                     name: "Cupmark Lot \(index)",

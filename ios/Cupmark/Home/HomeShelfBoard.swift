@@ -346,6 +346,7 @@ private struct HomeShelfPlank: View {
     let bagIdentifier: String
     let read: NewTodayLooks.ReadPicture?
     let open: (HomeShelfBagItem) -> Void
+    @Environment(\.homeOnScreen) private var onScreen
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -396,7 +397,11 @@ private struct HomeShelfPlank: View {
         .accessibilityIdentifier(bagIdentifier)
         // The look is made when the bag appears (the title screen made it before, M14-T48), and tried again when it
         // appears again after a failure.
-        .task(id: item.imageID) {
+        // Only while the Home is on screen: a bag that is not shown starts no look (M14-T56).
+        .task(id: "\(item.imageID ?? "")|\(onScreen)") {
+            guard onScreen else {
+                return
+            }
             await looks.load(item.imageID, read: read)
         }
         .overlay(alignment: .topLeading) {
@@ -420,5 +425,17 @@ private struct HomeShelfPlank: View {
                 .accessibilityIdentifier("\(prefix)-look")
         }
         #endif
+    }
+}
+
+/// Whether the Home is on screen, not covered by a pushed screen (M14-T56). Its bags start no new bag looks while it is not.
+private struct HomeOnScreenKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
+extension EnvironmentValues {
+    var homeOnScreen: Bool {
+        get { self[HomeOnScreenKey.self] }
+        set { self[HomeOnScreenKey.self] = newValue }
     }
 }

@@ -9748,3 +9748,15 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - acceptance:
   - The screen and the Settings row show the newest release of the file in the build; a new build with a new release shows the new lines (and, as before, every new build shows the screen until hidden for it).
   - Unit tests `WhatsNewTests` (the newest release whatever the version, numbering and keys, both languages, a build without notes shows nothing); Node tests `scripts/check-whats-new.test.mjs`; UI test `WhatsNewUITests.testTheSheetShowsTheNewestReleaseOfTheBuild`.
+
+### M14-T56 iOS: a CoffeeDB roaster's coffee opens its page without freezing the app (build 100 froze; bag pictures missing)
+- status: needs-mac-verification (built 2026-12-10 on branch `task/m14-t56-home-freeze-fix`, urgent, own branch; waits for the owner's TestFlight check; no PR yet)
+- owner: ios-engineer
+- batch: none (urgent, own branch)
+- depends: M14-T48, M14-T49, M14-T54
+- implements: owner, 2026-12-10 (the app freezes, watchdog 0x8BADF00D, main thread stuck over 5 s in SwiftUI layout, after a CoffeeDB roaster is opened from the strip or "More Artisans" and one of its coffees is tapped; CoffeeDB pictures no longer show on bags)
+- notes: cause: the owner's crash report of build 100 (0x8BADF00D, main thread over 5 s in SwiftUI layout, 9.8 s CPU) shows four utility-priority tasks of the app running Vision text recognition (`VNRecognizeTextRequest`, `BagLookMaker.make`, via `Task.detached`) at the same time. The Home batch (M14-T48) reads the pictures of the bags early and at once, so many looks were made concurrently, and every finished look was one state change of `store.bagLookLibrary.looks`, which ShelfScreen's body read, so the whole Home (and the pages pushed over it) re-rendered per look. Earlier stub runs did not freeze because the stub makes no real looks. Fix: (1) `BagLookWorkGate` (one look at a time, utility priority, off the main actor) around every `BagLookMaker.make` call (`BagLookLibrary`, `NewTodayLooks`); (2) `LookBatch`: finished looks are published as one update, at most every 250 ms (and at the end of a library round, and by `flushPending`); (3) ShelfScreen passes a per-id look lookup (`HomeCarouselView.lookOf`), not the dictionary, so the Home body does not read the looks; (4) the Home's bag looks start only while the Home is on screen (`homeOnScreen`, set by ShelfScreen); the early reads of M14-T48 stay, throttled by (1). The picture symptom ("CoffeeDB pictures no longer show on bags") is not explained by this; check it on the device build. Test-side: `RoasterCoffeeOpenUITests` (regression of the stub path) and the `-CupmarkUITestLongRoaster` fixture (300 coffees). Unit tests `BagLookBatchingTests` (gate limit, hand-over, one update per pause, flush, cancel).
+- acceptance:
+  - Opening a CoffeeDB roaster from the strip or "More Artisans" and tapping a coffee of a list of 300, with real pictures, does not freeze (device check on TestFlight).
+  - Bags show their CoffeeDB pictures again.
+  - UI test `RoasterCoffeeOpenUITests` stays green.
