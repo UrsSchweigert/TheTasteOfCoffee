@@ -38,6 +38,9 @@ The owner wants a tutorial for the preparation method a person chose: step by st
 ## Consequences
 The owner must name the picture budget cap (open). The app grows by about 5 to 7 MB. Revisit if the owner finds the style wrong in the sample (M10-T4).
 
+## Amendment 2 of 2026-12-10 (owner request): ADR 0092 changes the plan for pictures and texts
+- The AI makes one hero picture per method (13), not one per step (97); the cap of 15 USD was confirmed by the owner (ADR 0084), so the open budget question of point 6 is closed. Step photos are made by the owner over time, uploaded on the admin page, fetched lazily by the app and hidden until they exist. Texts are managed on the admin page too; `tutorial-texts.v1.json` stays the seed and the offline fallback. Points 3, 6 and 7 are read with ADR 0092; the 97-picture size estimate of point 7 no longer applies (about 1 MB of heroes ship).
+
 ## Amendment of 2026-12-10 to point 3 (M10-T2)
 - The contract file `contracts/reference/tutorial-texts.v1.json` (en and de, key `<method>.<step>`) is the only source of the step texts. The catalogue entries `tutorial.<method>.<step>` are generated from it by a script (M10-T7) and are never edited by hand. Owner edits go into the JSON. After the app has shipped a text, a change means a new file, `tutorial-texts.v2.json`.
 - `contracts/reference/tutorials.v1.json` keeps the step order, the picture names and a `safety` flag. The flag means: this step's text carries a safety line (a hazard named with a hot, steam, flame, heat or pressure word, in both languages).

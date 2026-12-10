@@ -115,3 +115,4 @@ What this costs, what it rules out, when to revisit.
 - [0089 The home screen diet and "Your week"](0089-home-screen-diet-and-your-week.md)
 - [0090 sharp (libvips) in the picture function, so CoffeeDB pictures of any size get a tile](0090-sharp-in-the-picture-function.md)
 - [0091 Test data in test builds is local-only](0091-test-data-is-local-only.md)
+- [0092 Tutorials managed on the admin page](0092-tutorials-managed-on-the-admin-page.md) (amends ADR 0082: 13 hero pictures, texts and step photos on the server)
