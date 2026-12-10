@@ -25,13 +25,16 @@ async function getRun(a: AnalysisWorld, runId: string): Promise<Record<string, u
 describe('the EU rule (CLAUDE.md invariant 6)', () => {
   it('accepts an EU region with an EU inference profile or a plain model id', () => {
     expect(() => { assertEuModel('eu-central-1', 'eu.anthropic.claude-test-v1:0'); }).not.toThrow();
-    expect(() => { assertEuModel('eu-west-1', 'eu.anthropic.claude-test-v1:0'); }).not.toThrow();
     expect(() => { assertEuModel('eu-central-1', 'anthropic.claude-test-v1:0'); }).not.toThrow();
+    expect(() => { assertEuModel('eu-west-1', 'anthropic.claude-test-v1:0'); }).toThrow(AnalysisConfigError);
   });
 
   it.each([
     ['a region outside the EU', 'us-east-1', 'eu.anthropic.claude-test-v1:0'],
     ['an Asian region', 'ap-southeast-1', 'anthropic.claude-test-v1:0'],
+    ['London (eu-west-2)', 'eu-west-2', 'eu.anthropic.claude-test-v1:0'],
+    ['Zurich (eu-central-2)', 'eu-central-2', 'eu.anthropic.claude-test-v1:0'],
+    ['another EU region as the calling region', 'eu-west-1', 'eu.anthropic.claude-test-v1:0'],
     ['an empty region', '', 'eu.anthropic.claude-test-v1:0'],
     ['the global profile', 'eu-central-1', 'global.anthropic.claude-test-v1:0'],
     ['a US profile', 'eu-central-1', 'us.anthropic.claude-test-v1:0'],
@@ -510,8 +513,41 @@ describe('the budget guard', () => {
   });
 });
 
+describe('two bags reserving at the same moment', () => {
+  it('cannot pass the cap: the reservation that lost the race reads the counter again and is refused', async () => {
+    const a = analysisWorld({ config: { monthlyCapMicro: 2 * worst(1) - 1 } });
+    const { visitId } = await a.visitWith([1]);
+    await a.run(visitId);
+    // Between this bag's read of the counter and its write, another bag reserves a worst case.
+    let fired = false;
+    a.w.table.beforeTransaction = () => {
+      if (fired) return;
+      fired = true;
+      a.w.table.put({ pk: 'ANALYSIS_SPEND#2026-12', sk: 'META', type: 'ANALYSIS_SPEND', units: worst(1) });
+    };
+    expect(await a.drain()).toEqual(['budget_stopped']);
+    expect(a.model.requests).toHaveLength(0);
+    expect(spendOf(a)).toBe(worst(1));
+  });
+
+  it('loses no reservation when there is room for both: the counter holds both worst cases, then the real costs', async () => {
+    const a = analysisWorld({ config: { monthlyCapMicro: 3 * worst(1) } });
+    const { visitId } = await a.visitWith([1]);
+    await a.run(visitId);
+    let fired = false;
+    a.w.table.beforeTransaction = () => {
+      if (fired) return;
+      fired = true;
+      a.w.table.put({ pk: 'ANALYSIS_SPEND#2026-12', sk: 'META', type: 'ANALYSIS_SPEND', units: worst(1) });
+    };
+    expect(await a.drain()).toEqual(['proposed']);
+    // The other bag's reservation stays; this bag's settled cost replaced its own.
+    expect(spendOf(a)).toBe(worst(1) + USAGE_MICRO);
+  });
+});
+
 describe('a failed call', () => {
-  it('leaves the bag retryable, keeps the reservation once and does not charge twice on a retry', async () => {
+  it('leaves the bag retryable, keeps the failed call at its worst case and counts the retry as a new call', async () => {
     let calls = 0;
     const model = new FakeModel((request) => {
       calls += 1;
@@ -527,12 +563,35 @@ describe('a failed call', () => {
     // The worst case stays on the counter (the model may have billed).
     expect(spendOf(a)).toBe(worst(2));
     expect(await getRun(a, runId)).toMatchObject({ state: 'failed', stop_reason: 'run_error', bags_failed: 1 });
-    // The queue delivers the message again: the same reservation is reused, the real cost replaces it.
+    // The queue delivers the message again: a new call is reserved; the first stays counted, the second at its real cost.
     expect(await a.service.processBag(message.runId, message.captureId)).toBe('proposed');
-    expect(spendOf(a)).toBe(USAGE_MICRO);
+    expect(spendOf(a)).toBe(worst(2) + USAGE_MICRO);
     expect(a.model.requests).toHaveLength(2);
     expect(await getRun(a, runId)).toMatchObject({ state: 'finished', bags_proposed: 1, bags_failed: 0 });
     expect([...a.w.table.items.values()].filter((item) => item.type === 'CAPTURE_PROPOSAL')).toHaveLength(1);
+  });
+
+  it('counts every attempt toward the bag turn cap: a bag whose calls keep failing stops asking', async () => {
+    const model = new FakeModel(() => failing());
+    const a = analysisWorld({ model, config: { maxTurnsPerBag: 2 } });
+    const { visitId } = await a.visitWith([1]);
+    await a.run(visitId);
+    const [message] = a.queue.messages;
+    if (message === undefined) throw new Error('no message');
+    const outcomes = [];
+    for (let i = 0; i < 4; i += 1) outcomes.push(await a.service.processBag(message.runId, message.captureId));
+    expect(outcomes).toEqual(['failed', 'failed', 'failed', 'failed']);
+    expect(a.model.requests).toHaveLength(2);
+    expect(spendOf(a)).toBe(2 * worst(1));
+  });
+
+  it('keeps the month counter long enough: it expires 35 days after its month ends', async () => {
+    const a = analysisWorld();
+    const { visitId } = await a.visitWith([1]);
+    await a.run(visitId);
+    await a.drain();
+    const item = a.w.table.items.get('ANALYSIS_SPEND#2026-12\u0000META');
+    expect(item?.expires_at).toBe(Math.floor(Date.UTC(2027, 0, 1) / 1000) + 35 * 24 * 60 * 60);
   });
 
   it('keeps the photos and the proposal state as they were, and logs a class name only', async () => {

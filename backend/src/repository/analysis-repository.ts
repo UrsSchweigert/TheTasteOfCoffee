@@ -6,8 +6,8 @@
 // - `ANALYSIS_RUN#<runId>` / `META`: a run (visit, start time).
 // - `ANALYSIS_RUN#<runId>` / `BAG#<captureId>`: one bag of the run: its state, `rev`, and
 //   one entry per model call (`turns`): the worst case reserved before the call and, once
-//   the call is settled, the real cost. A retry of a bag reuses an unsettled reservation, so
-//   a retry never counts twice.
+//   the call is settled, the real cost. A call that failed is closed at its worst case and a
+//   retry reserves a new call, so a retry never under-counts.
 // - `ANALYSIS_SPEND#<yyyy-mm>` / `META`: the month's spend in micro-eurocent: reservations
 //   and settled costs. Reserved before a call at the worst case, settled afterwards.
 // - `CAPTURE_PROPOSALS` / `<proposalId>`: a proposal (entry or vocabulary); ids, state ids,
@@ -18,7 +18,7 @@
 //   writes' (admin-write-repository.ts) in a key space of its own, bound to the action `capture_analysis`
 //   and the visit, so no operator write can spend it and the analysis cannot spend theirs.
 //
-// Every run, bag and spend item has a TTL of 30 days; a run is read while it works and for a
+// Every run and bag item has a TTL of 30 days and a spend item one of 35 days after its month ends; a run is read while it works and for a
 // short time after.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { GetCommand, QueryCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
@@ -50,6 +50,8 @@ export const ANALYSIS_CONFIRMATION_TTL_MS = 10 * 60 * 1000;
 const CONFIRMATION_GRACE_SECONDS = 60 * 60;
 /** Runs, their bags and the spend counter expire this long after they are written. */
 export const ANALYSIS_TTL_SECONDS = 30 * 24 * 60 * 60;
+/** The month's counter expires this long after the month ends (the counter must outlive its month, which can be 31 days). */
+export const SPEND_MARGIN_SECONDS = 35 * 24 * 60 * 60;
 /** Proposals are kept 90 days (ADR 0088 owner answer 7). */
 export const PROPOSAL_TTL_SECONDS = 90 * 24 * 60 * 60;
 /** The name and maker text is kept 30 days (owner, 2026-12-10). */
@@ -187,7 +189,7 @@ export interface AnalysisStore {
   /** Marks a run whose messages could not be queued as never started. */
   abortRun(runId: string): Promise<void>;
   readBag(runId: string, captureId: string): Promise<BagRun | undefined>;
-  /** Reserves the worst case of one more call (or reuses the unsettled one) against the month's cap. */
+  /** Reserves the worst case of one more call against the month's cap. */
   reserve(bag: BagRun, month: string, worstCase: number, cap: number): Promise<ReserveOutcome>;
   /**
    * Settles call `turn` at its real cost and, in the same transaction, sets the bag's new state: `queued`
@@ -289,7 +291,7 @@ export class AnalysisRepository implements AnalysisStore {
 
   /** The Put of the spend counter at `units`, on the value read (`seen`); undefined seen: the item must not exist yet. */
   #spendPut(month: string, units: number, seen: number | undefined): Item {
-    const put = { TableName: this.#table, Item: { ...analysisSpendKey(month), type: ITEM_TYPE.spend, units, expires_at: this.#expiry(ANALYSIS_TTL_SECONDS) } };
+    const put = { TableName: this.#table, Item: { ...analysisSpendKey(month), type: ITEM_TYPE.spend, units, expires_at: Math.floor(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 1) / 1000) + SPEND_MARGIN_SECONDS } };
     return {
       Put:
         seen === undefined
@@ -422,9 +424,7 @@ export class AnalysisRepository implements AnalysisStore {
     for (let attempt = 1; attempt <= SPEND_ATTEMPTS; attempt += 1) {
       const seen = await this.#spendRead(month);
       const spent = seen ?? 0;
-      // The open call of an earlier attempt is reused: a retry never reserves, so never counts, twice.
-      const last = bag.turns.at(-1);
-      if (last !== undefined && last.settled === undefined) return { kind: 'ok', bag, spent };
+      // Every attempt reserves its own call: an earlier call that failed or crashed stays counted (at its worst case), so a retry never under-counts.
       if (spent + worstCase > cap) return { kind: 'cap', spent };
       const turns = [...bag.turns, { reserved: worstCase, month }];
       const failed = await this.#transact([this.#bagPut(bag, { state: 'queued', turns }), this.#spendPut(month, spent + worstCase, seen)]);
@@ -458,9 +458,12 @@ export class AnalysisRepository implements AnalysisStore {
     throw new WriteConflictError('the spend counter kept changing during the write');
   }
 
-  public async close(bag: BagRun, change: { readonly state: BagRunState; readonly reasonId?: z.infer<typeof ReasonSchema> }): Promise<boolean> {
+  public async close(bag: BagRun, change: { readonly state: BagRunState; readonly reasonId?: z.infer<typeof ReasonSchema>; readonly keepLastAtWorstCase?: boolean }): Promise<boolean> {
     const finished = change.state === 'queued' ? {} : { finished_at: this.#now().toISOString() };
-    const failed = await this.#transact([this.#bagPut(bag, { state: change.state, ...(change.reasonId === undefined ? {} : { reason_id: change.reasonId }), ...finished })]);
+    // A call that failed may still have been billed: its turn is closed at the reserved worst case, which stays on the counter.
+    const last = bag.turns.at(-1);
+    const turns = change.keepLastAtWorstCase === true && last !== undefined && last.settled === undefined ? bag.turns.map((turn, index) => (index === bag.turns.length - 1 ? { ...turn, settled: turn.reserved } : turn)) : bag.turns;
+    const failed = await this.#transact([this.#bagPut(bag, { state: change.state, turns, ...(change.reasonId === undefined ? {} : { reason_id: change.reasonId }), ...finished })]);
     return failed === undefined;
   }
 

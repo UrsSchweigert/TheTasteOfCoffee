@@ -46,15 +46,16 @@ const NON_EU_PROFILE = /^(global|us|us-gov|apac|ap|jp|au|ca|sa|me|af|il)\./;
 const EU_PROFILE = /^eu\.[a-z0-9][a-z0-9.:-]{2,150}$/;
 /** A plain model id is a Claude model of the provider itself; any other first segment is a profile of some geography and is refused unless it is `eu.`. */
 const PLAIN_MODEL_ID = /^anthropic\.[a-z0-9][a-z0-9.:-]{2,150}$/;
-const EU_REGION = /^eu-(central|west|north|south)-[0-9]$/;
+/** The one region the client is pinned to; calls reach other EU regions only through the `eu.` profile (ADR 0078). */
+export const MODEL_REGION = 'eu-central-1';
 
 /**
- * Throws unless the call stays in the EU: an `eu-` region and either an EU inference profile
+ * Throws unless the call stays in the EU: exactly eu-central-1 (not London or Zurich) and either an EU inference profile
  * (`eu.` prefix) or a plain model id (called in the region itself). A global or another
  * geography's profile, an ARN, or an empty value is refused.
  */
 export function assertEuModel(region: string, modelId: string): void {
-  if (!EU_REGION.test(region)) throw new AnalysisConfigError('the model region is not an EU region');
+  if (region !== MODEL_REGION) throw new AnalysisConfigError('the model region is not eu-central-1');
   if (NON_EU_PROFILE.test(modelId)) throw new AnalysisConfigError('the model id is not an EU inference profile');
   if (!EU_PROFILE.test(modelId) && !PLAIN_MODEL_ID.test(modelId)) throw new AnalysisConfigError('the model id is not valid');
 }

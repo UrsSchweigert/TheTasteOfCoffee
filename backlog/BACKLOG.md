@@ -6953,7 +6953,7 @@ Later batches (after the walk; the analysis half):
   - A standard SQS queue and a dead-letter queue `cupmark-<stage>-capture-analysis` (pay per request, retention and a visibility timeout set to the worker's deadline, a small maximum receive count), a worker Lambda `cupmark-<stage>-admin-capture-worker` with a small reserved concurrency (no provisioned concurrency), log group retention set; the analysis, run and proposal routes of T4 on the operator authorizer only; the worker role reads and deletes under `operator-captures/` only. Template tests as in T10 (no NAT, VPC, WAF, fixed fee; names and tags; app pool and routes unchanged). docs/05 and docs/06 updated; `cdk synth` and `npm test` pass. Not deployed.
 
 ### M11-T11 Infra: model permission and the spend alarm
-- status: needs-review (2026-12-10, backend-engineer, built dark on `task/m11-t6-analysis-runner`: `backend/src/admin/analysis/` (config and EU guard, `ModelClient` port, Bedrock adapter, instruction, runner), `repository/analysis-repository.ts`, the four analysis routes in `admin/capture-api.ts`; tests `capture-analysis.test.ts`, `capture-analysis-structure.test.ts`; no real model call, no queue or Lambda wiring (M11-T19, M11-T14); reviewer approval open)
+- status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
 - owner: infra-engineer
 - batch: infra
 - depends: M11-T19, M11-T6, M11-T2

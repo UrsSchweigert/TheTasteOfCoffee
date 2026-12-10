@@ -13,8 +13,8 @@
 // month's counter with a conditional write; after the call the real cost (from the token
 // counts the model returned) replaces it. A call the month's cap would not fit is not made:
 // the bag becomes `budget_stopped` and stays `uploaded`, so the operator can run it again next
-// month or after the owner raises the cap. A failed call keeps its reservation (the model may
-// still bill) and a redelivery of the same message reuses it, so a retry never counts twice.
+// month or after the owner raises the cap. A failed call stays counted at its worst case (the model may
+// still bill) and a redelivery reserves a new call, so a retry never under-counts; every attempt counts toward the bag's turn cap.
 //
 // What is kept of a model answer: vocabulary ids, a checked barcode, the person flag per
 // photo and, in a text item of its own, the name and maker (mapping.ts). Never logged.
@@ -178,8 +178,8 @@ export class AnalysisService {
     const vocabularyVersion = currentVocabularyVersion();
     const instruction = buildInstruction(vocabularyVersion);
     for (;;) {
-      // One call per turn; a bag that used all its turns is not read again.
-      if (bag.turns.filter((turn) => turn.settled !== undefined).length >= config.maxTurnsPerBag) return this.#fail(bag, 'model_unreadable');
+      // One call per turn; every attempt counts, failed ones too, and a bag that used all its turns is not read again.
+      if (bag.turns.length >= config.maxTurnsPerBag) return this.#fail(bag, 'model_unreadable');
 
       const reserved = await store.reserve(bag, monthOf(this.#now()), worstCaseMicro(config, photoIds.length), config.monthlyCapMicro);
       if (reserved.kind === 'conflict') return 'conflict';
@@ -207,8 +207,8 @@ export class AnalysisService {
         response = await model.readBag({ instruction, images, signal: AbortSignal.timeout(config.callDeadlineMs) });
       } catch (error) {
         this.#log({ status: 'FAILED', reason: 'model_call', error: error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error' });
-        // The reservation stays: the model may have billed, and a redelivery reuses it.
-        return this.#fail(bag, 'run_error');
+        // The call stays counted at its worst case (the model may have billed); a redelivery reserves a new call.
+        return this.#fail(bag, 'run_error', true);
       }
       const actual = actualMicro(config, response.usage.inputTokens, response.usage.outputTokens);
       const parsed = BagReadingSchema.safeParse(response.output);
@@ -286,8 +286,8 @@ export class AnalysisService {
     return (await this.#deps.beans.getBeanByBarcode(ean)) === undefined ? 'read_from_pack' : 'duplicate_barcode';
   }
 
-  async #fail(bag: BagRun, reason: 'model_unreadable' | 'run_error'): Promise<BagOutcome> {
-    const closed = await this.#deps.store.close(bag, { state: 'failed', reasonId: reason });
+  async #fail(bag: BagRun, reason: 'model_unreadable' | 'run_error', keepLastAtWorstCase = false): Promise<BagOutcome> {
+    const closed = await this.#deps.store.close(bag, { state: 'failed', reasonId: reason, ...(keepLastAtWorstCase ? { keepLastAtWorstCase } : {}) });
     if (!closed) return 'conflict';
     await this.#auditStop(bag.captureId, reason);
     return 'failed';

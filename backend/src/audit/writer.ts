@@ -79,6 +79,8 @@ export const AuditRecordSchema = z
     shop_kind: z.enum(SHOP_KINDS).optional(),
     chain_id: z.enum(CHAIN_IDS).optional(),
   })
+  // A free label is the version of a capture analysis record only; every other process uses `none` or the nightly rule version.
+  .refine((record) => record.process_id === 'capture_analysis' || record.version === NO_RULE_VERSION || record.version === NIGHTLY_RULE_VERSION, { error: 'this process has no model label' })
   .refine((record) => SUBJECT_ID[record.subject_kind](record.subject_id), { error: 'the subject id does not match its kind' })
   .refine((record) => record.decision_id === 'visit_started' || (record.shop_kind === undefined && record.chain_id === undefined), { error: 'shop_kind and chain_id belong to a visit_started record only' })
   .refine((record) => (record.actor === 'operator') === (record.operator_id !== undefined), { error: 'an operator record names its operator, and no other does' });

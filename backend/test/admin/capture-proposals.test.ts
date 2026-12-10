@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { AuditRecordSchema } from '../../src/audit/writer.ts';
 import { cleanText, currentVocabularyVersion, flagsByPhoto, hasContent, mapReading } from '../../src/admin/analysis/mapping.ts';
 import type { BagReading } from '../../src/admin/analysis/model-client.ts';
 import { publishedVocabularies } from '../../src/generated/vocabulary.ts';
@@ -318,6 +319,16 @@ describe('the audit records', () => {
       for (const value of Object.values(record)) if (typeof value === 'string') expect(allowed.some((pattern) => pattern.test(value)), value).toBe(true);
       expect(JSON.stringify(record)).not.toContain('Secret Pack Name');
     }
+  });
+});
+
+describe('the audit version label', () => {
+  const record = { audit_id: '01JDQ8Z6V3W4X5Y6Z7A8B9C0DF', at: '2026-12-10T12:00:00.000Z', actor: 'job', process_id: 'capture_analysis', subject_kind: 'run', subject_id: '01JDQ8Z6V3W4X5Y6Z7A8B9C0DG', mode: 'proposed', decision_id: 'request_completed', reason_id: 'none', version: 'capture-test.1' };
+  it('is free for a capture analysis record only', () => {
+    expect(AuditRecordSchema.safeParse(record).success).toBe(true);
+    expect(AuditRecordSchema.safeParse({ ...record, process_id: 'nightly_rebuild' }).success).toBe(false);
+    expect(AuditRecordSchema.safeParse({ ...record, process_id: 'nightly_rebuild', version: 'none' }).success).toBe(true);
+    expect(AuditRecordSchema.safeParse({ ...record, version: 'Not A Label' }).success).toBe(false);
   });
 });
 
