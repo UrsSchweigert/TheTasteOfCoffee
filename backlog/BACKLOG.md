@@ -9660,3 +9660,17 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Reduce Motion, Dynamic Type up to the largest accessibility size (the board may grow or the bags may scroll, never clip), VoiceOver reads each bag as a button with its name and says that it stands on a shelf only once, per section.
   - Unit tests for the layout model (one, two, three, many bags; empty; locked); UI tests that the section's bags are reachable and that the smoke set passes (`scripts/local-check.sh --ui-smoke`); `scripts/check-ios-*.mjs` pass.
   - The owner's phone check through a `human` issue: the shelf looks like the one at the top, the bags look the same, nothing jumps (M14-T48).
+
+### M14-T50 iOS tests: a faster full UI run (two simulators at once, no fixed pauses)
+- status: todo (added 2026-12-10, owner yes after the full UI run of that day took 6843 s for 268 tests and a Haiku read of the result bundle)
+- owner: ios-engineer
+- batch: alone (test tooling, no app code)
+- depends: none
+- implements: ADR 0075 (the full suite runs before every build and every night); ADR 0056 (UI tests run on the Mac only)
+- notes: measured on 2026-12-10: median test 19.5 s, 310 app launches (about 15 percent of the time), about a quarter of the time is waiting for the app to settle, 13 fixed `Thread.sleep` calls; the slowest classes are SmallPhoneLayoutUITests (787 s), BagScreenUITests (586 s) and HomeScreenUITests (233 s). Shorter timeouts save almost nothing on a green run; do not split the slowest test.
+- acceptance:
+  - (a) `scripts/local-check.sh --ui-full` and the nightly run can use two simulators at once (parallel testing with a worker count of 2, or two cloned simulators with the tests split by class into two balanced groups); the worker count is a flag with 1 as the safe default; one manual comparison run is recorded in the task notes (wall time and failures against 6843 s and the failures of a serial run on the same commit).
+  - (b) Disk and memory care: the run warns under 30 GB free (as today), erases its cloned simulators afterwards, and says in `scripts/nightly/README` how much memory two simulators need.
+  - (c) The 13 fixed `Thread.sleep` calls in the UI tests (BagLookUITests, BagSwipeUITests, BagScreenUITests, BagOrderUITests) are replaced by waits on the real state, with the same assertions.
+  - (d) If two simulators make tests flaky (more failures than the serial run on the same commit), the default stays at 1 and the finding is written down; no coverage is dropped either way (the smoke set and the full suite keep their lists).
+  - (e) `node --test scripts/ios-scripts.test.mjs` and the script tests for the changed scripts pass.
