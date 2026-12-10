@@ -93,10 +93,10 @@ extension Theme {
             return String(format: "NearbyRoast%02d", wrapped + 1)
         }
 
-        /// Every name with the pixel size of its image: the title screen set, the 256 px `Icon*` templates (M14-T42: one
-        /// drawing per concept) and the brand marks.
-        static let sizes: [(name: String, width: Int, height: Int)] =
-            titleSizes + Theme.Icon.allCases.filter { $0 != .roasterMark }.map { (name: $0.rawValue, width: 256, height: 256) } + Theme.Brand.sizes
+        /// Every name with the pixel size of its image: the title screen set and the brand marks. The `Icon*` sets are
+        /// vector templates (M14-T43, `art/icons/`) and have no pixel size; `ThemeArtTests` checks that each loads as a
+        /// template image.
+        static let sizes: [(name: String, width: Int, height: Int)] = titleSizes + Theme.Brand.sizes
 
         /// The standing line of the shelf scene, in pixels of the 1200 px wide shelf
         /// (docs/design/title-screen-look.md).

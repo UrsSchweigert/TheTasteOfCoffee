@@ -2904,36 +2904,7 @@ const ART_SETS = {
   TitleBagShadow: ['title-bag-shadow.png', 340, 70],
   TitlePillDark: ['title-pill-dark.png', 700, 180],
   TitlePillAmber: ['title-pill-amber.png', 700, 180],
-  IconSettings: ['icon-settings.png', 256, 256],
-  IconStatistics: ['icon-statistics.png', 256, 256],
-  IconScan: ['icon-scan.png', 256, 256],
-  IconBean: ['icon-bean-amber.png', 256, 256],
   BrandAppBean: ['icon-app-bean.png', 256, 256],
-  IconGallery: ['icon-gallery.png', 256, 256],
-  IconCupShot: ['icon-cup-shot.png', 256, 256],
-  IconAddBrew: ['icon-add-brew.png', 256, 256],
-  // M2-T80: the function icons, drawn as templates (`ThemeGlyph`).
-  IconShare: ['icon-share.png', 256, 256],
-  IconSignOut: ['icon-sign-out.png', 256, 256],
-  IconDeleteAccount: ['icon-delete-account.png', 256, 256],
-  IconWarning: ['icon-warning.png', 256, 256],
-  IconLock: ['icon-lock.png', 256, 256],
-  IconGroup: ['icon-group.png', 256, 256],
-  IconPlay: ['icon-play.png', 256, 256],
-  IconStop: ['icon-stop.png', 256, 256],
-  IconReset: ['icon-reset.png', 256, 256],
-  IconList: ['icon-list.png', 256, 256],
-  IconStar: ['icon-star.png', 256, 256],
-  IconStarFill: ['icon-star-fill.png', 256, 256],
-  IconBookmarkFill: ['icon-bookmark-fill.png', 256, 256],
-  IconTrash: ['icon-trash.png', 256, 256],
-  IconCloudIssue: ['icon-cloud-issue.png', 256, 256],
-  IconCloudSlash: ['icon-cloud-slash.png', 256, 256],
-  IconClock: ['icon-clock.png', 256, 256],
-  IconSeal: ['icon-seal.png', 256, 256],
-  IconHourglass: ['icon-hourglass.png', 256, 256],
-  IconHand: ['icon-hand.png', 256, 256],
-  IconClear: ['icon-clear.png', 256, 256],
 };
 const ART_BUDGET_BYTES = 1.5 * 1024 * 1024;
 
@@ -2981,11 +2952,11 @@ test('every title screen art image set has its Contents.json, its file and the e
   assert.equal(new Set(bags).size, 1);
   // The Swift names list matches this list (ThemeArt.swift, checked by ThemeArtTests on a Mac).
   const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
-  // M14-T42: the `Icon*` and `Brand*` names are the cases of `Theme.Icon` and `Theme.Brand`; the roaster mark (24 px, three
-  // scales) and the coffeeDB file (3x only) are not 256 px single images and are checked on their own.
+  // M14-T43: the `Icon*` sets are SVG templates (checked by "every Icon image set holds one SVG"); the coffeeDB file
+  // (3x only) is not a 256 px single image and is checked on its own.
   const swiftNames = [...swift.matchAll(/(?:static let \w+|case \w+) = "((?:Title|Icon|Brand)\w+)"/g)]
     .map((m) => m[1])
-    .filter((name) => !['IconRoasterMark', 'BrandCoffeeDBMarkWhite'].includes(name))
+    .filter((name) => !name.startsWith('Icon') && name !== 'BrandCoffeeDBMarkWhite')
     .sort();
   assert.deepEqual(swiftNames, Object.keys(ART_SETS).sort());
   // M2-T59 replaced the multiplied cream marble and the crema texture.
@@ -4079,11 +4050,18 @@ function iconStylingProblems(sources) {
 }
 
 /** (c) and (d) over a list of `{ name, contents }` image sets: the intent of each and the names. */
-function iconAssetProblems(sets, brandMarks = BRAND_MARKS) {
+function iconAssetProblems(sets, brandMarks = BRAND_MARKS, filesOf = undefined) {
   const problems = [];
   for (const { name, contents } of sets) {
     const intent = contents?.properties?.['template-rendering-intent'];
     if (name.startsWith('Icon') && intent !== 'template') problems.push(`${name}: an Icon* set is a template, its intent is ${intent}`);
+    if (name.startsWith('Icon') && contents?.properties?.['preserves-vector-representation'] !== true) problems.push(`${name}: an Icon* set preserves its vector representation`);
+    if (name.startsWith('Icon')) {
+      const images = contents?.images ?? [];
+      const files = filesOf?.[name];
+      if (images.length !== 1 || images[0].scale !== undefined || images[0].filename !== `${name}.svg`) problems.push(`${name}: an Icon* set names one single-scale ${name}.svg`);
+      if (files && JSON.stringify([...files].sort()) !== JSON.stringify(['Contents.json', `${name}.svg`])) problems.push(`${name}: an Icon* set holds exactly its .svg and Contents.json, found ${[...files].sort().join(', ')}`);
+    }
     if (name.startsWith('Brand') && intent !== 'original') problems.push(`${name}: a Brand* set is never recoloured, its intent is ${intent}`);
     if (/^Icon.*(Amber|Cream|Dark|White)/.test(name)) problems.push(`${name}: a colour or an appearance in an image set name`);
   }
@@ -4112,7 +4090,7 @@ function iconAssetSets() {
   const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
   return readdirSync(catalogue)
     .filter((entry) => /^(Icon|Brand)\w*\.imageset$/.test(entry))
-    .map((entry) => ({ name: entry.replace(/\.imageset$/, ''), contents: JSON.parse(readFileSync(join(catalogue, entry, 'Contents.json'), 'utf8')) }));
+    .map((entry) => ({ name: entry.replace(/\.imageset$/, ''), contents: JSON.parse(readFileSync(join(catalogue, entry, 'Contents.json'), 'utf8')), files: readdirSync(join(catalogue, entry)) }));
 }
 
 test('no Swift file outside ThemeIcon and ThemeArt draws an Icon or Brand asset itself (M14-T42 a)', () => {
@@ -4146,13 +4124,26 @@ test('no ThemeIcon expression carries its own foregroundStyle or frame (M14-T42 
 test('every Icon image set is a template, every Brand set is original, and no set name carries a colour (M14-T42 c, d)', () => {
   const sets = iconAssetSets();
   assert.ok(sets.filter((set) => set.name.startsWith('Icon')).length >= 29, 'the Icon* sets are read');
-  assert.deepEqual(iconAssetProblems(sets), []);
+  const filesOf = Object.fromEntries(sets.map((set) => [set.name, set.files]));
+  assert.deepEqual(iconAssetProblems(sets, BRAND_MARKS, filesOf), []);
   // The test's brand list is the Brand* sets of the catalogue.
   assert.deepEqual(sets.filter((set) => set.name.startsWith('Brand')).map((set) => set.name).sort(), [...BRAND_MARKS].sort());
   // Shown failing on fixtures.
   const template = { properties: { 'template-rendering-intent': 'template' } };
   const original = { properties: { 'template-rendering-intent': 'original' } };
   const brands = BRAND_MARKS.map((mark) => ({ name: mark, contents: original }));
+  // M14-T43: an Icon* set holds exactly one single-scale SVG named like the set, with both properties; never a PNG.
+  const svgSet = (name) => ({ images: [{ filename: `${name}.svg`, idiom: 'universal' }], properties: { 'preserves-vector-representation': true, 'template-rendering-intent': 'template' } });
+  assert.deepEqual(iconAssetProblems([{ name: 'IconBean', contents: svgSet('IconBean') }, ...brands], BRAND_MARKS, { IconBean: ['Contents.json', 'IconBean.svg'] }), []);
+  const badSets = {
+    'a PNG left beside the SVG': [{ name: 'IconBean', contents: svgSet('IconBean') }, { IconBean: ['Contents.json', 'IconBean.svg', 'icon-bean-amber.png'] }, /exactly its \.svg/],
+    'a PNG instead of the SVG': [{ name: 'IconBean', contents: { ...svgSet('IconBean'), images: [{ filename: 'icon-bean-amber.png', idiom: 'universal' }] } }, { IconBean: ['Contents.json', 'icon-bean-amber.png'] }, /one single-scale IconBean\.svg/],
+    'a scale on the image': [{ name: 'IconBean', contents: { ...svgSet('IconBean'), images: [{ filename: 'IconBean.svg', idiom: 'universal', scale: '2x' }] } }, { IconBean: ['Contents.json', 'IconBean.svg'] }, /single-scale/],
+    'vector data not preserved': [{ name: 'IconBean', contents: { ...svgSet('IconBean'), properties: { 'template-rendering-intent': 'template' } } }, { IconBean: ['Contents.json', 'IconBean.svg'] }, /preserves its vector/],
+  };
+  for (const [what, [set, files, pattern]] of Object.entries(badSets)) {
+    assert.ok(iconAssetProblems([set, ...brands], BRAND_MARKS, files).some((p) => pattern.test(p)), what);
+  }
   assert.ok(iconAssetProblems([{ name: 'IconBean', contents: {} }, ...brands]).some((p) => p.startsWith('IconBean: an Icon* set is a template')));
   assert.ok(iconAssetProblems([{ name: 'BrandAppBean', contents: template }, { name: 'BrandCoffeeDBMarkWhite', contents: original }]).some((p) => p.startsWith('BrandAppBean: a Brand* set is never recoloured')));
   for (const name of ['IconBeanAmber', 'IconStatisticsCream', 'IconScanDark', 'IconLogoWhite']) {
@@ -4160,6 +4151,20 @@ test('every Icon image set is a template, every Brand set is original, and no se
   }
   assert.ok(iconAssetProblems([{ name: 'BrandAppBean', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the catalogue');
   assert.ok(iconAssetProblems([...brands, { name: 'BrandNew', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the test');
+});
+
+test('the Theme.Icon cases are the Icon image sets, and each set holds the approved SVG byte for byte (M14-T43)', () => {
+  const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
+  const cases = [...swift.matchAll(/case \w+ = "(Icon\w+)"/g)].map((m) => m[1]).sort();
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  const sets = iconAssetSets().filter((set) => set.name.startsWith('Icon')).map((set) => set.name).sort();
+  assert.ok(cases.length >= 29);
+  assert.deepEqual(cases, sets, 'Theme.Icon cases and Icon*.imageset names');
+  for (const name of sets) {
+    const inSet = readFileSync(join(catalogue, `${name}.imageset`, `${name}.svg`));
+    const drawn = readFileSync(join(repoRoot, 'art/icons/svg', `${name}.svg`));
+    assert.ok(inSet.equals(drawn), `${name}: the SVG in the set differs from art/icons/svg`);
+  }
 });
 
 test('the title screen and Settings draw an SF Symbol only as a chevron (M14-T42 e)', () => {
