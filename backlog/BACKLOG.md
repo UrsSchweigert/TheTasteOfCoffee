@@ -7179,7 +7179,7 @@ Later batches (after the walk; the analysis half):
   - Tests in `contracts/test/admin.test.mjs`: the new list is closed and referenced, no new free-text marker on a request, the app's `contracts/openapi.yaml` and its lint are untouched; `scripts/check-no-free-text.sh` passes with no allowance.
 
 ### M11-T33 Backend: nearby shops lookup, chain on the visit
-- status: built, changes from the reviewer made, waits for the reviewer again (2026-12-09, branch `task/m11-t33-nearby-shops`; the main Overpass instance is not used (non-substantial use only, apps and commercial use discouraged); default host overpass.private.coffee, Vienna AT, checked 2026-12-09; the switch is off by default)
+- status: done (2026-12-10: merged and on dev; the lookup answers; the Overpass host changed to overpass.openstreetmap.fr, ADR 0088 addendum 7) [earlier: built, changes from the reviewer made, waits for the reviewer again (2026-12-09, branch `task/m11-t33-nearby-shops`; the...]
 - owner: backend-engineer
 - depends: M11-T32, M11-T5
 - implements: ADR 0088 addendum 5 points 2 to 8; CLAUDE.md invariants 1, 3
@@ -7193,7 +7193,7 @@ Later batches (after the walk; the analysis half):
   - The task records the Overpass usage policy as read on the day it is built (the instance, the limits) in the PR; if the policy does not allow this use, it stops and tells the lead.
 
 ### M11-T34 Infra: the nearby shops switch, geolocation for the admin page
-- status: built, changes from the reviewer made, waits for the reviewer again (2026-12-09, same branch; not deployed; a dev deploy is needed, then the lead creates the tagged parameter and sets it)
+- status: done (2026-12-10: deployed to dev; the owner created the parameter `/cupmark/dev/nearby-shops-enabled` with value `on`, issue #502 closed) [earlier: built, changes from the reviewer made, waits for the reviewer again (2026-12-09, same branch; not deployed; a dev deploy...]
 - owner: infra-engineer
 - depends: M11-T33
 - implements: ADR 0088 addendum 5 points 4, 5 and "a real problem found"; CLAUDE.md invariants 5, 9
@@ -7203,7 +7203,7 @@ Later batches (after the walk; the analysis half):
   - Template tests: exactly these grants and no wider one, no fixed-fee resource, the other routes and authorizers unchanged. The Overpass host is a stage setting (default overpass.private.coffee, in the EU; context `cupmark:overpassHost` overrides; empty means none) and an invalid or missing host answers `available: false`. The parameter `/cupmark/<stage>/nearby-shops-enabled` is created by hand and must be tagged `project=cupmark` (`--tags Key=project,Value=cupmark`). The switch is read once per container, so turning it off takes minutes to hours to reach every warm container. Not deployed by this task; setting the value `on` in dev is the lead's action under ADR 0054.
 
 ### M11-T35 Admin page: "Find my shop"
-- status: built, waits for the reviewer (admin tests 179 pass; branch task/m11-t35-find-my-shop)
+- status: done (2026-12-10: on the dev admin page; the owner tried it on the phone: the lookup answers, "no shop found nearby" where there is none; a test in a real shop is optional) [earlier: built, waits for the reviewer (admin tests 179 pass; branch task/m11-t35-find-my-shop)...]
 - owner: backend-engineer (plain HTML and TypeScript, as M4-T40)
 - depends: M11-T33, M11-T34, M11-T12
 - implements: ADR 0088 addendum 5 points 1, 7
