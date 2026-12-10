@@ -170,8 +170,8 @@ export interface StageSettings {
 
 /** Context key that overrides StageSettings.overpassHost. */
 export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
-/** The default instance: overpass.private.coffee, 193.219.97.30, Vienna (AT), checked 2026-12-09 (ADR 0088 addendum 5 note). */
-export const DEFAULT_OVERPASS_HOST = 'overpass.private.coffee';
+/** The default instance: overpass.openstreetmap.fr (OpenStreetMap France, EU), checked 2026-12-10. It replaced overpass.private.coffee (Vienna), whose database was missing on 2026-12-10 and which answered HTTP 200 with an HTML error page (ADR 0088 addendum 7). */
+export const DEFAULT_OVERPASS_HOST = 'overpass.openstreetmap.fr';
 
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
   dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', overpassHost: DEFAULT_OVERPASS_HOST },
