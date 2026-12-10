@@ -39,10 +39,41 @@ final class NewTodayLooks {
     @ObservationIgnored private var poor: Set<String> = []
     @ObservationIgnored private var retryAt: [String: Date] = [:]
     @ObservationIgnored private var loading: Set<String> = []
+    /// The looks and photos made since the last publish: shown once for a group, not once per look (M14-T56).
+    @ObservationIgnored private let looksBatch = LookBatch<String, BagLook>()
+    @ObservationIgnored private let photosBatch = LookBatch<String, CGImage>()
 
     init(maker: BagLookMaker, now: @escaping () -> Date = { Date() }) {
         self.maker = maker
         self.now = now
+        looksBatch.onFlush = { [weak self] changes in
+            self?.applyLooks(changes)
+        }
+        photosBatch.onFlush = { [weak self] changes in
+            self?.applyPhotos(changes)
+        }
+    }
+
+    /// Shows the looks made so far at once (the coalescing pause is not waited for).
+    func flushPending() {
+        looksBatch.flush()
+        photosBatch.flush()
+    }
+
+    private func applyLooks(_ changes: [String: BagLook?]) {
+        var next = looks
+        for (id, look) in changes {
+            next[id] = look
+        }
+        looks = next
+    }
+
+    private func applyPhotos(_ changes: [String: CGImage?]) {
+        var next = photos
+        for (id, photo) in changes {
+            next[id] = photo
+        }
+        photos = next
     }
 
     /// What the card draws: the look of its picture once made, else the stock art of its place in the section.
@@ -68,7 +99,7 @@ final class NewTodayLooks {
     /// Makes the look of `imageID` unless it is there, known to be poor, being made, or failed less than
     /// `retryPause` ago. `read` gives the picture's bytes (the session's picture loader), nil when it cannot.
     func load(_ imageID: String?, read: ReadPicture?) async {
-        guard let imageID, let read, looks[imageID] == nil, !poor.contains(imageID), !loading.contains(imageID) else {
+        guard let imageID, let read, looks[imageID] == nil, looksBatch.pendingChange(for: imageID) == nil, !poor.contains(imageID), !loading.contains(imageID) else {
             return
         }
         if let wait = retryAt[imageID], now() < wait {
@@ -83,7 +114,8 @@ final class NewTodayLooks {
             return
         }
         let maker = maker
-        let made = await Task.detached(priority: .utility) { () -> (hasRun: Bool, look: BagLook?, photo: CGImage?) in
+        // One look at a time for the whole app, off the main actor (M14-T56).
+        let made = await BagLookWorkGate.shared.run { () -> (hasRun: Bool, look: BagLook?, photo: CGImage?) in
             guard let record = maker.make(from: data, source: "picture:\(imageID)") else {
                 return (false, nil, nil)
             }
@@ -91,16 +123,16 @@ final class NewTodayLooks {
             // The whole picture is kept only where the bag has no front to show (M7-T111).
             let photo = look?.label == nil ? BagLookMaker.decode(data, maxPixelSize: NewTodayLooks.photoPixelSize) : nil
             return (true, look, photo)
-        }.value
+        }
         guard made.hasRun else {
             // The work could not run (a system request failed): tried again later.
             retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
             return
         }
         retryAt[imageID] = nil
-        photos[imageID] = made.photo
+        photosBatch.set(imageID, made.photo)
         if let look = made.look {
-            looks[imageID] = look
+            looksBatch.set(imageID, look)
         } else {
             poor.insert(imageID)
         }

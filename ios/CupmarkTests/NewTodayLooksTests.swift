@@ -28,6 +28,12 @@ final class NewTodayLooksTests: XCTestCase {
         return NewTodayLooks(maker: BagLookFixtures.maker(vision), now: { clock.now })
     }
 
+    /// Makes the look of `imageID` and shows it at once: the app shows a group of looks after a short pause (M14-T56).
+    private func settle(_ looks: NewTodayLooks, _ imageID: String?, read: NewTodayLooks.ReadPicture?) async {
+        await looks.load(imageID, read: read)
+        looks.flushPending()
+    }
+
     private func read(_ reader: Reader) -> NewTodayLooks.ReadPicture {
         { _ in
             reader.reads += 1
@@ -39,7 +45,7 @@ final class NewTodayLooksTests: XCTestCase {
         let looks = looks()
         let reader = Reader()
         let card = card(image: nil, index: 1)
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 0)
         XCTAssertEqual(looks.choice(for: card).artName, HomeBagArt.names[1])
     }
@@ -57,14 +63,14 @@ final class NewTodayLooksTests: XCTestCase {
         let reader = Reader()
         reader.answer = try BagLookFixtures.jpeg()
         let card = card(image: "pic")
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         let choice = looks.choice(for: card)
         XCTAssertNil(choice.artName)
         XCTAssertNotNil(choice.look)
         XCTAssertEqual(BagFigureComposition(choice, hasText: false).label, .front, "the package's front is on the bag, with no cream strip")
         XCTAssertNil(looks.photo(for: card), "the front is the picture on the bag: the whole picture is not kept")
         // Made once: the card appearing again asks nothing.
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 1)
     }
 
@@ -76,7 +82,7 @@ final class NewTodayLooksTests: XCTestCase {
         let reader = Reader()
         reader.answer = try BagLookFixtures.jpeg()
         let card = card(image: "pic")
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         let look = try XCTUnwrap(looks.choice(for: card).look, "the picture gives a look")
         XCTAssertNil(look.label, "no words, no front")
         let photo = try XCTUnwrap(looks.photo(for: card), "the whole picture is kept for the bag")
@@ -98,14 +104,14 @@ final class NewTodayLooksTests: XCTestCase {
         let reader = Reader()
         reader.answer = try BagLookFixtures.jpeg()
         let card = card(image: "pic", index: 1)
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(looks.choice(for: card).artName, HomeBagArt.names[1])
         XCTAssertNotNil(looks.photo(for: card), "the whole picture is kept for the stock bag")
         let composition = BagFigureComposition(looks.choice(for: card), hasText: false, hasPhoto: looks.photo(for: card) != nil)
         XCTAssertEqual(composition.picture, .art(HomeBagArt.names[1]))
         XCTAssertEqual(composition.label, .picture, "the picture is on the stock bag")
         clock.now = clock.now.addingTimeInterval(10 * NewTodayLooks.retryPause)
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 1, "a poor look is remembered")
         XCTAssertNotNil(looks.photo(for: card))
     }
@@ -116,7 +122,7 @@ final class NewTodayLooksTests: XCTestCase {
         let reader = Reader()
         reader.answer = Data("not a picture".utf8)
         let card = card(image: "pic", index: 2)
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(looks.choice(for: card).artName, HomeBagArt.names[2])
         XCTAssertNil(looks.photo(for: card))
         XCTAssertEqual(BagFigureComposition(looks.choice(for: card), hasText: false, hasPhoto: false).label, .plain)
@@ -129,9 +135,9 @@ final class NewTodayLooksTests: XCTestCase {
         let reader = Reader()
         reader.answer = try BagLookFixtures.jpeg()
         let card = card(image: "pic", index: 1)
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         // The page appears: it loads the same id and reads nothing.
-        await looks.load("pic", read: read(reader))
+        await settle(looks, "pic", read: read(reader))
         XCTAssertEqual(reader.reads, 1)
         let onPage = looks.choice(imageID: "pic", art: card.artName)
         XCTAssertNotNil(onPage.look)
@@ -163,16 +169,16 @@ final class NewTodayLooksTests: XCTestCase {
         let reader = Reader()
         let card = card(image: "pic")
         // Pictures are off: nothing comes.
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 1)
         XCTAssertNotNil(looks.choice(for: card).artName, "the stock bag after a failure")
         // The card appears again at once: no second request.
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 1)
         // The pause is over and pictures are on.
         clock.now = clock.now.addingTimeInterval(NewTodayLooks.retryPause + 1)
         reader.answer = try BagLookFixtures.jpeg()
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 2)
         XCTAssertNotNil(looks.choice(for: card).look, "the look arrives after the retry")
     }
@@ -182,19 +188,19 @@ final class NewTodayLooksTests: XCTestCase {
         let reader = Reader()
         reader.answer = try BagLookFixtures.jpeg()
         let card = card(image: "pic")
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertNotNil(looks.choice(for: card).artName)
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 1)
         clock.now = clock.now.addingTimeInterval(NewTodayLooks.retryPause + 1)
-        await looks.load(card.imageID, read: read(reader))
+        await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 2, "not remembered as poor: the work never ran")
     }
 
     func testWithoutAReaderNothingIsAskedAndTheCardIsTheStockBag() async {
         let looks = looks()
         let card = card(image: "pic")
-        await looks.load(card.imageID, read: nil)
+        await settle(looks, card.imageID, read: nil)
         XCTAssertNotNil(looks.choice(for: card).artName)
     }
 
@@ -202,7 +208,7 @@ final class NewTodayLooksTests: XCTestCase {
         let looks = looks()
         let reader = Reader()
         reader.answer = try BagLookFixtures.jpeg()
-        await looks.load("pic", read: read(reader))
+        await settle(looks, "pic", read: read(reader))
         XCTAssertNotNil(looks.choice(for: card(image: "pic", index: 0)).look)
         XCTAssertNotNil(looks.choice(for: card(image: "pic", index: 1)).look)
         XCTAssertEqual(looks.looks.count, 1)
