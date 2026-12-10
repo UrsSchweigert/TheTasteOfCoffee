@@ -3,6 +3,7 @@
 - Date: 2026-12-06
 - Status: accepted (lead, ADR 0014, on his recommendation; no cloud cost beyond pay-per-request cents). Owner points are listed under "For the owner" at the end. None of them blocks the dev work.
 - Decided by: owner (the three requests below, 2026-12-06, after he tried the CoffeeDB pick flow on his phone in dev); lead (the design, ADR 0014).
+- 2026-12-10: [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md) makes "Browse roasters" (point 2.3) and the CoffeeDB part of the roasters near you paid; free people get Apple Maps only and a locked teaser.
 - Amends: ADR 0067 point 2 (one narrow addition, point 3.3 below), the ADR 0046 addendum of 2026-12-06 (reversed, point 2), and the location part of ADR 0053 (point 3, under ADR 0067's direct lookup).
 
 ## Context

@@ -4400,6 +4400,7 @@ Removed on 2026-12-05 (each says why; entries are kept): T6 to T10, T18, T21, T2
 
 ### M7-T77 Human: prod key, switch and release
 - status: blocked (waits for T28 and the production launch, M6)
+- note (2026-12-10, ADR 0093 point 13): also waits for the CoffeeDB gate (M12-T53, M12-T54), the purchased plan or agreement (M12-T71) and the lawyer (#37); CoffeeDB is then for people with paid access only.
 - owner: human
 - needs: human.
   - Only with a written agreement that covers an app that charges money.
@@ -7434,6 +7435,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 | alone (human) | M12-T35, T36, T37 | founders' price, lifetime, App Store Connect |
 | alone (design, human, iOS, tooling) | M12-T38 to T42 | seeding raters: QR code, link, share card |
 | alone (human) | M12-T43 to T48 | Awin, roaster talks, tax, App Privacy, switch-on gate, phone check |
+| see its own table | M12-T49 to T75 | CoffeeDB behind the subscription, curated deals (owner, 2026-12-10; ADR 0093) |
 
 ### M12-T1 ADR: affiliate and roaster offers (reopens the version 1 scope)
 - status: done (ADR 0081; the coupon-code question of point (i) is open for the owner in M12-T3)
@@ -7477,6 +7479,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 
 ### M12-T5 Contract: offer kinds, the offers read routes and the redirect
 - status: todo (the code field waits for M12-T3)
+- note (2026-12-10, ADR 0093): the offer `source` and the deals list follow in M12-T51; if this task is not yet merged, its vocabulary version may carry `offer_sources` too.
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M12-T1
@@ -7847,6 +7850,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 
 ### M12-T43 Human: the Awin publisher account (only after the lawyer check)
 - status: blocked (waits for M12-T4)
+- note (2026-12-10, ADR 0093): the application itself moves to M12-T70 (the owner applies now); this task keeps only the lawyer's look at the merchant terms and data annex before a first link goes live.
 - owner: human
 - batch: alone (human)
 - depends: M12-T4, M12-T46
@@ -7899,11 +7903,323 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - acceptance:
   - A GitHub issue with the label `human` holds the checklist; findings become fix tasks.
 
+### M12 CoffeeDB behind the subscription, curated deals for everyone (owner, 2026-12-10; ADR 0093)
+
+Owner decisions of 2026-12-10: (1) CoffeeDB access goes behind the subscription (CoffeeDB announced a Pro plan, EUR 19 a month plus VAT, 10,000 requests an hour, not yet buyable; the free plan is non-commercial). (2) The owner plans to apply at Awin for affiliate programmes (Tchibo and other coffee sellers) as added value for free users. Design: ADR 0093.
+
+What must exist at the end (traced):
+- Every route that reads CoffeeDB answers `403 entitlement_required` to a person without paid access, after the CoffeeDB switch and before any cache read or CoffeeDB call; the user from the token, the state from the profile and the verified App Store record (ADR 0093 points 1 to 3; ADR 0046 points 1, 6 and 7).
+- A saved CoffeeDB coffee keeps its kept name without a subscription (ADR 0093 point 5; ADR 0067 point 3).
+- Free people see locked teasers with no CoffeeDB data, never in the logging flow; "Roasters near you" is Apple Maps only for them; the pick entry on the scanner is hidden for them (ADR 0093 point 4).
+- Every offer carries `source`; curated deals in a "Deals" list a person opens; Awin links made at the admin write from the public publisher id; a Deals screen on the admin page (ADR 0093 points 7 to 10).
+- The server's CoffeeDB hourly budget is a stage setting, so it can be raised when Pro is bought (ADR 0093 point 14).
+
+**Built dark and gated.** Prod's CoffeeDB switch stays off until #242 (CoffeeDB's written reply for a subscription app), the lawyer (#37) and the purchased plan (M12-T71), then M7-T77. The deals stay behind the three locks of ADR 0081 and the offers switch; partner links wait for Awin's acceptance (M12-T70) and exist only as made-up fixtures in tests until then. The deal's shop name, title and short text wait for the owner's wording of invariant 1 (M12-T72); nothing that returns them is built before. Nothing here is deployed to prod; dev deploys are the lead's under ADR 0054.
+
+| Batch | Tasks | Notes |
+| --- | --- | --- |
+| alone (design) | M12-T49 | ADR 0093 |
+| alone (contract) | M12-T50; M12-T51; M12-T52 | contract-keeper first, one PR each |
+| backend-coffeedb-gate | M12-T53, T54, T55 | the gate, the picture function, the budget setting |
+| backend-deals | M12-T56, T57 | the offer source and `GET /deals`; the admin deals and the Awin link maker |
+| alone (infra) | M12-T58; M12-T59 | the picture function's profile read and the budget; the deals routes |
+| alone (admin page) | M12-T60 | may join the next admin-page batch |
+| ios-coffeedb-paid | M12-T61 to T64 | gating, teasers, the Deals list, audits; one smoke run plus the changed UI tests |
+| alone (docs) | M12-T65 | privacy pages, Sources, docs/05 |
+| alone (deploy) | M12-T66; M12-T67 | lead, dev only |
+| alone (human) | M12-T68 to T75 | phone check, CoffeeDB, Awin, Pro, the two owner answers, Deal of the day, the first deal |
+
+Critical path: T50, T53, T58, T66, then T61 and T62 (the app can be written once T50 is merged), T68. Owner answers T72 and T73 should come early; they block only the deal texts and the switch-on.
+
+### M12-T49 ADR: CoffeeDB behind the subscription; curated deals for everyone
+- status: done (ADR 0093; pointers in ADR 0046 (matrix addendum), 0053, 0067, 0070, 0072, 0073, 0076, 0081, 0083; docs/04, docs/08 and `docs/design/privacy-lawyer-checklist.md` section 4)
+- owner: planner (the lead under ADR 0014)
+- batch: alone (design)
+- depends: M12-T1 (done), M4-T1 (done)
+- implements: owner decisions 1 and 2 of 2026-12-10; ADR 0046, 0059, 0067, 0081, 0084; CLAUDE.md invariants 1 to 9
+- acceptance:
+  - The ADR records the gated routes, the order of checks, the 403 answer, the teasers, saved coffees, "Highlight of the day", the offer source, the Deals list, Awin links, the admin Deals screen, the invariant 1 question, testers and the dev override, prod gating, the fixed fee as the owner's decision, cost, invariants 1 to 9, alternatives and the owner questions. No code and no contract change.
+
+### M12-T50 Contract: "subscription needed" on every CoffeeDB route
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T49
+- implements: ADR 0093 points 1 to 3; ADR 0046 points 4 and 6; CLAUDE.md invariants 1, 3
+- acceptance:
+  - `contracts/openapi.yaml` (the next minor version) adds `'403': $ref: '#/components/responses/EntitlementRequired'` to `GET /roaster_countries`, `GET /roasters`, `GET /roasters/{roaster_id}/coffees`, `GET /catalogue_coffees/{catalogue_coffee_id}`, `GET /catalogue_daily`, `GET /catalogue_pictures/{image_id}` and `POST /beans` (only when the body holds `catalogue_coffee_id`, said in the description); each description states the order: token, then the CoffeeDB switch (its existing off answer), then the entitlement, then the lookup; the response stays without a body.
+  - `GET /beans/{bean_id}` says that for a caller without paid access a bean from a catalogue coffee carries only the kept name (no roaster, website or picture fields); the schema already makes them optional, or it is made so without removing a field.
+  - The `EntitlementRequired` description names the CoffeeDB routes beside the community routes.
+  - Tests in `contracts/test/`: every route whose operation is in the list above has the 403 (a test with the list); no other route gains it; no new request field; the Swift and zod generators still build; `contracts/README.md` notes the version.
+
+### M12-T51 Contract: the offer source and the curated deals list
+- status: todo (the shop name, title and short text fields wait for M12-T72)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T49, M12-T5
+- implements: ADR 0093 points 7 and 8; ADR 0081 points (c), (d); ADR 0084; CLAUDE.md invariants 1, 2
+- acceptance:
+  - `source` (`operator_curated`, `coffeedb`) on the offer schema of M12-T5, as a closed list in the same new vocabulary version as `offer_kinds` if that version is not published yet, else the next one (published versions untouched; a test pins them).
+  - `GET /offers/status` gains `deals_available` (boolean; true only when the offers switch is on and at least one curated deal is active).
+  - `GET /deals` (authenticated): at most 50 active curated deals, each with `placement_id`, `offer_kind`, `source` (always `operator_curated`), optional `discount` (vocabulary id), optional `code` (the pattern of M12-T5, marked as operator text), optional `valid_until` (a date). After M12-T72 says yes, and only then: `shop_name`, `title`, `short_text`, read-only, `maxLength` 40, 60 and 140, marked as operator text like the editorial lists of M12-T30.
+  - Lint and tests: no request field; no picture, CoffeeDB id, catalogue coffee id, price, count, aggregate or ranking field on a deal (test); the redirect target never appears in a schema; version noted.
+
+### M12-T52 Contract: curated deals in the admin placement registry
+- status: todo (the text fields wait for M12-T72)
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M12-T51, M12-T6
+- implements: ADR 0093 points 9 and 10; ADR 0048, ADR 0051
+- acceptance:
+  - `contracts/admin.openapi.yaml`: a curated deal is a placement with `source: operator_curated` and no bean or catalogue coffee id; for `partner_link` it takes an Awin merchant id (`^[0-9]{1,10}$`) and a destination (`https`, at most 500 characters) instead of a full target; for `coupon_code` and `own_shop_link` a plain `https` link; the dry run answers the composed target so the operator sees it; the shop's host list is part of the registry entry. After M12-T72 says yes: shop name, title and short text, operator text with the limits of M12-T51.
+  - Dry run then confirm for every write (the admin lint); audit decision and subject ids appended in a new `audit/v<N>` file only if the existing ones do not fit; the operator id is never in a request.
+  - Tests: `contracts/test/admin.test.mjs` extended; the admin lint allows exactly the named operator-text fields; the app contract unchanged by this task (test).
+
+### M12-T53 Backend: the entitlement gate on the CoffeeDB lookup routes
+- status: todo
+- owner: backend-engineer
+- batch: backend-coffeedb-gate
+- depends: M12-T50, M4-T8 (done)
+- implements: ADR 0093 points 1, 2 and 5; ADR 0046 points 1 and 6; ADR 0067 point 3; CLAUDE.md invariants 3, 4
+- acceptance:
+  - `/roaster_countries`, `/roasters`, `/roasters/{id}/coffees`, `/catalogue_coffees/{id}`, `/catalogue_daily` and `POST /beans` with `catalogue_coffee_id` call the shared entitlement check after the switch and before any cache read or CoffeeDB call. Table test per route with a fixed clock: `free` and `expired` give 403 with no body; `trial` and `subscribed` give today's answer; switch off gives today's off answer for every state.
+  - A 403 makes no CoffeeDB call, no cache read, no budget or per-user count and no daily pick build (fake client and fake table count zero).
+  - `GET /beans/{bean_id}` for a caller without paid access makes no CoffeeDB call and returns the kept name without roaster, website or picture; with paid access as today (test both).
+  - The user id is read only from the token (a test adds another user's id as a query parameter and a header, and in the body of `POST /beans`, and shows the answer follows the token's user).
+  - A structural test lists every module that imports the CoffeeDB client and fails if its handler does not call the check before it.
+  - Tests: `backend/test/coffeedb/entitlement-gate.test.ts`; the existing lookup tests pass with a paid caller.
+
+### M12-T54 Backend: the picture function checks the entitlement
+- status: todo
+- owner: backend-engineer
+- batch: backend-coffeedb-gate
+- depends: M12-T50, M7-T109
+- implements: ADR 0093 points 1 and 2.3; ADR 0090; ADR 0046 point 6
+- acceptance:
+  - `GET /catalogue_pictures/{image_id}` in `cupmark-<stage>-pictures` answers 403 with no body for `free` and `expired` before any fetch, copy or cap count; `trial` and `subscribed` as today; the pictures switch off as today (table test with a fixed clock).
+  - It uses the same shared check as the API function (one module, no copy; a test imports it from one place).
+  - The fallback path of ADR 0090 in the API function applies the same check (test).
+
+### M12-T55 Backend: the CoffeeDB hourly budget from the stage settings
+- status: todo
+- owner: backend-engineer
+- batch: backend-coffeedb-gate
+- depends: M12-T49
+- implements: ADR 0093 point 14; ADR 0067 addendum (the shared budget)
+- acceptance:
+  - The shared budget of source calls per UTC hour (800 today) is read from the stage settings (an integer, default 800, bounded 1 to 9,000) instead of a constant; the per-user daily cap is unchanged; a test with 800 and with 9,000 shows the budget stops at the setting and the 429 pause is unchanged.
+  - No CoffeeDB call is added; the README of the backend names the setting.
+
+### M12-T56 Backend: the offer source and `GET /deals`
+- status: todo (the text fields wait for M12-T72)
+- owner: backend-engineer
+- batch: backend-deals
+- depends: M12-T51, M12-T7
+- implements: ADR 0093 points 7 and 8; ADR 0081 points (b), (e)
+- acceptance:
+  - Every offer answer carries `source`; a `coffeedb` offer is returned only to a caller with paid access and the opt-in rules of M12-T7, an `operator_curated` one with the opt-in rules only (pure function, table test over source and entitlement).
+  - `GET /deals` returns the active curated deals by day (not yet started and expired ones left out), ordered by the oldest placement id, never by commission or counter (test); empty when the offers switch is off, with no registry read (test). `/offers/status` sets `deals_available`.
+  - No deal answer holds a CoffeeDB id, name, picture or text (test over the answer); the user id is used for authentication only, not stored or logged (test).
+  - The repository grep test of M12-T7 covers the deals module (no aggregate, ranking or rebuild code imports it).
+  - Tests: `backend/test/offers/deals.test.ts`.
+
+### M12-T57 Backend: the admin curated deals and the Awin link maker
+- status: todo (the text fields wait for M12-T72; real merchants wait for M12-T70)
+- owner: backend-engineer
+- batch: backend-deals
+- depends: M12-T52, M12-T9
+- implements: ADR 0093 points 7, 9 and 10; ADR 0081 point (g); ADR 0048
+- acceptance:
+  - A pure `makeAwinLink(publisherId, merchantId, destination)` returns `https://www.awin1.com/cread.php?awinmid=<m>&awinaffid=<p>&ued=<encoded destination>`; it refuses an empty or non-digit publisher or merchant id, a destination that is not `https`, carries credentials or a fragment, or whose host is not on that deal's shop host list; it never adds `clickref` or any other parameter (table test, including a destination that already carries a `clickref`, which is refused).
+  - The admin write of a `partner_link` deal stores the composed link as the target; the dry run returns it; a deal with `source: coffeedb` or with a catalogue coffee id is refused for any link kind (test); with the stage's publisher id empty a `partner_link` deal cannot be set active (test).
+  - Dry run, confirm and an audit record with ids only; the code, link and texts never in an audit record or a log (test).
+  - Tests: `backend/test/admin/deals.test.ts` with made-up merchant ids and hosts only.
+
+### M12-T58 Infra: the picture function reads the profile; the budget setting
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M12-T54, M12-T55
+- implements: ADR 0093 points 2.3 and 14; CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - The role of `cupmark-<stage>-pictures` may `dynamodb:GetItem` on the existing table, limited to profile keys as far as IAM allows (template test pins the action, the table ARN and the condition; no write, query or scan).
+  - The stage configuration holds the hourly CoffeeDB budget (dev and prod 800) passed to the API function; template test.
+  - No new resource; `cupmark-` names and tags; no other project's resource referenced; `cdk synth` and `npm test` in `infra/` pass. Not deployed.
+
+### M12-T59 Infra: the deals routes and the Awin publisher id setting
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M12-T56, M12-T57, M12-T10
+- implements: ADR 0093 points 8 and 9; ADR 0081 point (h); CLAUDE.md invariants 5, 8, 9
+- acceptance:
+  - `GET /deals` on the app authorizer; the admin deal routes on the operator authorizer only (template tests; no route lost its authorizer).
+  - The stage configuration holds the Awin publisher id, empty in every stage (a public number set later by the owner's change; no secret, no Parameter Store secure value); template test that it is empty by default.
+  - No new fixed-fee resource; `cdk synth` and `npm test` pass; docs/05 (routes) updated. Not deployed.
+
+### M12-T60 Admin page: the Deals screen
+- status: todo (the text inputs wait for M12-T72)
+- owner: backend-engineer (plain HTML and TypeScript as M4-T40)
+- batch: alone (admin page; may join the next admin-page batch)
+- depends: M12-T57, M12-T33
+- implements: ADR 0093 point 10; ADR 0084; ADR 0048
+- acceptance:
+  - A "Deals" view beside "Lists": per deal the shop host list, the discount (vocabulary pick list), the offer kind, an optional code (validated by the pattern before sending), the link (Awin merchant id and destination, or a plain `https` link), active, from and until; after M12-T72, the shop name, title and short text with their limits. The dry run shows the composed link; the confirmation dialog as in the other views.
+  - The typed inputs live in one named file allowed by the no-free-text check; no other file of the page gains a text input (the check passes).
+  - Vitest with jsdom: validation, the dry-run display, confirm; the page loads no external script. Not deployed.
+
+### M12-T61 iOS: CoffeeDB only with paid access
+- status: todo
+- owner: ios-engineer
+- batch: ios-coffeedb-paid
+- depends: M12-T50, M4-T18 (done)
+- implements: ADR 0093 points 4 and 5; ADR 0046 point 4; docs/08 (no paid door in the logging flow)
+- acceptance:
+  - The catalogue client maps a 403 on a CoffeeDB route to "subscription needed" (a typed result, not an error); the app asks no CoffeeDB route while the entitlement it holds is `free` or `expired`, except `GET /roaster_countries` and `GET /catalogue_daily` at most once a day each, to learn whether each path exists (a 403 means it does, an off answer that it does not); a fake client test counts the requests per state.
+  - "Roasters near you" and "More Artisans" use Apple Maps only for free and expired people: no roaster list request, no CoffeeDB tile (model test).
+  - The pick entry "No barcode? Pick the roaster" is hidden in the add flow for free and expired people, with no teaser; "Describe the coffee instead" is unchanged (model and UI test).
+  - A bag of a CoffeeDB coffee shows its kept name and credit without roaster or picture after a 403 (the stock bag art), and everything again with paid access (model test).
+  - Tests: unit tests with fake entitlement and fake client; the existing catalogue UI tests pass for a paid launch state.
+
+### M12-T62 iOS: the locked teasers
+- status: todo
+- owner: ios-engineer
+- batch: ios-coffeedb-paid
+- depends: M12-T61, M4-T22 (done)
+- implements: ADR 0093 points 4 and 6
+- acceptance:
+  - "Highlight of the day" for free and expired people after a 403: one card with stock bag art and the line "Three new coffees from German roasters every day, with a subscription" (en, de), opening the paywall; no card after a 503 or with the switch off.
+  - The globe opens the paywall with one teaser line after a 403; "More Artisans" shows one line "More specialty roasters with a subscription" under the Apple results, opening the paywall.
+  - A teaser view takes no CoffeeDB value: its model has no name, picture, count or country field (test); no teaser appears in onboarding or the add flow (test over the hosting views).
+  - VoiceOver reads each teaser as one button; Dynamic Type; strings en and de through the catalogue. UI tests with the launch argument that fakes a free entitlement and a 403.
+
+### M12-T63 iOS: the "Deals" list
+- status: todo (shows deal texts only after M12-T72; nothing visible while the offers switch is off)
+- owner: ios-engineer
+- batch: ios-coffeedb-paid
+- depends: M12-T51, M12-T13
+- implements: ADR 0093 point 8; ADR 0081 points (c), (j), (l)
+- acceptance:
+  - One home-screen row "Deals" / "Angebote" directly under "Highlight of the day", with the tag "Ads" / "Anzeigen" on the row and no deal content; present only when `GET /offers/status` (at most once a day, signed in) says `deals_available`; absent otherwise and on any error.
+  - A tap opens the list: `GET /deals` once per opening, each deal in the `OfferCard` of M12-T13 (tag "Ad" / "Anzeige" in the card, the commission sentence under it, "Open shop" opens `/go/<placement_id>` with `openURL` in Safari); no picture; an empty answer says "No deals right now".
+  - Events `shown` and `tapped` through the existing batcher and its consent only (test). Nothing is stored beyond the session.
+  - Tests: model tests for the row rule and the list; a UI test with a faked status and deals: the tag is on the row and in each card, "Open shop" asks the URL opener with the expected URL. Strings en and de.
+
+### M12-T64 iOS: audits and UI tests of the batch
+- status: todo
+- owner: ios-engineer
+- batch: ios-coffeedb-paid
+- depends: M12-T61, M12-T62, M12-T63
+- implements: ADR 0093
+- acceptance:
+  - The colour, accessibility and string audits pass; `scripts/check-no-free-text.sh` passes; docs/04 says what was built (the "Planned (ADR 0093)" lines become the description). Mac: the `ios` job, the smoke set (`scripts/local-check.sh --ui-smoke`, ADR 0075) and the UI tests of what the batch changed.
+
+### M12-T65 Docs: privacy pages, Sources and docs/05
+- status: todo
+- owner: planner
+- batch: alone (docs)
+- depends: M12-T53, M12-T56, M12-T64
+- implements: ADR 0093 points 13 and 15; `docs/design/privacy-lawyer-checklist.md` section 4
+- acceptance:
+  - `site/index.html` and `site/de/index.html`: the CoffeeDB paragraph says CoffeeDB data is shown only with a subscription and our server asks CoffeeDB only for people who have one; an "Offers and deals" paragraph names the redirect and that Awin and the shop see the browser after a tap (wording marked "draft until the lawyer", M12-T4). The app's Sources page needs no change unless the strings say "free" (state which).
+  - docs/05 lists the gate in the request path of the CoffeeDB routes and the deals routes. No code changes.
+
+### M12-T66 Dev: deploy the CoffeeDB gate
+- status: blocked (waits for M12-T58)
+- owner: human (the lead may approve and run the dev deploy under ADR 0054)
+- batch: alone (deploy)
+- depends: M12-T53, M12-T54, M12-T55, M12-T58
+- needs: human. The lead's dev deploy (ADR 0054, dev stage, `cupmark-` resources only); no server merge waits on another deploy.
+- acceptance:
+  - `cdk diff` of dev shows only `cupmark-` changes (an IAM statement, a setting, code). After the deploy, with a free test account `GET /roaster_countries` answers 403 and with a trial or sandbox-subscribed account 200 (or `not_available` with the switch off); results and the commit noted in the task. Prod untouched.
+
+### M12-T67 Dev: deploy the deals server with the switch off
+- status: blocked (waits for M12-T59 and M12-T11)
+- owner: human (the lead may approve and run the dev deploy under ADR 0054)
+- batch: alone (deploy)
+- depends: M12-T59, M12-T11
+- needs: human. The lead's dev deploy; the offers switch stays off. For the phone check the lead turns it on in dev only, with one made-up deal (a dummy merchant id, a dummy destination on the allow-list), and off again afterwards.
+- acceptance:
+  - Switch off: `deals_available` false, `/deals` empty. Switch on with the dummy deal: the row and the deal appear, `/go/<id>` answers 302 to the composed link with no `clickref`. Noted in the issue.
+
+### M12-T68 Human: check the gate and the Deals list on the phone
+- status: blocked (waits for M12-T64, M12-T66, M12-T67)
+- owner: human
+- batch: alone (human)
+- depends: M12-T64, M12-T66, M12-T67
+- needs: human. On a TestFlight build against dev: (1) an account in its trial or with a sandbox subscription (a TestFlight purchase costs nothing) sees CoffeeDB as before; (2) a free account (older than 30 days without a subscription, or a cancelled sandbox subscription that ran out) sees Apple Maps only in "Roasters near you", the teaser for "Highlight of the day", the globe and "More Artisans", no pick entry on the scanner, and its saved CoffeeDB coffees by name; (3) with the lead's dummy deal the "Deals" row with "Ads", the cards with "Ad" and "Open shop" in Safari.
+- acceptance:
+  - A GitHub issue with the label `human` holds the checklist; findings become fix tasks.
+
+### M12-T69 Human: send CoffeeDB the Pro plan questions
+- status: blocked (owner action; can be done now)
+- owner: human
+- batch: alone (human)
+- depends: M12-T49
+- needs: human. One email to CoffeeDB, recorded on issue #242 (the owner has asked them to make contact): (1) is a subscription app allowed on Pro, or does it need an agreement (their page says both); (2) does Pro include the flavour profiles; (3) may Pro's "synced copy" be used offline on phones (we plan not to rely on it: direct lookup, 24-hour cache, no copy kept, ADR 0067); (4) when can Pro be bought; plus the open questions of M7-T2. Nothing is sent about users.
+- acceptance:
+  - The reply is on #242 and quoted in an addendum to ADR 0093; an answer that narrows the plan becomes fix or removal tasks.
+
+### M12-T70 Human: the Awin application, its fees and requirements
+- status: blocked (owner action; can be done now)
+- owner: human
+- batch: alone (human)
+- depends: M12-T49
+- needs: human. The owner checks on Awin's own pages Awin's current publisher fees (a deposit or sign-up fee, payout thresholds) and what it requires for an application (a live website with imprint and privacy policy, an App Store listing, traffic), then applies with the companion site and, once live, the App Store link, and applies to Tchibo and other coffee merchants one at a time. Merchant terms and any data annex go to the lawyer before a first link goes live (M12-T4). The publisher id is public and goes into the stage settings by a reviewed change; account data never goes into the repository, an issue or a chat. Replaces M12-T43 for the application (the owner's decision of 2026-12-10 lets the application go ahead before the lawyer).
+- acceptance:
+  - A GitHub issue with the label `human` holds the fees, the requirements, the date of application and Awin's answer (no account data); with an acceptance, M12-T75 is unblocked.
+
+### M12-T71 Human: buy CoffeeDB Pro and size the budget
+- status: blocked (waits for M12-T69: CoffeeDB's written answer, and the plan being buyable)
+- owner: human
+- batch: alone (human)
+- depends: M12-T69, M12-T55
+- needs: human. The owner buys Pro (EUR 19 a month plus VAT; the owner's explicit decision, a fixed third-party fee outside AWS, ADR 0093 point 14) only after CoffeeDB has confirmed in writing that the subscription app may use it; creates the Pro key on CoffeeDB's page and stores it as the existing SecureString `/cupmark/<stage>/coffeedb-api-key` (never in the repository); the lead then sets the hourly budget of M12-T55 to fit the plan by a reviewed change. Prod switch-on stays with M7-T77.
+- acceptance:
+  - The issue records the plan, its date and the new budget (no invoice or account data); the tax adviser question (M12-T45) names the plan.
+
+### M12-T72 Human: may a curated deal's shop name, title and short text be operator text?
+- status: blocked (owner decision; can be answered now)
+- owner: human
+- batch: alone (human)
+- depends: M12-T49
+- needs: human. One question, the lead's recommendation first (ADR 0093 point 11): extend invariant 1's fourth exception (ADR 0084) to "a coupon code, an editorial list's title and short text, and a curated deal's shop name, title and short text", each with a length limit in the contract, written by the operator on the admin page, response only, never typed by a user and never accepted from the app. Recommended: yes. On yes, the lead edits CLAUDE.md and `scripts/check-no-free-text.sh` in its own pull request (as for ADR 0084); on no, deals show only vocabulary values (kind, discount) and the code.
+- acceptance:
+  - The answer is in the issue and an addendum to ADR 0093; M12-T51, T52, T56, T57, T60 and T63 take or drop the text fields accordingly.
+
+### M12-T73 Human: does opening the "Deals" list count as switching it on?
+- status: blocked (owner decision; can be answered now)
+- owner: human
+- batch: alone (human)
+- depends: M12-T49
+- needs: human. One question (ADR 0093 point 8): ADR 0059's addendum says nothing paid is shown unless the person switched it on. Does a deliberate tap on a home row named and tagged "Deals" / "Ads", which shows no deal content itself, count as that switch for the list? Recommended: yes, subject to the lawyer (checklist section 4). On no, the row appears only while "Show offers" is on.
+- acceptance:
+  - The answer is in the issue and an addendum to ADR 0093; M12-T63 follows it.
+
+### M12-T74 Human: "Deal of the day" in the free slot
+- status: blocked (waits for M12-T75: the first curated deals)
+- owner: human
+- batch: alone (human)
+- depends: M12-T75, M12-T4
+- needs: human. Once the first curated deals exist and the lawyer has answered: should free people see a "Deal of the day" from the curated deals in the place of the "Highlight of the day" teaser? Not decided before (owner, 2026-12-10). On yes the planner adds the tasks.
+- acceptance:
+  - The answer is in the issue and an addendum to ADR 0093.
+
+### M12-T75 Human: the first Awin merchant and the first curated deal in dev
+- status: blocked (waits for Awin's acceptance, M12-T70)
+- owner: human
+- batch: alone (human)
+- depends: M12-T70, M12-T60, M12-T67, M12-T72
+- needs: human. After Awin accepts the owner and a merchant: the owner (or the lead with the owner's data) sets the stage's publisher id by a reviewed change, adds the merchant's hosts to the allow-list and enters the first deal on the admin page in dev; checks the composed link in the dry run and one tap on the phone. Prod only after M12-T47.
+- acceptance:
+  - The issue records the merchant (name only) and the date; the deal works in dev end to end.
+
 ### M12 owner decisions that remain
 - Report decision 3 (direct roaster deals first, Awin second, Amazon not now): the plan assumes yes (Amazon excluded in M12-T1).
 - Report decision 4 (which new features are paid; "statistics stay free" final): the lead decides in M12-T17 under ADR 0014 unless the owner changes it; no cost.
 - M12-T3 (operator-entered text inside invariant 1), M12-T35 (founders' price), M12-T36 (lifetime: yes or no and price).
 - The human gates: lawyer (M12-T4), Awin (M12-T43), roaster deals (M12-T44), tax adviser (M12-T45), App Privacy and wording (M12-T46), switch-on (M12-T47).
+- ADR 0093 (2026-12-10): M12-T72 (deal texts inside invariant 1), M12-T73 (the Deals list as the opt-in), later M12-T74 (Deal of the day); the CoffeeDB email (M12-T69), the Awin application (M12-T70), buying Pro (M12-T71).
 
 ### M12 proposed additions (not in the backlog, for the owner or the lead)
 - A café or forum pilot (Kaffee-Netz, Home-Barista) to seed first raters: owner's time, no code.

@@ -3,6 +3,7 @@
 - Date: 2026-12-08
 - Status: accepted for the dev stage. Production use of the roaster's text waits for CoffeeDB's written answer (#242) and the lawyer (#37).
 - Decided by: owner ("Both", phone check of 2026-12-08); lead (the design, ADR 0014; no new resource).
+- 2026-12-10: [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md): the coffee page and the roaster's text are paid.
 - Amends: ADR 0072 point 3 (the coffee page showed no description and made no request of its own) and ADR 0067 (the fields asked for).
 
 ## Context
