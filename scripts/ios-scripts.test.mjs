@@ -10,7 +10,7 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES, loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import { loadOpenApi } from '../contracts/lib/openapi.mjs';
-import { checkSvg } from '../art/icons/check-icons.mjs';
+import { checkFolder, checkSvg, pathBounds } from '../art/icons/check-icons.mjs';
 import { ORDER as ICON_ORDER } from '../art/icons/src/icons.mjs';
 import {
   GENERATED_FILE,
@@ -4179,14 +4179,39 @@ test('the icon drawings of art/icons/svg follow the grid rules (M14-T43 part 1)'
   const iconSets = readdirSync(join(repoRoot, 'ios', 'Cupmark', 'Assets.xcassets')).filter((n) => /^Icon.*\.imageset$/.test(n)).map((n) => n.replace('.imageset', ''));
   for (const name of iconSets) assert.ok(files.includes(`${name}.svg`), `${name} has a drawing`);
   for (const f of files) assert.deepEqual(checkSvg(readFileSync(join(dir, f), 'utf8')), [], f);
+  assert.deepEqual(checkFolder(dir), []);
+  const run = spawnSync(process.execPath, [join(repoRoot, 'art', 'icons', 'check-icons.mjs')], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test('every icon stays inside the 2 pt clear space, round caps included (M14-T43)', () => {
+  const dir = join(repoRoot, 'art', 'icons', 'svg');
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.svg'))) {
+    const d = /<path\b[^>]*\bd="([^"]+)"/.exec(readFileSync(join(dir, f), 'utf8'))[1];
+    const b = pathBounds(d);
+    for (const v of [b.minX, b.minY]) assert.ok(v >= 2 - 0.002, `${f} starts at ${v}`);
+    for (const v of [b.maxX, b.maxY]) assert.ok(v <= 22 + 0.002, `${f} ends at ${v}`);
+  }
+  // The bounds are measured, not guessed: a capsule from x 2.75 to 12 with a 0.75 cap spans 2 to 12.75.
+  const b = pathBounds('M2.75 11.25L12 11.25A0.75 0.75 0 0 1 12 12.75L2.75 12.75A0.75 0.75 0 0 1 2.75 11.25Z');
+  assert.ok(Math.abs(b.minX - 2) < 0.01 && Math.abs(b.maxX - 12.75) < 0.01 && Math.abs(b.minY - 11.25) < 0.01);
+  const tmp = mkdtempSync(join(tmpdir(), 'icons-'));
+  try {
+    writeFileSync(join(tmp, 'IconBad.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M0.22 5L5 5L5 6L0.22 6Z"/></svg>');
+    const bad = spawnSync(process.execPath, [join(repoRoot, 'art', 'icons', 'check-icons.mjs'), tmp], { encoding: 'utf8' });
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /IconBad\.svg: leaves the 2 pt clear space/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
 });
 
 test('the SVG check fails on a wrong viewBox, a second colour, an image, text, a gradient, opacity and a stroke', () => {
-  const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M0 0h1v1z"/></svg>';
+  const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M3 3L5 3L5 5Z"/></svg>';
   assert.deepEqual(checkSvg(ok), []);
   const bad = {
     'viewBox is not': ok.replace('0 0 24 24', '0 0 32 32'),
-    'more than one colour': ok.replace('</svg>', '<path fill="#f00" d="M0 0h1v1z"/></svg>'),
+    'more than one colour': ok.replace('</svg>', '<path fill="#f00" d="M3 3L5 3L5 5Z"/></svg>'),
     'contains <image>': ok.replace('</svg>', '<image href="a.png"/></svg>'),
     'contains <text>': ok.replace('</svg>', '<text>a</text></svg>'),
     'gradient': ok.replace('</svg>', '<linearGradient id="g"/></svg>'),

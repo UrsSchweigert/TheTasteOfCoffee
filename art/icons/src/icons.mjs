@@ -1,8 +1,10 @@
 // The drawings of the Cupmark icon set (M14-T43, option A). One function per icon.
 //
-// Grid: 24 by 24, 2 pt clear on every side, stroke 1.5 pt, round caps and joins, corner radius
-// 1.5 pt, outline style. Centre lines stay between 2.75 and 21.25 so the stroke stays inside the
-// 2 pt margin. Fills only for the bean, the star and bookmark "on" twins, play and stop.
+// Grid: 24 by 24, 2 pt clear on every side, stroke 1.5 pt, round caps and joins, outline style. Centre
+// lines stay between 2.75 and 21.25 so the stroke stays inside the 2 pt margin (a test measures every
+// exported path). Corner radius: 1.5 pt by default; the values really used are listed on the sheet.
+// Space between two separate strokes, and inside a counter, is at least 1.5 pt (README lists the
+// exceptions). Fills only for the bean, the star and bookmark "on" twins, play and stop.
 // Order: the six coffee concepts first, then the rest (the order of docs/design/icon-system.md).
 
 import { Path, circle, dot, fill, line, poly, rrect, solid, stroke } from './geometry.mjs';
@@ -80,22 +82,22 @@ export const ICONS = {
 
   // A pour-over dripper over a cup, and a plus: add a brew.
   IconAddBrew: () => [
-    stroke(poly([[3.25, 3.75], [13.75, 3.75], [11.25, 10.25], [5.75, 10.25]], 1.2, true)),
-    stroke(line(3.25, 13, 13.75, 13)),
-    stroke(P().M(4.5, 13).L(4.5, 15.5).Q(4.5, 20.5, 8.5, 20.5).Q(12.5, 20.5, 12.5, 15.5).L(12.5, 13)),
-    stroke(line(18.5, 3.75, 18.5, 10.25)),
-    stroke(line(15.25, 7, 21.75, 7)),
+    stroke(poly([[3.25, 3.75], [12, 3.75], [10, 10.25], [5.25, 10.25]], 1.2, true)),
+    stroke(line(3.5, 13.25, 11.75, 13.25)),
+    stroke(P().M(4.75, 13.25).L(4.75, 15.5).Q(4.75, 20.5, 7.6, 20.5).Q(10.5, 20.5, 10.5, 15.5).L(10.5, 13.25)),
+    stroke(line(17.75, 4.25, 17.75, 9.75)),
+    stroke(line(15, 7, 20.5, 7)),
   ],
 
-  // A small cup, and the lens of a camera on its shoulder: a photographed brew.
+  // A small cup on a saucer, and the lens of a camera above its handle: a photographed brew.
   IconCupShot: () => [
-    stroke(P().M(3.25, 10).L(14.75, 10).L(14.75, 14).Q(14.75, 19.5, 9, 19.5).Q(3.25, 19.5, 3.25, 14).Z()),
-    stroke(P().M(14.75, 11.25).L(16.5, 11.25).Q(18.75, 11.25, 18.75, 13.5).Q(18.75, 15.75, 16.5, 15.75).L(14.4, 15.75)),
-    stroke(line(7, 5.5, 7, 7)),
-    stroke(line(11, 5.5, 11, 7)),
-    stroke(circle(17.75, 6.25, 3.5)),
-    stroke(dot(17.75, 6.25)),
-    stroke(line(2.75, 21.5, 15.5, 21.5)),
+    stroke(P().M(3.25, 9.5).L(12, 9.5).L(12, 12.5).Q(12, 17.5, 7.6, 17.5).Q(3.25, 17.5, 3.25, 12.5).Z()),
+    stroke(P().M(12, 11.75).L(14.5, 11.75).Q(16.5, 11.75, 16.5, 13.5).Q(16.5, 15.25, 14.5, 15.25).L(11.9, 15.25)),
+    stroke(line(5.5, 4.5, 5.5, 6.5)),
+    stroke(line(9.5, 4.5, 9.5, 6.5)),
+    stroke(circle(18, 5.75, 3)),
+    stroke(dot(18, 5.75)),
+    stroke(line(3, 21, 13, 21)),
   ],
 
   // Corner brackets and a scan line: read a bag.
@@ -110,8 +112,8 @@ export const ICONS = {
   // A photograph: frame, hill line and sun.
   IconGallery: () => [
     stroke(rrect(3, 4.25, 18, 15.5, 2.75)),
-    stroke(poly([[3.5, 16.5], [8.75, 11.25], [13.5, 16], [15.75, 13.75], [20.5, 18.25]], 1)),
-    stroke(circle(16, 8.5, 1.5)),
+    stroke(poly([[3, 16.5], [8.75, 11.25], [13.5, 16], [15.75, 13.75], [21, 16.5]], 1)),
+    stroke(circle(16, 9.25, 1.5)),
   ],
 
   // ---- the rest ----
@@ -130,8 +132,8 @@ export const ICONS = {
 
   IconCloudIssue: () => [
     stroke(cloud()),
-    stroke(line(12, 9.75, 12, 13.25)),
-    stroke(dot(12, 16.25)),
+    stroke(line(12, 9.5, 12, 12.5)),
+    stroke(dot(12, 15.75)),
   ],
 
   IconCloudSlash: () => [stroke(cloud()), stroke(line(4.25, 3.75, 19.75, 20.25))],
@@ -146,18 +148,16 @@ export const ICONS = {
   IconGroup: () => [
     stroke(circle(9, 8, 3.25)),
     stroke(P().M(3, 20.5).L(3, 19).Q(3, 14.5, 9, 14.5).Q(15, 14.5, 15, 19).L(15, 20.5)),
-    stroke(P().M(15, 4.75).Q(17.5, 4.5, 18.5, 6.75).Q(19.25, 9.5, 16.75, 10.75)),
-    stroke(P().M(17.5, 14.75).Q(21, 15.5, 21, 19).L(21, 20.5)),
+    stroke(P().M(15.75, 4.75).Q(18.25, 4.5, 19, 6.75).Q(19.75, 9.5, 17.25, 10.75)),
+    stroke(P().M(18.25, 14.75).Q(21.25, 15.5, 21.25, 19).L(21.25, 20.5)),
   ],
 
-  // A raised hand: four fingers and a thumb as one outline.
+  // A raised hand: four fingers 3.25 pt wide (1.75 pt between the lines of a finger), one outline, three dividers.
   IconHand: () => [
-    stroke(poly([[6.5, 12.5], [6.5, 8], [9, 8], [9, 12.5]], 1.4)),
-    stroke(poly([[9, 11], [9, 4.25], [11.75, 4.25], [11.75, 11]], 1.4)),
-    stroke(poly([[11.75, 11], [11.75, 5.25], [14.5, 5.25], [14.5, 11.5]], 1.4)),
-    stroke(poly([[14.5, 12], [14.5, 8.5], [17.25, 8.5], [17.25, 14]], 1.4)),
-    stroke(P().M(6.5, 12.5).L(6.5, 14.5).Q(6.5, 20.75, 12.25, 20.75).Q(17.25, 20.75, 17.25, 15).L(17.25, 14)),
-    stroke(P().M(6.5, 14).Q(3.5, 11.5, 3.25, 9.75)),
+    stroke(poly([[5.5, 8.5], [8.75, 8.5], [8.75, 5.25], [12, 5.25], [12, 3.75], [15.25, 3.75], [15.25, 5.5], [18.5, 5.5], [18.5, 16], [14.5, 20.75], [9.5, 20.75], [5.5, 16]], 1.5, true)),
+    stroke(line(8.75, 8.5, 8.75, 12.5)),
+    stroke(line(12, 5.25, 12, 12.5)),
+    stroke(line(15.25, 5.5, 15.25, 12.5)),
   ],
 
   IconHourglass: () => [
@@ -188,16 +188,16 @@ export const ICONS = {
   IconReset: () => {
     const cx = 12;
     const cy = 12;
-    const r = 8.5;
-    const head = -125;
+    const r = 8;
+    const head = -135;
     const tail = head + 300;
     const tip = [cx + r * Math.cos(deg(head)), cy + r * Math.sin(deg(head))];
     const dir = [Math.sin(deg(head)), -Math.cos(deg(head))];
     const arm = (a) => {
       const c = Math.cos(deg(a));
       const s = Math.sin(deg(a));
-      const bx = -dir[0] * 4.25;
-      const by = -dir[1] * 4.25;
+      const bx = -dir[0] * 3.5;
+      const by = -dir[1] * 3.5;
       return [tip[0] + bx * c - by * s, tip[1] + bx * s + by * c];
     };
     return [
@@ -249,7 +249,7 @@ export const ICONS = {
     stroke(poly([[16.75, 8.25], [20.5, 12], [16.75, 15.75]], 0.8)),
   ],
 
-  IconStar: () => [stroke(star(10.4, 12.7))],
+  IconStar: () => [stroke(star(9.6, 12.6))],
   IconStarFill: () => [solid(star(9.6, 12.8))],
 
   // A line chart on two axes.
@@ -262,7 +262,7 @@ export const ICONS = {
 
   IconTrash: () => [
     stroke(line(3.75, 6.5, 20.25, 6.5)),
-    stroke(poly([[9, 6.5], [9, 4], [15, 4], [15, 6.5]], 1)),
+    stroke(poly([[9, 6.5], [9, 3.5], [15, 3.5], [15, 6.5]], 1)),
     stroke(poly([[5.75, 6.5], [6.75, 19], [8, 20.75], [16, 20.75], [17.25, 19], [18.25, 6.5]], 1.2)),
     stroke(line(10.25, 10.5, 10.25, 16.5)),
     stroke(line(13.75, 10.5, 13.75, 16.5)),
@@ -270,8 +270,8 @@ export const ICONS = {
 
   IconWarning: () => [
     stroke(poly([[12, 3.5], [21, 19.5], [3, 19.5]], 2, true)),
-    stroke(line(12, 9.5, 12, 13.5)),
-    stroke(dot(12, 16.25)),
+    stroke(line(12, 9.25, 12, 12.5)),
+    stroke(dot(12, 16)),
   ],
 };
 

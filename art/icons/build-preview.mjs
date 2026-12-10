@@ -24,15 +24,29 @@ const SIX_WORDS = { IconBean: 'bean', IconRoasterMark: 'roaster drum', IconAddBr
 const png = (path) => `data:image/png;base64,${readFileSync(path).toString('base64')}`;
 const short = (n) => n.replace(/^Icon/, '');
 
-/** The grounds and tints of each family (docs/design/icon-system.md section 2), as the app's colour sets. */
+/** A colour of the app's asset catalogue as "#RRGGBB" (light = the default entry, dark = the dark appearance). */
+function colourSet(name, mode) {
+  const dir = join(root, 'ios', 'Cupmark', 'Assets.xcassets', `${name}.colorset`, 'Contents.json');
+  const entries = JSON.parse(readFileSync(dir, 'utf8')).colors;
+  const entry = entries.find((e) => (mode === 'dark') === Boolean(e.appearances?.some((a) => a.value === 'dark')));
+  const c = entry.color.components;
+  return `#${['red', 'green', 'blue'].map((k) => Math.round(Number(c[k]) * 255).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+}
+
+/**
+ * The grounds and tints of each family (docs/design/icon-system.md section 2). The colours are read from the
+ * app's colour sets, so the sheet cannot drift. The two pill grounds and the marble plate are not colour sets:
+ * they are the worst pixels that scripts/check-ios-colours.mjs pins (the lightest pixel of the dark pill, the
+ * darkest of the amber pill, and Espresso at 75 % over the lightest marble pixel).
+ */
 const C = {
-  surfaceDark: '#2A1E17', surfaceLight: '#FFFBF4',
-  accentDark: '#E0B27E', accentLight: '#6B4428',
-  espresso: '#2A1810', cream: '#F3E3C8',
-  marblePlate: '#543623', // opaque Espresso 75 % over the lightest marble pixel: the worst case of the plate
-  pillDark: '#44291C', pillAmber: '#C97C2D', // the lightest pixel of the dark pill, the darkest of the amber pill
-  errorDark: '#FF908F', errorLight: '#A32619',
-  secondaryDark: '#BFAE9C', secondaryLight: '#5E4B3C',
+  surfaceDark: colourSet('Surface', 'dark'), surfaceLight: colourSet('Surface', 'light'),
+  accentDark: colourSet('AccentColor', 'dark'), accentLight: colourSet('AccentColor', 'light'),
+  espresso: colourSet('Espresso', 'light'), cream: colourSet('Cream', 'light'),
+  marblePlate: '#543623',
+  pillDark: '#44291C', pillAmber: '#C97C2D',
+  errorDark: colourSet('ErrorText', 'dark'), errorLight: colourSet('ErrorText', 'light'),
+  secondaryDark: colourSet('TextSecondary', 'dark'), secondaryLight: colourSet('TextSecondary', 'light'),
 };
 const COLUMNS = [
   { head: 'caramel on Surface', sub: 'dark', bg: C.surfaceDark, fg: C.accentDark, sizes: [16, 24, 32], group: 'row, inline, control' },
@@ -58,10 +72,15 @@ const headRow = (first, extra = '') =>
   `<tr><th>${first}</th>${extra}${COLUMNS.map((c) => `<th>${c.head}<br><small>${c.sub} (${c.sizes.join(', ')} pt)</small></th>`).join('')}</tr>`;
 
 const symbols = NEW.map((n) => `<symbol id="${n.name}" viewBox="0 0 24 24"><path d="${n.d}"/></symbol>`).join('');
-const css = [
-  ...ORDER.map((name) => `.old-${name}{-webkit-mask-image:url(${png(join(here, 'reference', 'old', `${name}.png`))});mask-image:url(${png(join(here, 'reference', 'old', `${name}.png`))})}`),
-  ...SF.map((name) => `.sf-${name.replace(/\./g, '-')}{-webkit-mask-image:url(${png(join(here, 'reference', 'sf', `${name}.png`))});mask-image:url(${png(join(here, 'reference', 'sf', `${name}.png`))})}`),
-].join('\n');
+// Each base64 mask is written once, as a CSS custom property, and the class only points to it.
+const maskVar = (id, file) => `--mask-${id}:url(${png(file)});`;
+const maskClass = (cls, id) => `.${cls}{-webkit-mask-image:var(--mask-${id});mask-image:var(--mask-${id})}`;
+const sfId = (name) => name.replace(/\./g, '-');
+const css = `:root{${[
+  ...ORDER.map((name) => maskVar(`old-${name}`, join(here, 'reference', 'old', `${name}.png`))),
+  ...SF.map((name) => maskVar(`sf-${sfId(name)}`, join(here, 'reference', 'sf', `${name}.png`))),
+].join('')}}
+${[...ORDER.map((name) => maskClass(`old-${name}`, `old-${name}`)), ...SF.map((name) => maskClass(`sf-${sfId(name)}`, `sf-${sfId(name)}`))].join('\n')}`;
 
 const sixCards = SIX.map(
   (name) => `<div class="six"><div class="pair"><div class="big dark">${newIcon(name, 96)}</div><div class="big light">${newIcon(name, 96)}</div></div><div class="pair small"><div class="big dark">${oldIcon(name, 48)}</div><div class="big light">${oldIcon(name, 48)}</div></div><b>${short(name)}</b><span>${SIX_WORDS[name]}; old one below</span></div>`,
@@ -107,10 +126,11 @@ ${css}
 <div>${gridIcon('IconCupShot')}<small>one optical size, one weight</small></div>
 <ul>
 <li>Artboard 24 by 24 pt (<code>viewBox="0 0 24 24"</code>), 2 pt clear on every side, so the drawing is at most 20 pt.</li>
-<li>Stroke 1.5 pt, round caps and joins, 1.5 pt corner radius where a corner is drawn, outline style.</li>
+<li>Stroke 1.5 pt, round caps and joins, outline style. Corner radius: 1.5 pt is the rule, and the hand, the photo frame and the lock follow it or are larger. Used in the set: 0.8 to 1.2 pt on small corners (arrowheads, check mark, chart line, hill line, bin, hopper, gear teeth, star and bookmark points), 1.6 pt on play, 2 to 3 pt on large frames (scan brackets, warning triangle, stop, photo frame, lock body, drum).</li>
 <li>Filled only where a fill means something: the bean (it is also the rating bean), the filled star and bookmark (the "on" twins), play and stop. Their corners are rounded by the same 0.75 pt radius.</li>
 <li>One colour, black in the file; the app tints it. No gradient, opacity, raster or text. Strokes are outlined to fills in the exported file.</li>
-<li>No interior detail under 1.5 pt: the hole in the old hand and the seal ribbon are gone.</li>
+<li>Space: 1.5 pt or more between two separate strokes and inside every counter (the fingers of the hand are 1.75 pt apart, the sun ring's hole 1.5 pt). Not covered by the rule, on purpose: places where strokes join or cross (the cloud slash, the hill line meeting the photo frame, the hourglass neck), and the root of the V-notches between the gear's teeth, which close because a 1.5 pt stroke cannot draw a narrower notch.</li>
+<li>Everything stays inside the 2 pt clear space, round caps included; a script test measures every file.</li>
 <li>The old PNGs were read for meaning only, not traced.</li>
 </ul></div>
 
