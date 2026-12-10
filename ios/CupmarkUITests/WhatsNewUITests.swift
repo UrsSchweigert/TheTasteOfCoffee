@@ -40,7 +40,7 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertTrue(screen(in: again).waitForExistence(timeout: 30), "What's new did not show again at the next start")
     }
 
-    /// M14-T55: the sheet shows the newest release of the notes file in the build (here release 2), not the first
+    /// M14-T55: the sheet shows the newest release of the notes file in the build (here release 3), not the first
     /// release's lines that every build showed while the lines were looked up by the unchanged short version.
     @MainActor
     func testTheSheetShowsTheNewestReleaseOfTheBuild() throws {
@@ -49,7 +49,7 @@ final class WhatsNewUITests: XCTestCase {
         let lines = app.descendants(matching: .any).matching(identifier: "whats-new-line")
         XCTAssertTrue(lines.firstMatch.waitForExistence(timeout: 5))
         let first = lines.element(boundBy: 0).label
-        XCTAssertTrue(first.contains("Home now appears in one go"), "the newest release: '\(first)'")
+        XCTAssertTrue(first.contains("A roaster's coffee opens again"), "the newest release: '\(first)'")
         XCTAssertFalse(first.contains("Rate faster"), "not the first release's lines")
     }
 
