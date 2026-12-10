@@ -8445,6 +8445,28 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - UI test on a 375 pt wide phone (an SE-class simulator): the distance above every head is `blockGap` and between a head and its first row is `itemGap` (0.5 pt tolerance); `HomeColumnUITests` still passes.
   - Docs: the "defined but not applied yet" notes in `docs/design/title-screen-look.md`, `docs/design/home-element-system.md` and `ios/README.md` are removed.
 
+### M14-T46 iOS: the number sheet opens tall, and a value shows that it can be tapped
+- status: todo (added 2026-12-10 from the owner's phone check of #456: on the phone the sheet opens over the lower half and hides the wheel, and nothing shows that the label or value can be tapped)
+- owner: ios-engineer
+- batch: with M7-T143 (small iOS changes)
+- depends: M14-T15
+- implements: M14-T15 (`Brew/BrewNumberSheet.swift`, the dose, water, temperature and grind rows in the brew form)
+- acceptance:
+  - The number sheet opens at a height that shows the value, the chips and the wheel together (a fitted or large detent, not the medium one); on the smallest phone it can still be dragged to full height and nothing is cut. UI test on a 375 by 667 phone and at the largest text size: the wheel is visible without dragging.
+  - Each row that opens the sheet shows its value as a tappable pill (a rounded plate around the value with a small up and down chevron, as the Method picker does) so the tap target is visible; the plus and minus stay; the label and the value both open the sheet. VoiceOver keeps its action. No new colour outside the theme tokens.
+  - Strings only through the catalogue (English and German). UI tests of the brew form updated; `scripts/check-ios-*.mjs` pass.
+
+### M7-T143 iOS: What's new shows on every start of a new build until the user hides it for this version
+- status: todo (added 2026-12-10, owner request after the phone check of #484: "for every new build keep displaying it unless the user checks a hide for this version box")
+- owner: ios-engineer
+- batch: with M14-T46
+- depends: M7-T136
+- implements: M7-T136 (the What's new sheet); decided by the lead under ADR 0014 (no cloud cost)
+- acceptance:
+  - After an update to a new build, the What's new sheet appears at every app start until the user ticks "Do not show again for this version" (a switch or checkbox in the sheet) and closes it; a new build (new version string) shows it again. It still does not appear on a fresh install and can still be opened from Settings, About.
+  - The choice is kept only in the app's local store (no API, no sync); it holds the last version string hidden, nothing else.
+  - Unit tests with a fake version: shown on first start of a new version, shown again on the next start, hidden after the tick, shown again for the next version, never on a fresh install. UI test of the tick. Strings in English and German through the catalogue.
+
 ## M15 AI coach
 
 Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coach with haiku". The design is ADR 0078: paid tier only; one button on the dial-in card; the rules of M12-T20 to T22 choose the changes and Claude Haiku 5.5 on Amazon Bedrock only explains them; ids and numbers in, labelled AI text out, nothing logged. The added cloud cost is accepted by the owner (estimate in ADR 0078). Order: after M12-T22, and finished (or switched off) before the release gates of M6. Built dark: the switch is off until M15-T15. If M15-T1 finds that processing would leave eu-central-1, or the model is not offered in the EU, every later task stops and the owner is asked.
