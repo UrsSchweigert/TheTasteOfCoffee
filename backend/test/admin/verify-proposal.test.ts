@@ -94,11 +94,9 @@ describe('confirming a suggest_verify proposal', () => {
     const { id } = await w.dry();
     const result = await w.post(PATH, { ...w.decide, confirmation_id: id });
     expect(result.statusCode).toBe(200);
-    const bean = w.beanItem();
-    expect(bean).toMatchObject({ status: 'verified', operatorAttributes: { roast_level: 'medium', process: 'washed' }, pickedAttributes: { roast_level: 'medium', process: 'washed' }, barcode: EAN });
-    // It leaves the review queue.
-    expect(bean?.gsi1pk).toBeUndefined();
-    expect(bean?.gsi1sk).toBeUndefined();
+    // The whole item: verified, off the review queue, picks and operator attributes untouched, nothing else changed.
+    const { gsi1pk: _a, gsi1sk: _b, ...kept } = strongBean();
+    expect(w.beanItem()).toEqual({ ...kept, status: 'verified', updatedAt: NOW.toISOString() });
     expect(w.closed()).toHaveLength(1);
     const written = w.records().filter((item) => item.mode === 'decided');
     expect(written).toHaveLength(1);

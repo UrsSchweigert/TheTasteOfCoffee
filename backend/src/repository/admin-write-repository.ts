@@ -35,8 +35,9 @@
 //
 // Confirming a `suggest_verify` proposal (M4-T41) verifies the bean: one transaction holds the spent
 // confirmation, the closing marker of the proposal, the bean item rewritten as verified (conditional on
-// it still being unverified and unchanged since the dry run) and the audit record `verify`. The users'
-// picks become the operator attributes, because the rules checked them; the bean leaves the review queue.
+// it still being unverified and unchanged since the dry run) and the audit record `verify`. The operator
+// attributes stay as they are, as Repository.verifyBean leaves them when it is given none; the bean
+// leaves the review queue.
 //
 // Not written here: brand links and contributors of the same contract (M7, M8-T12).
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
@@ -593,7 +594,7 @@ export class AdminWriteRepository implements AdminWriteStore {
       items.push({
         Put: {
           TableName: this.#table,
-          Item: { ...rest, status: 'verified', operatorAttributes: bean.item.pickedAttributes ?? {}, updatedAt: written.at },
+          Item: { ...rest, status: 'verified', updatedAt: written.at },
           ConditionExpression: bean.read === '' ? '#status = :unverified AND attribute_not_exists(updatedAt)' : '#status = :unverified AND updatedAt = :read',
           ExpressionAttributeNames: { '#status': 'status' },
           ExpressionAttributeValues: bean.read === '' ? { ':unverified': 'unverified' } : { ':unverified': 'unverified', ':read': bean.read },

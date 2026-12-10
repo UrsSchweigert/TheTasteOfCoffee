@@ -253,6 +253,20 @@ describe('the run', () => {
     expect(w.audits()).toHaveLength(3);
   });
 
+  it('a transaction conflict on a proposal stops the run, as any failure does (fail closed)', async () => {
+    const w = world();
+    seed(w);
+    const conflicting: ValidationStore = {
+      unverifiedBeans: (cursor) => w.store.unverifiedBeans(cursor),
+      barcodeOwner: (barcode) => w.store.barcodeOwner(barcode),
+      hasProposal: (...args) => w.store.hasProposal(...args),
+      propose: () => Promise.reject(Object.assign(new Error('conflict'), { name: 'TransactionCanceledException' })),
+    };
+    await expect(runBeanValidation({ store: conflicting, now: () => NOW }, { dryRun: false })).rejects.toThrow('conflict');
+    expect(w.audits()).toHaveLength(0);
+    expect(await w.run(false)).toMatchObject({ newProposals: 3 });
+  });
+
   it('writes nothing when the table is down', async () => {
     const w = world();
     seed(w);
