@@ -17669,19 +17669,19 @@
       }
     },
     "whats_new.r3.line2" : {
-      "comment" : "What's new, line 2 of release 3 (M14-T56): the bag pictures are made one at a time, so the title screen stays quick.",
+      "comment" : "What's new, line 2 of release 3 (M14-T56): the bag pictures are made one at a time, so Home stays quick.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Startbildschirm bleibt flott, auch wenn viele Packungen im Regal stehen."
+            "value" : "Home bleibt flott, auch wenn viele Packungen im Regal stehen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The title screen stays quick, even with many bags on your shelf."
+            "value" : "Home stays quick, even with many bags on your shelf."
           }
         }
       }
