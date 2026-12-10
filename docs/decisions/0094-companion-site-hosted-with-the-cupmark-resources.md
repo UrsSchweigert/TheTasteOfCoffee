@@ -32,7 +32,7 @@ No WAF, no Shield Advanced, no CloudFront Function or Lambda@Edge, no real-time 
 
 ### 2. Directory index without a function
 
-CloudFront with an S3 REST origin serves `index.html` only at the root. Rather than a CloudFront Function (it costs per invocation, needs `cloudfront:CreateFunction`, which the guardrail denies, and a guardrail change the policy has no room for), the deploy script uploads every `<dir>/index.html` a second time under the key `<dir>/` with `Content-Type: text/html`. Today that is one extra object (`de/`). The site's links already end in `/` (`de/`, `../`). A missing key is answered 404 with the English page as the body.
+CloudFront with an S3 REST origin serves `index.html` only at the root. Rather than a CloudFront Function (it costs per invocation, needs `cloudfront:CreateFunction`, which the guardrail denies, and a guardrail change the policy has no room for), the deploy script uploads every `<dir>/index.html` a second time under the key `<dir>/` with `Content-Type: text/html`. Today that is 13 `<dir>/` copies (every directory index except the root, whose key `index.html` is the default root object). The site's links already end in `/` (`de/`, `../`). A missing key is answered 404 with the English page as the body.
 
 ### 3. Security headers (response headers policy)
 
@@ -46,10 +46,10 @@ Recommendation: CloudFront with an ACM certificate in us-east-1, requested by th
 
 How the certificate is created without breaking invariant 9 and without a second bootstrap:
 
-- The core stack in eu-central-1 holds a custom resource (one small Lambda, `cupmark-prod-site-certificate`, boundary-bound role) that calls ACM in us-east-1: `RequestCertificate` for the apex and `www` names with DNS validation and the tags above, then `DescribeCertificate` until the validation records exist (at most about a minute), and returns the certificate ARN and the validation record names and values as stack outputs. On delete it deletes the certificate (after the distribution no longer uses it). It does not wait for the certificate to be issued.
-- Two deploys. Deploy 1 (context `cupmark:siteDomain` set, `cupmark:siteDomainAttach` not set) creates the certificate and prints the validation records; the owner adds them; ACM issues the certificate. Deploy 2 (both set) adds the two names and the certificate to the distribution (SNI only, minimum protocol TLSv1.2_2021). On deploy 2 the custom resource fails clearly, before the distribution changes, if the certificate is not `ISSUED`.
+- [Superseded by addendum 2: the owner requested the certificate by hand; the stack has no custom resource.] The core stack in eu-central-1 holds a custom resource (one small Lambda, `cupmark-prod-site-certificate`, boundary-bound role) that calls ACM in us-east-1: `RequestCertificate` for the apex and `www` names with DNS validation and the tags above, then `DescribeCertificate` until the validation records exist (at most about a minute), and returns the certificate ARN and the validation record names and values as stack outputs. On delete it deletes the certificate (after the distribution no longer uses it). It does not wait for the certificate to be issued.
+- [Superseded by addendum 2: one prod deploy.] Two deploys. Deploy 1 (context `cupmark:siteDomain` set, `cupmark:siteDomainAttach` not set) creates the certificate and prints the validation records; the owner adds them; ACM issues the certificate. Deploy 2 (both set) adds the two names and the certificate to the distribution (SNI only, minimum protocol TLSv1.2_2021). On deploy 2 the custom resource fails clearly, before the distribution changes, if the certificate is not `ISSUED`.
 - The domain is never written into the repo: it is given at deploy time as the context `cupmark:siteDomain`, from a secret `SITE_DOMAIN` of the GitHub environment `prod` (a secret, so GitHub masks it in logs while the name is not public). Dev never gets a domain: the synth fails if `cupmark:siteDomain` is set for dev.
-- Guardrail: `CupmarkBoundary` gains one statement for that function's role: `acm:RequestCertificate` and `acm:AddTagsToCertificate` with `aws:RequestedRegion` us-east-1 and request tag `project=cupmark`, and `acm:DescribeCertificate` and `acm:DeleteCertificate` on certificates in us-east-1 tagged `project=cupmark`. `CupmarkCfnExecution` is unchanged if CloudFront does not require the caller to hold an ACM permission when a distribution is given a certificate; whether it does is checked in the infra task against the AWS documentation, and if it does, the fix is a narrow us-east-1 `acm:DescribeCertificate` allow plus removing `acm:*` from that policy's deny list, which needs the split of the policy into two managed policies first (ADR 0048 addendum). A human applies either change (`scripts/aws/apply-guardrails.sh`).
+- [Superseded by addendum 2: `CupmarkBoundary` gets no ACM statement; only the question about `CupmarkCfnExecution` remains, in M18-T6.] Guardrail: `CupmarkBoundary` gains one statement for that function's role: `acm:RequestCertificate` and `acm:AddTagsToCertificate` with `aws:RequestedRegion` us-east-1 and request tag `project=cupmark`, and `acm:DescribeCertificate` and `acm:DeleteCertificate` on certificates in us-east-1 tagged `project=cupmark`. `CupmarkCfnExecution` is unchanged if CloudFront does not require the caller to hold an ACM permission when a distribution is given a certificate; whether it does is checked in the infra task against the AWS documentation, and if it does, the fix is a narrow us-east-1 `acm:DescribeCertificate` allow plus removing `acm:*` from that policy's deny list, which needs the split of the policy into two managed policies first (ADR 0048 addendum). A human applies either change (`scripts/aws/apply-guardrails.sh`).
 - The certificate is renewed by ACM on its own as long as the validation records stay in the zone.
 
 Alternatives for the certificate and the endpoint, compared:
@@ -64,11 +64,11 @@ Alternatives for the certificate and the endpoint, compared:
 
 If the owner does not accept the certificate exception, B is the fallback; this ADR is then amended and the tasks change.
 
-### 5. DNS (the owner, by hand)
+### 5. DNS (the owner, by hand) [superseded by the addendum of 2026-12-10: the lead creates the records]
 
 The repo creates no record and never touches the owner's zone (invariant 9; no `HostedZone.fromLookup`, no `ARecord`, no Route 53 permission anywhere in the guardrails). The owner adds, in the zone of the domain, after the lead names the values from the stack outputs:
 
-1. After deploy 1: the certificate's validation CNAME records (one per name, as printed by the stack outputs), TTL 300. They stay in the zone for good (renewal).
+1. [Superseded by addendum 2: the owner created and validated the certificate by hand.] After deploy 1: the certificate's validation CNAME records (one per name, as printed by the stack outputs), TTL 300. They stay in the zone for good (renewal).
 2. After deploy 2: an alias A and an alias AAAA record for the apex, and the same two for `www`, each with the distribution as the alias target (chosen from the CloudFront list in the Route 53 console).
 3. Nothing else: no record is removed or changed, no other name is touched.
 
@@ -84,7 +84,7 @@ No zone id, record value, account id or domain is written into the repo, an issu
 
 ### 7. Privacy
 
-- CloudFront writes no access log: standard logging is off (the default, and pinned by a template test), real-time logs are denied by the guardrail. No cookies, no script, no analytics, no third-party host (invariant 7). CloudFront still sees each visitor's IP address and request in passing to answer it, as any web host does, and CloudWatch keeps per-distribution request counts and error rates (numbers only, no addresses). With price class 100, a visitor in Europe is served from European edge locations; a visitor elsewhere from the nearest included one.
+- CloudFront writes no access log: standard logging is off (the default, and pinned by a template test), real-time logs are denied by the guardrail. No cookies, no script, no analytics, no third-party host (invariant 7). CloudFront still sees each visitor's IP address and request in passing to answer it, as any web host does, and CloudWatch keeps per-distribution request counts and error rates (aggregated statistics only: request counts, error rates, most requested pages, referring sites, and visitors' countries, browsers and devices; never single addresses). With price class 100, a visitor in Europe is served from European edge locations; a visitor elsewhere from the nearest included one.
 - The site's privacy text gains the answer to its open item "what the host of the page logs" (M2-T39): no access logs.
 - Issuing a public certificate puts the domain names into the public Certificate Transparency logs. The domain is registered and so already public in the registry; the owner should still know the name becomes visible there at deploy 1.
 
@@ -136,7 +136,7 @@ The repo never touches it (invariant 9). After the site is live on the owner's d
 - Tasks M18-T1 to M18-T12 in the backlog.
 - The site's privacy text names the new host's logging. `docs/05` lists the site hosting and `docs/06` its cost line, in the infra task's pull request.
 - The prod deploy of the core stack gains the site construct; every prod deploy stays owner-approved, and deploys 1 and 2 of point 4 are owner steps with DNS work between them.
-- `CupmarkBoundary` gains one ACM statement (us-east-1, tag-scoped); `CupmarkGitHubDeploy` gains one S3 statement (site buckets only). Both are human-applied.
+- [Addendum 2: no `CupmarkBoundary` change.] `CupmarkGitHubDeploy` gains one S3 statement (site buckets only). Both are human-applied.
 - Revisit: invalidation if a page must change faster than 5 minutes; a function if the site grows many directories; option B if the owner refuses the certificate exception.
 
 ## Addendum 2026-12-10: the owner's answers
@@ -149,7 +149,7 @@ Recorded from the owner's answers of 2026-12-10 to the six questions above, and 
 4. **Texts.** The owner brings the finished pages into `site/` (M18-T10); the prod sync refuses a draft until then. (The owner's answer did not name a text that must stay out of the public repo.)
 5. **The domain has no existing DNS records**, so the new records cannot collide with mail or other records.
 6. **The domain in public Certificate Transparency logs from the first prod deploy is fine.**
-7. **New owner rule (invariant 9, second exception; being merged into `CLAUDE.md` in a separate pull request).** The project domain's Route 53 hosted zone and records, its certificates and all site resources are part of this project. The lead may manage them in dev and prod with the `cupmark-operator` profile, inside its guardrails; the owner applies guardrail policy changes.
+7. **New owner rule (invariant 9, second exception; merged into `CLAUDE.md` as #533).** The project domain's Route 53 hosted zone and records, its certificates and all site resources are part of this project. The lead may manage them in dev and prod with the `cupmark-operator` profile, inside its guardrails; the owner applies guardrail policy changes.
 
 ### What this changes in the DNS design (point 5)
 
@@ -158,3 +158,14 @@ Recorded from the owner's answers of 2026-12-10 to the six questions above, and 
 - The lead works with the `cupmark-operator` profile inside its guardrails. `CupmarkOperator` has no Route 53 or ACM permission today. If the lead is to create records with that profile, the **owner must add** a narrow Route 53 statement to the operator's policy (`scripts/aws/cupmark-operator-*-policy.json`; `route53:ChangeResourceRecordSets`, `ListResourceRecordSets`, `GetChange`, `ListHostedZones` and `GetHostedZone` limited to that one zone's ARN, and `acm:DescribeCertificate` in us-east-1 for the tagged certificate) and apply it with `scripts/aws/create-operator-user.sh`. This is a guardrail policy change, which the owner applies; the follow-up task is M18-T11 (the lead's step) and the policy change is listed in the pull request that adds it. Until then the owner creates the records by hand, as in the original design.
 - The zone id and the domain stay out of the repo, an issue and a pull request: they come from a `prod` environment secret or the lead's chat.
 - The hosted zone's existing registration records (NS and SOA) are not touched.
+
+## Addendum 2 2026-12-10: the owner created the certificate by hand (option A3 replaces A1)
+
+The owner created the ACM certificate in us-east-1 for the apex and `www` names by hand and DNS-validated it; it is issued (to be confirmed and checked for the tag `project=cupmark` before the prod deploy). Invariant 9's second exception (#533) allows this project to use its own domain's certificate, so referencing it is no longer a foreign resource.
+
+- **Option A3 replaces A1.** The stack requests no certificate and has no custom resource and no certificate Lambda. It attaches the existing certificate to the prod distribution by ARN, from the context `cupmark:siteCertificateArn`, which the deploy script fills from the `prod` environment secret `SITE_CERTIFICATE_ARN` (masked), next to `cupmark:siteDomain` from `SITE_DOMAIN`. The invariant 6 exception of addendum item 1 stands (certificate in us-east-1, prod only, public pages only).
+- **One prod deploy instead of two.** The validation CNAME records already exist and stay in the zone for good (ACM renewal). After the deploy the lead creates the alias A and AAAA records for the apex and `www` (addendum above).
+- **Superseded in the text above:** the custom-resource bullets of point 4, its two-deploys bullet, its `CupmarkBoundary` ACM statement bullet, point 5 item 1, and the `CupmarkBoundary` item of Consequences. `CupmarkBoundary` is unchanged.
+- **Open and kept (M18-T6):** whether CloudFront requires the caller of `CreateDistribution` and `UpdateDistribution` with a certificate to hold an ACM permission is found out from the AWS documentation and recorded here; if yes, `CupmarkCfnExecution` is split and gains a narrow us-east-1 `acm:DescribeCertificate` allow.
+- **Operator:** `acm:DescribeCertificate` in us-east-1 for the lead's check that the certificate is `ISSUED` and tagged is optional, read-only, and a policy change the owner applies.
+- **Guard:** the stack guards deny a custom certificate on a distribution today; M18-T7 adds one narrow, tested exception for exactly the prod site distribution and exactly the ARN shape `arn:aws:acm:us-east-1:<this account>:certificate/<uuid>`.

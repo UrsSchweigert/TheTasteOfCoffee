@@ -21,6 +21,7 @@ const SECURITY = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
+  'Permissions-Policy': 'camera=(), geolocation=(), microphone=(), payment=()',
 };
 const page = (lang, type = 'text/html') => ({ status: 200, headers: { ...SECURITY, 'Content-Type': type }, body: `<!doctype html><html lang="${lang}">` });
 
@@ -137,6 +138,7 @@ test('each security header is required on every answer, the 404s included', () =
       ['X-Content-Type-Options', /nosniff/],
       ['X-Frame-Options', /X-Frame-Options/],
       ['Referrer-Policy', /Referrer-Policy/],
+      ['Permissions-Policy', /Permissions-Policy/],
     ]) {
       const r = run(without(good(), url, header));
       assert.equal(r.status, 1, `${path} ${header}`);
@@ -156,6 +158,7 @@ test('a different content security policy, HSTS with includeSubDomains or preloa
   assert.match(at({ 'X-Frame-Options': 'SAMEORIGIN' }).stderr, /X-Frame-Options/);
   assert.match(at({ 'X-Content-Type-Options': 'sniff' }).stderr, /nosniff/);
   assert.match(at({ 'Referrer-Policy': 'origin' }).stderr, /Referrer-Policy/);
+  assert.match(at({ 'Permissions-Policy': 'camera=*' }).stderr, /Permissions-Policy/);
 });
 
 test('a Set-Cookie on any answer fails', () => {

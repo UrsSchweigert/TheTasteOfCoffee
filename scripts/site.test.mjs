@@ -228,6 +228,9 @@ test('site: the privacy text says how the page itself is hosted, in both languag
   const de = read('/de/privacy/');
   assert.match(en, /served from Amazon Web Services: the files are stored in Frankfurt \(eu-central-1\) and delivered through Amazon CloudFront\. No access logs of this page are kept, it sets no cookies and it loads nothing from another host/);
   assert.match(de, /wird von Amazon Web Services ausgeliefert: Die Dateien liegen in Frankfurt \(eu-central-1\) und werden über Amazon CloudFront bereitgestellt\. Zugriffsprotokolle dieser Seite werden nicht geführt, die Seite setzt keine Cookies und lädt nichts von einem anderen Host/);
+  assert.match(en, /We see only aggregated statistics \(request counts, error rates, most requested pages, referring sites, and visitors' countries, browsers and devices\), never single addresses\./);
+  assert.match(de, /Wir sehen nur aggregierte Statistiken \(Anzahl der Anfragen, Fehlerraten, meistaufgerufene Seiten, verweisende Seiten sowie Länder, Browser und Geräte der Besucher\), niemals einzelne Adressen\./);
+  assert.doesNotMatch(en, /numbers without addresses/);
   for (const html of [en, de]) assert.doesNotMatch(html, /TODO[^<]*(host|Hoster)/i);
   // The open items left on the two pages are the same in number (the step test above) and none is about the host.
   assert.equal((en.match(/class="todo"/g) || []).length, (de.match(/class="todo"/g) || []).length);

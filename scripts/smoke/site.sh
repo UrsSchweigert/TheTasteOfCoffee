@@ -11,7 +11,7 @@
 #   /de/       200, <html lang="de">
 #   /style.css 200, text/css
 #   every https answer (also the 404s): the content security policy, HSTS, nosniff, X-Frame-Options
-#              DENY and Referrer-Policy of ADR 0094 point 3, and no Set-Cookie
+#              DENY, Permissions-Policy and Referrer-Policy of ADR 0094 point 3, and no Set-Cookie
 #   http://    redirects to https://
 #   an unknown path answers 404, and so does a *.md path
 # Exit 2: usage error.
@@ -63,6 +63,9 @@ check_security_headers() { # path
     fail "$path: Strict-Transport-Security must not have includeSubDomains or preload"
   [[ "$(header x-content-type-options)" == "nosniff" ]] || fail "$path: X-Content-Type-Options: nosniff is missing"
   [[ "$(header x-frame-options)" == "deny" ]] || fail "$path: X-Frame-Options: DENY is missing"
+  v="$(header permissions-policy)"
+  [[ "$v" == *"camera=()"* && "$v" == *"geolocation=()"* && "$v" == *"microphone=()"* ]] ||
+    fail "$path: Permissions-Policy is missing or does not switch the features off"
   [[ "$(header referrer-policy)" == "no-referrer" ]] || fail "$path: Referrer-Policy: no-referrer is missing"
   if printf '%s\n' "$HEADERS" | grep -qE '^set-cookie:'; then fail "$path: the answer sets a cookie"; fi
 }
