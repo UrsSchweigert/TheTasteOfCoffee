@@ -52,20 +52,43 @@ upsert_policy() { # name file
 
 echo "Account $ACCOUNT, region $REGION, apply=$APPLY"
 
-# 1. Managed policies (IAM only, free)
+# 1. Managed policies (IAM only, free). The CloudFormation execution guardrail is two
+#    managed policies because one is capped at 6144 characters (ADR 0094 addendum 4):
+#    CupmarkCfnExecution holds every Deny and the named-resource allows,
+#    CupmarkCfnExecutionExtra the IAM, CloudFront and ACM-read allows.
 upsert_policy CupmarkBoundary "$HERE/cupmark-boundary-policy.json"
 upsert_policy CupmarkCfnExecution "$HERE/cupmark-cfn-execution-policy.json"
+upsert_policy CupmarkCfnExecutionExtra "$HERE/cupmark-cfn-execution-extra-policy.json"
+EXEC_POLICIES="arn:aws:iam::$ACCOUNT:policy/CupmarkCfnExecution,arn:aws:iam::$ACCOUNT:policy/CupmarkCfnExecutionExtra"
 
-# 2. Separate CDK bootstrap: own bucket and roles (cdk-cupmark-*), CloudFormation
-#    executes with CupmarkCfnExecution instead of AdministratorAccess.
+# 2. An already bootstrapped account: attach CupmarkCfnExecutionExtra to the existing
+#    execution role of the cupmark bootstrap (named by the CDK bootstrap template),
+#    once. Idempotent: skipped when the role does not exist yet (step 3 creates it with
+#    both policies) or already has the policy. Touches no other role.
+EXEC_ROLE="cdk-$QUALIFIER-cfn-exec-role-$ACCOUNT-$REGION"
+EXTRA_ARN="arn:aws:iam::$ACCOUNT:policy/CupmarkCfnExecutionExtra"
+if aws iam get-role --role-name "$EXEC_ROLE" >/dev/null 2>&1; then
+  if aws iam list-attached-role-policies --role-name "$EXEC_ROLE" \
+      --query 'AttachedPolicies[].PolicyArn' --output text | tr '\t' '\n' | grep -qx "$EXTRA_ARN"; then
+    echo "= $EXEC_ROLE already has CupmarkCfnExecutionExtra."
+  else
+    run aws iam attach-role-policy --role-name "$EXEC_ROLE" --policy-arn "$EXTRA_ARN"
+  fi
+else
+  echo "= $EXEC_ROLE does not exist yet; the bootstrap below creates it with both policies."
+fi
+
+# 3. Separate CDK bootstrap: own bucket and roles (cdk-cupmark-*), CloudFormation
+#    executes with CupmarkCfnExecution and CupmarkCfnExecutionExtra instead of
+#    AdministratorAccess.
 run npx cdk bootstrap "aws://$ACCOUNT/$REGION" \
   --qualifier "$QUALIFIER" \
   --toolkit-stack-name "$TOOLKIT_STACK" \
-  --cloudformation-execution-policies "arn:aws:iam::$ACCOUNT:policy/CupmarkCfnExecution" \
+  --cloudformation-execution-policies "$EXEC_POLICIES" \
   --trust "$ACCOUNT" \
   --tags project=cupmark
 
-# 3. The GitHub deploy role CupmarkGitHubDeploy is owned by the CDK stack
+# 4. The GitHub deploy role CupmarkGitHubDeploy is owned by the CDK stack
 #    cupmark-github-oidc since M1-T9 (ADR 0009, ADR 0018): its trust and its inline
 #    policy AssumeCdkBootstrapRoles are defined in infra/src/github-oidc.ts and changed
 #    only through that stack (infra/README.md, "The GitHub deploy role"). This script

@@ -37,25 +37,25 @@ function matches(pattern: string, value: string, ignoreCase = false): boolean {
 }
 
 /**
- * Whether a statement's condition holds for a request in eu-central-1. Only the
- * `aws:RequestedRegion` checks the policies use are understood; a statement with any
- * other condition is treated as not applying.
+ * Whether a statement's condition holds for a request in `region` (eu-central-1 by
+ * default). Only the `aws:RequestedRegion` checks the policies use are understood; a
+ * statement with any other condition is treated as not applying.
  */
-function conditionHolds(s: Statement): boolean {
+function conditionHolds(s: Statement, region: string): boolean {
   return Object.entries(s.Condition ?? {}).every(([operator, keys]) =>
     Object.entries(keys).every(([key, value]) => {
       if (key !== 'aws:RequestedRegion') return false;
-      if (operator === 'StringEquals') return value === REGION;
-      if (operator === 'StringNotEquals') return value !== REGION;
+      if (operator === 'StringEquals') return value === region;
+      if (operator === 'StringNotEquals') return value !== region;
       return false;
     }),
   );
 }
 
-/** Whether a policy allows `action` on `resource` in eu-central-1 (an explicit Deny wins). */
-function allows(statements: readonly Statement[], action: string, resource: string): boolean {
+/** Whether a policy allows `action` on `resource` in `region`, eu-central-1 by default (an explicit Deny wins). */
+function allows(statements: readonly Statement[], action: string, resource: string, region: string = REGION): boolean {
   const hit = (s: Statement): boolean =>
-    conditionHolds(s) &&
+    conditionHolds(s, region) &&
     list(s.Resource).some((r) => matches(r, resource)) &&
     (s.Action !== undefined
       ? list(s.Action).some((a) => matches(a, action, true))
@@ -105,7 +105,13 @@ function arnOf(value: unknown, resources: Record<string, { Type: string; Propert
 }
 
 const boundary = policy('cupmark-boundary-policy.json');
-const execution = policy('cupmark-cfn-execution-policy.json');
+// The CloudFormation execution role has two managed policies (ADR 0094 addendum 4): IAM
+// evaluates them together, so the checks below run against both as one statement list.
+const EXECUTION_FILES = ['cupmark-cfn-execution-policy.json', 'cupmark-cfn-execution-extra-policy.json'] as const;
+const executionMain = policy(EXECUTION_FILES[0]);
+const executionExtra = policy(EXECUTION_FILES[1]);
+const execution = [...executionMain, ...executionExtra];
+const executionText = (file: string): string => readFileSync(new URL(`../../scripts/aws/${file}`, import.meta.url), 'utf8');
 
 describe.each(STAGES)('stage %s', (stage) => {
   const { stages } = testApp({ context: { stage } });
@@ -201,16 +207,17 @@ describe('CupmarkCfnExecution and the bootstrap version parameter', () => {
   });
 
   it('names no bootstrap qualifier but cupmark under /cdk-bootstrap/', () => {
-    const text = readFileSync(new URL('../../scripts/aws/cupmark-cfn-execution-policy.json', import.meta.url), 'utf8');
-    expect(text.match(/cdk-bootstrap\/[^/"]*/g)).toEqual(['cdk-bootstrap/cupmark']);
+    expect(executionText(EXECUTION_FILES[0]).match(/cdk-bootstrap\/[^/"]*/g)).toEqual(['cdk-bootstrap/cupmark']);
+    expect(executionText(EXECUTION_FILES[1])).not.toMatch(/cdk-bootstrap/);
   });
 
   it('keeps ssm access to /cupmark/* and that one parameter, and a wildcard resource only for the region-scoped services', () => {
     const resources = ssmAllows.flatMap((s) => list(s.Resource)).filter((r) => r.startsWith('arn:aws:ssm:'));
     expect(resources.sort()).toEqual([`arn:aws:ssm:${REGION}:${FAKE_ACCOUNT}:parameter/cupmark/*`, version].sort());
     const starResource = execution.filter((s) => s.Effect === 'Allow' && list(s.Resource).includes('*'));
-    // The other wildcard resource: CloudFront create actions, which take no resource ARN (tag-checked by a Deny).
-    expect(starResource.map((s) => s.Sid)).toEqual(['ServicesThatCannotBeNameScoped', 'CupmarkCloudFrontCreate']);
+    // The other wildcard resources: CloudFront create actions, which take no resource ARN (tag-checked by a Deny),
+    // and acm:ListCertificates in us-east-1 only (ADR 0094 addendum 4).
+    expect(starResource.map((s) => s.Sid)).toEqual(['ServicesThatCannotBeNameScoped', 'CupmarkCloudFrontCreate', 'CupmarkSiteCertificateList']);
     expect(list(starResource[0]?.Action)).toEqual(['apigateway:*', 'cognito-idp:*', 'cognito-identity:*']);
   });
 });
@@ -369,7 +376,7 @@ describe('the boundary stays narrow', () => {
 });
 
 describe('CupmarkCfnExecution and the admin page CloudFront distribution (ADR 0048)', () => {
-  const rawText = readFileSync(new URL('../../scripts/aws/cupmark-cfn-execution-policy.json', import.meta.url), 'utf8');
+  const rawText = EXECUTION_FILES.map(executionText).join('\n');
   const allowed = [
     'cloudfront:CreateDistribution',
     'cloudfront:CreateOriginAccessControl',
@@ -420,8 +427,12 @@ describe('CupmarkCfnExecution and the admin page CloudFront distribution (ADR 00
     const region = execution.find((s) => s.Sid === 'DenyEverythingOutsideEuCentral1');
     expect(region?.Effect).toBe('Deny');
     expect([...cloudfront(region?.NotAction)].sort()).toEqual([...allowed].sort());
-    // The whole list: the four service wildcards that predate this change, then the 20 CloudFront actions.
-    expect(list(region?.NotAction)).toEqual(['iam:*', 'sts:*', 'support:*', 'budgets:*', ...allowed]);
+    // The whole list: the four service wildcards that predate this change, the 20 CloudFront actions,
+    // then the three ACM reads CloudFront makes with the caller's permissions (ADR 0094 addendum 4).
+    expect(list(region?.NotAction)).toEqual([
+      'iam:*', 'sts:*', 'support:*', 'budgets:*', ...allowed,
+      'acm:ListCertificates', 'acm:DescribeCertificate', 'acm:GetCertificate',
+    ]);
     const create = execution.find((s) => s.Sid === 'CupmarkCloudFrontCreate');
     expect(create?.Effect).toBe('Allow');
     expect(create?.Resource).toBe('*');
@@ -466,8 +477,135 @@ describe('CupmarkCfnExecution and the admin page CloudFront distribution (ADR 00
     expect(foreign?.Condition).toEqual({ StringNotEquals: { 'aws:ResourceTag/project': 'cupmark' } });
   });
 
-  it('stays under the 6144-character limit of a managed policy (spaces excluded, placeholders filled in)', () => {
-    const filled = rawText.replaceAll('${ACCOUNT}', '123456789012').replaceAll('${REGION}', REGION).replace(/\s/g, '');
-    expect(filled.length).toBeLessThan(6144);
+  it.each(EXECUTION_FILES)('%s stays comfortably under the 6144-character limit of a managed policy (spaces excluded, placeholders filled in)', (file) => {
+    const filled = executionText(file).replaceAll('${ACCOUNT}', '123456789012').replaceAll('${REGION}', REGION).replace(/\s/g, '');
+    // At least 1000 characters of room in each, so the next small change does not need another split.
+    expect(filled.length).toBeLessThan(6144 - 1000);
+  });
+});
+
+describe('CupmarkCfnExecution split into two managed policies (ADR 0094 addendum 4)', () => {
+  it('keeps every Deny in CupmarkCfnExecution, so a missing second policy can only take permissions away', () => {
+    expect(executionExtra.filter((s) => s.Effect === 'Deny')).toEqual([]);
+    expect(executionMain.filter((s) => s.Effect === 'Deny').map((s) => s.Sid)).toEqual([
+      'DenyEverythingOutsideEuCentral1',
+      'DenyFixedFeeAndForeignServices',
+      'DenyCloudFrontUntaggedCreate',
+      'DenyCloudFrontForeignDistributions',
+      'DenyExistingSharedResources',
+    ]);
+  });
+
+  it('has each statement id once across both policies, and the moved statements in the second', () => {
+    const sids = execution.map((s) => s.Sid);
+    expect(new Set(sids).size).toBe(sids.length);
+    expect(executionExtra.map((s) => s.Sid)).toEqual([
+      'CupmarkIamRolesWithBoundary',
+      'CupmarkIamOther',
+      'CupmarkCloudFrontCreate',
+      'CupmarkCloudFrontManage',
+      'CupmarkSiteCertificateRead',
+      'CupmarkSiteCertificateList',
+    ]);
+  });
+});
+
+describe('CupmarkCfnExecution and the site certificate in us-east-1 (ADR 0094 addendum 4)', () => {
+  const cert = `arn:aws:acm:us-east-1:${FAKE_ACCOUNT}:certificate/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b`;
+  const READS = ['acm:ListCertificates', 'acm:DescribeCertificate', 'acm:GetCertificate'];
+  const WRITES = [
+    'acm:RequestCertificate',
+    'acm:ImportCertificate',
+    'acm:DeleteCertificate',
+    'acm:AddTagsToCertificate',
+    'acm:RemoveTagsFromCertificate',
+    'acm:UpdateCertificateOptions',
+    'acm:RenewCertificate',
+    'acm:ExportCertificate',
+    'acm:PutAccountConfiguration',
+    'acm:ResendValidationEmail',
+    'acm:RevokeCertificate',
+  ];
+  const acmAllowed = execution.filter((s) => s.Effect === 'Allow').flatMap((s) => list(s.Action)).filter((a) => /^acm:/i.test(a));
+
+  it('allows exactly the three ACM reads CloudFront makes with the caller\'s permissions, and no ACM wildcard', () => {
+    expect([...acmAllowed].sort()).toEqual([...READS].sort());
+    expect(acmAllowed.filter((a) => a.includes('*'))).toEqual([]);
+    expect(executionMain.filter((s) => s.Effect === 'Allow').flatMap((s) => list(s.Action)).filter((a) => /^acm:/i.test(a))).toEqual([]);
+  });
+
+  it('lets CloudFront read certificates of this account in us-east-1, and nothing else', () => {
+    for (const action of ['acm:DescribeCertificate', 'acm:GetCertificate']) {
+      expect(allows(execution, action, cert, 'us-east-1'), action).toBe(true);
+      expect(allows(execution, action, cert.replace(FAKE_ACCOUNT, '999999999999'), 'us-east-1'), `${action} other account`).toBe(false);
+      for (const region of [REGION, 'eu-west-1', 'us-west-2']) {
+        expect(allows(execution, action, cert.replaceAll('us-east-1', region), region), `${action} ${region}`).toBe(false);
+      }
+    }
+    expect(allows(execution, 'acm:ListCertificates', '*', 'us-east-1')).toBe(true);
+    for (const region of [REGION, 'eu-west-1', 'us-west-2']) {
+      expect(allows(execution, 'acm:ListCertificates', '*', region), region).toBe(false);
+    }
+    const read = execution.find((s) => s.Sid === 'CupmarkSiteCertificateRead');
+    expect(read).toEqual({
+      Sid: 'CupmarkSiteCertificateRead',
+      Effect: 'Allow',
+      Action: ['acm:DescribeCertificate', 'acm:GetCertificate'],
+      Resource: `arn:aws:acm:us-east-1:${FAKE_ACCOUNT}:certificate/*`,
+    });
+    const listing = execution.find((s) => s.Sid === 'CupmarkSiteCertificateList');
+    expect(listing).toEqual({
+      Sid: 'CupmarkSiteCertificateList',
+      Effect: 'Allow',
+      Action: 'acm:ListCertificates',
+      Resource: '*',
+      Condition: { StringEquals: { 'aws:RequestedRegion': 'us-east-1' } },
+    });
+  });
+
+  it('still denies every ACM write and management action, in every region', () => {
+    const fee = executionMain.find((s) => s.Sid === 'DenyFixedFeeAndForeignServices');
+    const denied = list(fee?.Action).filter((a) => /^acm:/i.test(a));
+    expect(denied).not.toContain('acm:*');
+    for (const action of WRITES) {
+      expect(denied.some((d) => matches(d, action, true)), action).toBe(true);
+      for (const region of ['us-east-1', REGION]) {
+        expect(allows(execution, action, cert, region), `${action} ${region}`).toBe(false);
+        expect(allows(execution, action, '*', region), `${action} * ${region}`).toBe(false);
+      }
+    }
+    // ... and no deny wildcard reaches the three reads.
+    for (const read of READS) expect(denied.some((d) => matches(d, read, true)), read).toBe(false);
+  });
+
+  it('exempts only the three ACM reads from the region deny, and denies other ACM calls outside eu-central-1', () => {
+    const region = executionMain.find((s) => s.Sid === 'DenyEverythingOutsideEuCentral1');
+    expect(list(region?.NotAction).filter((a) => /^acm:/i.test(a))).toEqual(READS);
+    for (const action of ['acm:ListTagsForCertificate', 'acm:GetAccountConfiguration', 'acm:SearchCertificates']) {
+      expect(allows(execution, action, cert, 'us-east-1'), action).toBe(false);
+    }
+  });
+
+  it('allows no Route 53 action anywhere and denies them all (invariant 9: the lead creates records with its own profile)', () => {
+    const route53 = execution.filter((s) => s.Effect === 'Allow').flatMap((s) => list(s.Action)).filter((a) => /^route53/i.test(a) || a === '*');
+    expect(route53).toEqual([]);
+    expect(list(executionMain.find((s) => s.Sid === 'DenyFixedFeeAndForeignServices')?.Action)).toEqual(
+      expect.arrayContaining(['route53:*', 'route53domains:*', 'route53resolver:*']),
+    );
+    for (const region of [REGION, 'us-east-1']) {
+      for (const action of ['route53:ChangeResourceRecordSets', 'route53:CreateHostedZone', 'route53:ListHostedZones', 'route53domains:RegisterDomain']) {
+        expect(allows(execution, action, '*', region), `${action} ${region}`).toBe(false);
+        expect(allows(execution, action, 'arn:aws:route53:::hostedzone/Z1', region), `${action} ${region}`).toBe(false);
+      }
+    }
+  });
+
+  it('allows nothing else outside eu-central-1 than before: IAM, budgets, the 20 CloudFront actions and the three ACM reads', () => {
+    const region = executionMain.find((s) => s.Sid === 'DenyEverythingOutsideEuCentral1');
+    const exempt = list(region?.NotAction);
+    expect(exempt.filter((a) => !/^(cloudfront|acm):/.test(a))).toEqual(['iam:*', 'sts:*', 'support:*', 'budgets:*']);
+    for (const action of ['dynamodb:PutItem', 's3:CreateBucket', 'lambda:CreateFunction', 'ssm:GetParameter']) {
+      expect(allows(execution, action, '*', 'us-east-1'), action).toBe(false);
+    }
   });
 });

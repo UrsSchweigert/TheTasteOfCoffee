@@ -183,7 +183,7 @@ The question of addendum 2 was whether the caller of `CreateDistribution` or `Up
 - The CloudFront Developer Guide, "Identity-based policy examples for CloudFront", names `acm:ListCertificates` only for the console: "When you're creating and updating distributions by using the CloudFront console ... you can view a list of ACM certificates. This permission isn't required if you aren't using the CloudFront console."
 - The Developer Guide's "Requirements for using SSL/TLS certificates with CloudFront" says only that one should restrict access to certificates with IAM; it names no action CloudFront checks.
 
-So `CupmarkCfnExecution` is **not changed**: it is not split, `acm:*` stays on its deny list (it denies nothing this deploy needs), and `CupmarkBoundary` and the operator policies are unchanged. No `apply-guardrails.sh` run is needed for the site. The `UpdateDistribution` that adds the names is already among the 20 allowed CloudFront actions; `cloudfront:AssociateAlias` (moving a name from another distribution) stays denied and is not needed, because no other distribution has these names. If the first prod deploy fails with an ACM `AccessDenied` against this reading, the fallback is the one of addendum 2 (split the policy, then a narrow us-east-1 `acm:DescribeCertificate` allow), as a new task.
+[Superseded by addendum 4: the first prod deploy showed that the execution role does need ACM read access, and the policy was split.] So `CupmarkCfnExecution` is **not changed**: it is not split, `acm:*` stays on its deny list (it denies nothing this deploy needs), and `CupmarkBoundary` and the operator policies are unchanged. No `apply-guardrails.sh` run is needed for the site. The `UpdateDistribution` that adds the names is already among the 20 allowed CloudFront actions; `cloudfront:AssociateAlias` (moving a name from another distribution) stays denied and is not needed, because no other distribution has these names. If the first prod deploy fails with an ACM `AccessDenied` against this reading, the fallback is the one of addendum 2 (split the policy, then a narrow us-east-1 `acm:DescribeCertificate` allow), as a new task.
 
 ### M18-T7: the prod names and certificate
 
@@ -204,3 +204,29 @@ So `CupmarkCfnExecution` is **not changed**: it is not split, `acm:*` stays on i
 The prod sync keeps refusing pages with `class="todo"` or `class="draft"` by default (point 6). The owner asked for an explicit override: `scripts/deploy/site-sync.sh prod --allow-drafts`, from the workflow input `allow_drafts` (boolean, default false). With it the script prints each such page with its number of markers as a warning (and a `::warning::` in the run) and publishes. The flag is refused for dev. The legal pages' lawyer gate (memory "one lawyer letter": prod stays gated) is the owner's to keep when choosing the override.
 
 Note (review, 2026-12-10): the deploy role trusts both the `dev` and the `prod` GitHub environment and IAM does not separate them (ADR 0018), so a job in the `dev` environment could also write to the prod site bucket. The owner's approval of each `prod` run is therefore the gate for the workflow, not for the role. Accepted as before; a `s3:ResourceAccount` condition on the upload statement is a later hardening.
+
+## Addendum 4 2026-12-10: the first prod deploy showed that the execution role needs ACM reads
+
+Recorded by the infra engineer for M18-T6 (reopened).
+
+### What happened
+
+The first prod deploy of `cupmark-prod-core` failed on the site distribution with "The specified SSL certificate doesn't exist, isn't in us-east-1 region, isn't valid, or doesn't include a valid certificate chain." CloudFormation rolled the stack back cleanly (the stack is gone; nothing else was changed). The certificate exists, is issued and is in us-east-1. So addendum 3's finding was **wrong in practice**: the documentation names no ACM action for the caller, but CloudFront checks the certificate with the caller's permissions, here the CloudFormation execution role of the `cupmark` bootstrap. That role was blocked twice:
+
+- `DenyFixedFeeAndForeignServices` denied `acm:*`;
+- `DenyEverythingOutsideEuCentral1` (a `NotAction` list) denied every call whose requested region is not eu-central-1, and the certificate read is a us-east-1 call.
+
+### The fix (the fallback of addendum 2)
+
+1. **Split.** `CupmarkCfnExecution` was 5996 of 6144 characters (minified). It is now two managed policies on the same role, both passed to the bootstrap's `--cloudformation-execution-policies`:
+   - `CupmarkCfnExecution` (`scripts/aws/cupmark-cfn-execution-policy.json`): the named-resource allows, the bootstrap asset and version-parameter reads, the region-scoped services, and **every Deny**. A missing second policy can therefore only take permissions away, never lift a guard.
+   - `CupmarkCfnExecutionExtra` (`scripts/aws/cupmark-cfn-execution-extra-policy.json`): the IAM role and policy allows (unchanged), the 20 CloudFront allows (unchanged) and the two ACM read statements below. It holds no Deny.
+2. **ACM writes stay denied.** `acm:*` leaves the deny list; in its place the deny names the write and management actions: `acm:Request*`, `Import*`, `Delete*`, `AddTags*`, `RemoveTags*`, `Update*`, `Renew*`, `Export*`, `Put*`, `Resend*`, `Revoke*`. The stack still requests, imports and deletes no certificate.
+3. **Exactly three ACM reads are allowed:** `acm:DescribeCertificate` and `acm:GetCertificate` on `arn:aws:acm:us-east-1:<this account>:certificate/*`, and `acm:ListCertificates` (which takes no resource) on `*` only when `aws:RequestedRegion` is us-east-1. The scope is the account's us-east-1 certificates by ARN, not the tag `project=cupmark` that M18-T6 first named, because CloudFront's check must not depend on a condition key the forwarded call may not carry; these are reads of public certificate metadata.
+4. **Region deny.** The three read actions join the `NotAction` list of `DenyEverythingOutsideEuCentral1`. Nothing else outside eu-central-1 becomes allowed: the only Allows that reach them are the two statements above, both limited to us-east-1. Route 53 stays denied (`route53:*`, `route53domains:*`, `route53resolver:*`) and is allowed nowhere.
+5. **`CupmarkBoundary` is unchanged.** It caps the roles the stacks create, not the bootstrap's execution role (the bootstrap is run without `--custom-permissions-boundary`), and it neither allows nor needs any `acm:` action; its explicit deny list (`iam:*`, `route53:*`, `cloudfront:*`, ...) does not touch the execution role.
+6. **Applying.** `scripts/aws/apply-guardrails.sh` creates or updates both policies, attaches `CupmarkCfnExecutionExtra` to the existing execution role `cdk-cupmark-cfn-exec-role-<account>-eu-central-1` if it is not attached yet (idempotent; skipped on a fresh account, where the bootstrap creates the role with both), and re-runs the `cupmark` bootstrap with both ARNs, so the bootstrap stack's template matches the role. It stays a dry run without `--apply`, and the role it attaches to is the only role it names. An admin identity (not `CupmarkOperator`, which cannot change IAM) applies it before the prod deploy is retried.
+
+`infra/test/policies.test.ts` pins the split (every Deny in the first policy, each under 5144 characters minified for room), the three ACM reads and their scope, the ACM write denies, the region exemptions and that no Route 53 action is allowed; `infra/test/guardrails-script.test.ts` pins the attach, its idempotence and the bootstrap with both ARNs.
+
+Cost: none (IAM managed policies are free).

@@ -73,8 +73,11 @@ describe.each(STAGES)('stage %s', (stage) => {
 
 describe('the execution policy file', () => {
   it('does not grant logs:DescribeLogGroups (or a wildcard that covers it on all log groups)', () => {
-    const text = readFileSync(new URL('../../scripts/aws/cupmark-cfn-execution-policy.json', import.meta.url), 'utf8');
-    expect(text).not.toMatch(/DescribeLogGroups/);
-    expect(text).not.toMatch(/log-group:\*"/);
+    // Both managed policies of the execution role (ADR 0094 addendum 4).
+    for (const file of ['cupmark-cfn-execution-policy.json', 'cupmark-cfn-execution-extra-policy.json']) {
+      const text = readFileSync(new URL(`../../scripts/aws/${file}`, import.meta.url), 'utf8');
+      expect(text, file).not.toMatch(/DescribeLogGroups/);
+      expect(text, file).not.toMatch(/log-group:\*"/);
+    }
   });
 });

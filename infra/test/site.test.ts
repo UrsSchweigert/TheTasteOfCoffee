@@ -172,12 +172,18 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect(cfg.CustomErrorResponses).toBeUndefined();
   });
 
-  it('needs only CloudFront actions that CupmarkCfnExecution allows', () => {
-    const policy = JSON.parse(
-      readFileSync(fileURLToPath(new URL('../../scripts/aws/cupmark-cfn-execution-policy.json', import.meta.url)), 'utf8'),
-    ) as { Statement: { Effect: string; Action?: string | string[] }[] };
+  it('needs only CloudFront actions that CupmarkCfnExecution and CupmarkCfnExecutionExtra allow', () => {
+    // Two managed policies on one role since ADR 0094 addendum 4.
+    const statements = ['cupmark-cfn-execution-policy.json', 'cupmark-cfn-execution-extra-policy.json'].flatMap(
+      (file) =>
+        (
+          JSON.parse(readFileSync(fileURLToPath(new URL(`../../scripts/aws/${file}`, import.meta.url)), 'utf8')) as {
+            Statement: { Effect: string; Action?: string | string[] }[];
+          }
+        ).Statement,
+    );
     const allowed = new Set(
-      policy.Statement.filter((s) => s.Effect === 'Allow')
+      statements.filter((s) => s.Effect === 'Allow')
         .flatMap((s) => (s.Action === undefined ? [] : [s.Action].flat()))
         .filter((a) => a.startsWith('cloudfront:')),
     );
