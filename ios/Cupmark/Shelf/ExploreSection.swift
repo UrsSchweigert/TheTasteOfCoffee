@@ -233,15 +233,27 @@ struct CommunitySection: View {
     let shelf: CommunityShelfModel
     let pictures: CataloguePictureLoader?
     let looks: NewTodayLooks
+    /// The loading gate's phase of the bags (M14-T48): held behind an empty place of the shelf's height until the
+    /// ranking is in. The head and the row are local and appear with the group.
+    var shelfPhase: HomeSectionPhase = .shown
+    /// Whether the bags are on screen (they fade in with the group, or into their place when they came late).
+    var shelfRevealed = true
+    var screenWidth: CGFloat = 0
+    var screenHeight: CGFloat = 0
     @Environment(\.rootNavigationPath) private var rootPath
+    @ScaledMetric(relativeTo: .footnote) private var heldShelfHeight: CGFloat = 170
 
     var body: some View {
         Section {
             HomeSectionHead(title: L10n.homeCommunityHeader, identifier: "home-community-header")
                 .homeRow(above: .block)
-            if !shelf.bags.isEmpty {
+            if shelfPhase == .placeholder {
+                HomePlaceholder(height: heldShelfHeight)
+                    .homeRow(above: .item, horizontal: 0)
+            } else if !shelf.bags.isEmpty {
                 CommunityShelfRow(bags: shelf.bags, pictures: pictures, looks: looks)
                     .homeRow(above: .item, horizontal: 0)
+                    .environment(\.homeRevealed, shelfRevealed)
             }
             // Paid: open to everyone; the screen shows the locked state with the paywall entry to a user without paid
             // access (M4-T25, unchanged).

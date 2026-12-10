@@ -9,12 +9,27 @@ struct NewTodaySection: View {
     let pictures: CataloguePictureLoader?
     /// The bag looks made from the cards' pictures (M7-T108).
     let looks: NewTodayLooks
+    /// The loading gate's phase of the section (M14-T48): held behind an empty place of its height until the day's
+    /// coffees are in.
+    var phase: HomeSectionPhase = .shown
+    var screenWidth: CGFloat = 0
+    var screenHeight: CGFloat = 0
     @Environment(\.rootNavigationPath) private var rootPath
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .footnote) private var heldCardsHeight: CGFloat = 150
 
     var body: some View {
         let cards = model.cards
-        if !cards.isEmpty {
+        if phase == .placeholder {
+            Section {
+                HomeSectionHead(title: L10n.homeNewTodayHeader, identifier: "home-new-today-header-held")
+                    .hidden()
+                    .accessibilityHidden(true)
+                    .homeRow(above: .block)
+                HomePlaceholder(height: heldCardsHeight)
+                    .homeRow(above: .item)
+            }
+        } else if !cards.isEmpty {
             Section {
                 HomeSectionHead(title: L10n.homeNewTodayHeader, identifier: "home-new-today-header")
                     .homeRow(above: .block)

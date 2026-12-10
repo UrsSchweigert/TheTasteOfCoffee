@@ -181,8 +181,20 @@ final class UITestStubURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
+        let delay = UITestFixtures.answerDelay(path: path)
+        guard delay > 0 else {
+            deliver(response, body: answer.body)
+            return
+        }
+        // A slow server (M14-T48): the answer comes later; other requests are not held up.
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in
+            deliver(response, body: answer.body)
+        }
+    }
+
+    private func deliver(_ response: HTTPURLResponse, body: Data) {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: answer.body)
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
 
