@@ -8477,6 +8477,17 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - A short design note (`docs/design/`) lists, for each of the bag screen, the brew screen, the two Explore strips (the 50 and 100 ones) and the browse row with the globe, what differs from the title page's element system (edges, heads, plates, spacing, icon tint, card look) and the change for each, with the owner's screenshots attached or described.
   - Follow-up iOS tasks are added to the backlog, one per screen, each small enough for one batch; nothing is built in this task.
 
+### M4-T58 iOS: ask for an App Store rating after a positive feedback, and a "Rate Cupmark" row for everyone
+- status: todo (added 2026-12-10, owner request in the phone check of #266)
+- owner: ios-engineer
+- batch: with other small iOS tasks
+- depends: M4-T27 (the feedback screen)
+- implements: decided by the lead under ADR 0014 (no cloud cost); Apple's `SKStoreReviewController` / the App Store write-review link are Apple's own APIs, not a third-party SDK (invariant 7)
+- acceptance:
+  - After a feedback is sent with a positive satisfaction value (the top two values of the closed list), the app asks Apple's own rating dialog (`requestReview`; Apple decides whether it shows, at most three times a year). The text of a review cannot be prefilled (Apple offers no way); the task says so in docs/04. Not offered after a negative or neutral feedback, and never on a failed send.
+  - To avoid steering only happy users to the store (App Store review rules), Settings, About gets a row "Rate Cupmark" for everyone that opens the App Store write-review page.
+  - Nothing is sent to our API about it; the date of the last ask is kept in the local store only. Strings in English and German via the catalogue; unit test with a fake review requester (asked after positive, not after neutral, negative or failure); UI test for the Settings row (it opens the link through a fake opener).
+
 ## M15 AI coach
 
 Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coach with haiku". The design is ADR 0078: paid tier only; one button on the dial-in card; the rules of M12-T20 to T22 choose the changes and Claude Haiku 5.5 on Amazon Bedrock only explains them; ids and numbers in, labelled AI text out, nothing logged. The added cloud cost is accepted by the owner (estimate in ADR 0078). Order: after M12-T22, and finished (or switched off) before the release gates of M6. Built dark: the switch is off until M15-T15. If M15-T1 finds that processing would leave eu-central-1, or the model is not offered in the EU, every later task stops and the owner is asked.
