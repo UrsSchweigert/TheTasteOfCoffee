@@ -27,7 +27,13 @@ interface Run {
   readonly calls: string[];
 }
 
-function runScript(args: string[]): Run {
+/** How the fake `aws` answers for the bootstrap's existing CloudFormation execution role. */
+type ExecRole = 'without-extra' | 'with-extra' | 'missing';
+
+const EXEC_ROLE = `cdk-cupmark-cfn-exec-role-${FAKE_ACCOUNT}-eu-central-1`;
+const EXTRA_ARN = `arn:aws:iam::${FAKE_ACCOUNT}:policy/CupmarkCfnExecutionExtra`;
+
+function runScript(args: string[], execRole: ExecRole = 'without-extra'): Run {
   const dir = mkdtempSync(join(work, 'run-'));
   const bin = join(dir, 'bin');
   const log = join(dir, 'calls.log');
@@ -41,6 +47,9 @@ case "$*" in
   "sts get-caller-identity --query Account --output text") echo "${FAKE_ACCOUNT}" ;;
   "sts get-caller-identity --query Arn --output text") echo "arn:aws:iam::${FAKE_ACCOUNT}:user/owner" ;;
   "iam list-policy-versions "*) echo "None" ;;
+  "iam get-policy --policy-arn ${EXTRA_ARN}") ${execRole === 'with-extra' ? 'echo "{}"' : 'exit 254'} ;;
+  "iam get-role "*) ${execRole === 'missing' ? 'exit 254' : 'echo "{}"'} ;;
+  "iam list-attached-role-policies "*) printf '%s\\t%s\\n' "arn:aws:iam::${FAKE_ACCOUNT}:policy/CupmarkCfnExecution" "${execRole === 'with-extra' ? EXTRA_ARN : ''}" ;;
 esac
 exit 0
 `,
@@ -66,13 +75,20 @@ exit 0
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, calls };
 }
 
-const READ_ONLY = /^aws (sts get-caller-identity|iam get-policy|iam list-policy-versions) /;
+const READ_ONLY = /^aws (sts get-caller-identity|iam get-policy|iam list-policy-versions|iam get-role|iam list-attached-role-policies) /;
 
 describe('apply-guardrails.sh', () => {
   it('has no command that writes, tags or deletes CupmarkGitHubDeploy', () => {
     const code = source.split('\n').filter((l) => !l.trimStart().startsWith('#')).join('\n');
-    expect(code).not.toMatch(/put-role-policy|delete-role-policy|update-assume-role-policy|create-role|delete-role|tag-role|untag-role|attach-role-policy/);
-    expect(code).not.toMatch(/--role-name/);
+    expect(code).not.toMatch(/put-role-policy|delete-role-policy|update-assume-role-policy|create-role|delete-role|tag-role|untag-role|detach-role-policy/);
+    // The one role it names is the cupmark bootstrap's execution role (ADR 0094 addendum 4),
+    // and its one role write attaches CupmarkCfnExecutionExtra to that role.
+    expect(code.match(/--role-name "\$[A-Z_]+"/g)).toEqual(['--role-name "$EXEC_ROLE"', '--role-name "$EXEC_ROLE"', '--role-name "$EXEC_ROLE"']);
+    expect(code.match(/--role-name/g)).toHaveLength(3);
+    expect(code).toContain('EXEC_ROLE="cdk-$QUALIFIER-cfn-exec-role-$ACCOUNT-$REGION"');
+    expect(code).toContain('QUALIFIER="cupmark"');
+    expect(code.match(/attach-role-policy[^\n]*/g)).toEqual(['attach-role-policy --role-name "$EXEC_ROLE" --policy-arn "$EXTRA_ARN"']);
+    expect(code).toContain('EXTRA_ARN="arn:aws:iam::$ACCOUNT:policy/CupmarkCfnExecutionExtra"');
   });
 
   it('is a dry run by default: only read-only calls, and it says so', () => {
@@ -92,20 +108,59 @@ describe('apply-guardrails.sh', () => {
       expect(run.status, run.stderr).toBe(0);
       expect(run.stdout).toContain('= CupmarkGitHubDeploy: owned by the stack cupmark-github-oidc');
       expect(run.stdout).not.toContain('put-role-policy');
-      expect(run.calls.filter((c) => c.includes('CupmarkGitHubDeploy') || c.includes('role-policy'))).toEqual([]);
+      expect(run.calls.filter((c) => c.includes('CupmarkGitHubDeploy') || (c.includes('role-polic') && !c.includes(EXEC_ROLE)))).toEqual([]);
     }
   });
 
-  it('with --apply, changes only the two policies and the cupmark bootstrap', () => {
+  const BOOTSTRAP =
+    'npx cdk bootstrap aws://123456789012/eu-central-1 --qualifier cupmark --toolkit-stack-name CDKToolkit-cupmark' +
+    ' --cloudformation-execution-policies arn:aws:iam::123456789012:policy/CupmarkCfnExecution,arn:aws:iam::123456789012:policy/CupmarkCfnExecutionExtra' +
+    ' --trust 123456789012 --tags project=cupmark';
+
+  it('with --apply on a bootstrapped account: the three policies, the attach to the cupmark execution role, and the bootstrap with both policies', () => {
     const run = runScript(['--apply']);
     expect(run.status, run.stderr).toBe(0);
     const changes = run.calls.filter((c) => !READ_ONLY.test(c));
     expect(changes.map((c) => c.split(' --policy-document')[0])).toEqual([
       'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkBoundary',
+      'aws iam create-policy --policy-name CupmarkCfnExecutionExtra',
+      `aws iam attach-role-policy --role-name ${EXEC_ROLE} --policy-arn ${EXTRA_ARN}`,
       'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkCfnExecution',
-      expect.stringMatching(/^npx cdk bootstrap aws:\/\/123456789012\/eu-central-1 --qualifier cupmark --toolkit-stack-name CDKToolkit-cupmark /),
+      BOOTSTRAP,
     ]);
+    // the Extra policy is created and attached before the main policy changes
+    expect(changes[1]).toContain('--tags Key=project,Value=cupmark');
     expect(run.stdout).toContain('Applied.');
+  });
+
+  it('is idempotent: no attach when the execution role already has CupmarkCfnExecutionExtra', () => {
+    const run = runScript(['--apply'], 'with-extra');
+    expect(run.status, run.stderr).toBe(0);
+    const changes = run.calls.filter((c) => !READ_ONLY.test(c));
+    expect(changes.map((c) => c.split(' --policy-document')[0])).toEqual([
+      'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkBoundary',
+      'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkCfnExecutionExtra',
+      'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkCfnExecution',
+      BOOTSTRAP,
+    ]);
+    expect(run.stdout).toContain(`= ${EXEC_ROLE} already has CupmarkCfnExecutionExtra.`);
+  });
+
+  it('skips the attach on a fresh account: the bootstrap creates the role with both policies', () => {
+    const run = runScript(['--apply'], 'missing');
+    expect(run.status, run.stderr).toBe(0);
+    const changes = run.calls.filter((c) => !READ_ONLY.test(c));
+    expect(changes.filter((c) => c.includes('attach-role-policy'))).toEqual([]);
+    expect(changes.at(-1)).toBe(BOOTSTRAP);
+    expect(run.stdout).toContain(`= ${EXEC_ROLE} does not exist yet`);
+  });
+
+  it('prints the attach and the bootstrap in a dry run without making them', () => {
+    const run = runScript([]);
+    expect(run.status, run.stderr).toBe(0);
+    expect(run.calls.filter((c) => !READ_ONLY.test(c))).toEqual([]);
+    expect(run.stdout).toContain(`+ aws iam attach-role-policy --role-name ${EXEC_ROLE} --policy-arn ${EXTRA_ARN}`);
+    expect(run.stdout).toContain(`+ ${BOOTSTRAP}`);
   });
 
   it('rejects an unknown argument instead of guessing', () => {
