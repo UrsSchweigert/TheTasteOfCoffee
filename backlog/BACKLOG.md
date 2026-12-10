@@ -6694,10 +6694,10 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
   - Size: the pictures are shipped as compressed images; the ADR gives the expected app growth (target at most 8 MB) and, if more, the plan to fetch nothing from the network (the app stays offline-capable) and cut resolution instead.
 
 ### M10-T2 Content: the step texts for every method, en and de
-- status: todo
+- status: in-review (files and lint done 2026-12-10: `contracts/reference/tutorials.v1.json`, `tutorial-texts.v1.json`, `contracts/lib/tutorials.mjs`; reading list `docs/design/tutorial-texts-for-review.md`; done when the owner has read the texts and the reviewer approved; owner edits become edits of this task)
 - owner: planner
 - depends: M10-T1, M9-T2
-- implements: ADR 0075
+- implements: ADR 0082
 - acceptance:
   - `contracts/reference/tutorials.v1.json` (step order and picture names) and the texts for every method of vocabulary v7, en and de, each step one or two short sentences in plain words, original wording, no brand names, quantities only as ranges the vocabulary or the recipe ranges already contain; safety lines where hot water or steam is used. A lint checks every method id has a tutorial, every step has both languages and a picture name, and no text is longer than the ADR's limit.
   - The owner reads the texts (a GitHub issue with the label `human`, one checklist per method group) before pictures are made; changes become edits of this task.
@@ -6706,7 +6706,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 - status: todo
 - owner: infra-engineer
 - depends: M10-T1
-- implements: ADR 0075; D17 (fal.ai approved for the app's art)
+- implements: ADR 0082; D17 (fal.ai approved for the app's art)
 - acceptance:
   - `scripts/art/tutorials/` with a script that reads the step list and a prompt file (one prompt and seed per picture, in the repo), calls the models of `scripts/art/README.md` through `scripts/art/fal.mjs` (key from `FAL_KEY` or the proxy, never printed or written), stops at the budget cap, writes the pictures to an empty work directory and then runs the finishing step (resize, compress, asset names) into `ios/Cupmark/Assets.xcassets/Tutorial*.imageset/`, and writes a contact sheet for review. A dry run prints the call count and the estimated cost without calling anything. Node tests for the cap, the dry run and the file names (no call to fal in tests).
   - `scripts/art/README.md` and `art/tutorials/README.md` (rights statement) updated.
@@ -6724,7 +6724,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T4, M10-T1
-- implements: ADR 0075
+- implements: ADR 0082
 - acceptance:
   - A generic tutorial screen driven by the reference file and the method id: step card with the picture and the text, swipe or Next, progress dots, a Close button; the picture is decorative for VoiceOver (the step text is read); Dynamic Type: the picture shrinks, the text wraps and scrolls; Reduce Motion respected; strings en and de through the catalogue. Pure model tests (step order, first and last step, a method without a tutorial gives none).
 
@@ -6733,7 +6733,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T5
-- implements: ADR 0075
+- implements: ADR 0082
 - acceptance:
   - After a method is chosen, the brew form shows "How to brew" (a button of at least 44 pt) that opens the tutorial of that method; changing the method changes the tutorial; a method without a tutorial hides the button; nothing is saved or sent by opening it; the repeat-brew path and the Save button take the same taps as before (count in the PR). Where the person's recipe has amounts (dose, water), the matching steps show them (display only).
   - UI test: choose a method, open the tutorial, go to the last step, close; the brew can still be saved. Existing brew UI tests pass unchanged.
@@ -6743,7 +6743,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T6, M9-T6
-- implements: ADR 0075
+- implements: ADR 0082
 - acceptance:
   - The pictures, texts and reference entries of every method of vocabulary v7 are in the app, including the machine methods; a test fails if a method id has no tutorial or a tutorial points to a missing picture. The app size effect is measured and written in the PR; the colour, accessibility and string audits pass.
 
@@ -6752,7 +6752,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T7
-- implements: ADR 0075
+- implements: ADR 0082
 - acceptance:
   - docs/04 (brew logging) and the design notes updated; Sources lists the picture tool as the art's origin only if the rights statement says so; the privacy texts need no change (state why in the PR). Mac: the `ios` job and the UI run (smoke set, `scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
 
