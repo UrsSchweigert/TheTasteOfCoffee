@@ -188,6 +188,8 @@ export interface AnalysisStore {
   startRun(operator: string, visitId: string, confirmationId: string, bags: readonly { readonly captureId: string }[], version: string): Promise<StartOutcome & { readonly runId?: string }>;
   /** Marks a run whose messages could not be queued as never started. */
   abortRun(runId: string): Promise<void>;
+  /** True when the run was aborted (its messages could not all be queued): its bags are not read. */
+  runAborted(runId: string): Promise<boolean>;
   readBag(runId: string, captureId: string): Promise<BagRun | undefined>;
   /** Reserves the worst case of one more call against the month's cap. */
   reserve(bag: BagRun, month: string, worstCase: number, cap: number): Promise<ReserveOutcome>;
@@ -391,6 +393,11 @@ export class AnalysisRepository implements AnalysisStore {
     const item = await this.#get(analysisRunKey(runId));
     if (item === undefined) return;
     await this.#transact([{ Put: { TableName: this.#table, Item: { ...item, aborted: true }, ConditionExpression: 'attribute_exists(pk)' } }]);
+  }
+
+  public async runAborted(runId: string): Promise<boolean> {
+    if (!isId(runId)) return false;
+    return (await this.#get(analysisRunKey(runId)))?.aborted === true;
   }
 
   // ---- a bag of a run ----

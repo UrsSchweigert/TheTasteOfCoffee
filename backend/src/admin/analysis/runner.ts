@@ -168,6 +168,9 @@ export class AnalysisService {
     }
     if (bag.state === 'emptied' || bag.state === 'budget_stopped') return bag.state;
 
+    // A run aborted after a partial send failure leaves messages in the queue: its bags are closed without a read, a call or spend.
+    if (await store.runAborted(runId)) return (await store.close(bag, { state: 'emptied' })) ? 'emptied' : 'conflict';
+
     const read = await captures.readCapture(captureId);
     if (read.kind === 'not_found' || read.state === 'analysed') return (await store.close(bag, { state: 'emptied' })) ? 'emptied' : 'conflict';
     const { visitId } = read;

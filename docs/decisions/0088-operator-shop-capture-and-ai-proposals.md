@@ -236,3 +236,12 @@ The owner answered yes to both parts of "Open for the owner" item 3 (issue #505)
 - **Region.** The client is pinned to exactly `eu-central-1` (London and Zurich are refused; other EU regions are reached only through the `eu.` profile). The adapter also refuses any model id that is a global, US, APAC or other-geography profile; only `eu.` profiles and plain `anthropic.` model ids pass (ADR 0078 rule).
 - **Not built here.** The Lambda, queue (SQS) and IAM role (M11-T19, M11-T14), the confirm and reject route (M11-T9), the real model call. The routes answer 404 until a handler passes `analysis` to the capture API.
 - **Already in the catalogue.** Only a barcode a bean already has is checked (`duplicate_barcode`). The other rules of M4-T41 are not applied to a proposal.
+
+## Addendum 6 2026-12-10: the queue and worker are built (M11-T19, built dark)
+
+- **Extra delete.** The worker role may also `DeleteObject` and `DeleteObjectVersion` on `uploads/operator/*` (and list versions there). The photo store's `deletePhoto` removes the raw upload of a flagged photo together with the stripped copy; without the grant the removal of a person's photo would fail half way. No read and no write on that prefix. The boundary already allows the delete on `uploads/*`.
+- **Receive limit.** The queue parks a bag's message in the dead-letter queue after 3 receives, so redeliveries cannot pile up `request_failed` audit records (reviewer request).
+- **Aborted run.** If the start route cannot queue every bag, the run is marked aborted and the error is returned; the worker closes the bags of an aborted run as `emptied` without a read, a call or spend.
+- **Guardrails.** `sqs:*` on `cupmark-*` queues (execution policy) and the four runtime actions on `cupmark-*-capture-analysis` (boundary) are owner steps before the first deploy.
+- **Sweep.** The 30-day sweep (point 8) is M11-T37 (logic) and M11-T38 (schedule and function).
+

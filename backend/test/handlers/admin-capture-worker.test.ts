@@ -17,6 +17,17 @@ vi.mock('@aws-sdk/client-ssm', () => ({
   },
 }));
 
+const bags = vi.hoisted(() => ({ outcomes: new Map<string, string | Error>() }));
+vi.mock('../../src/admin/analysis/runner.ts', () => ({
+  AnalysisService: class {
+    public processBag(_runId: string, captureId: string): Promise<string> {
+      const outcome = bags.outcomes.get(captureId);
+      if (outcome instanceof Error) return Promise.reject(outcome);
+      return Promise.resolve(outcome ?? 'proposed');
+    }
+  },
+}));
+
 const RUN = '01HZX3F6Q8M4N5P7R9S1T2V3W4';
 const CAPTURE = '01HZX3F6Q8M4N5P7R9S1T2V3W5';
 const BODY = JSON.stringify({ run_id: RUN, capture_id: CAPTURE });
@@ -56,6 +67,7 @@ async function load(env: Record<string, string>): Promise<Handler> {
 afterEach(() => {
   vi.unstubAllEnvs();
   ssm.value = undefined;
+  bags.outcomes.clear();
 });
 
 describe('the worker handler', () => {
@@ -77,5 +89,30 @@ describe('the worker handler', () => {
     const handler = await load({ ...BASE, ANALYSIS_SETTINGS: JSON.stringify({ ...SETTINGS, region: 'us-east-1', modelId: 'global.anthropic.claude-haiku-5-5' }) });
     const result = await handler({ Records: [record('a', BODY)] } as never);
     expect(result.batchItemFailures).toEqual([{ itemIdentifier: 'a' }]);
+  });
+
+  describe('with the switch on', () => {
+    const ID = (n: number): string => `01HZX3F6Q8M4N5P7R9S1T2V3W${String(n)}`;
+    const body = (n: number): string => JSON.stringify({ run_id: RUN, capture_id: ID(n) });
+
+    it('retries failed and conflict, and is done with proposed, emptied, budget_stopped and gone', async () => {
+      ssm.value = 'on';
+      const handler = await load({ ...BASE, ANALYSIS_SETTINGS: JSON.stringify(SETTINGS) });
+      const outcomes = ['failed', 'conflict', 'proposed', 'emptied', 'budget_stopped', 'gone'];
+      outcomes.forEach((outcome, index) => bags.outcomes.set(ID(index), outcome));
+      const result = await handler({ Records: outcomes.map((_o, index) => record(`m${String(index)}`, body(index))) } as never);
+      expect(result.batchItemFailures).toEqual([{ itemIdentifier: 'm0' }, { itemIdentifier: 'm1' }]);
+    });
+
+    it('is done with a malformed body, and retries a message whose processing threw', async () => {
+      ssm.value = 'on';
+      const handler = await load({ ...BASE, ANALYSIS_SETTINGS: JSON.stringify(SETTINGS) });
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      bags.outcomes.set(ID(1), new Error('boom'));
+      const result = await handler({ Records: [record('bad', 'not json'), record('thrown', body(1)), record('ok', body(2))] } as never);
+      expect(result.batchItemFailures).toEqual([{ itemIdentifier: 'thrown' }]);
+      expect(log.mock.calls.flat().join(' ')).not.toContain(ID(1));
+      log.mockRestore();
+    });
   });
 });

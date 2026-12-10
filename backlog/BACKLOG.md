@@ -6943,15 +6943,31 @@ Later batches (after the walk; the analysis half):
   - The analysis queue, its dead-letter queue, the worker and the analysis routes are not here: they are M11-T19.
 
 ### M11-T19 Infra: analysis queue, worker and analysis routes
-- status: in progress, reviewer approval open (2026-12-10, infra-engineer, on `task/m11-t19-analysis-infra`, built dark, not deployed: queue `cupmark-<stage>-capture-analysis` and dead-letter queue with a receive limit of 3, worker `cupmark-<stage>-admin-capture-worker` with its own role and event source mapping, the four analysis routes on the operator authorizer, the capture function passing the analysis service behind the Parameter Store switch `/cupmark/<stage>/capture-analysis-enabled` (default off), EU-only settings checked at synth and at run time; tests `infra/test/admin-capture-analysis.test.ts`, `backend/test/admin/analysis-environment.test.ts`, `backend/test/handlers/admin-capture-worker.test.ts`; docs 05 and 06 updated. NOT built: the 30-day sweep (first acceptance bullet): it needs a backend function and a fake-clock test that do not exist yet, so the task stays open for it. The owner must apply the two guardrail policy changes before a deploy)
-- (history) added 2026-12-09, split out of T10 so the capture path is not held by the analysis half; waits for T4, T6 and T10
+- status: done (built dark, not deployed; 2026-12-10, infra-engineer, on `task/m11-t19-analysis-infra`: queue `cupmark-<stage>-capture-analysis` and dead-letter queue with a receive limit of 3, worker `cupmark-<stage>-admin-capture-worker` with its own role and an event source of one message per bag, the four analysis routes on the operator authorizer, the capture function passing the analysis service behind the Parameter Store switch `/cupmark/<stage>/capture-analysis-enabled` (default off), EU-only settings checked at synth and at run time; the worker role also holds delete and delete-version on `uploads/operator/*` (the photo store removes a flagged photo's raw upload; no read, no write), recorded in ADR 0088 addendum 6; tests `infra/test/admin-capture-analysis.test.ts`, `backend/test/admin/analysis-environment.test.ts`, `backend/test/handlers/admin-capture-worker.test.ts`; docs 05 and 06 updated; the 30-day sweep moved to M11-T37 and M11-T38; the reviewer's approval is recorded by the lead; OWNER STEP before the first deploy: apply the two guardrail policy changes, see M11-T14 and M11-T17)
 - owner: infra-engineer
 - batch: infra-2
 - depends: M11-T4, M11-T6, M11-T10
 - implements: M11-T1's ADR (resources); CLAUDE.md invariants 5, 6, 9
 - acceptance:
-  - The 30-day sweep (ADR 0088 point 8): a daily schedule and a function `cupmark-<stage>-admin-capture-sweep` (own role, delete on `operator-captures/*` only) that deletes the photos, objects and versions, and capture items of visits decided 30 days ago; a test with a fake clock (a visit decided 29 days ago keeps its photos, 31 days loses them; an undecided visit is left to the 90-day lifecycle). Its logic is a backend function written in the same batch (or a backend task added when this task is planned).
-  - A standard SQS queue and a dead-letter queue `cupmark-<stage>-capture-analysis` (pay per request, retention and a visibility timeout set to the worker's deadline, a small maximum receive count), a worker Lambda `cupmark-<stage>-admin-capture-worker` with a small reserved concurrency (no provisioned concurrency), log group retention set; the analysis, run and proposal routes of T4 on the operator authorizer only; the worker role reads and deletes under `operator-captures/` only. Template tests as in T10 (no NAT, VPC, WAF, fixed fee; names and tags; app pool and routes unchanged). docs/05 and docs/06 updated; `cdk synth` and `npm test` pass. Not deployed.
+  - A standard SQS queue and a dead-letter queue `cupmark-<stage>-capture-analysis` (pay per request, retention and a visibility timeout of six worker timeouts, a small maximum receive count), a worker Lambda `cupmark-<stage>-admin-capture-worker` with a small reserved concurrency (no provisioned concurrency), log group retention set; the analysis, run and proposal routes of T4 on the operator authorizer only; the worker role reads and deletes under `operator-captures/` only (plus the raw upload removal named above). Template tests as in T10 (no NAT, VPC, WAF, fixed fee; names and tags; app pool and routes unchanged). docs/05 and docs/06 updated; `cdk synth` and `npm test` pass. Not deployed.
+  - (Moved out: the 30-day sweep, ADR 0088 point 8, is M11-T37 (logic) and M11-T38 (schedule and function).)
+
+### M11-T37 Backend: the 30-day sweep of decided visits
+- status: todo (added 2026-12-10, split out of M11-T19)
+- owner: backend-engineer
+- depends: M11-T6
+- implements: ADR 0088 point 8 (photos deleted 30 days after a visit is fully decided, 90 days as the lifecycle backstop); CLAUDE.md invariants 5, 8, 9
+- acceptance:
+  - A backend function (a handler entry `admin-capture-sweep` and its logic under `backend/src/admin/`) that deletes, for every visit decided 30 days ago or more, the photos under `operator-captures/` with every version, the raw uploads and the capture items of that visit. It writes an audit record with ids and counts only and keeps going after one visit fails.
+  - Test with a fake clock: a visit decided 29 days ago keeps its photos, one decided 31 days ago loses them, an undecided visit is left alone for the 90-day lifecycle; a second run changes nothing (idempotent).
+
+### M11-T38 Infra: the daily schedule and function of the sweep
+- status: todo (added 2026-12-10, split out of M11-T19; waits for M11-T37)
+- owner: infra-engineer
+- depends: M11-T37, M11-T19
+- implements: ADR 0088 point 8; CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - A daily EventBridge Scheduler entry in the existing jobs group and a function `cupmark-<stage>-admin-capture-sweep` (arm64, reserved concurrency 1, 14-day logs, own role: delete, delete-version and list-versions on `operator-captures/*` and `uploads/operator/*` only, the table actions of the capture function, no read of other prefixes). Template tests as in T10 and T19; docs/05 and docs/06 updated; `cdk synth` and `npm test` pass. Not deployed. Dark: the schedule is DISABLED in prod.
 
 ### M11-T11 Infra: model permission and the spend alarm
 - status: todo (decisions 1 and 2 of M11-T2 answered on 2026-12-07: Bedrock in the EU, cap 15 EUR a month; waits for its dependencies)
@@ -6993,7 +7009,7 @@ Later batches (after the walk; the analysis half):
 - status: blocked (owner action; waits for M11-T2, T6, T19, T11 and T13; the capture path deploys earlier through M11-T17)
 - owner: human
 - depends: M11-T2, M11-T11, M11-T13, M11-T18
-- needs: human. In the AWS console (dev account, eu-central-1): enable model access for the chosen Claude model or EU inference profile (and fill in any use-case form the model maker requires); confirm the chosen region or profile shows only EU regions; with search option B or C create the key parameter (never in the repo, chat or an issue); confirm the cap numbers. The lead may then deploy the dev stage under ADR 0054 with the job switch still off and turn it on for the phone check; no prod deploy. A GitHub issue with the label `human` lists these steps.
+- needs: human. FIRST (owner step, from M11-T19): review and apply the two guardrail policy changes (`scripts/aws/cupmark-cfn-execution-policy.json` gets `sqs:*` on `cupmark-*` queues, `scripts/aws/cupmark-boundary-policy.json` gets the four SQS runtime actions on `cupmark-*-capture-analysis`) with `scripts/aws/apply-guardrails.sh`; without them the stack with the queue cannot deploy. Then, in the AWS console (dev account, eu-central-1): enable model access for the chosen Claude model or EU inference profile (and fill in any use-case form the model maker requires); confirm the chosen region or profile shows only EU regions; with search option B or C create the key parameter (never in the repo, chat or an issue); confirm the cap numbers. The lead may then deploy the dev stage under ADR 0054 with the job switch still off and turn it on for the phone check; no prod deploy. A GitHub issue with the label `human` lists these steps.
 - acceptance:
   - A one-bag dry run in dev (the owner's own packaging photos, front and back) returns a proposal; the audit record and the spend counter are written; with the cap set to zero the job refuses with `budget_stopped`. The first dev bill line for the model is noted in docs/06 against the estimate.
 
@@ -7009,7 +7025,7 @@ Later batches (after the walk; the analysis half):
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - batch: alone (deploy)
 - depends: M4-T39, M4-T56, M11-T10, M11-T12
-- needs: human. The owner's yes to the cost (0 to 1 EUR a month for hosting, cents for capture storage) and to the dev deploy; a `human` issue is opened when the dependencies are merged. Any deploy hold the lead has recorded applies.
+- needs: human. Before the first deploy of this stack the owner applies the guardrail policy changes of M11-T10 and M11-T19 (`scripts/aws/apply-guardrails.sh`: the S3 deletes and the SQS statements; the stack now holds the analysis queue and worker, built dark). The owner's yes to the cost (0 to 1 EUR a month for hosting, cents for capture storage) and to the dev deploy; a `human` issue is opened when the dependencies are merged. Any deploy hold the lead has recorded applies.
 - implements: ADR 0054; ADR 0048 point 1; CLAUDE.md invariants 5, 6, 9
 - acceptance:
   - `cdk diff` of the dev stage shows only `cupmark-` changes (the operator pool, the admin API with its read function and capture function, the hosting bucket, distribution, origin access control and response headers policy, the admin API's CORS for the distribution's origin only, and the capture function and its routes); anything else, a WAF, a fixed-fee resource or a resource of another project, stops the task. The admin write function of M4-T50 is not part of it.
