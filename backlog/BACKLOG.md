@@ -9177,3 +9177,17 @@ Owner request, 2026-12-09, decided by the owner: the operator (admin page only, 
 - implements: security review of PR #476 (pre-existing)
 - acceptance:
   - `CupmarkGitHubDeploy` (`infra/src/github-oidc.ts`) and `scripts/smoke/health.sh` (line 48 assumes `cdk-cupmark-lookup-role-*`) no longer depend on a lookup role with account-wide read access; tests pin it.
+
+### M14-T48 iOS: hold each screen back until its data has loaded, then animate it in once
+- status: todo (added 2026-12-10, owner remark: every time the app loads, even twice on the same day, all fetches run and the screen jumps or changes in steps, the highlight too)
+- owner: ios-engineer
+- batch: with other iOS tasks that touch the Home screen (not with the store, sync or contract tasks)
+- depends: M14-T45
+- implements: `docs/design/home-element-system.md`; the loading states of the title page
+- acceptance:
+  - First find out which sections change after first draw (the highlight, community rows, "your usual", counts, nearby, offers, whatever else a fetch or a store read fills in) and list them in the task's notes. Then each such section is held back (a fixed-size placeholder that reserves the final height, no spinner flicker) until its data is ready, and the whole group fades or slides in once, not section by section. A section that fails or has no data collapses once, inside the same animation, and never pops in later.
+  - A cached or local value is shown at once if it is the final value; a later fetch that returns the same value changes nothing on screen. A different value is applied without moving what the person is reading (no layout shift above the fold).
+  - There is a time limit (about 1.5 seconds): sections that are still not ready then appear in their own placeholder state and fill in without moving anything else.
+  - Reduce Motion: no slide, a plain cross-fade only. VoiceOver reads the group once, after it has appeared.
+  - Unit tests for the loading state model (held, ready, timed out, empty, failed, same value, different value); a UI test that the highlight does not change after the screen is first shown when the fetch returns the same value. `scripts/local-check.sh --ui-smoke` passes.
+  - The owner's phone check through a `human` issue: open the app twice on the same day; nothing jumps.
