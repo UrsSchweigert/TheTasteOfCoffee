@@ -5,6 +5,11 @@
 # because an import never changes the role: a difference would stay as silent drift.
 # It only calls `aws sts get-caller-identity` and `aws iam get-*` / `list-*`. It also
 # checks that the GitHub OIDC provider's ClientIDList contains sts.amazonaws.com (M1-T7).
+# Every inline policy is compared by name: AssumeCdkBootstrapRoles and, since M18-T8,
+# UploadCupmarkSiteFiles (s3:ListBucket on arn:aws:s3:::cupmark-*-site-*, s3:PutObject and
+# s3:DeleteObject on arn:aws:s3:::cupmark-*-site-*/*). The role was imported on 2026-11-26;
+# after that the script checks the live role against the template, for example after the
+# site upload policy has been applied.
 #
 #   (cd infra && npx cdk synth --no-lookups --quiet -c cupmark:githubOidcImport=true)
 #   scripts/aws/check-github-deploy-role.sh [template]
@@ -92,10 +97,21 @@ expected '[.Resources.DeployRole.Properties.Policies[].PolicyName]' > "$tmp/name
 aws iam list-role-policies --role-name "$ROLE" --query 'PolicyNames' --output json | actual > "$tmp/names.actual"
 compare "inline policy names" "$tmp/names.expected" "$tmp/names.actual"
 
-name="$(jq -r '.Resources.DeployRole.Properties.Policies[0].PolicyName' "$TEMPLATE")"
-expected '.Resources.DeployRole.Properties.Policies[0].PolicyDocument' > "$tmp/policy.expected"
-aws iam get-role-policy --role-name "$ROLE" --policy-name "$name" --query 'PolicyDocument' --output json | actual > "$tmp/policy.actual"
-compare "inline policy $name" "$tmp/policy.expected" "$tmp/policy.actual"
+# Every inline policy of the template, each by its name: AssumeCdkBootstrapRoles, and (M18-T8,
+# ADR 0094 point 6) UploadCupmarkSiteFiles, the site buckets' list, put and delete.
+count="$(jq '.Resources.DeployRole.Properties.Policies | length' "$TEMPLATE")"
+for ((i = 0; i < count; i++)); do
+  name="$(jq -r --argjson i "$i" '.Resources.DeployRole.Properties.Policies[$i].PolicyName' "$TEMPLATE")"
+  if [[ ! "$name" =~ ^[A-Za-z0-9]+$ ]]; then
+    echo "Unexpected inline policy name in the template." >&2
+    exit 2
+  fi
+  expected ".Resources.DeployRole.Properties.Policies[$i].PolicyDocument" > "$tmp/policy-$i.expected"
+  if ! aws iam get-role-policy --role-name "$ROLE" --policy-name "$name" --query 'PolicyDocument' --output json 2>/dev/null | actual > "$tmp/policy-$i.actual"; then
+    echo 'null' > "$tmp/policy-$i.actual"
+  fi
+  compare "inline policy $name" "$tmp/policy-$i.expected" "$tmp/policy-$i.actual"
+done
 
 echo '[]' > "$tmp/attached.expected"
 aws iam list-attached-role-policies --role-name "$ROLE" --query 'AttachedPolicies' --output json | actual > "$tmp/attached.actual"

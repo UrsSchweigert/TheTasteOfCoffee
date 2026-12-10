@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Uploads the companion site (site/) to the site bucket of a stage (M18-T3, ADR 0094 points 2 and 6).
 #
-#   scripts/deploy/site-sync.sh dev|prod
+#   scripts/deploy/site-sync.sh dev|prod [--allow-drafts]
 #
 # dev:  run by the lead on the Mac with the cupmark-operator profile (ADR 0054), as the IAM user
 #       CupmarkOperator.
@@ -12,7 +12,9 @@
 # What it does, in this order, and nothing else:
 # 1. checks the stage and the region (eu-central-1);
 # 2. prod only: refuses while any HTML file in site/ still has an open item (class="todo") or a
-#    draft marker (class="draft"), so a draft never reaches the real domain;
+#    draft marker (class="draft"), so a draft never reaches the real domain. The owner's explicit
+#    override `--allow-drafts` (prod only; the workflow input allow_drafts, default false) publishes
+#    anyway and prints each such file with its number of markers as a warning;
 # 3. reads the caller's account and ARN (`aws sts get-caller-identity`), masks the account in Actions
 #    and checks the caller as above. The account id and the bucket name are never printed;
 # 4. finds the bucket: the output SiteBucketName of cupmark-<stage>-core; when the caller may not
@@ -39,15 +41,29 @@ OTHER_CACHE="public, max-age=86400"
 export AWS_PAGER=""
 
 usage() {
-  echo "Usage: $0 dev|prod" >&2
+  echo "Usage: $0 dev|prod [--allow-drafts]" >&2
   exit 2
 }
-[[ $# -eq 1 ]] || usage
-STAGE="$1"
-case "$STAGE" in
-  dev | prod) ;;
-  *) usage ;;
-esac
+STAGE=""
+ALLOW_DRAFTS=0
+for arg in "$@"; do
+  case "$arg" in
+    dev | prod)
+      [[ -z "$STAGE" ]] || usage
+      STAGE="$arg"
+      ;;
+    --allow-drafts)
+      [[ $ALLOW_DRAFTS -eq 0 ]] || usage
+      ALLOW_DRAFTS=1
+      ;;
+    *) usage ;;
+  esac
+done
+[[ -n "$STAGE" ]] || usage
+if [[ $ALLOW_DRAFTS -eq 1 && "$STAGE" != "prod" ]]; then
+  echo "--allow-drafts is for prod only (dev publishes drafts anyway)." >&2
+  exit 2
+fi
 STACK="cupmark-$STAGE-core"
 [[ -d "$SITE" ]] || { echo "No site directory." >&2; exit 2; }
 SITE="$(cd "$SITE" && pwd)"
@@ -95,13 +111,33 @@ for f in "${files[@]}"; do
   content_type "$f" >/dev/null || { echo "No content type known for the extension of $f." >&2; exit 2; }
 done
 
-# 2. prod: no draft or open item goes to the real domain.
+# 2. prod: no draft or open item goes to the real domain, unless the owner chose --allow-drafts.
+MARKER='class="([^"]* )?(todo|draft)( [^"]*)?"'
 if [[ "$STAGE" == "prod" ]]; then
-  drafts="$(cd "$SITE" && grep -rlE --include='*.html' 'class="([^"]* )?(todo|draft)( [^"]*)?"' . || true)"
-  if [[ -n "$drafts" ]]; then
+  set +e
+  found="$(cd "$SITE" && grep -rlE --include='*.html' "$MARKER" .)"
+  grep_rc=$?
+  set -e
+  # grep exits 1 when nothing matches; any other failure must not look like "no drafts".
+  if [[ $grep_rc -gt 1 ]]; then echo "The draft check failed (grep exit $grep_rc); nothing was published." >&2; exit 2; fi
+  drafts="$(printf '%s\n' "$found" | LC_ALL=C sed '/^$/d' | LC_ALL=C sort)"
+  if [[ -n "$drafts" && $ALLOW_DRAFTS -eq 0 ]]; then
     echo "Refusing to publish to prod: these pages still have an open item (class=\"todo\") or a draft marker (class=\"draft\"):" >&2
     echo "$drafts" | sed 's|^\./|  site/|' >&2
+    echo "To publish them anyway, the owner runs the job with allow_drafts (the script's --allow-drafts)." >&2
     exit 2
+  fi
+  if [[ -n "$drafts" ]]; then
+    total=0
+    echo "WARNING: --allow-drafts: publishing to prod with open items or draft markers in these pages:" >&2
+    while IFS= read -r f; do
+      count="$(grep -oE "$MARKER" "$SITE/${f#./}" | wc -l | tr -d ' ')"
+      total=$((total + count))
+      echo "  site/${f#./}: $count" >&2
+    done <<<"$drafts"
+    if in_actions; then
+      echo "::warning title=Drafts published::--allow-drafts: $total open items or draft markers in $(echo "$drafts" | wc -l | tr -d ' ') pages go to prod (see the log)."
+    fi
   fi
 fi
 

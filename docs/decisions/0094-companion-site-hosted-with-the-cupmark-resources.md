@@ -169,3 +169,38 @@ The owner created the ACM certificate in us-east-1 for the apex and `www` names 
 - **Open and kept (M18-T6):** whether CloudFront requires the caller of `CreateDistribution` and `UpdateDistribution` with a certificate to hold an ACM permission is found out from the AWS documentation and recorded here; if yes, `CupmarkCfnExecution` is split and gains a narrow us-east-1 `acm:DescribeCertificate` allow.
 - **Operator:** `acm:DescribeCertificate` in us-east-1 for the lead's check that the certificate is `ISSUED` and tagged is optional, read-only, and a policy change the owner applies.
 - **Guard:** the stack guards deny a custom certificate on a distribution today; M18-T7 adds one narrow, tested exception for exactly the prod site distribution and exactly the ARN shape `arn:aws:acm:us-east-1:<this account>:certificate/<uuid>`.
+
+## Addendum 3 2026-12-10: the ACM question answered, the prod names, prod uploads and the drafts override
+
+Recorded by the infra engineer for M18-T6, M18-T7 and M18-T8, and one owner decision of the same day.
+
+### M18-T6: CloudFront checks no ACM permission of the caller
+
+The question of addendum 2 was whether the caller of `CreateDistribution` or `UpdateDistribution` with an ACM viewer certificate (here CloudFormation acting as `CupmarkCfnExecution`) must hold an ACM permission. **It does not.** Sources, read on 2026-12-10:
+
+- The CloudFormation resource schema of `AWS::CloudFront::Distribution` (the public schema file of eu-central-1, `aws-cloudfront-distribution.json`, `handlers`) lists the permissions CloudFormation needs from the caller. Create: `cloudfront:CreateConnectionGroup`, `CreateDistribution`, `CreateDistributionWithTags`, `GetConnectionGroup`, `GetDistribution`, `GetDistributionConfig`, `GetVpcOrigin`, `TagResource`. Update: the same family with `UpdateDistribution`, `UpdateDistributionWithStagingConfig`, `ListTagsForResource`, `TagResource`, `UntagResource`. No `acm:` action in any handler.
+- The Service Authorization Reference for Amazon CloudFront lists no `acm:` action among the dependent actions of `CreateDistribution`, `CreateDistributionWithTags` or `UpdateDistribution`; the page names no `acm:` action at all.
+- The CloudFront Developer Guide, "Identity-based policy examples for CloudFront", names `acm:ListCertificates` only for the console: "When you're creating and updating distributions by using the CloudFront console ... you can view a list of ACM certificates. This permission isn't required if you aren't using the CloudFront console."
+- The Developer Guide's "Requirements for using SSL/TLS certificates with CloudFront" says only that one should restrict access to certificates with IAM; it names no action CloudFront checks.
+
+So `CupmarkCfnExecution` is **not changed**: it is not split, `acm:*` stays on its deny list (it denies nothing this deploy needs), and `CupmarkBoundary` and the operator policies are unchanged. No `apply-guardrails.sh` run is needed for the site. The `UpdateDistribution` that adds the names is already among the 20 allowed CloudFront actions; `cloudfront:AssociateAlias` (moving a name from another distribution) stays denied and is not needed, because no other distribution has these names. If the first prod deploy fails with an ACM `AccessDenied` against this reading, the fallback is the one of addendum 2 (split the policy, then a narrow us-east-1 `acm:DescribeCertificate` allow), as a new task.
+
+### M18-T7: the prod names and certificate
+
+- The contexts `cupmark:siteDomain` (the apex) and `cupmark:siteCertificateArn` give the prod site distribution the aliases apex and `www.` apex and the viewer certificate by ARN, SNI only, minimum `TLSv1.2_2021`. They are written as L1 property overrides, so there is no `AWS::CertificateManager` resource, no `Certificate.fromCertificateArn` (an imported resource the import guard forbids) and no lookup.
+- The synth fails when either context is set for dev or for a synth of both stages, when only one is set, when the domain is not a lower-case apex (no scheme, no `www.`, no trailing dot), when the prod account is unknown, or when the ARN is not `arn:aws:acm:us-east-1:<prod account>:certificate/<uuid>`. The errors never echo the values.
+- `infra/src/guards.ts` keeps the `Aliases` and `ViewerCertificate` guards for every distribution and makes one exception (`siteCustomDomainException`): the prod stack's only distribution with the comment `cupmark-prod-site`, with exactly the two aliases and exactly that viewer certificate shape. The region guard then ignores that one ARN string; any other mention of us-east-1 in the template still fails.
+- `scripts/deploy/deploy-stage.sh` passes the `prod` environment secrets `SITE_DOMAIN` and `SITE_CERTIFICATE_ARN` as the two contexts when they are set (masked in Actions, never echoed); dev with either, or prod with only one, exits 2. `.github/workflows/deploy.yml` gives the two secrets to the prod deploy step only. Without them the prod synth is the one of M18-T2.
+- Tests use the placeholder `cupmark-site.example.org` and a made-up ARN in the fake account. `scripts/repo-domains.test.mjs` (run in CI) fails if a file outside `docs/` and `backlog/` names a domain that is not a placeholder or one of the hosts the repository already names.
+
+### M18-T8: prod uploads
+
+- `CupmarkGitHubDeploy` gains a second inline policy, `UploadCupmarkSiteFiles`, in `infra/src/github-oidc.ts` (in import mode too, because the role was imported on 2026-11-26 and the import template now only feeds the role check): `s3:ListBucket` on `arn:aws:s3:::cupmark-*-site-*`, `s3:PutObject` and `s3:DeleteObject` on `arn:aws:s3:::cupmark-*-site-*/*`. The pattern matches `cupmark-<stage>-site-<account>` and no other bucket of this repo. The guards allow exactly these two wildcard resources in the GitHub OIDC stack and nowhere else. `scripts/aws/check-github-deploy-role.sh` now compares every inline policy of the role by name.
+- The workflow `.github/workflows/site-prod.yml` (by hand, from `main`, one job in the environment `prod`, the owner approves each run) checks that `SITE_DOMAIN` is an apex, assumes the deploy role in eu-central-1, runs `scripts/deploy/site-sync.sh prod`, then `scripts/smoke/site.sh` against `https://` the apex and the `www` name. `scripts/check-workflows.mjs` treats it as a strict file and knows that `site.sh` takes a quoted https address instead of a stage.
+- The policy reaches the live role by the owner's deploy of `cupmark-github-oidc` (ADR 0018) or by the same document put on the role by hand (`aws iam put-role-policy`); a later deploy of the stack then changes nothing.
+
+### Owner decision 2026-12-10: an explicit override for drafts
+
+The prod sync keeps refusing pages with `class="todo"` or `class="draft"` by default (point 6). The owner asked for an explicit override: `scripts/deploy/site-sync.sh prod --allow-drafts`, from the workflow input `allow_drafts` (boolean, default false). With it the script prints each such page with its number of markers as a warning (and a `::warning::` in the run) and publishes. The flag is refused for dev. The legal pages' lawyer gate (memory "one lawyer letter": prod stays gated) is the owner's to keep when choosing the override.
+
+Note (review, 2026-12-10): the deploy role trusts both the `dev` and the `prod` GitHub environment and IAM does not separate them (ADR 0018), so a job in the `dev` environment could also write to the prod site bucket. The owner's approval of each `prod` run is therefore the gate for the workflow, not for the role. Accepted as before; a `s3:ResourceAccount` condition on the upload statement is a later hardening.

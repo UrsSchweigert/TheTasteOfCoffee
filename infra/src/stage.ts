@@ -19,6 +19,7 @@ import { CupmarkData } from './data.ts';
 import { CupmarkExport } from './export.ts';
 import { CupmarkIdentity } from './identity.ts';
 import { CupmarkSite } from './site.ts';
+import type { SiteCustomDomain } from './site.ts';
 
 export interface CupmarkStageProps {
   readonly stage: StageName;
@@ -28,6 +29,8 @@ export interface CupmarkStageProps {
   readonly openFoodFacts?: OpenFoodFactsSettings;
   /** SUBSCRIPTION_PRODUCTS, PLACEMENT_DAILY_CAP, FEEDBACK_DAILY_LIMIT of the API function; none by default. */
   readonly backend?: BackendSettings;
+  /** Prod only (M18-T7): the companion site's apex and `www` names and the existing certificate. */
+  readonly siteCustomDomain?: SiteCustomDomain | undefined;
   /** Tests only: replaces STAGE_SETTINGS[stage] (the flags change through a pull request, not at deploy). */
   readonly settings?: StageSettings;
 }
@@ -99,7 +102,7 @@ export class CupmarkStage extends Stage {
 
     this.admin = new CupmarkAdmin(this.core, 'Admin', { stage: props.stage, data: this.data });
 
-    this.site = new CupmarkSite(this.core, 'Site', { stage: props.stage });
+    this.site = new CupmarkSite(this.core, 'Site', { stage: props.stage, customDomain: props.siteCustomDomain });
 
     this.weeklyExport = new CupmarkExport(this.core, 'Export', { stage: props.stage, data: this.data });
     this.nightly = new CupmarkNightly(this.core, 'Nightly', {

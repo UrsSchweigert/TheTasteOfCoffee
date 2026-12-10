@@ -5,6 +5,7 @@
 # never from a laptop (infra/README.md, "Deploy pipeline").
 #
 #   OFF_CONTACT=<mailbox> [OFF_LOOKUP_CAP=<0..10000>] scripts/deploy/deploy-stage.sh dev|prod
+#   prod only, both or neither: [SITE_DOMAIN=<apex>] [SITE_CERTIFICATE_ARN=<us-east-1 ACM ARN>]
 #
 # What it does, in this order, and nothing else:
 # 1. checks the stage, the region (eu-central-1) and that OFF_CONTACT is set;
@@ -16,6 +17,13 @@
 # 4. `cdk deploy` of the one stack, named explicitly (selector `<stage>/core`), never --all, in deploy mode
 #    (-c cupmark:deploy=<stage>), on the Cupmark bootstrap (qualifier cupmark, stack
 #    CDKToolkit-cupmark). Deploy mode makes the synth fail without a valid contact.
+#
+# The companion site's names (M18-T7, ADR 0094 addendum 2): for prod, when the environment
+# secrets SITE_DOMAIN and SITE_CERTIFICATE_ARN are set, they are passed as the contexts
+# cupmark:siteDomain and cupmark:siteCertificateArn (masked in Actions, never echoed), and the
+# prod site distribution answers the apex and www names with that certificate. Without them the
+# prod synth is unchanged. Only one of the two, or either one for dev, exits 2 (the synth would
+# fail too).
 #
 # Exit 2: usage or configuration error, before any AWS call that changes anything.
 set -euo pipefail
@@ -58,6 +66,22 @@ in_actions() { [[ "${GITHUB_ACTIONS:-}" == "true" ]]; }
 # covers a run where it was passed some other way. The account is masked below.
 if in_actions; then echo "::add-mask::$OFF_CONTACT"; fi
 
+# The site's names: prod only, both or neither. Masked before any other output; never echoed.
+SITE_DOMAIN="${SITE_DOMAIN:-}"
+SITE_CERTIFICATE_ARN="${SITE_CERTIFICATE_ARN:-}"
+if [[ -n "$SITE_DOMAIN" ]] && in_actions; then echo "::add-mask::$SITE_DOMAIN"; fi
+if [[ -n "$SITE_CERTIFICATE_ARN" ]] && in_actions; then echo "::add-mask::$SITE_CERTIFICATE_ARN"; fi
+if [[ -n "$SITE_DOMAIN" || -n "$SITE_CERTIFICATE_ARN" ]]; then
+  if [[ "$STAGE" != "prod" ]]; then
+    echo "SITE_DOMAIN and SITE_CERTIFICATE_ARN are for prod only; refusing to deploy $STAGE with them." >&2
+    exit 2
+  fi
+  if [[ -z "$SITE_DOMAIN" || -z "$SITE_CERTIFICATE_ARN" ]]; then
+    echo "Set both SITE_DOMAIN and SITE_CERTIFICATE_ARN in the GitHub environment 'prod', or neither." >&2
+    exit 2
+  fi
+fi
+
 identity="$(aws sts get-caller-identity --region "$REGION" --query '[Account,Arn]' --output text)"
 read -r ACCOUNT ARN <<<"$identity"
 if [[ ! "$ACCOUNT" =~ ^[0-9]{12}$ ]]; then
@@ -78,6 +102,9 @@ context=(
 )
 if [[ -n "${OFF_LOOKUP_CAP:-}" ]]; then
   context+=(-c "cupmark:offLookupCap=$OFF_LOOKUP_CAP")
+fi
+if [[ -n "$SITE_DOMAIN" ]]; then
+  context+=(-c "cupmark:siteDomain=$SITE_DOMAIN" -c "cupmark:siteCertificateArn=$SITE_CERTIFICATE_ARN")
 fi
 common=(--toolkit-stack-name "$TOOLKIT_STACK" --no-lookups)
 

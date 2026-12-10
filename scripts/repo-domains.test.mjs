@@ -1,0 +1,145 @@
+// M18-T7 (e): no file outside docs/ and backlog/ names a domain other than the allowed
+// placeholders and the hosts the repo already uses. The owner's site domain reaches prod only
+// through the GitHub environment secret SITE_DOMAIN (ADR 0094 addendum 2); it must never be
+// written into code, tests, scripts, workflows or the site. Run: node --test scripts/repo-domains.test.mjs
+//
+// What counts as naming a domain:
+// - the host of every `scheme://host` in any tracked text file;
+// - a bare host name (`name.tld`, a top-level label from TLDS below) in the files a domain would
+//   most likely be pasted into: shell scripts, workflows, YAML, JSON, HTML, plain text,
+//   Markdown, plists and xcconfig files (not TypeScript, JavaScript, Swift, CSS or string
+//   catalogues, whose property chains, selectors and keys such as `self.store` or
+//   `header.site` look like host names).
+// A new legitimate host goes into ALLOWED_HOSTS in a reviewed pull request; a test fixture uses a
+// name under example.org, example.com, `.example`, `.invalid` or `.test`.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+/** Placeholders (RFC 2606 and RFC 6761) and the AWS service domains. */
+const ALLOWED_SUFFIXES = [
+  '.example',
+  '.invalid',
+  '.test',
+  '.localhost',
+  'example.org',
+  'example.com',
+  'example.net',
+  '.amazonaws.com',
+  '.amazoncognito.com',
+  '.cloudfront.net',
+  '.on.aws',
+];
+
+/** Hosts the repository already names (public services, specifications, licences, data sources). */
+export const ALLOWED_HOSTS = new Set([
+  'amazonaws.com',
+  'amazoncognito.com',
+  'cloudfront.net',
+  'code.claude.com',
+  'creativecommons.org',
+  // A redirect address that the app's stage config test must reject (not a host the app uses).
+  'cupmark.app',
+  'coffeedb.pro',
+  'www.coffeedb.pro',
+  'derschweigert.de',
+  'www.derschweigert.de',
+  'eslint.org',
+  'fal.run',
+  'geonames.org',
+  'www.geonames.org',
+  'github.com',
+  'token.actions.githubusercontent.com',
+  'json-schema.org',
+  'ns.adobe.com',
+  'opencollective.com',
+  'opendatacommons.org',
+  'openfoodfacts.org',
+  'images.openfoodfacts.org',
+  'world.openfoodfacts.org',
+  'overpass-api.de',
+  // A made-up mirror in a test of the nearby-shops lookup.
+  'overpass.example.eu',
+  'overpass.openstreetmap.fr',
+  'overpass.private.coffee',
+  'registry.npmjs.org',
+  'testflight.apple.com',
+  'www.apple.com',
+  'tidelift.com',
+  'www.w3.org',
+]);
+
+/** Top-level labels that a bare host name in the scanned file types is checked for. */
+const TLDS = ['com', 'net', 'org', 'io', 'app', 'dev', 'de', 'ch', 'eu', 'at', 'coffee', 'cafe', 'co', 'me', 'info', 'site', 'online', 'shop', 'pro', 'cloud', 'xyz', 'tech', 'page', 'store', 'uk', 'fr', 'it', 'nl', 'be', 'es', 'li', 'run'];
+
+const BARE_SCAN = /\.(sh|ya?ml|json|html|txt|md|plist|xcconfig)$|(^|\/)[^./]+$/;
+const BINARY = /\.(png|jpe?g|webp|gif|ico|pdf|woff2?|ttf|otf|zip|gz|car|mov|mp4|heic|sqlite|bin)$/i;
+
+const URL_HOST = /\b[a-z][a-z0-9+.-]*:\/\/([A-Za-z0-9.-]+)/g;
+const BARE_HOST = new RegExp(`(?<![\\w.@/-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\\.)+(?:${TLDS.join('|')}))(?![\\w-]|\\.[a-z0-9])`, 'g');
+
+function allowed(host) {
+  const h = host.toLowerCase();
+  if (ALLOWED_HOSTS.has(h)) return true;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(h)) return true;
+  return ALLOWED_SUFFIXES.some((s) => (s.startsWith('.') ? h.endsWith(s) : h === s || h.endsWith(`.${s}`)));
+}
+
+/** Every host a file names, by the rules above. */
+export function hostsIn(path, text) {
+  const found = new Set();
+  for (const m of text.matchAll(URL_HOST)) {
+    const host = m[1].toLowerCase();
+    // Hosts built at run time (`https://cupmark-${stage}...`, `https://$SITE_DOMAIN`) end before a dot.
+    if (!host.includes('.') || host.endsWith('.') || host.endsWith('-')) continue;
+    // Numeric and hexadecimal address forms in the SSRF tests (`127.1`, `0x7f.0.0.1`) are not names.
+    if (!/\.[a-z]{2,63}$/.test(host)) continue;
+    found.add(host);
+  }
+  if (BARE_SCAN.test(path)) {
+    for (const m of text.matchAll(BARE_HOST)) found.add(m[1].toLowerCase());
+  }
+  return [...found];
+}
+
+function trackedFiles() {
+  return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
+    .split('\0')
+    .filter((f) => f !== '' && !f.startsWith('docs/') && !f.startsWith('backlog/') && !BINARY.test(f));
+}
+
+test('no file outside docs/ and backlog/ names a domain other than the placeholders and the known hosts', () => {
+  const files = trackedFiles();
+  assert.ok(files.length > 500, 'git ls-files listed the repository');
+  const problems = [];
+  for (const f of files) {
+    let text;
+    try {
+      text = readFileSync(join(root, f), 'utf8');
+    } catch {
+      continue; // a file deleted in the working tree
+    }
+    if (text.includes('\0')) continue;
+    for (const host of hostsIn(f, text)) if (!allowed(host)) problems.push(`${f}: ${host}`);
+  }
+  assert.deepEqual(problems, [], 'Unknown domains (use a placeholder under example.org, or add a public host to ALLOWED_HOSTS in a reviewed pull request; never the owner\'s site domain)');
+});
+
+test('the scan finds a new domain in each place it looks, and allows the placeholders', () => {
+  const unknown = (path, text) => hostsIn(path, text).filter((h) => !allowed(h));
+  assert.deepEqual(unknown('scripts/x.sh', 'curl https:' + '//my-new-site.coffee/'), ['my-new-site.coffee']);
+  assert.deepEqual(unknown('infra/src/x.ts', "const u = 'https:" + "//shop.my-new-site.de';"), ['shop.my-new-site.de']);
+  assert.deepEqual(unknown('.github/workflows/x.yml', 'SITE_DOMAIN: my-new-site.app'), ['my-new-site.app']);
+  assert.deepEqual(unknown('site/index.html', '<p>Visit my-new-site.ch today.</p>'), ['my-new-site.ch']);
+  assert.deepEqual(unknown('infra/cdk.json', '{"cupmark:siteDomain": "my-new-site.com"}'), ['my-new-site.com']);
+  // Placeholders, AWS hosts, run-time hosts and code property chains pass.
+  assert.deepEqual(unknown('scripts/x.sh', 'curl https://cupmark-site.example.org/ https://$SITE_DOMAIN https://www.$SITE_DOMAIN'), []);
+  assert.deepEqual(unknown('infra/x.json', '"https://abc.execute-api.eu-central-1.amazonaws.com" "d111111abcdef8.cloudfront.net"'), []);
+  assert.deepEqual(unknown('infra/src/x.ts', 'this.deps.store.save(); const host = `https://cupmark-${stage}.auth.eu-central-1.amazoncognito.com`;'), []);
+  assert.deepEqual(unknown('scripts/x.sh', 'cp site/index.html out/ && echo ok@example.org'), []);
+});

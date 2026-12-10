@@ -1,6 +1,7 @@
 // The stack `cupmark-github-oidc` (M1-T9, ADR 0009, ADR 0018): the GitHub OIDC trust and
 // the deploy role `CupmarkGitHubDeploy`, which GitHub Actions in this repository assumes
-// and which may only assume the four `cdk-cupmark-*` bootstrap roles.
+// and which may only assume the four `cdk-cupmark-*` bootstrap roles, and (M18-T8) list the
+// companion site's buckets and put and delete their objects.
 //
 // This stack is not part of a stage and is never deployed through CupmarkCfnExecution:
 // a human deploys it once with their own credentials (infra/README.md, "The GitHub
@@ -102,8 +103,27 @@ export const GITHUB_DEPLOY_ROLE_NAME = 'CupmarkGitHubDeploy';
  * string, and test/github-oidc.test.ts fails if either differs.
  */
 export const GITHUB_DEPLOY_ROLE_DESCRIPTION = 'Cupmark GitHub Actions OIDC deploy role (CDK bootstrap roles only)';
-/** The existing role's one inline policy. */
+/** The existing role's first inline policy. */
 export const GITHUB_DEPLOY_POLICY_NAME = 'AssumeCdkBootstrapRoles';
+
+/**
+ * M18-T8 (ADR 0094 point 6): the role's second inline policy, for the prod upload job of the
+ * companion site (`.github/workflows/site-prod.yml` runs `scripts/deploy/site-sync.sh prod`).
+ * List the site buckets, and put and delete their objects; nothing else (no read, no bucket
+ * settings, no other bucket). `cupmark-*-site-*` matches `cupmark-<stage>-site-<account>` and no
+ * other bucket of this repo (the admin page's is `cupmark-<stage>-admin-<account>`). The guards
+ * allow these two wildcard resources in this stack only (GITHUB_OIDC_WILDCARD_RESOURCES).
+ */
+export const GITHUB_SITE_UPLOAD_POLICY_NAME = 'UploadCupmarkSiteFiles';
+export const GITHUB_SITE_BUCKETS_ARN = 'arn:aws:s3:::cupmark-*-site-*';
+export const GITHUB_SITE_OBJECTS_ARN = 'arn:aws:s3:::cupmark-*-site-*/*';
+export const GITHUB_SITE_UPLOAD_POLICY = {
+  Version: '2012-10-17',
+  Statement: [
+    { Sid: 'ListSiteBuckets', Effect: 'Allow', Action: 's3:ListBucket', Resource: GITHUB_SITE_BUCKETS_ARN },
+    { Sid: 'WriteSiteObjects', Effect: 'Allow', Action: ['s3:PutObject', 's3:DeleteObject'], Resource: GITHUB_SITE_OBJECTS_ARN },
+  ],
+} as const;
 
 /**
  * Logical ids. The role's id is the key of infra/import/cupmark-github-oidc.json, the
@@ -234,6 +254,13 @@ export class CupmarkGitHubOidcStack extends Stack {
               },
             ],
           },
+        },
+        // M18-T8: in import mode too. The role was imported on 2026-11-26 (docs/07), so the import
+        // template now only feeds scripts/aws/check-github-deploy-role.sh, which compares the live
+        // role after this policy has been applied.
+        {
+          policyName: GITHUB_SITE_UPLOAD_POLICY_NAME,
+          policyDocument: GITHUB_SITE_UPLOAD_POLICY,
         },
       ],
       // No permissionsBoundary: the existing role has none, and CupmarkBoundary does not

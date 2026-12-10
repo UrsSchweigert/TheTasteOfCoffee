@@ -41,9 +41,20 @@ import {
   GITHUB_OIDC_AUDIENCE,
   GITHUB_OIDC_HOST,
   GITHUB_OIDC_STACK_NAME,
+  GITHUB_SITE_BUCKETS_ARN,
+  GITHUB_SITE_OBJECTS_ARN,
   GITHUB_SUBJECT_PREFIX,
 } from './github-oidc.ts';
 import { CupmarkStack } from './stage.ts';
+import {
+  SITE_CUSTOM_DOMAIN_STAGE,
+  SITE_MINIMUM_PROTOCOL_VERSION,
+  SITE_SSL_SUPPORT_METHOD,
+  isApexDomain,
+  isSiteCertificateArn,
+  siteAliases,
+  siteDistributionComment,
+} from './site.ts';
 
 export type GuardName =
   | 'resource-type'
@@ -175,7 +186,7 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
   'AWS::S3::BucketPolicy': { why: 'TLS-only bucket policy; the admin page bucket also reads for its distribution (M4-T39)', names: [] },
   // M4-T39 (ADR 0048): the admin page's hosting. Pay per request, default domain only.
   'AWS::CloudFront::Distribution': {
-    why: 'the admin page, default CloudFront domain, no WAF, no custom domain (M4-T39)',
+    why: 'the admin page (M4-T39) and the companion site (ADR 0094), no WAF; a custom domain only on the prod site (M18-T7)',
     names: [],
   },
   'AWS::CloudFront::OriginAccessControl': {
@@ -271,8 +282,49 @@ function eventSourceProblems(type: string, props: Record<string, unknown>, byId:
   return target === 'AWS::SQS::Queue' ? [] : ['the event source must be an SQS queue of this stack (no stream, no other source)'];
 }
 
+/**
+ * M18-T7 (ADR 0094 point 4, addendum 2): the one distribution that may carry names and a custom
+ * certificate. Exactly the companion site's distribution of the prod stage (comment
+ * `cupmark-prod-site`, the only one with that comment in the stack), with exactly the aliases apex
+ * and `www.` apex, and exactly a viewer certificate of
+ * `arn:aws:acm:us-east-1:<this stack's account>:certificate/<uuid>`, SNI only, TLSv1.2_2021.
+ * Anything else, and every other distribution, keeps the Aliases and ViewerCertificate guards.
+ * Returns the logical id and the certificate ARN (the one string allowed to name us-east-1), or
+ * undefined.
+ */
+export function siteCustomDomainException(
+  stage: StageName | undefined,
+  resources: Json,
+  ownAccount: string | undefined,
+): { readonly logicalId: string; readonly certificateArn: string } | undefined {
+  if (stage !== SITE_CUSTOM_DOMAIN_STAGE || ownAccount === undefined) return undefined;
+  const comment = siteDistributionComment(stage);
+  const hits = Object.entries(resources).filter(
+    ([, r]) => get(r, ['Type']) === 'AWS::CloudFront::Distribution' && get(r, ['Properties', 'DistributionConfig', 'Comment']) === comment,
+  );
+  const hit = hits.length === 1 ? hits[0] : undefined;
+  if (hit === undefined) return undefined;
+  const [logicalId, resource] = hit;
+  const config = get(resource, ['Properties', 'DistributionConfig']);
+  const aliases = get(config, ['Aliases']);
+  const domain: unknown = Array.isArray(aliases) ? aliases[0] : undefined;
+  if (!isApexDomain(domain) || JSON.stringify(aliases) !== JSON.stringify(siteAliases(domain))) return undefined;
+  const cert = get(config, ['ViewerCertificate']);
+  const arn = get(cert, ['AcmCertificateArn']);
+  if (
+    !isRecord(cert) ||
+    Object.keys(cert).sort().join(',') !== 'AcmCertificateArn,MinimumProtocolVersion,SslSupportMethod' ||
+    cert.SslSupportMethod !== SITE_SSL_SUPPORT_METHOD ||
+    cert.MinimumProtocolVersion !== SITE_MINIMUM_PROTOCOL_VERSION ||
+    !isSiteCertificateArn(arn, ownAccount)
+  ) {
+    return undefined;
+  }
+  return { logicalId, certificateArn: arn };
+}
+
 /** Properties that turn an otherwise pay-per-use type into a fixed fee. */
-function fixedFeeProperties(type: string, props: Record<string, unknown>): string[] {
+function fixedFeeProperties(type: string, props: Record<string, unknown>, siteDomainAllowed = false): string[] {
   const found: string[] = [];
   if ((type === 'AWS::Lambda::Alias' || type === 'AWS::Lambda::Version') && props.ProvisionedConcurrencyConfig !== undefined) {
     found.push('ProvisionedConcurrencyConfig: provisioned concurrency is billed per hour');
@@ -283,9 +335,12 @@ function fixedFeeProperties(type: string, props: Record<string, unknown>): strin
   if (type === 'AWS::CloudFront::Distribution') {
     const config = get(props, ['DistributionConfig']);
     if (get(config, ['WebACLId']) !== undefined) found.push('WebACLId: a web ACL (WAF) is billed monthly');
-    if (get(config, ['Aliases']) !== undefined) found.push('Aliases: no custom domain (needs a certificate and Route 53; ADR 0048)');
+    // M18-T7: the prod site distribution only, checked in siteCustomDomainException.
+    if (!siteDomainAllowed && get(config, ['Aliases']) !== undefined) {
+      found.push('Aliases: no custom domain (only the prod site distribution, with its own names; ADR 0048, ADR 0094)');
+    }
     const cert = get(config, ['ViewerCertificate']);
-    if (cert !== undefined && get(cert, ['CloudFrontDefaultCertificate']) !== true) {
+    if (!siteDomainAllowed && cert !== undefined && get(cert, ['CloudFrontDefaultCertificate']) !== true) {
       found.push('ViewerCertificate: only the default CloudFront certificate (no custom certificate)');
     }
     if (get(config, ['Logging']) !== undefined) found.push('Logging: no access log bucket (ADR 0048)');
@@ -459,6 +514,13 @@ export const RESOURCE_WILDCARD_EXCEPTIONS: readonly { readonly service: string; 
   },
 ];
 
+/**
+ * GitHub OIDC stack only (M18-T8, ADR 0094 point 6): the two wildcard resources of the deploy
+ * role's site upload policy, exactly as written: the site buckets of both stages and their
+ * objects. No stage role may name them, and no other wildcard is allowed in that stack.
+ */
+export const GITHUB_OIDC_WILDCARD_RESOURCES: readonly string[] = [GITHUB_SITE_BUCKETS_ARN, GITHUB_SITE_OBJECTS_ARN];
+
 /** The service of an ARN text, also for `${owned:<Type>}...`. */
 function serviceOf(text: string): string {
   const owned = /^\$\{owned:AWS::([A-Za-z0-9]+)::/.exec(text);
@@ -478,9 +540,11 @@ function iamResourceProblem(
   resources: Json,
   ownAccount: string | undefined,
   prefixesFor: Readonly<Record<string, readonly string[]>>,
+  exactWildcards: readonly string[],
 ): string | undefined {
   const text = renderArn(value, resources);
   if (AWS_MANAGED_ARN_EXCEPTIONS.includes(text)) return undefined;
+  if (exactWildcards.includes(text)) return undefined;
   if (text.includes(UNKNOWN)) return `resource ${JSON.stringify(value)} cannot be checked at synth time`;
   if (text === '*') return 'Resource "*" is not allowed';
   if (text.startsWith(OWNED)) return wildcardProblem(text);
@@ -510,6 +574,7 @@ function policyDocumentProblems(
   resources: Json,
   ownAccount: string | undefined,
   prefixesFor: Readonly<Record<string, readonly string[]>>,
+  exactWildcards: readonly string[] = [],
 ): string[] {
   const found: string[] = [];
   for (const [i, statement] of asList(get(doc, ['Statement'])).entries()) {
@@ -527,7 +592,7 @@ function policyDocumentProblems(
     const targets = asList(get(statement, ['Resource']));
     if (targets.length === 0) found.push(`${at}: no Resource`);
     for (const target of targets) {
-      const problem = iamResourceProblem(target, resources, ownAccount, prefixesFor);
+      const problem = iamResourceProblem(target, resources, ownAccount, prefixesFor, exactWildcards);
       if (problem !== undefined) found.push(`${at}: ${problem}`);
     }
   }
@@ -662,14 +727,15 @@ function iamProblems(type: string, props: Json, resources: Json, ownAccount: str
   if (githubOidc) {
     for (const [service, extra] of Object.entries(GITHUB_OIDC_ARN_PREFIXES)) prefixesFor[service] = [...(prefixesFor[service] ?? []), ...extra];
   }
+  const exactWildcards = githubOidc ? GITHUB_OIDC_WILDCARD_RESOURCES : [];
   if (type === 'AWS::IAM::Policy') {
-    found.push(...policyDocumentProblems(props.PolicyDocument, resources, ownAccount, prefixesFor));
+    found.push(...policyDocumentProblems(props.PolicyDocument, resources, ownAccount, prefixesFor, exactWildcards));
   }
   if (type === 'AWS::S3::BucketPolicy') found.push(...bucketPolicyProblems(props, resources));
   if (type === 'AWS::IAM::Role') {
     for (const [i, policy] of asList(props.Policies).entries()) {
       const name = get(policy, ['PolicyName']);
-      for (const p of policyDocumentProblems(get(policy, ['PolicyDocument']), resources, ownAccount, prefixesFor)) {
+      for (const p of policyDocumentProblems(get(policy, ['PolicyDocument']), resources, ownAccount, prefixesFor, exactWildcards)) {
         found.push(`Policies[${String(i)}] (${typeof name === 'string' ? name : '?'}) ${p}`);
       }
     }
@@ -891,7 +957,13 @@ function checkStack(stack: Stack): Violation[] {
   }
   const template: unknown = artifact.template;
   const templateText = JSON.stringify(template);
-  for (const r of foreignRegions(templateText)) add('region', 'template', `template mentions region ${r}`);
+  const ownAccount = Token.isUnresolved(stack.account) ? undefined : stack.account;
+  const resources = get(template, ['Resources']);
+  const byId: Json = isRecord(resources) ? resources : {};
+  // M18-T7: the prod site's certificate ARN is the one string that may name us-east-1.
+  const siteDomain = githubOidc ? undefined : siteCustomDomainException(stage, byId, ownAccount);
+  const regionText = siteDomain === undefined ? templateText : templateText.split(siteDomain.certificateArn).join('');
+  for (const r of foreignRegions(regionText)) add('region', 'template', `template mentions region ${r}`);
   for (const r of foreignRegions(JSON.stringify(artifact.manifest))) add('region', 'manifest', `manifest mentions region ${r}`);
 
   // Bootstrap: the Cupmark qualifier, never the shared default bootstrap.
@@ -965,9 +1037,6 @@ function checkStack(stack: Stack): Violation[] {
   }
 
   // Resources.
-  const ownAccount = Token.isUnresolved(stack.account) ? undefined : stack.account;
-  const resources = get(template, ['Resources']);
-  const byId: Json = isRecord(resources) ? resources : {};
   for (const [id, res] of Object.entries(byId)) {
     const type = get(res, ['Type']);
     const propsValue = get(res, ['Properties']);
@@ -976,7 +1045,7 @@ function checkStack(stack: Stack): Violation[] {
       add('resource-type', id, 'resource without a type');
       continue;
     }
-    for (const f of fixedFeeProperties(type, props)) add('fixed-fee-property', id, `${type}: ${f}`);
+    for (const f of fixedFeeProperties(type, props, id === siteDomain?.logicalId)) add('fixed-fee-property', id, `${type}: ${f}`);
     for (const p of eventSourceProblems(type, props, byId)) add('resource-type', id, `${type}: ${p}`);
     for (const p of statefulProblems(type, res, props, githubOidc)) add('stateful', id, `${type}: ${p}`);
     for (const p of iamProblems(type, props, byId, ownAccount, githubOidc)) add('iam', id, `${type}: ${p}`);
