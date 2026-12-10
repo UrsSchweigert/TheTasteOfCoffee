@@ -8572,7 +8572,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Mac: unit tests, the UI tests of the changed screens (`HomeScreenUITests`, `FirstRunHomeUITests`, `NearbyUITests`, `DenseListsUITests`, `AccessibilityAuditTests` and the UI test class that covers Settings) and the smoke set (ADR 0075). Then the owner's phone check: the lead opens a GitHub issue with the label `human` (title screen and Settings: every row icon the same colour and size, titles line up; no amber icon left except the rating beans and the Add Brew pill; gear and header discs cream; one size of source tile on the nearby strip; one look at the largest text size and with Bold Text).
 
 ### M14-T43 Art and iOS: our own icon set, redrawn in one style (option A)
-- status: in-progress (part 1 built 2026-12-10 on branch `task/m14-t43-icon-preview`: 29 SVGs in `art/icons/svg/`, sources in `art/icons/src/`, `docs/design/icon-set-preview.html` and `.png`, script tests in `scripts/ios-scripts.test.mjs`; waits for the reviewer, then the lead opens the M14-T44 issue. Part 2 (assets) waits for the owner's approval in M14-T44. Plain SVG chosen, the Bold Text gap is named on the sheet)
+- status: needs-mac-verification (part 1 merged on main. Part 2 built 2026-12-10 on branch `task/m14-t43-icon-assets`: the 29 `Icon*.imageset` hold their approved SVG, template, vector data preserved, single scale, no PNG; `Theme.Art.sizes` and `ThemeArtTests` check each icon loads as a template; script test shown failing on fixtures; docs point to `art/icons/`. Waits for the reviewer, the full UI suite before the build, and the owner's phone check)
 - owner: ios-engineer (the drawing by an Opus design agent, never Fable; the asset replacement by ios-engineer)
 - batch: alone. Part 1 (drawing and preview: `art/icons/`, `docs/design/` and one script test; no Swift or asset) may run beside M14-T42. Part 2 (assets) is its own pull request after M14-T44 is done and M14-T42 is merged.
 - depends: M14-T41; part 2 also M14-T42 and M14-T44
@@ -8599,7 +8599,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - The owner's phone check, through a `human` issue: one weight, one optical size, nothing blurred at 16 pt, the six coffee icons read at a glance.
 
 ### M14-T44 Human: the owner approves the icon preview sheet
-- status: todo (actionable: M14-T43 part 1 has committed the sheet, `docs/design/icon-set-preview.html` and `.png`, on branch `task/m14-t43-icon-preview`; the lead opens the `human` issue)
+- status: done (the owner approved the sheet on 2026-12-10: "i approve. looks great"; the lead closes the `human` issue)
 - owner: human (the owner); the lead opens and keeps the issue
 - batch: alone (human)
 - depends: M14-T43 part 1

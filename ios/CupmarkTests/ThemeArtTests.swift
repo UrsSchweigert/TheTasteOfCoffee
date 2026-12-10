@@ -13,12 +13,24 @@ final class ThemeArtTests: XCTestCase {
     }
 
     func testEveryNamedImageSetLoadsAtItsSize() throws {
-        XCTAssertEqual(Theme.Art.sizes.count, 9 + 28 + 1, "the title screen set, the 256 px icons (every Icon* but the 24 px roaster mark) and the app's bean")
+        XCTAssertEqual(Theme.Art.sizes.count, 9 + 1, "the title screen set and the app's bean")
         XCTAssertEqual(Set(Theme.Art.sizes.map(\.name)).count, Theme.Art.sizes.count, "a name is listed twice")
         for entry in Theme.Art.sizes {
             let size = try pixelSize(entry.name)
             XCTAssertEqual(size.width, entry.width, "\(entry.name) width")
             XCTAssertEqual(size.height, entry.height, "\(entry.name) height")
+        }
+    }
+
+    /// M14-T43: every `Icon*` set is a vector template (the approved SVG of `art/icons/`): it loads, is a template image
+    /// and has a drawing size.
+    func testEveryIconLoadsAsATemplateImage() throws {
+        XCTAssertEqual(Theme.Icon.allCases.count, 29)
+        for icon in Theme.Icon.allCases {
+            let image = try XCTUnwrap(UIImage(named: icon.rawValue, in: Bundle.main, compatibleWith: nil), "\(icon.rawValue) does not load")
+            XCTAssertEqual(image.renderingMode, .alwaysTemplate, "\(icon.rawValue) is not a template")
+            XCTAssertGreaterThan(image.size.width, 0, icon.rawValue)
+            XCTAssertGreaterThan(image.size.height, 0, icon.rawValue)
         }
     }
 
