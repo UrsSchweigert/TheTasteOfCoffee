@@ -1,8 +1,9 @@
 import XCTest
 @testable import Cupmark
 
-/// "What's new" (M7-T136): shown once per version after an update, never on a first install, nothing for a version without
-/// lines, the version last shown kept in the device's defaults only, and the lines in plain words in both languages.
+/// "What's new" (M7-T136, M7-T143): shown at every start of a new build until it is hidden for that version, never on a
+/// first install, nothing for a version without lines, the version last hidden kept in the device's defaults only, and
+/// the lines in plain words in both languages.
 @MainActor
 final class WhatsNewTests: XCTestCase {
     private func setting(offered: Bool = true) throws -> WhatsNewSetting {
@@ -15,42 +16,53 @@ final class WhatsNewTests: XCTestCase {
     private let version = WhatsNewVersion(short: "0.1.0", build: "7")
     private var appBundle: Bundle { Bundle(for: AppBundleToken.self) }
 
-    func testTheDecisionIsAPureFunctionOfWhatWasShownAndWhatIsNew() {
+    func testTheDecisionIsAPureFunctionOfWhatWasHiddenAndWhatIsNew() {
         let v = version
-        XCTAssertEqual(WhatsNewDecision.decide(lastShown: nil, current: v, isFirstInstall: false, hasLines: true), .show, "an update from a build without the screen")
-        XCTAssertEqual(WhatsNewDecision.decide(lastShown: "0.0.9 (3)", current: v, isFirstInstall: false, hasLines: true), .show, "an update")
-        XCTAssertEqual(WhatsNewDecision.decide(lastShown: v.token, current: v, isFirstInstall: false, hasLines: true), .skip, "once per version")
-        XCTAssertEqual(WhatsNewDecision.decide(lastShown: nil, current: v, isFirstInstall: true, hasLines: true), .skipAndRemember, "a first install shows nothing")
-        XCTAssertEqual(WhatsNewDecision.decide(lastShown: "0.0.9 (3)", current: v, isFirstInstall: false, hasLines: false), .skipAndRemember, "no lines, no screen")
-        XCTAssertEqual(WhatsNewDecision.decide(lastShown: v.token, current: v, isFirstInstall: true, hasLines: false), .skip)
+        XCTAssertEqual(WhatsNewDecision.decide(hidden: nil, current: v, isFirstInstall: false, hasLines: true), .show, "an update from a build without the screen")
+        XCTAssertEqual(WhatsNewDecision.decide(hidden: "0.0.9 (3)", current: v, isFirstInstall: false, hasLines: true), .show, "an update")
+        XCTAssertEqual(WhatsNewDecision.decide(hidden: "0.1.0 (6)", current: v, isFirstInstall: false, hasLines: true), .show, "a new build of the same version")
+        XCTAssertEqual(WhatsNewDecision.decide(hidden: v.token, current: v, isFirstInstall: false, hasLines: true), .skip, "hidden for this version")
+        XCTAssertEqual(WhatsNewDecision.decide(hidden: nil, current: v, isFirstInstall: true, hasLines: true), .skipAndRemember, "a first install shows nothing")
+        XCTAssertEqual(WhatsNewDecision.decide(hidden: "0.0.9 (3)", current: v, isFirstInstall: false, hasLines: false), .skipAndRemember, "no lines, no screen")
+        XCTAssertEqual(WhatsNewDecision.decide(hidden: v.token, current: v, isFirstInstall: true, hasLines: false), .skip)
     }
 
-    func testItShowsOncePerVersionAndAgainForTheNextOne() throws {
+    func testItShowsAtEveryStartUntilHiddenAndAgainForTheNextVersion() throws {
         let store = try setting()
-        store.lastShownVersion = "0.0.9 (3)"
+        store.hiddenVersion = "0.0.9 (3)"
         let first = WhatsNewModel(setting: store, version: version, bundle: appBundle)
         XCTAssertTrue(first.hasLines)
         XCTAssertTrue(first.offerIfDue(isFirstInstall: false), "after an update")
-        XCTAssertEqual(store.lastShownVersion, version.token, "kept at once")
-        XCTAssertFalse(first.offerIfDue(isFirstInstall: false), "not again in this run")
-        XCTAssertFalse(WhatsNewModel(setting: store, version: version, bundle: appBundle).offerIfDue(isFirstInstall: false), "not at the next start")
-        // A new build of the same short version (a TestFlight build) does not show it again.
+        XCTAssertEqual(store.hiddenVersion, "0.0.9 (3)", "showing keeps nothing")
+        XCTAssertFalse(first.offerIfDue(isFirstInstall: false), "once per start, not at every return to the home screen")
+        XCTAssertTrue(WhatsNewModel(setting: store, version: version, bundle: appBundle).offerIfDue(isFirstInstall: false), "the next start shows it again")
+        XCTAssertTrue(WhatsNewModel(setting: store, version: version, bundle: appBundle).offerIfDue(isFirstInstall: false), "and the one after")
+    }
+
+    func testTheTickHidesThisVersionAndTheNextBuildShowsItAgain() throws {
+        let store = try setting()
+        store.hiddenVersion = "0.0.9 (3)"
+        let model = WhatsNewModel(setting: store, version: version, bundle: appBundle)
+        XCTAssertTrue(model.offerIfDue(isFirstInstall: false))
+        model.hideForThisVersion()
+        XCTAssertEqual(store.hiddenVersion, version.token)
+        XCTAssertFalse(WhatsNewModel(setting: store, version: version, bundle: appBundle).offerIfDue(isFirstInstall: false), "hidden at the next start")
         let nextBuild = WhatsNewVersion(short: "0.1.0", build: "8")
-        XCTAssertFalse(WhatsNewModel(setting: store, version: nextBuild, bundle: appBundle).offerIfDue(isFirstInstall: false))
+        XCTAssertTrue(WhatsNewModel(setting: store, version: nextBuild, bundle: appBundle).offerIfDue(isFirstInstall: false), "a new build shows it again")
     }
 
     func testAFirstInstallShowsNothingAndRemembersTheVersion() throws {
         let store = try setting()
         let model = WhatsNewModel(setting: store, version: version, bundle: appBundle)
-        XCTAssertNil(store.lastShownVersion)
+        XCTAssertNil(store.hiddenVersion)
         XCTAssertFalse(model.offerIfDue(isFirstInstall: true))
-        XCTAssertEqual(store.lastShownVersion, version.token, "the next start, an ordinary one, shows nothing")
+        XCTAssertEqual(store.hiddenVersion, version.token, "the next start, an ordinary one, shows nothing")
         XCTAssertFalse(WhatsNewModel(setting: store, version: version, bundle: appBundle).offerIfDue(isFirstInstall: false))
     }
 
     func testAVersionWithoutLinesShowsNoScreenAndNoRowInSettings() throws {
         let store = try setting()
-        store.lastShownVersion = "0.0.9 (3)"
+        store.hiddenVersion = "0.0.9 (3)"
         let model = WhatsNewModel(setting: store, version: WhatsNewVersion(short: "9.9.9", build: "1"), bundle: appBundle)
         XCTAssertFalse(model.hasLines)
         XCTAssertFalse(model.offerIfDue(isFirstInstall: false))
@@ -62,7 +74,7 @@ final class WhatsNewTests: XCTestCase {
         let store = try setting(offered: false)
         let model = WhatsNewModel(setting: store, version: version, bundle: appBundle)
         XCTAssertFalse(model.offerIfDue(isFirstInstall: false))
-        XCTAssertNil(store.lastShownVersion, "nothing is kept either")
+        XCTAssertNil(store.hiddenVersion, "nothing is kept either")
     }
 
     func testTheRunningAppHasLinesForItsVersionSoTheScreenIsNotSilentlyEmpty() {
@@ -71,8 +83,8 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertFalse(WhatsNewLines.keys(for: running.short).isEmpty, "\(running.short) has no What's new lines: add them to WhatsNewLines or the owner sees no screen")
     }
 
-    func testTheVersionTokenIsTheShortVersionAlone() {
-        XCTAssertEqual(WhatsNewVersion(short: "1.2.0", build: "45").token, "1.2.0")
+    func testTheVersionTokenIsTheShortVersionAndTheBuild() {
+        XCTAssertEqual(WhatsNewVersion(short: "1.2.0", build: "45").token, "1.2.0 (45)")
         XCTAssertEqual(WhatsNewVersion(short: "1.2.0", build: "").token, "1.2.0")
     }
 
@@ -106,7 +118,18 @@ final class WhatsNewTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let store = WhatsNewSetting(defaults: defaults)
-        store.lastShownVersion = "0.1.0 (1)"
+        store.hiddenVersion = "0.1.0 (1)"
         XCTAssertEqual(defaults.persistentDomain(forName: name)?.keys.sorted(), [WhatsNewSetting.key])
+    }
+
+    /// The old key of M7-T136 is removed, so the only thing kept is the hidden version.
+    func testTheRetiredKeyIsRemoved() throws {
+        let name = "WhatsNewTests-retired-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set("0.1.0", forKey: WhatsNewSetting.retiredKey)
+        _ = WhatsNewSetting(defaults: defaults)
+        XCTAssertNil(defaults.object(forKey: WhatsNewSetting.retiredKey))
+        XCTAssertTrue(defaults.persistentDomain(forName: name)?.isEmpty ?? true)
     }
 }

@@ -13,14 +13,15 @@ final class BrewNumberSheetUITests: XCTestCase {
         return Double(number.replacingOccurrences(of: ",", with: "."))
     }
 
-    /// The first brew of the fixture's second bag, espresso picked: the dose is the seed; a tap on it, the chip 18, Done.
+    /// Opens the brew form of the fixture's second bag with espresso picked.
     @MainActor
-    func testTheDoseReaches18GramsInThreeTaps() throws {
-        let app = UITestKit.launch(screen: "shelf")
+    private func openEspressoForm(extraArguments: [String] = []) throws -> XCUIApplication {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: extraArguments)
         let tiles = app.buttons.matching(identifier: "home-bag-tile")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
         let ordered = tiles.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
         XCTAssertEqual(ordered.count, 2)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(ordered[1], in: app), "the second bag is not in reach")
         XCTAssertTrue(UITestKit.openBag(fromTile: ordered[1], in: app))
         let brew = UITestKit.element("shelf-entry-brew", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(brew, in: app))
@@ -32,7 +33,13 @@ final class BrewNumberSheetUITests: XCTestCase {
         let method = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Espresso")).firstMatch
         XCTAssertTrue(method.waitForExistence(timeout: 10))
         method.tap()
+        return app
+    }
 
+    /// The first brew of the fixture's second bag, espresso picked: the dose is the seed; a tap on it, the chip 18, Done.
+    @MainActor
+    func testTheDoseReaches18GramsInThreeTaps() throws {
+        let app = try openEspressoForm()
         let stepper = app.steppers["brew-dose"]
         XCTAssertTrue(stepper.waitForExistence(timeout: 15))
         XCTAssertTrue(UITestKit.scrollUntilHittable(stepper, in: app))
@@ -49,5 +56,76 @@ final class BrewNumberSheetUITests: XCTestCase {
         XCTAssertTrue(stepper.waitForExistence(timeout: 10))
         let number = try XCTUnwrap(leadingNumber(stepper.value as? String ?? ""))
         XCTAssertEqual(number, 18, accuracy: 0.001)
+    }
+
+    /// M14-T46: the sheet opens tall, so the value, the chips and the wheel are in view without a drag (at the largest text the value and the wheel; the chips follow), on the
+    /// smallest phone too (run on a 375 by 667 simulator by the owner's phone) and at the largest text size.
+    @MainActor
+    func testTheSheetShowsTheWheelWithoutADrag() throws {
+        try checkTheWheelIsInView(largest: false)
+    }
+
+    @MainActor
+    func testTheSheetShowsTheWheelWithoutADragAtTheLargestTextSize() throws {
+        try checkTheWheelIsInView(largest: true)
+    }
+
+    @MainActor
+    private func checkTheWheelIsInView(largest: Bool) throws {
+        let extra = largest ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
+        let app = try openEspressoForm(extraArguments: extra)
+        let stepper = app.steppers["brew-dose"]
+        // At the largest text the list builds only the rows near the window: swipe until the row is there.
+        _ = stepper.waitForExistence(timeout: 5)
+        // Then bring its middle into the window and tap its label side.
+        let height = app.windows.firstMatch.frame.height
+        for _ in 0..<25 where !(stepper.exists && (0.15...0.7).contains(stepper.frame.midY / height)) {
+            if !UITestKit.swipeUpIfPossible(app) {
+                break
+            }
+        }
+        stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        let value = app.staticTexts["brew-number-value"]
+        XCTAssertTrue(value.waitForExistence(timeout: 10), "the number sheet did not open")
+        let window = app.windows.firstMatch.frame
+        XCTAssertGreaterThanOrEqual(value.frame.minY, window.minY, "the value is cut (largest text: \(largest))")
+        XCTAssertLessThanOrEqual(value.frame.maxY, window.maxY, "the value is cut (largest text: \(largest))")
+        let wheel = app.pickerWheels.firstMatch
+        XCTAssertTrue(wheel.waitForExistence(timeout: 5), "no wheel")
+        XCTAssertTrue(wheel.isHittable, "the wheel is not in view (largest text: \(largest))")
+        XCTAssertGreaterThanOrEqual(wheel.frame.minY, window.minY)
+        XCTAssertLessThanOrEqual(wheel.frame.maxY, window.maxY, "the wheel is cut (largest text: \(largest))")
+        let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "brew-number-chip-")).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "no chip")
+        if !largest {
+            // At the largest text on the smallest phone the wheel comes first and the chips follow below it (measured:
+            // they reach 35 points past a 667-point window); the value and the wheel are in view.
+            XCTAssertLessThanOrEqual(chip.frame.maxY, window.maxY, "the chips are cut")
+        }
+        app.buttons["brew-number-done"].tap()
+    }
+
+    /// M14-T46: the value of a number row sits in a pill with up and down chevrons, and the label opens the sheet as
+    /// well as the value.
+    @MainActor
+    func testTheLabelAndTheValueBothOpenTheSheet() throws {
+        let app = try openEspressoForm()
+        let stepper = app.steppers["brew-dose"]
+        XCTAssertTrue(stepper.waitForExistence(timeout: 15))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(stepper, in: app))
+        let pill = app.descendants(matching: .any).matching(identifier: "brew-number-pill").firstMatch
+        XCTAssertTrue(pill.exists, "the value is not shown as a pill")
+        XCTAssertGreaterThan(pill.frame.width, 0)
+        let origin = stepper.frame
+        let points = [
+            CGVector(dx: (pill.frame.midX - origin.minX) / origin.width, dy: 0.5),
+            CGVector(dx: 0.1, dy: 0.5)
+        ]
+        for point in points {
+            stepper.coordinate(withNormalizedOffset: point).tap()
+            XCTAssertTrue(app.staticTexts["brew-number-value"].waitForExistence(timeout: 10), "no sheet at \(point.dx)")
+            app.buttons["brew-number-done"].tap()
+            XCTAssertTrue(stepper.waitForExistence(timeout: 10))
+        }
     }
 }

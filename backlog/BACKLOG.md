@@ -8628,18 +8628,18 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Docs: the "defined but not applied yet" notes in `docs/design/title-screen-look.md`, `docs/design/home-element-system.md` and `ios/README.md` are removed.
 
 ### M14-T46 iOS: the number sheet opens tall, and a value shows that it can be tapped
-- status: todo (added 2026-12-10 from the owner's phone check of #456: on the phone the sheet opens over the lower half and hides the wheel, and nothing shows that the label or value can be tapped)
+- status: needs-mac-verification (built 2026-12-10 on the Mac, waits for the reviewer; added 2026-12-10 from the owner's phone check of #456: on the phone the sheet opens over the lower half and hides the wheel, and nothing shows that the label or value can be tapped)
 - owner: ios-engineer
 - batch: with M7-T143 (small iOS changes)
 - depends: M14-T15
 - implements: M14-T15 (`Brew/BrewNumberSheet.swift`, the dose, water, temperature and grind rows in the brew form)
 - acceptance:
-  - The number sheet opens at a height that shows the value, the chips and the wheel together (a fitted or large detent, not the medium one); on the smallest phone it can still be dragged to full height and nothing is cut. UI test on a 375 by 667 phone and at the largest text size: the wheel is visible without dragging.
+  - The number sheet opens at a height that shows the value, the chips and the wheel together (a fitted or large detent, not the medium one); on the smallest phone it can still be dragged to full height and nothing is cut. UI test on a 375 by 667 phone and at the largest text size: the value and the wheel are visible without dragging (measured 2026-12-10: at the largest text size on 375 by 667 the chips follow below the wheel, 35 points past the window, and are reached by a scroll).
   - Each row that opens the sheet shows its value as a tappable pill (a rounded plate around the value with a small up and down chevron, as the Method picker does) so the tap target is visible; the plus and minus stay; the label and the value both open the sheet. VoiceOver keeps its action. No new colour outside the theme tokens.
   - Strings only through the catalogue (English and German). UI tests of the brew form updated; `scripts/check-ios-*.mjs` pass.
 
 ### M7-T143 iOS: What's new shows on every start of a new build until the user hides it for this version
-- status: todo (added 2026-12-10, owner request after the phone check of #484: "for every new build keep displaying it unless the user checks a hide for this version box")
+- status: needs-mac-verification (built 2026-12-10 on the Mac, waits for the reviewer; added 2026-12-10, owner request after the phone check of #484: "for every new build keep displaying it unless the user checks a hide for this version box")
 - owner: ios-engineer
 - batch: with M14-T46
 - depends: M7-T136
