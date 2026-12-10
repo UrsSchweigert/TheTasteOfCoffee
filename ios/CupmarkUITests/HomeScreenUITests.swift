@@ -242,7 +242,9 @@ final class HomeScreenUITests: XCTestCase {
         }
         swipeToNextPage(from: scan, turning: "2 of 3")
         XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 10), "the second page's tile did not appear")
-        tiles.firstMatch.swipeLeft(velocity: .fast)
+        // The second swipe gets the same one retry (full run 2026-12-10: it was the one swipe without it, and the
+        // test failed once with "page 2 of 3"; alone it passed three times out of three).
+        swipeToNextPage(from: tiles.firstMatch, turning: "3 of 3")
         assertOnly(page: "3 of 3", scanShown: false, bags: 1, "two quick swipes")
     }
 
