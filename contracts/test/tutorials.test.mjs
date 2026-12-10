@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { MAX_TEXT_LENGTH, checkTutorials, loadRecipes, loadTutorialTexts, loadTutorials, numberProblems, numbersIn } from '../lib/tutorials.mjs';
+import { MAX_TEXT_LENGTH, checkTutorials, loadRecipes, loadTutorialTexts, loadTutorials, numberProblems, numberWordProblems, numbersIn, SAFETY_WORDS, gramField } from '../lib/tutorials.mjs';
 import { REVIEW_FILE, loadEnglishMethodLabels, renderReview } from '../lib/tutorial-review.mjs';
 import { LANGUAGES, listVersions, loadVocabulary } from '../lib/vocabulary.mjs';
 
@@ -103,10 +103,10 @@ test('numbers only stand in ranges inside p10 to p90 of the method, in the right
   assert.match(numberProblems('Add 13 to 31 g of coffee.', 'v60', recipes).join(), /not inside/);
   assert.match(numberProblems('Wait 3 to 5 minutes.', 'chemex', recipes).join(), /not inside/);
   assert.deepEqual(numberProblems('Wait 130 to 240 seconds.', 'v60', recipes), []);
-  assert.match(numberProblems('Wait 130 to 240 g.', 'v60', recipes).join(), /not inside/);
+  assert.match(numberProblems('Wait 130 to 240 g of coffee.', 'v60', recipes).join(), /not inside/);
   assert.match(numberProblems('Use 20 g of coffee.', 'v60', recipes).join(), /not part of a range/);
-  assert.match(numberProblems('Add 5 to 6 g.', 'cold_brew', recipes).join(), /not inside/);
-  assert.match(numberProblems('Add 18 to 18 g.', 'espresso', recipes).join(), /not inside/);
+  assert.match(numberProblems('Add 5 to 6 g of coffee.', 'cold_brew', recipes).join(), /not inside/);
+  assert.match(numberProblems('Add 18 to 18 g of coffee.', 'espresso', recipes).join(), /not inside/);
 });
 
 test('the en and de texts name the same ranges', () => {
@@ -120,8 +120,8 @@ test('the safety flag means the text carries a safety line: both texts name heat
   const f = structuredClone(file);
   f.tutorials.v60.find((s) => s.id === 'serve').safety = true;
   assert.match(run(f).join('\n'), /flagged as a safety step, but the en text has no/);
-  assert.equal(file.tutorials.moka_pot.find((s) => s.id === 'cool_and_pour').safety, true);
-  assert.match(texts.en['moka_pot.cool_and_pour'], /Do not unscrew the pot while it is hot\./);
+  assert.equal(file.tutorials.moka_pot.find((s) => s.id === 'cool_base').safety, true);
+  assert.match(texts.en['moka_pot.cool_base'], /Do not unscrew the pot while it is hot\./);
 });
 
 test('the siphon texts warn about a wet bulb, and no text says foil side up', () => {
@@ -132,4 +132,50 @@ test('the siphon texts warn about a wet bulb, and no text says foil side up', ()
 test('docs/design/tutorial-texts-for-review.md is the generated reading list and is up to date', () => {
   const expected = renderReview(file, texts, loadEnglishMethodLabels());
   assert.equal(readFileSync(REVIEW_FILE, 'utf8'), expected, 'run: node contracts/bin/tutorial-review.mjs');
+});
+
+test('a gram range must say coffee or water, and is measured against that field', () => {
+  assert.equal(gramField(' of ground coffee through'), 'dose_g');
+  assert.equal(gramField(' of cold water into'), 'water_g');
+  assert.equal(gramField(' in the cup, after'), 'water_g');
+  assert.equal(gramField(' Wasser'), 'water_g');
+  assert.equal(gramField(' of something'), null);
+  assert.match(numberProblems('Add 14 to 24 g of something.', 'aeropress', recipes).join(), /coffee or water/);
+  // 14 to 24 g fits the aeropress dose but not its water (158.4 to 397)
+  assert.match(numberProblems('Pour 14 to 24 g of water.', 'aeropress', recipes).join(), /not inside/);
+  assert.deepEqual(numberProblems('Pour 200 to 390 g of water.', 'aeropress', recipes), []);
+});
+
+test('safety words are whole words, in English and German', () => {
+  assert.ok(SAFETY_WORDS.en.test('The jug is hot.'));
+  assert.ok(!SAFETY_WORDS.en.test('Add a ghost of whotever.'));
+  assert.ok(!SAFETY_WORDS.en.test('A hotel and a reheated pot.'));
+  assert.ok(SAFETY_WORDS.de.test('Der Kaffee ist heiß.') && SAFETY_WORDS.de.test('mit heißem Wasser'));
+  assert.ok(!SAFETY_WORDS.de.test('Die Verdrückung und das Gedruckte.'));
+});
+
+test('a flagged line that says there is no hazard is refused', () => {
+  const f = structuredClone(file);
+  f.tutorials.cold_brew[2].safety = true;
+  const out = run(f).join('\n');
+  assert.match(out, /cold_brew\.add_water: flagged as a safety step, but the en text says there is no hazard/);
+  assert.match(out, /cold_brew\.add_water: flagged as a safety step, but the de text says there is no hazard/);
+});
+
+test('number words are refused except two fixed phrases', () => {
+  assert.deepEqual(numberWordProblems('Pour in two or three rounds.', 'en'), []);
+  assert.deepEqual(numberWordProblems('Die dicke Seite mit drei Lagen.', 'de'), []);
+  assert.match(numberWordProblems('Add twenty grams.', 'en').join(), /twenty/);
+  assert.match(numberWordProblems('Wait three minutes.', 'en').join(), /three/);
+  assert.match(numberWordProblems('Warte zehn Minuten.', 'de').join(), /zehn/);
+  assert.deepEqual(numberWordProblems('Achte darauf, dass alles nass wird.', 'de'), []);
+  const t = structuredClone(texts);
+  t.en['v60.serve'] = 'Wait five more moments.';
+  assert.match(run(file, t).join('\n'), /number word "five"/);
+});
+
+test('the safety lines of the reviewed cases', () => {
+  assert.match(texts.en['cold_brew.add_water'], /Pour all the cold water of your recipe over the coffee and make sure every bit is wet/);
+  assert.ok(!/all of it is wet/.test(texts.en['cold_brew.add_water']));
+  assert.ok(!numbersIn(texts.en['french_press.add_coffee'] + texts.en['french_press.pour_water']).length);
 });

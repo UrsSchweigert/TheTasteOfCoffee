@@ -19,6 +19,7 @@ export const GROUPS = [
 export const NOTES = {
   v60: 'The water amount is not given as a range: the screen shows the amount of the person\'s own recipe on that step.',
   kalita: 'The water amount is not given as a range: the screen shows the amount of the person\'s own recipe on that step.',
+  french_press: 'No dose or water amount is named, because the published recipes range from one cup to a big press. Only the steeping time is named. The screen shows the person\'s own amounts.',
   chemex: 'No dose, water or temperature is named: the published Chemex recipes range from small to very large carafes, so no range fits one person. Only the total time is named. The screen shows the person\'s own amounts.',
 };
 

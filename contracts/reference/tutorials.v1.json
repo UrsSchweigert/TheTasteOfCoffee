@@ -152,9 +152,14 @@
         "safety": true
       },
       {
-        "id": "cool_and_pour",
-        "picture": "tutorial_moka_pot_cool_and_pour",
+        "id": "cool_base",
+        "picture": "tutorial_moka_pot_cool_base",
         "safety": true
+      },
+      {
+        "id": "pour",
+        "picture": "tutorial_moka_pot_pour",
+        "safety": false
       }
     ],
     "batch_filter": [
@@ -229,6 +234,11 @@
         "id": "serve",
         "picture": "tutorial_cold_brew_serve",
         "safety": false
+      },
+      {
+        "id": "store",
+        "picture": "tutorial_cold_brew_store",
+        "safety": false
       }
     ],
     "v60": [
@@ -290,8 +300,13 @@
         "safety": false
       },
       {
-        "id": "stir_and_wait",
-        "picture": "tutorial_french_press_stir_and_wait",
+        "id": "stir",
+        "picture": "tutorial_french_press_stir",
+        "safety": false
+      },
+      {
+        "id": "wait",
+        "picture": "tutorial_french_press_wait",
         "safety": false
       },
       {
@@ -485,8 +500,8 @@
         "safety": false
       },
       {
-        "id": "stir_and_steep",
-        "picture": "tutorial_siphon_stir_and_steep",
+        "id": "stir",
+        "picture": "tutorial_siphon_stir",
         "safety": false
       },
       {

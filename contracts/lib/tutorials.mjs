@@ -23,11 +23,43 @@ export const loadTutorials = (path = TUTORIALS_FILE) => JSON.parse(readFileSync(
 export const loadTutorialTexts = (path = TUTORIAL_TEXTS_FILE) => JSON.parse(readFileSync(path, 'utf8'));
 export const loadRecipes = (path = RECIPES_FILE) => JSON.parse(readFileSync(path, 'utf8'));
 
-/** Words that make a line a safety line: hot, steam, flame, heat or pressure (en, de). */
+/** Words that make a line a safety line: hot, steam, flame, heat or pressure (en, de). Whole words; German words may be inflected. */
 export const SAFETY_WORDS = {
-  en: /\b(hot|steam|flame|heat|heater|boil|boiling|burn|pressure|squirts?)\b/i,
-  de: /(heiß|dampf|flamme|hitze|brenner|verbrenn|koch|druck|spritz)/i,
+  en: /\b(?:hot|steam|flames?|heat|heater|boil|boils|boiling|burn|burns|pressure|squirts?)\b/i,
+  de: /(?<![\p{L}])(?:heiß\p{L}*|dampf\p{L}*|flamme\p{L}*|hitze|brenner\p{L}*|verbrenn\p{L}*|koch\p{L}*|druck\p{L}*|spritz\p{L}*)/iu,
 };
+/** A safety line that says there is no hazard is refused. */
+export const NEGATED_SAFETY = {
+  en: /\b(?:no|without|never) (?:hot|heat|steam|flame|pressure)\b|\bnot hot\b/i,
+  de: /(?<![\p{L}])(?:kein\p{L}*|ohne) (?:wärme|hitze|dampf|flamme|heiß\p{L}*|druck)|nicht heiß/iu,
+};
+
+/** Number words are refused (write a digit range), except these exact phrases. */
+export const NUMBER_WORD_ALLOW_LIST = ['two or three rounds', 'three layers', 'zwei oder drei Runden', 'drei Lagen'];
+const NUMBER_WORDS = {
+  en: ['one hundred', 'hundred', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'twenty', 'thirty', 'forty', 'fifty', 'sixty'],
+  de: ['hundert', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf', 'zwanzig', 'dreißig', 'vierzig', 'fünfzig', 'sechzig'],
+};
+export function numberWordProblems(text, lang) {
+  let rest = text;
+  for (const phrase of NUMBER_WORD_ALLOW_LIST) rest = rest.split(phrase).join(' ');
+  const out = [];
+  for (const word of NUMBER_WORDS[lang]) {
+    if (new RegExp(`(?<![\\p{L}])${word}(?![\\p{L}])`, 'iu').test(rest)) out.push(`the number word "${word}" is not allowed; write a range with digits, or use the allow-list`);
+  }
+  return out;
+}
+
+/** Words after a gram range that say what is weighed: coffee (dose_g) or water or the cup (water_g, the output of a shot). */
+const COFFEE_WORDS = /(?<![\p{L}])(?:coffee|grounds|kaffee|pulver)/iu;
+const WATER_WORDS = /(?<![\p{L}])(?:water|wasser|cup|tasse)/iu;
+export function gramField(after) {
+  const c = after.search(COFFEE_WORDS);
+  const w = after.search(WATER_WORDS);
+  if (c === -1 && w === -1) return null;
+  if (w === -1 || (c !== -1 && c < w)) return 'dose_g';
+  return 'water_g';
+}
 
 /** Unit of a written range, and the recipe fields it can be measured against (minutes are turned into seconds). */
 export const UNITS = {
@@ -43,7 +75,7 @@ const toNumber = (n) => Number(n.replace(',', '.'));
 
 /** The ranges written in a text, as { from, to, unit }, and the digits left when they are cut out. */
 export function rangesIn(text) {
-  const ranges = [...text.matchAll(RANGE)].map((m) => ({ from: toNumber(m[1]), to: toNumber(m[2]), unit: m[3] }));
+  const ranges = [...text.matchAll(RANGE)].map((m) => ({ from: toNumber(m[1]), to: toNumber(m[2]), unit: m[3], after: text.slice(m.index + m[0].length, m.index + m[0].length + 40) }));
   const rest = text.replace(RANGE, '');
   return { ranges, rest };
 }
@@ -61,11 +93,17 @@ export function numberProblems(text, method, recipes) {
     const unit = UNITS[r.unit];
     const from = r.from * unit.factor;
     const to = r.to * unit.factor;
-    const fits = unit.fields.some((field) => {
+    let fields = unit.fields;
+    if (r.unit === 'g') {
+      const field = gramField(r.after);
+      if (!field) { out.push(`the range ${r.from} to ${r.to} g does not say whether it is coffee or water`); continue; }
+      fields = [field];
+    }
+    const fits = fields.some((field) => {
       const range = typical?.[field];
       return range && range.p10 <= from && from < to && to <= range.p90;
     });
-    if (!fits) out.push(`the range ${r.from} to ${r.to} ${r.unit} is not inside the 10th to 90th percentile of the reference recipes for ${method}`);
+    if (!fits) out.push(`the range ${r.from} to ${r.to} ${r.unit} is not inside the 10th to 90th percentile of the reference recipes for ${method} (${fields.join(' or ')})`);
   }
   for (const n of rest.match(/\d+(?:[.,]\d+)?/g) ?? []) out.push(`the number ${n} is not part of a range of the form "<a> to <b> <unit>"`);
   return out;
@@ -116,6 +154,8 @@ export function checkTutorials(file, texts, vocabulary, recipes, newestVersion =
         if (text.length > MAX_TEXT_LENGTH) problems.push(`${where}: ${lang} text has ${text.length} characters, the limit is ${MAX_TEXT_LENGTH}`);
         if (text !== text.trim() || /\s{2,}|[\r\n\t]/.test(text)) problems.push(`${where}: ${lang} text has stray white space`);
         for (const p of numberProblems(text, method, recipes)) problems.push(`${where}: ${lang} text: ${p}`);
+        for (const p of numberWordProblems(text, lang)) problems.push(`${where}: ${lang} text: ${p}`);
+        if (step.safety === true && NEGATED_SAFETY[lang].test(text)) problems.push(`${where}: flagged as a safety step, but the ${lang} text says there is no hazard`);
         if (step.safety === true && !SAFETY_WORDS[lang].test(text)) problems.push(`${where}: flagged as a safety step, but the ${lang} text has no hot, steam, flame, heat or pressure word`);
       }
     }

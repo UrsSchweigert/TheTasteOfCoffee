@@ -56,13 +56,14 @@ For the owner, before any pictures are made. Each step shows the English and the
 
 | # | Step | English | Deutsch |
 | --- | --- | --- | --- |
-| 1 | fill_base (safety) | Fill the bottom chamber with water up to just below the small valve. Hot water from a kettle saves time but makes the base hot to handle. | Fülle die untere Kammer mit Wasser bis knapp unter das kleine Ventil. Heißes Wasser spart Zeit, macht das Unterteil aber heiß beim Anfassen. |
+| 1 | fill_base (safety) | Fill the bottom chamber with water up to just below the small valve. Hot water from a kettle saves time but makes the base hot to handle. | Fülle die untere Kammer mit Wasser bis knapp unter das kleine Ventil. Heißes Wasser spart Zeit, aber das Unterteil wird heiß. |
 | 2 | add_funnel | Put the funnel basket into the base. Fill it with medium-fine ground coffee up to the rim. | Setze den Trichter in das Unterteil. Fülle ihn bis zum Rand mit mittelfein gemahlenem Kaffee. |
 | 3 | level_grounds | Level the grounds with your finger, without pressing them down. Brush stray grounds off the rim. | Streiche das Pulver mit dem Finger glatt, ohne es anzudrücken. Wische lose Kaffeereste vom Rand. |
 | 4 | screw_together (safety) | Screw the top on tightly. If the base is hot, hold it with a dry cloth. | Schraube das Oberteil fest auf. Ist das Unterteil heiß, halte es mit einem trockenen Tuch. |
 | 5 | heat_gently (safety) | Put the pot on a low to medium heat with the lid open. Keep the handle away from the flame. | Stelle die Kanne auf niedrige bis mittlere Hitze, den Deckel offen. Halte den Griff von der Flamme fern. |
 | 6 | watch_flow (safety) | When the coffee turns pale and starts to bubble, take the pot off the heat. Hot steam may escape. | Wird der Kaffee hell und beginnt zu blubbern, nimm die Kanne von der Hitze. Es kann heißer Dampf austreten. |
-| 7 | cool_and_pour (safety) | Cool the base under cold water to stop the brew. Do not unscrew the pot while it is hot. Stir the coffee, then pour. | Kühle das Unterteil kurz unter kaltem Wasser. Schraube die Kanne nicht auf, solange sie heiß ist. Rühre den Kaffee in der Kanne um, dann schenke ein. |
+| 7 | cool_base (safety) | Cool the base under cold water to stop the brew. Do not unscrew the pot while it is hot. | Kühle das Unterteil kurz unter kaltem Wasser, um das Brühen zu stoppen. Schraube die Kanne nicht auf, solange sie heiß ist. |
+| 8 | pour | Stir the coffee in the pot gently, then pour it into your cup. | Rühre den Kaffee in der Kanne sanft um und schenke ihn dann in deine Tasse ein. |
 
 ### Filter coffee
 
@@ -74,7 +75,7 @@ For the owner, before any pictures are made. Each step shows the English and the
 | 3 | fill_water | Fill the tank with fresh, cold water up to the line for the number of cups you want. | Fülle den Tank mit frischem, kaltem Wasser bis zur Markierung für die gewünschte Tassenzahl. |
 | 4 | close_and_start (safety) | Close the lid and press start. Hot water and steam rise inside, so keep your hands off the lid. | Schließe den Deckel und drücke Start. Innen steigen heißes Wasser und Dampf auf, lass die Hände vom Deckel. |
 | 5 | wait_for_brew | Wait until the machine has stopped dripping. Do not open it early. | Warte, bis die Maschine nicht mehr tropft. Öffne sie nicht zu früh. |
-| 6 | serve (safety) | Swirl the jug, then pour. The jug and the hot plate are hot; do not leave coffee on the plate for long. | Schwenke die Kanne und schenke ein. Kanne und Warmhalteplatte sind heiß; lass den Kaffee nicht lange darauf stehen. |
+| 6 | serve (safety) | Swirl the jug, then pour. The jug and the warming plate are hot; do not leave coffee on the plate for long. | Schwenke die Kanne und schenke ein. Kanne und Warmhalteplatte sind heiß; lass den Kaffee nicht lange darauf stehen. |
 | 7 | clean_up | Throw away the filter with the grounds and rinse the basket and the jug. | Wirf den Filter samt Kaffeesatz weg und spüle Korb und Kanne aus. |
 
 ### Cold brew
@@ -84,11 +85,12 @@ For the owner, before any pictures are made. Each step shows the English and the
 | --- | --- | --- | --- |
 | 1 | grind_coarse | Grind the coffee coarse, like rough sea salt. | Mahle den Kaffee grob, etwa wie grobes Meersalz. |
 | 2 | add_coffee | Put the ground coffee into a clean jar or a cold brew pitcher. | Gib den gemahlenen Kaffee in ein sauberes Glas oder eine Cold-Brew-Kanne. |
-| 3 | add_water | Pour cold water over the coffee until all of it is wet. No heat is needed. | Gieße kaltes Wasser über den Kaffee, bis alles nass ist. Du brauchst keine Wärme. |
+| 3 | add_water | Pour all the cold water of your recipe over the coffee and make sure every bit is wet. No heat is needed. | Gieße das ganze kalte Wasser deines Rezepts über den Kaffee und achte darauf, dass alles nass wird. Du brauchst keine Wärme. |
 | 4 | stir_and_cover | Stir gently once so no dry grounds are left, then close the lid. | Rühre einmal sanft um, damit kein trockenes Pulver bleibt, und schließe den Deckel. |
 | 5 | steep | Put the jar in the fridge and leave it for many hours, ideally overnight. | Stelle das Glas in den Kühlschrank und lass es viele Stunden stehen, am besten über Nacht. |
 | 6 | strain | Pour the coffee through a fine filter into a clean jar. Let it drip without pressing. | Gieße den Kaffee durch einen feinen Filter in ein sauberes Glas. Lass ihn tropfen, ohne zu drücken. |
-| 7 | serve | Serve it over ice, with a little cold water if it is too strong. Keep the rest cold and covered. Drink it within a few days. | Serviere ihn auf Eis, bei Bedarf mit etwas kaltem Wasser verdünnt. Bewahre den Rest kalt und abgedeckt auf. Trinke ihn innerhalb weniger Tage. |
+| 7 | serve | Serve it over ice, with a little cold water if it is too strong. | Serviere ihn auf Eis, bei Bedarf mit etwas kaltem Wasser verdünnt. |
+| 8 | store | Keep the rest cold and covered. Drink it within a few days. | Bewahre den Rest kalt und abgedeckt auf. Trinke ihn innerhalb weniger Tage. |
 
 ## Advanced methods: pour over and immersion
 
@@ -144,15 +146,19 @@ The water amount is not given as a range: the screen shows the amount of the per
 ### French press
 
 
+No dose or water amount is named, because the published recipes range from one cup to a big press. Only the steeping time is named. The screen shows the person's own amounts.
+
+
 | # | Step | English | Deutsch |
 | --- | --- | --- | --- |
 | 1 | heat_water (safety) | Heat water until it has just stopped boiling. Pour with care, because it is very hot. | Erhitze Wasser, bis es gerade aufgehört hat zu kochen. Gieße vorsichtig, denn es ist sehr heiß. |
 | 2 | warm_press | Rinse the empty press with a little hot water to warm it, then pour the water out. | Spüle die leere Kanne mit etwas heißem Wasser, um sie zu wärmen, und gieße es aus. |
-| 3 | add_coffee | Add 15 to 55 g of coarse ground coffee to the press. | Gib 15 bis 55 g grob gemahlenen Kaffee in die Kanne. |
-| 4 | pour_water | Pour 260 to 900 g of hot water over the coffee so that all of it is wet. | Gieße 260 bis 900 g heißes Wasser über den Kaffee, sodass alles nass wird. |
-| 5 | stir_and_wait | Stir once, put the lid on with the plunger up and wait 5 to 10 minutes. | Rühre einmal um, setze den Deckel mit hochgezogenem Stempel auf und warte 5 bis 10 Minuten. |
-| 6 | press_down (safety) | Press the plunger down slowly and steadily. Hold the handle, as the press is hot. | Drücke den Stempel langsam und gleichmäßig nach unten. Halte den Griff, denn die Kanne ist heiß. |
-| 7 | pour_at_once | Pour all the coffee into cups right away, so it does not keep brewing and turn bitter. | Gieße den ganzen Kaffee sofort in Tassen, damit er nicht weiterzieht und bitter wird. |
+| 3 | add_coffee | Add the amount of coarse ground coffee of your recipe to the press. | Gib die Menge grob gemahlenen Kaffee deines Rezepts in die Kanne. |
+| 4 | pour_water | Pour the hot water of your recipe over the coffee so that all of it is wet. | Gieße das heiße Wasser deines Rezepts über den Kaffee, sodass alles nass wird. |
+| 5 | stir | Stir once so that all the grounds are wet. | Rühre einmal um, damit alles Pulver nass ist. |
+| 6 | wait | Put the lid on with the plunger up and wait 5 to 10 minutes. | Setze den Deckel mit hochgezogenem Stempel auf und warte 5 bis 10 Minuten. |
+| 7 | press_down (safety) | Press the plunger down slowly and steadily. Hold the handle, as the press is hot. | Drücke den Stempel langsam und gleichmäßig nach unten. Halte den Griff, denn die Kanne ist heiß. |
+| 8 | pour_at_once | Pour all the coffee into cups right away, so it does not keep brewing and turn bitter. | Gieße den ganzen Kaffee sofort in Tassen, damit er nicht weiterzieht und bitter wird. |
 
 ### AeroPress
 
@@ -165,7 +171,7 @@ The water amount is not given as a range: the screen shows the amount of the per
 | 4 | add_coffee | Add 14 to 24 g of ground coffee through the funnel. | Gib 14 bis 24 g gemahlenen Kaffee durch den Trichter. |
 | 5 | pour_water | Pour hot water over the coffee until all of it is wet. Fill up to the mark you want. | Gieße heißes Wasser über den Kaffee, bis alles nass ist. Fülle bis zur gewünschten Markierung auf. |
 | 6 | stir | Stir gently a few times with the paddle, so the grounds and the water mix. | Rühre mit dem Paddel ein paar Mal sanft um, damit sich Pulver und Wasser mischen. |
-| 7 | press_gently (safety) | Insert the plunger and press down slowly and steadily so no hot water squirts out. The whole brew takes 90 to 190 seconds. | Setze den Stempel ein und drücke langsam und gleichmäßig, damit kein heißes Wasser herausspritzt. Der ganze Vorgang dauert 90 bis 190 Sekunden. |
+| 7 | press_gently (safety) | Insert the plunger and press down slowly and steadily so that hot water cannot squirt out. The whole brew takes 90 to 190 seconds. | Setze den Stempel ein und drücke langsam und gleichmäßig, damit heißes Wasser nicht herausspritzt. Der ganze Vorgang dauert 90 bis 190 Sekunden. |
 | 8 | clean_up | Take the cap off and push the used coffee out over the bin. Rinse the parts with water. | Nimm die Kappe ab und drücke den benutzten Kaffeesatz über dem Mülleimer heraus. Spüle die Teile mit Wasser ab. |
 
 ## Advanced methods: heat at the table
@@ -191,9 +197,9 @@ The water amount is not given as a range: the screen shows the amount of the per
 | --- | --- | --- | --- |
 | 1 | fill_lower (safety) | Pour 280 to 410 g of hot water into the lower bulb. Wipe the outside of the bulb dry before it goes over the heat. | Gieße 280 bis 410 g heißes Wasser in den unteren Kolben. Wische den Kolben außen trocken, bevor er über die Hitze kommt. |
 | 2 | set_upper | Put the filter into the upper chamber and set it on the lower bulb at a slight angle. | Setze den Filter in die obere Kammer und stelle sie leicht schräg auf den unteren Kolben. |
-| 3 | heat_up (safety) | Switch on the heat under the bulb. A wet bulb can crack, so keep it dry. Keep clear of the flame and never leave it alone. | Schalte die Hitze unter dem Kolben ein. Ein nasser Kolben kann springen, halte ihn trocken. Halte Abstand zum Brenner und lass sie nie unbeaufsichtigt. |
+| 3 | heat_up (safety) | Switch on the heat under the bulb. A wet bulb can crack, so keep it dry. Keep clear of the flame and never leave the siphon alone. | Schalte die Hitze unter dem Kolben ein. Ein nasser Kolben kann springen, halte ihn trocken. Halte Abstand zum Brenner und lass den Siphon nie unbeaufsichtigt. |
 | 4 | seal_upper | When the water starts to bubble, press the upper chamber down so it seals. The water then rises. | Beginnt das Wasser zu blubbern, drücke die obere Kammer nach unten, bis sie dicht sitzt. Dann steigt das Wasser. |
 | 5 | add_coffee | Once the water has risen, add 19 to 25 g of ground coffee. | Ist das Wasser aufgestiegen, gib 19 bis 25 g gemahlenen Kaffee hinzu. |
-| 6 | stir_and_steep | Turn the heat low and stir gently. Let the coffee steep for a short time while the grounds float on top. | Stelle die Hitze niedrig und rühre sanft um. Lass den Kaffee kurz ziehen, während das Pulver oben schwimmt. |
-| 7 | draw_down (safety) | Switch off the heat. The coffee flows back down through the filter. The glass stays very hot for a while. | Schalte die Hitze aus. Der Kaffee fließt durch den Filter nach unten zurück. Das Glas bleibt noch lange sehr heiß. |
-| 8 | serve | When the upper chamber is empty, lift it off with a cloth, put it down safely and pour the coffee. | Ist die obere Kammer leer, hebe sie mit einem Tuch ab, stelle sie sicher ab und schenke den Kaffee ein. |
+| 6 | stir | Stir gently so that all the grounds are wet. | Rühre sanft um, damit alles Pulver nass ist. |
+| 7 | draw_down (safety) | After a short steep, switch off the heat. The coffee flows back down through the filter. The glass stays very hot for a while. | Lass den Kaffee kurz ziehen und schalte dann die Hitze aus. Der Kaffee fließt durch den Filter nach unten zurück. Das Glas bleibt noch lange sehr heiß. |
+| 8 | serve | Pour the coffee from the lower bulb into your cup. Lift the empty upper chamber off with a cloth first and set it down safely. | Gieße den Kaffee aus dem unteren Kolben in deine Tasse. Hebe vorher die leere obere Kammer mit einem Tuch ab und stelle sie sicher ab. |
