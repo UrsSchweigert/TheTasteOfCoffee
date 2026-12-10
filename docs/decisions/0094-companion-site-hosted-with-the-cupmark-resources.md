@@ -202,3 +202,5 @@ So `CupmarkCfnExecution` is **not changed**: it is not split, `acm:*` stays on i
 ### Owner decision 2026-12-10: an explicit override for drafts
 
 The prod sync keeps refusing pages with `class="todo"` or `class="draft"` by default (point 6). The owner asked for an explicit override: `scripts/deploy/site-sync.sh prod --allow-drafts`, from the workflow input `allow_drafts` (boolean, default false). With it the script prints each such page with its number of markers as a warning (and a `::warning::` in the run) and publishes. The flag is refused for dev. The legal pages' lawyer gate (memory "one lawyer letter": prod stays gated) is the owner's to keep when choosing the override.
+
+Note (review, 2026-12-10): the deploy role trusts both the `dev` and the `prod` GitHub environment and IAM does not separate them (ADR 0018), so a job in the `dev` environment could also write to the prod site bucket. The owner's approval of each `prod` run is therefore the gate for the workflow, not for the role. Accepted as before; a `s3:ResourceAccount` condition on the upload statement is a later hardening.

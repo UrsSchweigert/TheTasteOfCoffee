@@ -114,7 +114,13 @@ done
 # 2. prod: no draft or open item goes to the real domain, unless the owner chose --allow-drafts.
 MARKER='class="([^"]* )?(todo|draft)( [^"]*)?"'
 if [[ "$STAGE" == "prod" ]]; then
-  drafts="$(cd "$SITE" && grep -rlE --include='*.html' "$MARKER" . | LC_ALL=C sort || true)"
+  set +e
+  found="$(cd "$SITE" && grep -rlE --include='*.html' "$MARKER" .)"
+  grep_rc=$?
+  set -e
+  # grep exits 1 when nothing matches; any other failure must not look like "no drafts".
+  if [[ $grep_rc -gt 1 ]]; then echo "The draft check failed (grep exit $grep_rc); nothing was published." >&2; exit 2; fi
+  drafts="$(printf '%s\n' "$found" | LC_ALL=C sed '/^$/d' | LC_ALL=C sort)"
   if [[ -n "$drafts" && $ALLOW_DRAFTS -eq 0 ]]; then
     echo "Refusing to publish to prod: these pages still have an open item (class=\"todo\") or a draft marker (class=\"draft\"):" >&2
     echo "$drafts" | sed 's|^\./|  site/|' >&2

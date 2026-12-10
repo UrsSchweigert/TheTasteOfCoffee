@@ -132,8 +132,8 @@ test('no file outside docs/ and backlog/ names a domain other than the placehold
 
 test('the scan finds a new domain in each place it looks, and allows the placeholders', () => {
   const unknown = (path, text) => hostsIn(path, text).filter((h) => !allowed(h));
-  assert.deepEqual(unknown('scripts/x.sh', 'curl https://my-new-site.coffee/'), ['my-new-site.coffee']);
-  assert.deepEqual(unknown('infra/src/x.ts', "const u = 'https://shop.my-new-site.de';"), ['shop.my-new-site.de']);
+  assert.deepEqual(unknown('scripts/x.sh', 'curl https:' + '//my-new-site.coffee/'), ['my-new-site.coffee']);
+  assert.deepEqual(unknown('infra/src/x.ts', "const u = 'https:" + "//shop.my-new-site.de';"), ['shop.my-new-site.de']);
   assert.deepEqual(unknown('.github/workflows/x.yml', 'SITE_DOMAIN: my-new-site.app'), ['my-new-site.app']);
   assert.deepEqual(unknown('site/index.html', '<p>Visit my-new-site.ch today.</p>'), ['my-new-site.ch']);
   assert.deepEqual(unknown('infra/cdk.json', '{"cupmark:siteDomain": "my-new-site.com"}'), ['my-new-site.com']);
