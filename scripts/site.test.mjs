@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
-const css = readFileSync(join(site, 'style.css'), 'utf8');
+const css = readFileSync(join(site, 'css', 'site.css'), 'utf8');
 
 // The pages, English path to German path. The German imprint is /de/impressum/.
 const MAP = {

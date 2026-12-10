@@ -12,7 +12,7 @@
   --on-accent: #fffbf4;   /* OnAccent */
   --espresso: #2a1810;    /* Espresso (same in both appearances) */
   --cream: #f3e3c8;       /* Cream (same in both appearances) */
-  --line: color-mix(in srgb, var(--text) 16%, var(--bg));
+  --line: #d6cec4;
   --radius: 16px;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
@@ -25,10 +25,12 @@
     --accent: #e0b27e;
     --amber: #e8942a;
     --on-accent: #1b120d;
+    --line: #403731;
   }
 }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
+img { max-width: 100%; height: auto; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 1rem/1.65 var(--font); }
 .wrap { max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }
 a { color: var(--accent); text-underline-offset: .2em; }
@@ -111,8 +113,8 @@ dd { margin: .2rem 0 0; }
 
 /* Product page: hero art, phone frames, feature rows, plans, bands. Pictures are img elements only. */
 .hero { position: relative; overflow: hidden; isolation: isolate; }
-.hero > .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .32; z-index: -2; }
-.hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--espresso) 0%, color-mix(in srgb, var(--espresso) 80%, transparent) 55%, color-mix(in srgb, var(--espresso) 45%, transparent) 100%); }
+.hero > .art { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: .32; z-index: -2; }
+.hero::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: -1; background: linear-gradient(90deg, #2a1810 0%, rgba(42, 24, 16, .8) 55%, rgba(42, 24, 16, .45) 100%); }
 .hero .kicker { color: var(--cream); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; font-size: .85rem; margin: 0 0 .75rem; }
 .hero .note { color: var(--cream); font-size: .95rem; margin: 1rem 0 0; }
 .button.off { background: transparent; border: 2px dashed var(--cream); color: var(--cream); cursor: not-allowed; gap: .6rem; }
@@ -132,10 +134,10 @@ dd { margin: .2rem 0 0; }
 .art-frame { margin: 0; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); box-shadow: 0 1rem 2rem rgba(0, 0, 0, .18); }
 .art-frame img { display: block; width: 100%; height: auto; }
 .steps { counter-reset: s; list-style: none; margin: 0; padding: 1.25rem; background: var(--espresso); color: var(--cream); border-radius: var(--radius); display: grid; gap: .6rem; }
-.steps li { counter-increment: s; display: flex; gap: .8rem; align-items: center; background: color-mix(in srgb, var(--cream) 10%, var(--espresso)); border-radius: 12px; padding: .7rem .9rem; max-width: none; }
+.steps li { counter-increment: s; display: flex; gap: .8rem; align-items: center; background: #3d2b21; border-radius: 12px; padding: .7rem .9rem; max-width: none; }
 .steps li::before { content: counter(s); flex: none; width: 1.9rem; height: 1.9rem; border-radius: 50%; background: var(--cream); color: var(--espresso); display: grid; place-items: center; font-weight: 700; }
 
-.band > .art { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .22; z-index: -1; }
+.band > .art { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; opacity: .22; z-index: -1; }
 .band h2 { margin-top: 0; font-size: 1.75rem; }
 .band p { color: var(--cream); }
 .band a:not(.button) { color: var(--cream); }
@@ -193,7 +195,7 @@ main > section { position: relative; }
 
 /* Tones: each section sets the variables its children use, so text and cards stay AA in both appearances */
 .tone-cream { --bg: var(--cream); --surface: #fffbf4; --text: #2b1d14; --muted: #54402f; --accent: #6b4428; --amber: #8a4f0c; --line: #d9c3a0; background: var(--cream); color: var(--text); }
-.tone-dark { --surface: color-mix(in srgb, var(--cream) 9%, var(--espresso)); --text: var(--cream); --muted: #dccdb6; --accent: var(--cream); --amber: #f0a64a; --line: color-mix(in srgb, var(--cream) 24%, var(--espresso)); background: var(--espresso); color: var(--cream); }
+.tone-dark { --surface: #3c2a20; --text: var(--cream); --muted: #dccdb6; --accent: var(--cream); --amber: #f0a64a; --line: #5a493c; background: var(--espresso); color: var(--cream); }
 .tone-plain { background: var(--bg); }
 .tone-cream .tag, .tone-dark .tag { color: var(--amber); }
 .tone-dark a:not(.button) { color: var(--cream); }

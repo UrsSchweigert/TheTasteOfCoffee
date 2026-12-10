@@ -9,7 +9,7 @@
 # Checks, in this order; the first failure is named and the exit code is 1:
 #   /          200, text/html, <html lang="en">
 #   /de/       200, <html lang="de">
-#   /style.css 200, text/css
+#   /css/site.css 200, text/css
 #   every https answer (also the 404s): the content security policy, HSTS, nosniff, X-Frame-Options
 #              DENY, Permissions-Policy and Referrer-Policy of ADR 0094 point 3, and no Set-Cookie
 #   http://    redirects to https://
@@ -82,7 +82,7 @@ expect_page() { # path status content-type-prefix body-regex
 
 expect_page "/" 200 "text/html" '<html lang="en">'
 expect_page "/de/" 200 "text/html" '<html lang="de">'
-expect_page "/style.css" 200 "text/css" ''
+expect_page "/css/site.css" 200 "text/css" ''
 
 # http redirects to https (no -L: the redirect itself is the answer).
 fetch "$HTTP_BASE" "/"
