@@ -8446,7 +8446,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Docs: the "defined but not applied yet" notes in `docs/design/title-screen-look.md`, `docs/design/home-element-system.md` and `ios/README.md` are removed.
 
 ### M14-T46 iOS: the number sheet opens tall, and a value shows that it can be tapped
-- status: todo (added 2026-12-10 from the owner's phone check of #456: on the phone the sheet opens over the lower half and hides the wheel, and nothing shows that the label or value can be tapped)
+- status: needs-mac-verification (built 2026-12-10 on the Mac, waits for the reviewer; added 2026-12-10 from the owner's phone check of #456: on the phone the sheet opens over the lower half and hides the wheel, and nothing shows that the label or value can be tapped)
 - owner: ios-engineer
 - batch: with M7-T143 (small iOS changes)
 - depends: M14-T15
@@ -8457,7 +8457,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Strings only through the catalogue (English and German). UI tests of the brew form updated; `scripts/check-ios-*.mjs` pass.
 
 ### M7-T143 iOS: What's new shows on every start of a new build until the user hides it for this version
-- status: todo (added 2026-12-10, owner request after the phone check of #484: "for every new build keep displaying it unless the user checks a hide for this version box")
+- status: needs-mac-verification (built 2026-12-10 on the Mac, waits for the reviewer; added 2026-12-10, owner request after the phone check of #484: "for every new build keep displaying it unless the user checks a hide for this version box")
 - owner: ios-engineer
 - batch: with M14-T46
 - depends: M7-T136
