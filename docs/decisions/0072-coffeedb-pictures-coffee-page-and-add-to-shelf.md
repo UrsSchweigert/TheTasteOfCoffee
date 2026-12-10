@@ -3,6 +3,7 @@
 - Date: 2026-12-07
 - Status: accepted (lead, ADR 0014, on the planner's recommendation; no cloud cost). Production use waits for the lawyer (#37) and CoffeeDB's written reply (#242), as the lookup itself does (ADR 0067). Owner points are under "For the owner". None blocks the dev work.
 - Decided by: owner (the requests below, 2026-12-07); lead (the design, ADR 0014).
+- 2026-12-10: [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md): the coffee page, "Add to shelf" and `GET /catalogue_pictures/{image_id}` need paid access; the picture function checks the entitlement too.
 - Amends: ADR 0067 (the addendum of 2026-12-05 "Coffees picked from CoffeeDB have no picture for now", and "No image is copied or re-hosted" stays true) and ADR 0070 point 2.3 (the roaster page is no longer one tap target per coffee and is no longer without a way to save).
 
 ## Context
