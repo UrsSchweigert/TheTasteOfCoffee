@@ -33,8 +33,12 @@
 // after it, every version; with photos to delete and no photo store configured the
 // write fails closed (500, nothing written).
 //
-// Not written here: brand links and contributors of the same contract (M7, M8-T12),
-// and the verify of a bean (M4-T41).
+// Confirming a `suggest_verify` proposal (M4-T41) verifies the bean: one transaction holds the spent
+// confirmation, the closing marker of the proposal, the bean item rewritten as verified (conditional on
+// it still being unverified and unchanged since the dry run) and the audit record `verify`. The users'
+// picks become the operator attributes, because the rules checked them; the bean leaves the review queue.
+//
+// Not written here: brand links and contributors of the same contract (M7, M8-T12).
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
@@ -157,7 +161,8 @@ const PlanGuard = z.strictObject({ fingerprint: z.string() });
 const ThresholdGuard = z.strictObject({ from: ThresholdValueSchema, stored: z.boolean() });
 /** `revision` is null when the registry item does not exist, 0 when it exists without a revision. */
 const PlacementGuard = z.strictObject({ revision: z.number().int().min(0).nullable() });
-const ProposalGuard = z.strictObject({ from: BeanStateSchema.optional() });
+/** `from`: the bean's moderation state (hide or block). `read`: the version of the bean item a verify was planned from (`updatedAt`, empty when it has none). */
+const ProposalGuard = z.strictObject({ from: BeanStateSchema.optional(), read: z.string().optional() });
 
 const ModeratedItem = z.object({ state: z.enum(['hidden', 'blocked']) });
 const RegistryItem = z.object({
@@ -507,18 +512,21 @@ export class AdminWriteRepository implements AdminWriteStore {
   }
 
   /** What confirming or rejecting the proposal would do, or undefined (with the reason) when it is not an open, decidable proposal. */
-  async #plan(decision: ProposalDecisionBody): Promise<{ kind: 'ok'; record: z.infer<typeof AuditRecordSchema>; target: BeanState | undefined } | { kind: 'not_found' } | { kind: 'invalid' } | { kind: 'closed' }> {
+  async #plan(decision: ProposalDecisionBody): Promise<{ kind: 'ok'; record: z.infer<typeof AuditRecordSchema>; target: BeanState | undefined; verify: boolean } | { kind: 'not_found' } | { kind: 'invalid' } | { kind: 'closed' }> {
     if (!IdSchema.safeParse(decision.proposal_id).success) return { kind: 'invalid' };
     const record = await this.#record(decision.proposal_id);
     if (record === undefined) return { kind: 'not_found' };
     if (record.mode !== 'proposed' || record.actor === 'operator') return { kind: 'invalid' };
     if (decision.confirm) {
-      // A brand link is applied only by the brand route (ADR 0051); a verify is not written here (M4-T41).
+      // A brand link is applied only by the brand route (ADR 0051). A verify verifies the bean (M4-T41).
+      if (record.decision_id === 'suggest_verify' && record.subject_kind === 'bean') {
+        return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target: undefined, verify: true };
+      }
       const target = PROPOSAL_TARGET[record.decision_id];
       if (BRAND_LINK_DECISIONS.has(record.decision_id) || target === undefined || record.subject_kind !== 'bean') return { kind: 'invalid' };
-      return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target };
+      return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target, verify: false };
     }
-    return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target: undefined };
+    return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target: undefined, verify: false };
   }
 
   public async dryRunProposal(operator: string, decision: ProposalDecisionBody, binding: Binding): Promise<DryRunResult> {
@@ -528,7 +536,14 @@ export class AdminWriteRepository implements AdminWriteStore {
     if (plan.kind === 'closed') return { kind: 'invalid' };
     if (plan.kind !== 'ok') return plan;
     // No confirmation for a record the write could not describe (a subject id that does not fit its kind).
-    if (this.#audit(operator, { decision: plan.target === undefined ? 'reject_proposal' : 'confirm_proposal', subject: { kind: plan.record.subject_kind, id: plan.record.subject_id }, reason: decision.reason_id, overrides: plan.record.audit_id }) === undefined) return { kind: 'invalid' };
+    if (this.#audit(operator, { decision: plan.verify ? 'verify' : plan.target === undefined ? 'reject_proposal' : 'confirm_proposal', subject: { kind: plan.record.subject_kind, id: plan.record.subject_id }, reason: decision.reason_id, overrides: plan.record.audit_id }) === undefined) return { kind: 'invalid' };
+    if (plan.verify) {
+      const bean = await this.#unverifiedBean(plan.record.subject_id);
+      if (bean === undefined) return { kind: 'not_found' };
+      // A bean that is verified (or rejected) already has nothing to verify.
+      if (bean.status !== 'unverified') return { kind: 'invalid' };
+      return this.#issue(operator, binding, { read: bean.read }, { items_affected: 2 });
+    }
     if (plan.target === undefined) return this.#issue(operator, binding, {}, { items_affected: 1 });
     if (!(await this.#beanExists(plan.record.subject_id))) return { kind: 'not_found' };
     const from = await this.#moderation(plan.record.subject_id);
@@ -548,7 +563,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     const { record } = plan;
     const confirmed = plan.target !== undefined;
     const written = this.#audit(operator, {
-      decision: confirmed ? 'confirm_proposal' : 'reject_proposal',
+      decision: plan.verify ? 'verify' : confirmed ? 'confirm_proposal' : 'reject_proposal',
       subject: { kind: record.subject_kind, id: record.subject_id },
       reason: decision.reason_id,
       overrides: record.audit_id,
@@ -568,8 +583,34 @@ export class AdminWriteRepository implements AdminWriteStore {
         items.push(...this.#moderate(record.subject_id, from, to, written.audit_id, written.at));
       }
     }
+    if (plan.verify) {
+      const bean = await this.#unverifiedBean(record.subject_id);
+      if (bean === undefined) return { kind: 'not_found' };
+      // The bean moved since the dry run, or was verified meanwhile: the confirmation is stale.
+      if (bean.status !== 'unverified' || bean.read !== guard.data.read) return { kind: 'refused' };
+      // The sparse queue attributes go: the bean leaves the review queue.
+      const rest = Object.fromEntries(Object.entries(bean.item).filter(([name]) => name !== 'gsi1pk' && name !== 'gsi1sk'));
+      items.push({
+        Put: {
+          TableName: this.#table,
+          Item: { ...rest, status: 'verified', operatorAttributes: bean.item.pickedAttributes ?? {}, updatedAt: written.at },
+          ConditionExpression: bean.read === '' ? '#status = :unverified AND attribute_not_exists(updatedAt)' : '#status = :unverified AND updatedAt = :read',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: bean.read === '' ? { ':unverified': 'unverified' } : { ':unverified': 'unverified', ':read': bean.read },
+        },
+      });
+    }
     items.push(...this.#auditPuts(written));
     return (await this.#commit(items)) ? { kind: 'ok', auditId: written.audit_id } : { kind: 'refused' };
+  }
+
+  /** The bean item as stored, its status and its version (`updatedAt`, empty when it has none); undefined when there is no such bean. */
+  async #unverifiedBean(beanId: string): Promise<{ item: Item; status: string; read: string } | undefined> {
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: beanMetaKey(beanId), ConsistentRead: true }));
+    const item = result.Item;
+    if (item === undefined) return undefined;
+    if (typeof item.status !== 'string') throw new CorruptItemError('stored bean is invalid');
+    return { item, status: item.status, read: typeof item.updatedAt === 'string' ? item.updatedAt : '' };
   }
 
   async #overridable(override: OverrideBody): Promise<{ kind: 'ok'; record: z.infer<typeof AuditRecordSchema> } | { kind: 'not_found' } | { kind: 'invalid' } | { kind: 'closed' }> {

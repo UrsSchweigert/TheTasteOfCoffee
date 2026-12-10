@@ -34,6 +34,8 @@ export type { AuditRepositoryOptions } from './audit-repository.ts';
 export { NOTIFICATION_MARKER_TTL_SECONDS, SubscriptionRepository } from './subscription-repository.ts';
 export type { ClaimOutcome, NotificationOutcome, SubscriptionRepositoryOptions, SubscriptionWrite } from './subscription-repository.ts';
 export { AUDIT_MONTHS, AdminRepository, MAX_COUNTER_DAYS, MAX_COUNTER_ITEMS, MAX_QUERIES_PER_PAGE } from './admin-repository.ts';
+export { ValidationRepository } from './validation-repository.ts';
+export type { ValidationPage, ValidationRepositoryOptions, ValidationStore } from './validation-repository.ts';
 export { AdminWriteRepository, CONFIRMATION_TTL_MS } from './admin-write-repository.ts';
 export type { AdminWriteRepositoryOptions, AdminWriteStore } from './admin-write-repository.ts';
 export type { AccountView, AdminPage, AdminReadStore, AdminRepositoryOptions, AuditFilter, AuditQuery, ItemCountsOfAccount, ModeratedBean } from './admin-repository.ts';

@@ -159,15 +159,19 @@ export class AdminTable {
       .filter((item) => text(item[partitionAttribute]) === partition && inRange(text(item[sortAttribute])))
       .sort((a, b) => (text(a[sortAttribute]) < text(b[sortAttribute]) ? -1 : text(a[sortAttribute]) > text(b[sortAttribute]) ? 1 : 0));
     if (input.ScanIndexForward === false) rows = rows.reverse();
-    const start: unknown = input.ExclusiveStartKey?.sk;
+    // On the index the position is the index's sort attribute (the table's sort key is the same for every bean).
+    const start: unknown = indexed ? input.ExclusiveStartKey?.gsi1sk : input.ExclusiveStartKey?.sk;
     if (typeof start === 'string') {
-      const at = rows.findIndex((row) => text(row.sk) === start);
+      const at = rows.findIndex((row) => text(row[sortAttribute]) === start);
       rows = rows.slice(at + 1);
     }
     const limited = input.Limit === undefined ? rows : rows.slice(0, input.Limit);
     const last = limited[limited.length - 1];
     const more = input.Limit !== undefined && limited.length === input.Limit;
-    const page = { Count: limited.length, ...(more && last !== undefined ? { LastEvaluatedKey: { pk: last.pk, sk: last.sk } } : {}) };
+    const page = {
+      Count: limited.length,
+      ...(more && last !== undefined ? { LastEvaluatedKey: indexed ? { pk: last.pk, sk: last.sk, gsi1pk: last.gsi1pk, gsi1sk: last.gsi1sk } : { pk: last.pk, sk: last.sk } } : {}),
+    };
     return input.Select === 'COUNT' ? page : { ...page, Items: limited.map((row) => structuredClone(row)) };
   }
 }

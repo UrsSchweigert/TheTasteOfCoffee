@@ -3599,7 +3599,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - Not deployed by this task.
 
 ### M4-T41 On-demand bean validation (rules first, optional model)
-- status: todo (T35 and T37 are done, 2026-12-09; owner chose rules only first on 2026-12-01: build the rules part; the optional model step stays unapproved and is not built)
+- status: in-progress (2026-12-10, branch `task/m4-t41-bean-validation`; built: the rules (`backend/src/admin/validation/rules.ts`), the run with its dry-run count (`runner.ts`, `repository/validation-repository.ts`), and the confirmation of a `suggest_verify` proposal; NOT built: the route and the admin page button that start a run, which need a contract change first (`contract-keeper`: a `POST /admin/bean_validation_runs` and its `/dry_run`, or the lead's chosen shape), then infra for the run function; the optional model step stays unapproved and is not built)
 - owner: backend-engineer
 - needs: human. If the owner wants the model: enable model access in the AWS console for the chosen model in the EU region, confirm the EU inference profile counts as inside the EU, set the per-run item cap and the monthly cost ceiling. The rules part needs no approval and can be built first.
 - depends: M4-T35, M4-T37
@@ -5768,7 +5768,7 @@ A batch starts when every dependency outside it is done; inside it the tasks are
 - note (2026-12-09, backend-engineer, branch `task/m8-t10-curated-backend`): built, waits for review. `Repository.curatedRevisions` (one `BatchGetItem` per 100 distinct beans, projection `pk, curated.revision`, unprocessed keys retried up to 8 requests with a jittered wait, then `CuratedRevisionsUnavailableError`, 500); the shelf resource joins `curated_revision` on list, get, create and replace. Judgement calls: the server picks no field, so "one test per field" checks that each source stays in its own group (the order is the app's, M8-T20); `visible()` also drops a stray `curated` from a catalogue-coffee bean; a draft bean is 404. Tests: `test/api/curated-reads.test.ts` (22); the existing catalogue tests pass unchanged.
 
 ### M8-T10 Backend: operator creates, edits, overwrites, publishes and rejects entries
-- status: in-progress (built on branch `task/m8-t10-curated-backend`, waits for the reviewer)
+- status: done (merged in #494, commit 835ab834)
 - owner: backend-engineer
 - batch: backend-1
 - depends: M8-T8, M4-T37
