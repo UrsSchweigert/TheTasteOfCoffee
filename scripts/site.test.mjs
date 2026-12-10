@@ -250,7 +250,7 @@ for (const [url, lang] of all) {
       assert.match(tag, /\sheight="\d+"/, tag);
       const src = tag.match(/\ssrc="([^"]+)"/)?.[1];
       assert.ok(src && src.startsWith('/assets/') && existsSync(assetPath(src)), `no local file for ${tag}`);
-      if (i > 1) assert.match(tag, /loading="lazy"/, `below the fold (after the two hero pictures), not lazy: ${tag}`);
+      if (i > 2) assert.match(tag, /loading="lazy"/, `below the fold (after the three hero pictures), not lazy: ${tag}`);
     });
     // a CSS phone frame is one role="img" box with the described picture inside
     for (const m of html.matchAll(/<div class="phone[^"]*"([^>]*)>(.*?)<\/div>/g)) {
