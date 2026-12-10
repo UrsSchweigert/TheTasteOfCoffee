@@ -1,4 +1,393 @@
 {
-  "style": "Flat illustrated vector style picture, soft warm palette of cream, caramel amber and dark espresso brown on a plain dark brown background, simple rounded shapes, gentle flat shading, one clear action, centred composition, no person, no hands, no brand, no logo, no text, no letters, no numbers.",
-  "pictures": {}
+  "style": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels.",
+  "pictures": {
+    "tutorial_fully_automatic_fill_water": {
+      "prompt": "a countertop bean-to-cup coffee machine with its clear water tank lifted half out of the back, a plain water jug pouring cold water into the tank.",
+      "seed": 15001
+    },
+    "tutorial_fully_automatic_fill_beans": {
+      "prompt": "a bean-to-cup coffee machine with its top lid open, roasted coffee beans pouring from a small scoop into the bean hopper.",
+      "seed": 15002
+    },
+    "tutorial_fully_automatic_choose_strength": {
+      "prompt": "close view of a coffee machine front with one round strength dial turned to a high position, small bean icons in a row of increasing size beside the dial.",
+      "seed": 15003
+    },
+    "tutorial_fully_automatic_choose_amount": {
+      "prompt": "close view of a coffee machine front with a round amount dial turned to a middle position, three little cup shapes of growing size drawn beside it.",
+      "seed": 15004
+    },
+    "tutorial_fully_automatic_place_cup": {
+      "prompt": "a coffee machine with a white cup under the height-adjustable spout, the spout lowered just above the cup rim, small arrows showing the spout moving down.",
+      "seed": 15005
+    },
+    "tutorial_fully_automatic_start_brew": {
+      "prompt": "a coffee machine with one lit start button, a stream of coffee falling from the spout into a cup, curls of steam rising.",
+      "seed": 15006
+    },
+    "tutorial_fully_automatic_clean_up": {
+      "prompt": "a coffee machine with its drip tray and grounds container pulled out and placed beside it under a running tap.",
+      "seed": 15007
+    },
+    "tutorial_pod_machine_fill_water": {
+      "prompt": "a small capsule coffee machine with its water tank lifted off the back, a plain jug pouring cold water into the tank.",
+      "seed": 15008
+    },
+    "tutorial_pod_machine_heat_up": {
+      "prompt": "a small capsule coffee machine with a power button and one glowing ready light, a few faint warm waves above it.",
+      "seed": 15009
+    },
+    "tutorial_pod_machine_open_lid": {
+      "prompt": "a small capsule coffee machine with its lid open upwards, one used capsule lifted out of the holder, an empty bin beside it.",
+      "seed": 15010
+    },
+    "tutorial_pod_machine_insert_pod": {
+      "prompt": "a small capsule coffee machine with open lid, a new capsule being dropped into the holder, an arrow pointing down.",
+      "seed": 15011
+    },
+    "tutorial_pod_machine_place_cup": {
+      "prompt": "a small capsule coffee machine with a small white cup standing on the drip tray under the spout.",
+      "seed": 15012
+    },
+    "tutorial_pod_machine_choose_amount": {
+      "prompt": "the top of a capsule coffee machine with two round buttons, one for a small and one for a large cup, the small one lit.",
+      "seed": 15013
+    },
+    "tutorial_pod_machine_start_brew": {
+      "prompt": "a small capsule coffee machine with its lid closed, coffee streaming into a cup, light steam rising.",
+      "seed": 15014
+    },
+    "tutorial_pod_machine_clean_up": {
+      "prompt": "a capsule coffee machine drip tray and water tank rinsed under a running tap, droplets falling.",
+      "seed": 15015
+    },
+    "tutorial_espresso_warm_up": {
+      "prompt": "a classic espresso machine with a lit power light and an empty portafilter resting in the group head, faint heat waves.",
+      "seed": 15016
+    },
+    "tutorial_espresso_weigh_dose": {
+      "prompt": "a small digital kitchen scale with an empty portafilter basket on it, ground coffee being poured into the basket from a small cup, a plain number-free display.",
+      "seed": 15017
+    },
+    "tutorial_espresso_level_and_tamp": {
+      "prompt": "a portafilter held on a mat with a metal tamper pressing straight down on the grounds, a downward arrow above the tamper.",
+      "seed": 15018
+    },
+    "tutorial_espresso_flush_group": {
+      "prompt": "the front of an espresso machine group head releasing a short burst of water, droplets falling onto the drip tray, steam.",
+      "seed": 15019
+    },
+    "tutorial_espresso_lock_in": {
+      "prompt": "a portafilter being turned into the group head of an espresso machine, a curved arrow showing the twist, a clean basket rim.",
+      "seed": 15020
+    },
+    "tutorial_espresso_pull_shot": {
+      "prompt": "an espresso cup on a small scale under a portafilter, a thin dark stream of espresso with a crema top falling into the cup.",
+      "seed": 15021
+    },
+    "tutorial_espresso_clean_up": {
+      "prompt": "a portafilter knocked out over a knock box, a round used coffee puck falling out, a brush and a rinsed basket beside it.",
+      "seed": 15022
+    },
+    "tutorial_moka_pot_fill_base": {
+      "prompt": "a stovetop moka pot opened into its bottom chamber, water poured in from a small kettle up to just below the small safety valve.",
+      "seed": 15023
+    },
+    "tutorial_moka_pot_add_funnel": {
+      "prompt": "a moka pot base with the funnel basket set in, ground coffee spooned in up to the rim.",
+      "seed": 15024
+    },
+    "tutorial_moka_pot_level_grounds": {
+      "prompt": "the funnel basket of a moka pot full of ground coffee, a fingertip-sized flat tool levelling the top, a small brush sweeping grounds off the rim.",
+      "seed": 15025
+    },
+    "tutorial_moka_pot_screw_together": {
+      "prompt": "the top half of a moka pot being screwed onto the base, a curved arrow showing the turn, a folded cloth around the base.",
+      "seed": 15026
+    },
+    "tutorial_moka_pot_heat_gently": {
+      "prompt": "a moka pot with its lid open on a small stove burner with a low blue flame, the handle pointing away from the flame.",
+      "seed": 15027
+    },
+    "tutorial_moka_pot_watch_flow": {
+      "prompt": "a moka pot with open lid and pale foamy coffee bubbling up the centre column, wisps of steam, the burner turned low.",
+      "seed": 15028
+    },
+    "tutorial_moka_pot_cool_base": {
+      "prompt": "the base of a moka pot standing in a shallow sink under a stream of cold water, steam puffing up.",
+      "seed": 15029
+    },
+    "tutorial_moka_pot_pour": {
+      "prompt": "a moka pot tilted to pour dark coffee into a small white cup, a spoon resting beside it.",
+      "seed": 15030
+    },
+    "tutorial_batch_filter_place_filter": {
+      "prompt": "a drip coffee machine with its filter basket pulled out, a paper filter being placed into the basket, the seam folded flat.",
+      "seed": 15031
+    },
+    "tutorial_batch_filter_add_coffee": {
+      "prompt": "a paper filter in a filter basket, medium ground coffee spooned in, small shake arrows at the sides of the basket.",
+      "seed": 15032
+    },
+    "tutorial_batch_filter_fill_water": {
+      "prompt": "the open water reservoir of a drip coffee machine being filled from a jug, a level line mark on the side of the tank.",
+      "seed": 15033
+    },
+    "tutorial_batch_filter_close_and_start": {
+      "prompt": "a drip coffee machine with its lid closed, one lit start button, steam rising from the lid edge.",
+      "seed": 15034
+    },
+    "tutorial_batch_filter_wait_for_brew": {
+      "prompt": "a drip coffee machine with coffee dripping steadily from the basket into a glass jug on the warming plate.",
+      "seed": 15035
+    },
+    "tutorial_batch_filter_serve": {
+      "prompt": "a glass jug lifted from a drip coffee machine pouring coffee into a mug, the empty warming plate glowing warm.",
+      "seed": 15036
+    },
+    "tutorial_batch_filter_clean_up": {
+      "prompt": "a used paper filter full of grounds dropped into a bin, the empty basket and glass jug beside a running tap.",
+      "seed": 15037
+    },
+    "tutorial_cold_brew_grind_coarse": {
+      "prompt": "a hand grinder with a handle and coarse ground coffee in the cup beneath it, a pile of coarse grounds beside it.",
+      "seed": 15038
+    },
+    "tutorial_cold_brew_add_coffee": {
+      "prompt": "a clean glass jar on a counter with coarse coffee grounds being spooned into it.",
+      "seed": 15039
+    },
+    "tutorial_cold_brew_add_water": {
+      "prompt": "a glass jar of coffee grounds with cold water poured in from a pitcher, ice-blue water drops, no heat.",
+      "seed": 15040
+    },
+    "tutorial_cold_brew_stir_and_cover": {
+      "prompt": "a glass jar of coffee and water with a long spoon stirring, a lid hovering above ready to close.",
+      "seed": 15041
+    },
+    "tutorial_cold_brew_steep": {
+      "prompt": "a closed glass jar sitting on a refrigerator shelf with a small clock face without numbers beside it, a crescent moon in the corner.",
+      "seed": 15042
+    },
+    "tutorial_cold_brew_strain": {
+      "prompt": "a fine mesh filter over a clean jar, dark cold coffee slowly dripping through it.",
+      "seed": 15043
+    },
+    "tutorial_cold_brew_serve": {
+      "prompt": "a tall glass full of ice cubes with dark cold brew coffee poured in, a small jug of water beside it.",
+      "seed": 15044
+    },
+    "tutorial_cold_brew_store": {
+      "prompt": "a covered glass bottle of cold brew coffee standing in a refrigerator, snowflake shapes around it.",
+      "seed": 15045
+    },
+    "tutorial_v60_heat_water": {
+      "prompt": "a gooseneck kettle on a stove with steam from the spout, a plain thermometer standing in view without numbers.",
+      "seed": 15046
+    },
+    "tutorial_v60_rinse_filter": {
+      "prompt": "a conical ceramic dripper with a paper filter on a glass server, hot water being poured around the filter.",
+      "seed": 15047
+    },
+    "tutorial_v60_add_coffee": {
+      "prompt": "a conical dripper with a paper filter, medium ground coffee spooned in, a small shake arrow.",
+      "seed": 15048
+    },
+    "tutorial_v60_bloom": {
+      "prompt": "a conical dripper with a flat bed of coffee, a small amount of water poured on it, the coffee bed puffed up like a dome.",
+      "seed": 15049
+    },
+    "tutorial_v60_pour_slowly": {
+      "prompt": "a gooseneck kettle pouring a thin stream in small circles onto the coffee in a conical dripper, a spiral arrow above.",
+      "seed": 15050
+    },
+    "tutorial_v60_wait_for_drain": {
+      "prompt": "a conical dripper on a glass server, coffee dripping through, a plain stopwatch without numbers beside it.",
+      "seed": 15051
+    },
+    "tutorial_v60_serve": {
+      "prompt": "a glass server of fresh coffee being swirled and poured into a white cup, the dripper set aside.",
+      "seed": 15052
+    },
+    "tutorial_french_press_heat_water": {
+      "prompt": "a kettle with steam rising from the spout next to an empty french press.",
+      "seed": 15053
+    },
+    "tutorial_french_press_warm_press": {
+      "prompt": "an empty glass french press with a little hot water being swirled in it, a kettle beside it.",
+      "seed": 15054
+    },
+    "tutorial_french_press_add_coffee": {
+      "prompt": "a glass french press with the plunger removed, coarse ground coffee spooned in.",
+      "seed": 15055
+    },
+    "tutorial_french_press_pour_water": {
+      "prompt": "hot water poured from a kettle into a glass french press over the coffee, steam rising.",
+      "seed": 15056
+    },
+    "tutorial_french_press_stir": {
+      "prompt": "a long spoon stirring the coffee and water in a glass french press, a circular arrow.",
+      "seed": 15057
+    },
+    "tutorial_french_press_wait": {
+      "prompt": "a glass french press with the lid on and the plunger up, a plain timer dial without numbers beside it.",
+      "seed": 15058
+    },
+    "tutorial_french_press_press_down": {
+      "prompt": "a french press with the plunger being pushed slowly down, a downward arrow above the knob.",
+      "seed": 15059
+    },
+    "tutorial_french_press_pour_at_once": {
+      "prompt": "a french press tilted pouring all its coffee into two white cups.",
+      "seed": 15060
+    },
+    "tutorial_aeropress_heat_water": {
+      "prompt": "a kettle with steam rising next to an aeropress standing on a counter.",
+      "seed": 15061
+    },
+    "tutorial_aeropress_rinse_filter": {
+      "prompt": "a small paper filter in the cap of an aeropress, hot water poured through it into a cup.",
+      "seed": 15062
+    },
+    "tutorial_aeropress_attach_cap": {
+      "prompt": "the aeropress chamber with the cap being screwed on, standing on a sturdy mug.",
+      "seed": 15063
+    },
+    "tutorial_aeropress_add_coffee": {
+      "prompt": "ground coffee being poured through a small funnel into an aeropress chamber standing on a mug.",
+      "seed": 15064
+    },
+    "tutorial_aeropress_pour_water": {
+      "prompt": "hot water poured from a kettle into an aeropress chamber up to a mark line.",
+      "seed": 15065
+    },
+    "tutorial_aeropress_stir": {
+      "prompt": "a flat paddle stirring the coffee in the aeropress chamber, a circular arrow.",
+      "seed": 15066
+    },
+    "tutorial_aeropress_press_gently": {
+      "prompt": "the plunger being pressed slowly into the aeropress chamber on a mug, a downward arrow, dark coffee dripping into the mug.",
+      "seed": 15067
+    },
+    "tutorial_aeropress_clean_up": {
+      "prompt": "the aeropress cap off and the used coffee puck pushed out of the chamber into a bin, a tap rinsing the parts.",
+      "seed": 15068
+    },
+    "tutorial_chemex_heat_water": {
+      "prompt": "a kettle with steam rising beside an hourglass-shaped glass chemex carafe with a wooden collar.",
+      "seed": 15069
+    },
+    "tutorial_chemex_fold_filter": {
+      "prompt": "a square paper filter being opened into a cone, the thick three-layer side facing a pouring spout on a chemex.",
+      "seed": 15070
+    },
+    "tutorial_chemex_rinse_filter": {
+      "prompt": "a paper filter in a chemex with hot water poured through it, the rinse water collecting in the carafe.",
+      "seed": 15071
+    },
+    "tutorial_chemex_add_coffee": {
+      "prompt": "medium coarse coffee grounds spooned into the paper cone of a chemex, a small shake arrow.",
+      "seed": 15072
+    },
+    "tutorial_chemex_bloom": {
+      "prompt": "a chemex with a flat bed of coffee and a small amount of water poured on top, the bed puffed like a dome.",
+      "seed": 15073
+    },
+    "tutorial_chemex_pour_slowly": {
+      "prompt": "a gooseneck kettle pouring in slow circles into a chemex, a spiral arrow, coffee gathering in the carafe.",
+      "seed": 15074
+    },
+    "tutorial_chemex_serve": {
+      "prompt": "the paper filter being lifted from the chemex by its top, the carafe held by the wooden collar, a cup beside it.",
+      "seed": 15075
+    },
+    "tutorial_kalita_heat_water": {
+      "prompt": "a gooseneck kettle with steam on a stove, a plain thermometer in view without numbers.",
+      "seed": 15076
+    },
+    "tutorial_kalita_rinse_filter": {
+      "prompt": "a flat-bottom dripper with a ruffled wave filter, hot water poured through it into a glass server.",
+      "seed": 15077
+    },
+    "tutorial_kalita_add_coffee": {
+      "prompt": "a flat-bottom dripper with a wave filter, medium ground coffee spooned in, small shake arrows.",
+      "seed": 15078
+    },
+    "tutorial_kalita_bloom": {
+      "prompt": "a flat-bottom dripper with a bed of coffee and a small amount of water poured on it, the bed puffed up.",
+      "seed": 15079
+    },
+    "tutorial_kalita_pour_in_rounds": {
+      "prompt": "a gooseneck kettle pouring slow circles into a flat-bottom dripper, three small ring marks showing the rounds.",
+      "seed": 15080
+    },
+    "tutorial_kalita_wait_for_drain": {
+      "prompt": "a flat-bottom dripper on a glass server, coffee dripping through, a plain stopwatch without numbers beside it.",
+      "seed": 15081
+    },
+    "tutorial_kalita_serve": {
+      "prompt": "a glass server of coffee being swirled and poured into a cup, the flat-bottom dripper set aside.",
+      "seed": 15082
+    },
+    "tutorial_cezve_add_water": {
+      "prompt": "a small copper cezve with a long handle, cold water poured in from a jug up to below the neck.",
+      "seed": 15083
+    },
+    "tutorial_cezve_add_coffee": {
+      "prompt": "a small copper cezve with very fine coffee powder being spooned onto the water, a sugar cube beside it.",
+      "seed": 15084
+    },
+    "tutorial_cezve_stir": {
+      "prompt": "a small spoon stirring the coffee and water in a copper cezve, a circular arrow.",
+      "seed": 15085
+    },
+    "tutorial_cezve_heat_gently": {
+      "prompt": "a copper cezve on a small burner with a low flame, the long handle pointing away from the flame.",
+      "seed": 15086
+    },
+    "tutorial_cezve_watch_foam": {
+      "prompt": "a copper cezve with a dome of brown foam rising to the neck, lifted slightly off the flame, small splash drops.",
+      "seed": 15087
+    },
+    "tutorial_cezve_let_settle": {
+      "prompt": "a copper cezve resting on a mat, steam rising gently, grounds settling, a calm still scene.",
+      "seed": 15088
+    },
+    "tutorial_cezve_pour_gently": {
+      "prompt": "a copper cezve pouring coffee with foam into a small cup, the grounds staying behind.",
+      "seed": 15089
+    },
+    "tutorial_siphon_fill_lower": {
+      "prompt": "a glass siphon coffee maker lower bulb being filled with hot water from a kettle, a cloth wiping the outside of the bulb.",
+      "seed": 15090
+    },
+    "tutorial_siphon_set_upper": {
+      "prompt": "the upper glass chamber with a filter being set at a slight angle onto the lower bulb of a siphon.",
+      "seed": 15091
+    },
+    "tutorial_siphon_heat_up": {
+      "prompt": "a siphon coffee maker over a small burner with a flame, bubbles forming in the lower bulb.",
+      "seed": 15092
+    },
+    "tutorial_siphon_seal_upper": {
+      "prompt": "the upper chamber of a siphon pressed down onto the bulb, a downward arrow, water rising up the tube.",
+      "seed": 15093
+    },
+    "tutorial_siphon_add_coffee": {
+      "prompt": "ground coffee spooned into the upper glass chamber of a siphon where the water has risen.",
+      "seed": 15094
+    },
+    "tutorial_siphon_stir": {
+      "prompt": "a bamboo paddle stirring the coffee in the upper chamber of a siphon, a circular arrow.",
+      "seed": 15095
+    },
+    "tutorial_siphon_draw_down": {
+      "prompt": "a siphon with the burner switched off, coffee flowing back down from the upper chamber into the lower bulb.",
+      "seed": 15096
+    },
+    "tutorial_siphon_serve": {
+      "prompt": "a cloth-held upper chamber lifted off a siphon, coffee poured from the lower bulb into a cup.",
+      "seed": 15097
+    }
+  }
 }

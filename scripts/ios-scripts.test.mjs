@@ -3047,7 +3047,8 @@ test('the art README states the rights and the open licence check, and scripts/a
   const allFiles = readdirSync(directory, { recursive: true }).filter((f) => statSync(join(directory, f)).isFile());
   for (const file of allFiles) {
     const text = readFileSync(join(directory, file), 'utf8');
-    assert.doesNotMatch(text, /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
+    // picture names (tutorial_<method>_<step>, M10-T3) are long snake_case words, not tokens
+    assert.doesNotMatch(text.replace(/tutorial_[a-z0-9_]+/g, ''), /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
     assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, `${file}: a key-like id`);
     assert.doesNotMatch(text, /authorization['"]?\s*[:=]\s*['"`]?[A-Za-z0-9_-]{8,}/i, `${file}: an Authorization header with a value`);
     assert.doesNotMatch(text, /\/tmp\/|\/home\//, `${file}: an absolute path`);

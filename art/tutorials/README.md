@@ -1,7 +1,7 @@
 # Tutorial pictures
 
 One flat illustrated picture per step of the brew tutorials (ADR 0082, M10). The files live in the app's asset catalogue,
-`ios/Cupmark/Assets.xcassets/Tutorial<Name>.imageset/`; this folder holds the rights statement and the cost log. How they are made, with
+`ios/Cupmark/Assets.xcassets/tutorial_<method>_<step>.imageset/`; this folder holds the rights statement and the cost log. How they are made, with
 every prompt and seed: `scripts/art/tutorials/` (the prompts and seeds are in `prompts.v1.json`, the run log of each run is summarised below)
 and `scripts/art/README.md`. No pictures have been made yet (M10-T4 waits for the owner's budget cap and look at the sample).
 
@@ -20,8 +20,9 @@ The key (`FAL_KEY`) is never stored in this repository.
 
 ## Cost log
 
-The cap for the whole milestone is set by the owner (ADR 0082 point 6; default 15 USD). One row per run, copied from `log.md` of the run
-(`Total counted`). Prices are list prices (flux/dev 0.025 USD, kontext 0.04 USD an image); a failed call is counted.
+The cap for the whole milestone is set by the owner (ADR 0082 point 6; default 15 USD) and is given to the script as `--cap`. The script appends
+every real run to `ledger.json` in this folder and stops at the cap minus what is already there. One row per run below, copied from `log.md`
+of the run (`Total counted`). Prices are list prices (flux/dev 0.025 USD, kontext 0.04 USD an image); a failed call is counted.
 
 | Date | Run (sample or all) | Calls | Failed | Counted cost (USD) | Running total (USD) | Cap (USD) | Seeds changed (picture: old to new) | Remarks |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |

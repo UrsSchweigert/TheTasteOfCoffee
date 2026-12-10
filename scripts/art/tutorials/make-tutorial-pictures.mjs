@@ -3,20 +3,24 @@
 // Reads the step list and the prompt file, calls fal.ai through scripts/art/fal.mjs and writes the
 // pictures to an EMPTY output directory, with a log of every prompt, seed and cost.
 //
-//   node scripts/art/tutorials/make-tutorial-pictures.mjs [--sample | --all] [--run --out <dir>]
-//        [--cap <usd>] [--method <id>] [--steps <file>] [--prompts <file>] [--finish] [--assets <dir>]
+//   node scripts/art/tutorials/make-tutorial-pictures.mjs [--sample | --all] [--run --out <dir> --cap <usd>]
+//        [--method <id>] [--steps <file>] [--prompts <file>] [--ledger <file>] [--finish] [--assets <dir>]
 //
 // Default is a DRY RUN: it prints the number of calls and the estimated cost and writes nothing.
 // --run makes real calls (this needs the owner's confirmed cap, M10-T4); nothing else does.
+// --cap is the cap of the WHOLE milestone, not of one run: art/tutorials/ledger.json (committed) records every
+// run, and a run stops when spent so far plus this run would pass the cap. --cap is required with --run.
 // The key is read by fal.mjs from FAL_KEY (or an outbound proxy adds it). It is never printed,
 // logged or written here; any output of the fal.mjs child is scrubbed of it before it is shown.
 //
-// Step list (contracts/reference/tutorials.v1.json, M10-T2). Minimal shape this script relies on:
-//   { "version": 1, "methods": { "<method id>": { "steps": [ { "id": "<step id>", "picture": "<picture name>" } ] } } }
-// Method order is the order of the keys. A picture name may be used by several steps (made once).
+// Step list (contracts/reference/tutorials.v1.json, M10-T2). The shape this script reads:
+//   { "kind": "tutorials", "version": 1, ..., "tutorials": { "<method id>": [ { "id": "<step id>", "picture": "tutorial_<method>_<step>", "safety": false } ] } }
+// Method order is the order of the keys. A picture name used by several steps is made once. Any other shape,
+// a picture name that does not match ^tutorial_[a-z0-9]+(_[a-z0-9]+)*$, or zero pictures is an error (exit 2).
 //
 // Prompt file (prompts.v1.json): { "style": "<stem>", "pictures": { "<picture name>": {
-//   "prompt": "...", "seed": 123, "model": "fal-ai/flux/dev" (optional), "reference": "file" (optional, Kontext) } } }
+//   "prompt": "...", "seed": 123, "model": "fal-ai/flux/dev" (optional), "reference": "file" (optional, Kontext;
+//   relative to the folder of the prompt file) } } }
 // The sent prompt is  style + " " + prompt.  Change a seed to make a picture again.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -29,8 +33,11 @@ const repo = path.resolve(here, '../../..');
 export const FAL_SCRIPT = path.join(repo, 'scripts/art/fal.mjs');
 export const DEFAULT_STEPS = path.join(repo, 'contracts/reference/tutorials.v1.json');
 export const DEFAULT_PROMPTS = path.join(here, 'prompts.v1.json');
+export const DEFAULT_LEDGER = path.join(repo, 'art/tutorials/ledger.json');
 export const DEFAULT_ASSETS = path.join(repo, 'ios/Cupmark/Assets.xcassets');
-export const DEFAULT_CAP_USD = 15;
+export const DEFAULT_CAP_USD = 15; // shown in a dry run only; a run needs --cap
+export const NAME_PATTERN = /^tutorial_[a-z0-9]+(_[a-z0-9]+)*$/;
+export const CALL_TIMEOUT_MS = 180000;
 
 // List prices noted in scripts/art/README.md (USD per image).
 export const PRICES = { 'fal-ai/flux/dev': 0.025, 'fal-ai/flux-pro/kontext': 0.04 };
@@ -41,17 +48,33 @@ export function readJson(file) {
   return JSON.parse(readFileSync(file, 'utf8'));
 }
 
-// Ordered unique pictures: [{ name, method, step }] (first use wins).
+// The methods of a step list as [[method id, steps]] in file order. Throws on an unknown shape.
+export function methodEntries(stepList) {
+  const t = stepList?.tutorials;
+  if (!t || typeof t !== 'object' || Array.isArray(t)) throw new Error('unknown step list shape: no "tutorials" object');
+  const entries = Object.entries(t);
+  for (const [method, steps] of entries) {
+    if (!Array.isArray(steps)) throw new Error(`unknown step list shape: "${method}" is not an array of steps`);
+    for (const step of steps) {
+      if (typeof step?.id !== 'string' || typeof step?.picture !== 'string') throw new Error(`unknown step list shape: a step of "${method}" has no id or picture`);
+      if (!NAME_PATTERN.test(step.picture)) throw new Error(`picture name not allowed: ${step.picture}`);
+    }
+  }
+  return entries;
+}
+
+// Ordered unique pictures: [{ name, method, step }] (first use wins). Zero pictures is an error.
 export function listPictures(stepList) {
   const seen = new Set();
   const out = [];
-  for (const [method, entry] of Object.entries(stepList.methods ?? {})) {
-    for (const step of entry.steps ?? []) {
-      if (!step.picture || seen.has(step.picture)) continue;
+  for (const [method, steps] of methodEntries(stepList)) {
+    for (const step of steps) {
+      if (seen.has(step.picture)) continue;
       seen.add(step.picture);
       out.push({ name: step.picture, method, step: step.id });
     }
   }
+  if (out.length === 0) throw new Error('the step list has no pictures');
   return out;
 }
 
@@ -59,26 +82,29 @@ export function listPictures(stepList) {
 export function selectPictures(stepList, mode, sampleMethod) {
   const all = listPictures(stepList);
   if (mode === 'all') return all;
-  const methods = Object.keys(stepList.methods ?? {});
+  const entries = methodEntries(stepList);
+  const methods = entries.map(([m]) => m);
+  const steps = Object.fromEntries(entries);
   const main = sampleMethod ?? methods[0];
   if (!methods.includes(main)) throw new Error(`sample method not in the step list: ${main}`);
   const others = methods.filter((m) => m !== main).slice(0, 2);
-  const chosen = new Set();
-  for (const step of stepList.methods[main].steps ?? []) if (step.picture) chosen.add(step.picture);
+  const chosen = new Set(steps[main].map((s) => s.picture));
   for (const m of others) {
-    // the first picture of the method that is not already in the sample (a picture shared with the main method is made once)
-    const first = (stepList.methods[m].steps ?? []).find((s) => s.picture && !chosen.has(s.picture));
+    // the first picture of the method that is not already in the sample (a shared picture is made once)
+    const first = steps[m].find((s) => !chosen.has(s.picture));
     if (first) chosen.add(first.picture);
   }
   return all.filter((p) => chosen.has(p.name));
 }
 
+// The image set is named exactly like the picture (and like the name in the reference file): tutorial_<method>_<step>.
+// Xcode accepts underscores in image set names; the app loads a picture by the name in the reference file.
 export function assetName(pictureName) {
-  const parts = pictureName.split(/[^A-Za-z0-9]+/).filter(Boolean);
-  return 'Tutorial' + parts.map((p) => p[0].toUpperCase() + p.slice(1)).join('');
+  if (!NAME_PATTERN.test(pictureName)) throw new Error(`picture name not allowed: ${pictureName}`);
+  return pictureName;
 }
 
-export function buildCalls(pictures, prompts) {
+export function buildCalls(pictures, prompts, promptsDir = '.') {
   const missing = [];
   const calls = [];
   for (const p of pictures) {
@@ -94,7 +120,7 @@ export function buildCalls(pictures, prompts) {
     const request = { prompt, seed: spec.seed };
     if (model === 'fal-ai/flux/dev') Object.assign(request, { image_size: IMAGE_SIZE, num_inference_steps: 28 });
     else request.aspect_ratio = '4:3';
-    if (spec.reference) request.image_url = `@${spec.reference}`;
+    if (spec.reference) request.image_url = `@${path.resolve(promptsDir, spec.reference)}`;
     calls.push({ ...p, model, cost, seed: spec.seed, prompt, request, asset: assetName(p.name) });
   }
   return { calls, missing };
@@ -114,9 +140,12 @@ export function falClient({ falScript = FAL_SCRIPT } = {}) {
       const r = spawnSync(process.execPath, [falScript, model, reqFile, outPrefix], {
         env: { ...process.env, NODE_USE_ENV_PROXY: '1' },
         encoding: 'utf8',
+        timeout: CALL_TIMEOUT_MS,
       });
       const out = scrub(`${r.stdout ?? ''}${r.stderr ?? ''}`);
-      const files = out.split('\n').filter((l) => l.startsWith('OUT ')).map((l) => l.split(' ')[1]);
+      // "OUT <file> <bytes> <width> <height>": the file name may hold spaces, so drop the last three fields
+      const files = out.split('\n').filter((l) => l.startsWith('OUT ')).map((l) => l.slice(4).split(' ').slice(0, -3).join(' '));
+      if (r.error) return { files: [], error: `${r.error.code ?? 'error'}: ${r.error.message}`.slice(0, 300) };
       if (r.status !== 0 || files.length === 0) return { files: [], error: out.slice(0, 600) };
       return { files };
     } finally {
@@ -126,7 +155,7 @@ export function falClient({ falScript = FAL_SCRIPT } = {}) {
 }
 
 export function parseArgs(argv) {
-  const o = { mode: null, run: false, cap: DEFAULT_CAP_USD, out: null, steps: DEFAULT_STEPS, prompts: DEFAULT_PROMPTS,
+  const o = { mode: null, run: false, cap: null, ledger: DEFAULT_LEDGER, out: null, steps: DEFAULT_STEPS, prompts: DEFAULT_PROMPTS,
     finish: false, assets: DEFAULT_ASSETS, method: null };
   const need = (i) => {
     if (i + 1 >= argv.length) throw new Error(`missing value for ${argv[i]}`);
@@ -139,6 +168,7 @@ export function parseArgs(argv) {
     else if (a === '--run') o.run = true;
     else if (a === '--finish') o.finish = true;
     else if (a === '--cap') { o.cap = Number(need(i)); i++; }
+    else if (a === '--ledger') { o.ledger = need(i); i++; }
     else if (a === '--out') { o.out = need(i); i++; }
     else if (a === '--steps') { o.steps = need(i); i++; }
     else if (a === '--prompts') { o.prompts = need(i); i++; }
@@ -146,44 +176,60 @@ export function parseArgs(argv) {
     else if (a === '--method') { o.method = need(i); i++; }
     else throw new Error(`unknown argument ${a}`);
   }
-  if (!Number.isFinite(o.cap) || o.cap <= 0) throw new Error('--cap must be a positive number of USD');
+  if (o.cap !== null && (!Number.isFinite(o.cap) || o.cap <= 0)) throw new Error('--cap must be a positive number of USD');
+  if (o.run && o.cap === null) throw new Error('--run needs --cap <usd>: the cap of the whole milestone, not of this run');
   if (!o.mode) o.mode = 'sample';
   return o;
 }
 
 const usd = (n) => n.toFixed(3);
 
+const esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 export function contactSheetHtml(done, title) {
-  const cells = done.map((d) => `<figure><img src="pictures/${path.basename(d.file)}" alt=""><figcaption>${d.method} / ${d.step}<br>${d.name}<br>seed ${d.seed}</figcaption></figure>`).join('\n');
-  return `<!doctype html><meta charset="utf-8"><title>${title}</title>
+  const cells = done.map((d) => `<figure><img src="pictures/${esc(encodeURIComponent(path.basename(d.file)))}" alt=""><figcaption>${esc(d.method)} / ${esc(d.step)}<br>${esc(d.name)}<br>seed ${esc(d.seed)}</figcaption></figure>`).join('\n');
+  return `<!doctype html><meta charset="utf-8"><title>${esc(title)}</title>
 <style>body{background:#2A1810;color:#F3E3C8;font:14px sans-serif;margin:16px}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}figure{margin:0}img{width:100%}</style>
-<h1>${title}</h1><main>
+<h1>${esc(title)}</h1><main>
 ${cells}
 </main>
 `;
 }
 
+export function readLedger(file) {
+  if (!existsSync(file)) return { runs: [] };
+  const l = readJson(file);
+  if (!Array.isArray(l.runs)) throw new Error(`ledger has no runs array: ${file}`);
+  return l;
+}
+export const spentSoFar = (ledger) => Number(ledger.runs.reduce((s, r) => s + r.cost_usd, 0).toFixed(3));
+
 // main returns the exit code. Everything it shows goes through log().
-export async function main(argv, { client = falClient(), log = console.log } = {}) {
+export async function main(argv, { client = falClient(), log = console.log, now = () => new Date() } = {}) {
   let o;
   try { o = parseArgs(argv); } catch (e) { log(`error: ${e.message}`); return 2; }
 
-  if (!existsSync(o.steps)) { log(`error: step list not found: ${o.steps} (M10-T2 writes it)`); return 2; }
+  if (!existsSync(o.steps)) { log(`error: step list not found: ${o.steps}`); return 2; }
   if (!existsSync(o.prompts)) { log(`error: prompt file not found: ${o.prompts}`); return 2; }
-  let pictures, calls, missing;
+  let calls, missing, ledger;
   try {
-    pictures = selectPictures(readJson(o.steps), o.mode, o.method);
-    ({ calls, missing } = buildCalls(pictures, readJson(o.prompts)));
+    const pictures = selectPictures(readJson(o.steps), o.mode, o.method);
+    ({ calls, missing } = buildCalls(pictures, readJson(o.prompts), path.dirname(path.resolve(o.prompts))));
+    ledger = readLedger(o.ledger);
   } catch (e) { log(`error: ${e.message}`); return 2; }
 
-  const total = calls.reduce((s, c) => s + c.cost, 0);
-  log(`${o.run ? 'RUN' : 'DRY RUN'} (${o.mode}): ${calls.length} calls, estimated cost ${usd(total)} USD, cap ${usd(o.cap)} USD`);
-  for (const c of calls) log(`  ${c.name}  ${c.model}  seed ${c.seed}  ${usd(c.cost)} USD  ${c.asset}`);
+  // pictures without a prompt are estimated at the default model price, so the estimate is honest
+  const estimate = calls.reduce((s, c) => s + c.cost, 0) + missing.length * PRICES[DEFAULT_MODEL];
+  const spentBefore = spentSoFar(ledger);
+  const cap = o.cap ?? DEFAULT_CAP_USD;
+  log(`${o.run ? 'RUN' : 'DRY RUN'} (${o.mode}): ${calls.length + missing.length} pictures, estimated cost ${usd(estimate)} USD`);
+  log(`Milestone cap ${usd(cap)} USD${o.cap === null ? ' (default; a run needs --cap)' : ''}, spent so far ${usd(spentBefore)} USD (${o.ledger}), remaining ${usd(cap - spentBefore)} USD`);
+  for (const c of calls) log(`  ${c.name}  ${c.model}  seed ${c.seed}  ${usd(c.cost)} USD`);
   if (missing.length) log(`warning: ${missing.length} pictures have no prompt and seed in the prompt file: ${missing.join(', ')}`);
-  if (total > o.cap) log('note: the estimate is above the cap; a run would stop before the cap is exceeded');
-  if (!o.run) { log('Nothing was called and nothing was written. Add --run --out <empty dir> to make the pictures.'); return 0; }
+  if (estimate > cap - spentBefore) log('note: the estimate is above the remaining cap; a run would stop before the cap is exceeded');
+  if (!o.run) { log('Nothing was called and nothing was written. Add --run --cap <usd> --out <empty dir> to make the pictures.'); return 0; }
 
-  if (missing.length) { log('error: not every picture has a prompt; fix the prompt file first'); return 2; }
+  if (missing.length) { log('error: not every picture has a prompt and seed; fix the prompt file first'); return 2; }
   if (!o.out) { log('error: --run needs --out <empty directory>'); return 2; }
   if (existsSync(o.out) && readdirSync(o.out).length > 0) { log(`error: output directory is not empty: ${o.out}`); return 2; }
   mkdirSync(path.join(o.out, 'pictures'), { recursive: true });
@@ -192,16 +238,16 @@ export async function main(argv, { client = falClient(), log = console.log } = {
   const failed = [];
   let spent = 0;
   let stopped = false;
-  const lines = [`# Tutorial pictures (${o.mode}), cap ${usd(o.cap)} USD`, ''];
+  const lines = [`# Tutorial pictures (${o.mode}), milestone cap ${usd(cap)} USD, spent before this run ${usd(spentBefore)} USD`, ''];
   for (const c of calls) {
-    if (spent + c.cost > o.cap) {
+    if (spentBefore + spent + c.cost > cap) {
       stopped = true;
-      log(`STOP: the cap of ${usd(o.cap)} USD would be exceeded by ${c.name} (spent ${usd(spent)} USD).`);
+      log(`STOP: the milestone cap of ${usd(cap)} USD would be exceeded by ${c.name} (spent so far ${usd(spentBefore + spent)} USD).`);
       break;
     }
     const outPrefix = path.join(o.out, 'pictures', c.name);
     const res = await client({ model: c.model, request: c.request, outPrefix });
-    spent += c.cost; // a failed call may still be billed: count it
+    spent += c.cost; // a failed or timed out call may still be billed: count it
     const stamp = `- ${c.model} | ${c.name} | seed ${c.seed} | ~$${usd(c.cost)} | prompt: ${c.prompt}`;
     if (!res.files?.length) {
       failed.push(c.name);
@@ -210,17 +256,23 @@ export async function main(argv, { client = falClient(), log = console.log } = {
       continue;
     }
     lines.push(stamp);
-    done.push({ name: c.name, method: c.method, step: c.step, asset: c.asset, model: c.model, seed: c.seed, cost: c.cost, prompt: c.prompt, file: res.files[0] });
+    done.push({ name: c.name, method: c.method, step: c.step, asset: assetName(c.name), model: c.model, seed: c.seed, cost: c.cost, prompt: c.prompt, file: res.files[0] });
     log(`made: ${c.name}`);
   }
+  spent = Number(spent.toFixed(3));
   lines.push('', `Total counted: ${usd(spent)} USD for ${done.length} pictures, ${failed.length} failed${stopped ? ', stopped at the cap' : ''}.`);
   writeFileSync(path.join(o.out, 'log.md'), scrub(lines.join('\n')) + '\n');
-  writeFileSync(path.join(o.out, 'manifest.json'), scrub(JSON.stringify({ mode: o.mode, cap_usd: o.cap, spent_usd: Number(spent.toFixed(3)), stopped_at_cap: stopped,
+  writeFileSync(path.join(o.out, 'manifest.json'), scrub(JSON.stringify({ mode: o.mode, cap_usd: cap, spent_before_usd: spentBefore, spent_usd: spent, stopped_at_cap: stopped,
     failed, pictures: done.map((d) => ({ ...d, file: path.basename(d.file) })) }, null, 2)) + '\n');
   writeFileSync(path.join(o.out, 'contact-sheet.html'), contactSheetHtml(done, `Tutorial pictures (${o.mode})`));
-  log(`Spent (counted) ${usd(spent)} USD. Log: ${path.join(o.out, 'log.md')}; contact sheet: ${path.join(o.out, 'contact-sheet.html')}`);
+  if (calls.length && (done.length || failed.length)) {
+    ledger.runs.push({ date: now().toISOString().slice(0, 10), mode: o.mode, calls: done.length + failed.length, failed: failed.length, cost_usd: spent });
+    mkdirSync(path.dirname(path.resolve(o.ledger)), { recursive: true });
+    writeFileSync(o.ledger, JSON.stringify(ledger, null, 2) + '\n');
+  }
+  log(`Spent (counted) ${usd(spent)} USD, ${usd(spentBefore + spent)} USD in all. Log: ${path.join(o.out, 'log.md')}; contact sheet: ${path.join(o.out, 'contact-sheet.html')}`);
 
-  const py = (args) => spawnSync('python3', ['-I', path.join(here, 'finish.py'), ...args], { encoding: 'utf8' });
+  const py = (args) => spawnSync('python3', [path.join(here, 'finish.py'), ...args], { encoding: 'utf8', timeout: 120000 });
   const sheet = py(['sheet', o.out]);
   log(sheet.status === 0 ? 'contact sheet PNG written' : 'contact sheet PNG skipped (needs Python 3 with Pillow)');
   if (o.finish) {
