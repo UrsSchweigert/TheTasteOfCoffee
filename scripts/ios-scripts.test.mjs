@@ -10,6 +10,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES, loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import { loadOpenApi } from '../contracts/lib/openapi.mjs';
+import { checkSvg } from '../art/icons/check-icons.mjs';
+import { ORDER as ICON_ORDER } from '../art/icons/src/icons.mjs';
 import {
   GENERATED_FILE,
   PROJECT_FILE,
@@ -4167,4 +4169,37 @@ test('the title screen and Settings draw an SF Symbol only as a chevron (M14-T42
     'Brew/BrewFormScreen.swift': 'Image(systemName: "arrow.clockwise")',
   };
   assert.deepEqual(systemSymbolProblems(bad).map((p) => p.split(':')[0]), ['Home/HomeColumn.swift', 'Settings/SettingsScreen.swift']);
+});
+
+test('the icon drawings of art/icons/svg follow the grid rules (M14-T43 part 1)', () => {
+  const dir = join(repoRoot, 'art', 'icons', 'svg');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.svg')).sort();
+  assert.ok(files.length >= 29, `${files.length} icons`);
+  assert.deepEqual(files.map((f) => f.replace(/\.svg$/, '')), [...ICON_ORDER].sort(), 'one SVG per drawing');
+  const iconSets = readdirSync(join(repoRoot, 'ios', 'Cupmark', 'Assets.xcassets')).filter((n) => /^Icon.*\.imageset$/.test(n)).map((n) => n.replace('.imageset', ''));
+  for (const name of iconSets) assert.ok(files.includes(`${name}.svg`), `${name} has a drawing`);
+  for (const f of files) assert.deepEqual(checkSvg(readFileSync(join(dir, f), 'utf8')), [], f);
+});
+
+test('the SVG check fails on a wrong viewBox, a second colour, an image, text, a gradient, opacity and a stroke', () => {
+  const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M0 0h1v1z"/></svg>';
+  assert.deepEqual(checkSvg(ok), []);
+  const bad = {
+    'viewBox is not': ok.replace('0 0 24 24', '0 0 32 32'),
+    'more than one colour': ok.replace('</svg>', '<path fill="#f00" d="M0 0h1v1z"/></svg>'),
+    'contains <image>': ok.replace('</svg>', '<image href="a.png"/></svg>'),
+    'contains <text>': ok.replace('</svg>', '<text>a</text></svg>'),
+    'gradient': ok.replace('</svg>', '<linearGradient id="g"/></svg>'),
+    'opacity': ok.replace('fill="#000"', 'fill="#000" opacity="0.5"'),
+    'contains a stroke': ok.replace('fill="#000"', 'fill="#000" stroke="#000"'),
+  };
+  for (const [needle, text] of Object.entries(bad)) assert.ok(checkSvg(text).some((p) => p.includes(needle)), needle);
+});
+
+test('the icon preview sheet shows every new icon and states the format', () => {
+  const html = readFileSync(join(repoRoot, 'docs', 'design', 'icon-set-preview.html'), 'utf8');
+  for (const name of ICON_ORDER) assert.ok(html.includes(`<symbol id="${name}"`), `${name} on the sheet`);
+  assert.match(html, /Format chosen: plain SVG/);
+  assert.match(html, /Bold Text/);
+  assert.ok(!/<image\b/.test(html) && !/https?:\/\/(?!www\.w3\.org)/.test(html), 'self-contained');
 });
