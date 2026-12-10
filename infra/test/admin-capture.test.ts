@@ -263,7 +263,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       const env = ((fn.Properties.Environment as Json).Variables as Record<string, unknown>);
       expect(env.NEARBY_SHOPS_PARAMETER).toBe(`/cupmark/${stage}/nearby-shops-enabled`);
       expect(env.OVERPASS_HOST).toBe(DEFAULT_OVERPASS_HOST);
-      expect(DEFAULT_OVERPASS_HOST).toBe('overpass.private.coffee');
+      expect(DEFAULT_OVERPASS_HOST).toBe('overpass.openstreetmap.fr');
       expect(JSON.stringify(t.Resources)).not.toContain('overpass-api.de');
       expect(ofType('AWS::SSM::Parameter')).toEqual([]);
       expect(fn.Properties.VpcConfig).toBeUndefined();
@@ -272,7 +272,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
 
     it('takes the host from the context, or none, and refuses an invalid one at synth', () => {
-      expect(overpassHostOf(stage, undefined)).toBe('overpass.private.coffee');
+      expect(overpassHostOf(stage, undefined)).toBe('overpass.openstreetmap.fr');
       expect(overpassHostOf(stage, 'overpass.example.eu')).toBe('overpass.example.eu');
       expect(overpassHostOf(stage, '')).toBe('');
       for (const bad of ['https://x.example', 'x.example/path', 'UPPER.example', 'localhost', 3]) {

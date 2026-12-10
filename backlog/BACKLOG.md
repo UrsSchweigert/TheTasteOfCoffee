@@ -8506,6 +8506,13 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - To avoid steering only happy users to the store (App Store review rules), Settings, About gets a row "Rate Cupmark" for everyone that opens the App Store write-review page.
   - Nothing is sent to our API about it; the date of the last ask is kept in the local store only. Strings in English and German via the catalogue; unit test with a fake review requester (asked after positive, not after neutral, negative or failure); UI test for the Settings row (it opens the link through a fake opener).
 
+### M11-T47 Admin page: tell "switched off" and "map service not answering" apart
+- status: todo (added 2026-12-10: the first phone test showed "The shop lookup is switched off" while the switch was on; the map service had answered with an error page, ADR 0088 addendum 7)
+- owner: backend-engineer, then frontend (admin page); contract first (contract-keeper: `unavailable_reason` with the closed values `switch_off` and `service_down` on the nearby shops answer)
+- depends: M11-T33, M11-T34
+- acceptance:
+  - The answer says why it is unavailable (closed list, no free text); the page shows "The shop lookup is switched off. Pick the kind yourself." only for `switch_off`, and "The map service is not answering. Pick the kind yourself." for `service_down`. Strings in English and German; tests on both sides; no position is logged.
+
 ## M15 AI coach
 
 Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coach with haiku". The design is ADR 0078: paid tier only; one button on the dial-in card; the rules of M12-T20 to T22 choose the changes and Claude Haiku 5.5 on Amazon Bedrock only explains them; ids and numbers in, labelled AI text out, nothing logged. The added cloud cost is accepted by the owner (estimate in ADR 0078). Order: after M12-T22, and finished (or switched off) before the release gates of M6. Built dark: the switch is off until M15-T15. If M15-T1 finds that processing would leave eu-central-1, or the model is not offered in the EU, every later task stops and the owner is asked.

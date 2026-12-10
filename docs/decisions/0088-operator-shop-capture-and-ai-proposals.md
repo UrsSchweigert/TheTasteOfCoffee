@@ -245,3 +245,7 @@ The owner answered yes to both parts of "Open for the owner" item 3 (issue #505)
 - **Guardrails.** `sqs:*` on `cupmark-*` queues (execution policy) and the four runtime actions on `cupmark-*-capture-analysis` (boundary) are owner steps before the first deploy.
 - **Sweep.** The 30-day sweep (point 8) is M11-T37 (logic) and M11-T38 (schedule and function).
 
+
+## Addendum 7 (2026-12-10): the Overpass host changes to overpass.openstreetmap.fr
+
+On the first phone test of "Find my shop" the page said the lookup was switched off. The switch was on. The cause was the Overpass host: `overpass.private.coffee` answered HTTP 200 with an HTML error page ("open64: No such file or directory /opt/osm/db//osm3s_osm_base"), which the server correctly treats as "not available" (no fallback to another host, no error status). Checked the same day with the real query: `overpass.openstreetmap.fr` (OpenStreetMap France, EU) answers JSON in about 1.5 s; `overpass.kumi.systems` is the same server as private.coffee; `overpass-api.de` timed out. The stage default is now `overpass.openstreetmap.fr`. Everything else stands: one host only, positions rounded to three decimals and never stored, the 12 lookups a minute limit, the EU only rule. The host remains a stage setting, so a later change needs no code. Follow-up (backlog M11-T47): the page text for "not available" should not say "switched off" when the cause is the map service.
