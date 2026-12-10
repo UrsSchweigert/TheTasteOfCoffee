@@ -322,10 +322,10 @@ test('site: the plan section lists free and subscription features, with a 30-day
     assert.equal((plans.match(/class="plan[ "]/g) || []).length, 2);
     assert.match(plans, /30/);
     const lists = [...plans.matchAll(/<ul class="ticks">(.*?)<\/ul>/g)].map((m) => (m[1].match(/<li>/g) || []).length);
-    assert.deepEqual(lists, [10, 5]);
+    assert.deepEqual(lists, [10, 7]);
   }
-  assert.match(home.en, /Prices are shown before you subscribe\./);
-  assert.match(home.de, /Die Preise siehst du, bevor du ein Abo abschließt\./);
+  assert.match(home.en, /Prices will be announced before launch\./);
+  assert.match(home.de, /Preise werden vor dem Livegang bekannt gegeben\./);
   for (const w of ['Scan bags', 'Your shelf', 'Log brews', 'Rate cups', 'Recipes', 'Your own statistics', 'CSV export', 'Works offline', 'Nearby coffee shops', 'Delete your account and data in the app', 'Community numbers and rankings', 'Method breakdown and top recipes', 'Private notes']) assert.ok(home.en.includes(`<li>${w}`), w);
 });
 
@@ -334,12 +334,12 @@ test('site: planned and unfinished features are marked coming soon / planned, ho
   for (const [lang, h] of Object.entries(home)) {
     const personal = h.slice(h.indexOf('id="personal"'), h.indexOf('id="discover"'));
     const cards = personal.split('<article').slice(1);
-    assert.equal(cards.length, 5);
+    assert.equal(cards.length, 6);
     for (const c of cards) assert.match(c, new RegExp(`class="tag">${marks[lang][0]}<`));
     const learn = h.slice(h.indexOf('id="learn"'), h.indexOf('id="community"'));
     assert.match(learn, new RegExp(`class="tag">${marks[lang][0]}<`));
     const discover = h.slice(h.indexOf('id="discover"'), h.indexOf('id="plans"'));
-    assert.equal((discover.match(new RegExp(`class="tag">${marks[lang][1]}<`, 'g')) || []).length, 2);
+    assert.equal((discover.match(new RegExp(`class="tag">${marks[lang][1]}<`, 'g')) || []).length, 1);
   }
 });
 
