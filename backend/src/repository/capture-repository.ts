@@ -109,6 +109,11 @@ export type CompleteOutcome =
   /** The target is older than the pending window and the bag already holds 6 uploaded or live pending photos. */
   | { readonly kind: 'full' };
 
+/** A bag as the analysis reads it (M11-T6): its state, its checked barcode and its photos in id (upload) order. */
+export type CaptureRead =
+  | { readonly kind: 'not_found' }
+  | { readonly kind: 'found'; readonly visitId: string; readonly state: z.infer<typeof CaptureStateSchema>; readonly ean?: string; readonly photos: readonly { readonly photoId: string; readonly state: AdminCapturePhoto['state'] }[] };
+
 export type RemoveCaptureOutcome = { readonly kind: 'not_found' } | { readonly kind: 'ok'; readonly auditId: string; readonly visitId: string; readonly photoIds: readonly string[] };
 
 /** What the capture routes need of the table. A fake of it is enough for the route tests. */
@@ -131,6 +136,12 @@ export interface CaptureStore {
   removeCapture(operator: string, captureId: string): Promise<RemoveCaptureOutcome>;
   /** Stores the checked, 13-digit-form code on the bag. False if there is no such bag. */
   setEan(captureId: string, ean: string): Promise<boolean>;
+  /** The bag with its photos for the analysis (M11-T6). Pending targets are left out. */
+  readCapture(captureId: string): Promise<CaptureRead>;
+  /** Sets an uploaded photo to `person_removed` (the analysis found a person; its objects are deleted by the caller). Idempotent; false if there is no such photo. An uploaded bag left with no uploaded photo becomes empty. */
+  markPersonRemoved(captureId: string, photoId: string): Promise<boolean>;
+  /** Sets an uploaded bag to `analysed` (the analysis made its proposal). Idempotent; false if there is no such bag. */
+  markAnalysed(captureId: string): Promise<boolean>;
 }
 
 export interface CaptureRepositoryOptions {
@@ -259,9 +270,9 @@ export class CaptureRepository implements CaptureStore {
     return all.length > options.limit && last !== undefined ? { items, nextCursor: encodeCursor(last.bag.capture_id) } : { items };
   }
 
-  /** Uploaded, or a pending target inside its window: the photos that hold a place under the cap. */
+  /** Uploaded, a photo the analysis removed (its item stays, so a bag never lists more than 6), or a pending target inside its window: the photos that hold a place under the cap. */
   #live(photo: Photo): boolean {
-    return photo.state === 'uploaded' || (photo.state === 'pending' && this.#now().getTime() - photo.issued_at_ms < PENDING_PHOTO_MS);
+    return photo.state === 'uploaded' || photo.state === 'person_removed' || (photo.state === 'pending' && this.#now().getTime() - photo.issued_at_ms < PENDING_PHOTO_MS);
   }
 
   #captureOf(entry: BagRead, now: number): AdminCapture {
@@ -384,6 +395,50 @@ export class CaptureRepository implements CaptureStore {
       const bagState = read.bag.state === 'uploaded' && !remaining.some((photo) => photo.state === 'uploaded') ? 'empty' : read.bag.state;
       const del = { Delete: { TableName: this.#table, Key: capturePhotoKey(visitId, captureId, photoId), ConditionExpression: 'attribute_exists(pk)' } };
       if (await this.#commitBag(read, { ...read.bagItem, state: bagState }, [del])) return;
+    }
+    throw new WriteConflictError('the bag kept changing during the write');
+  }
+
+  // ---- the analysis (M11-T6) ----
+
+  public async readCapture(captureId: string): Promise<CaptureRead> {
+    if (!isId(captureId)) return { kind: 'not_found' };
+    const found = await this.#readBag(captureId);
+    if (found === undefined) return { kind: 'not_found' };
+    const photos = found.read.photos
+      .filter((photo) => photo.state !== 'pending')
+      .map((photo) => ({ photoId: photo.photo_id, state: photo.state }))
+      .sort((a, b) => (a.photoId < b.photoId ? -1 : a.photoId > b.photoId ? 1 : 0));
+    return { kind: 'found', visitId: found.visitId, state: found.read.bag.state, ...(found.read.bag.ean === undefined ? {} : { ean: found.read.bag.ean }), photos };
+  }
+
+  public async markPersonRemoved(captureId: string, photoId: string): Promise<boolean> {
+    if (!isId(captureId) || !isId(photoId)) return false;
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+      const found = await this.#readBag(captureId);
+      if (found === undefined) return false;
+      const { read } = found;
+      const photo = read.photos.find((entry) => entry.photo_id === photoId);
+      if (photo === undefined) return false;
+      if (photo.state === 'person_removed') return true;
+      if (photo.state !== 'uploaded') return false;
+      const remaining = read.photos.filter((entry) => entry.photo_id !== photoId && entry.state === 'uploaded');
+      const bagState = read.bag.state === 'uploaded' && remaining.length === 0 ? 'empty' : read.bag.state;
+      const put = { Put: { TableName: this.#table, Item: { ...photo, state: 'person_removed' }, ConditionExpression: '#state = :uploaded', ExpressionAttributeNames: { '#state': 'state' }, ExpressionAttributeValues: { ':uploaded': 'uploaded' } } };
+      if (await this.#commitBag(read, { ...read.bagItem, state: bagState }, [put])) return true;
+    }
+    throw new WriteConflictError('the bag kept changing during the write');
+  }
+
+  public async markAnalysed(captureId: string): Promise<boolean> {
+    if (!isId(captureId)) return false;
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+      const found = await this.#readBag(captureId);
+      if (found === undefined) return false;
+      const { read } = found;
+      if (read.bag.state === 'analysed') return true;
+      if (read.bag.state !== 'uploaded') return false;
+      if (await this.#commitBag(read, { ...read.bagItem, state: 'analysed' }, [])) return true;
     }
     throw new WriteConflictError('the bag kept changing during the write');
   }
