@@ -8467,6 +8467,16 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - The choice is kept only in the app's local store (no API, no sync); it holds the last version string hidden, nothing else.
   - Unit tests with a fake version: shown on first start of a new version, shown again on the next start, hidden after the tick, shown again for the next version, never on a fresh install. UI test of the tick. Strings in English and German through the catalogue.
 
+### M14-T47 Design: make the bag, brew and Explore screens look like one family with the title page
+- status: todo (added 2026-12-10, owner remark in the phone check of #451: "bag, brew, explore 50 and 100 and browse globe" do not look well integrated visually; the owner will send screenshots, ask for them before starting)
+- owner: planner (design review; the lead writes the ADR under ADR 0014), then ios-engineer tasks
+- batch: alone (design), then split into iOS tasks
+- depends: M14-T40, M14-T45 (the title page's element system and gaps are the reference)
+- implements: `docs/design/home-element-system.md`, `docs/design/title-screen-look.md`
+- acceptance:
+  - A short design note (`docs/design/`) lists, for each of the bag screen, the brew screen, the two Explore strips (the 50 and 100 ones) and the browse row with the globe, what differs from the title page's element system (edges, heads, plates, spacing, icon tint, card look) and the change for each, with the owner's screenshots attached or described.
+  - Follow-up iOS tasks are added to the backlog, one per screen, each small enough for one batch; nothing is built in this task.
+
 ## M15 AI coach
 
 Owner decision, 2026-12-08: "add to the backlog: 3,99 and 29,99 as well as a coach with haiku". The design is ADR 0078: paid tier only; one button on the dial-in card; the rules of M12-T20 to T22 choose the changes and Claude Haiku 5.5 on Amazon Bedrock only explains them; ids and numbers in, labelled AI text out, nothing logged. The added cloud cost is accepted by the owner (estimate in ADR 0078). Order: after M12-T22, and finished (or switched off) before the release gates of M6. Built dark: the switch is off until M15-T15. If M15-T1 finds that processing would leave eu-central-1, or the model is not offered in the EU, every later task stops and the owner is asked.
