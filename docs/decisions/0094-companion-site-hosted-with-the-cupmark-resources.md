@@ -1,0 +1,140 @@
+# 0094 The companion site is hosted with the Cupmark resources
+
+- Status: accepted for the hosting (owner, 2026-12-10); proposed for the certificate in us-east-1 (an exception to invariant 6 that only the owner can accept) and for the points listed under "Owner questions"
+- Date: 2026-12-10
+- Decided by: owner (host the companion site with this repo's own AWS resources, "keep it together", not on the old DerSchweigert site; the owner registered the new domain through Route 53 in the same account). Agent (lead, under ADR 0014) for the design below.
+
+## Context
+
+The companion site (the static pages in `site/`: overview, tester call, privacy policy and terms, English and German; M2-T38) is published today by the owner on the DerSchweigert site at `derschweigert/cupmark` (M2-T39), outside this repo. M2-T39 said a Cupmark-owned site is a cost and DNS decision to be asked first. The owner has now decided it: the site moves to the owner's new domain (the domain named in the owner's private notes; it is not written into this repo until the name is reserved and public), served from resources this repo creates.
+
+What constrains the design:
+
+- Invariant 5: pay per use only. No WAF, no fixed fee, nothing provisioned.
+- Invariant 6: region eu-central-1. A certificate for a CloudFront custom domain must live in ACM in us-east-1.
+- Invariant 9 and the memory rule: no new Route 53 hosted zone; the repo never reads, changes or imports the owner's zone or its records. Registering the domain through Route 53 created a hosted zone for it; that zone is the owner's, not a `cupmark-` resource.
+- The admin page already has a hosting pattern (ADR 0048 point 1, `infra/src/admin-site.ts`, M4-T39): a private versioned bucket, CloudFront with origin access control on the default domain, a response headers policy, no logging, no function. The guardrail `CupmarkCfnExecution` allows exactly the 20 CloudFront actions that pattern needs (ADR 0048 addendum 2026-12-09) and still denies `acm:*`, `route53:*`, `cloudfront:CreateFunction` and `cloudfront:AssociateAlias`; the policy is about 90 characters under the managed-policy size limit. `CupmarkBoundary` denies `cloudfront:*` and allows no `acm:` action. The `CupmarkOperator` user (ADR 0054 addendum) may read and write objects of `cupmark-dev-*` buckets but has no CloudFront write (no invalidation). `CupmarkGitHubDeploy` may only assume the CDK bootstrap roles.
+- `site/` is a draft: its open items are marked `class="todo"` (M2-T38); the finished text the owner keeps on the DerSchweigert site lives outside this repo.
+
+## Decision
+
+### 1. Resources (built in `infra/`, a construct next to the admin page's hosting, in the stage's core stack)
+
+| Resource | Name | Notes |
+| --- | --- | --- |
+| S3 bucket, private, block public access, SSE-S3, TLS only, versioned (the stateful guard requires it), noncurrent versions expire after 30 days, retained on stack delete | `cupmark-<stage>-site-<account>` (the existing `bucketName(stage, 'site')`) | eu-central-1. Holds only the public site files. |
+| CloudFront origin access control | `cupmark-<stage>-site-oac` | The bucket policy allows `s3:GetObject` to this distribution only. |
+| CloudFront response headers policy | `cupmark-<stage>-site-headers` | See point 3. |
+| CloudFront distribution | comment `cupmark-<stage>-site`, tag `project=cupmark` | Price class 100, HTTP/2 and 3, redirect HTTP to HTTPS, GET and HEAD only, `defaultRootObject: index.html`, compression on, logging off, the AWS managed cache policy `CachingOptimized` (no new cache policy: `CreateCachePolicy` is not in the guardrail), origin 403 and 404 answered as 404. Dev: the default CloudFront domain only. Prod: the default domain, and the owner's apex and `www` names once the certificate is issued (point 4). |
+| ACM public certificate in us-east-1, prod only | tag `Name=cupmark-prod-site`, `project=cupmark` | Requested by this repo's stack through a small custom resource (point 4). Free. |
+
+No WAF, no Shield Advanced, no CloudFront Function or Lambda@Edge, no real-time or standard access logs, no logging bucket, no Route 53 resource of any kind, no cache policy, no flat-rate CloudFront plan or other fixed-fee bundle (the distribution stays on pay-as-you-go), no provisioned anything, no Secrets Manager, no customer-managed key.
+
+### 2. Directory index without a function
+
+CloudFront with an S3 REST origin serves `index.html` only at the root. Rather than a CloudFront Function (it costs per invocation, needs `cloudfront:CreateFunction`, which the guardrail denies, and a guardrail change the policy has no room for), the deploy script uploads every `<dir>/index.html` a second time under the key `<dir>/` with `Content-Type: text/html`. Today that is one extra object (`de/`). The site's links already end in `/` (`de/`, `../`). A missing key is answered 404 with the English page as the body.
+
+### 3. Security headers (response headers policy)
+
+- Content security policy: `default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'` (the site has no script, form or font from anywhere; `scripts/site.test.mjs` keeps it so).
+- Strict-Transport-Security two years, without `includeSubDomains` and without `preload`: the owner's other subdomains of the domain are not this repo's to bind (invariant 9).
+- `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Permissions-Policy` with every feature the site does not need switched off.
+
+### 4. Certificate and custom domain (prod only)
+
+Recommendation: CloudFront with an ACM certificate in us-east-1, requested by this repo's own stack, as a narrow exception to invariant 6 that the owner decides. Reasons: the certificate is not data (it holds the domain names and a key AWS manages; no personal data, no user data, nothing of the app); the site is public pages only; the stored files stay in eu-central-1; and CloudFront itself is already accepted for the admin page (ADR 0048, region note).
+
+How the certificate is created without breaking invariant 9 and without a second bootstrap:
+
+- The core stack in eu-central-1 holds a custom resource (one small Lambda, `cupmark-prod-site-certificate`, boundary-bound role) that calls ACM in us-east-1: `RequestCertificate` for the apex and `www` names with DNS validation and the tags above, then `DescribeCertificate` until the validation records exist (at most about a minute), and returns the certificate ARN and the validation record names and values as stack outputs. On delete it deletes the certificate (after the distribution no longer uses it). It does not wait for the certificate to be issued.
+- Two deploys. Deploy 1 (context `cupmark:siteDomain` set, `cupmark:siteDomainAttach` not set) creates the certificate and prints the validation records; the owner adds them; ACM issues the certificate. Deploy 2 (both set) adds the two names and the certificate to the distribution (SNI only, minimum protocol TLSv1.2_2021). On deploy 2 the custom resource fails clearly, before the distribution changes, if the certificate is not `ISSUED`.
+- The domain is never written into the repo: it is given at deploy time as the context `cupmark:siteDomain`, from a secret `SITE_DOMAIN` of the GitHub environment `prod` (a secret, so GitHub masks it in logs while the name is not public). Dev never gets a domain: the synth fails if `cupmark:siteDomain` is set for dev.
+- Guardrail: `CupmarkBoundary` gains one statement for that function's role: `acm:RequestCertificate` and `acm:AddTagsToCertificate` with `aws:RequestedRegion` us-east-1 and request tag `project=cupmark`, and `acm:DescribeCertificate` and `acm:DeleteCertificate` on certificates in us-east-1 tagged `project=cupmark`. `CupmarkCfnExecution` is unchanged if CloudFront does not require the caller to hold an ACM permission when a distribution is given a certificate; whether it does is checked in the infra task against the AWS documentation, and if it does, the fix is a narrow us-east-1 `acm:DescribeCertificate` allow plus removing `acm:*` from that policy's deny list, which needs the split of the policy into two managed policies first (ADR 0048 addendum). A human applies either change (`scripts/aws/apply-guardrails.sh`).
+- The certificate is renewed by ACM on its own as long as the validation records stay in the zone.
+
+Alternatives for the certificate and the endpoint, compared:
+
+| Option | Invariant 6 | Invariant 9 | Effort | Monthly cost at launch traffic |
+| --- | --- | --- | --- | --- |
+| A1 (recommended): CloudFront, certificate in us-east-1 requested by the stack's custom resource | exception for the certificate (owner) | kept | one construct like the admin page, one custom resource, one boundary statement, two deploys | 0 to a few cents |
+| A2: CloudFront, certificate in a second stack in us-east-1 | exception for the certificate and for a CDK bootstrap (assets bucket, roles) in us-east-1 | kept | re-bootstrap the `cupmark` qualifier in us-east-1 (owner, admin identity), region exceptions in three guardrail policies, cross-region references | as A1, plus cents for a second bootstrap bucket |
+| A3: CloudFront, the owner requests the certificate by hand in the console and the stack references its ARN | exception for the certificate | exception: the stack would reference a resource it did not create | smallest code; one console step for the owner | as A1 |
+| B: an HTTP API `cupmark-<stage>-site-api` with a regional custom domain and a regional certificate in eu-central-1, one Lambda serving the files | kept, no exception | kept | a file-serving Lambda to own (content types, binary bodies, index files, headers), a guardrail change to allow `acm:` in eu-central-1, no edge cache | cents (per request, no permanent free allowance for the HTTP API) |
+| C: S3 static website endpoint | kept | kept | small | no HTTPS on a custom domain: not acceptable |
+
+If the owner does not accept the certificate exception, B is the fallback; this ADR is then amended and the tasks change.
+
+### 5. DNS (the owner, by hand)
+
+The repo creates no record and never touches the owner's zone (invariant 9; no `HostedZone.fromLookup`, no `ARecord`, no Route 53 permission anywhere in the guardrails). The owner adds, in the zone of the domain, after the lead names the values from the stack outputs:
+
+1. After deploy 1: the certificate's validation CNAME records (one per name, as printed by the stack outputs), TTL 300. They stay in the zone for good (renewal).
+2. After deploy 2: an alias A and an alias AAAA record for the apex, and the same two for `www`, each with the distribution as the alias target (chosen from the CloudFront list in the Route 53 console).
+3. Nothing else: no record is removed or changed, no other name is touched.
+
+No zone id, record value, account id or domain is written into the repo, an issue or a pull request; the human issue says "the values the lead sends you" and "the domain in your notes".
+
+### 6. Getting the files onto the bucket
+
+- `scripts/deploy/site-sync.sh dev|prod` reads the bucket name from the stack output `SiteBucketName`, uploads the contents of `site/` (no `*.md`), with content types by extension, `Cache-Control: public, max-age=300` for HTML and `public, max-age=86400` for other files, writes the `<dir>/` copies of point 2, and removes objects no longer in `site/` (the bucket keeps their old versions 30 days). With `CachingOptimized` honouring the origin's `Cache-Control`, a change is live within 5 minutes for pages and within a day for other files (a changed picture gets a new file name). So no invalidation is needed, and no identity needs `cloudfront:CreateInvalidation`.
+- For prod the script refuses to run while any page in `site/` still has an open item (`class="todo"`) or a draft marker (`class="draft"`), so a draft never goes to the owner's domain.
+- Dev: the lead runs it under ADR 0054 with the `cupmark-operator` profile, which already may write `cupmark-dev-*` objects.
+- Prod: a `workflow_dispatch` job in the GitHub environment `prod` (which needs the owner's approval for each run) runs the same script with `CupmarkGitHubDeploy`. That role gains one inline statement: `s3:ListBucket` on `cupmark-*-site-*` and `s3:PutObject`, `s3:DeleteObject` on `cupmark-*-site-*/*`, nothing else. Changing that role is an owner deploy (ADR 0018).
+- After every sync `scripts/smoke/site.sh <url>` checks the result (the tasks list what).
+
+### 7. Privacy
+
+- CloudFront writes no access log: standard logging is off (the default, and pinned by a template test), real-time logs are denied by the guardrail. No cookies, no script, no analytics, no third-party host (invariant 7). CloudFront still sees each visitor's IP address and request in passing to answer it, as any web host does, and CloudWatch keeps per-distribution request counts and error rates (numbers only, no addresses). With price class 100, a visitor in Europe is served from European edge locations; a visitor elsewhere from the nearest included one.
+- The site's privacy text gains the answer to its open item "what the host of the page logs" (M2-T39): no access logs.
+- Issuing a public certificate puts the domain names into the public Certificate Transparency logs. The domain is registered and so already public in the registry; the owner should still know the name becomes visible there at deploy 1.
+
+### 8. Cost (ESTIMATE, not measured; unit prices and allowances not verified while writing, as in ADR 0048)
+
+- S3: a few MB of files and their old versions; requests only on cache misses: under 1 cent a month.
+- CloudFront: per request and per GB; at launch traffic (a few thousand visits a month, pages of about 100 KB to 2 MB) inside the monthly always-free allowance, so 0, and a few cents at most beyond it.
+- ACM public certificate: free. The certificate custom resource runs only at deploy: 0.
+- Route 53: the owner's existing zone and the domain registration are the owner's costs, not new ones; alias queries to CloudFront are not charged.
+- Total: 0 to 5 cents a month per stage; dev about 0. No fixed monthly fee (invariant 5).
+
+### 9. The old page at derschweigert/cupmark
+
+The repo never touches it (invariant 9). After the site is live on the owner's domain, the owner, as a later human step: points the privacy policy, support and marketing URLs in App Store Connect and the TestFlight test information to the new address; replaces the old page on the DerSchweigert site with a short note or redirect to the new address, from the owner's own checkout of that site; and removes the old page after a few months, when links in old builds and mails no longer matter.
+
+### 10. Invariants, checked
+
+1. **No free text.** The site has no form, input or script (pinned by `scripts/site.test.mjs`); nothing is accepted from a visitor; no API or contract change.
+2. **Vocabulary in one place.** Not touched; the site holds no list of methods, criteria, notes or ranges as data.
+3. **User id from the token.** No user, no token, no request to the API.
+4. **3 distinct raters.** No aggregate is shown on the site.
+5. **Pay per use.** Bucket, distribution, OAC, headers policy, a deploy-time Lambda and a free certificate; no WAF, function, logging bucket, cache policy, flat-rate plan, provisioned concurrency, customer key or Secrets Manager. Template tests pin it.
+6. **eu-central-1.** The bucket, the stack, the custom resource's Lambda and every stored file are in eu-central-1. CloudFront is global by nature, as already accepted for the admin page (ADR 0048). The one new item outside the region is the ACM certificate in us-east-1, prod only: proposed exception, owner to decide.
+7. **No third-party SDKs.** None; plain HTML and CSS, the AWS CLI in the sync script, the AWS SDK in the custom resource.
+8. **No secrets in the repo.** No secret exists; the domain comes from a GitHub environment secret, the account id from the caller identity, as `deploy-stage.sh` does.
+9. **Existing infrastructure untouched.** Every resource is named `cupmark-` and tagged `project=cupmark` where the service allows tags (the OAC and the headers policy cannot be tagged, as for the admin page). No Route 53 resource, no lookup or import of the owner's zone, records or certificate; the owner adds DNS records by hand. The DerSchweigert site is not touched; its retirement is the owner's.
+
+## Owner questions
+
+1. Is a CloudFront certificate in ACM us-east-1 acceptable as a narrow exception to invariant 6 (public pages only, no personal or user data, the certificate is not data; prod only)? If yes, the lead adds it to invariant 6 in `CLAUDE.md`. If no, option B (API Gateway in eu-central-1) replaces point 4.
+2. Apex and `www` both serving the site (recommended; no redirect, because a redirect needs a function), or the apex only?
+3. Prod file uploads: through the GitHub job in the `prod` environment with the narrow S3 statement on `CupmarkGitHubDeploy` (recommended), or by the owner with an admin identity from the Mac?
+4. Which text is published: the owner brings the finished pages (operator name and address, contact, Impressum, the lawyer-checked privacy text and terms) from the DerSchweigert site into `site/` first, since the prod sync refuses a draft. Does any of that text need to stay out of the public repo?
+5. Does the domain point anywhere today (for example mail records)? The steps above add records only and change nothing; the owner checks there is no conflicting apex or `www` record.
+6. The domain becomes visible in Certificate Transparency logs at deploy 1: is that fine now, or wait until the name is reserved?
+
+## Alternatives
+
+- Keep the page on the DerSchweigert site (M2-T39 as it is): rejected by the owner ("keep it together").
+- A CloudFront Function for index files: costs per request and needs a guardrail change the policy has no room for; the duplicate `<dir>/` key does the same at no cost.
+- Caching off as on the admin page: works, but every visit reaches S3; with `Cache-Control` from the sync script and the managed `CachingOptimized` policy the site is cached without an invalidation permission.
+- Invalidating after each sync: needs `cloudfront:CreateInvalidation` for the operator user and the deploy role; not needed with short HTML lifetimes.
+- CDK `BucketDeployment`: adds a Lambda with an AWS CLI layer to the stack and couples every text change to a stack deploy; the boundary would need delete rights on the bucket. Not chosen.
+- A new hosted zone for the domain, or CDK records in the owner's zone: forbidden (invariant 9, memory rule).
+- The certificate options A2, A3, B and C: see point 4.
+
+## Consequences
+
+- Tasks M18-T1 to M18-T12 in the backlog.
+- The site's privacy text names the new host's logging. `docs/05` lists the site hosting and `docs/06` its cost line, in the infra task's pull request.
+- The prod deploy of the core stack gains the site construct; every prod deploy stays owner-approved, and deploys 1 and 2 of point 4 are owner steps with DNS work between them.
+- `CupmarkBoundary` gains one ACM statement (us-east-1, tag-scoped); `CupmarkGitHubDeploy` gains one S3 statement (site buckets only). Both are human-applied.
+- Revisit: invalidation if a page must change faster than 5 minutes; a function if the site grows many directories; option B if the owner refuses the certificate exception.
