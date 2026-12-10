@@ -123,12 +123,13 @@ describe('apply-guardrails.sh', () => {
     const changes = run.calls.filter((c) => !READ_ONLY.test(c));
     expect(changes.map((c) => c.split(' --policy-document')[0])).toEqual([
       'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkBoundary',
-      'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkCfnExecution',
       'aws iam create-policy --policy-name CupmarkCfnExecutionExtra',
       `aws iam attach-role-policy --role-name ${EXEC_ROLE} --policy-arn ${EXTRA_ARN}`,
+      'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkCfnExecution',
       BOOTSTRAP,
     ]);
-    expect(changes[2]).toContain('--tags Key=project,Value=cupmark');
+    // the Extra policy is created and attached before the main policy changes
+    expect(changes[1]).toContain('--tags Key=project,Value=cupmark');
     expect(run.stdout).toContain('Applied.');
   });
 
@@ -138,8 +139,8 @@ describe('apply-guardrails.sh', () => {
     const changes = run.calls.filter((c) => !READ_ONLY.test(c));
     expect(changes.map((c) => c.split(' --policy-document')[0])).toEqual([
       'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkBoundary',
-      'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkCfnExecution',
       'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkCfnExecutionExtra',
+      'aws iam create-policy-version --policy-arn arn:aws:iam::123456789012:policy/CupmarkCfnExecution',
       BOOTSTRAP,
     ]);
     expect(run.stdout).toContain(`= ${EXEC_ROLE} already has CupmarkCfnExecutionExtra.`);

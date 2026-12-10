@@ -57,7 +57,8 @@ echo "Account $ACCOUNT, region $REGION, apply=$APPLY"
 #    CupmarkCfnExecution holds every Deny and the named-resource allows,
 #    CupmarkCfnExecutionExtra the IAM, CloudFront and ACM-read allows.
 upsert_policy CupmarkBoundary "$HERE/cupmark-boundary-policy.json"
-upsert_policy CupmarkCfnExecution "$HERE/cupmark-cfn-execution-policy.json"
+# Order matters: the Extra policy (allows only) is created and attached BEFORE the main policy
+# loses the statements that moved to it, so a failed step never leaves the role without them.
 upsert_policy CupmarkCfnExecutionExtra "$HERE/cupmark-cfn-execution-extra-policy.json"
 EXEC_POLICIES="arn:aws:iam::$ACCOUNT:policy/CupmarkCfnExecution,arn:aws:iam::$ACCOUNT:policy/CupmarkCfnExecutionExtra"
 
@@ -77,6 +78,8 @@ if aws iam get-role --role-name "$EXEC_ROLE" >/dev/null 2>&1; then
 else
   echo "= $EXEC_ROLE does not exist yet; the bootstrap below creates it with both policies."
 fi
+
+upsert_policy CupmarkCfnExecution "$HERE/cupmark-cfn-execution-policy.json"
 
 # 3. Separate CDK bootstrap: own bucket and roles (cdk-cupmark-*), CloudFormation
 #    executes with CupmarkCfnExecution and CupmarkCfnExecutionExtra instead of
