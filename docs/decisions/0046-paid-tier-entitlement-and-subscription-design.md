@@ -151,3 +151,17 @@ The route handler for every paid route calls one shared check that reads the pro
 
 - **Explore is a row in Settings, under Statistics, for now** (lead's decision, ADR 0014). Reason: the title screen and the shelf stay free of paid entries, so the free logging flow shows no paid door. Revisit when the paid tier launches.
 - **Reversed 2026-12-06 by [ADR 0070](0070-offered-coffees-explore-on-the-title-screen-and-roasters-near-me.md)** at the owner's request ("i want the explore that is now in settings as a section in the title screen"): Explore is a section of the title screen; the paid part keeps its locked state and paywall entry.
+
+## Addendum (2026-12-10, ADR 0093): CoffeeDB is paid, curated deals are free
+
+Owner decision of 2026-12-10, designed in [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md). The matrix of point 2 gains these rows (the rows above are not edited):
+
+| Feature | free, `expired` | `trial`, `subscribed` |
+| --- | --- | --- |
+| Everything that reads CoffeeDB: the pick flow from CoffeeDB, browse roasters (the globe), the CoffeeDB roasters in "Roasters near you" and "More Artisans", the coffee page with its picture and the roaster's text, "Add to shelf" from CoffeeDB, "Highlight of the day", CoffeeDB-sourced offers | no (a locked teaser with no CoffeeDB data, never in the logging flow; the pick entry on the scanner is hidden) | yes |
+| "Roasters near you" and "More Artisans" from Apple Maps (ADR 0045) | yes | yes |
+| A coffee saved from CoffeeDB: its kept name, the bag, its brews and ratings | yes | yes |
+| Describing a coffee with the manual pick lists | yes | yes |
+| Curated deals (`operator_curated`) in the "Deals" list, and opt-in offers of ADR 0081 that are operator-curated | yes (built dark, behind the offers switch and the lawyer) | yes |
+
+The check is point 6's, on every CoffeeDB route, after the CoffeeDB switch and before any cache read or CoffeeDB call; the answer is `403 entitlement_required` with no body.

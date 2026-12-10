@@ -76,12 +76,13 @@ describe('the Cupmark app', () => {
       expect(counts).toEqual({
         'AWS::DynamoDB::Table': 1,
         // photos, backups, the deletion log (ADR 0017) and the picture copies (ADR 0072).
-        'AWS::S3::Bucket': 5,
-        'AWS::S3::BucketPolicy': 5,
+        'AWS::S3::Bucket': 6,
+        'AWS::S3::BucketPolicy': 6,
         // The admin page's hosting (M4-T39).
-        'AWS::CloudFront::Distribution': 1,
-        'AWS::CloudFront::OriginAccessControl': 1,
-        'AWS::CloudFront::ResponseHeadersPolicy': 1,
+        // ... and the companion site's (M18-T2): a second distribution, origin access control and headers policy.
+        'AWS::CloudFront::Distribution': 2,
+        'AWS::CloudFront::OriginAccessControl': 2,
+        'AWS::CloudFront::ResponseHeadersPolicy': 2,
         // The app's pool and the admins' pool (M4-T38), each with a domain and a client.
         'AWS::Cognito::UserPool': 2,
         'AWS::Cognito::UserPoolDomain': 2,

@@ -1,54 +1,148 @@
-// Tests for the companion page in site/ (M2-T38): static, no scripts, no third-party loads,
-// and the English and German pages carry the same sections and the same open items.
+// Tests for the companion site in site/ (static, English at / and German at /de/): no script, form or
+// third-party load, both languages in step, and the privacy text and its decisions stay required.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const site = join(dirname(fileURLToPath(import.meta.url)), '..', 'site');
-const pages = { en: readFileSync(join(site, 'index.html'), 'utf8'), de: readFileSync(join(site, 'de', 'index.html'), 'utf8') };
 const css = readFileSync(join(site, 'style.css'), 'utf8');
 
-// Links the page may point at. Nothing is loaded from anywhere else (no fonts, no scripts).
-const ALLOWED_EXTERNAL = [/^https:\/\/testflight\.apple\.com\/join\//, /^https:\/\/world\.openfoodfacts\.org\/legal$/];
+// The pages, English path to German path. The German imprint is /de/impressum/.
+const MAP = {
+  '/': '/de/',
+  '/tester/': '/de/tester/',
+  '/offers/': '/de/offers/',
+  '/privacy/': '/de/privacy/',
+  '/terms/': '/de/terms/',
+  '/imprint/': '/de/impressum/',
+  '/credits/': '/de/credits/',
+};
+const file = (url) => join(site, url, 'index.html');
+const read = (url) => readFileSync(file(url), 'utf8');
+const all = Object.entries(MAP).flatMap(([en, de]) => [[en, 'en'], [de, 'de']]);
 
-for (const [lang, html] of Object.entries(pages)) {
-  test(`site (${lang}): no script, no inline handler, no form, no embed`, () => {
-    assert.doesNotMatch(html, /<script|<iframe|<form|<input|<object|<embed|\son[a-z]+=/i);
+// Links the pages may point at. Nothing is loaded from anywhere else (no fonts, no scripts, no images).
+const ALLOWED_EXTERNAL = [
+  /^https:\/\/testflight\.apple\.com\/join\//,
+  /^https:\/\/world\.openfoodfacts\.org(\/legal)?$/,
+  /^https:\/\/coffeedb\.pro$/,
+  /^https:\/\/apps\.apple\.com\//,
+  /^mailto:/,
+];
+
+test('site: exactly these pages exist, and no other html file', () => {
+  const found = [];
+  (function walk(d) {
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      if (statSync(p).isDirectory()) walk(p);
+      else if (n.endsWith('.html')) found.push(p);
+    }
+  })(site);
+  assert.deepEqual(found.sort(), all.map(([u]) => file(u)).sort());
+});
+
+for (const [url, lang] of all) {
+  const html = read(url);
+  const tag = `${lang} ${url}`;
+
+  test(`site (${tag}): no script, inline handler, form, embed, image or inline style`, () => {
+    assert.doesNotMatch(html, /<script|<iframe|<form|<input|<object|<embed|<img|<style|\son[a-z]+=|\sstyle=/i);
   });
 
-  test(`site (${lang}): every absolute link is an allowed one`, () => {
-    const urls = [...html.matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map((m) => m[1]);
-    assert.ok(urls.length > 0);
-    for (const url of urls) {
-      assert.ok(ALLOWED_EXTERNAL.some((re) => re.test(url)), `${lang}: ${url} is not allowed`);
+  test(`site (${tag}): absolute links are allowed ones, one stylesheet, local links are root-relative and resolve`, () => {
+    for (const m of html.matchAll(/(?:href|src)="([^"]*)"/g)) {
+      const u = m[1];
+      if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith('//')) {
+        assert.ok(ALLOWED_EXTERNAL.some((re) => re.test(u)), `${tag}: ${u} is not allowed`);
+      } else if (u.startsWith('#')) {
+        assert.ok(u === '#' || html.includes(`id="${u.slice(1)}"`), `${tag}: no anchor ${u}`);
+      } else {
+        assert.ok(u.startsWith('/') && !u.startsWith('//'), `${tag}: ${u} must be root-relative`);
+        assert.ok(existsSync(u.endsWith('/') ? file(u) : join(site, u)), `${tag}: ${u} does not exist`);
+      }
     }
-    // Only the one stylesheet of the page.
     assert.equal([...html.matchAll(/<link [^>]*rel="stylesheet"/g)].length, 1);
   });
 
-  test(`site (${lang}): declares its language and a viewport`, () => {
+  test(`site (${tag}): language, viewport, title, description, one h1, skip link, main and footer`, () => {
     assert.match(html, new RegExp(`<html lang="${lang}">`));
     assert.match(html, /name="viewport"/);
+    assert.match(html, /<title>[^<]+<\/title>/);
+    assert.match(html, /name="description" content="[^"]+"/);
+    assert.equal((html.match(/<h1[\s>]/g) || []).length, 1);
+    assert.match(html, /<a class="skip" href="#main">/);
+    assert.match(html, /<main id="main">/);
+    assert.ok(html.indexOf('</main>') < html.indexOf('<footer'), 'the footer is outside main');
+    // Every svg is decorative and hidden from assistive technology.
+    for (const m of html.matchAll(/<svg\b[^>]*>/g)) assert.match(m[0], /aria-hidden="true"/);
+    // The language switch points at the other language's twin.
+    const other = MAP[url] ?? Object.keys(MAP).find((k) => MAP[k] === url);
+    assert.ok(html.includes(`href="${other}"`), `${tag}: no link to ${other}`);
   });
 }
 
-test('site: the stylesheet loads nothing from outside', () => {
-  assert.doesNotMatch(css, /@import|url\(|https?:/);
+test('site: English and German are in step (open items, headings, sections, cards, list items)', () => {
+  for (const [en, de] of Object.entries(MAP)) {
+    const a = read(en);
+    const b = read(de);
+    for (const re of [/class="todo"/g, /<h2[\s>]/g, /<h3[\s>]/g, /<section[\s>]/g, /<li>/g, /<article/g, /class="draft"/g]) {
+      assert.equal((a.match(re) || []).length, (b.match(re) || []).length, `${en} and ${de} differ for ${re}`);
+    }
+  }
 });
 
-test('site: both languages have four sections, a footer outside main, and the same number of open items', () => {
-  const ids = (html) => [...html.matchAll(/<section id="([^"]+)"/g)].length;
-  assert.equal(ids(pages.en), 4);
-  assert.equal(ids(pages.de), 4);
-  for (const html of Object.values(pages)) {
-    assert.ok(html.indexOf('</main>') < html.indexOf('<footer>'), 'the footer is outside main');
-  }
-  const todos = (html) => [...html.matchAll(/class="todo"/g)].length;
-  assert.equal(todos(pages.en), todos(pages.de));
-  assert.equal([...pages.en.matchAll(/<h3>/g)].length, [...pages.de.matchAll(/<h3>/g)].length);
+test('site: the stylesheet loads nothing from outside and handles dark mode, reduced motion and focus', () => {
+  assert.doesNotMatch(css, /@import|url\(|https?:|@font-face/);
+  assert.match(css, /prefers-color-scheme: dark/);
+  assert.match(css, /prefers-reduced-motion: reduce/);
+  assert.match(css, /:focus-visible/);
 });
+
+test('site: the colours are the values of the app colour sets', () => {
+  const dir = join(site, '..', 'ios', 'Cupmark', 'Assets.xcassets');
+  const hex = (name, dark) => {
+    const colours = JSON.parse(readFileSync(join(dir, `${name}.colorset`, 'Contents.json'), 'utf8')).colors;
+    const c = colours.find((x) => Boolean(x.appearances) === dark) ?? colours[0];
+    return '#' + ['red', 'green', 'blue'].map((k) => Math.round(Number(c.color.components[k]) * 255).toString(16).padStart(2, '0')).join('');
+  };
+  const split = css.indexOf('@media (prefers-color-scheme: dark)');
+  const light = css.slice(0, split);
+  const dark = css.slice(split, css.indexOf('* { box-sizing'));
+  const pairs = { ListBackground: '--bg', Surface: '--surface', TextPrimary: '--text', TextSecondary: '--muted', AccentColor: '--accent', Amber: '--amber', OnAccent: '--on-accent' };
+  for (const [name, v] of Object.entries(pairs)) {
+    assert.ok(light.includes(`${v}: ${hex(name, false)};`), `${v} light is ${hex(name, false)}`);
+    assert.ok(dark.includes(`${v}: ${hex(name, true)};`), `${v} dark is ${hex(name, true)}`);
+  }
+  assert.ok(light.includes(`--espresso: ${hex('Espresso', false)};`));
+  assert.ok(light.includes(`--cream: ${hex('Cream', false)};`));
+});
+
+test('site: the home page carries the claim, the tester page the TestFlight link', () => {
+  assert.match(read('/'), /<h1>Mokiva\. Your coffee diary\.<\/h1>/);
+  assert.match(read('/'), /Know which coffee you loved, and how you made it\./);
+  assert.match(read('/de/'), /<h1>Mokiva\. Dein Kaffee-Tagebuch\.<\/h1>/);
+  assert.match(read('/tester/'), /testflight\.apple\.com\/join\//);
+  assert.match(read('/de/tester/'), /testflight\.apple\.com\/join\//);
+});
+
+test('site: the app is named Mokiva everywhere, offers are called Ad / Anzeige', () => {
+  for (const [url] of all) {
+    const html = read(url);
+    assert.doesNotMatch(html, /Cupmark|Sponsored/, url);
+    assert.doesNotMatch(html, /five (different )?(people|raters)|fünf (verschiedene )?(Personen|Bewertende)/i, url);
+  }
+  assert.match(read('/offers/'), /<strong>Ad<\/strong>/);
+  assert.match(read('/de/offers/'), /<strong>Anzeige<\/strong>/);
+});
+
+// The policy, the terms and the pages that repeat their decisions are tested as one text per language.
+const pages = {
+  en: read('/') + read('/privacy/') + read('/terms/') + read('/offers/'),
+  de: read('/de/') + read('/de/privacy/') + read('/de/terms/') + read('/de/offers/'),
+};
 
 // The retention figures of the policy come from the infrastructure, not from memory.
 const data = readFileSync(join(site, '..', 'infra', 'src', 'data.ts'), 'utf8');
@@ -63,10 +157,11 @@ test('site: the retention figures match infra/src', () => {
   assert.equal(constant('UPLOAD_EXPIRE_AFTER_DAYS') + constant('UPLOAD_NONCURRENT_DAYS'), 2);
   assert.equal(constant('BACKUP_EXPIRE_AFTER_DAYS') + constant('BACKUP_NONCURRENT_DAYS'), 395);
   assert.match(functions, /LOG_RETENTION = logs\.RetentionDays\.TWO_WEEKS/);
-  for (const html of Object.values(pages)) {
-    assert.match(html, /400/, 'deletion log days');
-    assert.match(html, /\b90\b/, 'verified photo days');
-    assert.match(html, /35/, 'point-in-time recovery days');
+  for (const lang of ['en', 'de']) {
+    const privacy = read(lang === 'en' ? '/privacy/' : '/de/privacy/');
+    assert.match(privacy, /400/, 'deletion log days');
+    assert.match(privacy, /\b90\b/, 'verified photo days');
+    assert.match(privacy, /35/, 'point-in-time recovery days');
   }
   assert.match(pages.en, /about 14 months/);
   assert.match(pages.en, /about four months/);
@@ -90,17 +185,19 @@ test('site: the facts of the policy match the decisions it states', () => {
     assert.match(html, /eu-central-1/);
     assert.match(html, /ODbL/);
   }
-  // Five raters before any aggregate (CLAUDE.md invariant 4).
-  assert.match(pages.en, /at least five different people/);
-  assert.match(pages.de, /mindestens fünf verschiedene Personen/);
+  // Three raters before any aggregate (CLAUDE.md invariant 4).
+  assert.match(pages.en, /at least three different people/);
+  assert.match(pages.de, /mindestens drei verschiedene Personen/);
+  assert.match(read('/privacy/'), /Averages are shown only when at least three different people/);
+  assert.match(read('/de/privacy/'), /Durchschnittswerte erscheinen nur, wenn mindestens drei verschiedene Personen/);
 });
 
 test('site: the privacy text says brew photos stay on the device and are never uploaded, in both languages (M2-T42b)', () => {
   assert.match(pages.en, /Brew photos stay on the device and are never uploaded\./);
   assert.match(pages.de, /Fotos von Brews bleiben auf dem Gerät und werden nie hochgeladen\./);
   // M2-T45: the backup setting is Apple's service, off by default, and the pages say so alike.
-  assert.match(pages.en, /If you turn on "Include brew photos in the device backup" in Settings, Apple includes them in the backup of that phone \(iCloud or a computer\); that backup \(in iCloud, or made by Apple's software on a computer\) is Apple's service under Apple's terms, and Cupmark does not receive the photos\. The setting is off by default\./);
-  assert.match(pages.de, /Wenn Sie in den Einstellungen „Fotos von Brews in die Gerätesicherung einbeziehen“ einschalten, nimmt Apple sie in die Sicherung dieses iPhones auf \(iCloud oder ein Computer\); diese Sicherung \(in iCloud oder mit der Software von Apple auf einem Computer erstellt\) ist ein Dienst von Apple unter den Bedingungen von Apple, und Cupmark erhält die Fotos nicht\. Die Einstellung ist standardmäßig aus\./);
+  assert.match(pages.en, /If you turn on "Include brew photos in the device backup" in Settings, Apple includes them in the backup of that phone \(iCloud or a computer\); that backup \(in iCloud, or made by Apple's software on a computer\) is Apple's service under Apple's terms, and Mokiva does not receive the photos\. The setting is off by default\./);
+  assert.match(pages.de, /Wenn Sie in den Einstellungen „Fotos von Brews in die Gerätesicherung einbeziehen“ einschalten, nimmt Apple sie in die Sicherung dieses iPhones auf \(iCloud oder ein Computer\); diese Sicherung \(in iCloud oder mit der Software von Apple auf einem Computer erstellt\) ist ein Dienst von Apple unter den Bedingungen von Apple, und Mokiva erhält die Fotos nicht\. Die Einstellung ist standardmäßig aus\./);
   // The camera section also says the camera photographs a brew, as the permission prompt does.
   assert.match(pages.en, /to photograph a label or a brew/);
   assert.match(pages.de, /um ein Etikett oder einen Brew zu fotografieren/);
@@ -115,4 +212,26 @@ test('site: the privacy text follows the nightly rebuild of community averages (
   assert.match(pages.de, /in der Regel bis zu einen Tag alt; schlägt die Neuberechnung länger als drei Tage fehl, werden keine Durchschnittswerte gezeigt/);
   assert.doesNotMatch(pages.en, /subtracted from the averages|said yes when you wrote them/);
   assert.doesNotMatch(pages.de, /herausgerechnet|beim Eintragen Ja gesagt/);
+});
+
+test('site: the privacy page and the terms keep their parts and open items', () => {
+  for (const [url, h2s] of [['/privacy/', 14], ['/de/privacy/', 14], ['/terms/', 0], ['/de/terms/', 0]]) {
+    assert.equal((read(url).match(/<h2>/g) || []).length, h2s, url);
+    assert.match(read(url), /class="draft"/, url);
+    assert.match(read(url), /class="todo"/, url);
+  }
+  assert.match(read('/terms/'), /<ol>/);
+});
+
+test('site: the privacy text says how the page itself is hosted, in both languages, and that host logging is no longer an open item (M18-T9, ADR 0094 point 7)', () => {
+  const en = read('/privacy/');
+  const de = read('/de/privacy/');
+  assert.match(en, /served from Amazon Web Services: the files are stored in Frankfurt \(eu-central-1\) and delivered through Amazon CloudFront\. No access logs of this page are kept, it sets no cookies and it loads nothing from another host/);
+  assert.match(de, /wird von Amazon Web Services ausgeliefert: Die Dateien liegen in Frankfurt \(eu-central-1\) und werden über Amazon CloudFront bereitgestellt\. Zugriffsprotokolle dieser Seite werden nicht geführt, die Seite setzt keine Cookies und lädt nichts von einem anderen Host/);
+  assert.match(en, /We see only aggregated statistics \(request counts, error rates, most requested pages, referring sites, and visitors' countries, browsers and devices\), never single addresses\./);
+  assert.match(de, /Wir sehen nur aggregierte Statistiken \(Anzahl der Anfragen, Fehlerraten, meistaufgerufene Seiten, verweisende Seiten sowie Länder, Browser und Geräte der Besucher\), niemals einzelne Adressen\./);
+  assert.doesNotMatch(en, /numbers without addresses/);
+  for (const html of [en, de]) assert.doesNotMatch(html, /TODO[^<]*(host|Hoster)/i);
+  // The open items left on the two pages are the same in number (the step test above) and none is about the host.
+  assert.equal((en.match(/class="todo"/g) || []).length, (de.match(/class="todo"/g) || []).length);
 });

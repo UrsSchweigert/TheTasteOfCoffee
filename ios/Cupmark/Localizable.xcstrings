@@ -17218,6 +17218,24 @@
         }
       }
     },
+    "whats_new.hide_for_version" : {
+      "comment" : "Switch in the \"What's new\" sheet: this build's screen stays hidden from now on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese Version nicht mehr anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Do not show again for this version"
+          }
+        }
+      }
+    },
     "whats_new.got_it" : {
       "comment" : "Button that closes the \"What's new\" sheet.",
       "extractionState" : "manual",

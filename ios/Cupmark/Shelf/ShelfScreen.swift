@@ -586,7 +586,7 @@ struct ShelfScreen: View {
             }
         }
         .sheet(isPresented: $isShowingWhatsNew) {
-            WhatsNewSheet(lines: whatsNew?.lines ?? [])
+            WhatsNewSheet(lines: whatsNew?.lines ?? [], onHide: { whatsNewModel().hideForThisVersion() })
         }
         .sheet(isPresented: $isConfirmingBeans, onDismiss: {
             model.reload()
@@ -784,7 +784,7 @@ struct ShelfScreen: View {
         return model
     }
 
-    /// Opens "What's new" (M7-T136) once per version, after an update; on the bare title screen only, like the welcome
+    /// Opens "What's new" (M7-T136, M7-T143) once per start of a new build until it is hidden for the version; on the bare title screen only, like the welcome
     /// and the confirmation of pending beans: never over a brew, the scanner, a pushed screen or another sheet (it is not
     /// counted as shown while one of them is in front).
     ///

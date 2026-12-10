@@ -1,8 +1,9 @@
 # art/icons: the Cupmark icon set (M14-T43)
 
 Our own icon set, drawn in one style (option A of `docs/design/icon-system.md` section 6). Part 1 (this folder and
-`docs/design/icon-set-preview.html`) draws the set and shows it to the owner (M14-T44). No Swift and no asset changes
-until the owner approves; part 2 then replaces the `Icon*` PNGs with these SVGs.
+`docs/design/icon-set-preview.html`) drew the set; the owner approved the sheet on 2026-12-10 (M14-T44). Part 2 copied each
+`svg/Icon*.svg` into its `ios/Cupmark/Assets.xcassets/Icon*.imageset` (vector data preserved, template, single scale) and
+deleted the PNGs. To change an icon: edit `src/icons.mjs`, run `node art/icons/build.mjs`, copy the file into its image set.
 
 ## The grid
 
