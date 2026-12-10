@@ -6956,7 +6956,8 @@ Later batches (after the walk; the analysis half):
 ### M11-T37 Backend: the 30-day sweep of decided visits
 - status: todo (added 2026-12-10, split out of M11-T19)
 - owner: backend-engineer
-- depends: M11-T6
+- depends: M11-T6, M11-T9 (the "decided" state comes from confirm and reject)
+- note (review 2026-12-10): the audit record needs a contract-first step (contract-keeper, audit v6: a sweep process and photo and visit count keys) or must reuse existing ids such as `capture` with `capture_deleted`; decide when planning. Runbook for M11-T14: parked dead-letter messages can simply be dropped, and a run started while an aborted run's messages are still worked can analyse a bag twice, within the cap.
 - implements: ADR 0088 point 8 (photos deleted 30 days after a visit is fully decided, 90 days as the lifecycle backstop); CLAUDE.md invariants 5, 8, 9
 - acceptance:
   - A backend function (a handler entry `admin-capture-sweep` and its logic under `backend/src/admin/`) that deletes, for every visit decided 30 days ago or more, the photos under `operator-captures/` with every version, the raw uploads and the capture items of that visit. It writes an audit record with ids and counts only and keeps going after one visit fails.
