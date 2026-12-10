@@ -13,6 +13,7 @@
         "scheduler:*",
         "cloudwatch:*",
         "sns:*",
+        "sqs:*",
         "budgets:*",
         "ssm:*",
         "cloudformation:*"
@@ -30,6 +31,7 @@
         "arn:aws:scheduler:${REGION}:${ACCOUNT}:schedule-group/cupmark-*",
         "arn:aws:cloudwatch:${REGION}:${ACCOUNT}:alarm:cupmark-*",
         "arn:aws:sns:${REGION}:${ACCOUNT}:cupmark-*",
+        "arn:aws:sqs:${REGION}:${ACCOUNT}:cupmark-*",
         "arn:aws:budgets::${ACCOUNT}:budget/cupmark-*",
         "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/cupmark/*",
         "arn:aws:cloudformation:${REGION}:${ACCOUNT}:stack/cupmark-*/*"

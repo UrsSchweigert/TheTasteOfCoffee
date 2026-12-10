@@ -93,6 +93,8 @@ function arnOf(value: unknown, resources: Record<string, { Type: string; Propert
         return `arn:aws:lambda:${prefix}:function:${String(r.Properties.FunctionName)}`;
       case 'AWS::Logs::LogGroup':
         return `arn:aws:logs:${prefix}:log-group:${String(r.Properties.LogGroupName)}:*`;
+      case 'AWS::SQS::Queue':
+        return `arn:aws:sqs:${prefix}:${String(r.Properties.QueueName)}`;
       case 'AWS::Cognito::UserPool':
         return `arn:aws:cognito-idp:${prefix}:userpool/${REGION}_Example1`;
       default:
@@ -114,7 +116,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('has roles to check', () => {
     expect(roles.map((r) => r.Properties.RoleName).sort()).toEqual(
-      [`cupmark-${stage}-admin-capture`, `cupmark-${stage}-admin-read`, `cupmark-${stage}-api`, `cupmark-${stage}-apple-idp`, `cupmark-${stage}-export-scheduler`, `cupmark-${stage}-health`, `cupmark-${stage}-nightly-aggregates`, `cupmark-${stage}-nightly-scheduler`, `cupmark-${stage}-pictures`].sort(),
+      [`cupmark-${stage}-admin-capture`, `cupmark-${stage}-admin-capture-worker`, `cupmark-${stage}-admin-read`, `cupmark-${stage}-api`, `cupmark-${stage}-apple-idp`, `cupmark-${stage}-export-scheduler`, `cupmark-${stage}-health`, `cupmark-${stage}-nightly-aggregates`, `cupmark-${stage}-nightly-scheduler`, `cupmark-${stage}-pictures`].sort(),
     );
   });
 
@@ -157,7 +159,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('CupmarkCfnExecution lets CloudFormation read the Lambda code from the Cupmark asset bucket', () => {
     const functions = Object.values(template.Resources).filter((r) => r.Type === 'AWS::Lambda::Function');
-    expect(functions).toHaveLength(7);
+    expect(functions).toHaveLength(8);
     for (const fn of functions) {
       const code = fn.Properties.Code as { S3Bucket: { 'Fn::Sub': string }; S3Key: string };
       const bucket = code.S3Bucket['Fn::Sub'].replace('${AWS::AccountId}', FAKE_ACCOUNT);

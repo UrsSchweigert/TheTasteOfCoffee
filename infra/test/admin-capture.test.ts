@@ -36,10 +36,10 @@ describe('the capture routes and the contract', () => {
   it('are operations of the admin contract, and every capture, visit, barcode and capture picture operation of it is served', () => {
     for (const r of CAPTURE_ROUTES) expect(doc.paths[r.path]?.[r.method.toLowerCase()], `${r.method} ${r.path}`).toBeDefined();
     const wanted: string[] = [];
-    // In the contract (M11-T4) but not built yet: the analysis start routes come with M11-T6.
+    // In the contract but not built yet: the decision on a proposal comes with M11-T9.
     for (const [path, ops] of Object.entries(doc.paths)) {
-      if (!/^\/admin\/(visits|captures|barcodes|nearby_shops)|capture_picture/.test(path)) continue;
-      if (path.startsWith('/admin/visits/{visit_id}/analysis')) continue;
+      if (!/^\/admin\/(visits|captures|barcodes|nearby_shops|runs|capture_proposals)|capture_picture/.test(path)) continue;
+      if (path.startsWith('/admin/capture_proposals/')) continue;
       for (const method of Object.keys(ops)) wanted.push(`${method.toUpperCase()} ${path}`);
     }
     expect(wanted.sort()).toEqual(CAPTURE_ROUTES.map((r) => `${r.method} ${r.path}`).sort());
@@ -85,7 +85,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
     it('gets the table, the operator client id, the photo bucket name and the names of the nearby shops switch and host (M11-T34), no secret', () => {
       const env = (fn.Properties.Environment as { Variables: Json }).Variables;
-      expect(Object.keys(env).sort()).toEqual(['NEARBY_SHOPS_PARAMETER', 'NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'OVERPASS_HOST', 'PHOTO_BUCKET', 'TABLE_NAME']);
+      expect(Object.keys(env).sort()).toEqual(['ANALYSIS_QUEUE_URL', 'ANALYSIS_SETTINGS', 'ANALYSIS_SWITCH_PARAMETER', 'NEARBY_SHOPS_PARAMETER', 'NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'OVERPASS_HOST', 'PHOTO_BUCKET', 'TABLE_NAME']);
       expect(env.PHOTO_BUCKET).toEqual({ Ref: photosId });
     });
   });
@@ -94,12 +94,14 @@ describe.each(STAGES)('stage %s', (stage) => {
     it('allows exactly: the table, raw operator uploads (get, put, delete, delete version), operator captures (get, put, delete, delete version), catalogue copies (put, delete, delete version) and the version listing of those three prefixes', () => {
       const byId = Object.fromEntries(statements(role).map((s) => [s.Sid ?? '', s]));
       expect(Object.keys(byId).sort()).toEqual([
+        'AnalysisSwitch',
         'CapturePictureCopies',
         'CaptureVersions',
         'Logs',
         'NearbyShopsSwitch',
         'OperatorCaptures',
         'OperatorRawUploads',
+        'QueueBags',
         'Table',
       ]);
       expect(byId.Table?.Action).toEqual([...CAPTURE_TABLE_ACTIONS]);
@@ -136,7 +138,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       const text = JSON.stringify(statements(role));
       expect(text).not.toContain('/uploads/*');
       // The one SSM read is the nearby shops switch (M11-T34), checked in its own test below.
-      expect(JSON.stringify(statements(role).filter((s) => s.Sid !== 'NearbyShopsSwitch'))).not.toMatch(/ssm:|cognito|bedrock|secretsmanager|kms:|sqs:|lambda:/);
+      expect(JSON.stringify(statements(role).filter((s) => !['NearbyShopsSwitch', 'AnalysisSwitch', 'QueueBags'].includes(s.Sid ?? '')))).not.toMatch(/ssm:|cognito|bedrock|secretsmanager|kms:|sqs:|lambda:/);
     });
 
     it('has the permissions boundary and no managed policy', () => {
@@ -209,7 +211,8 @@ describe.each(STAGES)('stage %s', (stage) => {
   describe('the app', () => {
     it('has no permission on operator-captures/ in any role but the capture role, and no role at all can read or write uploads/operator/ but the capture role', () => {
       for (const [, r] of ofType('AWS::IAM::Role')) {
-        if (r.Properties.RoleName === name) continue;
+        // The worker's own grants are pinned in admin-capture-analysis.test.ts.
+        if (r.Properties.RoleName === name || r.Properties.RoleName === `${name}-worker`) continue;
         for (const s of statements(r)) {
           const text = JSON.stringify(s.Resource);
           expect(text, String(r.Properties.RoleName)).not.toContain('operator-captures');
@@ -240,7 +243,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   describe('the nearby shops switch (M11-T34)', () => {
     it('gives the capture role ssm:GetParameter on exactly one standard parameter and nothing else of SSM', () => {
-      const ssm = statements(role).filter((s) => JSON.stringify(s).includes('ssm:'));
+      const ssm = statements(role).filter((s) => JSON.stringify(s).includes('ssm:') && s.Sid === 'NearbyShopsSwitch');
       expect(ssm).toHaveLength(1);
       expect(ssm[0]).toMatchObject({ Sid: 'NearbyShopsSwitch', Effect: 'Allow', Action: 'ssm:GetParameter' });
       const resource = JSON.stringify(ssm[0]?.Resource);
@@ -294,7 +297,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   it('adds no fixed-fee or networking resource type', () => {
     const types = new Set(all.map(([, r]) => r.Type));
-    for (const prefix of ['AWS::WAF', 'AWS::Route53', 'AWS::KMS', 'AWS::SecretsManager', 'AWS::EC2', 'AWS::RDS', 'AWS::ElastiCache', 'AWS::OpenSearch', 'AWS::SQS', 'AWS::Bedrock']) {
+    for (const prefix of ['AWS::WAF', 'AWS::Route53', 'AWS::KMS', 'AWS::SecretsManager', 'AWS::EC2', 'AWS::RDS', 'AWS::ElastiCache', 'AWS::OpenSearch', 'AWS::Bedrock']) {
       expect([...types].filter((x) => x.startsWith(prefix)), prefix).toEqual([]);
     }
   });

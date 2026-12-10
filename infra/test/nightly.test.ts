@@ -148,7 +148,9 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
   });
 
   it('has no event source mapping: the stream stays enabled and unread', () => {
-    expect(ofType(all, 'AWS::Lambda::EventSourceMapping')).toEqual([]);
+    // The only mapping is the capture analysis worker's, on an SQS queue (M11-T19); none reads the stream.
+    for (const [, mapping] of ofType(all, 'AWS::Lambda::EventSourceMapping')) expect(JSON.stringify(mapping)).not.toContain('StreamArn');
+    for (const [, mapping] of ofType(all, 'AWS::Lambda::EventSourceMapping')) expect(JSON.stringify(mapping.Properties.EventSourceArn)).toContain('Queue');
     template.hasResourceProperties('AWS::DynamoDB::Table', { StreamSpecification: { StreamViewType: 'NEW_AND_OLD_IMAGES' } });
   });
 
@@ -167,9 +169,8 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
     expect(target.RetryPolicy).toEqual({ MaximumRetryAttempts: 1 });
     expect(target.Input).toBe('{}');
     expect(target.Arn).toEqual({ 'Fn::GetAtt': [fn?.[0], 'Arn'] });
-    // No dead-letter queue and no queue at all.
+    // No dead-letter queue on the schedule.
     expect(JSON.stringify(schedule)).not.toContain('DeadLetter');
-    expect(ofType(all, 'AWS::SQS::Queue')).toEqual([]);
   });
 
   it('gives the Scheduler a role that may only invoke this function, trusted for this account only', () => {

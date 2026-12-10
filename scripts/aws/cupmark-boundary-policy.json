@@ -58,6 +58,17 @@
       "Resource": "arn:aws:lambda:${REGION}:${ACCOUNT}:function:cupmark-*"
     },
     {
+      "Sid": "CaptureAnalysisQueue",
+      "Effect": "Allow",
+      "Action": [
+        "sqs:SendMessage",
+        "sqs:ReceiveMessage",
+        "sqs:DeleteMessage",
+        "sqs:GetQueueAttributes"
+      ],
+      "Resource": "arn:aws:sqs:${REGION}:${ACCOUNT}:cupmark-*-capture-analysis"
+    },
+    {
       "Sid": "AccountDeletionOfLabelPhotos",
       "Effect": "Allow",
       "Action": [

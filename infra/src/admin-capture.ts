@@ -28,6 +28,7 @@ import { HttpLambdaIntegration } from 'aws-cdk-lib/aws-apigatewayv2-integrations
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
+import { CupmarkCaptureAnalysis, analysisSwitchParameter } from './analysis.ts';
 import { OVERPASS_HOST_CONTEXT_KEY, STAGE_SETTINGS } from './config.ts';
 import type { StageName } from './config.ts';
 import { OPERATOR_CAPTURE_PREFIX, OPERATOR_UPLOAD_PREFIX } from './data.ts';
@@ -95,6 +96,11 @@ export const CAPTURE_ROUTES: readonly CaptureRoute[] = [
   { method: 'POST', path: '/admin/curated_entries/{entry_id}/capture_picture' },
   { method: 'DELETE', path: '/admin/curated_entries/{entry_id}/capture_picture' },
   { method: 'POST', path: '/admin/curated_entries/{entry_id}/capture_picture/dry_run' },
+  // The analysis (ADR 0088 points 9 and 10, M11-T19): answered 404 by the function until the Parameter Store switch is on.
+  { method: 'POST', path: '/admin/visits/{visit_id}/analysis/dry_run' },
+  { method: 'POST', path: '/admin/visits/{visit_id}/analysis' },
+  { method: 'GET', path: '/admin/runs/{run_id}' },
+  { method: 'GET', path: '/admin/capture_proposals' },
 ];
 
 /** Prefixes whose object versions this function may list and delete (ADR 0017's pattern). */
@@ -112,11 +118,14 @@ export interface CupmarkAdminCaptureProps {
 
 export class CupmarkAdminCapture extends Construct {
   public readonly captureFunction: lambda.Function;
+  /** The analysis queue, its dead-letter queue and the worker (M11-T19). */
+  public readonly analysis: CupmarkCaptureAnalysis;
 
   public constructor(scope: Construct, id: string, props: CupmarkAdminCaptureProps) {
     super(scope, id);
     const { stage, data } = props;
     const photos = data.photoBucket;
+    this.analysis = new CupmarkCaptureAnalysis(this, 'Analysis', { stage, data });
 
     this.captureFunction = cupmarkFunction(this, {
       stage,
@@ -134,6 +143,11 @@ export class CupmarkAdminCapture extends Construct {
         // ADR 0088 addendum 5 (M11-T33): the switch's name (a name only, never a value) and the Overpass host.
         NEARBY_SHOPS_PARAMETER: nearbyShopsSwitchParameter(stage),
         OVERPASS_HOST: overpassHostOf(stage, this.node.tryGetContext(OVERPASS_HOST_CONTEXT_KEY)),
+        // The analysis (M11-T19): the queue to send one message per bag to, the switch's name and the stage settings.
+        // No model permission and no model call in this function: the worker is the only one that reads bags.
+        ANALYSIS_QUEUE_URL: this.analysis.queue.queueUrl,
+        ANALYSIS_SWITCH_PARAMETER: analysisSwitchParameter(stage),
+        ANALYSIS_SETTINGS: this.analysis.settingsJson,
       },
       statements: [
         new iam.PolicyStatement({
@@ -154,6 +168,14 @@ export class CupmarkAdminCapture extends Construct {
             }),
           ],
         }),
+        // The analysis switch: one read of one standard parameter, no other SSM action.
+        new iam.PolicyStatement({
+          sid: 'AnalysisSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [Stack.of(this).formatArn({ service: 'ssm', resource: 'parameter', resourceName: analysisSwitchParameter(stage).slice(1) })],
+        }),
+        // The start route queues one message per bag: send to this queue only (no receive, no purge).
+        new iam.PolicyStatement({ sid: 'QueueBags', actions: ['sqs:SendMessage'], resources: [this.analysis.queue.queueArn] }),
         // The presigned POST is signed with this role, and completion reads the raw upload.
         new iam.PolicyStatement({
           sid: 'OperatorRawUploads',

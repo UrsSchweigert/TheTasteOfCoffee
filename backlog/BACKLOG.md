@@ -6943,7 +6943,8 @@ Later batches (after the walk; the analysis half):
   - The analysis queue, its dead-letter queue, the worker and the analysis routes are not here: they are M11-T19.
 
 ### M11-T19 Infra: analysis queue, worker and analysis routes
-- status: todo (added 2026-12-09, split out of T10 so the capture path is not held by the analysis half; waits for T4, T6 and T10)
+- status: in progress, reviewer approval open (2026-12-10, infra-engineer, on `task/m11-t19-analysis-infra`, built dark, not deployed: queue `cupmark-<stage>-capture-analysis` and dead-letter queue with a receive limit of 3, worker `cupmark-<stage>-admin-capture-worker` with its own role and event source mapping, the four analysis routes on the operator authorizer, the capture function passing the analysis service behind the Parameter Store switch `/cupmark/<stage>/capture-analysis-enabled` (default off), EU-only settings checked at synth and at run time; tests `infra/test/admin-capture-analysis.test.ts`, `backend/test/admin/analysis-environment.test.ts`, `backend/test/handlers/admin-capture-worker.test.ts`; docs 05 and 06 updated. NOT built: the 30-day sweep (first acceptance bullet): it needs a backend function and a fake-clock test that do not exist yet, so the task stays open for it. The owner must apply the two guardrail policy changes before a deploy)
+- (history) added 2026-12-09, split out of T10 so the capture path is not held by the analysis half; waits for T4, T6 and T10
 - owner: infra-engineer
 - batch: infra-2
 - depends: M11-T4, M11-T6, M11-T10

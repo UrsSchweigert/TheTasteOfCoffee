@@ -188,6 +188,12 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
   },
   'AWS::Lambda::Function': { why: 'API and worker functions', names: [optionalName('FunctionName')] },
   'AWS::Lambda::EventInvokeConfig': { why: 'no Lambda async retries for the nightly job (retries are the Scheduler\'s)', names: [] },
+  'AWS::Lambda::EventSourceMapping': { why: 'the capture analysis worker reads its queue, one bag per message (ADR 0088, M11-T19)', names: [] },
+  'AWS::SQS::Queue': {
+    why: 'the capture analysis queue and its dead-letter queue (ADR 0088, M11-T19); pay per request',
+    names: [requiredName('QueueName')],
+  },
+  'AWS::SQS::QueuePolicy': { why: 'TLS-only queue policy', names: [] },
   'AWS::Lambda::Permission': { why: 'API Gateway and Scheduler invoke', names: [] },
   'AWS::Logs::LogGroup': {
     why: '14-day log retention',
@@ -252,6 +258,17 @@ function deniedReason(type: string): string | undefined {
     (d) => (d.match.endsWith('::') ? type.startsWith(d.match) : type === d.match) && !(d.except ?? []).includes(type),
   );
   return hit?.reason;
+}
+
+/**
+ * ADR 0035 retired the DynamoDB stream reader; the only event source mapping allowed is one
+ * whose source is an SQS queue of the same template (the capture analysis worker, M11-T19).
+ */
+function eventSourceProblems(type: string, props: Record<string, unknown>, byId: Record<string, unknown>): string[] {
+  if (type !== 'AWS::Lambda::EventSourceMapping') return [];
+  const source = get(props, ['EventSourceArn', 'Fn::GetAtt']);
+  const target = Array.isArray(source) && typeof source[0] === 'string' ? get(byId, [source[0], 'Type']) : undefined;
+  return target === 'AWS::SQS::Queue' ? [] : ['the event source must be an SQS queue of this stack (no stream, no other source)'];
 }
 
 /** Properties that turn an otherwise pay-per-use type into a fixed fee. */
@@ -960,6 +977,7 @@ function checkStack(stack: Stack): Violation[] {
       continue;
     }
     for (const f of fixedFeeProperties(type, props)) add('fixed-fee-property', id, `${type}: ${f}`);
+    for (const p of eventSourceProblems(type, props, byId)) add('resource-type', id, `${type}: ${p}`);
     for (const p of statefulProblems(type, res, props, githubOidc)) add('stateful', id, `${type}: ${p}`);
     for (const p of iamProblems(type, props, byId, ownAccount, githubOidc)) add('iam', id, `${type}: ${p}`);
     if (type === 'AWS::IAM::Role') {

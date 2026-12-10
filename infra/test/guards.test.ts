@@ -180,9 +180,19 @@ describe('(a) forbidden and unreviewed resource types', () => {
 
   it('fails on a type that is not on the reviewed allow list', () => {
     const violations = violationsAfter((stack) => {
+      new CfnResource(stack, 'Machine', { type: 'AWS::StepFunctions::StateMachine', properties: { RoleArn: 'arn', DefinitionString: '{}' } });
+    });
+    expectViolation(violations, 'resource-type', /AWS::StepFunctions::StateMachine is not on the reviewed allow list/);
+  });
+
+  it('allows a queue named with the stage prefix, and fails on one without a name', () => {
+    expect(violationsAfter((stack) => {
+      new sqs.Queue(stack, 'Queue', { queueName: 'cupmark-dev-capture-analysis' });
+    })).toEqual([]);
+    const violations = violationsAfter((stack) => {
       new sqs.Queue(stack, 'Queue');
     });
-    expectViolation(violations, 'resource-type', /AWS::SQS::Queue is not on the reviewed allow list/);
+    expectViolation(violations, 'name', /QueueName must be set and start with cupmark-dev-/);
   });
 
   it('fails on an SNS subscription: the owner subscribes by hand (invariant 8, ADR 0035)', () => {
@@ -202,7 +212,7 @@ describe('(a) forbidden and unreviewed resource types', () => {
         properties: { FunctionName: 'cupmark-dev-x', EventSourceArn: 'arn:aws:dynamodb:eu-central-1:123456789012:table/cupmark-dev-main/stream/x' },
       });
     });
-    expectViolation(violations, 'resource-type', /AWS::Lambda::EventSourceMapping is not on the reviewed allow list/);
+    expectViolation(violations, 'resource-type', /the event source must be an SQS queue of this stack/);
   });
 
   it('fails on a custom resource (not reviewed)', () => {
