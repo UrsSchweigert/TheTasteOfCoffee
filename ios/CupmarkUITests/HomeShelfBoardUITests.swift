@@ -126,13 +126,14 @@ final class HomeShelfBoardUITests: XCTestCase {
         assertStandOnTheBoard(first, board: shelf, "Community page 1")
         XCTAssertLessThan(shelf.frame.maxY, dots.frame.minY + Self.tolerance, "the dots are under the shelf")
 
+        let firstStart = first[0].frame.minX
         first[1].swipeLeft()
         let turned = NSPredicate(format: "value == %@", "2 of 2")
         XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: turned, object: dots)], timeout: 5), .completed, "the second page")
         let second = onScreen()
         XCTAssertEqual(second.count, 1, "the fifth bag alone on the second page")
         XCTAssertFalse(first.contains { $0.isHittable }, "the first page's bags have gone")
-        XCTAssertEqual(second.first?.frame.minX ?? 0, first[0].frame.minX, accuracy: 1, "the page starts where the first did")
+        XCTAssertEqual(second.first?.frame.minX ?? 0, firstStart, accuracy: 1, "the page starts where the first did")
     }
 
     /// At the largest text size the bags are larger: a page holds fewer of them and every bag is reached by turning

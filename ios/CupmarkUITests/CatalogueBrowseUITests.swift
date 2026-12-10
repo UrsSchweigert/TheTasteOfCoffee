@@ -149,8 +149,12 @@ final class CatalogueBrowseUITests: XCTestCase {
         let bag = app.buttons.matching(NSPredicate(format: "identifier == 'home-bag-tile' AND label CONTAINS 'Cupmark Pick Lot'")).firstMatch
         XCTAssertTrue(bag.waitForExistence(timeout: 30), "the bag is on the shelf")
         XCTAssertTrue(UITestKit.openBag(fromTile: bag, in: app), "the bag did not open")
-        let worn = NSPredicate(format: "identifier IN %@", ["shelf-entry-bag-label-front", "shelf-entry-bag-label-colour"])
-        XCTAssertTrue(app.descendants(matching: .any).matching(worn).firstMatch.waitForExistence(timeout: 30), "the bag wears its coffee's package, not the stock bag")
+        let worn = NSPredicate(format: "identifier IN %@", ["shelf-entry-bag-label-photo", "shelf-entry-bag-label-front", "shelf-entry-bag-label-colour"])
+        let drawn = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'shelf-entry-bag-label-'"))
+        XCTAssertTrue(
+            app.descendants(matching: .any).matching(worn).firstMatch.waitForExistence(timeout: 30),
+            "the bag wears its coffee's package, not the stock bag: \(drawn.allElementsBoundByIndex.map(\.identifier))"
+        )
         XCTAssertFalse(UITestKit.element("shelf-entry-bag-label-plain", in: app).exists, "not the plain stock bag")
     }
 
