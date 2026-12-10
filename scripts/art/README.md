@@ -4,8 +4,8 @@ The pictures of the title screen (marble, shelf, bags, pills, icons) were genera
 models from the owner's mockup `docs/design/title-screen-mockup.webp` (1116x2000) and finished with
 Pillow. This folder holds everything needed to repeat it.
 
-**The `Icon*` pictures are no longer made here (M14-T43).** The 29 function icons, the gear, scan, bean, gallery, Brew Shot and
-Add Brew icons and the roaster mark were replaced by our own SVG set, drawn on one grid in `art/icons/` (sources
+**The `Icon*` pictures are no longer made here (M14-T43).** All 29 `Icon*` sets (the six coffee icons, the function icons and the
+roaster mark) were replaced by our own SVG set, drawn on one grid in `art/icons/` (sources
 `art/icons/src/`, files `art/icons/svg/`, rules and export in `art/icons/README.md`). The icon steps below (`icons.py`,
 the "M2-T80: the function icons" section, `icons80.py`) are history: they no longer write anything the app uses, and the PNG
 sets they described are deleted. The title screen pictures (marble, shelf, bags, pills) and the brand marks are still made

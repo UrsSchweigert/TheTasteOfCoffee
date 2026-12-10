@@ -8576,6 +8576,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - owner: ios-engineer (the drawing by an Opus design agent, never Fable; the asset replacement by ios-engineer)
 - batch: alone. Part 1 (drawing and preview: `art/icons/`, `docs/design/` and one script test; no Swift or asset) may run beside M14-T42. Part 2 (assets) is its own pull request after M14-T44 is done and M14-T42 is merged.
 - depends: M14-T41; part 2 also M14-T42 and M14-T44
+- follow-up: after the owner's phone check, delete `art/icons/reference/old/` and the old PNG scripts in `scripts/art/` (`icons.py`, `icons80.py`, `sheet80.py`, `style80.py`) and freeze the preview sheet
 - implements: `docs/design/icon-system.md` section 2 ("One meaning per icon", "Format", "Grid") and section 6; ADR 0032 addendum of 2026-12-09, point 6
 - acceptance:
   - Part 1, drawing:
@@ -8599,7 +8600,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - The owner's phone check, through a `human` issue: one weight, one optical size, nothing blurred at 16 pt, the six coffee icons read at a glance.
 
 ### M14-T44 Human: the owner approves the icon preview sheet
-- status: done (the owner approved the sheet on 2026-12-10: "i approve. looks great"; the lead closes the `human` issue)
+- status: done (the owner approved the sheet on 2026-12-10: "i approve. looks great"; no `human` issue was opened for it, the approval is recorded here)
 - owner: human (the owner); the lead opens and keeps the issue
 - batch: alone (human)
 - depends: M14-T43 part 1

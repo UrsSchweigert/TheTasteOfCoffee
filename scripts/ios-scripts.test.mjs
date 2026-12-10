@@ -4050,7 +4050,7 @@ function iconStylingProblems(sources) {
 }
 
 /** (c) and (d) over a list of `{ name, contents }` image sets: the intent of each and the names. */
-function iconAssetProblems(sets, brandMarks = BRAND_MARKS, files_of = undefined) {
+function iconAssetProblems(sets, brandMarks = BRAND_MARKS, filesOf = undefined) {
   const problems = [];
   for (const { name, contents } of sets) {
     const intent = contents?.properties?.['template-rendering-intent'];
@@ -4058,7 +4058,7 @@ function iconAssetProblems(sets, brandMarks = BRAND_MARKS, files_of = undefined)
     if (name.startsWith('Icon') && contents?.properties?.['preserves-vector-representation'] !== true) problems.push(`${name}: an Icon* set preserves its vector representation`);
     if (name.startsWith('Icon')) {
       const images = contents?.images ?? [];
-      const files = files_of?.[name];
+      const files = filesOf?.[name];
       if (images.length !== 1 || images[0].scale !== undefined || images[0].filename !== `${name}.svg`) problems.push(`${name}: an Icon* set names one single-scale ${name}.svg`);
       if (files && JSON.stringify([...files].sort()) !== JSON.stringify(['Contents.json', `${name}.svg`])) problems.push(`${name}: an Icon* set holds exactly its .svg and Contents.json, found ${[...files].sort().join(', ')}`);
     }
@@ -4151,6 +4151,20 @@ test('every Icon image set is a template, every Brand set is original, and no se
   }
   assert.ok(iconAssetProblems([{ name: 'BrandAppBean', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the catalogue');
   assert.ok(iconAssetProblems([...brands, { name: 'BrandNew', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the test');
+});
+
+test('the Theme.Icon cases are the Icon image sets, and each set holds the approved SVG byte for byte (M14-T43)', () => {
+  const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
+  const cases = [...swift.matchAll(/case \w+ = "(Icon\w+)"/g)].map((m) => m[1]).sort();
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  const sets = iconAssetSets().filter((set) => set.name.startsWith('Icon')).map((set) => set.name).sort();
+  assert.ok(cases.length >= 29);
+  assert.deepEqual(cases, sets, 'Theme.Icon cases and Icon*.imageset names');
+  for (const name of sets) {
+    const inSet = readFileSync(join(catalogue, `${name}.imageset`, `${name}.svg`));
+    const drawn = readFileSync(join(repoRoot, 'art/icons/svg', `${name}.svg`));
+    assert.ok(inSet.equals(drawn), `${name}: the SVG in the set differs from art/icons/svg`);
+  }
 });
 
 test('the title screen and Settings draw an SF Symbol only as a chevron (M14-T42 e)', () => {
