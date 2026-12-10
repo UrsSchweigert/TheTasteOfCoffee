@@ -24,7 +24,8 @@ struct BrewValuePill<Content: View>: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
-                .strokeBorder(Theme.textSecondary.opacity(Theme.referenceBandOpacity), lineWidth: 1)
+                .strokeBorder(Theme.textSecondary, lineWidth: 1)
         )
+        .accessibilityIdentifier("brew-number-pill")
     }
 }

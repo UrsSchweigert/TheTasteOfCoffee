@@ -46,9 +46,13 @@ struct WhatsNewSetting: @unchecked Sendable {
     /// False where the screen is never offered: the UI tests that are not about it.
     let isOffered: Bool
 
+    /// The key of the "last shown version" of M7-T136, before M7-T143 kept the hidden version instead; removed on init.
+    static let retiredKey = "whatsNewLastShownVersion"
+
     init(defaults: UserDefaults, isOffered: Bool = true) {
         self.defaults = defaults
         self.isOffered = isOffered
+        defaults.removeObject(forKey: WhatsNewSetting.retiredKey)
     }
 
     /// The version whose screen the person hid, or that a first install skipped; nil before either.

@@ -121,4 +121,15 @@ final class WhatsNewTests: XCTestCase {
         store.hiddenVersion = "0.1.0 (1)"
         XCTAssertEqual(defaults.persistentDomain(forName: name)?.keys.sorted(), [WhatsNewSetting.key])
     }
+
+    /// The old key of M7-T136 is removed, so the only thing kept is the hidden version.
+    func testTheRetiredKeyIsRemoved() throws {
+        let name = "WhatsNewTests-retired-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        defaults.set("0.1.0", forKey: WhatsNewSetting.retiredKey)
+        _ = WhatsNewSetting(defaults: defaults)
+        XCTAssertNil(defaults.object(forKey: WhatsNewSetting.retiredKey))
+        XCTAssertTrue(defaults.persistentDomain(forName: name)?.isEmpty ?? true)
+    }
 }

@@ -7,7 +7,7 @@ import XCTest
 final class WhatsNewUITests: XCTestCase {
     private let whatsNew = "-CupmarkUITestWhatsNew"
     private let reset = "-CupmarkUITestWhatsNewReset"
-    private let lastShown = "-CupmarkUITestWhatsNewLastShown"
+    private let hidden = "-CupmarkUITestWhatsNewHidden"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -20,7 +20,7 @@ final class WhatsNewUITests: XCTestCase {
 
     @MainActor
     func testAfterAnUpdateTheScreenShowsAndGotItClosesIt() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, reset, lastShown, "0.0.1 (1)"])
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, reset, hidden, "0.0.1 (1)"])
         XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "What's new did not appear after an update")
         XCTAssertTrue(app.navigationBars["What's new"].exists)
         let lines = app.descendants(matching: .any).matching(identifier: "whats-new-line")
@@ -40,10 +40,27 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertTrue(screen(in: again).waitForExistence(timeout: 30), "What's new did not show again at the next start")
     }
 
+    /// M7-T143: the same, closed by a swipe down instead of Got it.
+    @MainActor
+    func testTheTickHidesItWhenTheSheetIsSwipedAway() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, reset, hidden, "0.0.1 (1)"])
+        XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "What's new did not appear")
+        let hide = app.switches["whats-new-hide"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(hide, in: app), "the switch is out of reach")
+        hide.tap()
+        let bar = app.navigationBars["What's new"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        bar.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(screen(in: app).waitForNonExistence(timeout: 10), "the sheet did not close")
+        app.terminate()
+        let again = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew])
+        XCTAssertTrue(again.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
+        XCTAssertFalse(screen(in: again).waitForExistence(timeout: 3), "What's new showed after it was hidden for this version")
+    }
+
     /// M7-T143: with "Do not show again for this version" ticked, Got it closes it and the next start has none.
     @MainActor
     func testTheTickHidesItAtTheNextStart() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, reset, lastShown, "0.0.1 (1)"])
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, reset, hidden, "0.0.1 (1)"])
         XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "What's new did not appear")
         let hide = app.switches["whats-new-hide"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(hide, in: app), "the switch is out of reach")
@@ -91,7 +108,7 @@ final class WhatsNewUITests: XCTestCase {
     func testAtTheLargestTextSizeTheLinesWrapInsideTheWindow() throws {
         let app = UITestKit.launch(
             screen: "shelf",
-            extraArguments: [whatsNew, reset, lastShown, "0.0.1 (1)", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+            extraArguments: [whatsNew, reset, hidden, "0.0.1 (1)", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
         XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "What's new did not appear")
         let window = app.windows.firstMatch.frame
