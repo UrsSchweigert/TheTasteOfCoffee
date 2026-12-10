@@ -269,6 +269,31 @@ describe('starting a run', () => {
   });
 });
 
+describe('a run aborted after a partial send failure', () => {
+  it('has its already queued bags closed as emptied: no photo read, no model call, no spend', async () => {
+    const a = analysisWorld();
+    const { visitId } = await a.visitWith([1, 1]);
+    const dry = a.w.json(await a.w.call('POST', `/admin/visits/${visitId}/analysis/dry_run`, { body: {} }));
+    const send = a.queue.send.bind(a.queue);
+    let sent = 0;
+    a.queue.send = (message): Promise<void> => {
+      sent += 1;
+      if (sent === 2) return Promise.reject(Object.assign(new Error('queue is down'), { name: 'QueueDown' }));
+      return send(message);
+    };
+    const started = await a.w.call('POST', `/admin/visits/${visitId}/analysis`, { body: { confirmation_id: dry.confirmation_id } });
+    expect(started.statusCode).toBe(500);
+    expect(a.queue.messages).toHaveLength(1);
+    const message = a.queue.messages[0];
+    if (message === undefined) throw new Error('no message');
+    expect(await a.service.processBag(message.runId, message.captureId)).toBe('emptied');
+    expect(a.model.requests).toHaveLength(0);
+    expect(spendOf(a)).toBe(0);
+    // A second delivery of the same message stays done.
+    expect(await a.service.processBag(message.runId, message.captureId)).toBe('emptied');
+  });
+});
+
 describe('reading a bag', () => {
   it('calls the model once for all photos of the bag, stores the proposal, marks the bag analysed and settles the real cost in exact integers', async () => {
     const a = analysisWorld();

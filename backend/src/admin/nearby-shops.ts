@@ -335,10 +335,15 @@ export function createNearbyShops(options: NearbyShopsOptions): NearbyShopsLooku
  * `on`; no name, a name that is not this stage's parameter, a missing or unreadable parameter,
  * or any other value is off. The SDK error is dropped.
  */
-export function onceSwitch(parameterName: string | undefined, read: (name: string) => Promise<string | undefined>): () => Promise<boolean> {
+export function onceSwitch(
+  parameterName: string | undefined,
+  read: (name: string) => Promise<string | undefined>,
+  /** The only name accepted: the nearby shops switch unless another switch gives its own pattern (the analysis, M11-T19). */
+  allowed: RegExp = NEARBY_SWITCH_PARAMETER,
+): () => Promise<boolean> {
   let value: Promise<boolean> | undefined;
   return () => {
-    if (parameterName === undefined || !NEARBY_SWITCH_PARAMETER.test(parameterName)) return Promise.resolve(false);
+    if (parameterName === undefined || !allowed.test(parameterName)) return Promise.resolve(false);
     value ??= read(parameterName).then(
       (text) => text === 'on',
       () => false,

@@ -738,9 +738,9 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 7,
-        'AWS::IAM::Role': 9,
-        'AWS::Lambda::Function': 7,
+        'AWS::Logs::LogGroup': 8,
+        'AWS::IAM::Role': 10,
+        'AWS::Lambda::Function': 8,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
@@ -752,6 +752,10 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 2,
         'AWS::Lambda::EventInvokeConfig': 1,
+        // The capture analysis queue, its dead-letter queue, their TLS-only policies and the worker's queue source (M11-T19).
+        'AWS::SQS::Queue': 2,
+        'AWS::SQS::QueuePolicy': 2,
+        'AWS::Lambda::EventSourceMapping': 1,
       });
       expect(API_ROUTES).toHaveLength(40);
     });

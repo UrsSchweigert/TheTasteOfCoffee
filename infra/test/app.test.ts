@@ -97,15 +97,19 @@ describe('the Cupmark app', () => {
         'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
         // api, health, the nightly aggregates (M3-T9), the deploy-time apple-idp (ADR 0015) and the admin read (M4-T38).
         // ... and the operator shop capture (M11-T10).
-        'AWS::Lambda::Function': 7,
+        'AWS::Lambda::Function': 8,
         // The nightly function's async retries are off (M3-T9).
         'AWS::Lambda::EventInvokeConfig': 1,
-        'AWS::IAM::Role': 9,
+        // The capture analysis queue, its dead-letter queue, their TLS-only policies and the worker's queue source (M11-T19).
+        'AWS::SQS::Queue': 2,
+        'AWS::SQS::QueuePolicy': 2,
+        'AWS::Lambda::EventSourceMapping': 1,
+        'AWS::IAM::Role': 10,
         // M3-T11 and M3-T9: one jobs group, the weekly export schedule (no Lambda) and the nightly one.
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 2,
         // Four function logs and the admin read's (M4-T38).
-        'AWS::Logs::LogGroup': 7,
+        'AWS::Logs::LogGroup': 8,
         'Custom::CupmarkAppleIdentityProvider': 1,
       });
       expect(Object.keys(template).sort()).toEqual(['Description', 'Outputs', 'Parameters', 'Resources', 'Rules']);
