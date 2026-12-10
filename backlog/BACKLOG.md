@@ -6681,6 +6681,17 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 | tooling | M10-T3, T4 | the picture script and the first sample; the owner checks the style |
 | ios | M10-T5 to T8 | the tutorial in the brew form, strings, pictures, tests; one full UI run |
 | alone (human) | M10-T9 | the phone check |
+| alone (design) | M10-T10 | ADR 0092: tutorials managed on the admin page (done) |
+| alone (contract) | M10-T11, T12 | rules file and audit v6; then the admin and app routes |
+| backend | M10-T13 to T17 | store and validation, admin text routes, app read route, photo routes, picture route (T13 alone: it holds the item layout) |
+| alone (infra) | M10-T18 | the two functions, routes, the switch, dark |
+| admin-tutorials | M10-T19, T20 | the Tutorials view: texts; photos |
+| alone (deploy) | M10-T21 | dev deploy with or after M11-T17 |
+| ios-tutorials-2 | M10-T22 to T24 | read and cache with fallback, lazy photos, audits and tests (after T21) |
+| alone (docs) | M10-T25 | docs 04, 05, 06 and the admin README |
+| alone (human) | M10-T26 | the owner's first photos and a text edit in closed testing |
+
+Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per method (13, not 97) as a placeholder; a shotlist for the owner's own photographs; a Tutorials section on the admin page to upload and manage photos and to rewrite the step texts (draft and publish); the app reads published texts and photos from a read-only route with a cache and the shipped texts as the offline fallback, and hides a step's photo until it exists. The seventh exception to invariant 1 (operator-written tutorial texts, response only) is approved by the owner; the lead writes the CLAUDE.md wording. M10-T3 to T8 keep their numbers and are re-scoped below; T10 to T26 are new.
 
 ### M10-T1 Design: tutorials per brew method
 - status: done (ADR 0082; the number 0075 in the text below was taken; the budget cap stays open for the owner and blocks M10-T4)
@@ -6702,31 +6713,32 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
   - `contracts/reference/tutorials.v1.json` (step order and picture names) and the texts for every method of vocabulary v7, en and de, each step one or two short sentences in plain words, original wording, no brand names, quantities only as ranges the vocabulary or the recipe ranges already contain; safety lines where hot water or steam is used. A lint checks every method id has a tutorial, every step has both languages and a picture name, and no text is longer than the ADR's limit.
   - The owner reads the texts (a GitHub issue with the label `human`, one checklist per method group) before pictures are made; changes become edits of this task.
 
-### M10-T3 Tooling: the tutorial picture script
-- status: todo
+### M10-T3 Tooling: the tutorial picture script (heroes) and the shotlist
+- status: todo (re-scoped 2026-12-10, ADR 0092: one hero picture per method; the shotlist is new)
 - owner: infra-engineer
-- depends: M10-T1
-- implements: ADR 0082; D17 (fal.ai approved for the app's art)
+- depends: M10-T1, M10-T10
+- implements: ADR 0082 as amended by ADR 0092 point 11; D17 (fal.ai approved for the app's art)
 - acceptance:
-  - `scripts/art/tutorials/` with a script that reads the step list and a prompt file (one prompt and seed per picture, in the repo), calls the models of `scripts/art/README.md` through `scripts/art/fal.mjs` (key from `FAL_KEY` or the proxy, never printed or written), stops at the budget cap, writes the pictures to an empty work directory and then runs the finishing step (resize, compress, asset names) into `ios/Cupmark/Assets.xcassets/Tutorial*.imageset/`, and writes a contact sheet for review. A dry run prints the call count and the estimated cost without calling anything. Node tests for the cap, the dry run and the file names (no call to fal in tests).
-  - `scripts/art/README.md` and `art/tutorials/README.md` (rights statement) updated.
+  - `scripts/art/tutorials/` with a script whose default mode is `--heroes`: it reads the method list from the reference file and a prompt file (one prompt and seed per method, 13 in all, in the repo), calls the models of `scripts/art/README.md` through `scripts/art/fal.mjs` (key from `FAL_KEY` or the proxy, never printed or written), stops at the budget cap (default 15 USD, ADR 0084), writes the pictures to an empty work directory and then runs the finishing step (resize to 800 px on the long side, compress, asset names) into `ios/Cupmark/Assets.xcassets/TutorialHero*.imageset/` (one per method), and writes a contact sheet for review. A dry run prints the call count (13 per pass) and the estimated cost without calling anything. The per-step mode of the old plan is not built. Node tests for the cap, the dry run and the file names (no call to fal in tests).
+  - A shotlist generator (`node contracts/bin/tutorial-shotlist.mjs`, like `tutorial-review.mjs`) writes `docs/design/tutorial-shotlist.md` from `contracts/reference/tutorials.v1.json` and `tutorial-texts.v1.json`: per method and step the picture name, the English step text, the safety note where `safety` is true, a landscape 4:3 frame, a tick box, and the shared rules (no faces, no brand marks, plain background, daylight). A test fails when the file is out of date.
+  - `scripts/art/README.md` and `art/tutorials/README.md` (rights statement, hero pictures are placeholders until the owner's photographs replace them) updated.
 
-### M10-T4 Pictures: the first sample for the owner, then all
-- status: blocked (needs the owner's budget cap, and the owner's look at the sample)
+### M10-T4 Pictures: the first sample for the owner, then the 13 heroes
+- status: blocked (needs the owner's look at the sample; the budget cap is no longer open: 15 USD confirmed in ADR 0084, and only 13 pictures are rendered, about 1 USD with repeats, ADR 0092 point 11)
 - owner: human
 - depends: M10-T2, M10-T3
-- needs: human. (1) Confirm the budget cap proposed by the ADR. (2) Look at the sample contact sheet (one method, all its steps, and the first picture of two others) and say whether the style is right. Then the lead runs the whole set under the cap (ADR 0054 does not apply; this is the art tool, not AWS) and the owner looks at the full contact sheet; pictures that are wrong (a wrong gadget, a wrong pour) are made again.
+- needs: human. Look at the sample contact sheet (three heroes, for example one basic, one filter and one machine method) and say whether the style is right. Then the lead runs the 13 heroes under the cap (ADR 0054 does not apply; this is the art tool, not AWS) and the owner looks at the full contact sheet; pictures that are wrong (a wrong gadget) are made again. No cap question is left.
 - acceptance:
-  - A GitHub issue with the label `human` holds the two checks and the contact sheets. The finished pictures are committed with their prompts and seeds; the cost of the run is written in `art/tutorials/README.md`.
+  - A GitHub issue with the label `human` holds the check and the contact sheets. The 13 finished pictures are committed with their prompts and seeds; the cost of the run is written in `art/tutorials/README.md`.
 
 ### M10-T5 iOS: the tutorial screen
 - status: todo (not started 2026-12-10: it depends on M10-T4, which is blocked on the owner's budget cap and sample check, and M10-T4 on M10-T2 and M10-T3, still todo; T6 to T8 follow T5)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T4, M10-T1
-- implements: ADR 0082
+- implements: ADR 0082 as amended by ADR 0092
 - acceptance:
-  - A generic tutorial screen driven by the reference file and the method id: step card with the picture and the text, swipe or Next, progress dots, a Close button; the picture is decorative for VoiceOver (the step text is read); Dynamic Type: the picture shrinks, the text wraps and scrolls; Reduce Motion respected; strings en and de through the catalogue. Pure model tests (step order, first and last step, a method without a tutorial gives none).
+  - A generic tutorial screen driven by the reference file and the method id: step card with the text and, only where a step has one, the picture, swipe or Next, progress dots, a Close button; the picture is decorative for VoiceOver (the step text is read); Dynamic Type: the picture shrinks, the text wraps and scrolls; Reduce Motion respected; strings en and de through the catalogue (the shipped fallback). A step with no photo draws no picture and keeps no empty space; the method's hero picture (shipped asset, M10-T4) shows on the first card only (ADR 0092 point 7). The screen reads its content through one small model (`TutorialContent`: step id, text en and de, optional photo reference, optional hero reference) built here from the shipped file only; the server content joins it in M10-T22. Pure model tests (step order, first and last step, a method without a tutorial gives none, a step without a photo has no picture, the hero only on the first card).
 
 ### M10-T6 iOS: the "How to brew" entry in the brew form
 - status: todo
@@ -6739,13 +6751,13 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
   - UI test: choose a method, open the tutorial, go to the last step, close; the brew can still be saved. Existing brew UI tests pass unchanged.
 
 ### M10-T7 iOS: the tutorials for all methods
-- status: todo
+- status: todo (re-scoped 2026-12-10, ADR 0092: 13 shipped hero pictures, no per-step pictures in the app)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T6, M9-T6
-- implements: ADR 0082
+- implements: ADR 0082 as amended by ADR 0092
 - acceptance:
-  - The pictures, texts and reference entries of every method of vocabulary v7 are in the app, including the machine methods; a test fails if a method id has no tutorial or a tutorial points to a missing picture. The app size effect is measured and written in the PR; the colour, accessibility and string audits pass.
+  - The texts and reference entries of every method of vocabulary v7 are in the app as the shipped fallback (catalogue entries generated from `tutorial-texts.v1.json`), including the machine methods, and the hero picture of every method is in the asset catalogue; a test fails if a method id has no tutorial or no hero, or a hero name points to a missing asset. The app size effect is measured (about 1 MB expected) and written in the PR; the colour, accessibility and string audits pass.
 
 ### M10-T8 iOS: audits and docs for the tutorials batch
 - status: todo
@@ -6754,14 +6766,185 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 - depends: M10-T7
 - implements: ADR 0082
 - acceptance:
-  - docs/04 (brew logging) and the design notes updated; Sources lists the picture tool as the art's origin only if the rights statement says so; the privacy texts need no change (state why in the PR). Mac: the `ios` job and the UI run (smoke set, `scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
+  - docs/04 (brew logging) and the design notes updated (shipped texts and heroes; the server part follows in M10-T22 to T25); Sources lists the picture tool as the art's origin only if the rights statement says so; the privacy texts need no change (state why in the PR). Mac: the `ios` job and the UI run (smoke set, `scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
 
 ### M10-T9 Human: check the tutorials on the phone
 - status: blocked (owner action; waits for the ios-tutorials batch)
 - owner: human
 - depends: M10-T8
 - acceptance:
-  - One at a time on the phone: the button appears after a method is chosen; the steps and pictures are right for two or three methods the owner knows well (a wrong picture or step is reported); Close and saving a brew work; nothing is slower.
+  - One at a time on the phone: the button appears after a method is chosen; the steps and hero pictures are right for two or three methods the owner knows well (a wrong picture or step is reported); Close and saving a brew work; nothing is slower. (The server-driven part, photos and rewritten texts, is checked in M10-T26.)
+
+### M10-T10 Design: tutorials managed on the admin page
+- status: done (ADR 0092, 2026-12-10; open for the owner: hero on the first card only or on every photo-less step, which stage the closed testers read, the 160 character limit)
+- owner: planner
+- depends: M10-T1
+- implements: owner request of 2026-12-10
+- acceptance:
+  - ADR 0092 decides where texts and photo ids live, how the app reads and caches them, how photos are stored, the admin section and draft and publish, the contract changes, the validation rules, cost, the invariant checks and privacy; ADR 0082 carries the amendment; `docs/decisions/README.md` lists it. The lead writes the seventh exception into CLAUDE.md.
+
+### M10-T11 Contract: tutorial rules file, shared checker and audit v6
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M10-T2, M10-T10
+- implements: ADR 0092 points 2 and 4
+- acceptance:
+  - `contracts/reference/tutorial-rules.v1.json` holds the text limit (160 code points), the safety words per language, the forbidden patterns (`://`, `www.`, `@`, `<`, `>`) and the number shape and units; `contracts/lib/tutorials.mjs` reads them from there (no list left in the code) and the existing lint still passes on `tutorial-texts.v1.json`.
+  - The text check is a pure function that the backend and the admin page can use without a second copy (generated TypeScript or a shared module, the contract-keeper's choice) and one fixture file of passing and failing texts (too long, a link, a line break, a control character, a number outside a range, a safety step without a safety word in English or in German, an empty language) gives the same result in the lint test, and is ready for the backend and page tests.
+  - `contracts/audit/v6/audit.json`, additive to v5 (v1 to v5 unchanged): process `tutorials`, subject kind `tutorial_method`, decision ids for draft saved, photo set, photo removed, draft discarded, published. A test pins the lists.
+
+### M10-T12 Contract: the admin and app routes for tutorials
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M10-T11
+- implements: ADR 0092 points 3, 5, 6, 7, 9
+- acceptance:
+  - `contracts/admin.openapi.yaml` (minor version): list of methods with per-step status (text edited, photo present, hero present, unpublished changes, revision); read of one method (draft if any and the published state, seed text, the `safety` flag); save the draft of one step (en and de); reset-free (the page does it); discard the draft; publish with its dry run (ADR 0051; counts only); photo upload target, `complete` and remove for a step and for the hero (presigned POST like the capture photos: size range 1 byte to 8 MiB, `image/jpeg`); an operator read of a draft photo. The request text fields are marked `x-free-text: tutorial` with the limit; every other string is a closed id, a server id with a pattern, or an enum; the operator id is never a field. Dry-run and 409 (base revision changed) answers are in the contract.
+  - `contracts/openapi.yaml` (minor version): `GET /tutorials` (`available`, `contract_version`, `revision`, methods with steps, `text_en`, `text_de` marked `x-free-text-from: tutorial`, optional `photo_id`, optional `hero_photo_id`; `ETag` and `304`, no request body, no user field) and `GET /tutorial_pictures/{picture_id}` (`image/jpeg`, immutable cache headers like `/catalogue_images`, 404 for an unpublished or unknown id).
+  - The contract lint allows exactly the named text fields; `scripts/check-no-free-text.sh` passes without a general allowance; generated zod schemas and Swift types are regenerated; contract tests pass. No handler is written here.
+
+### M10-T13 Backend: the tutorial store and the text validation
+- status: todo
+- owner: backend-engineer
+- batch: alone (store: it fixes the item layout for T14 to T17)
+- depends: M10-T11, M10-T12
+- implements: ADR 0092 points 2, 3, 4
+- acceptance:
+  - A store module over the existing table with the item set of ADR 0092 point 2: one published item and an optional draft item per method, a copy of every published revision, a global revision counter; the seed (`tutorial-texts.v1.json` and the reference file, loaded from `contracts/`) fills a method that has no item. Methods and steps outside the reference file are refused (the store has no way to add one).
+  - Operations (no routes yet): read a method (draft over published over seed), save a step text into the draft (validation by the shared checker of M10-T11: limits, links, number shape, safety word per language; refused texts return reason ids and change nothing), set or clear a photo id in the draft, discard the draft, publish (one conditional transaction: the draft becomes the next revision; refused with a conflict if the base revision is older; refused if a language is missing). Audit records with ids only on every write (ADR 0048, audit v6), never the text.
+  - Tests (Vitest, with the repo's DynamoDB test double or DynamoDB Local like the other stores): the fixture file of M10-T11, concurrent publish conflict, publish writes exactly one history copy and bumps the counter once, a published method never loses a step, no text in any audit record, the seed is the fallback, `readAggregate` is untouched.
+
+### M10-T14 Backend: the admin routes for tutorial texts
+- status: todo
+- owner: backend-engineer
+- batch: backend-tutorials
+- depends: M10-T13
+- implements: ADR 0092 points 3, 4, 6
+- acceptance:
+  - A handler for the list, read, save-draft, discard-draft and publish routes (with the publish dry run) of M10-T12 behind the operator authorizer only (an app token fails; the operator id comes from the token only); the list returns per method the per-step status ("text edited" means different from the seed text, photo yes or no, hero yes or no, unpublished changes yes or no) and totals.
+  - Tests: 401 without a token, refusal of an app-pool token, validation errors as 400 with reason ids, 409 on a stale base revision, the dry run writes nothing, publish bumps the revision, every write has exactly one audit record, a markup string is stored and returned as plain text.
+
+### M10-T15 Backend: the app read route for tutorials and the switch
+- status: todo
+- owner: backend-engineer
+- batch: backend-tutorials
+- depends: M10-T13
+- implements: ADR 0092 points 7 and 9
+- acceptance:
+  - `GET /tutorials` returns every published method with the contract's fields, `contract_version` of the reference file and `revision` as `ETag`; a matching `If-None-Match` is 304 with no body; no draft content is ever returned; nothing is written; no user id is read from the request and the token is used for the rate limit only.
+  - The switch `/cupmark/<stage>/tutorials-enabled` (off unless exactly `on`, read once per start, at most 60 seconds stale): off answers `available: false` with no methods.
+  - Tests: draft not visible, 304, switch off, a method never published is absent (the app falls back to its shipped content), no per-user value in logs, response size for 13 methods of 8 steps in 160-character texts stays under 50 KB.
+
+### M10-T16 Backend: the admin routes for tutorial photos
+- status: todo
+- owner: backend-engineer
+- batch: backend-tutorials
+- depends: M10-T13
+- implements: ADR 0092 point 5
+- acceptance:
+  - Upload target, `complete` and remove for a step photo and for a hero photo of M10-T12: a presigned POST to the staging key `uploads/operator/<photo_id>.jpg` (exact key, `image/jpeg`, 1 byte to 8 MiB, short expiry, a new server-generated ULID per upload; a retry of the same target reuses its id); on `complete` the server checks that the object is a JPEG of at most 2048 pixels a side, strips all metadata with `backend/src/images/jpeg.ts`, writes the stripped copy to `tutorial/<photo_id>.jpg` (never the raw object), and sets the photo id in the draft; remove only unlinks it in the draft (no delete of an object); a repeat of `complete` is a no-op. The operator read of a draft or published tutorial photo extends the admin photo route to the prefix `tutorial/`.
+  - Tests: a GPS fixture shows no metadata in any stored version, a non-JPEG, an oversize or a missing object is refused, a second photo for a step replaces the first only in the draft, the operator token is needed, an app token fails, no app route serves `tutorial/` except M10-T17's published-only route.
+
+### M10-T17 Backend: the app picture route for tutorials
+- status: todo
+- owner: backend-engineer
+- batch: backend-tutorials
+- depends: M10-T13, M10-T16
+- implements: ADR 0092 points 7 and 8
+- acceptance:
+  - `GET /tutorial_pictures/{picture_id}` returns the stripped JPEG with `Content-Type: image/jpeg`, `X-Content-Type-Options: nosniff` and `Cache-Control: private, max-age=31536000, immutable`, only for a picture id that a published revision references (a reverse pointer item written at publish); a draft-only, replaced-and-unpublished, unknown or malformed id is 404; a function without the bucket name is 404.
+  - Tests: draft picture 404, published picture 200, headers pinned, the object read is under `tutorial/` only, no user data. A picture that a later revision no longer references may keep answering (the reverse pointer is not removed); the PR states this.
+
+### M10-T18 Infra: the tutorial functions, routes, prefix and the switch (dark)
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M10-T12, M10-T14, M10-T15, M10-T16, M10-T17, M11-T10
+- needs: human only if `cdk diff` shows that the permission boundary of the deploy role must be widened for the two new roles; then the owner applies the guardrail change (`scripts/aws/apply-guardrails.sh`) before the deploy (M10-T21), and a `human` issue says exactly which statement.
+- implements: ADR 0092 points 8 and 9; CLAUDE.md invariants 5, 6, 9
+- acceptance:
+  - A function `cupmark-<stage>-admin-tutorials` and its admin routes on the existing admin API behind the operator authorizer only (template test: none on the app authorizer): own role with the tutorial items, `s3:PutObject` and `s3:GetObject` on `uploads/operator/*` and `tutorial/*`, no delete, no listing; reserved concurrency (no provisioned), a log group with retention set.
+  - A function `cupmark-<stage>-tutorials-read` serving `GET /tutorials` and `GET /tutorial_pictures/{picture_id}` on the app API behind the app authorizer; own read-only role (the tutorial items, `s3:GetObject` on `tutorial/*`); the SSM standard parameter `/cupmark/<stage>/tutorials-enabled` created off in every stage, readable by both functions only.
+  - The photo bucket's CORS for the admin origin already allows the staging POST (ADR 0088); no new bucket, no CloudFront, no `sharp`. Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the existing routes, roles and pools unchanged, no resource of another project referenced. `cdk diff` is shown in the PR. `cdk synth` and `npm test` in `infra/` pass. Not deployed. docs/05 components and docs/06 cost lines (estimates) updated.
+
+### M10-T19 Admin page: the Tutorials view, texts
+- status: todo
+- owner: backend-engineer (plain HTML and TypeScript, no framework or third-party script, invariant 7)
+- batch: admin-tutorials
+- depends: M10-T12, M10-T14, M11-T12
+- implements: ADR 0092 point 6 (a), (b), (c), (d)
+- acceptance:
+  - A fourth view "Tutorials" in `admin/` (menu item, German and English labels): the list of the 13 methods with per-step status ("text edited" yes or no, photo yes or no, hero yes or no), the "Unpublished changes" marker per method and the totals ("n of 97 steps with a photo"); a method view with every step in order, an English and a German text field per step with the character counter, the safety marker and the validation messages of the shared checker (live, as a hint; the server decides), "Reset to shipped text" per step, Save draft, Discard draft, Publish (the dry run result is shown first, then a confirmation); a preview of the card as the app shows it (text, safety marker, step n of N, en or de toggle; no photo area when the step has none) drawn from the draft.
+  - The text fields are the operator's typed controls (seventh exception to invariant 1); they are rendered back as text content, never as HTML; a 401 shows the page's sign-in again; nothing is kept in `localStorage` or IndexedDB.
+  - Tests (the page's Vitest suite with the fake API): the status columns, the counter and live validation (fixture file of M10-T11), a markup string is shown as text, a stale-revision 409 shows a plain message, publish asks for confirmation after the dry run, the built page loads nothing external and the content security policy is unchanged. `scripts/check-no-free-text.sh` passes.
+
+### M10-T20 Admin page: the Tutorials view, photos
+- status: todo
+- owner: backend-engineer
+- batch: admin-tutorials
+- depends: M10-T19, M10-T16
+- implements: ADR 0092 points 5 and 6
+- acceptance:
+  - In the method view: per step and for the hero a photo area (choose a file or take a photo with a file input, no media stream, replace, remove), the page resizes in the browser to a long edge of at most 1600 px as JPEG, asks for the upload target, posts to storage, calls `complete`, and shows the stored picture through the operator read route; the hero area marks the shipped picture as "AI placeholder" until the operator replaces it; status shows photo yes or no and "in draft" until published; a reminder line (no faces, no brand marks, no screens). Failures show plain words and keep the draft.
+  - Tests: resize output type and size limit, the upload sequence with the fake API (target, post, complete), replace and remove update the status and the preview, a failed upload keeps the previous photo, the preview shows no picture for a step without a photo.
+
+### M10-T21 Dev: deploy the tutorial functions and set the dev switch
+- status: blocked (waits for M10-T18 merged and for M11-T17, the admin hosting and API in dev)
+- owner: infra-engineer (run by the Mac lead under ADR 0054)
+- batch: alone (deploy)
+- depends: M10-T18, M10-T19, M10-T20, M11-T17
+- needs: human only for a boundary change named in M10-T18; the dev deploy itself is the lead's under ADR 0054. Nothing is deployed to prod; prod needs the owner's own yes.
+- implements: ADR 0054; ADR 0092 point 9
+- acceptance:
+  - `cdk diff` of the dev stage shows only `cupmark-` changes (the two functions, their roles and routes, the switch parameter); anything else stops the task. After the deploy: the admin routes answer 401 without a token and refuse an app-pool token; `GET /tutorials` needs an app token; with the switch off it answers `available: false`; the lead sets the dev switch to `on`; a draft saved and published through the page appears in `GET /tutorials`; a published photo answers on `GET /tutorial_pictures/{id}` and an unpublished one 404. The note records the commit, the time and the result. Prod is not touched.
+
+### M10-T22 iOS: read the tutorials from the server, cache them, fall back to the shipped texts
+- status: todo
+- owner: ios-engineer
+- batch: ios-tutorials-2
+- depends: M10-T21, M10-T7
+- implements: ADR 0092 point 7
+- acceptance:
+  - A small client for `GET /tutorials` (generated types) and a cache of the last answer and its revision as a file in the app's cache directory (not the store, not synced, excluded from backup; no store schema change): opening a tutorial shows the cached or shipped content at once and asks the route in the background with the cached revision as `If-None-Match`, at most once an hour and only when a tutorial is opened; 200 swaps in the new content, 304 keeps the cache, `available: false`, an error, offline, a different `contract_version`, or an unknown method or step all keep the shipped content (an unknown step is ignored; no crash). Server text replaces the shipped text per step and language; a missing language falls back to the shipped one. The app sends no user data and no id of the person beyond the token.
+  - Pure tests with a fake client: the merge, the hourly limit, 304, every failure keeps the shipped content, an old cache with an unknown step id, the tap count of the brew form unchanged. Strings through the catalogue; no force unwraps. Mac: unit tests and the smoke set.
+
+### M10-T23 iOS: step photos fetched lazily and hidden until they exist
+- status: todo
+- owner: ios-engineer
+- batch: ios-tutorials-2
+- depends: M10-T22
+- implements: ADR 0092 point 7
+- acceptance:
+  - A card whose step has a `photo_id` fetches `GET /tutorial_pictures/{id}` when it is about to show (and prefetches the next card), caches the file by picture id in the cache directory, and shows it above the text; while it loads, on a failure or offline, the card shows its text with no picture and no placeholder; a step with no `photo_id` shows no picture; the method's hero (the server's `hero_photo_id` if present, else the shipped asset) shows on the first card only. The picture is decorative for VoiceOver; Dynamic Type and Reduce Motion as in M10-T5. A new picture id replaces the old one on the next revision; the old file is removed from the cache.
+  - Pure tests with a fake client and a temporary directory (hidden without an id, hidden on a failure, cached after the first load, no second request for a cached id, hero precedence). UI test: open a tutorial offline: the text shows and the brew can still be saved. Existing tutorial UI tests pass.
+
+### M10-T24 iOS: audits and docs for the server-driven tutorials
+- status: todo
+- owner: ios-engineer
+- batch: ios-tutorials-2
+- depends: M10-T23
+- implements: ADR 0092
+- acceptance:
+  - The colour, accessibility and string audits pass; the privacy texts need no change (state why in the PR: only the token goes to our own server, nothing about the person); the app size (the shipped growth stays at about 1 MB against the 8 MB target) and the cache size of all 110 pictures (a download, not part of the app size) are measured and written in the PR; docs/04 (brew logging, the tutorial) updated. Mac: the `ios` job and the UI smoke set (`scripts/local-check.sh --ui-smoke`, ADR 0075) for the batch.
+
+### M10-T25 Docs and the end-to-end check for tutorials on the admin page
+- status: todo
+- owner: backend-engineer
+- batch: alone (docs)
+- depends: M10-T21
+- implements: ADR 0092
+- acceptance:
+  - docs/04 (the tutorial and the operator's tutorial management), docs/05 (item set, routes, bucket prefix, functions, switch), docs/06 (cost lines as estimates) and `admin/README.md` updated; a test (backend, with the store double) walks one method through draft, photo, publish, `GET /tutorials`, `GET /tutorial_pictures/{id}` and a second publish, and checks that ETag and revision change; the shotlist and the review list are mentioned as the owner's checklists.
+
+### M10-T26 Human: the first real photographs and a text rewrite in closed testing
+- status: blocked (owner action; waits for M10-T21 and the ios-tutorials-2 batch in a build)
+- owner: human
+- depends: M10-T24, M10-T21
+- needs: human. Sign in to the admin page (the operator account of M11-T18), open Tutorials, upload a photo for two or three steps and one hero, rewrite one text in English and German, check the preview, publish; then on a phone with the new build open the tutorial: the new text and photo appear, other steps still show no photo, offline shows the old content. Also say which stage the closed testers' builds read (open question 2 of ADR 0092) and whether the hero should show on every step without a photo (question 1). A `human` issue holds the checklist when T21 is done.
+- acceptance:
+  - The owner reports the checklist done or lists what failed; the lead records the answers in ADR 0092.
 
 ## M11 Operator shop capture and AI proposals
 
