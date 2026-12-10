@@ -211,6 +211,9 @@ extension AccountStore {
         try removePrivateNote(ofRemoved: item)
         // A bag takes its own name and maker with it (M2-T128).
         try removeOwnTexts(ofRemoved: item)
+        if let tracked = item as? any SyncTracked {
+            try removeLocalOnlyMark(ofRemoved: tracked.localID)
+        }
         context.delete(item)
     }
 

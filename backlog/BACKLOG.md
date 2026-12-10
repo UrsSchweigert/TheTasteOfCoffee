@@ -6720,7 +6720,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
   - A GitHub issue with the label `human` holds the two checks and the contact sheets. The finished pictures are committed with their prompts and seeds; the cost of the run is written in `art/tutorials/README.md`.
 
 ### M10-T5 iOS: the tutorial screen
-- status: todo
+- status: todo (not started 2026-12-10: it depends on M10-T4, which is blocked on the owner's budget cap and sample check, and M10-T4 on M10-T2 and M10-T3, still todo; T6 to T8 follow T5)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T4, M10-T1
@@ -8466,6 +8466,17 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - After an update to a new build, the What's new sheet appears at every app start until the user ticks "Do not show again for this version" (a switch or checkbox in the sheet) and closes it; a new build (new version string) shows it again. It still does not appear on a fresh install and can still be opened from Settings, About.
   - The choice is kept only in the app's local store (no API, no sync); it holds the last version string hidden, nothing else.
   - Unit tests with a fake version: shown on first start of a new version, shown again on the next start, hidden after the tick, shown again for the next version, never on a fresh install. UI test of the tick. Strings in English and German through the catalogue.
+
+### M7-T144 iOS: test data for TestFlight checks
+- status: built (2026-12-10, alone because M10-T5 to T8 were not unblocked; Mac run green: all 2411 unit tests, the smoke set, `TestDataUITests`; waits for the reviewer and the PR)
+- owner: ios-engineer
+- batch: ios-tutorials (built alone: M10-T5 to T8 are blocked by M10-T4, M10-T2 and M10-T3)
+- depends: M7-T136
+- implements: owner request of 2026-12-10, decided by the lead under ADR 0014 (no cloud cost); ADR 0091
+- acceptance:
+  - Settings, "Your data", has a row "Test data" that exists only in a Debug, TestFlight or sandbox-receipt build (`TestDataGate`, unit-tested: never with the App Store receipt). It opens one screen with "Add test bags and brews" and "Remove test data" (after a confirmation); nothing is typed; strings in English and German.
+  - Adding makes three bags (one finished) with at least three rated brews each, scores varied on the scale, flavour notes and methods from the closed vocabulary, some brews in the last week, no photo; a catalogue coffee the account already has is used for a bag. Adding twice adds nothing. Removing deletes exactly what was added.
+  - The rows are local-only: store schema 12 adds `LocalOnlyMark`; no outbox operation is ever made for a marked item or a brew of a marked bag (create, edit, rating, coffee change, delete); a delete removes the row at once. Documented in docs/04 and ADR 0091. Unit tests (gate, plan, add, twice, removing, local-only edits, a real bag still queues, migration 11 to 12) and a UI test.
 
 ### M14-T47 Design: make the bag, brew and Explore screens look like one family with the title page
 - status: todo (added 2026-12-10, owner remark in the phone check of #451: "bag, brew, explore 50 and 100 and browse globe" do not look well integrated visually; the owner will send screenshots, ask for them before starting)

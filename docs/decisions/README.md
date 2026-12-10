@@ -114,3 +114,4 @@ What this costs, what it rules out, when to revisit.
 - [0088 Operator shop capture and AI proposals](0088-operator-shop-capture-and-ai-proposals.md) (addendum 2: a shop photo as the fallback picture, built dark; addendum 3: scanning a bag's barcode; addendum 5: detect the shop kind and chain from the position)
 - [0089 The home screen diet and "Your week"](0089-home-screen-diet-and-your-week.md)
 - [0090 sharp (libvips) in the picture function, so CoffeeDB pictures of any size get a tile](0090-sharp-in-the-picture-function.md)
+- [0091 Test data in test builds is local-only](0091-test-data-is-local-only.md)
