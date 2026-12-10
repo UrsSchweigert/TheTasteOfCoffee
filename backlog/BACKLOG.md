@@ -6703,7 +6703,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
   - The owner reads the texts (a GitHub issue with the label `human`, one checklist per method group) before pictures are made; changes become edits of this task.
 
 ### M10-T3 Tooling: the tutorial picture script
-- status: todo
+- status: done (script, prompt file shape, fake-client tests in `scripts/art-tutorials.test.mjs`; the prompts of the real pictures are written when M10-T2's step list exists; no call to fal was made)
 - owner: infra-engineer
 - depends: M10-T1
 - implements: ADR 0082; D17 (fal.ai approved for the app's art)

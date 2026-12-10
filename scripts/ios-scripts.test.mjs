@@ -3043,7 +3043,9 @@ test('the art README states the rights and the open licence check, and scripts/a
   }
   assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /NODE_USE_ENV_PROXY=1/);
   assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /sync_mode/);
-  for (const file of files) {
+  // recursive: scripts/art/tutorials/ (M10-T3) holds the tutorial picture script, its prompts and fixtures
+  const allFiles = readdirSync(directory, { recursive: true }).filter((f) => statSync(join(directory, f)).isFile());
+  for (const file of allFiles) {
     const text = readFileSync(join(directory, file), 'utf8');
     assert.doesNotMatch(text, /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
     assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, `${file}: a key-like id`);

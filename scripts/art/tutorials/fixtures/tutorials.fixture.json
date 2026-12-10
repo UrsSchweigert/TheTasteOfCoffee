@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "methods": {
+    "alpha": { "steps": [
+      { "id": "heat", "picture": "alpha-1-heat" },
+      { "id": "grind", "picture": "alpha-2-grind" },
+      { "id": "pour", "picture": "alpha-3-pour" } ] },
+    "beta": { "steps": [
+      { "id": "heat", "picture": "alpha-1-heat" },
+      { "id": "fill", "picture": "beta-2-fill" } ] },
+    "gamma": { "steps": [
+      { "id": "rinse", "picture": "gamma-1-rinse" },
+      { "id": "press", "picture": "gamma-2-press" } ] },
+    "delta": { "steps": [ { "id": "clean", "picture": "delta-1-clean" } ] }
+  }
+}

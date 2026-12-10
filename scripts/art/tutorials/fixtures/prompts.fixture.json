@@ -1,0 +1,12 @@
+{
+  "style": "Flat test style.",
+  "pictures": {
+    "alpha-1-heat": { "prompt": "a kettle on a stove", "seed": 101 },
+    "alpha-2-grind": { "prompt": "a hand grinder", "seed": 102 },
+    "alpha-3-pour": { "prompt": "water poured over coffee", "seed": 103, "model": "fal-ai/flux-pro/kontext", "reference": "ref.jpg" },
+    "beta-2-fill": { "prompt": "a filled pot", "seed": 201 },
+    "gamma-1-rinse": { "prompt": "a rinsed filter", "seed": 301 },
+    "gamma-2-press": { "prompt": "a plunger", "seed": 302 },
+    "delta-1-clean": { "prompt": "a clean cup", "seed": 401 }
+  }
+}

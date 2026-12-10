@@ -212,3 +212,31 @@ composition (a plate, a falling bean). The first-try prompts were: 07 "full city
 | 48 | 12048 | two beans touching, one light brown and one dark brown, extreme macro comparison | 17,628 |
 | 49 | 12049 | freshly roasted beans steaming in a perforated stainless colander, backlit mist | 19,310 |
 | 50 | 12050 | a wooden spoon lifting dark roasted beans from a heap, beans falling, shallow depth of field | 22,877 |
+
+## M10-T3: the tutorial pictures (scripts/art/tutorials/)
+
+One picture per tutorial step (ADR 0082, M10-T1). The tool reads the step list `contracts/reference/tutorials.v1.json` (M10-T2) and the
+prompt file `scripts/art/tutorials/prompts.v1.json` (a style stem and, per picture name, one prompt and one seed; optionally a model and a
+reference image), calls the models of this README through `fal.mjs` and writes the pictures to an empty work directory.
+
+```
+node scripts/art/tutorials/make-tutorial-pictures.mjs --sample            # dry run: call count and estimated cost, writes nothing
+node scripts/art/tutorials/make-tutorial-pictures.mjs --all --cap 15      # dry run of the whole set
+node scripts/art/tutorials/make-tutorial-pictures.mjs --sample --run --out $ART_DIR/tut-sample   # real calls (needs the owner's cap: M10-T4)
+node scripts/art/tutorials/make-tutorial-pictures.mjs --all --run --out $ART_DIR/tut-all --finish  # then resize into the asset catalogue
+```
+
+- Dry run is the default. `--run` is the only thing that calls a model; it needs `--out` (a missing or empty directory) and every picture
+  must have a prompt and seed.
+- `--sample`: one method complete (the first of the step list, or `--method <id>`) plus the first picture of each of the next two methods
+  (a picture shared with the sample is made once). `--all`: every picture of the list, shared pictures once.
+- `--cap <usd>` (default 15, the default of ADR 0082). The run adds the list price of each call before it makes it and stops before the cap
+  would be exceeded (exit code 3). A failed call is counted as spent. Prices: flux/dev 0.025 USD, kontext 0.04 USD (list prices of this README).
+- The key is only read by `fal.mjs` from `FAL_KEY` (or a proxy adds it). The tool never prints, logs or writes it and scrubs it from the
+  output of `fal.mjs`.
+- Output directory: `pictures/<name>.<ext>`, `log.md` (every model, seed, prompt and the counted cost), `manifest.json`,
+  `contact-sheet.html` and, with Python 3 and Pillow, `contact-sheet.png` for the owner.
+- `--finish` runs `finish.py`: long side 800 px, JPEG q78, one `ios/Cupmark/Assets.xcassets/Tutorial<Name>.imageset/` per picture
+  (`v60-01-boil` becomes `TutorialV6001Boil`). Run it only after the owner has looked at the contact sheet.
+- To make a picture again, change its seed in the prompt file; the old seed stays in `log.md` and in the cost log of `art/tutorials/README.md`.
+- Tests: `scripts/art-tutorials.test.mjs` with a fake client (no call to fal). The step list shape the tool relies on is described at the top of the script.
