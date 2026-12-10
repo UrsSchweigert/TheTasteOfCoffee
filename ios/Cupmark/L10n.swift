@@ -853,6 +853,7 @@ enum L10n {
     static var homeAllBags: LocalizedStringKey { "home.all_bags" }
     // "What's new" after an update (M7-T136): the title, the button, the Settings row and the lines of version 0.1.0.
     static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
+    static var whatsNewHideForVersion: LocalizedStringKey { "whats_new.hide_for_version" }
     static var whatsNewGotIt: LocalizedStringKey { "whats_new.got_it" }
     static var settingsWhatsNewRow: LocalizedStringKey { "settings.whats_new" }
     // Test data of TestFlight builds (M7-T144).

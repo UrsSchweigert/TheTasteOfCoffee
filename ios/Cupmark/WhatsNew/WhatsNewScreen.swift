@@ -4,11 +4,13 @@ import SwiftUI
 /// it" button, and from the row "What's new" in Settings, pushed there without the button. The lines are read as one
 /// list; each line is a card row that wraps at every text size. Nothing is typed and nothing is sent.
 ///
-/// Identifiers: `whats-new`, `whats-new-line`, `whats-new-close`.
+/// Identifiers: `whats-new`, `whats-new-line`, `whats-new-hide`, `whats-new-close`.
 struct WhatsNewScreen: View {
     let lines: [String]
     /// The "Got it" action of the sheet; nil where the screen is pushed from Settings.
     var onClose: (() -> Void)?
+    /// The switch "Do not show again for this version" (M7-T143); nil where the screen is pushed from Settings.
+    var hideForVersion: Binding<Bool>?
 
     var body: some View {
         ScrollView {
@@ -29,6 +31,15 @@ struct WhatsNewScreen: View {
                     .themeCard(cornerRadius: 16)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("whats-new-line")
+                }
+                if let hideForVersion {
+                    Toggle(isOn: hideForVersion) {
+                        Text(L10n.whatsNewHideForVersion)
+                    }
+                    .tint(Theme.accent)
+                    .frame(minHeight: 44)
+                    .padding(.top, 8)
+                    .accessibilityIdentifier("whats-new-hide")
                 }
                 if let onClose {
                     Button(action: onClose) {
@@ -55,12 +66,20 @@ struct WhatsNewScreen: View {
 /// The sheet over the home screen: the same screen in its own navigation stack, with "Got it".
 struct WhatsNewSheet: View {
     let lines: [String]
+    /// Called when the sheet goes away with the switch on (by "Got it" or by a swipe down).
+    var onHide: () -> Void = {}
+    @State private var hideForVersion = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         NavigationStack {
-            WhatsNewScreen(lines: lines) {
+            WhatsNewScreen(lines: lines, onClose: {
                 dismiss()
+            }, hideForVersion: $hideForVersion)
+        }
+        .onDisappear {
+            if hideForVersion {
+                onHide()
             }
         }
     }

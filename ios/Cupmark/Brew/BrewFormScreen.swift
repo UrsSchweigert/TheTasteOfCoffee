@@ -534,13 +534,7 @@ struct BrewStepperRow: View {
                     if !dynamicTypeSize.isAccessibilitySize {
                         Spacer(minLength: 0)
                     }
-                    if let valueText {
-                        Text(verbatim: valueText)
-                            .monospacedDigit()
-                    } else {
-                        Text(L10n.lookupPickNotSet)
-                            .secondaryText()
-                    }
+                    valueView
                 }
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -571,6 +565,30 @@ struct BrewStepperRow: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text(clearLabel))
             }
+        }
+    }
+
+    /// The value as a pill (M14-T46, `BrewValuePill`); plain text where the row opens no sheet.
+    @ViewBuilder
+    private var valueView: some View {
+        if onChoose != nil {
+            BrewValuePill {
+                valueContent
+            }
+        } else {
+            valueContent
+        }
+    }
+
+    @ViewBuilder
+    private var valueContent: some View {
+        if let valueText {
+            Text(verbatim: valueText)
+                .monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
+        } else {
+            Text(L10n.lookupPickNotSet)
+                .secondaryText()
         }
     }
 
