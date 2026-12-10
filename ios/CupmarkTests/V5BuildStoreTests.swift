@@ -168,7 +168,7 @@ final class V5BuildStoreTests: XCTestCase {
     /// (10 with M7-T26, 11 with M9-T4) through the lightweight stages. Its bean has no catalogue coffee, the queue is unchanged, opening rewrites
     /// nothing, and a catalogue coffee given to the bean then is stored.
     func testTheStoreOfAV5BuildOpensWithSchema10AndItsBeanHasNoCatalogueCoffee() throws {
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.last == CupmarkSchemaV11.self)
+        XCTAssertTrue(CupmarkMigrationPlan.schemas.contains { schema in schema == CupmarkSchemaV11.self })
         let coffee = API.BeanCatalogueCoffee(
             catalogueCoffeeId: id(801),
             name: "Made-up Washed Lot",

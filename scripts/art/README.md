@@ -212,3 +212,46 @@ composition (a plate, a falling bean). The first-try prompts were: 07 "full city
 | 48 | 12048 | two beans touching, one light brown and one dark brown, extreme macro comparison | 17,628 |
 | 49 | 12049 | freshly roasted beans steaming in a perforated stainless colander, backlit mist | 19,310 |
 | 50 | 12050 | a wooden spoon lifting dark roasted beans from a heap, beans falling, shallow depth of field | 22,877 |
+
+## M10-T3: the tutorial pictures (scripts/art/tutorials/)
+
+One picture per tutorial step (ADR 0082, M10-T1). The tool reads the step list `contracts/reference/tutorials.v1.json` (M10-T2: `{ "tutorials":
+{ "<method id>": [ { "id", "picture", "safety" } ] } }`, 13 methods, 97 pictures named `tutorial_<method>_<step>`) and the prompt file
+`scripts/art/tutorials/prompts.v1.json` (a style stem and, per picture name, one prompt and one seed; optionally a model and a reference
+image relative to the prompt file), calls the models of this README through `fal.mjs` and writes the pictures to an empty work directory.
+An unknown shape of the step list, a picture name outside `^tutorial_[a-z0-9]+(_[a-z0-9]+)*$` or zero pictures stops the tool with exit code 2.
+
+```
+node scripts/art/tutorials/make-tutorial-pictures.mjs --sample            # dry run: picture count, estimated cost, spent so far, remaining; writes nothing
+node scripts/art/tutorials/make-tutorial-pictures.mjs --all               # dry run of the whole set (97 pictures)
+node scripts/art/tutorials/make-tutorial-pictures.mjs --heroes            # dry run of the placeholder set: one picture per method (13, about 0.33 USD)
+node scripts/art/tutorials/make-tutorial-pictures.mjs --sample --run --cap <usd> --out $ART_DIR/tut-sample   # real calls (needs the owner's cap: M10-T4)
+node scripts/art/tutorials/make-tutorial-pictures.mjs --all --run --cap <usd> --out $ART_DIR/tut-all --finish
+```
+
+- Dry run is the default. `--run` is the only thing that calls a model; it needs `--cap`, `--out` (a missing or empty directory) and every
+  picture must have a prompt and a seed (otherwise it refuses before any call). A dry run estimates a picture without a prompt at the flux/dev price.
+- `--sample`: one method complete (the first of the step list, or `--method <id>`) plus the first new picture of each of the next two methods
+  (a picture shared with the sample is made once). `--all`: every picture, shared pictures once.
+- `--heroes` (owner, 2026-12-10): the AI renders only ONE picture per method as a placeholder; the owner photographs the steps later.
+  The hero step of each method is in `scripts/art/tutorials/heroes.v1.json` (`{ "heroes": { "<method id>": "<step id>" } }`; a method not
+  listed uses its first step). It has its own dry-run estimate and contact sheet like the other modes.
+- `shotlist.mjs` writes `docs/design/tutorial-shotlist.md` (per method a numbered list of shots to photograph: picture name, step id, the English
+  step text as caption, a framing hint from the scene prompt, and a check-off table) from the two contract files and the prompt file;
+  `--check` tells whether the committed file is current, and `scripts/art-tutorials.test.mjs` fails when it is not.
+- `--cap <usd>` is the cap of the WHOLE milestone (the owner's decision, ADR 0082 point 6; a dry run shows 15 when none is given), not of one
+  run. `art/tutorials/ledger.json` (committed with the pictures) holds every run (date, mode, calls, failed, counted cost). A run stops
+  before a call that would take spent so far plus this run past the cap (exit code 3). The ledger entry of a run (with the cap used) is written BEFORE each call with that call's price already counted, and `log.md`, `manifest.json`
+  and the contact sheet are rewritten after every call (and in a `finally`), so a crash or a kill never loses spent money. A failed or timed out call (180 s) is counted as spent.
+  Prices are the list prices of this README (flux/dev 0.025 USD, kontext 0.04 USD).
+- The key is only read by `fal.mjs` from `FAL_KEY` (or a proxy adds it). The tool never prints, logs or writes it and scrubs it from the
+  output of `fal.mjs`.
+- Output directory: `pictures/<name>.<ext>`, `log.md` (every model, seed, prompt and the counted cost), `manifest.json`,
+  `contact-sheet.html` and, with Python 3 and Pillow, `contact-sheet.png` for the owner.
+- `--finish` runs `finish.py`: long side 800 px, JPEG q78, one `ios/Cupmark/Assets.xcassets/<picture name>.imageset/` per picture. The image
+  set has exactly the name of the picture in the reference file (for example `tutorial_v60_bloom`), because the app loads a picture by that
+  name; underscores are fine in image set names. `finish.py` OVERWRITES an existing image set of the same name (that is how a re-roll replaces a
+  picture), so run it only after the owner has looked at the contact sheet.
+- To make a picture again, change its seed in the prompt file; the old seed stays in `log.md` and in the cost log of `art/tutorials/README.md`.
+- Tests: `scripts/art-tutorials.test.mjs` with a fake client (no call to fal) and a copy of the real step list in
+  `scripts/art/tutorials/fixtures/`; the finish tests need Pillow and are skipped with a message without it.
