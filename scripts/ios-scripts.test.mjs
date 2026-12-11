@@ -3489,7 +3489,8 @@ test('the bag screen sets the bag as primary through the move path of the scene 
   assert.match(carousel, /\.updating\(\$isTouching\)/, 'a cancelled drag is noticed (M2-T143)');
   assert.match(carousel, /guard !reduceMotion else \{\s*return\s*\}[\s\S]*HomeShelfSwipe\.followed\(/, 'with Reduce Motion the row does not follow the finger');
   assert.doesNotMatch(carousel, /ScrollView|scrollPosition|scrollTargetBehavior/, 'no scroll view (M2-T85)');
-  assert.match(carousel, /\.clipped\(\)/, 'the tiles are a row clipped to the scene');
+  // M14-T63: the row is clipped to the scene's width, and a little above and below it for the bags' glow (BagGlowReachClip).
+  assert.match(carousel, /\.clipShape\(BagGlowReachClip\(\)\)/, 'the tiles are a row clipped to the scene (and its glow reach)');
   assert.match(carousel, /\.accessibilityHidden\(!isActive\)/, 'tiles of another page are hidden from VoiceOver');
   assert.match(carousel, /\.opacity\(isBuilt \? 1 : 0\)\s*\.allowsHitTesting\(isActive\)/, 'at rest tiles of another page are invisible and take no touch (M2-T107)');
   assert.match(carousel, /if isBuilt \{\s*tile\(item\)/, 'only the pages of the slide are built (M2-T131)');
