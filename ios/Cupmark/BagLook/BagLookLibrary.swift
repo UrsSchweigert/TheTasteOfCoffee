@@ -265,7 +265,8 @@ final class BagLookLibrary {
     /// keeps no picture id: the id comes from the coffee's answer held for this session (at most 24 hours), else from one
     /// read of the coffee (`GET /catalogue_coffees/{id}`). A coffee without a picture, a failed read, the pictures switched
     /// off or a poor look leave the stock bag; a failed read is asked again after the pause, a refusal (no access, the
-    /// coffee gone) and a poor look only after `retryFailed()`.
+    /// coffee gone) and a poor look only after `retryFailed()`. A good look the coffee page or a card made for the same
+    /// picture in this session is taken over first, with no read (M7-T158).
     private func settleCatalogueCoffee(_ entry: UUID, in store: AccountStore) async {
         guard let coffeeID = BagLookLibrary.catalogueCoffeeID(of: entry, in: store) else {
             forget(entry)
@@ -306,6 +307,14 @@ final class BagLookLibrary {
         guard let imageID = detail?.imageId else {
             // The coffee has no picture: the stock bag, settled until the next start.
             publish(nil, key: key, for: entry)
+            return
+        }
+        // The look the coffee page or a "New today" card made for this picture in this session (M7-T158) is the bag's
+        // look: the same package, with no second read of the picture. A second read can fail where the first did not
+        // (the server keeps a picture copy for 24 hours, a daily cap pauses reads), and a failed read left the stock bag
+        // while the page showed the package.
+        if let madeOnPage = session.madeLook(pictureID: imageID) {
+            publish(madeOnPage, key: key, for: entry)
             return
         }
         guard let data = await session.pictures(reading: client).data(for: imageID) else {

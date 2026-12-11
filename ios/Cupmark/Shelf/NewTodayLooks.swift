@@ -154,6 +154,25 @@ final class NewTodayLooks {
         return look.label != nil
     }
 
+    /// The good look of `imageID` already made in this session (a card's or the coffee page's), shown or still waiting to
+    /// be shown; nil for a poor look, a look not made yet and a picture not read. The shelf's bag takes it over (M7-T158),
+    /// so the bag shows the look the page showed, with no second read of the picture.
+    func madeLook(imageID: String) -> BagLook? {
+        guard !poor.contains(imageID) else {
+            return nil
+        }
+        let made: BagLook?
+        if let pending = looksBatch.pendingChange(for: imageID) {
+            made = pending
+        } else {
+            made = looks[imageID]
+        }
+        guard let made, made.label != nil, !made.isFallback else {
+            return nil
+        }
+        return made
+    }
+
     /// Makes the look of `imageID` unless it is there, known to be poor, being made, or failed less than
     /// `retryPause` ago. `read` gives the picture's bytes (the session's picture loader), nil when it cannot.
     func load(_ imageID: String?, read: ReadPicture?) async {

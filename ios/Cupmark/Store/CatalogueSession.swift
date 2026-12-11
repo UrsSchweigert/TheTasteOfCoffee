@@ -69,6 +69,13 @@ final class CatalogueSession {
         return library
     }
 
+    /// The good look the page or a card made for this picture in this session (M7-T158), nil when none was made. It makes
+    /// nothing and reads nothing: the looks are only looked up.
+    @MainActor
+    func madeLook(pictureID: String) -> BagLook? {
+        cardLookLibrary?.madeLook(imageID: pictureID)
+    }
+
     init(now: @escaping () -> Date = { Date() }) {
         self.now = now
     }

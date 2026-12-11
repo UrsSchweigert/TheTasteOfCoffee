@@ -17922,6 +17922,22 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Test data has Copy log, which puts a look log on the clipboard. Nothing is sent." } }
       }
     },
+    "whats_new.r13.line1" : {
+      "comment" : "What's new, line 1 of release 13 (M7-T158): a bag on Home wears the same label photo as its coffee page.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Eine Tüte auf dem Home-Bildschirm trägt jetzt dasselbe Etikettenfoto wie ihre Kaffeeseite." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A bag on Home now wears the same label photo as its coffee page." } }
+      }
+    },
+    "whats_new.r13.line2" : {
+      "comment" : "What's new, line 2 of release 13 (M7-T158): the bag takes the look the coffee page made, so the picture is not loaded again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Sie übernimmt den Look der Kaffeeseite, so wird das Foto kein zweites Mal geladen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "It takes the look the coffee page made, so the picture is not loaded a second time." } }
+      }
+    },
     "whats_new.r10.line1" : {
       "comment" : "What's new, line 1 of release 10 (M7-T154): a Highlight card whose package photo gives no good bag is left out; an unreadable photo is tried again.",
       "extractionState" : "manual",

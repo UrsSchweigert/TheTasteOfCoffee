@@ -9032,6 +9032,16 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - owner: ios-engineer
 - cause/fix: every row of a roaster's coffee list asked `GET /catalogue_pictures/{image_id}` (ADR 0072, 200 a day per account); the row now shows no picture (name and facts as before), and only the coffee's page loads its picture when it opens. The "Add to shelf" pick list is unchanged.
 
+### M7-T158 iOS: a shelf bag wears the look its coffee page made (no second read of the picture)
+- status: needs-mac-verification (added 2026-12-11, owner's build 110 screenshots: the coffee page's bag had the package's label, the shelf bag added from that page had the stock bag with only its text; branch `task/m7-t158-shelf-bag-photo`, no PR)
+- owner: ios-engineer (lead's investigation, ADR 0095 addendum M7-T158)
+- cause: the page's look is made in the session (`NewTodayLooks`) and kept; the shelf made its own look through a second picture read (`BagLookLibrary`), and a failed read (copy gone after 24 hours, daily cap pause, 404 kept for the session) left the stock bag.
+- fix: `BagLookLibrary.settleCatalogueCoffee` takes `CatalogueSession.madeLook(pictureID:)` first: the good look the page or a card made for that picture (`NewTodayLooks.madeLook(imageID:)`). A poor or fallback look is not taken over. Nothing is written.
+- acceptance:
+  - XCTest: a shelf bag of a catalogue coffee wears the page's look with the picture read refused by the server (404), reads no picture, and writes nothing (`BagLookTests.testABagAddedFromACoffeePageWearsThePackageThePageShowedWithoutReadingThePictureAgain`); a poor page look is not taken over (`testAPoorLookOnThePageIsNotTakenOverByTheShelfBag`).
+  - What's new release 13 (M7-T158) in `WhatsNewNotes.json`, en and de strings.
+  - Phone check (owner, a build is needed): add a bag from a coffee page; the bag on Home has the same label photo as the page.
+
 ### M7-T156 Backend: the look candidates survive a refused page; the look-report cap is set per stage; the shelf reads get BatchGetItem
 - status: in-review (added 2026-12-11, owner's dev phone report and the dev logs; backend and infra only, branch `task/m7-t156-candidates-fix`, no PR)
 - owner: backend-engineer (lead's investigation, ADR 0095 addendum M7-T156)
