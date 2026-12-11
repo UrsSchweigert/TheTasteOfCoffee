@@ -1,4 +1,14 @@
+import CoreGraphics
 import Foundation
+
+/// What one bag shows of its look, published as one group (M14-T63): the look, its whole picture where it has one, and
+/// whether the look is still being made. One value, so the look's body and its label (or its picture) are ready in
+/// the same frame and the pop-in is never shown for half of them.
+struct BagMade {
+    var look: BagLook?
+    var photo: CGImage?
+    var making = false
+}
 
 /// Runs the bag-look work (`BagLookMaker.make`: Vision text and mask requests, image encoding) one or a few at a time,
 /// off the main actor at utility priority (M14-T56). Build 100 froze while a flood of looks ran at once next to the

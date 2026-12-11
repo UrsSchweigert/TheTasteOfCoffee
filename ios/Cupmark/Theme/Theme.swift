@@ -260,44 +260,38 @@ private struct MarblePlate: ViewModifier {
     }
 }
 
-/// The ghost of a look being made (M14-T60, made visible in M14-T62): a dark espresso fill on the label spot, a bright
-/// outline and a shimmer in `Theme.busy`. Dark fill, so it reads on cream labels and on kraft bags alike.
+/// The silhouette of a bag whose look is being made (M14-T60, reworked in M14-T63): a dark base with a teal tint, a teal
+/// shimmer and a teal glow round the bag's shape. Teal means loading or waiting only (ADR 0032 amendment). The numbers
+/// are here; the views only use them.
 extension Theme {
-    /// The espresso fill of a ghost (`espresso` at this strength).
-    static let ghostFillOpacity = 0.35
-    /// The ghost's outline: `busy` at this strength, over the dark fill.
-    static let ghostOutlineOpacity = 1.0
-    static let ghostOutlineWidth: CGFloat = 2
+    /// The teal tint over the silhouette's dark base (`busy` at this strength). The base is `espresso`, opaque, so the
+    /// stock bag's printed label is hidden under it.
+    static let ghostTintOpacity = 0.4
     /// The shimmer band's brightest `busy` (clear at both ends).
     static let ghostShimmerOpacity = 0.55
+    /// The glow round the silhouette: `busy` breathing between the low and the high opacity; the resting opacity is
+    /// used under Reduce Motion (a still glow).
+    static let ghostGlowLowOpacity = 0.35
+    static let ghostGlowHighOpacity = 0.85
+    static let ghostGlowRestingOpacity = 0.6
 
-    static var ghostFill: Color {
-        espresso.opacity(ghostFillOpacity)
+    /// The dark teal tint over the silhouette's base.
+    static var ghostTint: Color {
+        busy.opacity(ghostTintOpacity)
     }
 
-    static var ghostOutline: Color {
-        busy.opacity(ghostOutlineOpacity)
+    /// The glow's colour; its opacity is the breathing (`ghostGlow...Opacity`).
+    static var ghostGlow: Color {
+        busy
     }
 }
 
-/// The shimmer band of a bag's ghost (M14-T60): `Theme.busy`, clear at both ends. Here, not in the bag view, because
+/// The shimmer band of a bag's silhouette (M14-T60): `Theme.busy`, clear at both ends. Here, not in the bag view, because
 /// colours and gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.
 struct GhostShimmerBand: View {
     var body: some View {
         Rectangle()
             .fill(LinearGradient(colors: [.clear, Theme.busy.opacity(Theme.ghostShimmerOpacity), .clear], startPoint: .leading, endPoint: .trailing))
-    }
-}
-
-/// The soft cream glow of a bag's pulse of light (M14-T60): a radial fade from the centre to clear. Decorative. Drawn
-/// with the `plusLighter` blend (M14-T62), so it brightens what is under it, cream or kraft, and reads as light.
-struct PulseGlowFill: View {
-    let radius: CGFloat
-    let cornerRadius: CGFloat
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(RadialGradient(colors: [Theme.cream, Theme.cream.opacity(0)], center: .center, startRadius: 0, endRadius: radius))
     }
 }
 

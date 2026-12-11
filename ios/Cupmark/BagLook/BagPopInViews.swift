@@ -1,36 +1,66 @@
 import Foundation
 import SwiftUI
 
-/// The ghost of a look that is still being made (M14-T60): a soft outline with a fill on the label spot and, unless
-/// Reduce Motion is on, one shimmer band that sweeps across it. Decoration only: hidden from VoiceOver, no touches,
-/// and it moves nothing around it. Added only while the ghost shows, so no shimmer runs for a bag that shows none.
-struct BagGhostOutline: View {
-    /// The label spot, in the bag's own coordinates.
-    let frame: CGRect
-    let reduceMotion: Bool
-    /// The shimmer's place: -1 at the left edge of the outline, 1 at the right edge.
+/// The bag while its look is made or is revealed (M14-T63): the silhouette of the bag, a dark base with a teal tint, a
+/// teal shimmer sweeping across it and, once the grace is over, a teal glow of the same shape round it. The alpha of the
+/// bag's own picture is the mask, so the shape is the bag's, and the dark base hides the stock bag's printed label.
+/// Every layer has the bag's frame and is drawn centred on it, so nothing is offset by hand. Decoration only: hidden
+/// from VoiceOver, no touches, nothing moved around it.
+struct BagSilhouetteLayer: View {
+    /// The bag's picture; only its alpha is used.
+    let alpha: Image
+    let width: CGFloat
+    let height: CGFloat
+    /// The glow is drawn (after the grace).
+    let glowing: Bool
+    /// The shimmer sweeps and the glow breathes (not under Reduce Motion).
+    let animated: Bool
+    /// The layer's opacity: 1 while the look is made, fading as the look is revealed.
+    let opacity: Double
+
+    var body: some View {
+        ZStack {
+            if glowing {
+                BagGlow(alpha: alpha, width: width, height: height, breathes: animated)
+                    .transition(.opacity)
+            }
+            BagSilhouette(alpha: alpha, width: width, height: height, shimmers: animated)
+        }
+        .frame(width: width, height: height)
+        .opacity(opacity)
+        .animation(.easeInOut(duration: BagPopInTiming.glowFadeIn), value: glowing)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// The silhouette: the espresso base, the teal tint over it and the shimmer band, all masked by the bag's alpha.
+private struct BagSilhouette: View {
+    let alpha: Image
+    let width: CGFloat
+    let height: CGFloat
+    let shimmers: Bool
+    /// The shimmer's place: -1 at the left of the bag, 1 at the right.
     @State private var sweep: CGFloat = -1
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: max(frame.width * 0.06, 2), style: .continuous)
         ZStack {
-            shape.fill(Theme.ghostFill)
-            if !reduceMotion {
+            Rectangle().fill(Theme.espresso)
+            Rectangle().fill(Theme.ghostTint)
+            if shimmers {
                 GhostShimmerBand()
-                    .frame(width: frame.width * 0.4, height: frame.height * 1.6)
+                    .frame(width: width * 0.4, height: height * 1.6)
                     .rotationEffect(.degrees(20))
-                    .offset(x: sweep * frame.width * 0.8)
-                    .mask(shape)
+                    .offset(x: sweep * width * 0.8)
             }
-            shape.stroke(Theme.ghostOutline, lineWidth: Theme.ghostOutlineWidth)
         }
-        .frame(width: frame.width, height: frame.height)
-        .clipShape(shape)
-        .offset(x: frame.minX, y: frame.minY)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        .frame(width: width, height: height)
+        .clipped()
+        .mask {
+            alpha.resizable().frame(width: width, height: height)
+        }
         .onAppear {
-            guard !reduceMotion else {
+            guard shimmers else {
                 return
             }
             withAnimation(.linear(duration: BagPopInTiming.shimmerPeriod).repeatForever(autoreverses: false)) {
@@ -40,35 +70,62 @@ struct BagGhostOutline: View {
     }
 }
 
-/// The pulse of light over a label as it pops in (M14-T60, owner 2026-12-11: no particles): a soft cream glow that
-/// swells once and fades, over `BagPopInTiming.pulseDuration`. M14-T62: brighter (`plusLighter`) and running a little
-/// past the label's edge, so it reads on cream and on kraft. Decoration only, hidden from VoiceOver.
-struct BagPulseGlow: View {
-    let frame: CGRect
-    @State private var progress: Double = 0
+/// The glow round the silhouette (M14-T63): the same shape, in `Theme.busy`, blurred, breathing slowly. The blur is
+/// drawn outside the bag's frame; the parents' clips leave room for it (`BagGlowReachClip`).
+private struct BagGlow: View {
+    let alpha: Image
+    let width: CGFloat
+    let height: CGFloat
+    let breathes: Bool
+    @State private var lit = false
 
     var body: some View {
-        let glow = frame.insetBy(
-            dx: -frame.width * BagPopInTiming.pulseOutset,
-            dy: -frame.height * BagPopInTiming.pulseOutset
-        )
-        PulseGlowFill(radius: max(glow.width, glow.height) * 0.6, cornerRadius: max(glow.width * 0.06, 2))
-            .frame(width: glow.width, height: glow.height)
-            .blendMode(.plusLighter)
-            .modifier(BagPulseEffect(progress: progress))
-            .offset(x: glow.minX, y: glow.minY)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        Rectangle()
+            .fill(Theme.ghostGlow)
+            .frame(width: width, height: height)
+            .mask {
+                alpha.resizable().frame(width: width, height: height)
+            }
+            .blur(radius: BagPopInTiming.glowBlurRadius)
+            .compositingGroup()
+            .opacity(breathes ? (lit ? Theme.ghostGlowHighOpacity : Theme.ghostGlowLowOpacity) : Theme.ghostGlowRestingOpacity)
             .onAppear {
-                withAnimation(.easeInOut(duration: BagPopInTiming.pulseDuration)) {
-                    progress = 1
+                guard breathes else {
+                    return
+                }
+                withAnimation(.easeInOut(duration: BagPopInTiming.glowBreath).repeatForever(autoreverses: true)) {
+                    lit = true
                 }
             }
     }
 }
 
-/// The pulse's swell and fade as a function of its progress (0 to 1): the glow grows a little and fades in and out.
-struct BagPulseEffect: AnimatableModifier {
+/// The one flash of light at the reveal (M14-T63): a cream copy of the silhouette, added to what is under it
+/// (`plusLighter`), that swells once and fades. Decoration only.
+struct BagFlash: View {
+    let alpha: Image
+    let width: CGFloat
+    let height: CGFloat
+    /// 0 before the flash, 1 when it has swelled and faded.
+    let progress: Double
+
+    var body: some View {
+        Rectangle()
+            .fill(Theme.cream)
+            .frame(width: width, height: height)
+            .mask {
+                alpha.resizable().frame(width: width, height: height)
+            }
+            .modifier(BagFlashEffect(progress: progress))
+            .compositingGroup()
+            .blendMode(.plusLighter)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The flash's swell and fade as a function of its progress (0 to 1): it grows a little and is brightest in the middle.
+struct BagFlashEffect: AnimatableModifier {
     var progress: Double
 
     var animatableData: Double {
@@ -78,18 +135,16 @@ struct BagPulseEffect: AnimatableModifier {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(0.95 + 0.15 * progress)
-            .opacity(sin(progress * Double.pi) * BagPopInTiming.pulsePeakOpacity)
+            .scaleEffect(1 + BagPopInTiming.flashGrowth * CGFloat(progress))
+            .opacity(sin(progress * Double.pi) * BagPopInTiming.flashPeakOpacity)
     }
 }
 
-/// The arrival of a label or a whole picture: from `startScale` to full size and from invisible to visible, as the
-/// spring's progress runs from 0 to 1 (it may overshoot, so the scale may pass 1 for a moment). With Reduce Motion the
-/// progress is only the opacity and the scale stays 1.
+/// The reveal of the look as one layer (M14-T63): the bag and its label grow from `startScale` to full size and fade in,
+/// as the progress runs from 0 to 1 (a spring may overshoot the size a little). With Reduce Motion the layer only fades.
 struct BagPopRevealEffect: AnimatableModifier {
     var progress: Double
     let startScale: CGFloat
-    let anchor: UnitPoint
     let reduceMotion: Bool
 
     var animatableData: Double {
@@ -104,14 +159,22 @@ struct BagPopRevealEffect: AnimatableModifier {
             content.opacity(clamped)
         } else {
             content
-                .scaleEffect(startScale + (1 - startScale) * CGFloat(progress), anchor: anchor)
-                .opacity(min(max(progress / BagPopInTiming.opacityShare, 0), 1))
+                .scaleEffect(startScale + (1 - startScale) * CGFloat(progress))
+                .opacity(clamped)
         }
     }
 }
 
+/// The clip of a row of bags (M14-T63): the row's own frame, grown up and down by the glow's reach, so the glow of a bag
+/// at the row's edge is not cut. Sideways the clip stays the frame's, so the bags off the page stay hidden.
+struct BagGlowReachClip: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(rect.insetBy(dx: 0, dy: -BagPopInTiming.glowReach))
+    }
+}
+
 #if DEBUG
-/// UI tests only (the `BagFigureMarker.argument` launch): an element `<prefix>-ghost` while a bag shows its ghost, so a
+/// UI tests only (the `BagFigureMarker.argument` launch): an element `<prefix>-ghost` while a bag shows its glow, so a
 /// test can see that a finished bag shows none. Nothing in a launch without the argument, nothing in a Release build.
 struct BagPopInMarker: View {
     let showsGhost: Bool

@@ -538,7 +538,9 @@ struct HomeCarouselView: View {
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .offset(x: direction * CGFloat(slide.offsetPage) * layout.pageStride(perPage: perPage) + slide.dragOffset)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
-        .clipped()
+        // Clipped to the row's width (the paging) and a little above and below it, so the glow of a bag while its look is
+        // made is not cut at the row's edge (M14-T63).
+        .clipShape(BagGlowReachClip())
         .contentShape(Rectangle())
     }
 
