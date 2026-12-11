@@ -114,6 +114,11 @@ enum BagLookFixtures {
 }
 
 /// How often something was asked, from any thread.
+/// The clock of the library tests (M7-T154): moved by the test, read by the library's pauses.
+private final class LibraryClock: @unchecked Sendable {
+    var now = Date(timeIntervalSince1970: 1_796_600_000)
+}
+
 private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
@@ -482,6 +487,14 @@ final class BagLookPictureTests: XCTestCase {
         XCTAssertNil(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: Data("no picture".utf8), source: "a"))
     }
 
+    /// M7-T154 (owner 2026-12-11): a missing bag art is work that could not run (no record); it is not a poor picture.
+    func testAMissingBagArtIsWorkThatCouldNotRun() throws {
+        let maker = BagLookMaker(vision: BagLookFixtures.vision(), art: { _ in nil }, labelAspect: HomeSceneLayout.photoLabelAspect)
+        let run = maker.run(from: try BagLookFixtures.jpeg(), source: "a")
+        XCTAssertNil(run.record)
+        XCTAssertEqual(run.stage, .art)
+    }
+
     /// M7-T154: a window the picture cannot be cut to is the crop stage, not a missing look.
     func testAWindowThatCannotBeCutIsTheCropStage() throws {
         let image = try XCTUnwrap(BagLookFixtures.art())
@@ -656,7 +669,7 @@ final class BagLookLibraryTests: XCTestCase {
         return entry
     }
 
-    func testAFailedRequestKeepsNothingAndTheBagLooksAsAlways() async throws {
+    func testAPictureThatIsNoPictureKeepsNothingAndTheBagLooksAsAlways() async throws {
         let store = try makeStore()
         // Bytes that are no picture: the work could not run (M7-T154: a failed outline request is the fallback instead).
         let entry = try bagWithBrokenPhoto(in: store)
@@ -667,30 +680,45 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertFalse(isKept(entry.localID))
     }
 
-    /// M7-T154 (owner 2026-12-11): the bag whose look could not run is tried again after the pause, and after three tries
-    /// it keeps the stock bag until a retry at the next start or foreground; the diagnostic counts each try.
-    func testAMakeThatCannotRunIsTriedAgainOnlyAfterARetryAndStopsAfterThree() async throws {
+    /// M7-T154 (owner 2026-12-11, review): a bag whose look could not run is tried again only after the pause, and after
+    /// three tries it is given up for the session: a `retryFailed()` (a foreground) does not start the maker again.
+    func testAMakeThatCannotRunIsTriedAgainOnlyAfterThePauseAndStopsAfterThree() async throws {
         let store = try makeStore()
         let entry = try bagWithBrokenPhoto(in: store)
         let diagnostics = BagLookDiagnostics()
-        let library = BagLookLibrary(store: store, files: looks, maker: .app(vision: store.packageVision), diagnostics: diagnostics)
+        let clock = LibraryClock()
+        let library = BagLookLibrary(
+            store: store,
+            files: looks,
+            maker: .app(vision: store.packageVision),
+            now: { clock.now },
+            diagnostics: diagnostics
+        )
+        let pause = BagLookLibrary.loadRetryPause + 1
 
         await refresh(library, entry.localID)
         XCTAssertEqual(diagnostics.couldNotRun, 1)
         await refresh(library, entry.localID)
         XCTAssertEqual(diagnostics.couldNotRun, 1, "held back by the pause")
 
-        library.retryFailed()
+        clock.now = clock.now.addingTimeInterval(pause)
         await refresh(library, entry.localID)
-        XCTAssertEqual(diagnostics.couldNotRun, 2)
+        XCTAssertEqual(diagnostics.couldNotRun, 2, "tried again after the pause")
+
         library.retryFailed()
+        clock.now = clock.now.addingTimeInterval(pause)
         await refresh(library, entry.localID)
-        XCTAssertEqual(diagnostics.couldNotRun, 3)
+        XCTAssertEqual(diagnostics.couldNotRun, 3, "the retry between does not reset the count")
         XCTAssertNil(library.look(of: entry.localID), "the stock bag")
 
+        // Given up for the session: no further maker run, after a retry, after the pause, or without either.
+        library.retryFailed()
+        clock.now = clock.now.addingTimeInterval(pause)
         await refresh(library, entry.localID)
-        XCTAssertEqual(diagnostics.couldNotRun, 3, "kept as the stock bag until a retry")
+        await refresh(library, entry.localID)
+        XCTAssertEqual(diagnostics.couldNotRun, 3, "given up: the maker does not run again")
         XCTAssertEqual(diagnostics.lastStage, .decode)
+        XCTAssertNil(library.look(of: entry.localID))
     }
 
     func testRemovingTheBagRemovesItsPictures() async throws {

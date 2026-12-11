@@ -35,8 +35,9 @@ final class BagLookLibrary {
     /// The source keys whose work could not run this time: not tried again until `retryFailed()`, so a save or a page
     /// of the shelf repeats no work.
     @ObservationIgnored private var failed: Set<String> = []
-    /// How many times the work could not run for each source key this session (M7-T154): after
-    /// `BagLookDiagnostics.couldNotRunLimit` tries the stock bag is kept, as a failed one is (`failed`).
+    /// How many times the work could not run for each source key in this session (M7-T154). It survives `retryFailed()`:
+    /// after `BagLookDiagnostics.couldNotRunLimit` tries the key is given up for the session, the maker is not run for it
+    /// again, and the stock bag is kept until the next start.
     @ObservationIgnored private var couldNotRunCount: [String: Int] = [:]
     @ObservationIgnored private let diagnostics: BagLookDiagnostics
     /// The source keys whose picture did not load (M7-T108), with the time from which a refresh asks again: the
@@ -97,7 +98,7 @@ final class BagLookLibrary {
     func retryFailed() {
         failed = []
         loadRetries = [:]
-        couldNotRunCount = [:]
+        // The could-not-run count is not reset here: it lasts the session, as `NewTodayLooks.gaveUp` does (M7-T154).
     }
 
     func waitUntilIdle() async {
@@ -164,7 +165,7 @@ final class BagLookLibrary {
         }
         // Another photo than before: the old pictures would show the wrong package.
         forget(entry)
-        if failed.contains(key) {
+        if failed.contains(key) || gaveUp(key) {
             return
         }
         if let retryAt = loadRetries[key], now() < retryAt {
@@ -224,8 +225,8 @@ final class BagLookLibrary {
         publish(made.look, key: key, for: entry)
     }
 
-    /// The work for `key` could not run (M7-T154): tried again after the pause, and after `couldNotRunLimit` tries the
-    /// stock bag is kept until `retryFailed()`, as a failed picture is.
+    /// The work for `key` could not run (M7-T154): tried again after the pause, and after `couldNotRunLimit` tries it is
+    /// given up for the session: `gaveUp` stops the maker for it, even after `retryFailed()`.
     private func noteCouldNotRun(_ key: String) {
         let tries = (couldNotRunCount[key] ?? 0) + 1
         couldNotRunCount[key] = tries
@@ -234,6 +235,11 @@ final class BagLookLibrary {
         } else {
             loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
         }
+    }
+
+    /// Whether the work for `key` could not run `couldNotRunLimit` times this session (M7-T154).
+    private func gaveUp(_ key: String) -> Bool {
+        (couldNotRunCount[key] ?? 0) >= BagLookDiagnostics.couldNotRunLimit
     }
 
     // MARK: - A bag of a catalogue coffee (M14-T52)
@@ -268,7 +274,7 @@ final class BagLookLibrary {
             return
         }
         forget(entry)
-        if failed.contains(key) {
+        if failed.contains(key) || gaveUp(key) {
             return
         }
         if let retryAt = loadRetries[key], now() < retryAt {

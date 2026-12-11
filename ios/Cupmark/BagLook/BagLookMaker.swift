@@ -71,7 +71,7 @@ struct BagLookMaker: Sendable {
 
     /// The same as `make`, with the stage that went wrong on the way (M7-T154). A failed outline request is no outline:
     /// the picture gets the fallback look, with the stage `visionError`. Nil only for a failure that is not about the
-    /// picture's own pixels (the picture does not decode, the bag art is missing).
+    /// picture (the picture does not decode) or the bag art (missing).
     func run(from data: Data, source: String) -> BagLookRun {
         guard let image = BagLookMaker.decode(data, maxPixelSize: BagLookMaker.workingPixelSize) else {
             return BagLookRun(record: nil, stage: .decode)
@@ -99,8 +99,12 @@ struct BagLookMaker: Sendable {
         guard let main = palette.first?.colour, let accent = PackageColours.accent(of: palette) else {
             return BagLookRun(record: none, stage: problem)
         }
-        guard let bagData = bagData(main: main) else {
-            return BagLookRun(record: nil, stage: .art)
+        let bagData: Data
+        switch bagPicture(main: main) {
+        case .success(let data):
+            bagData = data
+        case .failure(let stage):
+            return BagLookMaker.bagFailure(stage, source: source)
         }
         var record = none
         record.bag = bagData
@@ -117,15 +121,29 @@ struct BagLookMaker: Sendable {
         return BagLookRun(record: record, stage: problem)
     }
 
-    /// The shelf bag in the colour `main`, the art the colour calls for; nil when the art or a bitmap cannot be made.
-    private func bagData(main: PackageRGB) -> Data? {
-        guard let base = art(PackageColours.usesBlackArt(for: main)),
-              let bag = PackageColours.tinted(art: base, main: main),
+    /// The shelf bag in the colour `main`, the art the colour calls for. A missing art is `.art` (work that could not
+    /// run); a bag that cannot be tinted or encoded is `.pixels`, which depends on the picture's colour (M7-T154).
+    private func bagPicture(main: PackageRGB) -> Result<Data, BagLookStage> {
+        guard let base = art(PackageColours.usesBlackArt(for: main)) else {
+            return .failure(.art)
+        }
+        guard let bag = PackageColours.tinted(art: base, main: main),
               // HEIC keeps the see-through edge of the cut-out; PNG only where it cannot be written.
               let data = BagLookMaker.encode(bag, as: .heic) ?? BagLookMaker.encode(bag, as: .png) else {
-            return nil
+            return .failure(.pixels)
         }
-        return data
+        return .success(data)
+    }
+
+    /// The run of a bag that could not be made (M7-T154): no bag art is work that could not run (nil record); a bag that
+    /// cannot be tinted or encoded is the empty, poor look.
+    static func bagFailure(_ stage: BagLookStage, source: String) -> BagLookRun {
+        switch stage {
+        case .art:
+            return BagLookRun(record: nil, stage: .art)
+        default:
+            return BagLookRun(record: BagLookRecord(source: source), stage: stage)
+        }
     }
 
     /// The look of a picture whose package outline cannot be found (M7-T152, owner 2026-12-11): the whole picture is the
@@ -169,8 +187,12 @@ struct BagLookMaker: Sendable {
             width: CGFloat(most.x - least.x + 1) / cells,
             height: CGFloat(most.y - least.y + 1) / cells
         )
-        guard let bagData = bagData(main: main) else {
-            return BagLookRun(record: nil, stage: .art)
+        let bagData: Data
+        switch bagPicture(main: main) {
+        case .success(let data):
+            bagData = data
+        case .failure(let stage):
+            return BagLookMaker.bagFailure(stage, source: source)
         }
         switch fallbackLabel(of: image, around: box) {
         case .success(let label):

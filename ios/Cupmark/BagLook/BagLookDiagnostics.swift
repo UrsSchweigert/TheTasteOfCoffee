@@ -8,9 +8,9 @@ enum BagLookStage: Error, Equatable, Sendable {
     case decode
     /// The package outline request threw: the picture gets the fallback look, with its error code.
     case visionError(code: Int)
-    /// The bag art is missing or a bitmap of the bag cannot be made: the work could not run.
+    /// The bag art is missing: the work could not run.
     case art
-    /// A bitmap of the whole picture could not be made: the picture gets the empty (poor) look.
+    /// A bitmap of the picture or of the bag (tinted or encoded) could not be made: the picture gets the empty (poor) look.
     case pixels
     /// The whole picture could not be cut to the label: the picture gets the empty (poor) look.
     case crop

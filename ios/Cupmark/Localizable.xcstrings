@@ -17782,7 +17782,7 @@
       "comment" : "Row title of the test data screen: the counters of the bag looks since the app started.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Packungsbilder" } },
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bag-Looks" } },
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Bag looks" } }
       }
     },
