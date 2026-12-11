@@ -25,10 +25,10 @@ describe.each(STAGES)('stage %s', (stage) => {
   const [, schedule] = ofType('AWS::Scheduler::Schedule').find(([, r]) => r.Properties.Name === `cupmark-${stage}-weekly-export`) ?? [];
   const role = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-export-scheduler`)?.[1];
 
-  it('has one shared schedule group, the weekly and the nightly schedule, and no other scheduler resource', () => {
-    expect(ofType('AWS::Scheduler::Schedule')).toHaveLength(2);
+  it('has one shared schedule group, the weekly, the nightly and the daily Highlight schedule, and no other scheduler resource', () => {
+    expect(ofType('AWS::Scheduler::Schedule')).toHaveLength(3);
     expect(ofType('AWS::Scheduler::ScheduleGroup')).toHaveLength(1);
-    expect(Object.values(all).filter((r) => r.Type.startsWith('AWS::Scheduler::')).length).toBe(3);
+    expect(Object.values(all).filter((r) => r.Type.startsWith('AWS::Scheduler::')).length).toBe(4);
   });
 
   it('puts the schedule in the cupmark group, named with the prefix, weekly on Sunday 03:00 UTC, with no flexible window', () => {
@@ -77,7 +77,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   });
 
   it('adds no Lambda function of its own: nothing invokes a function from the weekly schedule', () => {
-    expect(ofType('AWS::Lambda::Function')).toHaveLength(8);
+    expect(ofType('AWS::Lambda::Function')).toHaveLength(10);
     expect(JSON.stringify(schedule)).not.toContain('lambda');
     expect(JSON.stringify(role)).not.toContain('lambda:');
   });

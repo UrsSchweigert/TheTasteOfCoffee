@@ -130,6 +130,7 @@ function build(overrides: PictureOverrides): Api | undefined {
     },
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], ssm),
     coffeeDb: { lookup, kept: coffeeDbStore, picturesOn: () => pictures.enabled() },
+    lookReports: coffeeDbStore,
     // "New today" (M7-T100; ADR 0073): on only with its own switch and the lookup switch.
     daily: createDailyService({
       source: lookup.daily,

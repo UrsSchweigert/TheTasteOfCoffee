@@ -611,13 +611,31 @@ export type CatalogueCoffeePage = z.infer<typeof CatalogueCoffeePageSchema>;
 export const CatalogueDailyItemSchema = z.strictObject({
   coffee: CatalogueCoffeeSchema,
   roaster: RoasterSummarySchema,
+  look_unchecked: z.boolean().optional(),
 });
 export type CatalogueDailyItem = z.infer<typeof CatalogueDailyItemSchema>;
+
+export const HighlightQualitySchema = z.enum(['good', 'poor']);
+export type HighlightQuality = z.infer<typeof HighlightQualitySchema>;
+
+export const LookResultReportSchema = z.strictObject({
+  result: HighlightQualitySchema,
+});
+export type LookResultReport = z.infer<typeof LookResultReportSchema>;
+
+export const HighlightLookCandidateSchema = z.strictObject({
+  catalogue_coffee_id: IdSchema,
+  image_id: IdSchema,
+});
+export type HighlightLookCandidate = z.infer<typeof HighlightLookCandidateSchema>;
 
 export const CatalogueDailySchema = z.strictObject({
   date: CalendarDateSchema,
   next_change_at: TimestampSchema,
   coffees: z.array(CatalogueDailyItemSchema).max(3),
+  country_id: IdSchema.optional(),
+  is_default_list: z.boolean().optional(),
+  look_candidates: z.array(HighlightLookCandidateSchema).max(30).optional(),
 });
 export type CatalogueDaily = z.infer<typeof CatalogueDailySchema>;
 
@@ -1018,6 +1036,9 @@ export const componentSchemas = {
   CatalogueCoffeeDetail: CatalogueCoffeeDetailSchema,
   CatalogueCoffeePage: CatalogueCoffeePageSchema,
   CatalogueDailyItem: CatalogueDailyItemSchema,
+  HighlightQuality: HighlightQualitySchema,
+  LookResultReport: LookResultReportSchema,
+  HighlightLookCandidate: HighlightLookCandidateSchema,
   CatalogueDaily: CatalogueDailySchema,
   OpenFoodFactsProduct: OpenFoodFactsProductSchema,
   LooksLikeCoffee: LooksLikeCoffeeSchema,

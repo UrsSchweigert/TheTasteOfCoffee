@@ -17,6 +17,7 @@ import {
   cursorKeyParameter,
 } from '../src/api.ts';
 import { ADMIN_READ_ROUTES } from '../src/admin.ts';
+import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
 import { backendBundle } from '../src/functions.ts';
@@ -520,6 +521,9 @@ describe.each(STAGES)('stage %s', (stage) => {
       [`cupmark-${stage}-export-scheduler`]: [],
       [`cupmark-${stage}-nightly-aggregates`]: ['dynamodb:DeleteItem'],
       [`cupmark-${stage}-nightly-scheduler`]: [],
+      [`cupmark-${stage}-highlight-daily`]: [],
+      [`cupmark-${stage}-highlight-scheduler`]: [],
+      [`cupmark-${stage}-admin-highlight`]: [],
     };
     for (const [, r] of resources(template, 'AWS::IAM::Role')) {
       const deletes = statementsOf(r).flatMap(actionsOf).filter((a) => /delete/i.test(a));
@@ -739,26 +743,26 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 8,
-        'AWS::IAM::Role': 10,
-        'AWS::Lambda::Function': 8,
+        'AWS::Logs::LogGroup': 10,
+        'AWS::IAM::Role': 13,
+        'AWS::Lambda::Function': 10,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         // The pick-flow routes use the existing API integration; the capture function adds one (M11-T10).
-        'AWS::ApiGatewayV2::Integration': 5,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
+        'AWS::ApiGatewayV2::Integration': 6,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
-        'AWS::Scheduler::Schedule': 2,
-        'AWS::Lambda::EventInvokeConfig': 1,
+        'AWS::Scheduler::Schedule': 3,
+        'AWS::Lambda::EventInvokeConfig': 2,
         // The capture analysis queue, its dead-letter queue, their TLS-only policies and the worker's queue source (M11-T19).
         'AWS::SQS::Queue': 2,
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(40);
+      expect(API_ROUTES).toHaveLength(41);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

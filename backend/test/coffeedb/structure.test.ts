@@ -50,6 +50,8 @@ const COFFEEDB_BUILDERS: Readonly<Record<string, () => Key>> = {
   coffeeDbDailyPickKey: () => keys.coffeeDbDailyPickKey('de', '2026-12-07'),
   coffeeDbDailyPoolKey: () => keys.coffeeDbDailyPoolKey('2026-12-07', 200),
   coffeeDbDailyJobKey: () => keys.coffeeDbDailyJobKey('2026-12-07'),
+  coffeeDbHighlightFlagKey: () => keys.coffeeDbHighlightFlagKey(COFFEE),
+  coffeeDbHighlightListKey: () => keys.coffeeDbHighlightListKey('de', '2026-12-07'),
   coffeeDbHourBudgetKey: () => keys.coffeeDbHourBudgetKey(new Date('2026-12-06T10:20:30Z')),
   coffeeDbPauseKey: () => keys.coffeeDbPauseKey(),
   coffeeDbPictureKey: () => keys.coffeeDbPictureKey(pictureId('https://images.example/coffee.jpg')),
@@ -82,6 +84,8 @@ describe('CoffeeDB keys', () => {
     ['a daily pick of an upper-case country', () => keys.coffeeDbDailyPickKey('DE', '2026-12-07')],
     ['a daily pick of a day that is no date', () => keys.coffeeDbDailyPickKey('de', '2026-12-7')],
     ['a daily pool page at an offset that is no fixed page', () => keys.coffeeDbDailyPoolKey('2026-12-07', 100)],
+    ['a highlight list of an upper-case country', () => keys.coffeeDbHighlightListKey('DE', '2026-12-07')],
+    ['a highlight flag of the source UUID', () => keys.coffeeDbHighlightFlagKey(COFFEE_ID)],
     ['a daily job counter of a day that is no date', () => keys.coffeeDbDailyJobKey('today')],
   ])('refuses %s', (_name, build) => {
     expect(build).toThrow(InvalidKeyError);
@@ -120,7 +124,9 @@ describe('who may touch CoffeeDB', () => {
       'api/catalogue-coffees.ts',
       'coffeedb/daily.ts',
       'coffeedb/lookup.ts',
+      'handlers/admin-highlight.ts',
       'handlers/api.ts',
+      'handlers/highlight-daily.ts',
       'repository/coffeedb-store.ts',
     ]);
     // The kept record that the bean transaction writes is built by the store's module only.

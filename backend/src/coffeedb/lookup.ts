@@ -582,7 +582,7 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       for (const lot of lots) {
         if (lot.fetchedAt.getTime() + 24 * 60 * 60 * 1000 <= now()) continue;
         const refs: CoffeeDbRef[] = [
-          { kind: 'coffee', catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug },
+          { kind: 'coffee', catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug, roasterCountryCode: lot.roasterCountryCode },
           { kind: 'roaster', roasterId: roasterId(lot.roasterSlug), slug: lot.roasterSlug },
           ...pictureRefsOf([lot.source.coffee]),
         ];

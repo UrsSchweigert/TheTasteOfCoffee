@@ -1,0 +1,172 @@
+import Foundation
+
+/// What the phone did today for the Highlight's test of looks (M7-T146, ADR 0095 addendum): the coffee ids it reported and
+/// the ids it tried from `look_candidates`, for one local day. Kept in `UserDefaults` (not the synced store; ids of
+/// catalogue coffees only, no user data), and emptied at local midnight.
+final class HighlightDayLedger: @unchecked Sendable {
+    /// At most this many random candidates are tried per phone and local day.
+    static let dailyBudget = 10
+
+    private static let dayKey = "cupmark.highlight.day"
+    private static let reportedKey = "cupmark.highlight.reported"
+    private static let triedKey = "cupmark.highlight.tried"
+
+    private let defaults: UserDefaults
+    private let now: () -> Date
+    private let calendar: Calendar
+    private let lock = NSLock()
+
+    init(defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() }, calendar: Calendar = .current) {
+        self.defaults = defaults
+        self.now = now
+        self.calendar = calendar
+    }
+
+    /// The ids reported today.
+    var reported: Set<String> {
+        locked { Set(defaults.stringArray(forKey: HighlightDayLedger.reportedKey) ?? []) }
+    }
+
+    /// The ids tried from the candidate list today.
+    var tried: Set<String> {
+        locked { Set(defaults.stringArray(forKey: HighlightDayLedger.triedKey) ?? []) }
+    }
+
+    var remainingBudget: Int {
+        max(0, HighlightDayLedger.dailyBudget - tried.count)
+    }
+
+    /// Marks the id reported; false when it was already reported today.
+    func markReported(_ id: String) -> Bool {
+        locked {
+            var ids = Set(defaults.stringArray(forKey: HighlightDayLedger.reportedKey) ?? [])
+            guard ids.insert(id).inserted else {
+                return false
+            }
+            defaults.set(Array(ids), forKey: HighlightDayLedger.reportedKey)
+            return true
+        }
+    }
+
+    /// Marks the id tried; false when it was tried already or the day's budget is used.
+    func markTried(_ id: String) -> Bool {
+        locked {
+            var ids = Set(defaults.stringArray(forKey: HighlightDayLedger.triedKey) ?? [])
+            guard ids.count < HighlightDayLedger.dailyBudget, ids.insert(id).inserted else {
+                return false
+            }
+            defaults.set(Array(ids), forKey: HighlightDayLedger.triedKey)
+            return true
+        }
+    }
+
+    /// Runs `body` after the lists were emptied if the local day changed since they were written.
+    private func locked<Value>(_ body: () -> Value) -> Value {
+        lock.lock()
+        defer {
+            lock.unlock()
+        }
+        let components = calendar.dateComponents([.year, .month, .day], from: now())
+        let today = "\(components.year ?? 0)-\(components.month ?? 0)-\(components.day ?? 0)"
+        if defaults.string(forKey: HighlightDayLedger.dayKey) != today {
+            defaults.set(today, forKey: HighlightDayLedger.dayKey)
+            defaults.removeObject(forKey: HighlightDayLedger.reportedKey)
+            defaults.removeObject(forKey: HighlightDayLedger.triedKey)
+        }
+        return body()
+    }
+}
+
+/// Reports the result of a look for a catalogue coffee, once per coffee and local day (M7-T146). Fire and forget: it never
+/// blocks the screen, and 403, 404, 429 or any failure is dropped quietly with no retry (the id counts as reported).
+@MainActor
+final class HighlightLookReporter {
+    typealias Send = @Sendable (String, API.HighlightQuality) async -> Void
+
+    private let ledger: HighlightDayLedger
+    private let send: Send?
+    /// The coffee of each picture the Highlight shows or tests, so a settled look can be named by its coffee.
+    private var coffeeByImage: [String: String] = [:]
+
+    init(ledger: HighlightDayLedger, send: Send?) {
+        self.ledger = ledger
+        self.send = send
+    }
+
+    func know(imageID: String, coffeeID: String) {
+        coffeeByImage[imageID] = coffeeID
+    }
+
+    /// The look of a picture settled: reported when the picture belongs to a known coffee.
+    func settled(imageID: String, good: Bool) {
+        guard let coffeeID = coffeeByImage[imageID] else {
+            return
+        }
+        report(coffeeID: coffeeID, good: good)
+    }
+
+    func report(coffeeID: String, good: Bool) {
+        guard let send, ledger.markReported(coffeeID) else {
+            return
+        }
+        let result: API.HighlightQuality = good ? .good : .poor
+        Task.detached(priority: .utility) {
+            await send(coffeeID, result)
+        }
+    }
+
+    /// The live sender: errors are swallowed.
+    static func live(client: APIClient?) -> Send? {
+        guard let client else {
+            return nil
+        }
+        return { coffeeID, result in
+            guard let id = ResourceID(coffeeID) else {
+                return
+            }
+            try? await client.putCatalogueCoffeeLookResult(id, result: result)
+        }
+    }
+}
+
+/// Tries the looks of random candidates in idle time (M7-T146): at most the day's budget, one at a time (the looks go
+/// through `BagLookWorkGate`), only while the Home is the visible screen, and reports each result.
+@MainActor
+struct HighlightIdleTester {
+    let ledger: HighlightDayLedger
+    let reporter: HighlightLookReporter
+    let looks: NewTodayLooks
+    let read: NewTodayLooks.ReadPicture?
+    /// True while the Home is on screen with nothing pushed over it.
+    let isIdle: @MainActor () -> Bool
+
+    /// Tries candidates until the budget is used, the list ends, the Home is covered or the task is cancelled. Returns
+    /// the ids tried to completion.
+    @discardableResult
+    func run(_ candidates: [API.HighlightLookCandidate], shuffled: Bool = true) async -> [String] {
+        guard read != nil else {
+            return []
+        }
+        var done: [String] = []
+        let tried = ledger.tried
+        let pool = candidates.filter { candidate in !tried.contains(candidate.catalogueCoffeeId) }
+        for candidate in shuffled ? pool.shuffled() : pool {
+            guard ledger.remainingBudget > 0, isIdle(), !Task.isCancelled else {
+                break
+            }
+            reporter.know(imageID: candidate.imageId, coffeeID: candidate.catalogueCoffeeId)
+            await looks.load(candidate.imageId, read: read)
+            looks.flushPending()
+            guard looks.isSettled(candidate.imageId) else {
+                // Cancelled or still pending: not counted, tried again another time.
+                continue
+            }
+            guard ledger.markTried(candidate.catalogueCoffeeId) else {
+                continue
+            }
+            reporter.report(coffeeID: candidate.catalogueCoffeeId, good: looks.looks[candidate.imageId] != nil)
+            done.append(candidate.catalogueCoffeeId)
+        }
+        return done
+    }
+}

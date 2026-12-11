@@ -183,47 +183,61 @@ final class NewTodayLooksTests: XCTestCase {
         XCTAssertNotNil(looks.choice(for: card).look, "the look arrives after the retry")
     }
 
-    /// M14-T57 (owner, 2026-12-10): the Highlight shows only the cards whose picture gives a good look. A good one is kept,
-    /// a poor one (the picture is no image the maker can read) and a card with no picture are left out.
-    func testTheHighlightKeepsOnlyTheCardsWhoseLookIsGood() async throws {
-        let looks = looks()
-        let reader = Reader()
-        reader.answer = try BagLookFixtures.jpeg()
-        let good = card(image: "good", index: 0)
-        await settle(looks, good.imageID, read: read(reader))
-        let poor = card(image: "poor", index: 1)
-        reader.answer = Data([1, 2, 3])
-        await settle(looks, poor.imageID, read: read(reader))
-        let none = card(image: nil, index: 2)
-        XCTAssertEqual(looks.qualifying([good, poor, none]).map(\.id), [good.id])
+    private func candidate(image: String?, index: Int) -> NewTodayCard {
+        var item = card(image: image, index: index)
+        item.lookUnchecked = true
+        return item
     }
 
-    /// All three failed: nothing qualifies, so the section is hidden like an empty one (M14-T57).
-    func testWhenNoLookIsGoodNothingQualifies() async throws {
+    /// M7-T146: every card is shown at once; a candidate whose look is still pending stays shown.
+    func testAPendingCardStaysShown() {
+        let looks = looks()
+        let cards = [card(image: "a", index: 0), candidate(image: "b", index: 1), candidate(image: "c", index: 2)]
+        XCTAssertEqual(looks.visible(cards).map(\.id), cards.map(\.id))
+    }
+
+    /// A candidate whose look settled as poor, or whose picture failed, is dropped; the flagged card is not.
+    func testASettledBadCandidateIsDroppedAndTheNextIsShown() async throws {
         let looks = looks()
         let reader = Reader()
         reader.answer = Data([1, 2, 3])
-        let cards = (0..<3).map { card(image: "poor\($0)", index: $0) }
+        let flagged = card(image: "flagged", index: 0)
+        let bad = candidate(image: "bad", index: 1)
+        let next = candidate(image: "next", index: 2)
+        await settle(looks, bad.imageID, read: read(reader))
+        XCTAssertEqual(looks.visible([flagged, bad, next]).map(\.id), [flagged.id, next.id])
+        reader.answer = try BagLookFixtures.jpeg()
+        await settle(looks, next.imageID, read: read(reader))
+        XCTAssertEqual(looks.visible([flagged, bad, next]).map(\.id), [flagged.id, next.id])
+        reader.answer = nil
+        await settle(looks, "gone", read: read(reader))
+        XCTAssertEqual(looks.visible([candidate(image: "gone", index: 0)]).count, 0, "a failed picture drops the candidate")
+    }
+
+    /// All candidates settled as unusable: nothing is left, the section hides like an empty one.
+    func testWhenEveryCandidateIsUnusableNothingIsShown() async {
+        let looks = looks()
+        let reader = Reader()
+        reader.answer = Data([1, 2, 3])
+        let cards = (0..<3).map { candidate(image: "poor\($0)", index: $0) }
         for item in cards {
             await settle(looks, item.imageID, read: read(reader))
         }
-        XCTAssertTrue(looks.qualifying(cards).isEmpty)
+        XCTAssertTrue(looks.visible(cards).isEmpty)
+        XCTAssertTrue(looks.visible([candidate(image: nil, index: 0)]).isEmpty, "a candidate with no picture cannot give a look")
     }
 
-    /// A look still out when the wait ends is not waited for: the Home goes on at the limit, not when the look is made
-    /// (M14-T57).
-    func testASlowWaitEndsAtTheLimitAndDoesNotWaitForTheWork() async {
-        let slow = Task<Void, Never> { @MainActor in
-            do {
-                try await Task.sleep(for: .seconds(20))
-            } catch {
-                // Cancelled: the test is over.
-            }
-        }
-        let started = Date()
-        await HomeLookWait.wait(for: slow, within: .milliseconds(100))
-        slow.cancel()
-        XCTAssertLessThan(Date().timeIntervalSince(started), 5, "the cap, not the 20 s of the work")
+    func testASettledLookIsAnnouncedOnce() async throws {
+        let looks = looks()
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        await settle(looks, "good", read: read(reader))
+        await settle(looks, "good", read: read(reader))
+        reader.answer = Data([1, 2, 3])
+        await settle(looks, "poor", read: read(reader))
+        XCTAssertEqual(results, ["good:true", "poor:false"])
     }
 
     /// A load cancelled while the picture is read (the card's row went off screen, or the Home was covered and the bag's

@@ -184,6 +184,9 @@ final class APIClientTests: XCTestCase {
             Route(endpoint: .getCatalogueDaily, method: "GET", path: "/catalogue_daily", query: [:], requestBody: nil, response: try encoded(daily)) { client in
                 _ = try await client.getCatalogueDaily()
             },
+            Route(endpoint: .putCatalogueCoffeeLookResult, method: "PUT", path: "/catalogue_coffees/\(b)/look_result", query: [:], requestBody: try encoded(API.LookResultReport(result: .poor)), response: Data()) { client in
+                try await client.putCatalogueCoffeeLookResult(beanID, result: .poor)
+            },
             Route(endpoint: .getCatalogueCoffee, method: "GET", path: "/catalogue_coffees/\(b)", query: [:], requestBody: nil, response: try encoded(API.CatalogueCoffeeDetail(catalogueCoffeeId: b, name: "Example coffee", available: true, vocabularyVersion: Vocabulary.version, prefillAttributes: attributes, coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"))) { client in
                 _ = try await client.getCatalogueCoffee(beanID)
             },

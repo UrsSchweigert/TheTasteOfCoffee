@@ -7,6 +7,8 @@ import { CursorSigner } from '../../src/api/cursor.ts';
 import type { ApiEvent } from '../../src/api/http.ts';
 import { createApi } from '../../src/api/router.ts';
 import type { ApiDependencies, LogEntry } from '../../src/api/router.ts';
+import { userPk } from '../../src/repository/index.ts';
+import { verifiedUserId } from '../events.ts';
 import { FakeStore } from './fake-store.ts';
 
 export const ALICE_SUB = '3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718';
@@ -128,6 +130,19 @@ export function beanBody(overrides: Record<string, unknown> = {}, attributes: Re
 
 export function recipeBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return { vocabulary_version: 1, parameters: { method: 'aeropress', dose_dg: 150, water_g: 200, ...overrides } };
+}
+
+/** Gives each `sub` (default Alice and Bob) a profile with a live subscription (paid access), and returns the store. */
+export function entitled(store: FakeStore, ...subs: string[]): FakeStore {
+  for (const sub of subs.length === 0 ? [ALICE_SUB, BOB_SUB] : subs) {
+    const pk = userPk(verifiedUserId(sub));
+    store.profiles.set(pk, { locale: 'en', consent: { contribute_to_aggregates: true } });
+    store.profileMeta.set(pk, {
+      createdAt: '2020-01-01T00:00:00.000Z',
+      subscription: { product_id: 'explore_annual', expires_at: '2099-01-01T00:00:00.000Z', source: 'apple_transaction', environment: 'production' },
+    });
+  }
+  return store;
 }
 
 /** Sets `value` at a dotted path in a copy of `body` (undefined deletes the key). */

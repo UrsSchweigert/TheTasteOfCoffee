@@ -1,0 +1,125 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { signedIn, settle } from './helpers.ts';
+import type { Handler } from './helpers.ts';
+
+const COFFEE_A = '01HZX3K9Q7M2N4P5R6S8T0V1WY';
+const COFFEE_B = '01HZX3K9Q7M2N4P5R6S8T0V1WZ';
+const COUNTRY_DE = '01HZX3K9Q7M2N4P5R6S8T0V1W0';
+const COUNTRY_IT = '01HZX3K9Q7M2N4P5R6S8T0V1W1';
+
+const itemA = {
+  catalogue_coffee_id: COFFEE_A,
+  quality: 'good',
+  source: 'phones',
+  set_at: '2026-12-09T03:14:00Z',
+  country_id: COUNTRY_DE,
+  name: 'Ethiopia Yirgacheffe',
+};
+const itemB = { catalogue_coffee_id: COFFEE_B, quality: 'poor', source: 'operator', set_at: '2026-12-08T10:00:00Z', country_id: COUNTRY_IT };
+
+beforeEach(() => {
+  window.sessionStorage.clear();
+});
+
+function openPool(handler: Handler): ReturnType<typeof signedIn> {
+  return signedIn(handler).then(async (harness) => {
+    harness.root.querySelectorAll<HTMLButtonElement>('nav button')[2]?.click();
+    await settle();
+    return harness;
+  });
+}
+
+describe('the Highlight pool tab', () => {
+  it('lists the flags as cards: name when present, country, quality, source and time', async () => {
+    const { root } = await openPool((url) =>
+      url.pathname === '/admin/highlight_pool' ? { status: 200, body: { items: [itemA, { ...itemB, quality: 'good' }] } } : { status: 404 },
+    );
+    expect(root.querySelector('nav button[aria-current="page"]')?.textContent).toBe('Highlight pool');
+    const cards = root.querySelectorAll('ul.cards > li');
+    expect(cards).toHaveLength(2);
+    const first = cards[0];
+    expect(first?.querySelector('h3')?.textContent).toBe('Ethiopia Yirgacheffe');
+    expect(first?.textContent).toContain(COUNTRY_DE);
+    expect(first?.textContent).toContain('Phones');
+    expect(first?.textContent).toContain('2026-12-09 03:14 UTC');
+    expect(cards[1]?.querySelector('h3')?.textContent).toBe(COFFEE_B);
+    expect(cards[1]?.textContent).toContain('Operator');
+  });
+
+  it('filters by quality with buttons and by country with a select filled from the answers', async () => {
+    const seen: string[] = [];
+    const { root } = await openPool((url) => {
+      if (url.pathname !== '/admin/highlight_pool') return { status: 404 };
+      seen.push(url.search);
+      return { status: 200, body: { items: url.searchParams.get('quality') === 'good' ? [itemA] : [itemA, itemB] } };
+    });
+    const filters = root.querySelectorAll<HTMLButtonElement>('[role="group"] button');
+    expect([...filters].map((b) => b.textContent)).toEqual(['All', 'Good', 'Poor']);
+    const select = root.querySelector<HTMLSelectElement>('select[name="country_id"]');
+    expect([...(select?.options ?? [])].map((o) => o.value)).toEqual(['', COUNTRY_DE, COUNTRY_IT]);
+
+    filters[1]?.click();
+    await settle();
+    expect(seen.at(-1)).toBe('?quality=good');
+    expect(filters[1]?.getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelectorAll('ul.cards > li')).toHaveLength(1);
+
+    if (select === null) throw new Error('no country select');
+    select.value = COUNTRY_IT;
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    expect(seen.at(-1)).toBe(`?quality=good&country_id=${COUNTRY_IT}`);
+
+    // Every control is a button or a select: nothing accepts typed text.
+    expect(root.querySelectorAll('input, textarea, [contenteditable]')).toHaveLength(0);
+  });
+
+  it('loads the next page with the server cursor', async () => {
+    const seen: string[] = [];
+    const { root } = await openPool((url) => {
+      if (url.pathname !== '/admin/highlight_pool') return { status: 404 };
+      seen.push(url.search);
+      return url.searchParams.has('cursor')
+        ? { status: 200, body: { items: [itemB] } }
+        : { status: 200, body: { items: [itemA], next_cursor: 'abc_123-XYZ' } };
+    });
+    const loadMore = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Load more');
+    expect(loadMore?.hidden).toBe(false);
+    loadMore?.click();
+    await settle();
+    expect(seen[1]).toBe('?cursor=abc_123-XYZ');
+    expect(root.querySelectorAll('ul.cards > li')).toHaveLength(2);
+    expect(loadMore?.hidden).toBe(true);
+  });
+
+  it('sets the operator override with a PUT and shows the row as operator afterwards', async () => {
+    const puts: { path: string; body: unknown; method: string | undefined }[] = [];
+    const { root } = await openPool((url, init) => {
+      if (url.pathname === '/admin/highlight_pool') return { status: 200, body: { items: [itemA] } };
+      if (url.pathname === `/admin/highlight_pool/${COFFEE_A}` && init?.method === 'PUT') {
+        puts.push({ path: url.pathname, body: JSON.parse(String(init.body)), method: init.method });
+        return { status: 200, body: { ...itemA, quality: 'poor', source: 'operator' } };
+      }
+      return { status: 404 };
+    });
+    const poor = [...root.querySelectorAll<HTMLButtonElement>('ul.cards button')].find((b) => b.textContent === 'Poor');
+    poor?.click();
+    await settle();
+    expect(puts).toEqual([{ path: `/admin/highlight_pool/${COFFEE_A}`, body: { quality: 'poor' }, method: 'PUT' }]);
+    const card = root.querySelector('ul.cards > li article');
+    expect(card?.getAttribute('data-quality')).toBe('poor');
+    expect(card?.textContent).toContain('Operator');
+    expect(root.querySelector('[role="status"]')?.textContent).toBe('Saved');
+  });
+
+  it('shows a plain message and keeps the row when the override fails', async () => {
+    const { root } = await openPool((url, init) => {
+      if (url.pathname === '/admin/highlight_pool' && init?.method !== 'PUT') return { status: 200, body: { items: [itemA] } };
+      return { status: 500 };
+    });
+    [...root.querySelectorAll<HTMLButtonElement>('ul.cards button')].find((b) => b.textContent === 'Good')?.click();
+    await settle();
+    expect(root.querySelector('[role="alert"]')?.textContent).toBe('The flag could not be saved. Try again.');
+    expect(root.querySelector('ul.cards > li article')?.getAttribute('data-quality')).toBe('good');
+  });
+});

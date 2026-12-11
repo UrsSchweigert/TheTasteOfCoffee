@@ -128,8 +128,8 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
 
   it('turns off Lambda\'s own async retries, so with the Scheduler\'s one retry a night runs at most twice', () => {
     const configs = ofType(all, 'AWS::Lambda::EventInvokeConfig');
-    expect(configs).toHaveLength(1);
-    expect(configs[0]?.[1].Properties).toMatchObject({
+    expect(configs).toHaveLength(2);
+    expect(configs.find(([, c]) => JSON.stringify(c.Properties.FunctionName).includes(String(fn?.[0])))?.[1].Properties).toMatchObject({
       FunctionName: { Ref: fn?.[0] },
       MaximumRetryAttempts: 0,
       Qualifier: '$LATEST',
@@ -143,7 +143,7 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
       const name = String(r.Properties.RoleName);
       const text = JSON.stringify(r.Properties.Policies ?? []);
       expect(text.includes('dynamodb:Scan'), name).toBe(name === fnName);
-      expect(text.includes('lambda:InvokeFunction'), name).toBe(name === `cupmark-${stage}-nightly-scheduler`);
+      expect(text.includes('lambda:InvokeFunction'), name).toBe(name === `cupmark-${stage}-nightly-scheduler` || name === `cupmark-${stage}-highlight-scheduler`);
     }
   });
 
@@ -234,10 +234,10 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
       expect(violations).toBe('');
     });
 
-    it('has exactly the topic cupmark-<stage>-alerts and two alarms, tagged project=cupmark', () => {
+    it('has exactly the topic cupmark-<stage>-alerts and three alarms (two nightly, one daily Highlight), tagged project=cupmark', () => {
       expect(ofType(all, 'AWS::SNS::Topic')).toHaveLength(1);
       template.hasResourceProperties('AWS::SNS::Topic', { TopicName: topicName, Tags: [{ Key: 'project', Value: 'cupmark' }, { Key: 'stage', Value: stage }] });
-      expect(alarms).toHaveLength(2);
+      expect(alarms).toHaveLength(3);
       for (const a of alarms) {
         expect(a.AlarmName).toMatch(new RegExp(`^cupmark-${stage}-`));
         expect(a.Tags).toEqual(expect.arrayContaining([{ Key: 'project', Value: 'cupmark' }]));
@@ -312,10 +312,10 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
       for (const a of alarms) expect(a.Namespace).toBe('AWS/Lambda');
     });
 
-    it('adds no resource with a monthly fee beyond the two alarms', () => {
+    it('adds no resource with a monthly fee beyond the three alarms', () => {
       const types = Object.values(all).map((r) => r.Type);
       expect(types.filter((t) => FORBIDDEN.test(t))).toEqual([]);
-      expect(types.filter((t) => t === 'AWS::CloudWatch::Alarm')).toHaveLength(2);
+      expect(types.filter((t) => t === 'AWS::CloudWatch::Alarm')).toHaveLength(3);
       expect(types.filter((t) => t.startsWith('AWS::CloudWatch::') && t !== 'AWS::CloudWatch::Alarm')).toEqual([]);
     });
   });
@@ -328,13 +328,13 @@ describe('prod while the schedule is disabled', () => {
     const schedule = ofType(all, 'AWS::Scheduler::Schedule').find(([, r]) => r.Properties.Name === 'cupmark-prod-nightly-aggregates')?.[1];
     expect(schedule?.Properties.State).toBe('DISABLED');
     const metrics = ofType(all, 'AWS::CloudWatch::Alarm').map(([, r]) => r.Properties.MetricName);
-    expect(metrics).toEqual(['Errors']);
+    expect(metrics).toEqual(['Errors', 'Errors']);
     expect(ofType(all, 'AWS::SNS::Topic')).toHaveLength(1);
   });
 
   it('has both alarms once the schedule is enabled', () => {
     const { all } = build('prod', { failureAlarms: { enabled: true }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' });
     const metrics = ofType(all, 'AWS::CloudWatch::Alarm').map(([, r]) => r.Properties.MetricName).sort();
-    expect(metrics).toEqual(['Errors', 'Invocations']);
+    expect(metrics).toEqual(['Errors', 'Errors', 'Invocations']);
   });
 });

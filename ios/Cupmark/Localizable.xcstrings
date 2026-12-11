@@ -17255,19 +17255,19 @@
       }
     },
     "whats_new.r4.line3" : {
-      "comment" : "What's new, line 3 of release 4 (M14-T57): the Highlight of the day shows only coffees whose bag picture reads well.",
+      "comment" : "What's new, line 3 of release 4 (M7-T146): the Highlight of the day shows at once and leaves out coffees whose bag picture does not work.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Highlight des Tages zeigt nur Kaffees, deren Packungsbild sich gut als Beutel darstellen lässt."
+            "value" : "Das Highlight des Tages erscheint sofort auf Home; Kaffees, deren Packungsbild sich nicht als Beutel darstellen lässt, fallen weg."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Highlight of the day shows only coffees whose package picture looks good as a bag."
+            "value" : "The Highlight of the day shows on Home at once; coffees whose package picture does not work as a bag drop out."
           }
         }
       }
