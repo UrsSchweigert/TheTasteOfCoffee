@@ -42,7 +42,7 @@ final class WhatsNewUITests: XCTestCase {
 
     /// M14-T55: the sheet shows the newest release of the notes file in the build, not the first release's lines that
     /// every build showed while the lines were looked up by the unchanged short version. The expected words are the
-    /// newest release's first line in `WhatsNewNotes.json` (release 9, M7-T152); update them with each new release.
+    /// newest release's first line in `WhatsNewNotes.json` (read from the file, so no update is needed with a new release).
     @MainActor
     func testTheSheetShowsTheNewestReleaseOfTheBuild() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, reset, hidden, "0.0.1 (1)"])
@@ -50,7 +50,7 @@ final class WhatsNewUITests: XCTestCase {
         let lines = app.descendants(matching: .any).matching(identifier: "whats-new-line")
         XCTAssertTrue(lines.firstMatch.waitForExistence(timeout: 5))
         let first = lines.element(boundBy: 0).label
-        XCTAssertTrue(first.contains("A bag on the shelf gets a colour and a label from its picture"), "the newest release: '\(first)'")
+        XCTAssertEqual(first, try newestFirstLine(), "the newest release: '\(first)'")
         XCTAssertFalse(first.contains("Rate faster"), "not the first release's lines")
     }
 
@@ -131,5 +131,22 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(line.frame.minX, window.minX)
         XCTAssertLessThanOrEqual(line.frame.maxX, window.maxX)
         XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["whats-new-close"], in: app, attempts: 25), "Got it is reachable")
+    }
+
+    /// The English text of the first line of the newest release, read from the notes file and the string catalogue.
+    private func newestFirstLine() throws -> String {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Cupmark")
+        let notes = try JSONSerialization.jsonObject(with: Data(contentsOf: app.appendingPathComponent("WhatsNew/WhatsNewNotes.json"))) as? [String: Any]
+        let releases = try XCTUnwrap(notes?["releases"] as? [[String: Any]])
+        let newest = try XCTUnwrap(releases.max { ($0["release"] as? Int ?? 0) < ($1["release"] as? Int ?? 0) })
+        let key = try XCTUnwrap((newest["lines"] as? [String])?.first)
+        let catalogue = try JSONSerialization.jsonObject(with: Data(contentsOf: app.appendingPathComponent("Localizable.xcstrings"))) as? [String: Any]
+        let strings = try XCTUnwrap(catalogue?["strings"] as? [String: Any])
+        let entry = try XCTUnwrap(strings[key] as? [String: Any])
+        let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
+        let en = try XCTUnwrap(localizations["en"] as? [String: Any])
+        let unit = try XCTUnwrap(en["stringUnit"] as? [String: Any])
+        return try XCTUnwrap(unit["value"] as? String)
     }
 }
