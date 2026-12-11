@@ -18042,6 +18042,42 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "While a bag's look is being made, its place on the bag shows a soft outline." } }
       }
     },
+    "whats_new.r18.line1" : {
+      "comment" : "What's new, line 1 of release 18 (M14-T62): a bag whose look is still being made shows a dark outline and no label yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Tüte, deren Aussehen noch entsteht, zeigt eine dunkle Fläche mit türkisem Umriss und Schimmer und noch kein Etikett."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bag whose look is still being made shows a dark patch with a teal outline and shimmer, and no label yet."
+          }
+        }
+      }
+    },
+    "whats_new.r18.line2" : {
+      "comment" : "What's new, line 2 of release 18 (M14-T62): the label, the colour change and the light pulse come in together.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist das Aussehen fertig, erscheinen Etikett, Farbwechsel und ein heller Lichtpuls gemeinsam."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the look is ready, the label, the colour change and a bright light pulse come in together."
+          }
+        }
+      }
+    },
     "whats_new.r19.line1" : {
       "comment" : "What's new, line 1 of release 19 (M7-T129, M14-T51): the app is now called Mokiva, and its name on Home is a signature.",
       "extractionState" : "manual",

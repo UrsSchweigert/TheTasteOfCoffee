@@ -60,7 +60,7 @@ final class ThemeColourTests: XCTestCase {
         let colors: [Entry]
     }
 
-    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "SwipeActionDestructive", "ErrorText", "AverageMarker", "Cream", "Espresso", "Amber"]
+    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "SwipeActionDestructive", "ErrorText", "AverageMarker", "Cream", "Espresso", "Amber", "Busy"]
 
     /// Every pairing of ADR 0032, point 2: foreground, background.
     static let pairings: [(foreground: String, background: String)] = [
@@ -370,5 +370,18 @@ final class ThemeColourTests: XCTestCase {
         let espresso = try XCTUnwrap(sets["Espresso"]?[.light])
         let before = RGB(red: 166.0 / 255, green: 68.0 / 255, blue: 3.0 / 255)
         XCTAssertLessThan(Self.contrast(espresso, before), Self.minimumContrast)
+    }
+
+    /// `Busy` (M14-T62): the loading and waiting accent, a non-text graphic (WCAG 1.4.11, 3:1). Checked on espresso and on
+    /// cream, the two grounds of a bag's ghost. Kraft is not checked (see `scripts/check-ios-colours.mjs`).
+    func testBusyOnEspressoAndCreamMeetTheNonTextLowerBound() throws {
+        let sets = try Self.loadAll()
+        for appearance in Appearance.allCases {
+            let busy = try XCTUnwrap(sets["Busy"]?[appearance])
+            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            let cream = try XCTUnwrap(sets["Cream"]?[appearance])
+            XCTAssertGreaterThanOrEqual(Self.contrast(busy, espresso), 3, "busy on espresso (\(appearance))")
+            XCTAssertGreaterThanOrEqual(Self.contrast(busy, cream), 3, "busy on cream (\(appearance))")
+        }
     }
 }

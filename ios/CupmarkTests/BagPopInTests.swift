@@ -314,8 +314,57 @@ final class BagPopInTests: XCTestCase {
 
     func testTheTimingNumbersAreTheDesignsOnes() {
         XCTAssertEqual(BagPopInTiming.grace, 0.15)
-        XCTAssertEqual(BagPopInTiming.ghostMinimum, 0.4)
+        XCTAssertEqual(BagPopInTiming.ghostMinimum, 0.8)
         XCTAssertEqual(BagPopInTiming.pulseDuration, 0.7)
         XCTAssertEqual(BagPopInTiming.stagger, 0.12)
+    }
+
+    // MARK: - While the look is made (M14-T62)
+
+    func testTheBagIsMadeWhileWaitingOrGhostAndNotAfterTheArrivalStarts() {
+        var machine = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        XCTAssertTrue(machine.isMaking, "waiting: no label, no name yet")
+        XCTAssertFalse(machine.isPopping)
+
+        machine.graceElapsed()
+        XCTAssertTrue(machine.isMaking, "ghost: the bag without its label")
+
+        // A look pending behind the minimum time keeps the body and the label off the bag.
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertTrue(machine.isMaking, "a pending look does not change the bag yet")
+
+        machine.ghostShownLongEnough(ledger: ledger)
+        XCTAssertFalse(machine.isMaking, "the pop starts and the label and body come in with it")
+        XCTAssertTrue(machine.isPopping)
+
+        machine.popEnded()
+        XCTAssertFalse(machine.isMaking)
+        XCTAssertFalse(machine.isPopping)
+    }
+
+    func testAStockBagAndAFinishedBagAreNotMaking() {
+        XCTAssertFalse(BagPopInMachine(input: .none, key: nil, ledger: ledger).isMaking)
+        XCTAssertFalse(BagPopInMachine(input: .finished(.label), key: "picture:b", ledger: ledger).isMaking)
+    }
+
+    func testTheGhostMinimumAppliesOnlyToAGhostThatShowed() {
+        // A look within the grace is shown at once: the minimum time never delays it.
+        var quick = BagPopInMachine(input: .making, key: "picture:q", ledger: ledger)
+        quick.receive(.finished(.label), key: "picture:q", ledger: ledger)
+        XCTAssertEqual(quick.phase, .shown)
+
+        // A ghost that showed holds for the minimum time before a look that arrived meanwhile pops.
+        var ghost = BagPopInMachine(input: .making, key: "picture:g", ledger: ledger)
+        ghost.graceElapsed()
+        ghost.receive(.finished(.label), key: "picture:g", ledger: ledger)
+        XCTAssertEqual(ghost.phase, .ghost, "the ghost showed, so it waits for its minimum time")
+        ghost.ghostShownLongEnough(ledger: ledger)
+        XCTAssertEqual(ghost.phase, .popping(.label))
+    }
+
+    func testThePulseIsBrighterAndRunsPastTheLabelKeepingItsTiming() {
+        XCTAssertEqual(BagPopInTiming.pulsePeakOpacity, 0.85)
+        XCTAssertEqual(BagPopInTiming.pulseOutset, 0.12)
+        XCTAssertEqual(BagPopInTiming.pulseStart, 0.08)
     }
 }

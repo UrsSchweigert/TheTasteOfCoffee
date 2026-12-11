@@ -14,7 +14,7 @@ struct BagGhostOutline: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: max(frame.width * 0.06, 2), style: .continuous)
         ZStack {
-            shape.fill(Theme.cream.opacity(0.08))
+            shape.fill(Theme.ghostFill)
             if !reduceMotion {
                 GhostShimmerBand()
                     .frame(width: frame.width * 0.4, height: frame.height * 1.6)
@@ -22,7 +22,7 @@ struct BagGhostOutline: View {
                     .offset(x: sweep * frame.width * 0.8)
                     .mask(shape)
             }
-            shape.stroke(Theme.cream.opacity(0.35), lineWidth: 1.5)
+            shape.stroke(Theme.ghostOutline, lineWidth: Theme.ghostOutlineWidth)
         }
         .frame(width: frame.width, height: frame.height)
         .clipShape(shape)
@@ -41,16 +41,22 @@ struct BagGhostOutline: View {
 }
 
 /// The pulse of light over a label as it pops in (M14-T60, owner 2026-12-11: no particles): a soft cream glow that
-/// swells once and fades, over `BagPopInTiming.pulseDuration`. Decoration only, hidden from VoiceOver.
+/// swells once and fades, over `BagPopInTiming.pulseDuration`. M14-T62: brighter (`plusLighter`) and running a little
+/// past the label's edge, so it reads on cream and on kraft. Decoration only, hidden from VoiceOver.
 struct BagPulseGlow: View {
     let frame: CGRect
     @State private var progress: Double = 0
 
     var body: some View {
-        PulseGlowFill(radius: max(frame.width, frame.height) * 0.7, cornerRadius: max(frame.width * 0.06, 2))
-            .frame(width: frame.width, height: frame.height)
+        let glow = frame.insetBy(
+            dx: -frame.width * BagPopInTiming.pulseOutset,
+            dy: -frame.height * BagPopInTiming.pulseOutset
+        )
+        PulseGlowFill(radius: max(glow.width, glow.height) * 0.6, cornerRadius: max(glow.width * 0.06, 2))
+            .frame(width: glow.width, height: glow.height)
+            .blendMode(.plusLighter)
             .modifier(BagPulseEffect(progress: progress))
-            .offset(x: frame.minX, y: frame.minY)
+            .offset(x: glow.minX, y: glow.minY)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
             .onAppear {
@@ -72,7 +78,7 @@ struct BagPulseEffect: AnimatableModifier {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(0.9 + 0.2 * progress)
+            .scaleEffect(0.95 + 0.15 * progress)
             .opacity(sin(progress * Double.pi) * BagPopInTiming.pulsePeakOpacity)
     }
 }
