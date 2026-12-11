@@ -121,9 +121,10 @@ test('site: the colours are the values of the app colour sets', () => {
 });
 
 test('site: the home page carries the claim, the tester page the TestFlight link', () => {
-  assert.match(read('/'), /<h1>Mokiva\. Your coffee diary\.<\/h1>/);
+  // The h1 is the signature image (its alt text is the name): no visible title line, one h1 (owner, 2026-12-11).
+  assert.match(read('/'), /<h1><img class="signature"[^>]*alt="Mokiva\. Your coffee diary\."/);
   assert.match(read('/'), /Know which coffee you loved, and how you made it\./);
-  assert.match(read('/de/'), /<h1>Mokiva\. Dein Kaffee-Tagebuch\.<\/h1>/);
+  assert.match(read('/de/'), /<h1><img class="signature"[^>]*alt="Mokiva\. Dein Kaffee-Tagebuch\."/);
   assert.match(read('/tester/'), /testflight\.apple\.com\/join\//);
   assert.match(read('/de/tester/'), /testflight\.apple\.com\/join\//);
 });
