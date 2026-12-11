@@ -235,9 +235,43 @@ final class NewTodayLooksTests: XCTestCase {
         reader.answer = try BagLookFixtures.jpeg()
         await settle(looks, "good", read: read(reader))
         await settle(looks, "good", read: read(reader))
+        // Data that is no picture: the work could not run, so nothing is reported (M7-T149).
         reader.answer = Data([1, 2, 3])
+        await settle(looks, "broken", read: read(reader))
+        XCTAssertEqual(results, ["good:true"])
+    }
+
+    /// M7-T149: only a look the maker made and found poor is reported as poor. A picture that did not load, or a
+    /// maker that could not run, is held back and tried again, but the server is not told the package is poor.
+    func testAPictureThatDidNotLoadIsNotReportedAsPoor() async throws {
+        let looks = looks()
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        await settle(looks, "unloaded", read: read(reader))
+        XCTAssertEqual(reader.reads, 1)
+        XCTAssertEqual(results, [])
+    }
+
+    func testWorkThatCouldNotRunIsNotReportedAsPoor() async throws {
+        let looks = looks(BagLookFixtures.vision(maskFails: true))
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        await settle(looks, "failed", read: read(reader))
+        XCTAssertEqual(results, [])
+    }
+
+    func testAPackageTheMakerFindsNoLookInIsReportedAsPoor() async throws {
+        // No foreground found (a white package on a white photo): the maker makes no look, which is a poor one.
+        let looks = looks(BagLookFixtures.vision(maskRect: nil))
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
         await settle(looks, "poor", read: read(reader))
-        XCTAssertEqual(results, ["good:true", "poor:false"])
+        XCTAssertEqual(results, ["poor:false"])
     }
 
     /// A load cancelled while the picture is read (the card's row went off screen, or the Home was covered and the bag's
