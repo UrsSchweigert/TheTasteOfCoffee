@@ -640,7 +640,16 @@ const pickFlowRoutes: Route[] = [
       const body = noQuery(event) ? parseJsonBody(event, LookResultReportSchema) : undefined;
       if (body === undefined) return BAD_REQUEST;
       return pickFlowOutcome(() =>
-        putLookResult(deps.store, deps.lookReports, user, params.catalogue_coffee_id ?? '', body.result, (deps.now ?? defaultNow)(), deps.lookReportDailyCap),
+        putLookResult(
+          deps.store,
+          deps.lookReports,
+          user,
+          params.catalogue_coffee_id ?? '',
+          body.result,
+          (deps.now ?? defaultNow)(),
+          deps.lookReportDailyCap,
+          (call) => attempt(call, deps.retryDelayMs ?? jitteredDelay),
+        ),
       );
     },
   },

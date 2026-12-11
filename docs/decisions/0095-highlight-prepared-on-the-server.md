@@ -119,3 +119,13 @@ Decided by the lead under ADR 0014 from the owner's build 110 screenshots (the c
 2. **Fix.** A shelf bag of a catalogue coffee takes the good look the session already made for the coffee's picture, and reads nothing. A poor or fallback look on the page is not taken over, and the bag makes its own look as before. Only the session holds it: nothing is written to the look cache, the store, the outbox or an export (ADR 0072).
 3. **Not changed.** A bag with an own photo or an Open Food Facts picture still uses its first source (`BagPackagePhotoSource`), as before.
 4. **Open.** If a bag still shows the stock bag after this build, the owner's copyable look log (Settings, Test data, M7-T155) names the stage that failed; the cause of a missing link to the coffee (`catalogueCoffeeID`) is not covered here.
+
+## Addendum 2026-12-11 (M7-T159): a look report that races a write is repeated, then 503
+
+Decided by the lead under ADR 0014 from the owner's "Test 100 coffees" run (5 of about 80 reports answered 500 with `WriteConflictError`; the app drops a failed report quietly). No contract change, no new resource.
+
+1. **Cause.** The daily report count is a transaction on the account's counter item with a condition check on the account's tombstone. The picture and lookup counters of the same account use the same tombstone check, so two of the account's counter writes at once cancel with `TransactionConflict`. The route had no retry, so that became 500.
+2. **Repeat.** The count and the flag write are each repeated by the router's `attempt` (three tries in all, a short random wait). Both wrote nothing when they raced, so repeating is safe. The flag write is idempotent.
+3. **Count only what took effect.** If the flag write fails after the count, the count is given back (a conditional decrement, never below zero). The cap therefore counts only reports that were recorded. The cap rule, newest-wins and the operator-flag rule are unchanged.
+4. **503.** Still racing after three tries: 503 (`WriteConflictError` in the log), nothing counted, nothing written. The app drops the report as before; a later report is accepted again.
+5. **Open.** A give-back that itself fails is swallowed, so the count can be one too high on that account for the day. It is rare (two writes must fail in a row) and it only makes the cap reached a little sooner. 503 is not yet listed in the contract for this route; add it with the next contract version.
