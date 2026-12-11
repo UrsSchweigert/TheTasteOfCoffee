@@ -716,6 +716,10 @@ struct ShelfScreen: View {
                 AccessibilityNotification.Announcement(L10n.homeCupShotSaved()).post()
             }
         }
+        .onChange(of: carousel.selectedPage) { _, _ in
+            // Paging to another page makes the looks of its bags next (M14-T59).
+            store.bagLookLibrary.prioritize(carousel.selectedPageBagIDs)
+        }
         .onChange(of: scenePhase) { _, phase in
             // Days since roast move on with the calendar day.
             if phase == .active {
@@ -733,6 +737,8 @@ struct ShelfScreen: View {
             } else if phase == .background {
                 // The next opening asks again.
                 askedForConfirmation = false
+                // The looks being made stop with the app; the next refresh (the return) carries them on (M14-T59).
+                store.bagLookLibrary.pauseWork()
             }
         }
     }
@@ -972,7 +978,8 @@ struct ShelfScreen: View {
 
     /// Reads or makes the looks of the shelf's bags (M2-T156), off the main actor; nothing for a photo already done.
     private func refreshLooks() {
-        store.bagLookLibrary.refresh(model.sceneRows.map(\.id), client: apiClient)
+        // The bags on the visible page first (M14-T59).
+        store.bagLookLibrary.refresh(model.sceneRows.map(\.id), client: apiClient, first: carousel.selectedPageBagIDs)
     }
 
     /// The bag "Add Brew" is for: the one the carousel is on, or the default bag, the first of the

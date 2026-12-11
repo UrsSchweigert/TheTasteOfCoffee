@@ -10002,6 +10002,21 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Bags show their CoffeeDB pictures again.
   - UI test `RoasterCoffeeOpenUITests` stays green.
 
+### M14-T59 iOS: a CoffeeDB bag shows its kept look at once; visible bags first; no reload on background
+- status: needs-mac-verification (built 2026-12-11 on branch `task/m14-t59-cached-bags`; unit tests `CatalogueBagLookCacheTests` and `BagLookTests` to run on the Mac; waits for the reviewer and the owner's phone check)
+- owner: ios-engineer
+- batch: none (own branch)
+- depends: M14-T57, M7-T161
+- implements: owner, 2026-12-11 (the shelf took about 10 s to show 10 CoffeeDB bags: the phone made each bag's look one at a time at about 1 s each). Owner's choice "cached bags".
+- notes: (1) a persistent copy of the finished look of a CoffeeDB picture, per coffee, for at most 24 hours, in `Caches/CatalogueBagLooks` (`CatalogueBagLookCache`): excluded from backup, complete file protection, never in the store, outbox, sync, export or any call; deleted on sign-out, on account deletion and when the account's caches are removed; switched on for Debug and TestFlight builds only (`TestDataGate`), off in the App Store build until the lawyer's check (ADR 0072 addendum, `docs/design/privacy-lawyer-checklist.md`). Read before any network read. (2) Not built here (owner, 2026-12-11): no whole picture as a stand-in while a look is made; the ghost outline with shimmer is M14-T60. The whole picture still shows where the finished look has no label (M7-T161). (3) Bags on the visible Home page go first in the work queue (`BagLookLibrary.prioritized`); the work gate keeps its limit of 1 (M14-T56). (4) Going to the background cancels the round (`pauseWork`); a picture read cut short is no failure and the return carries on; a finished look is never made again or shown empty. Release note 15. No per-bag state input for the effect task (`finished | making | none`) is built; M14-T60 defines what it needs. Not done: the Test data "Start over" row does not clear the kept looks (that screen belongs to M7-T162); the shelf list rows have no priority of their own (only the Home page does).
+- acceptance:
+  - A kept look is shown at the next start with no picture request and no look work (`CatalogueBagLookCacheTests.testAKeptLookIsShownAtOnceWithNoPictureRequestAndNoLookWork`).
+  - A kept entry is used for 24 hours and deleted on the first read after that; the folder keeps to 30 MB, oldest first; excluded from backup; off means nothing is written (`CatalogueBagLookCacheTests`).
+  - The App Store build keeps nothing (`testTheProductionGateIsOff...`); account removal deletes the folder (`testRemovingTheCachesDeletesTheFolder`).
+  - Visible bags are worked on first (`testTheBagsOnScreenAreWorkedOnBeforeTheHiddenOnes`).
+  - Backgrounding does not reload or fail a bag (`testBackgroundingCancelsNothingThatFailsAndTheReturnMakesNoLookAgain`).
+  - Owner's phone check (a `human` issue): 10 CoffeeDB bags show at once on the second start.
+
 ### M14-T57 iOS: the Highlight of the day and the shelf bags keep their look and name while a picture loads
 - status: needs-mac-verification (built 2026-12-10 on branch `task/m14-t57-highlight-bag-look`; unit tests and the smoke set run on the Mac, see the report; waits for the reviewer and the owner's phone check)
 - owner: ios-engineer

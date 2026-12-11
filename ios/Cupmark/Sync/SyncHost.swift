@@ -108,7 +108,12 @@ final class SyncHost {
     /// deletion record (M2-T31).
     nonisolated static func live(client: APIClient, session: AuthSession, deletions: any AccountDeletionStore) -> SyncHost {
         SyncHost(
-            makeStore: { account in try AccountStore.open(for: account) },
+            makeStore: { account in
+                let store = try AccountStore.open(for: account)
+                // The kept looks of CoffeeDB pictures: on in Debug and TestFlight builds only (M14-T59).
+                store.catalogueBagLooks = CatalogueBagLookCache.live
+                return store
+            },
             makeEngine: { account, store in
                 SyncEngine(store: store, client: client, isCurrentAccount: {
                     await session.maySend(as: account)

@@ -17994,6 +17994,22 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "When a picture is gone, the app asks for the coffee again, once." } }
       }
     },
+    "whats_new.r16.line1" : {
+      "comment" : "What's new, line 1 of release 16 (M14-T59): a bag of a catalogue coffee shows its look at once when the app opens again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Eine Tüte mit einem Kaffee aus dem Katalog zeigt ihr Aussehen beim erneuten Öffnen der App sofort, bis zu einen Tag lang." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A bag of a coffee from the catalogue shows its look at once when you open the app again, for up to a day." } }
+      }
+    },
+    "whats_new.r16.line2" : {
+      "comment" : "What's new, line 2 of release 16 (M14-T59): the bags you can see on Home get their look first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Die Tüten, die Sie auf dem Home-Bildschirm sehen, bekommen ihr Aussehen zuerst." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The bags you can see on Home get their look first." } }
+      }
+    },
     "whats_new.r10.line1" : {
       "comment" : "What's new, line 1 of release 10 (M7-T154): a Highlight card whose package photo gives no good bag is left out; an unreadable photo is tried again.",
       "extractionState" : "manual",
