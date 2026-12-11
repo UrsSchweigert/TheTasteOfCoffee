@@ -16,8 +16,7 @@ struct BagGhostOutline: View {
         ZStack {
             shape.fill(Theme.cream.opacity(0.08))
             if !reduceMotion {
-                Rectangle()
-                    .fill(LinearGradient(colors: [.clear, Theme.cream.opacity(0.18), .clear], startPoint: .leading, endPoint: .trailing))
+                GhostShimmerBand()
                     .frame(width: frame.width * 0.4, height: frame.height * 1.6)
                     .rotationEffect(.degrees(20))
                     .offset(x: sweep * frame.width * 0.8)
@@ -48,8 +47,7 @@ struct BagPulseGlow: View {
     @State private var progress: Double = 0
 
     var body: some View {
-        RoundedRectangle(cornerRadius: max(frame.width * 0.06, 2), style: .continuous)
-            .fill(RadialGradient(colors: [Theme.cream, Theme.cream.opacity(0)], center: .center, startRadius: 0, endRadius: max(frame.width, frame.height) * 0.7))
+        PulseGlowFill(radius: max(frame.width, frame.height) * 0.7, cornerRadius: max(frame.width * 0.06, 2))
             .frame(width: frame.width, height: frame.height)
             .modifier(BagPulseEffect(progress: progress))
             .offset(x: frame.minX, y: frame.minY)

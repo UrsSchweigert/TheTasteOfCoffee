@@ -376,17 +376,11 @@ private struct HomeShelfPlank: View {
     private func bag(_ item: HomeShelfBagItem) -> some View {
         let choice = looks.choice(imageID: item.imageID, art: item.artName)
         let photo = looks.photo(imageID: item.imageID)
+        let popIn = looks.popIn(imageID: item.imageID, read: read, marker: prefix)
         return Button {
             open(item)
         } label: {
-            BagFigure(
-                choice: choice,
-                layout: layout.bag,
-                title: item.title,
-                score: item.score,
-                photo: photo,
-                popIn: looks.popIn(imageID: item.imageID, read: read, marker: prefix)
-            )
+            BagFigure(choice: choice, layout: layout.bag, title: item.title, score: item.score, photo: photo, popIn: popIn)
                 .accessibilityHidden(true)
                 .contentShape(Rectangle())
         }
