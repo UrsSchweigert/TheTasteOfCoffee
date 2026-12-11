@@ -249,3 +249,13 @@ No owner cost decision is needed.
 ## Addendum (2026-12-11): dev picture cap
 
 - **Owner decision.** The daily per-account CoffeeDB picture cap is 1000 on the dev stage, for testing; prod stays at the default 200. Set per stage as `PICTURE_DAILY_CAP` on the API function (`STAGE_SETTINGS.dev.pictureDailyCap`); prod sets no such variable. An invalid value falls back to 200.
+
+## Addendum 2026-12-11 (M7-T161): the shelf bag shows the whole picture, and a 404 re-reads the coffee once
+
+Lead, under ADR 0014, on the owner's build 111 report (a catalogue coffee with a fallback look showed no picture on the shelf). No change to what is stored: nothing of a picture is written to the device or the store, and no field is added to the API.
+
+1. **The shelf bag of a catalogue coffee** draws the whole picture on the stock bag when its look has no front, is a fallback look or is poor (no look at all, or colours only), as the coffee page and the "New today" cards already do. A good look keeps its front. The whole picture is held in memory by the bag library (`BagLookLibrary.photo(of:)`), ends with the store and is never written.
+2. **The page's whole picture is taken over** by the shelf bag, as its good look already was (M7-T158), so the picture is not read a second time.
+3. **A 404 for a held picture id** (the server's copy expired, the id is gone): the held coffee answer is dropped and the coffee is read once more for a fresh id, and that picture is asked once more. At most once per coffee per session. Still 404 is the stock bag; a later app start asks again.
+4. **Limits unchanged**: 24 hours for a held coffee answer, the picture copy lives at most 24 hours on the server, paid access as ADR 0093.
+

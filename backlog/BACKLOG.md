@@ -9032,6 +9032,19 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - owner: ios-engineer
 - cause/fix: every row of a roaster's coffee list asked `GET /catalogue_pictures/{image_id}` (ADR 0072, 200 a day per account); the row now shows no picture (name and facts as before), and only the coffee's page loads its picture when it opens. The "Add to shelf" pick list is unchanged.
 
+### M7-T161 iOS: a shelf bag of a catalogue coffee shows the whole picture when its look has no front; a 404 for the picture re-reads the coffee once
+- status: needs-mac-verification (added 2026-12-11, owner's build 111: a catalogue coffee on the shelf still showed no picture; branch `task/m7-t161-shelf-picture-fallback`, no PR)
+- owner: ios-engineer (lead's investigation, ADR 0072 addendum M7-T161)
+- cause (a): a shelf bag took only a good look. A look with no front, a fallback or a poor look gave the plain bag or the stock bag, while the coffee page and the Highlight cards draw the whole picture on the stock bag (`NewTodayLooks.photo`).
+- cause (b): the server's picture copy expires after 24 hours while the app holds the coffee answer for 24 hours; the shelf's 404 for the picture was remembered for the session (`CataloguePictureLoader.unknown`), so every app open logged a 404 after the coffee read.
+- fix (a): `BagLookLibrary` keeps the whole picture in memory for a catalogue bag whose look is missing, has no label or is a fallback (`photos`, `photo(of:)`), and publishes the stock bag for those looks; the title screen's carousel, the shelf's bag screen graphic draw it (`BagFigure` `photo:`). The page's whole picture (`NewTodayLooks.madePhoto`, `CatalogueSession.madePhoto`) is taken over with no read.
+- fix (b): on a 404 for a held picture id (`CataloguePictureLoader.isUnknown`), the held coffee answer is dropped (`CatalogueSession.forgetCoffee`), the coffee is read once more and its picture asked once more. At most once per coffee per session; still 404 is the stock bag.
+- acceptance:
+  - XCTest in `BagLookTests.swift` (`BagLookLibraryTests`): a fallback look shows the whole picture on the stock bag, with no look (`testAFallbackLookOnTheShelfDrawsTheWholePictureOnTheStockBag`); a poor look still shows the picture (`testAPoorLookOnTheShelfStillShowsThePicture`); a good look keeps its front and no picture; the page's whole picture is taken over with no read; a 404 reads the coffee once and asks the fresh id once; a 404 again is the stock bag with no loop.
+  - No new API field, no free text, nothing written to the device (ADR 0072). No flow or tap count changes.
+  - What's new release 14 (M7-T161) in `WhatsNewNotes.json`, en and de strings.
+  - Phone check (owner, a build is needed): a catalogue coffee with a fallback look shows its picture on its shelf bag.
+
 ### M7-T158 iOS: a shelf bag wears the look its coffee page made (no second read of the picture)
 - status: needs-mac-verification (added 2026-12-11, owner's build 110 screenshots: the coffee page's bag had the package's label, the shelf bag added from that page had the stock bag with only its text; branch `task/m7-t158-shelf-bag-photo`, no PR)
 - owner: ios-engineer (lead's investigation, ADR 0095 addendum M7-T158)

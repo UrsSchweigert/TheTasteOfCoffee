@@ -17954,6 +17954,22 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "It takes the look the coffee page made, so the picture is not loaded a second time." } }
       }
     },
+    "whats_new.r14.line1" : {
+      "comment" : "What's new, line 1 of release 14 (M7-T161): a bag on Home shows its coffee's picture when the package has no front.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Eine Tüte auf dem Home-Bildschirm zeigt das Bild ihres Kaffees, auch wenn die Verpackung keine Vorderseite hat." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A bag on Home shows its coffee's picture even when the package has no front." } }
+      }
+    },
+    "whats_new.r14.line2" : {
+      "comment" : "What's new, line 2 of release 14 (M7-T161): when the server no longer has a picture, the app asks for the coffee again, once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Ist ein Bild auf dem Server nicht mehr da, fragt die App den Kaffee einmal neu nach." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When the server no longer has a picture, the app asks for the coffee again, once." } }
+      }
+    },
     "whats_new.r10.line1" : {
       "comment" : "What's new, line 1 of release 10 (M7-T154): a Highlight card whose package photo gives no good bag is left out; an unreadable photo is tried again.",
       "extractionState" : "manual",

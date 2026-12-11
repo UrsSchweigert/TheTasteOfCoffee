@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// CoffeeDB text held for the session only (M7-T26, ADR 0067 points 2 and 3).
@@ -74,6 +75,12 @@ final class CatalogueSession {
     @MainActor
     func madeLook(pictureID: String) -> BagLook? {
         cardLookLibrary?.madeLook(imageID: pictureID)
+    }
+
+    /// The whole picture the page or a card made for this picture in this session (M7-T161), nil when none was made.
+    @MainActor
+    func madePhoto(pictureID: String) -> CGImage? {
+        cardLookLibrary?.madePhoto(imageID: pictureID)
     }
 
     init(now: @escaping () -> Date = { Date() }) {
@@ -161,6 +168,11 @@ final class CatalogueSession {
     /// `GET /catalogue_coffees/{catalogue_coffee_id}`, as last answered.
     func coffee(_ catalogueCoffeeID: String) -> API.CatalogueCoffeeDetail? {
         fresh(coffees[catalogueCoffeeID])?.value
+    }
+
+    /// Drops the held answer for one coffee, so the next read asks the server again (M7-T161).
+    func forgetCoffee(_ catalogueCoffeeID: String) {
+        coffees[catalogueCoffeeID] = nil
     }
 
     func hold(_ coffee: API.CatalogueCoffeeDetail) {

@@ -133,6 +133,8 @@ struct HomeCarouselView: View {
     /// not the dictionary: the carousel reads only the looks it draws, so a new look does not re-render the whole Home
     /// (M14-T56).
     var lookOf: (UUID) -> BagLook? = { _ in nil }
+    /// The whole picture of a catalogue bag with no front or a poor look (M7-T161), by the bag's id; nil draws as always.
+    var photoOf: (UUID) -> CGImage? = { _ in nil }
     /// The first-run home screen (M14-T13): the scan tile is one large invitation, "Add your first bag", as wide as
     /// a page of bags. The same button, action and identifier (`shelf-scan`).
     var isInvitation = false
@@ -573,7 +575,7 @@ struct HomeCarouselView: View {
             Button {
                 tap { onOpen(id) }
             } label: {
-                bagFace(title: title, score: score, art: HomeBagArt.name(for: id), look: lookOf(id))
+                bagFace(title: title, score: score, art: HomeBagArt.name(for: id), look: lookOf(id), photo: photoOf(id))
                     .overlay(alignment: .topTrailing) {
                         if isDefault {
                             defaultMark
@@ -701,8 +703,8 @@ struct HomeCarouselView: View {
 
     /// The bag's picture with its name and score on the label: the one bag view of the app (`BagFigure`, M7-T108),
     /// so the bag screen draws the same bag. All pictures are decorative.
-    private func bagFace(title: String, score: String?, art: String, look: BagLook?) -> some View {
-        BagFigure(choice: BagGraphicChoice.choose(look: look, art: art), layout: layout, title: title, score: score)
+    private func bagFace(title: String, score: String?, art: String, look: BagLook?, photo: CGImage?) -> some View {
+        BagFigure(choice: BagGraphicChoice.choose(look: look, art: art), layout: layout, title: title, score: score, photo: photo)
             .contentShape(Rectangle())
     }
 

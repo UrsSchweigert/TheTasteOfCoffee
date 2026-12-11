@@ -26,6 +26,9 @@ enum BagLookSource {
 final class BagLookLibrary {
     /// The looks to draw, by the bag's local id. A bag without one looks as always.
     private(set) var looks: [UUID: BagLook] = [:]
+    /// The whole picture of a catalogue coffee's bag whose look has no front, is a fallback or is poor (M7-T161), by the
+    /// bag's local id: drawn on the stock bag, in memory only (ADR 0072).
+    private(set) var photos: [UUID: CGImage] = [:]
 
     @ObservationIgnored private weak var store: AccountStore?
     @ObservationIgnored private let files: BagLookStore?
@@ -53,6 +56,10 @@ final class BagLookLibrary {
     @ObservationIgnored private var isStopped = false
     /// The looks made since the last publish: shown once for a group, at most every quarter second (M14-T56).
     @ObservationIgnored private let looksBatch = LookBatch<UUID, BagLook>()
+    @ObservationIgnored private let photoBatch = LookBatch<UUID, CGImage>()
+    /// The catalogue coffees whose answer was read again after a 404 for their picture (M7-T161): at most once per coffee
+    /// for the session, so nothing loops.
+    @ObservationIgnored private var rereadCoffees: Set<String> = []
 
     init(store: AccountStore, files: BagLookStore?, maker: BagLookMaker, now: @escaping () -> Date = { Date() }, diagnostics: BagLookDiagnostics = .shared) {
         self.store = store
@@ -63,6 +70,9 @@ final class BagLookLibrary {
         looksBatch.onFlush = { [weak self] changes in
             self?.applyLooks(changes)
         }
+        photoBatch.onFlush = { [weak self] changes in
+            self?.applyPhotos(changes)
+        }
     }
 
     func look(of entry: UUID) -> BagLook? {
@@ -71,6 +81,14 @@ final class BagLookLibrary {
             return pending
         }
         return looks[entry]
+    }
+
+    /// The whole picture to draw on the stock bag of `entry`, nil when its look is drawn (M7-T161).
+    func photo(of entry: UUID) -> CGImage? {
+        if let pending = photoBatch.pendingChange(for: entry) {
+            return pending
+        }
+        return photos[entry]
     }
 
     /// Brings the looks of `entries` up to date, in their order. Returns at once; `waitUntilIdle()` waits.
@@ -114,6 +132,8 @@ final class BagLookLibrary {
         worker?.cancel()
         looksBatch.cancel()
         looks = [:]
+        photoBatch.cancel()
+        photos = [:]
         keys = [:]
     }
 
@@ -131,6 +151,21 @@ final class BagLookLibrary {
         if looks[entry] != nil || looksBatch.pendingChange(for: entry) != nil {
             looksBatch.set(entry, nil)
         }
+        if photos[entry] != nil || photoBatch.pendingChange(for: entry) != nil {
+            photoBatch.set(entry, nil)
+        }
+    }
+
+    /// Publishes a group of whole pictures in one assignment (M7-T161).
+    private func applyPhotos(_ changes: [UUID: CGImage?]) {
+        guard !isStopped else {
+            return
+        }
+        var next = photos
+        for (entry, photo) in changes {
+            next[entry] = photo
+        }
+        photos = next
     }
 
     /// Publishes a group of changes of `looks` in one assignment (M14-T56).
@@ -304,7 +339,7 @@ final class BagLookLibrary {
             }
         }
         loadRetries[key] = nil
-        guard let imageID = detail?.imageId else {
+        guard var imageID = detail?.imageId else {
             // The coffee has no picture: the stock bag, settled until the next start.
             publish(nil, key: key, for: entry)
             return
@@ -312,12 +347,38 @@ final class BagLookLibrary {
         // The look the coffee page or a "New today" card made for this picture in this session (M7-T158) is the bag's
         // look: the same package, with no second read of the picture. A second read can fail where the first did not
         // (the server keeps a picture copy for 24 hours, a daily cap pauses reads), and a failed read left the stock bag
-        // while the page showed the package.
+        // while the page showed the package. The page's whole picture (M7-T161) is taken over the same way, with its look
+        // when there is one, else the stock bag.
         if let madeOnPage = session.madeLook(pictureID: imageID) {
             publish(madeOnPage, key: key, for: entry)
             return
         }
-        guard let data = await session.pictures(reading: client).data(for: imageID) else {
+        if let pagePhoto = session.madePhoto(pictureID: imageID) {
+            publish(nil, photo: pagePhoto, key: key, for: entry)
+            return
+        }
+        let loader = session.pictures(reading: client)
+        var data = await loader.data(for: imageID)
+        if data == nil, !Task.isCancelled, loader.isUnknown(imageID), !rereadCoffees.contains(coffeeID) {
+            // The picture id the held answer gave is gone on the server (its copy expires after 24 hours, M7-T161): the
+            // coffee is read once more for a fresh id, and the picture is asked for once more. Once per coffee and session.
+            rereadCoffees.insert(coffeeID)
+            session.forgetCoffee(coffeeID)
+            do {
+                let fresh = try await client.getCatalogueCoffee(coffeeResource)
+                session.hold(fresh)
+                if let freshID = fresh.imageId {
+                    imageID = freshID
+                    data = await loader.data(for: freshID)
+                }
+            } catch {
+                if !Task.isCancelled {
+                    loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
+                }
+                return
+            }
+        }
+        guard let data else {
             // Cancelled while the picture was read: no failure, the next refresh asks at once (owner, 2026-12-10).
             if !Task.isCancelled {
                 diagnostics.pictureNotRead()
@@ -327,12 +388,17 @@ final class BagLookLibrary {
         }
         diagnostics.pictureRead()
         let maker = maker
-        let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?) in
+        // The whole picture is kept where the bag has no front to show, or the look is a fallback or poor (M7-T161): the
+        // stock bag then carries the whole picture, as a "New today" card and the coffee page do.
+        let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?, photo: CGImage?) in
             let run = maker.run(from: data, source: key)
             guard let record = run.record else {
-                return (run, nil)
+                return (run, nil, nil)
             }
-            return (run, BagLook(record))
+            let look = BagLook(record)
+            let whole = look == nil || look?.label == nil || look?.isFallback == true
+            let photo = whole ? BagLookMaker.decode(data, maxPixelSize: NewTodayLooks.photoPixelSize) : nil
+            return (run, look, photo)
         }
         diagnostics.made(made.run)
         BagLookLog.shared.add(imageID: imageID, run: made.run, gaveUp: made.run.record == nil && (couldNotRunCount[key] ?? 0) + 1 >= BagLookDiagnostics.couldNotRunLimit)
@@ -340,13 +406,17 @@ final class BagLookLibrary {
             noteCouldNotRun(key)
             return
         }
-        guard let look = made.look else {
-            // A poor look (the empty record): the stock bag, until the next start or `retryFailed()`.
-            failed.insert(key)
-            return
-        }
         // Only while the bag is still this coffee's and has no own photo: never after it was removed or the store closed.
         guard !isStopped, BagLookLibrary.catalogueCoffeeID(of: entry, in: store) == coffeeID else {
+            return
+        }
+        guard let look = made.look, look.label != nil, !look.isFallback else {
+            // A poor, fallback or colours-only look: the stock bag with the whole picture (M7-T161). A poor look (no look at
+            // all) is not tried again this session, as before; the picture stays on the bag.
+            publish(nil, photo: made.photo, key: key, for: entry)
+            if made.look == nil {
+                failed.insert(key)
+            }
             return
         }
         publish(look, key: key, for: entry)
@@ -365,12 +435,15 @@ final class BagLookLibrary {
         return BagLookSource.key(of: source, ownData: ownData) == key
     }
 
-    private func publish(_ look: BagLook?, key: String, for entry: UUID) {
+    private func publish(_ look: BagLook?, photo: CGImage? = nil, key: String, for entry: UUID) {
         guard !isStopped else {
             return
         }
         keys[entry] = key
         looksBatch.set(entry, look)
+        if photo != nil || photos[entry] != nil || photoBatch.pendingChange(for: entry) != nil {
+            photoBatch.set(entry, photo)
+        }
     }
 
     /// The own photo of `entry` was written again: its look is made again at the next refresh.
