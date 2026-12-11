@@ -16,6 +16,13 @@ final class HighlightBulkTest {
 
     typealias Fetch = @MainActor () async -> [API.HighlightLookCandidate]
 
+    /// The live fetch of the row: `GET /catalogue_daily` with `look_limit=100` (M7-T150), and nothing else.
+    static func liveFetch(client: APIClient) -> Fetch {
+        {
+            (try? await client.getCatalogueDaily(lookLimit: HighlightDayLedger.bulkLimit))?.lookCandidates ?? []
+        }
+    }
+
     private(set) var phase: Phase = .idle
     /// Coffees tested so far, over all runs on this phone.
     private(set) var done = 0

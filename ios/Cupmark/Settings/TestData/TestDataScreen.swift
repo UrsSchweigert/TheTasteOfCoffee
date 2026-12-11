@@ -163,7 +163,7 @@ struct TestDataScreen: View {
             reporter: HighlightLookReporter(ledger: ledger, send: HighlightLookReporter.live(client: client)),
             looks: looks,
             read: { id in await pictures.data(for: id) },
-            fetch: { (try? await client.getCatalogueDaily())?.lookCandidates ?? [] }
+            fetch: HighlightBulkTest.liveFetch(client: client)
         )
     }
 
