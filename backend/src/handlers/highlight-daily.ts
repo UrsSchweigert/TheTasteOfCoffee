@@ -12,9 +12,10 @@
 // has). Any other event (the scheduler sends `{}`), an unknown shape, or replace on
 // prod leaves the write-once behaviour; replace on prod is logged as ignored.
 //
-// Dev wipe (M7-T153, ADR 0095 addendum): an invoke event of exactly `{"wipe_phone_good": true}` deletes every flag a
-// phone set as good (never an operator flag, never a poor one) and logs `{operation, outcome: "done", wiped: <n>}`; the
-// job does not run in the same invoke. On prod (or an unknown table) it is logged as `wipe-ignored` and nothing runs.
+// Dev wipe (M7-T153, ADR 0095 addendum; M7-T160): an invoke event of exactly `{"wipe_phone_good": true}` deletes every flag a
+// phone set as good (never an operator flag, never a poor one), logs `{operation, outcome: "done", wiped: <n>}` and then replaces
+// today's lists in the same invoke (a replace, as `{"replace": true}`), so the day's lists match the flags left. The invoke returns
+// the replace's line. On prod (or an unknown table) it is logged as `wipe-ignored` and nothing runs.
 // The role has DeleteItem on the dev stage only (infra/src/highlight-daily.ts).
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
@@ -63,7 +64,7 @@ export interface HighlightWipeLogLine {
   readonly wiped: number;
 }
 
-/** One invocation: a wipe event (dev only) deletes the phones' good flags and nothing else; otherwise the event decides replace (dev only) and the job does the rest. */
+/** One invocation: a wipe event (dev only) deletes the phones' good flags and replaces today's lists; otherwise the event decides replace (dev only) and the job does the rest. */
 export async function runHighlightDaily(run: HighlightDailyRun): Promise<HighlightJobLogLine | HighlightWipeLogLine> {
   const log = run.log ?? ((line: object) => { console.log(JSON.stringify(line)); });
   const stage = stageOfTableName(run.tableName);
@@ -75,7 +76,8 @@ export async function runHighlightDaily(run: HighlightDailyRun): Promise<Highlig
     }
     const line: HighlightWipeLogLine = { operation: 'highlight-daily', outcome: 'done', wiped: await run.store.deletePhoneGoodFlags() };
     log(line);
-    return line;
+    // The day's lists are rebuilt from the flags left, in this invoke (dev only, as the wipe itself).
+    return runHighlightJob({ store: run.store, now: run.now, replace: true, log });
   }
   const replace = isReplaceEvent(run.event);
   if (replace && stage !== 'dev') log({ operation: 'highlight-daily', outcome: 'replace-ignored', stage: stage ?? 'unknown' });

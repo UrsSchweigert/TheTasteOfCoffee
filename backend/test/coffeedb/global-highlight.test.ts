@@ -254,17 +254,18 @@ describe('a phone\'s report on a non-German coffee (M7-T153)', () => {
   });
 });
 
-describe('the German pick of the day is unchanged (ADR 0073)', () => {
-  it('the first-request pick is the same with and without the French and Italian lots', async () => {
+describe('no German random pick of ADR 0073 any more (M7-T160)', () => {
+  it('with no good flag the answer has no checked coffee, whatever lots of France and Italy there are', async () => {
     const german = germanLots(12, 1, { picture: true });
     const mixed = [...german, { n: 90, country: 'FR', daysAgo: 0, picture: true }, { n: 91, country: 'IT', daysAgo: 0, picture: true }];
     const plain = build(german);
     const withOthers = build(mixed);
     const a = await plain.get();
     const b = await withOthers.get();
-    expect(shownIds(b)).toStrictEqual(shownIds(a));
-    expect(await withOthers.store.readDailyPick('de', DATE)).toStrictEqual(await plain.store.readDailyPick('de', DATE));
-    // The stored pick is still German only.
-    for (const entry of (await withOthers.store.readDailyPick('de', DATE)) ?? []) expect([...german.map((l) => idOf(l.n))]).toContain(entry.catalogueCoffeeId);
+    for (const body of [a, b]) {
+      expect(body.coffees.every((c) => c.look_unchecked === true)).toBe(true);
+    }
+    expect(await withOthers.store.readDailyPick('de', DATE)).toBeUndefined();
+    expect(await plain.store.readDailyPick('de', DATE)).toBeUndefined();
   });
 });

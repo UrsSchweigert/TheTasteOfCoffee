@@ -9032,6 +9032,21 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - owner: ios-engineer
 - cause/fix: every row of a roaster's coffee list asked `GET /catalogue_pictures/{image_id}` (ADR 0072, 200 a day per account); the row now shows no picture (name and facts as before), and only the coffee's page loads its picture when it opens. The "Add to shelf" pick list is unchanged.
 
+### M7-T160 Backend: no unchecked pick; the day is built from the good flags; the dev wipe rebuilds at once; a dead picture is read again
+- status: in-review (added 2026-12-11, the lead's investigation of the dev logs and the owner's phone report; backend only, branch `task/m7-t160-daily-fallback-refs`, no PR)
+- owner: backend-engineer (ADR 0095 addendum M7-T160)
+- depends: M7-T146, M7-T153, ADR 0095 addendum (2026-12-11, M7-T160)
+- cause: (1) with no prepared list for the day, `GET /catalogue_daily` served the ADR 0073 German pick as checked cards, ignoring the look, so the phone hid them and Home was empty. (2) The dev wipe deleted the phones' good flags but did not rebuild today's lists. (3) `GET /catalogue_pictures/{image_id}` answered `unknown` for a picture whose record had expired, while the cached coffee still named that picture.
+- fix: the ADR 0073 pick is no longer served. A day without a prepared list is built from the good flags now, by the job's rule, once, with no CoffeeDB call; with no good coffee the answer is the look candidates marked `look_unchecked` only. A failed flag read serves no checked coffee (`build_failed`). The dev wipe replaces today's lists in the same invoke. A cached coffee whose picture record is missing or expired is read again (caps and budget respected; without a read it is served without its picture id). Way-back items and the daily seed's coffee cache are written by conditional puts: an older write never shortens a live expiry.
+- acceptance:
+  - Vitest: no prepared list and good flags give the list built from them, checked; the build makes no CoffeeDB call and a second build changes nothing; no good flag gives only `look_unchecked` candidates and no pick item; a failed flag read gives no checked coffee; the job's cap spent serves no uncached coffee (503) and still builds with no call (`backend/test/coffeedb/fallback-lists.test.ts`).
+  - Vitest: the dev wipe deletes the phones' good flags and replaces the day's lists in the same invoke (`global-wipe.test.ts`); prod unchanged.
+  - Vitest: a missing or expired picture record is read again once; a live one is not; with the caller's cap spent the coffee is served without its picture id and no call is made.
+  - Vitest: `writeRefs` never lowers an expiry; a plain coffee write still replaces (`test/repository/coffeedb-store.test.ts`).
+  - `npm test` and `npm run lint` in backend pass; `scripts/check-no-free-text.sh` passes.
+- no contract change (no version bump, no iOS API regeneration); no infra change (the API role already has Query, GetItem, PutItem and UpdateItem on the table).
+- follow-up: the store's ADR 0073 pick items are unused by the service and can be deleted in a cleanup. The app side is M7-T161 (another agent).
+
 ### M7-T158 iOS: a shelf bag wears the look its coffee page made (no second read of the picture)
 - status: needs-mac-verification (added 2026-12-11, owner's build 110 screenshots: the coffee page's bag had the package's label, the shelf bag added from that page had the stock bag with only its text; branch `task/m7-t158-shelf-bag-photo`, no PR)
 - owner: ios-engineer (lead's investigation, ADR 0095 addendum M7-T158)

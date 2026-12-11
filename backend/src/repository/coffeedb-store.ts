@@ -29,7 +29,7 @@
 //   released after a good build, kept as "failed" for a few minutes after a
 //   failed one, so neither parallel callers nor retries start more builds.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient, TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.ts';
@@ -39,7 +39,7 @@ import { DESCRIPTION_MAX_CODE_POINTS } from '../coffeedb/description.ts';
 import { COFFEEDB_UUID, COFFEE_NAME_MAX_CODE_POINTS, COUNTRY_CODE, ROASTER_SLUG, parseImageUrl } from '../coffeedb/schemas.ts';
 import type { CoffeeDbCoffee, CoffeeDbCountry, CoffeeDbPoolLot, CoffeeDbRoaster } from '../coffeedb/schemas.ts';
 import { newUlid } from '../ids/ulid.ts';
-import { AccountDeletedError, CoffeeDbWriteIncompleteError, InvalidValuesError, WriteConflictError } from './errors.ts';
+import { AccountDeletedError, InvalidValuesError, WriteConflictError } from './errors.ts';
 import {
   coffeeDbCoffeeKeptKey,
   coffeeDbCoffeeKey,
@@ -79,10 +79,8 @@ export const COFFEEDB_REF_TTL_SECONDS = 24 * 60 * 60;
 export const COFFEEDB_BUDGET_TTL_SECONDS = 2 * 60 * 60;
 /** The caller's day counter lives this long from the start of its UTC day. */
 export const COFFEEDB_LOOKUP_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60;
-/** Items per BatchWriteItem; how often unprocessed way-back items are sent in all, and the wait before the first resend (doubled each time). */
-const BATCH_SIZE = 25;
-export const COFFEEDB_BATCH_ATTEMPTS = 3;
-const BATCH_BACKOFF_MS = 25;
+/** Way-back items written at once (M7-T160: each one is a conditional put, so they go in parallel groups of this size). */
+const REF_WRITE_CONCURRENCY = 25;
 
 const SOURCE = 'coffeedb';
 const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY', lookReportDaily: 'LOOK_REPORT_DAILY', daily: 'CDB_DAILY', job: 'CDB_JOB', highlightFlag: 'CDB_HIGHLIGHT', highlightList: 'CDB_HIGHLIGHT_LIST', highlightDay: 'CDB_HIGHLIGHT_DAY' } as const;
@@ -287,8 +285,6 @@ export interface CoffeeDbStoreOptions {
   readonly tableName: string;
   /** Clock, for tests. */
   readonly now?: () => Date;
-  /** The wait before an unprocessed way-back batch is sent again; for tests. */
-  readonly sleep?: (ms: number) => Promise<void>;
 }
 
 // ---- stored shapes: only the parsed fields ----
@@ -445,14 +441,12 @@ export class CoffeeDbStore {
   readonly #client: DynamoDBDocumentClient;
   readonly #table: string;
   readonly #now: () => Date;
-  readonly #sleep: (ms: number) => Promise<void>;
 
   public constructor(options: CoffeeDbStoreOptions) {
     if (options.tableName === '') throw new InvalidValuesError('a table name is required');
     this.#client = options.client;
     this.#table = options.tableName;
     this.#now = options.now ?? (() => new Date());
-    this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   }
 
   // ---- cache ----
@@ -579,8 +573,12 @@ export class CoffeeDbStore {
     };
   }
 
-  public async writeCoffee(catalogueCoffeeId: string, result: CachedLookup<CoffeeDbCoffee>, fetchedAt: Date): Promise<void> {
-    await this.#putCache(coffeeDbCoffeeKey(catalogueCoffeeId), result, fetchedAt);
+  /**
+   * Writes the cached coffee. With `neverShorten` (M7-T160: the job's seed of picked lots) the item is written only when it does not
+   * outlive this one: a write with an older fetch time never shortens a live item.
+   */
+  public async writeCoffee(catalogueCoffeeId: string, result: CachedLookup<CoffeeDbCoffee>, fetchedAt: Date, options?: { readonly neverShorten?: boolean }): Promise<void> {
+    await this.#putCache(coffeeDbCoffeeKey(catalogueCoffeeId), result, fetchedAt, options?.neverShorten === true);
   }
 
   // ---- the kept record of a saved coffee (M7-T23, M7-T13) ----
@@ -619,11 +617,13 @@ export class CoffeeDbStore {
 
   /**
    * Writes the way back of every listed record, `expires_at` 24 h after
-   * `listedAt`. Ids only. Unconditional puts: the same record gives the same
-   * item, so writing it twice, also in parallel, is safe. Items DynamoDB
-   * leaves unprocessed are sent again after a short wait (25 ms, then 50 ms);
-   * any still left after COFFEEDB_BATCH_ATTEMPTS throw
-   * CoffeeDbWriteIncompleteError, so the lookup caches nothing for the page.
+   * `listedAt`. Ids only. Each item is a conditional put (M7-T160): it is
+   * written when there is no item or the item's `expires_at` is not later
+   * than this one, so a write with an older listing time never shortens a
+   * live item. A write the condition refuses is skipped (the live item stays).
+   * The same record gives the same item, so writing it twice, also in parallel,
+   * is safe. Items go in groups of REF_WRITE_CONCURRENCY; a failed write throws,
+   * so the lookup caches nothing for the page.
    */
   public async writeRefs(refs: readonly CoffeeDbRef[], listedAt: Date): Promise<void> {
     const expiresAt = toEpochSeconds(listedAt) + COFFEEDB_REF_TTL_SECONDS;
@@ -645,19 +645,23 @@ export class CoffeeDbStore {
       unique.set(`${item.pk}\u0000${item.sk}`, item);
     }
     const items = [...unique.values()];
-    const batches: Record<string, unknown>[][] = [];
-    for (let start = 0; start < items.length; start += BATCH_SIZE) batches.push(items.slice(start, start + BATCH_SIZE));
-    await Promise.all(batches.map((batch) => this.#writeBatch(batch)));
+    for (let start = 0; start < items.length; start += REF_WRITE_CONCURRENCY) {
+      await Promise.all(items.slice(start, start + REF_WRITE_CONCURRENCY).map((item) => this.#putNotShortened(item, expiresAt)));
+    }
   }
 
-  async #writeBatch(items: readonly Record<string, unknown>[]): Promise<void> {
-    let requests = items.map((Item) => ({ PutRequest: { Item } }));
-    for (let attempt = 1; requests.length > 0; attempt += 1) {
-      if (attempt > COFFEEDB_BATCH_ATTEMPTS) throw new CoffeeDbWriteIncompleteError('way-back items left unprocessed');
-      if (attempt > 1) await this.#sleep(BATCH_BACKOFF_MS * 2 ** (attempt - 2));
-      const result = await this.#client.send(new BatchWriteCommand({ RequestItems: { [this.#table]: requests } }));
-      const left = result.UnprocessedItems?.[this.#table] ?? [];
-      requests = left.flatMap((request) => (request.PutRequest?.Item === undefined ? [] : [{ PutRequest: { Item: request.PutRequest.Item } }]));
+  async #putNotShortened(item: Record<string, unknown>, expiresAt: number): Promise<void> {
+    try {
+      await this.#client.send(
+        new PutCommand({
+          TableName: this.#table,
+          Item: item,
+          ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :expires',
+          ExpressionAttributeValues: { ':expires': expiresAt },
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
     }
   }
 
@@ -872,9 +876,9 @@ export class CoffeeDbStore {
   }
 
   /** The scopes that have a prepared list of `date` (M7-T153), from the day's index item; none when there is no index. A corrupt index throws (fail closed). */
-  public async readPreparedScopes(date: string): Promise<readonly string[]> {
+  public async readPreparedScopes(date: string): Promise<readonly string[] | undefined> {
     const raw = await this.#get(coffeeDbHighlightDayKey(date));
-    if (raw === undefined) return [];
+    if (raw === undefined) return undefined;
     const parsed = highlightDayItem.safeParse(raw);
     if (!parsed.success || parsed.data.date !== date) throw new InvalidValuesError('the highlight day index does not decode');
     return parsed.data.scopes;
@@ -1277,7 +1281,7 @@ export class CoffeeDbStore {
     return parsed.success && this.#fresh(parsed.data.expires_at) ? parsed.data.slug : undefined;
   }
 
-  async #putCache(key: Key, result: CachedLookup<unknown>, fetchedAt: Date): Promise<void> {
+  async #putCache(key: Key, result: CachedLookup<unknown>, fetchedAt: Date, neverShorten = false): Promise<void> {
     const ttl = result.kind === 'ok' ? COFFEEDB_CACHE_TTL_SECONDS : COFFEEDB_NOT_FOUND_TTL_SECONDS;
     const item = {
       ...key,
@@ -1288,6 +1292,21 @@ export class CoffeeDbStore {
       result: result.kind,
       ...(result.kind === 'ok' ? { value: plain(result.value) } : {}),
     };
-    await this.#client.send(new PutCommand({ TableName: this.#table, Item: item }));
+    if (!neverShorten) {
+      await this.#client.send(new PutCommand({ TableName: this.#table, Item: item }));
+      return;
+    }
+    try {
+      await this.#client.send(
+        new PutCommand({
+          TableName: this.#table,
+          Item: item,
+          ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :expires',
+          ExpressionAttributeValues: { ':expires': item.expires_at },
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
+    }
   }
 }

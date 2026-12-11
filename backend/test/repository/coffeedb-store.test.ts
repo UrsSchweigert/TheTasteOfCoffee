@@ -1,7 +1,6 @@
 // The table side of the CoffeeDB lookup (M7-T74, M7-T75) against the in-memory
 // condition table. test/integration/coffeedb-store.test.ts runs the conditions
 // against DynamoDB Local. All records are made up.
-import { BatchWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
 import { catalogueCoffeeId, roasterId } from '../../src/coffeedb/ids.ts';
@@ -10,13 +9,12 @@ import {
   COFFEEDB_BUDGET_TTL_SECONDS,
   COFFEEDB_CACHE_TTL_SECONDS,
   COFFEEDB_NOT_FOUND_TTL_SECONDS,
-  COFFEEDB_BATCH_ATTEMPTS,
   COFFEEDB_REF_TTL_SECONDS,
   CoffeeDbStore,
 } from '../../src/repository/coffeedb-store.ts';
-import { AccountDeletedError, CoffeeDbWriteIncompleteError } from '../../src/repository/errors.ts';
+import { AccountDeletedError } from '../../src/repository/errors.ts';
 import { Repository } from '../../src/repository/index.ts';
-import { coffeeDbCoffeeKeptKey, tombstoneKey } from '../../src/repository/keys.ts';
+import { coffeeDbCoffeeKey, coffeeDbCoffeeKeptKey, tombstoneKey } from '../../src/repository/keys.ts';
 import { COFFEE_ID, OTHER_COFFEE_ID, ROASTER_SLUG } from '../coffeedb/fixtures.ts';
 import { verifiedUserId } from '../events.ts';
 import { ConditionTable } from './condition-table.ts';
@@ -246,37 +244,45 @@ describe('limits', () => {
   });
 });
 
-describe('unprocessed way-back items', () => {
-  /** A table that leaves the first `leftFor` batch writes wholly unprocessed. */
-  function flaky(leftFor: number): { client: DynamoDBDocumentClient; table: ConditionTable; batches: () => number } {
-    const table = new ConditionTable();
-    let batches = 0;
-    const send = (command: unknown): Promise<unknown> => {
-      if (command instanceof BatchWriteCommand) {
-        batches += 1;
-        if (batches <= leftFor) return Promise.resolve({ UnprocessedItems: command.input.RequestItems });
-      }
-      return table.client.send(command as BatchWriteCommand);
-    };
-    return { client: { send } as unknown as DynamoDBDocumentClient, table, batches: () => batches };
-  }
+describe('the way back and the cache are never shortened (M7-T160)', () => {
   const refs = [{ kind: 'roaster' as const, roasterId: ROASTER_OUR_ID, slug: ROASTER_SLUG }];
+  const refKey = { pk: `CDB#ROASTER#${ROASTER_OUR_ID}`, sk: 'REF' };
+  const expiryOf = (table: ConditionTable, key: { pk: string; sk: string }): number | undefined => (table.get(key.pk, key.sk) as { expires_at?: number } | undefined)?.expires_at;
+  const HOUR_S = 3600;
 
-  it('are sent again after a short, growing wait, and then written', async () => {
-    const { client, table, batches } = flaky(COFFEEDB_BATCH_ATTEMPTS - 1);
-    const waits: number[] = [];
-    const store = new CoffeeDbStore({ client, tableName: 't', sleep: (ms) => { waits.push(ms); return Promise.resolve(); } });
+  it('a later listing extends the way back, an older one never shortens it', async () => {
+    const { table, store } = setup();
+    await store.writeRefs(refs, new Date(T0 + HOUR_S * 1000));
+    expect(expiryOf(table, refKey)).toBe((T0 / 1000) + HOUR_S + COFFEEDB_REF_TTL_SECONDS);
     await store.writeRefs(refs, new Date(T0));
-    expect(batches()).toBe(COFFEEDB_BATCH_ATTEMPTS);
-    expect(waits).toEqual([25, 50]);
-    expect(table.get(`CDB#ROASTER#${ROASTER_OUR_ID}`, 'REF')).toBeDefined();
+    expect(expiryOf(table, refKey)).toBe((T0 / 1000) + HOUR_S + COFFEEDB_REF_TTL_SECONDS);
+    await store.writeRefs(refs, new Date(T0 + 2 * HOUR_S * 1000));
+    expect(expiryOf(table, refKey)).toBe((T0 / 1000) + 2 * HOUR_S + COFFEEDB_REF_TTL_SECONDS);
   });
 
-  it('still left after the last attempt: the write fails, with no endless loop', async () => {
-    const { client, batches } = flaky(Number.MAX_SAFE_INTEGER);
-    const store = new CoffeeDbStore({ client, tableName: 't', sleep: () => Promise.resolve() });
-    await expect(store.writeRefs(refs, new Date(T0))).rejects.toBeInstanceOf(CoffeeDbWriteIncompleteError);
-    expect(batches()).toBe(COFFEEDB_BATCH_ATTEMPTS);
+  it('an older listing still writes the items that are not there yet; the refused ones are skipped without an error', async () => {
+    const { table, store } = setup();
+    await store.writeRefs(refs, new Date(T0 + HOUR_S * 1000));
+    const coffeeRef = { kind: 'coffee' as const, catalogueCoffeeId: COFFEE_OUR_ID, coffeeId: COFFEE.id, roasterSlug: ROASTER_SLUG };
+    await store.writeRefs([...refs, coffeeRef], new Date(T0));
+    expect(expiryOf(table, refKey)).toBe((T0 / 1000) + HOUR_S + COFFEEDB_REF_TTL_SECONDS);
+    expect(table.get(`CDB#COFFEE#${COFFEE_OUR_ID}`, 'REF')).toBeDefined();
+  });
+
+  it('a failed write throws, so the lookup caches nothing for the page', async () => {
+    const client = { send: () => Promise.reject(new Error('unavailable')) } as unknown as DynamoDBDocumentClient;
+    const store = new CoffeeDbStore({ client, tableName: 't' });
+    await expect(store.writeRefs(refs, new Date(T0))).rejects.toThrow('unavailable');
+  });
+
+  it('a cached coffee written by the job\'s seed (neverShorten) keeps a later expiry; a plain write still replaces it', async () => {
+    const { table, store } = setup();
+    const key = coffeeDbCoffeeKey(COFFEE_OUR_ID);
+    await store.writeCoffee(COFFEE_OUR_ID, { kind: 'ok', value: COFFEE }, new Date(T0 + HOUR_S * 1000));
+    await store.writeCoffee(COFFEE_OUR_ID, { kind: 'ok', value: COFFEE }, new Date(T0), { neverShorten: true });
+    expect(expiryOf(table, key)).toBe((T0 / 1000) + HOUR_S + COFFEEDB_CACHE_TTL_SECONDS);
+    await store.writeCoffee(COFFEE_OUR_ID, { kind: 'ok', value: COFFEE }, new Date(T0));
+    expect(expiryOf(table, key)).toBe(T0 / 1000 + COFFEEDB_CACHE_TTL_SECONDS);
   });
 });
 

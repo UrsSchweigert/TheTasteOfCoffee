@@ -432,14 +432,15 @@ describe('GET /catalogue_daily with a prepared list', () => {
     expect(s.calls).toHaveLength(after);
   });
 
-  it('falls back to the first-request build (the German pick of ADR 0073) when no list is prepared for the day (job not run, or empty pool)', async () => {
+  it('with no list prepared for the day and no good coffee, nothing is shown checked and no ADR 0073 pick is stored (M7-T160)', async () => {
     const s = apiSetup();
     const result = await s.get(`country_id=${countryId('fr')}`);
     expect(result.status).toBe(200);
     expect(result.body).toMatchObject({ is_default_list: true });
     expect(result.body).not.toHaveProperty('country_id');
-    expect(CatalogueDailySchema.parse(result.body).coffees).toHaveLength(3);
-    expect(await s.store.readDailyPick('de', DATE)).toHaveLength(3);
+    // This world has no picture to test (no look candidate), so the list is empty; the German lots are not picked.
+    expect(CatalogueDailySchema.parse(result.body).coffees).toStrictEqual([]);
+    expect(await s.store.readDailyPick('de', DATE)).toBeUndefined();
   });
 
   it('a prepared list of yesterday is not served today', async () => {
