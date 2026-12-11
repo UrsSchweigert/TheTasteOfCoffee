@@ -52,3 +52,11 @@ Decided by the lead under ADR 0014, on the owner's request of 2026-12-11: the ow
 5. **Contract.** API 0.31.0, additive: the query `look_limit` (`LookLimitQuery`), and `look_candidates` up to 100 items (was 30). An app that sends no `look_limit` gets 30, as before.
 6. **Invariants.** 1: the query is an integer checked to 1 to 100; the response adds no text and no field, only more ids. 3: no user id is read; the token gives the entitlement check only, as before. 5 and 6: reads and writes on demand in eu-central-1, no fixed-cost resource. The candidates are still seeded per request (the way back of each one, so a report finds its coffee), so a request with 100 candidates makes about three times the writes of one with 30. Accepted for the test phase; seeding only the coffees not yet seeded is the follow-up if the writes show up on the bill.
 7. **Not done.** The iOS side (send `look_limit=100` in the test row; regenerate the Swift API file for 0.31.0 on the Mac, because the CI check of `scripts/generate-ios-api.mjs` compares the committed file with the contract). Under M7-T150 in the backlog.
+
+## Addendum 2026-12-11: manual replace on dev (M7-T151)
+
+Decided by the lead under ADR 0014 for the owner's request (the owner invokes the job by hand after a pool change; a run on the same day kept the old list). No new resource, no IAM change (the replace is a PutItem on the table the job already writes).
+
+1. **The event.** The job's Lambda (`cupmark-<stage>-highlight-daily`) accepts an optional invoke event of exactly `{"replace": true}`. It overwrites today's list of each country (the same item, by an unconditional put) and logs `replaced: <n>`.
+2. **Dev only.** The stage is read from the table name (`cupmark-<stage>-main`). On prod the event is ignored: the write-once run happens as usual and one log line `outcome: replace-ignored` is written. Any other payload (the scheduler's `{}`, an unknown shape, `replace: "true"`) is the scheduled run, write-once.
+3. **Nothing else changes.** Same rule, same ids, same TTL, same log fields and failure behaviour.
