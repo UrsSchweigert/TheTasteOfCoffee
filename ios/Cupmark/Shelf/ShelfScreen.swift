@@ -402,7 +402,7 @@ struct ShelfScreen: View {
             return
         }
         // The scan flow's close animation, and the store's save has reached the scene.
-        try? await Task.sleep(for: .milliseconds(700))
+        try? await Task.sleep(for: .milliseconds(Int(BagBurst.scrollDelay * 1000)))
         guard !Task.isCancelled else {
             // Not announced twice when the task restarts (the shelf left and shown again).
             if addedBag == added {
@@ -414,7 +414,8 @@ struct ShelfScreen: View {
             let name = row.bean.title(vocabulary: vocabulary, language: language)
             AccessibilityNotification.Announcement(L10n.homeBagAdded(name)).post()
         }
-        try? await Task.sleep(for: .seconds(BagBurst.duration + 0.5))
+        // The first sleep was `scrollDelay`; the state goes at `endsAfterSave` counted from the save (M14-T64).
+        try? await Task.sleep(for: .seconds(BagBurst.endsAfterSave - BagBurst.scrollDelay))
         if addedBag == added {
             addedBag = nil
         }

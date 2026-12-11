@@ -27,6 +27,8 @@ struct BagBurst: Equatable, Sendable {
     static let scrollDuration: TimeInterval = 0.35
     /// The burst starts once the scroll is over, so the new bag is on screen when its particles fly (M14-T64).
     static let afterScroll: TimeInterval = scrollDelay + scrollDuration + 0.1
+    /// When the effect's state is dropped, counted from the save: once the burst is over, with a tail of 0.5 s (M14-T64).
+    static let endsAfterSave: TimeInterval = afterScroll + duration + 0.5
 
     /// The burst for a bag saved now, starting once the shelf is in view (`afterScroll`).
     static func starting(for bagID: UUID, now: Date = Date()) -> BagBurst {

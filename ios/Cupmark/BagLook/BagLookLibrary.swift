@@ -170,7 +170,10 @@ final class BagLookLibrary {
             // A look the session already made for the bag's picture is shown at once (M14-T64): the bag is drawn finished
             // in its first frame, with no ghost and no second reveal, as a bag that was made earlier in the session is.
             if let ready = sessionLook(of: entry) {
-                publish(ready.look, photo: ready.photo, key: ready.key, for: entry, popKey: ready.popKey, immediately: true)
+                // Already settled with this picture: nothing to publish again, so a refresh causes no redraw.
+                if keys[entry] != ready.key {
+                    publish(ready.look, photo: ready.photo, key: ready.key, for: entry, popKey: ready.popKey, immediately: true)
+                }
                 continue
             }
             change(entry) { $0.making = true }

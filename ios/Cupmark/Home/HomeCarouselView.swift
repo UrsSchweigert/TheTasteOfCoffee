@@ -224,6 +224,11 @@ struct HomeCarouselView: View {
             state.jump(to: model.selectedPage)
             pageSlide = state
             dragClock.isHorizontal = nil
+            // A lazy list may build this row after the bag was added, when `burst` changed before the row existed (M14-T64):
+            // the page of the added bag is selected here too. Once selected, a second call changes nothing.
+            if let burst {
+                model.select(bag: burst.bagID)
+            }
         }
         // A cancelled drag has no `onEnded`: the row springs back. After a normal end there is nothing left to do.
         .onChange(of: isTouching) { _, touching in
