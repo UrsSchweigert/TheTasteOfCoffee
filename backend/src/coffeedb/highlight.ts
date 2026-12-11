@@ -13,6 +13,8 @@
 // list is worked out before the first write, so a failed read writes nothing.
 // A country with no good coffee gets no list (the endpoint then serves the
 // default list). One log line, counts only; no id, no name.
+// `replace` (M7-T151, dev only, decided by the handler) overwrites the day's
+// lists instead of keeping them: the manual run of the owner after a pool change.
 import type { DailyPickEntry, HighlightFlag, HighlightSource, HighlightStore } from '../repository/coffeedb-store.ts';
 import { fnv1a } from './daily.ts';
 import { countryId, roasterId } from './ids.ts';
@@ -56,11 +58,14 @@ export interface HighlightJobLogLine {
   readonly countries: number;
   readonly written: number;
   readonly existing: number;
+  readonly replaced: number;
 }
 
 export interface HighlightJobOptions {
-  readonly store: Pick<HighlightStore, 'listHighlightFlags' | 'readRoaster' | 'setHighlightCountry' | 'writePreparedList'>;
+  readonly store: Pick<HighlightStore, 'listHighlightFlags' | 'readRoaster' | 'setHighlightCountry' | 'writePreparedList' | 'replacePreparedList'>;
   readonly now: Date;
+  /** Overwrite the day's lists (M7-T151). Only `true` replaces; the scheduled run leaves it out. */
+  readonly replace?: boolean;
   readonly log?: (line: HighlightJobLogLine) => void;
 }
 
@@ -96,12 +101,18 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
   for (const fill of fills) await store.setHighlightCountry(fill.catalogueCoffeeId, fill.countryCode);
   let written = 0;
   let existing = 0;
+  let replaced = 0;
   for (const list of lists) {
+    if (options.replace === true) {
+      await store.replacePreparedList(list.code, date, list.picks.map(entryOf), now);
+      replaced += 1;
+      continue;
+    }
     const result = await store.writePreparedList(list.code, date, list.picks.map(entryOf), now);
     if (result === 'written') written += 1;
     else existing += 1;
   }
-  const line: HighlightJobLogLine = { operation: 'highlight-daily', outcome: 'done', flags: flags.length, good: good.length, countries: lists.length, written, existing };
+  const line: HighlightJobLogLine = { operation: 'highlight-daily', outcome: 'done', flags: flags.length, good: good.length, countries: lists.length, written, existing, replaced };
   (options.log ?? ((entry) => { console.log(JSON.stringify(entry)); }))(line);
   return line;
 }

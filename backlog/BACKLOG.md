@@ -9014,6 +9014,19 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Only in a build where the Test data row exists (the same gate as M7-T144); M7-T145 removes it with the row.
   - Unit tests (stops at 100, skips tried ids, stop and resume, reports once per coffee), a UI test with the stub; the smoke set; `scripts/check-no-free-text.sh` passes. Strings through the catalogue (en, de). The notes check needs a release-notes edit only if people can see the change; the row is a test row, so say so in the PR if the check is not required.
 
+### M7-T150 Backend and contract: the look candidates reach back to older coffees, and the phone can ask for 100
+- status: in-review (built 2026-12-11, branch `task/m7-t150-older-candidates`, no PR yet; backend suite and contract tests pass; the iOS follow-up is open)
+- owner: backend-engineer (the contract change by the lead, ADR 0095 addendum of 2026-12-11)
+- depends: M7-T146 (the candidates), M7-T147 (the "Test 100 coffees" row that asks for them)
+- why: on dev the "Test 100 coffees" row got 18 candidates. The candidates were cut to the first 40 German lots and to today's new ones of those; the owner wants older coffees tested too (a good older coffee is listed with no date limit).
+- acceptance:
+  - Candidates: after today's new unflagged coffees with a picture, the older ones fill up, newest release first, ties by our id; read from the same source pages (up to the 1,000 newest offered lots), at most five page calls a day in all, cached; the pick of three unchanged; flagged coffees (good or poor) never listed; no duplicate.
+  - Limit: `GET /catalogue_daily` takes `look_limit`, an integer 1 to 100, default 30; anything else is 400. Contract API 0.31.0 (additive; `look_candidates` up to 100). An app that sends nothing keeps the default.
+  - Tests in `backend/` (Vitest): the default of 30 unchanged, the older fill-up, the limit of 100, the order, no duplicate with the flagged coffees, the source calls bounded and cached, the 400s; `contracts/` tests pinned to 0.31.0. `npm test` in `backend/` and `contracts/` pass.
+  - ADR 0095 addendum (2026-12-11, M7-T150).
+- follow-up (iOS, `ios-engineer`, not in this branch): the "Test 100 coffees" row sends `look_limit=100` with its one `GET /catalogue_daily` call; regenerate `ios/Cupmark/Generated/API.swift` for 0.31.0 with `scripts/generate-ios-api.mjs` on the Mac (until then the CI check `generate-ios-api --check` fails on this branch, as the contract version moved). Normal phones send nothing and keep 30.
+- cost: pay-per-use only. The candidates' way back is written again on each request (up to 100 candidates now); if the writes show on the bill, seed only the coffees not yet seeded.
+
 ### M7-T148 iOS: the roaster's coffee list loads no picture, the coffee's page loads its own (frugal pictures)
 - status: needs-mac-verification (added 2026-12-11, owner request; branch `task/m7-t148-frugal-pictures`, ios-engineer)
 - owner: ios-engineer
@@ -9050,6 +9063,19 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - depends: M7-T144
 - acceptance:
   - `Settings/TestData/`, the `testData` row of `SettingsLayout`, its strings and tests are removed before the first App Review submission in any case, and in the same change as M2-T176 (or the row is hidden behind a build flag that the App Store archive never sets, if the owner wants to keep it for later test builds). The local-only mark stays (it is harmless). ADR 0091 is updated.
+
+### M7-T151 Backend: a manual replace of today's Highlight lists on dev (invoke event)
+- status: in-review (added 2026-12-11, owner request; backend only, no PR until the owner asks; branch `task/m7-t151-highlight-replace`)
+- owner: backend-engineer
+- depends: M7-T146 (the job), ADR 0095 addendum (2026-12-11)
+- why: the owner invokes `cupmark-dev-highlight-daily` by hand after the pool changes; the day's list already existed, so the write-once run wrote nothing.
+- acceptance:
+  - An invoke event of exactly `{"replace": true}` overwrites today's list of each country and logs `replaced: <n>`; the scheduled event (`{}`) keeps the write-once rule.
+  - Replace is honoured on the dev stage only (stage from `TABLE_NAME`); on prod it is ignored and logged as `replace-ignored`; any other payload is ignored.
+  - No new resource, no IAM change (PutItem already granted to the job).
+  - Vitest: scheduled event write-once; replace on dev overwrites and counts `replaced`; replace on prod ignored; unknown shapes ignored (`backend/test/handlers/highlight-daily.test.ts`).
+  - `npm test` and `npm run lint` in backend pass.
+- invoke (dev): `aws lambda invoke --function-name cupmark-dev-highlight-daily --cli-binary-format raw-in-base64-out --payload '{"replace":true}' --profile cupmark-operator out.json`
 
 ### M14-T47 Design: make the bag, brew and Explore screens look like one family with the title page
 - status: todo (added 2026-12-10, owner remark in the phone check of #451: "bag, brew, explore 50 and 100 and browse globe" do not look well integrated visually; the owner will send screenshots, ask for them before starting)

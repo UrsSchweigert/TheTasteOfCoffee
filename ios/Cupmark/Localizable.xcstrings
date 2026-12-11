@@ -17381,7 +17381,43 @@
       }
     },
     "whats_new.r8.line1" : {
-      "comment" : "What's new, line 1 of release 8 (M7-T152): a bag whose package outline is not found is drawn from the whole picture, in a colour from the picture.",
+      "comment" : "What's new, line 1 of release 8 (M7-T150): the Test data row \"Test 100 coffees\" tests up to 100 older coffees too.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Testzeile „100 Kaffees testen“ prüft jetzt auch ältere Kaffees, bis zu 100."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Test data row \"Test 100 coffees\" now tests older coffees too, up to 100."
+          }
+        }
+      }
+    },
+    "whats_new.r8.line2" : {
+      "comment" : "What's new, line 2 of release 8 (M7-T150): the daily background test on a phone still tests only 10 coffees a day.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der tägliche Test im Hintergrund prüft auf deinem Telefon weiterhin nur 10 Kaffees am Tag."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The daily background test on your phone still tests only 10 coffees a day."
+          }
+        }
+      }
+    },
+    "whats_new.r9.line1" : {
+      "comment" : "What's new, line 1 of release 9 (M7-T152): a bag whose package outline is not found is drawn from the whole picture, in a colour from the picture.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -17398,8 +17434,8 @@
         }
       }
     },
-    "whats_new.r8.line2" : {
-      "comment" : "What's new, line 2 of release 8 (M7-T152): a Highlight coffee whose picture gives only such a bag is still left off the Highlight.",
+    "whats_new.r9.line2" : {
+      "comment" : "What's new, line 2 of release 9 (M7-T152): a Highlight coffee whose picture gives only such a bag is still left off the Highlight.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

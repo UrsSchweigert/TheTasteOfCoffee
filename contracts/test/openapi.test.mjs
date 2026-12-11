@@ -2004,7 +2004,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2750,7 +2750,7 @@ test('account deletion names the submissions, their photos and the contributor c
 // ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
 
 test('0.24.0 is kept by later minors: the version is at least 0.24.0', () => {
-  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
@@ -2826,7 +2826,7 @@ test('0.24.0 keeps the lint and the counter check clean', () => {
 // ---- 0.25.0: vocabulary v7, method tiers and machine brews (M9-T2, ADR 0071) ----
 
 test('0.25.0 is kept by later minors: the version is at least 0.25.0', () => {
-  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.25.0: the method list gains pod_machine, and the two wheels are bound to the v7 lists', () => {
@@ -2886,7 +2886,7 @@ test('0.25.0 keeps the lint and the counter check clean', () => {
 // ---- 0.26.0: the picture of catalogue coffees (M7-T92, ADR 0072 option A2) ----
 
 test('0.26.0 is kept by later minors: the version is at least 0.26.0', () => {
-  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.26.0: CatalogueCoffee and its detail carry an optional image_id, a server id, never required', () => {
@@ -2919,7 +2919,7 @@ test('0.26.0 keeps the lint and the counter check clean', () => {
 // ---- 0.27.0: the coffees of the day (M7-T99, ADR 0073) ----
 
 test('0.27.0: the version is 0.27.0 or later', () => {
-  assert.ok(['0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.27.0: GET /catalogue_daily needs the token, takes nothing and answers 200, 400, 401, 429, 503', () => {
@@ -2927,8 +2927,9 @@ test('0.27.0: GET /catalogue_daily needs the token, takes nothing and answers 20
   assert.equal(op.operationId, 'getCatalogueDaily');
   assert.equal(op.security, undefined);
   assert.equal(op.requestBody, undefined);
-  // Since 0.29.0 (ADR 0095): one optional query, country_id.
-  assert.deepEqual(op.parameters.map((p) => [p.name, p.in, p.required]), [['country_id', 'query', false]]);
+  // Since 0.29.0 (ADR 0095): one optional query, country_id; since 0.31.0 (M7-T150): look_limit.
+  const resolved = op.parameters.map((p) => (p.$ref === undefined ? p : doc.components.parameters[p.$ref.split('/').pop()]));
+  assert.deepEqual(resolved.map((p) => [p.name, p.in, p.required]), [['country_id', 'query', false], ['look_limit', 'query', false]]);
   assert.deepEqual(Object.keys(op.responses).sort(), ['200', '400', '401', '403', '429', '503']);
   assert.deepEqual(op.responses['429'], { $ref: '#/components/responses/CatalogueTooManyRequests' });
   assert.deepEqual(op.responses['503'], { $ref: '#/components/responses/CoffeeDbUnavailable' });
@@ -3013,12 +3014,26 @@ test('0.30.0: look_result report is paid, closed, answers 204 and carries no use
   assert.deepEqual(body.required, ['result']);
   assert.equal(body.additionalProperties, false);
   assert.deepEqual(schemas(doc).HighlightQuality.enum, ['good', 'poor']);
-  assert.equal(schemas(doc).CatalogueDaily.properties.look_candidates.maxItems, 30);
+  assert.equal(schemas(doc).CatalogueDaily.properties.look_candidates.maxItems, 100);
   assert.deepEqual(schemas(doc).HighlightLookCandidate.required, ['catalogue_coffee_id', 'image_id']);
 });
 
+test('0.31.0: GET /catalogue_daily takes look_limit, an integer from 1 to 100, default 30 (M7-T150)', () => {
+  const op = doc.paths['/catalogue_daily'].get;
+  assert.ok(op.parameters.some((p) => p.$ref === '#/components/parameters/LookLimitQuery'), 'look_limit is a parameter of the route');
+  const component = doc.components.parameters.LookLimitQuery;
+  assert.equal(component.name, 'look_limit');
+  assert.equal(component.in, 'query');
+  assert.equal(component.required, false);
+  assert.deepEqual(component.schema, { type: 'integer', minimum: 1, maximum: 100, default: 30 });
+  assert.equal(schemas(doc).CatalogueDaily.properties.look_candidates.maxItems, 100);
+  // Nothing else of the route moved: no body, the same responses, the same three coffees at most.
+  assert.equal(op.requestBody, undefined);
+  assert.equal(schemas(doc).CatalogueDaily.properties.coffees.maxItems, 3);
+});
+
 test('0.28.1: the version is pinned and RaterTotal starts at the minimum of 3', () => {
-  assert.ok(['0.28.1', '0.29.0', '0.30.0'].includes(doc.info.version), doc.info.version);
+  assert.ok(['0.28.1', '0.29.0', '0.30.0', '0.31.0'].includes(doc.info.version), doc.info.version);
   assert.equal(schemas(doc).RaterTotal.minimum, 3);
 });
 
