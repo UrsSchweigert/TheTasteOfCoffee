@@ -52,6 +52,8 @@
 //   invalid means the default 200 (set to 1000 on the dev stage only).
 // - LOOK_REPORT_DAILY_CAP: look reports (PUT .../look_result) per account and UTC day, 1 to 10000;
 //   unset or invalid means the contract's 30 (lookReportCapFromEnv; 1000 on the dev stage only, ADR 0095 addendum M7-T156).
+// - DAILY_JOB_CALL_CAP: CoffeeDB source calls a day of the "New today" job and the Highlight candidates, 1 to 800; unset or
+//   invalid means 10 (the ADR 0073 rule for prod). Dev sets 40; read by coffeeDbLookupFromEnvironment in coffeedb/lookup.ts (ADR 0095 addendum, M7-T156).
 //
 // Without a usable key the list routes answer 500 and issue or accept no
 // cursor; every other route keeps working. A failed read is retried after

@@ -382,8 +382,8 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
     for (const lot of unflagged) {
       if (chosen.length >= limit) break;
       try {
-        await source.seed([lot]);
-        chosen.push(lot);
+        // Only a lot the source wrote is a candidate: a lot the cache could not take (its page has run out) is left out.
+        if ((await source.seed([lot])).length === 1) chosen.push(lot);
       } catch (caught) {
         error ??= nameOf(caught);
       }

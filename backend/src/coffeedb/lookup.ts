@@ -260,8 +260,8 @@ export interface DailySource {
   newestOfferedLots(date: string, offset: number): Promise<JobResult<LookupPage<DailyLot>>>;
   /** The slugs of the German roasters, from the cached roaster list (the fallback of ADR 0073: the pool's German filter when a lot does not carry its roaster's country). */
   germanRoasterSlugs(): Promise<JobResult<ReadonlySet<string>>>;
-  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. */
-  seed(lots: readonly DailyLot[]): Promise<void>;
+  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. Returns the lots it wrote (a lot whose page has run out is not written, and is not returned). */
+  seed(lots: readonly DailyLot[]): Promise<readonly DailyLot[]>;
   /** A picked coffee: from the 24-hour cache, else one `GET coffee-lot` by its UUID. not_found when CoffeeDB no longer has it. */
   coffee(entry: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string }): Promise<JobResult<LookupCoffee>>;
   /** The roaster of a picked coffee: from the cache, else one `GET roaster` by its slug. */
@@ -593,7 +593,8 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
     },
 
     async seed(lots) {
-      if (dailyStore === undefined || lots.length === 0) return;
+      if (dailyStore === undefined || lots.length === 0) return [];
+      const written: DailyLot[] = [];
       // Each lot is seeded with the fetch time of the page it came from, never with now: a page cached hours ago must not
       // give its data a new 24 hours (CoffeeDB's terms). A lot whose page has run out is not seeded.
       for (const lot of lots) {
@@ -605,7 +606,9 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
         ];
         await dailyStore.writeRefs(refs, lot.fetchedAt);
         await dailyStore.writeCoffee(lot.catalogueCoffeeId, { kind: 'ok', value: lot.source.coffee }, lot.fetchedAt);
+        written.push(lot);
       }
+      return written;
     },
 
     async coffee(entry) {

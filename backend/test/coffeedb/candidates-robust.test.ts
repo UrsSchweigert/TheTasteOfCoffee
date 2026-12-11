@@ -150,6 +150,23 @@ describe('the look candidates when the source refuses a page (M7-T156)', () => {
     expect(text).not.toContain(badId);
   });
 
+  it('a lot the cache does not take (its page has run out) is not a candidate: the source wrote nothing for it', async () => {
+    const outOfDate = uuidOf(2); // French, never in the pick
+    const b = build(lotsOf(), {
+      wrapSource: (source) => ({
+        ...source,
+        seed: async (lots) => (lots.some((lot) => lot.coffeeId === outOfDate) ? [] : source.seed(lots)),
+      }),
+    });
+    const outcome = await b.service.get(new Date(T0), { lookLimit: 100 });
+    expect(outcome.kind).toBe('ok');
+    if (outcome.kind !== 'ok') return;
+    expect(outcome.lookCandidates).toHaveLength(100);
+    expect(outcome.lookCandidates.map((c) => c.catalogueCoffeeId)).not.toContain(idOf(2));
+    expect(b.lines[0]).toMatchObject({ outcome: 'ok', returned: 100 });
+    expect(b.lines[0]).not.toHaveProperty('error');
+  });
+
   it('a failed flag read gives no candidates, with the error name logged, and the request still answers', async () => {
     const b = build(lotsOf(), {
       wrapStore: (store) => {
