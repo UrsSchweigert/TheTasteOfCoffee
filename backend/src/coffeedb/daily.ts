@@ -8,12 +8,15 @@
 //    a `country_id` we have a list for, else the global list (one read each).
 //    Both are written by the daily job (highlight.ts), ids only, TTL the end
 //    of the UTC day.
-// 3. Nothing prepared for the day yet (the job has not run, or it found no
-//    good coffee): the day's lists are built now from the good flags, once,
-//    by the job's own rule (buildDayListsIfMissing). No CoffeeDB call. With no
-//    good coffee at all the day is indexed empty, so the flags are not read
-//    again today. There is no unchecked random pick any more (M7-T160): a coffee
-//    is shown as checked only when a phone's look or the operator marked it good.
+// 3. No global list for the day yet (the job has not run, or a good phone
+//    report has not built it): the day's lists are built now from the good
+//    flags, once, by the job's own rule (buildDayListsIfMissing). No CoffeeDB
+//    call. With no good coffee nothing is written and each request reads the
+//    flags again. There is no unchecked random pick (M7-T160): a coffee is shown
+//    as checked only when a phone's look or the operator marked it good.
+// 3b. The shown list is live: a dead coffee is dropped; a short list is filled
+//    from the other good flags (the job's order, one per roaster); a country
+//    list with nothing live gives way to the global list (M7-T160).
 // 4. The display data of each listed coffee comes from the 24-hour coffee
 //    cache or one `GET coffee-lot` by its UUID; its roaster likewise. A coffee
 //    CoffeeDB no longer has (404) or no longer offers is dropped for the rest
@@ -29,7 +32,7 @@
 // is not read here at all. One log line per request with counts and fixed
 // words only.
 import type { CoffeeDbStore, DailyPickEntry } from '../repository/coffeedb-store.ts';
-import { GLOBAL_LIST_SCOPE, buildDayListsIfMissing } from './highlight.ts';
+import { GLOBAL_LIST_SCOPE, buildDayListsIfMissing, highlightOrder } from './highlight.ts';
 import type { HighlightJobStore } from './highlight.ts';
 import type { DailyLot, DailySource, JobResult, LookupCoffee, LookupPage, LookupRoaster } from './lookup.ts';
 
@@ -44,6 +47,8 @@ export const CANDIDATE_POOL_OFFSETS = [0, 200, 400, 600, 800] as const;
 /** How many look candidates a response carries by default, and at most when the caller asks for more (`look_limit`, the contract's LookLimitQuery). */
 export const LOOK_CANDIDATE_DEFAULT = 30;
 export const LOOK_CANDIDATE_MAX = 100;
+/** How many other good flags are tried, at most, to fill a list whose coffees are dead (M7-T160). Cached dead coffees cost nothing; the job's cap bounds the rest. */
+export const FILL_ATTEMPTS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
@@ -106,7 +111,7 @@ export interface DailyService {
 /** The one log line: fixed keys, fixed words and counts only. */
 export interface DailyLogLine {
   readonly operation: 'coffeedb-daily';
-  /** off, not_available, prepared (the day's list was there), built (built now), built_empty (built now, no good coffee), empty (no good coffee: the top-up only), build_failed (the build could not read the flags: the top-up only). */
+  /** off, not_available, prepared (the day's list was there), built (built now), empty (no checked coffee: the top-up only), build_failed (the flags could not be read: no checked coffee from them). */
   readonly outcome: string;
   /** Entries of the list read for the day. */
   readonly picked: number;
@@ -168,6 +173,12 @@ function nameOf(error: unknown): string {
 }
 
 const dayEnd = (date: string): Date => new Date(Date.parse(`${date}T00:00:00.000Z`) + DAY_MS);
+
+const entryOfFlag = (flag: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string }): DailyPickEntry => ({
+  catalogueCoffeeId: flag.catalogueCoffeeId,
+  coffeeId: flag.coffeeId,
+  roasterSlug: flag.roasterSlug,
+});
 
 export function createDailyService(options: DailyServiceOptions): DailyService {
   const { source, store } = options;
@@ -247,10 +258,10 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
 
   const entryOf = (lot: DailyLot): DailyPickEntry => ({ catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug });
 
-  /** The day's prepared list of the asked country (when it has one) and else of the global scope; the global one is read only when the country's is not there. */
+  /** The day's prepared lists: the asked country's (when it has one) and the global one. Both are read every time: one read each. */
   async function readLists(asked: string | undefined, date: string): Promise<{ readonly own: readonly DailyPickEntry[] | undefined; readonly global: readonly DailyPickEntry[] | undefined }> {
     const own = asked === undefined ? undefined : await store.readPreparedList(asked, date);
-    const global = own === undefined ? await store.readPreparedList(GLOBAL_LIST_SCOPE, date) : undefined;
+    const global = await store.readPreparedList(GLOBAL_LIST_SCOPE, date);
     return { own, global };
   }
 
@@ -275,9 +286,9 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       let lists = await readLists(asked, date);
       let built = false;
       let buildError: string | undefined;
-      // Nothing prepared for the day: the job has not run yet, or it found no good coffee. The day's lists are built now, once (M7-T160).
-      // A build that cannot read the flags serves no checked coffee: the top-up only, and the next request tries again.
-      if (lists.own === undefined && lists.global === undefined) {
+      // The day has no global list: the job's rule builds the day's lists now, write-once (M7-T160). A build that cannot read the
+      // flags serves no checked coffee: the top-up only, and the next request tries again.
+      if (lists.global === undefined) {
         try {
           built = await buildDayListsIfMissing(store, now);
           if (built) lists = await readLists(asked, date);
@@ -286,61 +297,103 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
           lists = { own: undefined, global: undefined };
         }
       }
-      const entries = lists.own ?? lists.global ?? [];
-      const servedCode = lists.own === undefined ? undefined : asked;
-      const isDefaultList = lists.own === undefined;
-      const outcome = buildError !== undefined ? 'build_failed' : entries.length === 0 ? (built ? 'built_empty' : 'empty') : built ? 'built' : 'prepared';
-      counts.picked = entries.length;
 
-      const items: DailyItem[] = [];
-      // A coffee or roaster that cannot be read now (the job's cap spent, or CoffeeDB unreachable) is dropped from the list, and the
-      // list is served shorter (M7-T156). Only when nothing at all can be served (no item and no candidate) the answer is 503.
-      let unreachable = false;
-      for (const entry of entries) {
+      // The shown coffees: the list's live ones, in order. A dead coffee (not offered, archived, not found) is dropped; a coffee that
+      // cannot be read now makes the answer unreachable for the rest (M7-T156).
+      const shown = { items: [] as DailyItem[], ids: new Set<string>(), slugs: new Set<string>() };
+      // Every coffee read this request, shown or not: a dead one is not read (and counted) twice.
+      const read = new Set<string>();
+      // A read that could not be made (CoffeeDB or the job's cap): the answer is served shorter, or 503 when nothing is shown.
+      const reach = { unreachable: false };
+      const readEntry = async (entry: DailyPickEntry): Promise<'shown' | 'dropped' | 'unreachable'> => {
+        read.add(entry.catalogueCoffeeId);
         const coffee = await source.coffee(entry);
         if (coffee.kind === 'not_available' || coffee.kind === 'not_reachable') {
           counts.dropped += 1;
-          unreachable = true;
-          continue;
+          return 'unreachable';
         }
         if (coffee.kind === 'not_found' || !coffee.value.available || coffee.value.archived) {
           counts.dropped += 1;
-          continue;
+          return 'dropped';
         }
         const roaster = await source.roaster(entry.roasterSlug);
         if (roaster.kind === 'not_available' || roaster.kind === 'not_reachable') {
           counts.dropped += 1;
-          unreachable = true;
-          continue;
+          return 'unreachable';
         }
         if (roaster.kind === 'not_found') {
           counts.dropped += 1;
-          continue;
+          return 'dropped';
         }
-        items.push({ coffee: coffee.value, roaster: roaster.value });
+        shown.items.push({ coffee: coffee.value, roaster: roaster.value });
+        shown.ids.add(entry.catalogueCoffeeId);
+        shown.slugs.add(entry.roasterSlug);
+        return 'shown';
+      };
+      const readList = async (entries: readonly DailyPickEntry[]): Promise<void> => {
+        for (const entry of entries) if ((await readEntry(entry)) === 'unreachable') reach.unreachable = true;
+      };
+
+      const ownServed = lists.own !== undefined;
+      const entries = lists.own ?? lists.global ?? [];
+      counts.picked = entries.length;
+      await readList(entries);
+      // A country list that shows nothing once its dead coffees are dropped gives way to the global list (M7-T160).
+      const countryFellBack = ownServed && shown.items.length === 0 && lists.global !== undefined;
+      if (countryFellBack) await readList(lists.global ?? []);
+
+      // Still short: the other good flags fill the list, in the job's order, one per roaster (flags are persistent and all count).
+      if (shown.items.length < PICK_SIZE && !reach.unreachable) {
+        try {
+          const good = (await store.listHighlightFlags()).filter((flag) => flag.quality === 'good' && !read.has(flag.catalogueCoffeeId) && !shown.slugs.has(flag.roasterSlug));
+          let attempts = 0;
+          for (const flag of highlightOrder(good, GLOBAL_LIST_SCOPE, date)) {
+            if (shown.items.length >= PICK_SIZE || attempts >= FILL_ATTEMPTS || reach.unreachable) break;
+            if (shown.slugs.has(flag.roasterSlug) || read.has(flag.catalogueCoffeeId)) continue;
+            attempts += 1;
+            const outcome = await readEntry(entryOfFlag(flag));
+            if (outcome === 'unreachable') reach.unreachable = true;
+          }
+        } catch (caught) {
+          // A flag read that fails fills nothing: no checked coffee beyond the list (fail closed), and the top-up below still runs.
+          buildError ??= nameOf(caught);
+        }
       }
-      // Candidates for the phones' look test (all countries); with fewer than three good coffees the list is topped up with unflagged ones.
+
+      // Candidates for the phones' look test (all countries); with fewer than three coffees the list is topped up with unflagged ones.
       const found = await candidatesFor(date, lookLimitOf(request?.lookLimit));
       logCandidates(found.line);
       const candidates = found.lots;
       for (const lot of candidates) {
-        if (items.length >= PICK_SIZE) break;
-        if (items.some((item) => item.coffee.catalogueCoffeeId === lot.catalogueCoffeeId)) continue;
+        if (shown.items.length >= PICK_SIZE) break;
+        if (shown.ids.has(lot.catalogueCoffeeId)) continue;
         const coffee = await source.coffee(entryOf(lot));
         if (coffee.kind !== 'ok' || !coffee.value.available || coffee.value.archived) continue;
         const roaster = await source.roaster(lot.roasterSlug);
         if (roaster.kind !== 'ok') continue;
-        items.push({ coffee: coffee.value, roaster: roaster.value, lookUnchecked: true });
+        shown.items.push({ coffee: coffee.value, roaster: roaster.value, lookUnchecked: true });
+        shown.ids.add(lot.catalogueCoffeeId);
       }
+      const items = shown.items;
       counts.shown = items.length;
+      const checked = items.filter((item) => item.lookUnchecked !== true).length;
       const lookCandidates = candidates.flatMap((lot) => (lot.imageId === undefined ? [] : [{ catalogueCoffeeId: lot.catalogueCoffeeId, imageId: lot.imageId }]));
-      // Nothing to show and CoffeeDB could not be asked (for the coffees or the candidates): unavailable, as the answer of a 503.
-      if (items.length === 0 && lookCandidates.length === 0 && (unreachable || found.line.outcome === 'not_reachable')) {
-        line('not_reachable');
+      if (items.length === 0 && lookCandidates.length === 0 && (reach.unreachable || found.line.outcome === 'not_reachable')) {
+        line('not_reachable', buildError);
         return unavailable;
       }
+      const outcome = buildError !== undefined ? 'build_failed' : checked === 0 ? 'empty' : built ? 'built' : 'prepared';
       line(outcome, buildError);
-      return { kind: 'ok', date, nextChangeAt: dayEnd(date), items, countryCode: servedCode, isDefaultList, lookCandidates };
+      const servedOwn = ownServed && !countryFellBack;
+      return {
+        kind: 'ok',
+        date,
+        nextChangeAt: dayEnd(date),
+        items,
+        countryCode: servedOwn ? asked : undefined,
+        isDefaultList: !servedOwn,
+        lookCandidates,
+      };
     },
   };
 }

@@ -416,10 +416,13 @@ describe('GET /catalogue_daily with a prepared list', () => {
     // A country with a list of its own gets that list, and only that one.
     const fr = await s.get(`country_id=${countryId('fr')}`);
     expect(fr.body).toMatchObject({ country_id: countryId('fr'), is_default_list: false });
-    expect(names(fr.body)).toStrictEqual(((await s.store.readPreparedList('fr', DATE)) ?? []).map((e) => `Coffee ${String(Number(e.coffeeId.slice(-12)))} Example`));
+    const frList = ((await s.store.readPreparedList('fr', DATE)) ?? []).map((e) => `Coffee ${String(Number(e.coffeeId.slice(-12)))} Example`);
+    // The list's coffees come first; a short list is filled from the other good flags.
+    expect(names(fr.body).slice(0, frList.length)).toStrictEqual(frList);
     const de = await s.get(`country_id=${countryId('de')}`);
     expect(de.body).toMatchObject({ country_id: countryId('de'), is_default_list: false });
-    expect(names(de.body)).toStrictEqual(((await s.store.readPreparedList('de', DATE)) ?? []).map((e) => `Coffee ${String(Number(e.coffeeId.slice(-12)))} Example`));
+    const deList = ((await s.store.readPreparedList('de', DATE)) ?? []).map((e) => `Coffee ${String(Number(e.coffeeId.slice(-12)))} Example`);
+    expect(names(de.body).slice(0, deList.length)).toStrictEqual(deList);
   });
 
   it('serves a prepared list with one read per country list and no source call for a cached coffee', async () => {

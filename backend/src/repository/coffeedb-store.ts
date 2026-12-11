@@ -187,6 +187,7 @@ export type HighlightStore = Pick<
   | 'readCoffee'
   | 'readRoaster'
   | 'writePreparedList'
+  | 'readPreparedList'
   | 'replacePreparedList'
   | 'readPreparedScopes'
   | 'setPreparedScopes'

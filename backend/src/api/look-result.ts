@@ -11,10 +11,12 @@
 // 4. The flag with source `phones` is set (the latest result and its time per
 //    coffee). A flag the operator set stays as it is; the answer is 204 all the
 //    same. The flag holds no user id, no device id.
+// 5. A good result builds the day's lists when the day has no global list yet
+//    (M7-T160; write-once, no CoffeeDB call).
 // The body was validated by the router (strict schema). Nothing is logged but
 // the operation, status and request id.
 import type { UserId } from '../auth/user-id.ts';
-import { highlightSourceOf } from '../coffeedb/highlight.ts';
+import { buildDayListsIfMissing, highlightSourceOf } from '../coffeedb/highlight.ts';
 import type { HighlightQuality, HighlightStore } from '../repository/coffeedb-store.ts';
 import type { PickFlowOutcome } from './catalogue-coffees.ts';
 import { empty } from './http.ts';
@@ -44,5 +46,7 @@ export async function putLookResult(
   if (existing === undefined && source === undefined) return { result: empty(404), error: 'ItemNotFoundError' };
   if ((await store.reserveLookReport(user, dailyCap)) === 'caller_cap') return { result: empty(429), error: 'LookReportCapReached' };
   await store.setHighlightQuality(catalogueCoffeeId, result, source, now, 'phones');
+  // A good report on a day with no global list builds the day's lists now (M7-T160), so the list is there whether or not anyone opens Home.
+  if (result === 'good') await buildDayListsIfMissing(store, now);
   return { result: empty(204) };
 }

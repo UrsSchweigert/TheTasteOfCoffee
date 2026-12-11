@@ -16,7 +16,7 @@ import { DEFAULT_LIMITS, createCoffeeDbLookup } from '../../src/coffeedb/lookup.
 import type { CoffeeDbLookupWithDaily } from '../../src/coffeedb/lookup.ts';
 import { CoffeeDbStore } from '../../src/repository/coffeedb-store.ts';
 import type { CoffeeDbLimits } from '../../src/repository/coffeedb-store.ts';
-import { coffeeDbPictureKey } from '../../src/repository/keys.ts';
+import { coffeeDbCoffeeKey, coffeeDbPictureKey } from '../../src/repository/keys.ts';
 import { verifiedUserId } from '../events.ts';
 import { ConditionTable } from '../repository/condition-table.ts';
 import { T0, newWorld, respondWith, slugOf, uuidOf } from './daily-world.ts';
@@ -40,7 +40,8 @@ interface Setup {
   readonly service: ReturnType<typeof createDailyService>;
   readonly lookup: CoffeeDbLookupWithDaily;
   readonly flag: (n: number, quality?: 'good' | 'poor', country?: string) => Promise<unknown>;
-  readonly get: () => Promise<DailyOutcome>;
+  readonly get: (asked?: string) => Promise<DailyOutcome>;
+  readonly lots: LotSpec[];
 }
 
 function setup(lots: LotSpec[], options: { cap?: number; store?: (store: CoffeeDbStore) => DailyPickStore } = {}): Setup {
@@ -75,8 +76,8 @@ function setup(lots: LotSpec[], options: { cap?: number; store?: (store: CoffeeD
   });
   const flag = (n: number, quality: 'good' | 'poor' = 'good', country = 'de'): Promise<unknown> =>
     store.setHighlightQuality(idOf(n), quality, { coffeeId: uuidOf(n), roasterSlug: slugOf(n), countryCode: country }, new Date(clock.now));
-  const get = (): Promise<DailyOutcome> => service.get(new Date(clock.now));
-  return { table, store, calls, logs, clock, service, lookup, flag, get };
+  const get = (asked?: string): Promise<DailyOutcome> => service.get(new Date(clock.now), asked === undefined ? undefined : { countryCode: asked });
+  return { table, store, calls, logs, clock, service, lookup, flag, get, lots };
 }
 
 function okOf(outcome: DailyOutcome) {
@@ -111,23 +112,77 @@ describe('no prepared list for the day: the day is built from the good flags (M7
     expect(s.calls).toHaveLength(0);
   });
 
-  it('the day\'s list is kept: a flag set later the same day does not change it', async () => {
+  it('the day\'s list stays as it was built; a flag set later the same day joins the shown list only as a fill (the list is short)', async () => {
     const s = setup(world());
     await s.flag(1);
-    const first = checkedIds(await s.get());
-    expect(first).toStrictEqual([idOf(1)]);
+    expect(checkedIds(await s.get())).toStrictEqual([idOf(1)]);
     await s.flag(4);
-    expect(checkedIds(await s.get())).toStrictEqual(first);
-    expect(s.logs.at(-1)).toMatchObject({ outcome: 'prepared' });
+    expect(await s.store.readPreparedList(GLOBAL_LIST_SCOPE, DATE)).toStrictEqual([expect.objectContaining({ catalogueCoffeeId: idOf(1) })]);
+    // The list has one live coffee, so the other good flag fills it; the day's list itself is not changed.
+    expect(checkedIds(await s.get())).toStrictEqual([idOf(1), idOf(4)]);
+    // Two checked coffees, and the top-up adds one unchecked candidate to reach three.
+    expect(s.logs.at(-1)).toMatchObject({ outcome: 'prepared', shown: 3 });
   });
 
-  it('a list the job already wrote is used as it is: no rebuild', async () => {
+  it('a flag set after an empty first request fills the day: the next GET shows it checked', async () => {
+    const s = setup(world());
+    expect(checkedIds(await s.get())).toStrictEqual([]);
+    expect(await s.store.readPreparedList(GLOBAL_LIST_SCOPE, DATE)).toBeUndefined();
+    await s.flag(2);
+    expect(checkedIds(await s.get())).toStrictEqual([idOf(2)]);
+    expect(s.logs.at(-1)).toMatchObject({ outcome: 'built' });
+    expect(await s.store.readPreparedList(GLOBAL_LIST_SCOPE, DATE)).toHaveLength(1);
+  });
+
+  it('a list the job already wrote is used as it is: no rebuild; a short list is filled from the other good flags', async () => {
     const s = setup(world());
     await s.flag(6);
     await s.store.setPreparedScopes(DATE, [GLOBAL_LIST_SCOPE]);
     await s.store.writePreparedList(GLOBAL_LIST_SCOPE, DATE, [{ catalogueCoffeeId: idOf(2), coffeeId: uuidOf(2), roasterSlug: slugOf(2) }], new Date(s.clock.now));
-    expect(checkedIds(await s.get())).toStrictEqual([idOf(2)]);
+    expect(checkedIds(await s.get())).toStrictEqual([idOf(2), idOf(6)]);
     expect(s.logs.at(-1)).toMatchObject({ outcome: 'prepared' });
+  });
+});
+
+describe('the shown list is live: dead coffees are dropped and the list is filled from the good flags (M7-T160)', () => {
+  /** Makes a coffee not offered any more: CoffeeDB's record says so and the 24-hour cache is gone, so the next read asks again. */
+  const withdraw = (s: Setup, n: number): void => {
+    const spec = s.lots.find((lot) => lot.n === n);
+    if (spec === undefined) throw new Error('no such lot');
+    spec.available = false;
+    const key = coffeeDbCoffeeKey(idOf(n));
+    s.table.items.delete(`${key.pk}\u0000${key.sk}`);
+  };
+
+  it('a dead coffee of the list is left out and the list is filled from the other good flags, up to three', async () => {
+    const s = setup(world());
+    for (const n of [1, 2, 3, 4]) await s.flag(n);
+    const first = checkedIds(await s.get());
+    expect(first).toHaveLength(3);
+    const dead = [1, 2, 3, 4].find((n) => idOf(n) === first[0]);
+    if (dead === undefined) throw new Error('no such coffee');
+    withdraw(s, dead);
+    const after = checkedIds(await s.get());
+    expect(after).toHaveLength(3);
+    expect(after).not.toContain(idOf(dead));
+    // The two live ones keep their order; the good flag that was waiting fills the end.
+    expect(after.slice(0, 2)).toStrictEqual(first.slice(1));
+    expect(s.logs.at(-1)).toMatchObject({ outcome: 'prepared', dropped: 1, shown: 3 });
+  });
+
+  it('a country list whose coffees are all dead gives way to the global list', async () => {
+    const s = setup(world());
+    await s.flag(3, 'good', 'fr');
+    await s.flag(1);
+    await s.flag(2);
+    expect(await s.get('fr')).toMatchObject({ kind: 'ok', countryCode: 'fr', isDefaultList: false });
+    expect(await s.store.readPreparedList('fr', DATE)).toHaveLength(1);
+    withdraw(s, 3);
+    const answer = await s.get('fr');
+    expect(okOf(answer).countryCode).toBeUndefined();
+    expect(okOf(answer).isDefaultList).toBe(true);
+    // The global list's live coffees, first; the rest of the list is the top-up (unchecked).
+    expect(checkedIds(answer)).toStrictEqual([idOf(1), idOf(2)]);
   });
 });
 
@@ -139,15 +194,15 @@ describe('no good flag at all: no checked coffee, only the look candidates (M7-T
     expect(okOf(outcome).items.every((item) => item.lookUnchecked === true)).toBe(true);
     // The newest three (released 1, 2 and 3 days ago), not a German random pick.
     expect(shownIds(outcome)).toStrictEqual([idOf(1), idOf(2), idOf(3)]);
-    expect(s.logs.at(-1)).toMatchObject({ outcome: 'built_empty', shown: 3 });
+    expect(s.logs.at(-1)).toMatchObject({ outcome: 'empty', shown: 3 });
     expect(s.table.keys('CDB#DAILY#')).toStrictEqual([]);
     expect(s.table.keys('CDB#HIGHLIGHTLIST')).toStrictEqual([]);
   });
 
-  it('the day is indexed empty, so a second request reads the flags no more and shows the same candidates', async () => {
+  it('an empty day is not indexed: each request reads the flags again, and the candidates stay the same', async () => {
     const s = setup(world());
     const first = shownIds(await s.get());
-    expect(await s.store.readPreparedScopes(DATE)).toStrictEqual([]);
+    expect(await s.store.readPreparedScopes(DATE)).toBeUndefined();
     expect(shownIds(await s.get())).toStrictEqual(first);
     expect(s.logs.at(-1)).toMatchObject({ outcome: 'empty' });
   });
@@ -158,7 +213,7 @@ describe('no good flag at all: no checked coffee, only the look candidates (M7-T
     const outcome = await s.get();
     expect(okOf(outcome).items.every((item) => item.lookUnchecked === true)).toBe(true);
     expect(shownIds(outcome)).not.toContain(idOf(1));
-    expect(s.logs.at(-1)).toMatchObject({ outcome: 'built_empty' });
+    expect(s.logs.at(-1)).toMatchObject({ outcome: 'empty' });
   });
 
   it('no coffee with a picture and no flag gives an empty 200, not an error', async () => {

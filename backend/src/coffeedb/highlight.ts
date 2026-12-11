@@ -53,13 +53,17 @@ const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 
  * country id of the contract). One coffee per roaster: the first of each by the
  * order above; then the first HIGHLIGHT_SIZE of those.
  */
-export function pickHighlights<T extends Pick<HighlightFlag, 'catalogueCoffeeId' | 'roasterSlug'>>(good: readonly T[], country: string, date: string): T[] {
-  const ordered = good
+export function highlightOrder<T extends Pick<HighlightFlag, 'catalogueCoffeeId'>>(good: readonly T[], country: string, date: string): T[] {
+  return good
     .map((flag) => ({ flag, hash: fnv1a(highlightSeedText(country, date, flag.catalogueCoffeeId)) }))
-    .sort((a, b) => a.hash - b.hash || byCodeUnits(a.flag.catalogueCoffeeId, b.flag.catalogueCoffeeId));
+    .sort((a, b) => a.hash - b.hash || byCodeUnits(a.flag.catalogueCoffeeId, b.flag.catalogueCoffeeId))
+    .map(({ flag }) => flag);
+}
+
+export function pickHighlights<T extends Pick<HighlightFlag, 'catalogueCoffeeId' | 'roasterSlug'>>(good: readonly T[], country: string, date: string): T[] {
   const roasters = new Set<string>();
   const chosen: T[] = [];
-  for (const { flag } of ordered) {
+  for (const flag of highlightOrder(good, country, date)) {
     if (chosen.length >= HIGHLIGHT_SIZE) break;
     if (roasters.has(flag.roasterSlug)) continue;
     roasters.add(flag.roasterSlug);
@@ -163,7 +167,10 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
     else existing += 1;
   }
   // The index last: after a failed write the next run reads the old index and clears again.
-  await store.setPreparedScopes(date, options.replace === true ? [...current] : [...indexed, ...current]);
+  // The index is written only when the day has a list or had one: a day with no good coffee stays unindexed (M7-T160), so a good
+  // flag set later that day is picked up by the next request or the phone's report.
+  const scopes = options.replace === true ? [...current] : [...indexed, ...current];
+  if (scopes.length > 0 || indexed.length > 0) await store.setPreparedScopes(date, scopes);
   const line: HighlightJobLogLine = {
     operation: 'highlight-daily',
     outcome: 'done',
@@ -181,13 +188,13 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
 }
 
 /**
- * Builds the day's lists from the good flags when the day has no index yet (M7-T160; ADR 0095 addendum): the job's rule, write-once,
- * no CoffeeDB call. A day the job or an earlier request already indexed (even with no list, when no coffee is good) is left alone,
- * so a request never scans the flags twice in a day. True when the lists were built now.
+ * Builds the day's lists from the good flags when the day has no global list yet (M7-T160; ADR 0095 addendum): the job's rule,
+ * write-once per scope, no CoffeeDB call. A day that has its global list is left alone. With no good coffee nothing is written and
+ * the next call reads the flags again. True when the job ran now.
  */
-export async function buildDayListsIfMissing(store: HighlightJobStore, now: Date): Promise<boolean> {
+export async function buildDayListsIfMissing(store: HighlightJobStore & Pick<HighlightStore, 'readPreparedList'>, now: Date): Promise<boolean> {
   const date = now.toISOString().slice(0, 10);
-  if ((await store.readPreparedScopes(date)) !== undefined) return false;
+  if ((await store.readPreparedList(GLOBAL_LIST_SCOPE, date)) !== undefined) return false;
   await runHighlightJob({ store, now, log: () => undefined });
   return true;
 }
