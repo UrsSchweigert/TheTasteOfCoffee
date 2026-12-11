@@ -618,6 +618,8 @@ export const CatalogueDailySchema = z.strictObject({
   date: CalendarDateSchema,
   next_change_at: TimestampSchema,
   coffees: z.array(CatalogueDailyItemSchema).max(3),
+  country_id: IdSchema.optional(),
+  is_default_list: z.boolean().optional(),
 });
 export type CatalogueDaily = z.infer<typeof CatalogueDailySchema>;
 

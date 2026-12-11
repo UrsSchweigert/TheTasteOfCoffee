@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.6.0
+  version: 0.7.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -958,6 +958,85 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/highlight_pool:
+    get:
+      operationId: adminListHighlightPool
+      summary: The coffees the operator judged for the Highlight of the day, with their flag (ADR 0095).
+      description: >-
+        Since 0.7.0. One page of coffees with a flag, newest flag first. quality
+        good means the coffee is in the pool the daily job draws from; poor
+        keeps the judgement. name is the coffee's name from the server's cache
+        (CoffeeDB text, response only) and is absent when the coffee is no
+        longer known. Never shown in the app.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - name: quality
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/HighlightQuality'
+        - name: country_id
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: One page of flagged coffees.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHighlightPoolPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/highlight_pool/{coffee_id}:
+    put:
+      operationId: adminSetHighlightQuality
+      summary: Mark one coffee good or poor for the Highlight of the day (ADR 0095).
+      description: >-
+        Since 0.7.0. Sets or replaces the flag of the catalogue coffee
+        coffee_id (our catalogue_coffee_id). Own-record write: changes only
+        that flag, so no dry run and no confirmation
+        (ADMIN_OWN_RECORD_WRITES); repeating it changes nothing. 404 when the
+        coffee is unknown to the server. The answer is the stored item.
+      parameters:
+        - name: coffee_id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HighlightQualityChange'
+      responses:
+        '200':
+          description: The stored item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminHighlightPoolItem'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -3070,6 +3149,57 @@ components:
           type: integer
           minimum: 1
           maximum: 1000000000
+
+    HighlightQuality:
+      description: Whether the coffee's picture makes a good bag (ADR 0095). A closed two-value id, set by the operator.
+      type: string
+      enum: [good, poor]
+      x-admin-enum: highlight_quality
+
+    HighlightQualityChange:
+      description: The request of PUT /admin/highlight_pool/{coffee_id}.
+      type: object
+      additionalProperties: false
+      required: [quality]
+      properties:
+        quality:
+          $ref: '#/components/schemas/HighlightQuality'
+
+    AdminHighlightPoolItem:
+      description: One coffee with its Highlight flag (ADR 0095). Ids, a flag, a time and the coffee's cached name.
+      type: object
+      additionalProperties: false
+      required: [catalogue_coffee_id, quality, set_at]
+      properties:
+        catalogue_coffee_id:
+          $ref: '#/components/schemas/Id'
+        quality:
+          $ref: '#/components/schemas/HighlightQuality'
+        set_at:
+          $ref: '#/components/schemas/Timestamp'
+        country_id:
+          description: The roaster's country, when the server knows it.
+          $ref: '#/components/schemas/Id'
+        name:
+          description: The coffee's name as CoffeeDB has it, from the server's cache.
+          type: string
+          minLength: 1
+          maxLength: 150
+          readOnly: true
+          x-free-text-from: coffeedb
+
+    AdminHighlightPoolPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/AdminHighlightPoolItem'
+        next_cursor:
+          $ref: '#/components/schemas/Cursor'
 
     AdminRoasterCountryPage:
       type: object

@@ -3453,7 +3453,11 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
         "items": {
           "ref": "CatalogueDailyItem"
         }
-      }
+      },
+      "country_id": {
+        "ref": "Id"
+      },
+      "is_default_list": {}
     }
   },
   "OpenFoodFactsProduct": {

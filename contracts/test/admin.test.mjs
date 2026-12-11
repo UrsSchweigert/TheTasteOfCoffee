@@ -117,6 +117,8 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/visits', 'GET /admin/visits/{visit_id}/captures', 'GET /admin/barcodes/{barcode}',
     // M11-T4 and M11-T32.
     'GET /admin/nearby_shops', 'GET /admin/runs/{run_id}', 'GET /admin/capture_proposals',
+    // M7-T146, ADR 0095.
+    'GET /admin/highlight_pool',
   ];
   const writes = [
     '/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link',
@@ -130,6 +132,7 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'DELETE /admin/captures/{capture_id}/photos/{photo_id}', 'DELETE /admin/captures/{capture_id}',
     'POST /admin/curated_entries/{entry_id}/capture_picture', 'POST /admin/curated_entries/{entry_id}/capture_picture/dry_run',
     'DELETE /admin/curated_entries/{entry_id}/capture_picture',
+    'PUT /admin/highlight_pool/{coffee_id}',
   ];
   // M11-T4: the analysis start and the proposal decision are ordinary dry-run pairs.
   const analysisPairs = ['/admin/visits/{visit_id}/analysis', '/admin/capture_proposals/{proposal_id}/decision'];
@@ -577,8 +580,8 @@ test('the credit link is response-only in the admin contract too, in its roaster
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
-test('admin 0.6.0: the version is pinned (0.5.0 plus the analysis, proposal and nearby-shop routes, M11-T4, T32; additive)', () => {
-  assert.equal(doc.info.version, '0.6.0');
+test('admin 0.7.0: the version is pinned (0.6.0 plus the Highlight pool routes, M7-T146, ADR 0095; additive)', () => {
+  assert.equal(doc.info.version, '0.7.0');
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {
@@ -774,7 +777,7 @@ test('the closed capture lists are pinned: angle, bag state, photo state', () =>
 
 test('the capture routes exist with their operation ids, in the contract order read first', () => {
   for (const [key, operationId] of Object.entries(CAPTURE_ROUTES)) assert.equal(opAt(key)?.operationId, operationId, key);
-  assert.deepEqual(Object.keys(ADMIN_OWN_RECORD_WRITES).filter((name) => !Object.values(CAPTURE_ROUTES).includes(name)), ['adminSetCaptureEan']);
+  assert.deepEqual(Object.keys(ADMIN_OWN_RECORD_WRITES).filter((name) => !Object.values(CAPTURE_ROUTES).includes(name)), ['adminSetCaptureEan', 'adminSetHighlightQuality']);
   assert.deepEqual(checkAdminStructure(doc), []);
 });
 
