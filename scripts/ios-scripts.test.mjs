@@ -999,12 +999,12 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
     'Bean', 'BeanAttributes', 'BeanCatalogueCoffee', 'BeanCreate', 'BeanCurated', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'CatalogueCoffee', 'CatalogueCoffeeDetail', 'CatalogueCoffeePage', 'CatalogueDaily', 'CatalogueDailyItem', 'Community',
     'CommunityCriteria', 'CommunityIntensities', 'Consent', 'Contribution', 'ContributionInput', 'ContributionPage', 'ContributorConsent', 'ContributorStatus', 'CriterionStats',
     'CuratedCoffeePage', 'CuratedMaker', 'CuratedMakerPage',
-    'Entitlement', 'FeedbackRequest', 'GrindRange', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'MethodOverall', 'OpenFoodFactsProduct',
+    'Entitlement', 'FeedbackRequest', 'GrindRange', 'HighlightLookCandidate', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'LookResultReport', 'MethodOverall', 'OpenFoodFactsProduct',
     'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Roaster', 'RoasterCountry', 'RoasterCountryList', 'RoasterPage', 'RoasterSummary', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
-  assert.deepEqual(api.apiEnums.map((e) => e.name), ['ContributionState', 'RoasterLinkSource', 'PickListStatus', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['ContributionState', 'RoasterLinkSource', 'PickListStatus', 'HighlightQuality', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');
@@ -2481,6 +2481,10 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     // M7-T136: the version the "What's new" screen was last shown for, on this phone only (reason CA92.1), and its UI-test throwaway suite.
     join('WhatsNew', 'WhatsNew.swift'),
     join('UITestSupport', 'UITestWhatsNew.swift'),
+    // M7-T146: the day's ledger of the Highlight look tests and reports (coffee ids tried, the count, the local day), on this phone only (reason CA92.1).
+    join('Shelf', 'HighlightLookReports.swift'),
+    // M7-T146: the Home screen starts the day's Highlight look tests with the same ledger (reason CA92.1).
+    join('Shelf', 'ShelfScreen.swift'),
     // M9-T5: the throwaway suite of Settings > Brewing methods of the UI tests (test support).
     join('UITestSupport', 'UITestBrewMethods.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
