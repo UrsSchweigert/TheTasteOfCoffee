@@ -18026,6 +18026,42 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "While a bag's look is being made, its place on the bag shows a soft outline." } }
       }
     },
+    "whats_new.r18.line1" : {
+      "comment" : "What's new, line 1 of release 18 (M14-T62): a bag whose look is still being made shows a dark outline and no label yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Tüte, deren Aussehen noch entsteht, zeigt einen dunklen Umriss mit hellem Schimmer und noch kein Etikett."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bag whose look is still being made shows a dark outline with a light shimmer, and no label yet."
+          }
+        }
+      }
+    },
+    "whats_new.r18.line2" : {
+      "comment" : "What's new, line 2 of release 18 (M14-T62): the label, the colour change and the light pulse come in together.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist das Aussehen fertig, erscheinen Etikett, Farbwechsel und ein heller Lichtpuls gemeinsam."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When the look is ready, the label, the colour change and a bright light pulse come in together."
+          }
+        }
+      }
+    },
     "whats_new.r10.line1" : {
       "comment" : "What's new, line 1 of release 10 (M7-T154): a Highlight card whose package photo gives no good bag is left out; an unreadable photo is tried again.",
       "extractionState" : "manual",
