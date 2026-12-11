@@ -141,6 +141,10 @@ struct ShelfScreen: View {
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
     @State private var newToday = NewTodayModel()
+    /// The Highlight's reports of looks and its idle tests (M7-T146); the day's counts live in `UserDefaults`.
+    @State private var highlightReports: HighlightLookReporter?
+    @State private var highlightTests: Task<Void, Never>?
+    private let highlightLedger = HighlightDayLedger()
     @State private var communityShelf = CommunityShelfModel()
     /// The loading gate (M14-T48): what a read fills in after the first draw is held back and appears in one step.
     @State private var gate = HomeLoadGate()
@@ -241,48 +245,84 @@ struct ShelfScreen: View {
     /// The bag looks of the coffees of a held section (M7-T108), made before the section appears (M14-T48), so a bag
     /// does not change from the stock bag to its look once it is on screen. The same picture reads the bags make when
     /// they appear; the session holds them, so nothing is read twice. Bounded by the gate's time limit like the rest.
-    /// `limit` caps the wait (M14-T57); without one the looks are waited for in full. The looks still out after the cap
-    /// go on in the background and show when they are good.
-    private func preloadLooks(_ imageIDs: [String?], within limit: Duration? = nil) async {
+    private func preloadLooks(_ imageIDs: [String?]) async {
         guard let client = apiClient else {
             return
         }
         let pictures = store.catalogueSession.pictures(reading: client)
         let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
-        let work = Task { @MainActor in
-            await withTaskGroup(of: Void.self) { group in
-                for imageID in Set(imageIDs.compactMap { $0 }) {
-                    group.addTask { @MainActor in
-                        await looks.load(imageID) { id in
-                            await pictures.data(for: id)
-                        }
+        await withTaskGroup(of: Void.self) { group in
+            for imageID in Set(imageIDs.compactMap { $0 }) {
+                group.addTask { @MainActor in
+                    await looks.load(imageID) { id in
+                        await pictures.data(for: id)
                     }
                 }
             }
         }
-        if let limit {
-            await HomeLookWait.wait(for: work, within: limit)
-        } else {
-            await work.value
-        }
-        // Published now, not 250 ms later, so the decision sees the looks made so far.
         looks.flushPending()
     }
 
-    /// "Highlight of the day" is in (M14-T48): the cards and their looks.
-    /// The Highlight of the day shows only the cards whose picture gives a good bag look (M14-T57, owner 2026-12-10). The
-    /// looks of all of them are made first, for at most the gate's time limit; a look still out then is not waited for,
-    /// and its card is left out until it is good.
+    /// "Highlight of the day" is in (M14-T48, M7-T146): the day's cards are shown at once, like any bag, with their name
+    /// line on the stock bag and the look when it arrives. A card the server marked `look_unchecked` is only a candidate:
+    /// its look is tried in the background and the card drops out when the look settles as unusable. The section is
+    /// observable, so it fills and empties as looks settle; nothing waits for them.
     private func loadHighlight() async {
         await loadNewToday()
         let cards = newToday.cards
-        await preloadLooks(cards.map(\.imageID), within: HomeLoadGate.timeLimit)
         guard !Task.isCancelled else {
             return
         }
         let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
-        let shown = looks.qualifying(cards)
-        gate.report(.highlight, shown.isEmpty ? .empty : .ready, value: shown.map(\.id).hashValue)
+        let reporter = highlightReporter
+        for card in cards {
+            if let imageID = card.imageID {
+                reporter.know(imageID: imageID, coffeeID: card.id)
+            }
+        }
+        looks.onSettled = { imageID, good in
+            reporter.settled(imageID: imageID, good: good)
+        }
+        gate.report(.highlight, cards.isEmpty ? .empty : .ready, value: cards.map(\.id).hashValue)
+        let unchecked = cards.filter(\.lookUnchecked).map(\.imageID)
+        startHighlightTests(testingFirst: unchecked)
+    }
+
+    /// Tries the unchecked cards' looks, then, in idle time, the day's random candidates (M7-T146). Restarted when the Home
+    /// comes back to the screen; the day's budget and the ids tried live in `HighlightDayLedger`.
+    private func startHighlightTests(testingFirst unchecked: [String?] = []) {
+        highlightTests?.cancel()
+        let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
+        highlightTests = Task { @MainActor in
+            await preloadLooks(unchecked)
+            // After the shown cards: wait (at most 20 s) until their looks have settled.
+            var waited = 0
+            while waited < 20, !Task.isCancelled, !looks.visible(newToday.cards).allSatisfy({ looks.isSettled($0.imageID) }) {
+                try? await Task.sleep(for: .seconds(1))
+                waited += 1
+            }
+            guard !Task.isCancelled, let client = apiClient else {
+                return
+            }
+            let pictures = store.catalogueSession.pictures(reading: client)
+            let tester = HighlightIdleTester(
+                ledger: highlightLedger,
+                reporter: highlightReporter,
+                looks: looks,
+                read: { id in await pictures.data(for: id) },
+                isIdle: { isOnScreen && scenePhase == .active }
+            )
+            await tester.run(newToday.lookCandidates)
+        }
+    }
+
+    private var highlightReporter: HighlightLookReporter {
+        if let highlightReports {
+            return highlightReports
+        }
+        let reporter = HighlightLookReporter(ledger: highlightLedger, send: HighlightLookReporter.live(client: apiClient))
+        highlightReports = reporter
+        return reporter
     }
 
     /// The community bags are in (M14-T48): the bags and their looks.
@@ -607,6 +647,12 @@ struct ShelfScreen: View {
         }
         .onDisappear {
             isOnScreen = false
+        }
+        // The idle tests run only while the Home is the visible screen; back on it they go on (M7-T146).
+        .onChange(of: isOnScreen) { _, onScreen in
+            if onScreen, !newToday.lookCandidates.isEmpty {
+                startHighlightTests()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
             reloadHome()

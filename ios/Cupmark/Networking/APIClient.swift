@@ -251,9 +251,17 @@ final class APIClient: Sendable {
     }
 
     /// `GET /catalogue_daily` (M7-T102, ADR 0073): up to three coffees of the day. No query, no body.
-    func getCatalogueDaily() async throws -> API.CatalogueDaily {
-        let data = try await send(.getCatalogueDaily)
+    /// `countryID` is the optional `country_id` query (since 0.29.0); the app sends none where it has no country signal.
+    func getCatalogueDaily(countryID: ResourceID? = nil) async throws -> API.CatalogueDaily {
+        let query = countryID.map { id in [URLQueryItem(name: "country_id", value: id.rawValue)] } ?? []
+        let data = try await send(.getCatalogueDaily, query: query)
         return try decode(API.CatalogueDaily.self, from: data)
+    }
+
+    /// `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` (M7-T146, ADR 0095 addendum, paid): one closed fact, good or
+    /// poor. Answers 204; 403, 404 and 429 throw the `APIError` of the status.
+    func putCatalogueCoffeeLookResult(_ catalogueCoffeeID: ResourceID, result: API.HighlightQuality) async throws {
+        _ = try await send(.putCatalogueCoffeeLookResult, path: ["catalogue_coffee_id": catalogueCoffeeID], body: encode(API.LookResultReport(result: result)))
     }
 
     /// `GET /catalogue_coffees/{catalogue_coffee_id}`. `beanId` is set when a bean exists.
