@@ -155,3 +155,14 @@ Decided by the lead under ADR 0014, on the owner's request of 2026-12-11: the go
 5. **Caps.** The prod caps stay at their defaults (`DAILY_JOB_CALL_CAP` 10, `LOOK_REPORT_DAILY_CAP` 30); the runbook asks for a check after the import. Dev's test values are not copied.
 6. **Permissions.** The `cupmark-operator` profile may read and write the dev table (`scripts/aws/cupmark-operator-checks-policy.json`), not the prod table. The prod run needs the owner to grant GetItem and PutItem on `cupmark-prod-main` (applied by the owner; the policy files are not edited here), or the owner runs that one import with the owner's own credentials. Each prod write is the owner's decision.
 7. **Runbook.** `docs/runbooks/highlight-pool-transfer.md`. Backlog M7-T163 (done for the tool; the prod run is `needs-owner`).
+
+## Addendum 2026-12-11 (M7-T162): the test row goes on past 100, in steps of 100, up to 300
+
+Decided by the lead under ADR 0014 from the owner's request "can I request another 100 coffees to test after the 100?". Contract 0.32.0 (additive: the maximum of `look_limit` goes from 100 to 300, and `look_candidates` holds up to 300). Nothing else of the API changes.
+
+1. **The limit.** `look_limit` is 1 to 300, default 30. Only the Test data row asks for more than 30. Normal phones send no `look_limit` and keep 30. Prod's default does not change.
+2. **Cost and bounds.** The look candidates are still read from the same pool of 1,000 lots (five cached page reads a day), so CoffeeDB calls do not grow. Each candidate is seeded into the store as before, in groups of 16 (`seedInGroups`), so a 300 request writes up to 300 lots (more DynamoDB writes, bounded by the cap). The request is bounded, not owner-only: any signed-in caller can send `look_limit=300`; the app gates the row by a paid account and TestFlight or Debug builds; API Gateway throttling is the only other brake. This is accepted as small.
+3. **The phone's row.** The row's limit starts at 100 and is kept on the phone (`UserDefaults`, with the tested ids). When this phone has tested as many coffees as the limit, the row offers "Next 100": the limit rises by 100, up to 300, and the row runs at once. The fetch asks for the raised limit, and the coffees the phone already tested are skipped, so the run tests the next hundred.
+4. **Start over.** Resets the limit to 100 and forgets the tested coffees, as before. The newest hundred are offered again.
+5. **Not changed.** The day ledger rules (the daily budget of 10, the rule version 2, the reports once a coffee a day) and the counts line ("Server offered N, M already tested, K new").
+6. **Release.** What's new release 15 (M7-T162) tells the change in plain words. No new control takes typed text.

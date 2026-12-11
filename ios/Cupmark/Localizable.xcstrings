@@ -17722,6 +17722,14 @@
         }
       }
     },
+    "test_data.look.next" : {
+      "comment" : "Button of the test data screen (M7-T162): once 100 coffees are tested, tests the next hundred on this phone, up to 300 in all.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Nächste 100" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Next 100" } }
+      }
+    },
     "test_data.look.start" : {
       "comment" : "Button of the test data screen: tests the bag looks of up to 100 coffees of the Highlight.",
       "extractionState" : "manual",
@@ -17954,6 +17962,22 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "It takes the look the coffee page made, so the picture is not loaded a second time." } }
       }
     },
+    "whats_new.r15.line1" : {
+      "comment" : "What's new, line 1 of release 15 (M7-T162): the Test data screen can test the next hundred coffees, up to 300.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Testdaten: Nach 100 Kaffees testet „Nächste 100“ die nächsten hundert, insgesamt bis zu 300." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Test data: after 100 coffees, Next 100 tests the next hundred, up to 300 in all." } }
+      }
+    },
+    "whats_new.r15.line2" : {
+      "comment" : "What's new, line 2 of release 15 (M7-T162): Start over forgets the coffees tested on this phone and begins again with the newest ones.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Von vorn beginnen vergisst die getesteten Kaffees und fängt bei den neuesten an." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Start over forgets the coffees tested on this phone and begins with the newest ones." } }
+      }
+    },
     "whats_new.r14.line1" : {
       "comment" : "What's new, line 1 of release 14 (M7-T161): a bag on Home shows its coffee's picture when the package has no front.",
       "extractionState" : "manual",
@@ -17970,16 +17994,16 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "When a picture is gone, the app asks for the coffee again, once." } }
       }
     },
-    "whats_new.r15.line1" : {
-      "comment" : "What's new, line 1 of release 15 (M14-T59): a bag of a catalogue coffee shows its look at once when the app opens again.",
+    "whats_new.r16.line1" : {
+      "comment" : "What's new, line 1 of release 16 (M14-T59): a bag of a catalogue coffee shows its look at once when the app opens again.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : { "stringUnit" : { "state" : "translated", "value" : "Eine Tüte mit einem Kaffee aus dem Katalog zeigt ihr Aussehen beim erneuten Öffnen der App sofort, bis zu einen Tag lang." } },
         "en" : { "stringUnit" : { "state" : "translated", "value" : "A bag of a coffee from the catalogue shows its look at once when you open the app again, for up to a day." } }
       }
     },
-    "whats_new.r15.line2" : {
-      "comment" : "What's new, line 2 of release 15 (M14-T59): the bags you can see on Home get their look first.",
+    "whats_new.r16.line2" : {
+      "comment" : "What's new, line 2 of release 16 (M14-T59): the bags you can see on Home get their look first.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : { "stringUnit" : { "state" : "translated", "value" : "Die Tüten, die Sie auf dem Home-Bildschirm sehen, bekommen ihr Aussehen zuerst." } },

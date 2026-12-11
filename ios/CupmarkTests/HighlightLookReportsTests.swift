@@ -28,13 +28,13 @@ final class HighlightLookReportsTests: XCTestCase {
     private let clock = Clock()
     private var suites: [String] = []
 
-    private func ledger() -> HighlightDayLedger {
+    private func ledger(bulkStep: Int = HighlightDayLedger.bulkLimit, bulkCeiling: Int = HighlightDayLedger.bulkMaxLimit) -> HighlightDayLedger {
         let name = "cupmark.tests.highlight.\(UUID().uuidString)"
         suites.append(name)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? calendar.timeZone
         let clock = clock
-        return HighlightDayLedger(defaults: UserDefaults(suiteName: name) ?? .standard, now: { clock.now }, calendar: calendar)
+        return HighlightDayLedger(defaults: UserDefaults(suiteName: name) ?? .standard, now: { clock.now }, calendar: calendar, bulkStep: bulkStep, bulkCeiling: bulkCeiling)
     }
 
     override func tearDown() {
@@ -582,5 +582,119 @@ final class HighlightLookReportsTests: XCTestCase {
         XCTAssertEqual(ledger.bulkTried, ["c1"], "the coffee whose picture was not read is not tried")
         XCTAssertEqual(clock.readAt, [30], "the next coffee is asked once the pause has ended")
         XCTAssertEqual(test.done, 1)
+    }
+
+    // MARK: - "Next 100" (M7-T162)
+
+    @MainActor
+    private final class Asked {
+        var limits: [Int] = []
+    }
+
+    /// The server's answer to `GET /catalogue_daily` for the row's limit: the newest `look_limit` of `pool`, as the server gives them.
+    private func serving(_ ledger: HighlightDayLedger, pool: [API.HighlightLookCandidate], asked: Asked) -> HighlightBulkTest.Fetch {
+        {
+            let limit = ledger.currentBulkLimit
+            asked.limits.append(limit)
+            return Array(pool.prefix(limit))
+        }
+    }
+
+    private func bulkServing(_ ledger: HighlightDayLedger, sent: Sent, pool: [API.HighlightLookCandidate], asked: Asked) -> HighlightBulkTest {
+        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        let picture = try? BagLookFixtures.jpeg()
+        return HighlightBulkTest(ledger: ledger, reporter: reporter(ledger, sent: sent), looks: looks, read: { _ in picture }, fetch: serving(ledger, pool: pool, asked: asked))
+    }
+
+    /// The row's run is started by a button, so a test waits until it is over.
+    private func waitUntilIdle(_ test: HighlightBulkTest) async {
+        for _ in 0..<12_000 where test.isRunning {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    private func waitForReports(_ sent: Sent, count: Int) async {
+        for _ in 0..<12_000 where sent.all.count < count {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    /// The row's step and ceiling are small here (2 and 6) so that the run is quick; the production values (100 and 300)
+    /// are pinned by `testTheRowLimitIsKeptOnThisPhoneAndNeverPassesThreeHundred`.
+    func testNextStepRaisesTheLimitAndSkipsTheCoffeesAlreadyTested() async {
+        let sent = Sent()
+        let ledger = ledger(bulkStep: 2, bulkCeiling: 6)
+        let asked = Asked()
+        let test = bulkServing(ledger, sent: sent, pool: candidates(0..<8), asked: asked)
+        test.start()
+        await waitUntilIdle(test)
+        XCTAssertEqual(test.done, 2)
+        XCTAssertEqual(test.limit, 2)
+        XCTAssertTrue(test.canRaiseLimit, "the limit is reached: Next is offered")
+        test.raiseLimit()
+        XCTAssertEqual(test.limit, 4)
+        XCTAssertTrue(test.isRunning, "Next runs at once")
+        await waitUntilIdle(test)
+        XCTAssertEqual(asked.limits, [2, 4], "the second fetch asks for the raised limit")
+        XCTAssertEqual(test.offered, 4)
+        XCTAssertEqual(test.alreadyTested, 2, "the first two are skipped")
+        XCTAssertEqual(test.newCount, 2)
+        XCTAssertEqual(test.done, 4)
+        XCTAssertEqual(test.total, 4)
+        XCTAssertEqual(ledger.bulkTried, Set(candidates(0..<4).map(\.catalogueCoffeeId)), "the next two are tested, once each")
+        await waitForReports(sent, count: 4)
+        XCTAssertEqual(Set(sent.all).count, 4, "one report per coffee over both runs")
+        XCTAssertEqual(test.phase, .finished(stopped: false))
+    }
+
+    func testTheRowStopsAtTheCeilingAndStartOverBringsTheNewestBack() async {
+        let sent = Sent()
+        let ledger = ledger(bulkStep: 2, bulkCeiling: 6)
+        let asked = Asked()
+        let test = bulkServing(ledger, sent: sent, pool: candidates(0..<8), asked: asked)
+        test.start()
+        await waitUntilIdle(test)
+        test.raiseLimit()
+        await waitUntilIdle(test)
+        test.raiseLimit()
+        await waitUntilIdle(test)
+        XCTAssertEqual(asked.limits, [2, 4, 6])
+        XCTAssertEqual(test.limit, 6)
+        XCTAssertEqual(test.done, 6)
+        XCTAssertFalse(test.canRaiseLimit, "at the ceiling there is no Next")
+        test.raiseLimit()
+        XCTAssertFalse(test.isRunning, "nothing runs past the ceiling")
+        XCTAssertEqual(test.limit, 6)
+        test.start()
+        XCTAssertFalse(test.isRunning, "a reached limit does not start a run")
+        XCTAssertEqual(ledger.bulkTried.count, 6)
+        test.startOver()
+        XCTAssertEqual(test.limit, 2)
+        XCTAssertEqual(test.done, 0)
+        XCTAssertTrue(ledger.bulkTried.isEmpty)
+        test.start()
+        await waitUntilIdle(test)
+        XCTAssertEqual(asked.limits.last, 2, "after Start over the row asks for the first step again")
+        XCTAssertEqual(ledger.bulkTried, Set(candidates(0..<2).map(\.catalogueCoffeeId)), "the newest two are offered again")
+    }
+
+    /// The production values: 100 at first, Next 100 adds 100, 300 at most (contract look_limit 0.32.0).
+    func testTheRowLimitIsKeptOnThisPhoneAndNeverPassesThreeHundred() {
+        XCTAssertEqual(HighlightDayLedger.bulkLimit, 100)
+        XCTAssertEqual(HighlightDayLedger.bulkMaxLimit, 300)
+        let name = "cupmark.tests.highlight.\(UUID().uuidString)"
+        suites.append(name)
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        let first = HighlightDayLedger(defaults: defaults)
+        XCTAssertEqual(first.bulkStep, 100)
+        XCTAssertEqual(first.bulkCeiling, 300)
+        XCTAssertEqual(first.currentBulkLimit, 100)
+        XCTAssertEqual(first.raiseBulkLimit(), 200)
+        XCTAssertEqual(HighlightDayLedger(defaults: defaults).currentBulkLimit, 200, "kept after a restart of the app")
+        XCTAssertEqual(first.raiseBulkLimit(), 300)
+        XCTAssertEqual(first.raiseBulkLimit(), 300, "never above 300")
+        XCTAssertEqual(first.currentBulkLimit, 300)
+        first.startOver()
+        XCTAssertEqual(first.currentBulkLimit, 100)
     }
 }
