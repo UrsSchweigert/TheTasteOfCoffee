@@ -9019,6 +9019,20 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - owner: ios-engineer
 - cause/fix: every row of a roaster's coffee list asked `GET /catalogue_pictures/{image_id}` (ADR 0072, 200 a day per account); the row now shows no picture (name and facts as before), and only the coffee's page loads its picture when it opens. The "Add to shelf" pick list is unchanged.
 
+### M7-T152 iOS: a bag whose package outline is not found gets a fallback look (the whole picture as its label, in a colour from the picture), which still counts as poor for the Highlight
+- status: needs-mac-verification (added 2026-12-11, owner decision of the same day; branch `task/m7-t152-look-fallback`, ios-engineer; unit tests of the touched classes on the Mac, no UI run)
+- owner: ios-engineer
+- decision: owner, 2026-12-11. When the maker cannot find the package's outline (no Vision mask, or a mask area outside `BagLookMaker.packageAreaRange`, e.g. a pack on white or a small pack on a dark square), the shelf, the coffee page and the roaster's bags show a fallback look instead of the stock bag and name label. The Highlight still counts the fallback as poor, so only a picture with a clean outline counts as good for the Highlight and for the server's report.
+- fix: `BagLookMaker.fallback` samples the picture (96 cells), takes the border colour as the mean of its edge, and marks the cells at least `farDistance` (0.12) away from it as the package. Fewer than 2 % of the cells is a uniform picture: the empty record, as before. Otherwise the palette comes from those cells (`PackageColours.palette(of:include:)`), the label is the box around them cut to the label's shape (`labelWindow`), and the bag takes the colour as usual. `BagLookRecord.fallback` (additive, optional) marks it and `BagLookRecord.currentVersion` is 2, so cached poor records are made again. `BagLook.isFallback` draws it like a look; `NewTodayLooks` puts a fallback in `poor` and settles it as poor, so `visible`, `verdict` and the report treat it as poor. A fixed-text log names the failing stage and the package share, never the picture.
+- no contract change, no server change, no new storage; `BagLabelCheck` (the capture note on the label photo) is unchanged.
+- open: how the fallback looks on a phone (the whole picture on a white or dark square) is not verified on a device.
+- acceptance:
+  - A white-background picture and a dark-square picture with no outline give a fallback look with a bag and a label; a uniform picture gives no look (`BagLookTests.testAPictureWithoutAnOutlineGivesTheFallbackLook`, `testADarkSquareWithASmallPackageGivesTheFallbackLookInThePackagesColour`, `testAUniformPictureGivesNoLookAndThatIsKept`, `testTheFallbackColoursAreThoseAwayFromTheBorder`, `testTheFallbackWindowHasTheLabelsShape...`).
+  - A package with a clean outline is not a fallback (`BagLookTests.testAPackageWithAnOutlineIsNotAFallback`).
+  - The shelf shows the fallback look and keeps it (`BagLookTests.testAFallbackLookIsShownOnTheShelfAndKept`).
+  - A fallback is drawn but reported poor and hidden from the Highlight (`NewTodayLooksTests.testAFallbackLookIsDrawnButCountsAsPoor`, `HighlightLookReportsTests.testAFallbackLookIsTriedAndReportedPoor`).
+  - What's new release 8 (`whats_new.r8.line1`, `line2`, English and German in the String Catalog, the text says Highlight, never "title screen").
+
 ### M7-T149 iOS: the Highlight of the day leaves out a prepared coffee whose look is poor on this phone; why package photos on white get no look
 - status: needs-mac-verification (added 2026-12-11, owner's phone report on the Pink Bourbon Anaerobic and EL ENCANTO cards; branch `task/m7-t149-look-rejects`, ios-engineer; unit tests of the touched area on the Mac, no UI run)
 - owner: ios-engineer

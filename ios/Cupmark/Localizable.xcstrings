@@ -17380,6 +17380,42 @@
         }
       }
     },
+    "whats_new.r8.line1" : {
+      "comment" : "What's new, line 1 of release 8 (M7-T152): a bag whose package outline is not found is drawn from the whole picture, in a colour from the picture.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Beutel im Regal bekommt Farbe und Etikett aus seinem Bild, wenn der Umriss der Packung nicht gefunden wird, zum Beispiel bei einer Packung auf Weiß."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bag on the shelf gets a colour and a label from its picture when the outline of the package is not found, for example a package on white."
+          }
+        }
+      }
+    },
+    "whats_new.r8.line2" : {
+      "comment" : "What's new, line 2 of release 8 (M7-T152): a Highlight coffee whose picture gives only such a bag is still left off the Highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Highlight lässt Kaffees weg, deren Bild nur so einen Beutel ergibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Highlight still leaves out a coffee whose picture gives only such a bag."
+          }
+        }
+      }
+    },
     "whats_new.title" : {
       "comment" : "Title of the screen that says what is new after an update (M7-T136).",
       "extractionState" : "manual",

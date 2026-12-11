@@ -97,7 +97,7 @@ final class HighlightLookReportsTests: XCTestCase {
         let candidates = (0..<14).map { index in
             API.HighlightLookCandidate(catalogueCoffeeId: "c\(index)", imageId: "p\(index)")
         }
-        let photo = try BagLookFixtures.jpeg()
+        let photo = try BagLookFixtures.uniformJpeg()
         let tester = HighlightIdleTester(ledger: ledger, reporter: reporter, looks: looks, read: { _ in photo }, isIdle: { true })
         let first = await tester.run(candidates)
         XCTAssertEqual(first.count, 10)
@@ -112,6 +112,26 @@ final class HighlightLookReportsTests: XCTestCase {
         XCTAssertEqual(next.count, 10)
         await waitForSent(sent, count: 14)
         XCTAssertTrue(sent.all.allSatisfy { $0.hasSuffix(":poor") }, "a picture with no look is reported poor")
+    }
+
+    /// M7-T152: a candidate whose picture gives only the fallback look (no outline) is tried and reported as poor, so the
+    /// server never counts it as a good look, and the Highlight does not show it.
+    func testAFallbackLookIsTriedAndReportedPoor() async throws {
+        let sent = Sent()
+        let ledger = ledger()
+        let reporter = reporter(ledger, sent: sent)
+        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision(maskRect: nil)))
+        let photo = try BagLookFixtures.whiteBackgroundJpeg()
+        let candidate = API.HighlightLookCandidate(catalogueCoffeeId: "fallback", imageId: "white")
+        let tester = HighlightIdleTester(ledger: ledger, reporter: reporter, looks: looks, read: { _ in photo }, isIdle: { true })
+        let done = await tester.run([candidate])
+        XCTAssertEqual(done, ["fallback"])
+        await waitForSent(sent, count: 1)
+        XCTAssertEqual(sent.all, ["fallback:poor"])
+        // The Highlight's card for the same picture is left out once its look is poor.
+        var card = NewTodayCard(id: "fallback", coffeeName: "Coffee", roasterName: "Roaster", imageID: "white", artIndex: 0)
+        card.lookUnchecked = true
+        XCTAssertTrue(looks.visible([card]).isEmpty)
     }
 
     /// M7-T149: a picture that did not load says nothing about the package. It is neither reported nor counted against

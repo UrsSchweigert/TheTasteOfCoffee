@@ -99,10 +99,10 @@ final class NewTodayLooksTests: XCTestCase {
     /// A plain product shot in which no package is found (M7-T111): the card was the bare stock bag. It is the stock
     /// bag with the whole picture where the label is.
     func testAPoorLookIsTheStockBagWithTheWholePictureAndIsNotMadeAgain() async throws {
-        // No package found in the picture: the maker keeps "no look".
+        // No package found in the picture (one colour): the maker keeps "no look".
         let looks = looks(BagLookFixtures.vision(maskRect: nil))
         let reader = Reader()
-        reader.answer = try BagLookFixtures.jpeg()
+        reader.answer = try BagLookFixtures.uniformJpeg()
         let card = card(image: "pic", index: 1)
         await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(looks.choice(for: card).artName, HomeBagArt.names[1])
@@ -264,12 +264,12 @@ final class NewTodayLooksTests: XCTestCase {
     }
 
     func testAPackageTheMakerFindsNoLookInIsReportedAsPoor() async throws {
-        // No foreground found (a white package on a white photo): the maker makes no look, which is a poor one.
+        // No package in the picture (one colour): the maker makes no look, which is a poor one.
         let looks = looks(BagLookFixtures.vision(maskRect: nil))
         var results: [String] = []
         looks.onSettled = { id, good in results.append("\(id):\(good)") }
         let reader = Reader()
-        reader.answer = try BagLookFixtures.jpeg()
+        reader.answer = try BagLookFixtures.uniformJpeg()
         await settle(looks, "poor", read: read(reader))
         XCTAssertEqual(results, ["poor:false"])
     }
@@ -341,7 +341,7 @@ final class NewTodayLooksTests: XCTestCase {
     func testAPreparedCardWhoseLookIsPoorLeavesTheShelf() async throws {
         let looks = looks(BagLookFixtures.vision(maskRect: nil))
         let reader = Reader()
-        reader.answer = try BagLookFixtures.jpeg()
+        reader.answer = try BagLookFixtures.uniformJpeg()
         let poorCard = card(image: "poor", index: 0)
         let pending = card(image: "pending", index: 1)
         XCTAssertEqual(looks.visible([poorCard, pending]).count, 2, "nothing is settled yet")
@@ -369,11 +369,31 @@ final class NewTodayLooksTests: XCTestCase {
     func testWhenEveryPreparedCardIsPoorNothingIsVisible() async throws {
         let looks = looks(BagLookFixtures.vision(maskRect: nil))
         let reader = Reader()
-        reader.answer = try BagLookFixtures.jpeg()
+        reader.answer = try BagLookFixtures.uniformJpeg()
         let first = card(image: "a", index: 0)
         let second = card(image: "b", index: 1)
         await settle(looks, first.imageID, read: read(reader))
         await settle(looks, second.imageID, read: read(reader))
         XCTAssertTrue(looks.visible([first, second]).isEmpty)
+    }
+
+    /// M7-T152: a picture with no outline gets the fallback look. It is drawn on the card (the picture is the label, so
+    /// no whole picture is kept), but it is a poor one: reported as poor, hidden from the Highlight, and not made again.
+    func testAFallbackLookIsDrawnButCountsAsPoor() async throws {
+        let looks = looks(BagLookFixtures.vision(maskRect: nil))
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.whiteBackgroundJpeg()
+        let card = card(image: "white", index: 0)
+        await settle(looks, card.imageID, read: read(reader))
+        XCTAssertEqual(looks.choice(for: card).look?.isFallback, true, "drawn with its label and colour")
+        XCTAssertNil(looks.photo(for: card), "the picture is already the label")
+        XCTAssertEqual(looks.verdict("white"), false)
+        XCTAssertEqual(results, ["white:false"])
+        XCTAssertTrue(looks.isSettled("white"))
+        XCTAssertTrue(looks.visible([card]).isEmpty, "the Highlight hides a poor card")
+        await settle(looks, card.imageID, read: read(reader))
+        XCTAssertEqual(reader.reads, 1, "a fallback is remembered, not made again")
     }
 }

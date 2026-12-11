@@ -2,12 +2,13 @@ import CoreGraphics
 import Foundation
 import ImageIO
 import UniformTypeIdentifiers
+import os
 
 /// The pictures made from one photo of a package (M2-T156), as the cache keeps them. All empty: the photo gives no
 /// look, so the bag looks as without one (kept too, so the photo is not worked on again).
 struct BagLookRecord: Codable, Equatable, Sendable {
-    /// Raised when the picture work changes, so older results are made again.
-    static let currentVersion = 1
+    /// Raised when the picture work changes, so older results are made again. 2: the fallback look (M7-T152).
+    static let currentVersion = 2
 
     var version: Int
     /// Which photo the pictures were made from (`BagLookSource.key`).
@@ -23,14 +24,18 @@ struct BagLookRecord: Codable, Equatable, Sendable {
     /// screen's backdrop is the bag graphic itself since M2-T177. The field stays so that records of older builds
     /// still decode; a new record leaves it nil.
     var backdrop: Data?
+    /// True for the fallback look (M7-T152): no package outline was found, so the whole picture is the label on a bag
+    /// in its colour. Drawn like any look, but counted as a poor one by the Highlight. Nil (not false) for other looks.
+    var fallback: Bool?
 
-    init(source: String, bag: Data? = nil, label: Data? = nil, accent: PackageRGB? = nil, backdrop: Data? = nil) {
+    init(source: String, bag: Data? = nil, label: Data? = nil, accent: PackageRGB? = nil, backdrop: Data? = nil, fallback: Bool? = nil) {
         version = BagLookRecord.currentVersion
         self.source = source
         self.bag = bag
         self.label = label
         self.accent = accent
         self.backdrop = backdrop
+        self.fallback = fallback
     }
 }
 
@@ -45,6 +50,13 @@ struct BagLookMaker: Sendable {
     static let quality = 0.8
     /// A package smaller or larger than this share of the photo gives no look at all: the mask is not to be trusted.
     static let packageAreaRange = 0.08...0.95
+    /// A cell of the picture (`PackageColours.sampleSide` square) is part of the package in the fallback when it is at
+    /// least this far from the picture's border colour (`PackageRGB.distance`, 0 to 1).
+    static let farDistance = 0.12
+    /// The fallback needs at least this share of cells away from the border colour; a uniform picture gives no look.
+    static let farShare = 0.02
+
+    private static let logger = Logger(subsystem: "Cupmark", category: "BagLook")
 
     var vision: PackageVision
     /// The bag art: the black one (true) or the cream one.
@@ -64,17 +76,17 @@ struct BagLookMaker: Sendable {
             return nil
         }
         let none = BagLookRecord(source: source)
-        guard let mask, let shape = PackageShape(mask: mask), BagLookMaker.packageAreaRange.contains(shape.area) else {
-            return none
+        guard let mask, let shape = PackageShape(mask: mask) else {
+            return fallback(of: image, source: source, stage: "no outline", area: nil)
+        }
+        guard BagLookMaker.packageAreaRange.contains(shape.area) else {
+            return fallback(of: image, source: source, stage: "outline area", area: shape.area)
         }
         let palette = PackageColours.palette(of: image, mask: mask)
         guard let main = palette.first?.colour, let accent = PackageColours.accent(of: palette) else {
             return none
         }
-        guard let base = art(PackageColours.usesBlackArt(for: main)),
-              let bag = PackageColours.tinted(art: base, main: main),
-              // HEIC keeps the see-through edge of the cut-out; PNG only where it cannot be written.
-              let bagData = BagLookMaker.encode(bag, as: .heic) ?? BagLookMaker.encode(bag, as: .png) else {
+        guard let bagData = bagData(main: main) else {
             return nil
         }
         var record = none
@@ -90,6 +102,111 @@ struct BagLookMaker: Sendable {
             }
         }
         return record
+    }
+
+    /// The shelf bag in the colour `main`, the art the colour calls for; nil when the art or a bitmap cannot be made.
+    private func bagData(main: PackageRGB) -> Data? {
+        guard let base = art(PackageColours.usesBlackArt(for: main)),
+              let bag = PackageColours.tinted(art: base, main: main),
+              // HEIC keeps the see-through edge of the cut-out; PNG only where it cannot be written.
+              let data = BagLookMaker.encode(bag, as: .heic) ?? BagLookMaker.encode(bag, as: .png) else {
+            return nil
+        }
+        return data
+    }
+
+    /// The look of a picture whose package outline cannot be found (M7-T152, owner 2026-12-11): the whole picture is the
+    /// label, on a bag in a colour taken from the picture. The colours are those of the cells away from the picture's
+    /// border colour; a uniform picture gives the empty record. Nil when the work could not run. Logs a fixed message
+    /// with the failing stage and the package share, never the picture.
+    private func fallback(of image: CGImage, source: String, stage: String, area: Double?) -> BagLookRecord? {
+        let side = PackageColours.sampleSide
+        let share = area.map { String(Int(($0 * 100).rounded())) } ?? "none"
+        guard let pixels = PixelImage(image, width: side, height: side) else {
+            return nil
+        }
+        let border = BagLookMaker.borderColour(of: pixels)
+        var far = [Bool](repeating: false, count: side * side)
+        var count = 0
+        var least = SIMD2(side, side)
+        var most = SIMD2(-1, -1)
+        for y in 0..<side {
+            for x in 0..<side where pixels.colour(x, y).0.distance(border) > BagLookMaker.farDistance {
+                far[y * side + x] = true
+                count += 1
+                least = pointwiseMin(least, SIMD2(x, y))
+                most = pointwiseMax(most, SIMD2(x, y))
+            }
+        }
+        guard Double(count) >= BagLookMaker.farShare * Double(side * side) else {
+            BagLookMaker.logger.info("A bag look found no package: \(stage, privacy: .public), package share \(share, privacy: .public) percent, uniform picture")
+            return BagLookRecord(source: source)
+        }
+        BagLookMaker.logger.info("A bag look used the whole picture: \(stage, privacy: .public), package share \(share, privacy: .public) percent")
+        let palette = PackageColours.palette(of: image) { x, y in far[y * side + x] }
+        guard let main = palette.first?.colour, let accent = PackageColours.accent(of: palette) else {
+            return BagLookRecord(source: source)
+        }
+        let cells = CGFloat(side)
+        let box = CGRect(
+            x: CGFloat(least.x) / cells,
+            y: CGFloat(least.y) / cells,
+            width: CGFloat(most.x - least.x + 1) / cells,
+            height: CGFloat(most.y - least.y + 1) / cells
+        )
+        guard let bagData = bagData(main: main), let label = fallbackLabel(of: image, around: box) else {
+            return nil
+        }
+        return BagLookRecord(source: source, bag: bagData, label: label, accent: accent, fallback: true)
+    }
+
+    /// The colour of the picture's border: the mean of its outer cells.
+    static func borderColour(of pixels: PixelImage) -> PackageRGB {
+        var edge: [PackageRGB] = []
+        let last = pixels.width - 1
+        for i in 0...last {
+            edge.append(pixels.colour(i, 0).0)
+            edge.append(pixels.colour(i, last).0)
+            edge.append(pixels.colour(0, i).0)
+            edge.append(pixels.colour(last, i).0)
+        }
+        return PackageRGB.mean(edge)
+    }
+
+    /// The part of the picture at the label's shape around `box` (fractions), as the label picture (JPEG).
+    private func fallbackLabel(of image: CGImage, around box: CGRect) -> Data? {
+        // The label's shape in fractions of the picture: width over height, given the picture's own proportions.
+        let aspect = labelAspect * CGFloat(image.height) / CGFloat(image.width)
+        let window = BagLookMaker.labelWindow(around: box, aspect: aspect)
+        guard let cut = image.cropping(toFractions: window) else {
+            return nil
+        }
+        // At most `labelPixelSize` on the longest side, as the photo label.
+        let maxWidth = CGFloat(BagLookMaker.labelPixelSize) * min(1, labelAspect)
+        let width = max(1, Int(min(CGFloat(cut.width), maxWidth)))
+        let height = max(1, Int((CGFloat(width) / labelAspect).rounded()))
+        guard let scaled = PixelImage(cut, width: width, height: height)?.cgImage else {
+            return nil
+        }
+        return BagLookMaker.encode(scaled, as: .jpeg)
+    }
+
+    /// The window of `aspect` (width over height, in fractions of the picture) that covers `box` as far as the picture
+    /// allows, centred on it and kept inside the picture.
+    static func labelWindow(around box: CGRect, aspect: CGFloat) -> CGRect {
+        var width = max(box.width, box.height * aspect)
+        var height = width / aspect
+        if width > 1 {
+            width = 1
+            height = width / aspect
+        }
+        if height > 1 {
+            height = 1
+            width = height * aspect
+        }
+        let left = min(max(box.midX - width / 2, 0), 1 - width)
+        let top = min(max(box.midY - height / 2, 0), 1 - height)
+        return CGRect(x: left, y: top, width: width, height: height)
     }
 
     /// The image of `data`, upright, at most `maxPixelSize` on its longest side, decoded at once.
@@ -129,6 +246,9 @@ struct BagLook: Sendable {
     /// none).
     let hasPrintedLabel: Bool
 
+    /// The fallback look (M7-T152): drawn like any look, but counted as poor by the Highlight.
+    let isFallback: Bool
+
     /// Nil for a record without a look.
     init?(_ record: BagLookRecord) {
         let size = BagLookMaker.workingPixelSize
@@ -138,6 +258,7 @@ struct BagLook: Sendable {
         }
         self.bag = bag
         self.accent = accent
+        isFallback = record.fallback == true
         let colours = BagLook.artColours(of: bag)
         body = colours?.body ?? accent
         hasPrintedLabel = colours.map { $0.body.distance($0.label) > BagLook.printedLabelDistance } ?? false
