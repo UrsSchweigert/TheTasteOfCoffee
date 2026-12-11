@@ -185,6 +185,8 @@ The same numbers appear where the user looks at them, without scrolling to the s
 
 ## F4 Explore (paid)
 
+- A roaster's coffee list (Browse roasters, More Artisans) shows no pictures and makes no picture request; a coffee's page loads its own picture when it opens (M7-T148, owner 2026-12-11, to save the daily picture allowance of ADR 0072).
+
 - Bean page: number of raters, mean and spread per criterion on the beans scale, 1 to 5 (ratings of the 1 to 10 scale are converted, ADR 0057; served as rounded numbers only, never raw sums or counts), most-picked flavour notes, buy-again share. Each optional part (buy-again, each intensity, the notes, each recipe parameter) is shown only when at least 3 distinct users contributed to that part, so one user cannot be read out of a part of a bean that has three raters overall.
 - Method breakdown: overall score per method for this bean.
 - Top recipes: the parameter ranges (ratio, temperature, grind, time) of the top-scoring quarter of brews per method. Paid. The nightly rebuild computes the top-scoring quarter of cups per bean and method from the `overall` score (ties are never split; a tie that swallows the quarter gives no result; at least 20 raters of the method) and stores only bucket counts of the parameters; `GET /beans/{bean_id}/recipes/top` serves, per parameter with at least 3 distinct raters in the top group, a range from bucket edges, never a count (ADR 0047, M4-T13). For the machine methods (fully automatic, pod machine; ADR 0071) it also serves the most chosen strength step and amount step of the top group (a tie goes to the smaller step order), each with its own minimum of 3 raters and never as a count; no other method carries them (M9-T3).

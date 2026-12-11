@@ -17272,6 +17272,42 @@
         }
       }
     },
+    "whats_new.r5.line1" : {
+      "comment" : "What's new, line 1 of release 5 (M7-T148): a roaster's coffee list shows no pictures; a coffee's picture loads when its page opens.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Kaffeeliste einer Rösterei zeigt keine Bilder mehr; das Bild eines Kaffees lädt, wenn du seine Seite öffnest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A roaster's coffee list shows no pictures any more; a coffee's picture loads when you open its page."
+          }
+        }
+      }
+    },
+    "whats_new.r5.line2" : {
+      "comment" : "What's new, line 2 of release 5 (M7-T148): the names and facts of the coffees in the list stay as they were.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Namen und Angaben der Kaffees bleiben wie bisher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coffees' names and facts stay as they were."
+          }
+        }
+      }
+    },
     "whats_new.title" : {
       "comment" : "Title of the screen that says what is new after an update (M7-T136).",
       "extractionState" : "manual",
