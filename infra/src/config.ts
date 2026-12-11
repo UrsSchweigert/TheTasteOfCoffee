@@ -177,3 +177,9 @@ export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
   dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', overpassHost: DEFAULT_OVERPASS_HOST },
   prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST },
 };
+
+// Daily Highlight list (ADR 0095, M7-T146)
+/** Once a day at 00:10 UTC, shortly after the UTC day changes (the list is stable for the UTC day). */
+export const HIGHLIGHT_DAILY_SCHEDULE = 'cron(10 0 * * ? *)';
+export const HIGHLIGHT_DAILY_MEMORY_MB = 256;
+export const HIGHLIGHT_DAILY_TIMEOUT_SECONDS = 120;

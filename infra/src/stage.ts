@@ -11,6 +11,7 @@ import {
   stackName,
 } from './config.ts';
 import type { StageName, StageSettings } from './config.ts';
+import { CupmarkHighlightDaily } from './highlight-daily.ts';
 import { CupmarkNightly } from './nightly.ts';
 import { CupmarkAdmin } from './admin.ts';
 import { CupmarkApi } from './api.ts';
@@ -75,6 +76,8 @@ export class CupmarkStage extends Stage {
   public readonly site: CupmarkSite;
   public readonly weeklyExport: CupmarkExport;
   public readonly nightly: CupmarkNightly;
+  /** The daily Highlight lists (ADR 0095, M7-T146). */
+  public readonly highlightDaily: CupmarkHighlightDaily;
 
   public constructor(scope: Construct, props: CupmarkStageProps) {
     const env: Environment =
@@ -110,6 +113,13 @@ export class CupmarkStage extends Stage {
       data: this.data,
       jobsGroup: this.weeklyExport.group,
       settings: props.settings ?? STAGE_SETTINGS[props.stage],
+    });
+    this.highlightDaily = new CupmarkHighlightDaily(this.core, 'HighlightDaily', {
+      stage: props.stage,
+      data: this.data,
+      jobsGroup: this.weeklyExport.group,
+      settings: props.settings ?? STAGE_SETTINGS[props.stage],
+      alertsTopic: this.nightly.alertsTopic,
     });
 
     // Resource tags (in the template), on top of the stack tags above.
