@@ -500,11 +500,13 @@ paths:
   /catalogue_daily:
     get:
       operationId: getCatalogueDaily
-      summary: Up to three new German coffees of the day, the same for everyone (ADR 0073, "New today").
+      summary: Up to three new coffees of the day, the same for everyone (ADR 0073, "New today"; ADR 0095).
       description: >-
         Free. Since 0.27.0 (M7-T99, ADR 0073). The coffees the server picked
-        for the UTC day named in date: up to three offered coffees of German
-        roasters, one per roaster, the same for every caller on that date. The
+        for the UTC day named in date: up to three offered coffees, one per
+        roaster, the same for every caller on that date (the list of the
+        country asked, else the global list; ADR 0095, since M7-T153 across
+        all countries). The
         server picks once per UTC day and keeps only ids; the display data
         comes from its cache of at most 24 hours or a fresh lookup at CoffeeDB.
         next_change_at is the next 00:00 UTC; the app asks again when it is
@@ -515,14 +517,18 @@ paths:
         the day: the app treats every answer but 200 the same and hides the
         section. 429 as for the pick flow (the caller's own limit; the build
         itself is not counted against any caller). No request body and no query
-        parameter other than country_id and look_limit (Germany by default;
-        ADR 0073 point 1.8). Paid since ADR 0093: 403 entitlement_required
+        parameter other than country_id and look_limit. Since M7-T153 (ADR
+        0095 addendum) the default list is the global list of the good coffees
+        of all countries; a country_id gives that country's list, and a country
+        with none gets the global list. The first-request pick of ADR 0073 (German
+        coffees) serves only while no list is prepared at all. Paid since ADR 0093: 403 entitlement_required
         before any lookup. Since 0.30.0 (ADR 0095 addendum) the answer also
         carries look_candidates, coffees for the phone to test, and the
         prepared list may be topped up with unflagged coffees marked
         look_unchecked. Since 0.31.0 (M7-T150) look_limit asks for up to 100
         look_candidates (default 30), and the candidates reach back past
-        today's new coffees to older ones with a picture, newest first. Nothing about any user is read or returned. Show
+        today's new coffees to older ones with a picture, newest first; since
+        M7-T153 they are the coffees of all countries. Nothing about any user is read or returned. Show
         each coffee with its roaster and the per-record credit "Data by
         coffeeDB". Answers carry CoffeeDB text and are Cache-Control private,
         no-store.
@@ -533,8 +539,8 @@ paths:
           description: >-
             Since 0.29.0 (ADR 0095). The country the person's device region
             maps to, from GET /roaster_countries. Absent, or a country with no
-            vetted coffee, gives the default list (Germany). Never a country
-            code.
+            vetted coffee, gives the global list of all countries (M7-T153;
+            it was Germany before). Never a country code.
           schema:
             $ref: '#/components/schemas/Id'
         - $ref: '#/components/parameters/LookLimitQuery'
@@ -2004,8 +2010,8 @@ components:
       description: >-
         Since 0.31.0 (M7-T150, ADR 0095 addendum). How many look candidates
         GET /catalogue_daily carries: 1 to 100, default 30. The candidates are
-        the coffees with a picture and no flag, newest first (today's new ones
-        first, then older ones). Only the candidates are counted; the three
+        the coffees of all countries with a picture and no flag, newest first
+        (today's new ones first, then older ones). Only the candidates are counted; the three
         coffees of the list are not.
       name: look_limit
       in: query
@@ -3179,18 +3185,21 @@ components:
         country_id:
           description: >-
             Since 0.29.0 (ADR 0095). The country the list was prepared for;
-            absent when the server serves no country list.
+            absent when the global list (all countries, M7-T153) or the
+            first-request pick is served.
           $ref: '#/components/schemas/Id'
         is_default_list:
           description: >-
-            Since 0.29.0 (ADR 0095). True when the default list was served
-            because the asked country has no vetted coffee, or none was asked.
+            Since 0.29.0 (ADR 0095). True when the default list (the global
+            list of all countries, M7-T153) was served because the asked country
+            has no vetted coffee, or none was asked.
           type: boolean
         look_candidates:
           description: >-
             Since 0.30.0 (ADR 0095 addendum); since 0.31.0 (M7-T150) up to
-            look_limit of them, 100 at most. The coffees of the country with a
-            picture that no phone or operator has flagged yet, newest first
+            look_limit of them, 100 at most. Since M7-T153 the coffees of all
+            countries with a picture that no phone or operator has flagged yet,
+            newest first
             (today's new ones, then older ones), for the phone to test (it
             tries at most 10 random ones a day and reports each). Absent or
             empty when there is none. Older apps ignore it.

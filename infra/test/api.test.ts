@@ -512,7 +512,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     }
   });
 
-  it('gives no role any delete action except the Apple provider sync and account deletion', () => {
+  it('gives no role any delete action except the Apple provider sync, account deletion and the dev wipe of the Highlight', () => {
     const expected: Record<string, string[]> = {
       [`cupmark-${stage}-api`]: ['cognito-idp:AdminDeleteUser', 'dynamodb:DeleteItem', 's3:DeleteObject', 's3:DeleteObjectVersion'],
       [`cupmark-${stage}-apple-idp`]: ['cognito-idp:DeleteIdentityProvider'],
@@ -521,7 +521,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       [`cupmark-${stage}-export-scheduler`]: [],
       [`cupmark-${stage}-nightly-aggregates`]: ['dynamodb:DeleteItem'],
       [`cupmark-${stage}-nightly-scheduler`]: [],
-      [`cupmark-${stage}-highlight-daily`]: [],
+      // The dev wipe of the phones' good flags (M7-T153): DeleteItem on dev only.
+      [`cupmark-${stage}-highlight-daily`]: stage === 'dev' ? ['dynamodb:DeleteItem'] : [],
       [`cupmark-${stage}-highlight-scheduler`]: [],
       [`cupmark-${stage}-admin-highlight`]: [],
     };

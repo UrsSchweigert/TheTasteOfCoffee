@@ -50,7 +50,9 @@ describe.each(STAGES)('highlight, stage %s', (stage) => {
   });
 
   it('gives the daily job only table get, put, query and update, TABLE_NAME, arm64', () => {
-    expect(statementsOf(`cupmark-${stage}-highlight-daily`).filter((s) => s.Sid !== 'Logs').map((s) => [s.Sid, s.Action])).toEqual([['Table', TABLE_ACTIONS]]);
+    // The dev wipe (M7-T153) adds DeleteItem on the same table, on dev only.
+    const wipe = stage === 'dev' ? [['TableWipe', 'dynamodb:DeleteItem']] : [];
+    expect(statementsOf(`cupmark-${stage}-highlight-daily`).filter((s) => s.Sid !== 'Logs').map((s) => [s.Sid, s.Action])).toEqual([['Table', TABLE_ACTIONS], ...wipe]);
     const fn = find('AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-highlight-daily`);
     expect(Object.keys((fn?.Properties.Environment as { Variables: Json }).Variables).filter((k) => k !== 'NODE_OPTIONS')).toEqual(['TABLE_NAME']);
     expect(fn?.Properties.Architectures).toEqual(['arm64']);

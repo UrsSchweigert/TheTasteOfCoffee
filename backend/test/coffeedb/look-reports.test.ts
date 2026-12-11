@@ -179,8 +179,8 @@ describe('the daily job and the pool', () => {
 });
 
 describe('GET /catalogue_daily: look_candidates and the top-up', () => {
-  it('lists up to 30 of the asked country new coffees with a picture and no flag', async () => {
-    const lots = [...germanLots(35, 1, { picture: true }), { n: 100, picture: false, daysAgo: 1 }, ...germanLots(3, 200, { picture: true, country: 'FR' })];
+  it('lists up to 30 coffees with a picture and no flag, of all countries (M7-T153), newest first; the country asked changes nothing', async () => {
+    const lots: LotSpec[] = [...germanLots(35, 1, { picture: true }), { n: 100, picture: false, daysAgo: 1 }, ...germanLots(3, 200, { picture: true, country: 'FR' })];
     const s = setup(lots);
     const de = await s.daily200();
     expect(de.look_candidates).toHaveLength(30);
@@ -188,8 +188,17 @@ describe('GET /catalogue_daily: look_candidates and the top-up', () => {
     expect(new Set(ids).size).toBe(30);
     expect(ids).not.toContain(idOf(100));
     for (const c of de.look_candidates ?? []) expect(c.image_id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    // The plain rule, apart from the code: newest first, ties by our id, the first 30 with a picture.
+    const plain = lots
+      .filter((lot) => lot.picture === true)
+      .map((lot) => ({ id: idOf(lot.n), daysAgo: lot.daysAgo ?? 3 }))
+      .sort((a, b) => a.daysAgo - b.daysAgo || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .slice(0, 30)
+      .map((c) => c.id);
+    expect(ids).toStrictEqual(plain);
+    // The French coffees are candidates too, and asking for France gives the same candidates.
     const fr = await s.daily200(`country_id=${countryId('fr')}`);
-    expect((fr.look_candidates ?? []).map((c) => c.catalogue_coffee_id).sort()).toStrictEqual([idOf(200), idOf(201), idOf(202)].sort());
+    expect(fr.look_candidates).toStrictEqual(de.look_candidates);
     // A flagged coffee (either result, either source) is no candidate any more.
     await s.report(1, 'poor');
     await s.report(2, 'good');

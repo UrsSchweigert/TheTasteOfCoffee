@@ -9064,6 +9064,20 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - acceptance:
   - `Settings/TestData/`, the `testData` row of `SettingsLayout`, its strings and tests are removed before the first App Review submission in any case, and in the same change as M2-T176 (or the row is hidden behind a build flag that the App Store archive never sets, if the owner wants to keep it for later test builds). The local-only mark stays (it is harmless). ADR 0091 is updated.
 
+### M7-T153 Backend and contract: the Highlight is global (candidates of every country, a global default list)
+- status: in-review (added 2026-12-11, owner request; backend and contract only, no PR; branch `task/m7-t153-global-highlight`)
+- owner: backend-engineer (contract text by the lead)
+- depends: M7-T146, M7-T150, M7-T151, ADR 0095 addendum (2026-12-11, M7-T153)
+- why: the "Test 100 coffees" row stopped at 18 of 18 because the look candidates were German lots only (about 30 of the newest 1,000 are German). The owner wants the Highlight for all countries.
+- acceptance:
+  - Look candidates: offered coffees with a picture and no flag, of every country, newest first, ties by id, at most `look_limit`; the pick of the day is unchanged (German, ADR 0073).
+  - The daily job writes a global list from all good flags (one per roaster, FNV-1a of `cupmark-highlight|global|<date>|<id>`), besides the country lists; the replace (M7-T151) writes it too.
+  - `GET /catalogue_daily` with no `country_id` serves the global list; a country with a list serves it; a country without one falls back to the global list, not Germany. Response shape unchanged; no field added, so no version bump (contract descriptions updated).
+  - Source calls unchanged in number (at most five page calls a day, shared with the pick).
+  - Vitest: candidates across countries, ordering, flagged excluded, limit; global list from several countries, one per roaster; country list wins; fallback to global; replace writes the global list; a report on a non-German coffee stores its country; the pick unchanged (`backend/test/coffeedb/global-highlight.test.ts` and the updated highlight, candidate and job tests).
+  - Dev only: an invoke event of exactly `{"wipe_phone_good": true}` deletes the flags the phones set as good (never operator or poor flags), logs the count, runs no job; prod is `wipe-ignored`. Infra: one `TableWipe` statement (`dynamodb:DeleteItem`, same table) on the dev job role only; a dev `cdk deploy` is needed. Invoke: `aws lambda invoke --function-name cupmark-dev-highlight-daily --cli-binary-format raw-in-base64-out --payload '{"wipe_phone_good":true}' --profile cupmark-operator out.json`.
+  - `npm test` and `npm run lint` in backend, `npm test` in contracts pass; `npm test` and `npm run lint` in infra pass. iOS follow-up: regenerate `ios/Cupmark/Generated/API.swift` (`node scripts/generate-ios-api.mjs`, the CI check fails until then); the app's own default (its device region) needs no change.
+
 ### M7-T151 Backend: a manual replace of today's Highlight lists on dev (invoke event)
 - status: in-review (added 2026-12-11, owner request; backend only, no PR until the owner asks; branch `task/m7-t151-highlight-replace`)
 - owner: backend-engineer

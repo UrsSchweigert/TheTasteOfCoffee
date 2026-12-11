@@ -171,21 +171,33 @@ describe('look candidates: order, flagged coffees and source calls (M7-T150)', (
     expect(ids(body)).toStrictEqual(expected(lots, 30, new Set([2])));
   });
 
-  it('reaches a later page when the first pages have no German coffee, and reads each page once a day', async () => {
-    // 200 French lots on the first page, then 60 German ones on the second: the candidates come from the second page.
+  it('takes candidates of every country (M7-T153): French lots on the first page are candidates, and each page is read once a day', async () => {
+    // 200 French lots on the first page (the newest), then 60 German ones on the second.
     const french: LotSpec[] = Array.from({ length: 200 }, (_, i) => ({ n: 1000 + i, daysAgo: 1, picture: true, country: 'FR' }));
     const german = Array.from({ length: 60 }, (_, i) => ({ n: 2000 + i, daysAgo: 5, picture: true }));
     const lots = [...french, ...german];
     const s = setup(lots);
     const body = await s.daily200('look_limit=100');
-    expect(ids(body)).toHaveLength(60);
-    expect(ids(body)).toStrictEqual(expected(german, 100));
+    expect(ids(body)).toHaveLength(100);
+    expect(ids(body)).toStrictEqual(expected(lots, 100));
+    expect(ids(body).every((id) => french.some((lot) => idOf(lot.n) === id))).toBe(true);
     const listed = s.calls.filter((url) => url.pathname.endsWith('/coffee-lots'));
     const pages = listed.map((url) => Number(url.searchParams.get('offset')));
     expect(new Set(pages).size).toBe(pages.length);
     const before = s.calls.length;
     await s.daily200('look_limit=100');
     expect(s.calls.slice(before).filter((url) => url.pathname.endsWith('/coffee-lots'))).toHaveLength(0);
+  });
+
+  it('reaches the older German coffees behind the French ones, newest first across countries', async () => {
+    const french: LotSpec[] = Array.from({ length: 70 }, (_, i) => ({ n: 1000 + i, daysAgo: 1, picture: true, country: 'FR' }));
+    const german: LotSpec[] = Array.from({ length: 40 }, (_, i) => ({ n: 2000 + i, daysAgo: 10 + i, picture: true }));
+    const lots = [...french, ...german];
+    const s = setup(lots);
+    const body = await s.daily200('look_limit=100');
+    expect(ids(body)).toHaveLength(100);
+    expect(ids(body)).toStrictEqual(expected(lots, 100));
+    expect(ids(body).slice(0, 70)).toStrictEqual(french.map((lot) => idOf(lot.n)).sort());
   });
 
   it('makes at most five source calls a day for the candidates, however many are asked for', async () => {

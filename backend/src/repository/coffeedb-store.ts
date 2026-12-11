@@ -50,6 +50,7 @@ import {
   coffeeDbDailyPickKey,
   coffeeDbDailyPoolKey,
   coffeeDbHighlightFlagKey,
+  HIGHLIGHT_SCOPE_PATTERN,
   coffeeDbHighlightListKey,
   coffeeDbHighlightPoolPk,
   coffeeDbHourBudgetKey,
@@ -340,7 +341,8 @@ const epochSeconds = z.number().int().nonnegative();
 const dailyPickItem = z.object({
   type: z.enum([ITEM.daily, ITEM.highlightList]),
   source: z.literal(SOURCE),
-  country: z.string().regex(COUNTRY_CODE),
+  /** A country code, or `global` for the list of all countries (M7-T153). */
+  country: z.string().regex(HIGHLIGHT_SCOPE_PATTERN),
   date: z.string(),
   expires_at: epochSeconds,
   picks: z
@@ -835,7 +837,7 @@ export class CoffeeDbStore {
 
   // ---- the Highlight of the day (M7-T146; ADR 0095) ----
 
-  /** The list the daily job prepared for `country` and `date`, while it lives; undefined when there is none. Ids only. */
+  /** The list the daily job prepared for `country` (or `global`) and `date`, while it lives; undefined when there is none. Ids only. */
   public async readPreparedList(country: string, date: string): Promise<readonly DailyPickEntry[] | undefined> {
     const entries = await this.#readPick(coffeeDbHighlightListKey(country, date), ITEM.highlightList, country, date);
     return entries === undefined || entries.length === 0 ? undefined : entries;
@@ -885,6 +887,32 @@ export class CoffeeDbStore {
       start = page.LastEvaluatedKey;
     } while (start !== undefined);
     return flags;
+  }
+
+  /**
+   * Deletes every flag a phone set as `good` (M7-T153, the dev wipe of the job). Never an operator flag, never a `poor` one. Each
+   * delete is conditional on the flag still being the phones' good one. Returns how many were deleted; nothing else is written.
+   */
+  public async deletePhoneGoodFlags(): Promise<number> {
+    let deleted = 0;
+    for (const flag of await this.listHighlightFlags()) {
+      if (flag.quality !== 'good' || flag.by !== 'phones') continue;
+      try {
+        await this.#client.send(
+          new DeleteCommand({
+            TableName: this.#table,
+            Key: coffeeDbHighlightFlagKey(flag.catalogueCoffeeId),
+            ConditionExpression: 'attribute_exists(pk) AND flag_by = :phones AND quality = :good',
+            ExpressionAttributeValues: { ':phones': 'phones', ':good': 'good' },
+          }),
+        );
+        deleted += 1;
+      } catch (error) {
+        if (error instanceof ConditionalCheckFailedException) continue;
+        throw error;
+      }
+    }
+    return deleted;
   }
 
   /**

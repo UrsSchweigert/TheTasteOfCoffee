@@ -11,18 +11,22 @@
 // Safe to run twice: a list is stored by a conditional put, the first writer
 // wins, a second run writes nothing. Fail closed: the flags are read and every
 // list is worked out before the first write, so a failed read writes nothing.
-// A country with no good coffee gets no list (the endpoint then serves the
-// default list). One log line, counts only; no id, no name.
+// Since M7-T153 (ADR 0095 addendum) the job also writes one GLOBAL list per day,
+// from all good coffees of every country (one per roaster, the same rule, seed
+// `cupmark-highlight|global|<UTC date>|<catalogue coffee id>`). It is the default
+// list: served when no country_id is asked, and as the fallback of a country with
+// no list of its own. A good coffee with no country known still counts there.
+// A country with no good coffee gets no country list. One log line, counts only; no id, no name.
 // `replace` (M7-T151, dev only, decided by the handler) overwrites the day's
 // lists instead of keeping them: the manual run of the owner after a pool change.
 import type { DailyPickEntry, HighlightFlag, HighlightSource, HighlightStore } from '../repository/coffeedb-store.ts';
-import { fnv1a } from './daily.ts';
+import { GLOBAL_LIST_SCOPE, fnv1a } from './daily.ts';
 import { countryId, roasterId } from './ids.ts';
 
 /** Coffees in a list (ADR 0095 point 3, as the app shows today). */
 export const HIGHLIGHT_SIZE = 3;
 
-/** The seed text of one coffee: the same country, date and coffee always give the same number. */
+/** The seed text of one coffee: the same scope (a country id, or `global` for all countries), date and coffee always give the same number. */
 export function highlightSeedText(country: string, date: string, catalogueCoffeeId: string): string {
   return `cupmark-highlight|${country}|${date}|${catalogueCoffeeId}`;
 }
@@ -55,7 +59,11 @@ export interface HighlightJobLogLine {
   readonly outcome: 'done';
   readonly flags: number;
   readonly good: number;
+  /** The country lists of the day (the global list is counted apart). */
   readonly countries: number;
+  /** 1 when the global list of all countries was worked out (M7-T153), else 0. */
+  readonly global: number;
+  /** Lists written, the global one included. */
   readonly written: number;
   readonly existing: number;
   readonly replaced: number;
@@ -92,10 +100,13 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
     byCountry.set(code, [...(byCountry.get(code) ?? []), flag]);
   }
 
-  const lists = [...byCountry.keys()]
+  const countryLists = [...byCountry.keys()]
     .sort(byCodeUnits)
     .map((code) => ({ code, picks: pickHighlights(byCountry.get(code) ?? [], countryId(code), date) }))
     .filter((list) => list.picks.length > 0);
+  // The global list: all good coffees, whatever their country (M7-T153). Its scope is the seed text's `global`.
+  const globalPicks = pickHighlights(good, GLOBAL_LIST_SCOPE, date);
+  const lists = globalPicks.length > 0 ? [...countryLists, { code: GLOBAL_LIST_SCOPE, picks: globalPicks }] : countryLists;
 
   // Everything above only read; the writes start here.
   for (const fill of fills) await store.setHighlightCountry(fill.catalogueCoffeeId, fill.countryCode);
@@ -112,7 +123,17 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
     if (result === 'written') written += 1;
     else existing += 1;
   }
-  const line: HighlightJobLogLine = { operation: 'highlight-daily', outcome: 'done', flags: flags.length, good: good.length, countries: lists.length, written, existing, replaced };
+  const line: HighlightJobLogLine = {
+    operation: 'highlight-daily',
+    outcome: 'done',
+    flags: flags.length,
+    good: good.length,
+    countries: countryLists.length,
+    global: globalPicks.length > 0 ? 1 : 0,
+    written,
+    existing,
+    replaced,
+  };
   (options.log ?? ((entry) => { console.log(JSON.stringify(entry)); }))(line);
   return line;
 }

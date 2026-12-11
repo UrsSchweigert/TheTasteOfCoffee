@@ -11,6 +11,11 @@
 // is read from TABLE_NAME (`cupmark-<stage>-main`, the only stage name the function
 // has). Any other event (the scheduler sends `{}`), an unknown shape, or replace on
 // prod leaves the write-once behaviour; replace on prod is logged as ignored.
+//
+// Dev wipe (M7-T153, ADR 0095 addendum): an invoke event of exactly `{"wipe_phone_good": true}` deletes every flag a
+// phone set as good (never an operator flag, never a poor one) and logs `{operation, outcome: "done", wiped: <n>}`; the
+// job does not run in the same invoke. On prod (or an unknown table) it is logged as `wipe-ignored` and nothing runs.
+// The role has DeleteItem on the dev stage only (infra/src/highlight-daily.ts).
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { runHighlightJob } from '../coffeedb/highlight.ts';
@@ -38,21 +43,45 @@ export function stageOfTableName(tableName: string): 'dev' | 'prod' | undefined 
 export interface HighlightDailyRun {
   readonly event: unknown;
   readonly tableName: string;
-  readonly store: HighlightJobOptions['store'];
+  /** The job's store, and the dev wipe's delete of the phones' good flags (M7-T153). */
+  readonly store: HighlightJobOptions['store'] & Pick<CoffeeDbStore, 'deletePhoneGoodFlags'>;
   readonly now: Date;
   readonly log?: (line: object) => void;
 }
 
-/** One invocation: the event decides replace, and only on dev; the job does the rest. */
-export async function runHighlightDaily(run: HighlightDailyRun): Promise<HighlightJobLogLine> {
+/** True only for exactly `{"wipe_phone_good": true}` (M7-T153): no other key, no other value type. */
+export function isWipeEvent(event: unknown): boolean {
+  if (typeof event !== 'object' || event === null || Array.isArray(event)) return false;
+  const keys = Object.keys(event);
+  return keys.length === 1 && keys[0] === 'wipe_phone_good' && (event as { wipe_phone_good?: unknown }).wipe_phone_good === true;
+}
+
+/** The one log line of the dev wipe: a count only, no id. */
+export interface HighlightWipeLogLine {
+  readonly operation: 'highlight-daily';
+  readonly outcome: 'done';
+  readonly wiped: number;
+}
+
+/** One invocation: a wipe event (dev only) deletes the phones' good flags and nothing else; otherwise the event decides replace (dev only) and the job does the rest. */
+export async function runHighlightDaily(run: HighlightDailyRun): Promise<HighlightJobLogLine | HighlightWipeLogLine> {
   const log = run.log ?? ((line: object) => { console.log(JSON.stringify(line)); });
-  const replace = isReplaceEvent(run.event);
   const stage = stageOfTableName(run.tableName);
+  if (isWipeEvent(run.event)) {
+    if (stage !== 'dev') {
+      log({ operation: 'highlight-daily', outcome: 'wipe-ignored', stage: stage ?? 'unknown' });
+      return { operation: 'highlight-daily', outcome: 'done', wiped: 0 };
+    }
+    const line: HighlightWipeLogLine = { operation: 'highlight-daily', outcome: 'done', wiped: await run.store.deletePhoneGoodFlags() };
+    log(line);
+    return line;
+  }
+  const replace = isReplaceEvent(run.event);
   if (replace && stage !== 'dev') log({ operation: 'highlight-daily', outcome: 'replace-ignored', stage: stage ?? 'unknown' });
   return runHighlightJob({ store: run.store, now: run.now, replace: replace && stage === 'dev', log });
 }
 
-export async function handler(event?: unknown): Promise<HighlightJobLogLine> {
+export async function handler(event?: unknown): Promise<HighlightJobLogLine | HighlightWipeLogLine> {
   const tableName = process.env[TABLE_NAME_VARIABLE] ?? '';
   try {
     if (tableName === '') throw new Error('TableNameMissing');
