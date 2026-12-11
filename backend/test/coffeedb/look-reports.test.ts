@@ -24,7 +24,7 @@ const DATE = '2026-12-07';
 const idOf = (n: number): string => catalogueCoffeeId(uuidOf(n));
 const path = (n: number): string => `/catalogue_coffees/${idOf(n)}/look_result`;
 
-function setup(lots: LotSpec[], options: { readonly paid?: readonly string[] } = {}) {
+function setup(lots: LotSpec[], options: { readonly paid?: readonly string[]; readonly cap?: number } = {}) {
   const table = new ConditionTable();
   const clock = { now: T0 };
   const store = new CoffeeDbStore({ client: table.client, tableName: 'cupmark-test-main', now: () => new Date(clock.now) });
@@ -47,6 +47,7 @@ function setup(lots: LotSpec[], options: { readonly paid?: readonly string[] } =
     now: () => new Date(clock.now),
     daily,
     lookReports: store,
+    ...(options.cap === undefined ? {} : { lookReportDailyCap: options.cap }),
     coffeeDb: { lookup, kept: store, picturesOn: () => Promise.resolve(true) },
   });
   const report = (n: number, result: unknown, sub = ALICE_SUB) => h.call('PUT', path(n), { sub, json: { result } });
@@ -130,6 +131,18 @@ describe('PUT /catalogue_coffees/{id}/look_result', () => {
     expect(s.table.get(`USER#${BOB_SUB}`, `LOOK_REPORT_DAILY#${DATE}`)?.reports).toBe(1);
     s.clock.now += DAY;
     expect((await s.report(1, 'good')).status).toBe(204);
+  });
+
+  it('LOOK_REPORT_DAILY_CAP sets the account\'s daily cap (M7-T156): a lower cap answers 429 sooner, a dev cap of 1000 lets 31 reports through', async () => {
+    const small = setup(germanLots(10, 1, { picture: true }), { paid: [ALICE_SUB], cap: 3 });
+    await small.daily200();
+    for (let n = 1; n <= 3; n += 1) expect((await small.report(n, 'good')).status, `report ${String(n)}`).toBe(204);
+    expect((await small.report(4, 'good')).status).toBe(429);
+    const large = setup(germanLots(40, 1, { picture: true }), { paid: [ALICE_SUB], cap: 1000 });
+    await large.daily200();
+    // The same known coffee each time: a report counts whether or not it changes the flag.
+    for (let n = 1; n <= LOOK_REPORT_DAILY_CAP + 1; n += 1) expect((await large.report(1, 'poor')).status, `report ${String(n)}`).toBe(204);
+    expect(large.table.get(`USER#${ALICE_SUB}`, `LOOK_REPORT_DAILY#${DATE}`)?.reports).toBe(LOOK_REPORT_DAILY_CAP + 1);
   });
 
   it('a flag the operator set is never changed by a report: 204, nothing changes', async () => {

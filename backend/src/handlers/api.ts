@@ -31,7 +31,7 @@ import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
 import { feedbackLimitFromEnv } from '../api/feedback.ts';
 import { placementCapFromEnv } from '../api/placement-events.ts';
-import { ENV, cursorSignerFromParameterStore, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
+import { ENV, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
 import { environmentsFromEnv, productsFromEnv } from '../api/subscription.ts';
@@ -89,6 +89,12 @@ function pictureCapOption(value: string | undefined): { dailyCap?: number } {
   return dailyCap === undefined ? {} : { dailyCap };
 }
 
+/** `lookReportDailyCap` only when LOOK_REPORT_DAILY_CAP is valid; otherwise the route's default (30). */
+function lookReportCapOption(value: string | undefined): { lookReportDailyCap?: number } {
+  const lookReportDailyCap = lookReportCapFromEnv(value);
+  return lookReportDailyCap === undefined ? {} : { lookReportDailyCap };
+}
+
 function build(overrides: PictureOverrides): Api | undefined {
   const tableName = process.env[ENV.tableName] ?? '';
   if (tableName === '') return undefined;
@@ -138,6 +144,7 @@ function build(overrides: PictureOverrides): Api | undefined {
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], ssm),
     coffeeDb: { lookup, kept: coffeeDbStore, picturesOn: () => pictures.enabled() },
     lookReports: coffeeDbStore,
+    ...lookReportCapOption(process.env[ENV.lookReportDailyCap]),
     // "New today" (M7-T100; ADR 0073): on only with its own switch and the lookup switch.
     daily: createDailyService({
       source: lookup.daily,

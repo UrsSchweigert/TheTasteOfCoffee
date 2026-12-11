@@ -210,6 +210,19 @@ export type DailyStore = Pick<
 
 /** The "New today" job's own source calls per UTC day (ADR 0073 point 3.6): not a caller's 100, and on top of the shared hourly budget. */
 export const DAILY_JOB_CALL_CAP = 10;
+/** The env name of the job's cap (M7-T156, ADR 0095 addendum): dev only sets it (40); unset or invalid is DAILY_JOB_CALL_CAP. */
+export const DAILY_JOB_CALL_CAP_ENV = 'DAILY_JOB_CALL_CAP';
+/** The largest cap accepted: the shared hourly budget (DEFAULT_LIMITS.hourlyBudget), above which a cap means nothing. */
+export const MAX_DAILY_JOB_CALL_CAP = 800;
+
+/** DAILY_JOB_CALL_CAP: a plain decimal 1..MAX_DAILY_JOB_CALL_CAP; missing or invalid is undefined (the default of 10 applies). */
+export function dailyJobCallCapFromEnv(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]{0,2}$/.test(trimmed)) return undefined;
+  const cap = Number(trimmed);
+  return cap <= MAX_DAILY_JOB_CALL_CAP ? cap : undefined;
+}
 
 export type JobResult<T> =
   | { readonly kind: 'ok'; readonly value: T }
@@ -247,8 +260,8 @@ export interface DailySource {
   newestOfferedLots(date: string, offset: number): Promise<JobResult<LookupPage<DailyLot>>>;
   /** The slugs of the German roasters, from the cached roaster list (the fallback of ADR 0073: the pool's German filter when a lot does not carry its roaster's country). */
   germanRoasterSlugs(): Promise<JobResult<ReadonlySet<string>>>;
-  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. */
-  seed(lots: readonly DailyLot[]): Promise<void>;
+  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. Returns the lots it wrote (a lot whose page has run out is not written, and is not returned). */
+  seed(lots: readonly DailyLot[]): Promise<readonly DailyLot[]>;
   /** A picked coffee: from the 24-hour cache, else one `GET coffee-lot` by its UUID. not_found when CoffeeDB no longer has it. */
   coffee(entry: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string }): Promise<JobResult<LookupCoffee>>;
   /** The roaster of a picked coffee: from the cache, else one `GET roaster` by its slug. */
@@ -289,6 +302,8 @@ export interface CoffeeDbLookupOptions {
   readonly timeoutMs?: number;
   /** The store of the "New today" job (M7-T100); without it that job answers not_available. */
   readonly daily?: DailyStore;
+  /** The job's cap of source calls a day (DAILY_JOB_CALL_CAP, M7-T156); absent: DAILY_JOB_CALL_CAP (10). */
+  readonly dailyJobCallCap?: number;
 }
 
 type Fetched<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' } | { readonly kind: 'not_reachable' } | { readonly kind: 'caller_cap' };
@@ -493,12 +508,14 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
   // ---- "New today" (M7-T100): the job's calls, counted against the job's cap and the shared hour, never a caller ----
 
   const dailyStore = options.daily;
+  /** The job's cap of source calls a day (ADR 0073 point 3.6; M7-T156 makes it configurable: dev 40, prod 10). */
+  const jobCap = options.dailyJobCallCap ?? DAILY_JOB_CALL_CAP;
 
   /** One source call for the job: reserved first (a raced counter is "busy"), never throws for CoffeeDB. */
   async function jobFetch<T>(store: DailyStore, name: SourceCall, run: (source: CoffeeDbClient) => Promise<CoffeeDbResult<T>>): Promise<Exclude<Fetched<T>, { readonly kind: 'caller_cap' }>> {
     let reservation: JobReservation;
     try {
-      reservation = await store.reserveJob(1, limits, DAILY_JOB_CALL_CAP);
+      reservation = await store.reserveJob(1, limits, jobCap);
     } catch (error) {
       if (error instanceof WriteConflictError) return NOT_REACHABLE;
       throw error;
@@ -576,7 +593,8 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
     },
 
     async seed(lots) {
-      if (dailyStore === undefined || lots.length === 0) return;
+      if (dailyStore === undefined || lots.length === 0) return [];
+      const written: DailyLot[] = [];
       // Each lot is seeded with the fetch time of the page it came from, never with now: a page cached hours ago must not
       // give its data a new 24 hours (CoffeeDB's terms). A lot whose page has run out is not seeded.
       for (const lot of lots) {
@@ -588,7 +606,9 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
         ];
         await dailyStore.writeRefs(refs, lot.fetchedAt);
         await dailyStore.writeCoffee(lot.catalogueCoffeeId, { kind: 'ok', value: lot.source.coffee }, lot.fetchedAt);
+        written.push(lot);
       }
+      return written;
     },
 
     async coffee(entry) {
@@ -771,6 +791,7 @@ export interface CoffeeDbLookupEnvironment {
  * descriptions switch; missing means no descriptions.
  */
 export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, string | undefined>>, deps: CoffeeDbLookupEnvironment): CoffeeDbLookupWithDaily {
+  const dailyJobCallCap = dailyJobCallCapFromEnv(env[DAILY_JOB_CALL_CAP_ENV]);
   return createCoffeeDbLookup({
     store: deps.store,
     ...(deps.daily === undefined ? {} : { daily: deps.daily }),
@@ -778,5 +799,6 @@ export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, strin
     descriptionsOn: descriptionsSwitch({ parameterName: env[DESCRIPTIONS_SWITCH_PARAMETER_ENV], client: deps.ssm }),
     apiKey: coffeeDbKeyFromParameterStore(env[COFFEEDB_KEY_PARAMETER_ENV], deps.ssm),
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
+    ...(dailyJobCallCap === undefined ? {} : { dailyJobCallCap }),
   });
 }

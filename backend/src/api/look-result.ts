@@ -21,7 +21,7 @@ import { empty } from './http.ts';
 import { requirePaid } from './paid.ts';
 import type { ApiStore } from './resources.ts';
 
-/** Reports per account and UTC day (the contract's 30). */
+/** Reports per account and UTC day by default (the contract's 30); LOOK_REPORT_DAILY_CAP sets another value (config.ts, M7-T156). */
 export const LOOK_REPORT_DAILY_CAP = 30;
 
 /** The part of the CoffeeDB store this route uses. */
@@ -34,6 +34,7 @@ export async function putLookResult(
   catalogueCoffeeId: string,
   result: HighlightQuality,
   now: Date,
+  dailyCap: number = LOOK_REPORT_DAILY_CAP,
 ): Promise<PickFlowOutcome> {
   const denied = await requirePaid(profiles, user, now);
   if (denied !== undefined) return denied;
@@ -41,7 +42,7 @@ export async function putLookResult(
   const existing = await store.readHighlightFlag(catalogueCoffeeId);
   const source = existing === undefined ? await highlightSourceOf(store, catalogueCoffeeId) : undefined;
   if (existing === undefined && source === undefined) return { result: empty(404), error: 'ItemNotFoundError' };
-  if ((await store.reserveLookReport(user, LOOK_REPORT_DAILY_CAP)) === 'caller_cap') return { result: empty(429), error: 'LookReportCapReached' };
+  if ((await store.reserveLookReport(user, dailyCap)) === 'caller_cap') return { result: empty(429), error: 'LookReportCapReached' };
   await store.setHighlightQuality(catalogueCoffeeId, result, source, now, 'phones');
   return { result: empty(204) };
 }
