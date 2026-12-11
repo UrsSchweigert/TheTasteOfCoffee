@@ -97,7 +97,7 @@ final class HighlightBulkTest {
 
     /// Runs to the end of the candidates, the limit or a stop. Returns when finished (tests await it).
     func run() async {
-        await BagLookSource.$current.withValue("bulk") {
+        await BagLookLogSource.$current.withValue("bulk") {
             await runRows()
         }
     }

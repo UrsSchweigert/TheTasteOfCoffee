@@ -467,7 +467,7 @@ final class HighlightLookReportsTests: XCTestCase {
         XCTAssertEqual(BagLookLog.serverClass(of: APIError.serviceUnavailable), "5xx")
         XCTAssertEqual(BagLookLog.serverClass(of: APIError.unexpectedStatus(302)), "3xx")
         XCTAssertEqual(BagLookLog.serverClass(of: APIError.transport(.timedOut)), "failed")
-        XCTAssertEqual(BagLookLog.serverClass(of: RequestFailed()), "failed")
+        XCTAssertEqual(BagLookLog.serverClass(of: URLError(.notConnectedToInternet)), "failed")
         XCTAssertEqual(BagLookLog.errorClass(of: APIError.notFound), "notFound")
     }
 

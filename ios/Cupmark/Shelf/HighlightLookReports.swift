@@ -207,7 +207,7 @@ struct HighlightIdleTester {
     /// the ids tried to completion.
     @discardableResult
     func run(_ candidates: [API.HighlightLookCandidate], shuffled: Bool = true) async -> [String] {
-        await BagLookSource.$current.withValue("idle") {
+        await BagLookLogSource.$current.withValue("idle") {
             await testCandidates(candidates, shuffled: shuffled)
         }
     }

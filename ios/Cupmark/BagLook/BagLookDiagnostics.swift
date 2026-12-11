@@ -44,7 +44,7 @@ struct BagLookRun: Sendable {
 
 /// The source of a look for the look log (M7-T155): set by the caller around the work with `$current.withValue`, so
 /// that the work of a task is named by where it was asked from ("bulk", "idle", "home card", "shelf").
-enum BagLookSource {
+enum BagLookLogSource {
     @TaskLocal static var current = "shelf"
 }
 
@@ -164,7 +164,7 @@ final class BagLookLog: @unchecked Sendable {
             let coffee = imageID.flatMap { coffeeByImage[$0] }
             let look = Look(
                 time: now,
-                source: BagLookSource.current,
+                source: BagLookLogSource.current,
                 coffeeID: coffee,
                 imageID: imageID,
                 outcome: BagLookLog.outcome(of: run, gaveUp: gaveUp),
@@ -179,7 +179,7 @@ final class BagLookLog: @unchecked Sendable {
     /// A picture that could not be read: no work ran.
     func addNotRead(imageID: String?, now: Date = Date()) {
         locked {
-            append(Line.look(Look(time: now, source: BagLookSource.current, coffeeID: nil, imageID: imageID, outcome: "picture not read", packageShare: nil, farShare: nil, label: false)))
+            append(Line.look(Look(time: now, source: BagLookLogSource.current, coffeeID: nil, imageID: imageID, outcome: "picture not read", packageShare: nil, farShare: nil, label: false)))
         }
     }
 
@@ -383,8 +383,9 @@ struct BagLookLogHeader: Equatable {
     static func deviceIdentifier() -> String {
         var system = utsname()
         uname(&system)
+        // utsname.machine is 256 bytes long.
         let machine = withUnsafePointer(to: &system.machine) { pointer in
-            pointer.withMemoryRebound(to: CChar.self, capacity: MemoryLayout.size(ofValue: system.machine)) { String(cString: $0) }
+            pointer.withMemoryRebound(to: CChar.self, capacity: 256) { String(cString: $0) }
         }
         return machine.isEmpty ? "unknown" : machine
     }

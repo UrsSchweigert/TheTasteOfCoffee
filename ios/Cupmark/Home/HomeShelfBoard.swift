@@ -402,7 +402,7 @@ private struct HomeShelfPlank: View {
             guard onScreen else {
                 return
             }
-            await BagLookSource.$current.withValue("home card") {
+            await BagLookLogSource.$current.withValue("home card") {
                 await looks.load(item.imageID, read: read)
             }
         }
