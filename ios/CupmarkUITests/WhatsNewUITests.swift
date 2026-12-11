@@ -40,8 +40,9 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertTrue(screen(in: again).waitForExistence(timeout: 30), "What's new did not show again at the next start")
     }
 
-    /// M14-T55: the sheet shows the newest release of the notes file in the build (here release 3), not the first
-    /// release's lines that every build showed while the lines were looked up by the unchanged short version.
+    /// M14-T55: the sheet shows the newest release of the notes file in the build, not the first release's lines that
+    /// every build showed while the lines were looked up by the unchanged short version. The expected words are the
+    /// newest release's first line in `WhatsNewNotes.json` (release 9, M7-T152); update them with each new release.
     @MainActor
     func testTheSheetShowsTheNewestReleaseOfTheBuild() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, reset, hidden, "0.0.1 (1)"])
@@ -49,7 +50,7 @@ final class WhatsNewUITests: XCTestCase {
         let lines = app.descendants(matching: .any).matching(identifier: "whats-new-line")
         XCTAssertTrue(lines.firstMatch.waitForExistence(timeout: 5))
         let first = lines.element(boundBy: 0).label
-        XCTAssertTrue(first.contains("A roaster's coffee opens again"), "the newest release: '\(first)'")
+        XCTAssertTrue(first.contains("A bag on the shelf gets a colour and a label from its picture"), "the newest release: '\(first)'")
         XCTAssertFalse(first.contains("Rate faster"), "not the first release's lines")
     }
 
