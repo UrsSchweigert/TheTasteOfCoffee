@@ -91,7 +91,7 @@ final class AddBagFlowTests: XCTestCase {
     /// M14-T64: the effect's state is dropped only after the burst is over (with a tail), never before.
     func testTheEffectStateIsDroppedOnlyAfterTheBurstIsOver() {
         XCTAssertEqual(BagBurst.endsAfterSave, BagBurst.afterScroll + BagBurst.duration + 0.5, accuracy: 0.0001)
-        XCTAssertGreaterThanOrEqual(BagBurst.endsAfterSave - BagBurst.afterScroll - BagBurst.duration, 0.5)
+        XCTAssertGreaterThanOrEqual(BagBurst.endsAfterSave - BagBurst.afterScroll - BagBurst.duration, 0.5 - 0.0001)
     }
 
     func testTheParticlesAreManyBeansAndSparklesThrownUp() {
