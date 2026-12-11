@@ -11,8 +11,9 @@
 //   `Cache-Control: private, no-store` (CoffeeDB text).
 // - 503: the feature or lookups are off or not set up, the source is paused, or
 //   CoffeeDB cannot be asked and no pick exists for the day.
-// - The one query is the optional `country_id` (ADR 0095): `country_id` and `is_default_list` tell which list
-//   was served. Any other query, or a body, is 400 (the router).
+// - The queries are the optional `country_id` (ADR 0095): `country_id` and `is_default_list` tell which list
+//   was served; and the optional `look_limit` (M7-T150, 1 to 100, default 30): how many look candidates to carry.
+//   Any other query, or a body, is 400 (the router).
 import type { DailyService } from '../coffeedb/daily.ts';
 import { countryCodeOfId, countryId } from '../coffeedb/ids.ts';
 import { CatalogueDailySchema } from '../generated/contract.ts';
@@ -33,10 +34,11 @@ export async function getCatalogueDaily(
   coffeeDb: CoffeeDbDependencies | undefined,
   now: Date,
   askedCountryId?: string,
+  lookLimit?: number,
 ): Promise<PickFlowOutcome> {
   if (daily === undefined) return UNAVAILABLE;
   const countryCode = askedCountryId === undefined ? undefined : countryCodeOfId(askedCountryId);
-  const found = await daily.get(now, { countryCode });
+  const found = await daily.get(now, { countryCode, lookLimit });
   if (found.kind !== 'ok') return UNAVAILABLE;
   const pictures = coffeeDb !== undefined && (await picturesAreOn(coffeeDb));
   const body = {

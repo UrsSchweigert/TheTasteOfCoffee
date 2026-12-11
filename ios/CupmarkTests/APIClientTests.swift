@@ -368,6 +368,7 @@ final class APIClientTests: XCTestCase {
             case .listRankings: allowedQuery = ["cursor", "limit", "origin", "process", "roast_level", "method", "price_band"]
             case .getBeanTopRecipes: allowedQuery = ["method"]
             case .listRoasters: allowedQuery = ["country_id", "cursor", "limit"]
+            case .getCatalogueDaily: allowedQuery = ["country_id", "look_limit"]
             default: allowedQuery = ["cursor", "limit"]
             }
             XCTAssertTrue(Set(query(of: request).keys).isSubset(of: allowedQuery), name)
@@ -618,6 +619,19 @@ final class APIClientTests: XCTestCase {
         items[index]["values"] = values
         page["items"] = items
         return try JSONSerialization.data(withJSONObject: page)
+    }
+
+    func testOnlyTheTestRowAsksForOneHundredLookCandidatesAndNormalCallersSendNoLookLimit() async throws {
+        let daily = API.CatalogueDaily(date: try XCTUnwrap(API.CalendarDate(year: 2026, month: 12, day: 7)), nextChangeAt: try XCTUnwrap(API.Timestamp(millisecondsSince1970: 1_796_688_000_000)), coffees: [])
+        let body = try encoded(daily)
+        let server = try StubServer { _ in StubResponse(status: 200, body: body) }
+        let client = makeClient(server)
+
+        _ = await HighlightBulkTest.liveFetch(client: client)()
+        _ = try await client.getCatalogueDaily()
+
+        XCTAssertEqual(server.requests.map(query(of:)), [["look_limit": "100"], [:]], "the row asks for 100; every other caller sends none (the server default is 30)")
+        XCTAssertEqual(Set(server.requests.map(\.path)), ["/catalogue_daily"])
     }
 
     func testAllBrewsFollowsTheCursorWithLimit100OverThreePages() async throws {

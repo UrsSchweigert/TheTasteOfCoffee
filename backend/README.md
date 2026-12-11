@@ -146,7 +146,7 @@ Configuration: `PICTURES_BUCKET` (a `cupmark-` bucket; `cupmark-catalogue-pictur
 
 ### "New today": the daily coffees (M7-T100; ADR 0073)
 
-`src/coffeedb/daily.ts`, `src/api/catalogue-daily.ts`, and the job's calls in `src/coffeedb/lookup.ts` (`DailySource`, the only code that calls the client). `GET /catalogue_daily` is free and token-gated, takes no query or body and never reads the user id: the answer is the same for everyone on a UTC day.
+`src/coffeedb/daily.ts`, `src/api/catalogue-daily.ts`, and the job's calls in `src/coffeedb/lookup.ts` (`DailySource`, the only code that calls the client). `GET /catalogue_daily` is free and token-gated (paid since ADR 0093), takes the optional queries `country_id` (ADR 0095) and `look_limit` (1 to 100, default 30, M7-T150) and no body, and never reads the user id: the three coffees are the same for everyone on a UTC day; the look candidates are the newest unflagged coffees with a picture, read from at most five cached source pages a day.
 
 | Case | Answer |
 | --- | --- |
