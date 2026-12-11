@@ -262,7 +262,8 @@ struct TestDataScreen: View {
             reporter: HighlightLookReporter(ledger: ledger, send: HighlightLookReporter.live(client: client)),
             looks: looks,
             read: { id in await pictures.data(for: id) },
-            fetch: HighlightBulkTest.liveFetch(client: client)
+            fetch: HighlightBulkTest.liveFetch(client: client),
+            isPaused: { pictures.isPaused }
         )
     }
 

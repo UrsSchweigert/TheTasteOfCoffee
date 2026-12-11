@@ -51,13 +51,43 @@ final class HighlightBulkTest {
     @ObservationIgnored private let read: NewTodayLooks.ReadPicture?
     @ObservationIgnored private let fetch: Fetch
     @ObservationIgnored private var task: Task<Void, Never>?
+    /// Whether the picture loader is paused (M7-T157): a 429 or a lost network. Then the run waits, it does not burn
+    /// through the list with pictures that cannot be read.
+    @ObservationIgnored private let isPaused: @MainActor () -> Bool
+    @ObservationIgnored private let sleep: @MainActor (TimeInterval) async throws -> Void
+    @ObservationIgnored private let pauseBudget: TimeInterval
+    @ObservationIgnored private let pauseStep: TimeInterval
 
-    init(ledger: HighlightDayLedger, reporter: HighlightLookReporter, looks: NewTodayLooks, read: NewTodayLooks.ReadPicture?, fetch: @escaping Fetch) {
+    /// The longest the run waits for one pause to end (M7-T157); after that the run stops and keeps what it did.
+    static let pauseBudget: TimeInterval = 40
+    /// The wait is made in steps of this length, so a stop or a cancel is seen at once.
+    static let pauseStep: TimeInterval = 1
+
+    /// The real wait: a cancellable sleep.
+    static let sleepFor: @MainActor (TimeInterval) async throws -> Void = { seconds in
+        try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+    }
+
+    init(
+        ledger: HighlightDayLedger,
+        reporter: HighlightLookReporter,
+        looks: NewTodayLooks,
+        read: NewTodayLooks.ReadPicture?,
+        fetch: @escaping Fetch,
+        isPaused: @escaping @MainActor () -> Bool = { false },
+        sleep: @escaping @MainActor (TimeInterval) async throws -> Void = HighlightBulkTest.sleepFor,
+        pauseBudget: TimeInterval = HighlightBulkTest.pauseBudget,
+        pauseStep: TimeInterval = HighlightBulkTest.pauseStep
+    ) {
         self.ledger = ledger
         self.reporter = reporter
         self.looks = looks
         self.read = read
         self.fetch = fetch
+        self.isPaused = isPaused
+        self.sleep = sleep
+        self.pauseBudget = pauseBudget
+        self.pauseStep = max(pauseStep, 0.001)
         done = ledger.bulkTried.count
     }
 
@@ -102,6 +132,27 @@ final class HighlightBulkTest {
         }
     }
 
+    /// Waits while the picture loader is paused, in steps, for at most `pauseBudget` (M7-T157). False when the run was
+    /// cancelled or the pause outlasted the budget: the run then stops, and what it did is kept.
+    private func waitForPauseToEnd() async -> Bool {
+        var waited: TimeInterval = 0
+        while isPaused() {
+            guard waited < pauseBudget else {
+                return false
+            }
+            do {
+                try await sleep(pauseStep)
+            } catch {
+                return false
+            }
+            guard !Task.isCancelled else {
+                return false
+            }
+            waited += pauseStep
+        }
+        return true
+    }
+
     /// The row's run, named "bulk" in the look log (M7-T155).
     private func runRows() async {
         phase = .running
@@ -129,11 +180,16 @@ final class HighlightBulkTest {
                     stopped = true
                     break
                 }
+                // A paused loader reads no picture (M7-T157): wait for the pause to end, then this coffee is asked.
+                guard await waitForPauseToEnd() else {
+                    stopped = true
+                    break
+                }
                 reporter.know(imageID: candidate.imageId, coffeeID: candidate.catalogueCoffeeId)
                 await looks.load(candidate.imageId, read: read)
                 looks.flushPending()
-                // Cancelled, still pending, or a picture or the work that failed (no verdict, M7-T149): not counted and not
-                // reported, so a later run tries it again.
+                // Cancelled, still pending, a picture or the work that failed (no verdict, M7-T149), or a picture not read
+                // because the loader was paused (M7-T157): not counted and not reported, so a later run tries it again.
                 guard looks.isSettled(candidate.imageId), let good = looks.verdict(candidate.imageId), ledger.markBulkTried(candidate.catalogueCoffeeId) else {
                     continue
                 }
