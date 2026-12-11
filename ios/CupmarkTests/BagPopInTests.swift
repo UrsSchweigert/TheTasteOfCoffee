@@ -196,6 +196,17 @@ final class BagPopInTests: XCTestCase {
         XCTAssertEqual(machine.phase, .popping(.label), "ghost, then the pop")
     }
 
+    func testAStockBagOfAnAlreadyPoppedPictureGetsNoGhostWhenItsLookIsMadeAgain() {
+        ledger.insert("picture:old")
+        var machine = BagPopInMachine(input: .none, key: "picture:old", ledger: ledger)
+        machine.receive(.making, key: "picture:old", ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown, "a popped key goes straight to shown: no ghost")
+        machine.graceElapsed()
+        XCTAssertEqual(machine.phase, .shown)
+        machine.receive(.finished(.label), key: "picture:old", ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown, "and no pop either")
+    }
+
     func testAFailureThenMakingAgainShowsNoGhost() {
         var machine = BagPopInMachine(input: .making, key: "picture:f", ledger: ledger)
         machine.graceElapsed()

@@ -208,10 +208,15 @@ struct BagPopInMachine: Equatable {
                 failed = true
             }
         case .making:
-            // A bag first drawn as stock whose look is made now: the ghost shows as for any bag being made.
+            // A bag first drawn as stock whose look is made now: the ghost shows as for any bag being made. A key that
+            // was popped already (another view, a return from the background) is shown finished, with no ghost and no pop.
             if phase == .plain && !failed {
-                phase = .waiting
-                ghostReady = false
+                if let key, ledger.contains(key) {
+                    phase = .shown
+                } else {
+                    phase = .waiting
+                    ghostReady = false
+                }
             }
         case .finished(let kind):
             switch phase {
