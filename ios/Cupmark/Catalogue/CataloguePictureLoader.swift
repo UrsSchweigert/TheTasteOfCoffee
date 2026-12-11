@@ -177,9 +177,6 @@ final class CataloguePictureLoader {
         return decoded(data, key: sizedKey, maxPixelSize: maxPixelSize)
     }
 
-    /// The picture's bytes, for the bag look of a "New today" card (M7-T108): from memory, else by the same one request
-    /// per id as `image(for:maxPixelSize:)`, under the same rules (unknown ids, pauses, Low Data Mode). Nil for the
-    /// placeholder. Nothing is written anywhere.
     /// Whether the server answered 404 for this picture id in this session (M7-T161): its copy expired or the id is gone.
     func isUnknown(_ imageID: String) -> Bool {
         guard let id = ResourceID(imageID) else {
@@ -188,6 +185,9 @@ final class CataloguePictureLoader {
         return unknown.contains(id.rawValue)
     }
 
+    /// The picture's bytes, for the bag look of a "New today" card (M7-T108): from memory, else by the same one request
+    /// per id as `image(for:maxPixelSize:)`, under the same rules (unknown ids, pauses, Low Data Mode). Nil for the
+    /// placeholder. Nothing is written anywhere.
     func data(for imageID: String?) async -> Data? {
         guard let imageID, let id = ResourceID(imageID) else {
             return nil

@@ -965,6 +965,32 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertEqual(pictureReads.values.count, 2, "each id is asked once, and the known 404 is not asked again")
     }
 
+    /// A refusal of the re-read (no access any more) is treated like a refused first read: the session does not ask again.
+    func testARefusedRereadIsNotAskedAgainInThisSession() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        holdPickedCoffee(in: store, imageID: Self.pickedPictureID)
+        let coffeeReads = Counter()
+        let pictureReads = RequestLog()
+        let server = try StubServer { request in
+            if request.path.hasSuffix("/catalogue_coffees/\(Self.pickedCoffeeID)") {
+                coffeeReads.add()
+                return StubResponse(status: 403)
+            }
+            pictureReads.add(request.path)
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: pictureClient(server))
+        await refresh(library, entry.localID, client: pictureClient(server))
+
+        XCTAssertNil(library.look(of: entry.localID), "the stock bag")
+        XCTAssertEqual(coffeeReads.value, 1, "the re-read is asked once")
+        XCTAssertEqual(pictureReads.values.count, 1, "the picture is asked once")
+    }
+
     private static let pickedCoffeeID = "01JD0000000000000000000CF1"
     private static let pickedPictureID = "01JD0000000000000000000PC1"
 

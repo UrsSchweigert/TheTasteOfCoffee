@@ -60,6 +60,11 @@ final class BagLookLibrary {
     /// The catalogue coffees whose answer was read again after a 404 for their picture (M7-T161): at most once per coffee
     /// for the session, so nothing loops.
     @ObservationIgnored private var rereadCoffees: Set<String> = []
+    /// The whole pictures decoded for the shelf, by picture id (M7-T161): two bags of one coffee share one decode. Memory
+    /// only, ends with the store.
+    @ObservationIgnored private var shelfPictures: [String: CGImage] = [:]
+    /// The longest side of a whole picture on the shelf: a shelf bag is small on screen.
+    static let shelfPhotoPixelSize = 320
 
     init(store: AccountStore, files: BagLookStore?, maker: BagLookMaker, now: @escaping () -> Date = { Date() }, diagnostics: BagLookDiagnostics = .shared) {
         self.store = store
@@ -134,6 +139,7 @@ final class BagLookLibrary {
         looks = [:]
         photoBatch.cancel()
         photos = [:]
+        shelfPictures = [:]
         keys = [:]
     }
 
@@ -371,7 +377,14 @@ final class BagLookLibrary {
                     imageID = freshID
                     data = await loader.data(for: freshID)
                 }
+            } catch APIError.notFound, APIError.entitlementRequired, APIError.unauthorized {
+                // Refused as a first read is: not for this session.
+                failed.insert(key)
+                return
             } catch {
+                // The re-read did not run to an answer (cancelled, or the network): it does not count, so the next try reads
+                // again (M7-T161).
+                rereadCoffees.remove(coffeeID)
                 if !Task.isCancelled {
                     loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
                 }
@@ -390,6 +403,7 @@ final class BagLookLibrary {
         let maker = maker
         // The whole picture is kept where the bag has no front to show, or the look is a fallback or poor (M7-T161): the
         // stock bag then carries the whole picture, as a "New today" card and the coffee page do.
+        let shared = shelfPictures[imageID]
         let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?, photo: CGImage?) in
             let run = maker.run(from: data, source: key)
             guard let record = run.record else {
@@ -397,8 +411,11 @@ final class BagLookLibrary {
             }
             let look = BagLook(record)
             let whole = look == nil || look?.label == nil || look?.isFallback == true
-            let photo = whole ? BagLookMaker.decode(data, maxPixelSize: NewTodayLooks.photoPixelSize) : nil
+            let photo = whole ? (shared ?? BagLookMaker.decode(data, maxPixelSize: BagLookLibrary.shelfPhotoPixelSize)) : nil
             return (run, look, photo)
+        }
+        if let photo = made.photo {
+            shelfPictures[imageID] = photo
         }
         diagnostics.made(made.run)
         BagLookLog.shared.add(imageID: imageID, run: made.run, gaveUp: made.run.record == nil && (couldNotRunCount[key] ?? 0) + 1 >= BagLookDiagnostics.couldNotRunLimit)
