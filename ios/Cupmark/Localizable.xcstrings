@@ -18042,16 +18042,16 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "While a bag's look is being made, its place on the bag shows a soft outline." } }
       }
     },
-    "whats_new.r18.line1" : {
-      "comment" : "What's new, line 1 of release 18 (M7-T129, M14-T51): the app is now called Mokiva, and its name on Home is a signature.",
+    "whats_new.r19.line1" : {
+      "comment" : "What's new, line 1 of release 19 (M7-T129, M14-T51): the app is now called Mokiva, and its name on Home is a signature.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : { "stringUnit" : { "state" : "translated", "value" : "Die App heißt jetzt Mokiva. Auf der Startseite steht ihr Name als handgeschriebene Unterschrift." } },
         "en" : { "stringUnit" : { "state" : "translated", "value" : "The app is now called Mokiva. On Home, its name is a handwritten signature." } }
       }
     },
-    "whats_new.r18.line2" : {
-      "comment" : "What's new, line 2 of release 18 (M7-T129): on Home, a word after the name shows Trial or Premium.",
+    "whats_new.r19.line2" : {
+      "comment" : "What's new, line 2 of release 19 (M7-T129): on Home, a word after the name shows Trial or Premium.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : { "stringUnit" : { "state" : "translated", "value" : "Auf der Startseite zeigt ein Wort nach dem Namen, ob du Trial oder Premium hast." } },

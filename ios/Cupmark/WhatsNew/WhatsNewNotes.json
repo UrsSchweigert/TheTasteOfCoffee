@@ -104,10 +104,10 @@
       "lines": ["whats_new.r17.line1", "whats_new.r17.line2"]
     },
     {
-      "release": 18,
+      "release": 19,
       "date": "2026-12-11",
       "tasks": ["M7-T129", "M14-T51"],
-      "lines": ["whats_new.r18.line1", "whats_new.r18.line2"]
+      "lines": ["whats_new.r19.line1", "whats_new.r19.line2"]
     }
   ]
 }
