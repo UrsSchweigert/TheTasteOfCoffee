@@ -133,7 +133,7 @@ describe('the daily job', () => {
     await s.flag(7, 'poor', 'de');
     const log: HighlightJobLogLine[] = [];
     const line = await run(s, log);
-    expect(line).toMatchObject({ flags: 10, good: 8, countries: 2, written: 2, existing: 0 });
+    expect(line).toMatchObject({ flags: 10, good: 8, countries: 2, global: 1, written: 3, existing: 0 });
     expect(log).toHaveLength(1);
     const de = await s.store.readPreparedList('de', DATE);
     const fr = await s.store.readPreparedList('fr', DATE);
@@ -151,7 +151,7 @@ describe('the daily job', () => {
     await run(s);
     const before = JSON.stringify([...s.table.items.entries()]);
     const again = await run(s);
-    expect(again).toMatchObject({ written: 0, existing: 1 });
+    expect(again).toMatchObject({ written: 0, existing: 2 });
     expect(JSON.stringify([...s.table.items.entries()])).toBe(before);
     await s.flag(5);
     await run(s);
@@ -176,6 +176,9 @@ describe('the daily job', () => {
       setHighlightCountry: s.store.setHighlightCountry.bind(s.store),
       writePreparedList: s.store.writePreparedList.bind(s.store),
       replacePreparedList: s.store.replacePreparedList.bind(s.store),
+      readPreparedScopes: s.store.readPreparedScopes.bind(s.store),
+      setPreparedScopes: s.store.setPreparedScopes.bind(s.store),
+      deletePreparedList: s.store.deletePreparedList.bind(s.store),
     };
     await expect(runHighlightJob({ store: broken, now: NOW, log: () => undefined })).rejects.toThrow('scan failed');
     expect(s.table.puts).toBe(puts);
@@ -188,7 +191,7 @@ describe('the daily job', () => {
     await s.flag(2, 'good', null);
     await s.store.writeRoaster(roasterId(slugOf(1)), { kind: 'ok', value: { slug: slugOf(1), name: 'Made Up', city: undefined, countryCode: 'fr', website: undefined } }, NOW);
     const line = await run(s);
-    expect(line).toMatchObject({ good: 2, countries: 1, written: 1 });
+    expect(line).toMatchObject({ good: 2, countries: 1, global: 1, written: 2 });
     expect((await s.store.readPreparedList('fr', DATE))?.map((e) => e.catalogueCoffeeId)).toStrictEqual([idOf(1)]);
     expect((await s.store.readHighlightFlag(idOf(1)))?.countryCode).toBe('fr');
     expect((await s.store.readHighlightFlag(idOf(2)))?.countryCode).toBeUndefined();
@@ -391,20 +394,32 @@ describe('GET /catalogue_daily with a prepared list', () => {
     expect(await s.store.readDailyPick('de', DATE)).toBeUndefined();
   });
 
-  it('serves the default list (Germany) when the country has none, or none was asked, and an old app gets it too', async () => {
+  it('serves the global list (all countries, M7-T153, not Germany) when no country is asked or the asked one has none', async () => {
     const s = apiSetup();
-    for (let n = 1; n <= 4; n += 1) await s.flag(n, 'good', 'de');
+    // Three good coffees of two countries: the cold display data of the three (coffee and roaster each) stays within the job's cap of ten calls.
+    for (let n = 1; n <= 2; n += 1) await s.flag(n, 'good', 'de');
+    await s.flag(11, 'good', 'fr');
     await runHighlightJob({ store: s.store, now: NOW, log: () => undefined });
+    const globalNames = ((await s.store.readPreparedList('global', DATE)) ?? []).map((e) => `Coffee ${String(Number(e.coffeeId.slice(-12)))} Example`);
+    expect(globalNames).toHaveLength(3);
     const unknown = await s.get(`country_id=${countryId('jp')}`);
-    expect(unknown.body).toMatchObject({ country_id: countryId('de'), is_default_list: true });
+    expect(unknown.body).toMatchObject({ is_default_list: true });
+    expect(unknown.body).not.toHaveProperty('country_id');
     const none = await s.get();
-    expect(none.body).toMatchObject({ country_id: countryId('de'), is_default_list: true });
-    expect(names(none.body)).toStrictEqual(names(unknown.body));
+    expect(none.body).toMatchObject({ is_default_list: true });
+    expect(none.body).not.toHaveProperty('country_id');
+    expect(names(none.body)).toStrictEqual(globalNames);
+    expect(names(unknown.body)).toStrictEqual(globalNames);
     const notACountry = await s.get('country_id=AAAAAAAAAAAAAAAAAAAAAAAAAA');
     expect(notACountry.body).toMatchObject({ is_default_list: true });
+    expect(notACountry.body).not.toHaveProperty('country_id');
+    // A country with a list of its own gets that list, and only that one.
+    const fr = await s.get(`country_id=${countryId('fr')}`);
+    expect(fr.body).toMatchObject({ country_id: countryId('fr'), is_default_list: false });
+    expect(names(fr.body)).toStrictEqual(((await s.store.readPreparedList('fr', DATE)) ?? []).map((e) => `Coffee ${String(Number(e.coffeeId.slice(-12)))} Example`));
     const de = await s.get(`country_id=${countryId('de')}`);
     expect(de.body).toMatchObject({ country_id: countryId('de'), is_default_list: false });
-    expect(names(de.body)).toStrictEqual(names(none.body));
+    expect(names(de.body)).toStrictEqual(((await s.store.readPreparedList('de', DATE)) ?? []).map((e) => `Coffee ${String(Number(e.coffeeId.slice(-12)))} Example`));
   });
 
   it('serves a prepared list with one read per country list and no source call for a cached coffee', async () => {
@@ -417,7 +432,7 @@ describe('GET /catalogue_daily with a prepared list', () => {
     expect(s.calls).toHaveLength(after);
   });
 
-  it('falls back to the first-request build when no list is prepared for the day (job not run, or empty pool)', async () => {
+  it('falls back to the first-request build (the German pick of ADR 0073) when no list is prepared for the day (job not run, or empty pool)', async () => {
     const s = apiSetup();
     const result = await s.get(`country_id=${countryId('fr')}`);
     expect(result.status).toBe(200);

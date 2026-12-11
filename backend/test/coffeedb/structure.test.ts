@@ -52,6 +52,7 @@ const COFFEEDB_BUILDERS: Readonly<Record<string, () => Key>> = {
   coffeeDbDailyJobKey: () => keys.coffeeDbDailyJobKey('2026-12-07'),
   coffeeDbHighlightFlagKey: () => keys.coffeeDbHighlightFlagKey(COFFEE),
   coffeeDbHighlightListKey: () => keys.coffeeDbHighlightListKey('de', '2026-12-07'),
+  coffeeDbHighlightDayKey: () => keys.coffeeDbHighlightDayKey('2026-12-07'),
   coffeeDbHourBudgetKey: () => keys.coffeeDbHourBudgetKey(new Date('2026-12-06T10:20:30Z')),
   coffeeDbPauseKey: () => keys.coffeeDbPauseKey(),
   coffeeDbPictureKey: () => keys.coffeeDbPictureKey(pictureId('https://images.example/coffee.jpg')),

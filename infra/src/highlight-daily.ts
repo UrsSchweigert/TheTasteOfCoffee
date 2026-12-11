@@ -33,6 +33,16 @@ export const HIGHLIGHT_DAILY_TABLE_ACTIONS = [
   'dynamodb:Query',
   'dynamodb:UpdateItem',
 ] as const;
+/**
+ * The dev wipe of the phones' good flags (M7-T153): DeleteItem only, on the same table, granted on the dev stage only (the
+ * prod role has no delete at all). The statement is `TableWipe`; the job never deletes anything else.
+ */
+export const HIGHLIGHT_DAILY_WIPE_ACTIONS = ['dynamodb:DeleteItem'] as const;
+/**
+ * The delete may touch only the Highlight's keys: the flags (`CDB#HIGHLIGHT`), the day's lists (`CDB#HIGHLIGHTLIST#<scope>#<date>`)
+ * and the day's index (`CDB#HIGHLIGHTDAY#<date>`). Every one starts with `CDB#HIGHLIGHT`; no cache, pick or user key does.
+ */
+export const HIGHLIGHT_DAILY_WIPE_LEADING_KEYS = ['CDB#HIGHLIGHT*'] as const;
 
 export function highlightDailyScheduleName(stage: StageName): string {
   return `${NAME_PREFIX}${stage}-highlight-daily`;
@@ -73,6 +83,16 @@ export class CupmarkHighlightDaily extends Construct {
           actions: [...HIGHLIGHT_DAILY_TABLE_ACTIONS],
           resources: [data.table.tableArn],
         }),
+        ...(stage === 'dev'
+          ? [
+              new iam.PolicyStatement({
+                sid: 'TableWipe',
+                actions: [...HIGHLIGHT_DAILY_WIPE_ACTIONS],
+                resources: [data.table.tableArn],
+                conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...HIGHLIGHT_DAILY_WIPE_LEADING_KEYS] } },
+              }),
+            ]
+          : []),
       ],
     });
 

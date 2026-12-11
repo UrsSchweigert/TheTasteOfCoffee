@@ -50,6 +50,8 @@ import {
   coffeeDbDailyPickKey,
   coffeeDbDailyPoolKey,
   coffeeDbHighlightFlagKey,
+  HIGHLIGHT_SCOPE_PATTERN,
+  coffeeDbHighlightDayKey,
   coffeeDbHighlightListKey,
   coffeeDbHighlightPoolPk,
   coffeeDbHourBudgetKey,
@@ -83,7 +85,7 @@ export const COFFEEDB_BATCH_ATTEMPTS = 3;
 const BATCH_BACKOFF_MS = 25;
 
 const SOURCE = 'coffeedb';
-const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY', lookReportDaily: 'LOOK_REPORT_DAILY', daily: 'CDB_DAILY', job: 'CDB_JOB', highlightFlag: 'CDB_HIGHLIGHT', highlightList: 'CDB_HIGHLIGHT_LIST' } as const;
+const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY', lookReportDaily: 'LOOK_REPORT_DAILY', daily: 'CDB_DAILY', job: 'CDB_JOB', highlightFlag: 'CDB_HIGHLIGHT', highlightList: 'CDB_HIGHLIGHT_LIST', highlightDay: 'CDB_HIGHLIGHT_DAY' } as const;
 
 export type CachedLookup<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' };
 
@@ -180,8 +182,25 @@ export const HIGHLIGHT_FLAG_ATTRIBUTES = ['pk', 'sk', 'type', 'source', 'catalog
 /** The part of the store the admin routes and the daily job use. */
 export type HighlightStore = Pick<
   CoffeeDbStore,
-  'readHighlightFlag' | 'listHighlightFlags' | 'setHighlightQuality' | 'setHighlightCountry' | 'readCoffee' | 'readRoaster' | 'writePreparedList' | 'replacePreparedList'
+  | 'readHighlightFlag'
+  | 'listHighlightFlags'
+  | 'setHighlightQuality'
+  | 'setHighlightCountry'
+  | 'readCoffee'
+  | 'readRoaster'
+  | 'writePreparedList'
+  | 'replacePreparedList'
+  | 'readPreparedScopes'
+  | 'setPreparedScopes'
+  | 'deletePreparedList'
 >;
+
+const highlightDayItem = z.object({
+  type: z.literal(ITEM.highlightDay),
+  source: z.literal(SOURCE),
+  date: z.string(),
+  scopes: z.array(z.string().regex(HIGHLIGHT_SCOPE_PATTERN)),
+});
 
 const highlightFlagItem = z.object({
   type: z.literal(ITEM.highlightFlag),
@@ -340,7 +359,8 @@ const epochSeconds = z.number().int().nonnegative();
 const dailyPickItem = z.object({
   type: z.enum([ITEM.daily, ITEM.highlightList]),
   source: z.literal(SOURCE),
-  country: z.string().regex(COUNTRY_CODE),
+  /** A country code, or `global` for the list of all countries (M7-T153). */
+  country: z.string().regex(HIGHLIGHT_SCOPE_PATTERN),
   date: z.string(),
   expires_at: epochSeconds,
   picks: z
@@ -835,7 +855,7 @@ export class CoffeeDbStore {
 
   // ---- the Highlight of the day (M7-T146; ADR 0095) ----
 
-  /** The list the daily job prepared for `country` and `date`, while it lives; undefined when there is none. Ids only. */
+  /** The list the daily job prepared for `country` (or `global`) and `date`, while it lives; undefined when there is none. Ids only. */
   public async readPreparedList(country: string, date: string): Promise<readonly DailyPickEntry[] | undefined> {
     const entries = await this.#readPick(coffeeDbHighlightListKey(country, date), ITEM.highlightList, country, date);
     return entries === undefined || entries.length === 0 ? undefined : entries;
@@ -849,6 +869,42 @@ export class CoffeeDbStore {
   public async writePreparedList(country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date): Promise<'written' | 'exists'> {
     if (entries.length < 1) throw new InvalidValuesError('an empty prepared list is never stored');
     return this.#writePick(coffeeDbHighlightListKey(country, date), ITEM.highlightList, country, date, entries, builtAt, false);
+  }
+
+  /** The scopes that have a prepared list of `date` (M7-T153), from the day's index item; none when there is no index. A corrupt index throws (fail closed). */
+  public async readPreparedScopes(date: string): Promise<readonly string[]> {
+    const raw = await this.#get(coffeeDbHighlightDayKey(date));
+    if (raw === undefined) return [];
+    const parsed = highlightDayItem.safeParse(raw);
+    if (!parsed.success || parsed.data.date !== date) throw new InvalidValuesError('the highlight day index does not decode');
+    return parsed.data.scopes;
+  }
+
+  /** Overwrites the day's index of prepared scopes (M7-T153). Ids only: the scope codes. */
+  public async setPreparedScopes(date: string, scopes: readonly string[]): Promise<void> {
+    const unique = [...new Set(scopes)].sort();
+    if (unique.some((scope) => !HIGHLIGHT_SCOPE_PATTERN.test(scope))) throw new InvalidValuesError('invalid highlight scope');
+    await this.#client.send(
+      new PutCommand({
+        TableName: this.#table,
+        Item: {
+          ...coffeeDbHighlightDayKey(date),
+          type: ITEM.highlightDay,
+          source: SOURCE,
+          date,
+          scopes: unique,
+          expires_at: dayEndSeconds(date),
+        },
+      }),
+    );
+  }
+
+  /**
+   * Deletes the day's prepared list of one scope (M7-T153). Only the dev replace calls it, for a scope with no good coffee left;
+   * deleting a list that is not there changes nothing.
+   */
+  public async deletePreparedList(scope: string, date: string): Promise<void> {
+    await this.#client.send(new DeleteCommand({ TableName: this.#table, Key: coffeeDbHighlightListKey(scope, date) }));
   }
 
   /**
@@ -885,6 +941,32 @@ export class CoffeeDbStore {
       start = page.LastEvaluatedKey;
     } while (start !== undefined);
     return flags;
+  }
+
+  /**
+   * Deletes every flag a phone set as `good` (M7-T153, the dev wipe of the job). Never an operator flag, never a `poor` one. Each
+   * delete is conditional on the flag still being the phones' good one. Returns how many were deleted; nothing else is written.
+   */
+  public async deletePhoneGoodFlags(): Promise<number> {
+    let deleted = 0;
+    for (const flag of await this.listHighlightFlags()) {
+      if (flag.quality !== 'good' || flag.by !== 'phones') continue;
+      try {
+        await this.#client.send(
+          new DeleteCommand({
+            TableName: this.#table,
+            Key: coffeeDbHighlightFlagKey(flag.catalogueCoffeeId),
+            ConditionExpression: 'attribute_exists(pk) AND flag_by = :phones AND quality = :good',
+            ExpressionAttributeValues: { ':phones': 'phones', ':good': 'good' },
+          }),
+        );
+        deleted += 1;
+      } catch (error) {
+        if (error instanceof ConditionalCheckFailedException) continue;
+        throw error;
+      }
+    }
+    return deleted;
   }
 
   /**
