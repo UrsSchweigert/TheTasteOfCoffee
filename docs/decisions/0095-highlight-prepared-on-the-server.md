@@ -92,3 +92,13 @@ Decided by the owner on 2026-12-11 (after the phone report of build 107: a pack 
 2. **A failed outline request is no outline.** A request that throws gives the fallback look, as a missing outline does. Only a picture that does not decode, or a missing bag art, is work that could not run. A bag that the bitmaps cannot tint or encode depends on the picture's colour, so it gives the empty, poor look (stage `pixels`).
 3. **Work that cannot run is not poor.** It is never reported. After three tries for one picture on a phone in one session the Highlight card is hidden on that phone for the session (not reported); the shelf keeps the stock bag after three tries until the next start.
 4. **A counter for the owner.** The Test data screen shows, on the phone and in memory only, how many pictures were read and not read, how many looks were good, fallback, poor and could not run, and the last stage that went wrong. No picture, no name, nothing sent.
+
+## Addendum 2026-12-11 (M7-T156): a refused page keeps the rest; the report cap per stage; the shelf reads
+
+Decided by the lead under ADR 0014 from the dev logs of 2026-12-11 (the owner's test phone got an empty candidate list after 08:51 UTC). No contract change, no new resource.
+
+1. **Cause.** The job's own counter (`DAILYJOB#<day>`, cap 10 source calls a day) reached 10 at 08:51:05 UTC: the pick's and the global list's cold reads and the candidate pages 200, 400 and 600. The candidates then needed page 800; its refusal is silent (no source call, so no log line), and the read gave up on all pages, so the list was empty although pages 0 to 600 were cached.
+2. **Candidates.** A page that cannot be read ends the read and keeps the lots of the pages before it. Each lot is seeded on its own: one that cannot be seeded is left out, the others stay. A failed flag read gives no candidates. One line per request, `coffeedb-candidates`, with the outcome, the pages read and the counts; an error is its class name only.
+3. **Report cap.** `LOOK_REPORT_DAILY_CAP` sets the look reports per account and UTC day (1 to 10000; unset or invalid: 30). The dev stage sets 1000 for the test phase; prod stays at 30. Only the API function serves the route.
+4. **Shelf reads.** The API role lacked `dynamodb:BatchGetItem`, used by the curated revisions since M8-T8 (commit 835ab834). Every shelf read and write answered 500 `AccessDeniedException` from 2026-12-10 11:18 UTC. The action is granted on the table; the permissions boundary already allowed it.
+5. **Open, not changed.** The job's cap of 10 is still spent by the pick and the global list before the candidates are read. A higher cap is a decision for the lead and the owner (point 3.6 of ADR 0073; point 7 of the M7-T153 addendum above).

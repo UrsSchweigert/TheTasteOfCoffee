@@ -91,6 +91,8 @@ export function coffeeDbKeyParameter(stage: StageName): string {
  * deletion's (ADR 0017): it deletes the `USER#<sub>` partition in pages of 25.
  */
 export const API_TABLE_ACTIONS = [
+  // BatchGetItem: the curated revisions of a shelf entry's beans (M8-T8, curatedRevisions); missing until M7-T156: every shelf read and shelf write answered 500 (AccessDeniedException) from 2026-12-10.
+  'dynamodb:BatchGetItem',
   'dynamodb:BatchWriteItem',
   'dynamodb:ConditionCheckItem',
   'dynamodb:DeleteItem',
@@ -251,6 +253,8 @@ export class CupmarkApi extends Construct {
         APPLE_ENVIRONMENTS: STAGE_SETTINGS[stage].appleEnvironments,
         // Owner 2026-12-11 (ADR 0072 addendum): dev only; prod sets nothing, so the default 200 applies.
         ...(STAGE_SETTINGS[stage].pictureDailyCap === undefined ? {} : { PICTURE_DAILY_CAP: STAGE_SETTINGS[stage].pictureDailyCap }),
+        // ADR 0095 addendum (M7-T156): the look reports' daily cap; the route is served by this function only (routes.ts).
+        ...(STAGE_SETTINGS[stage].lookReportDailyCap === undefined ? {} : { LOOK_REPORT_DAILY_CAP: STAGE_SETTINGS[stage].lookReportDailyCap }),
         ...(backend.subscriptionProducts === undefined ? {} : { SUBSCRIPTION_PRODUCTS: backend.subscriptionProducts }),
         ...(backend.placementDailyCap === undefined ? {} : { PLACEMENT_DAILY_CAP: backend.placementDailyCap }),
         ...(backend.feedbackDailyLimit === undefined ? {} : { FEEDBACK_DAILY_LIMIT: backend.feedbackDailyLimit }),

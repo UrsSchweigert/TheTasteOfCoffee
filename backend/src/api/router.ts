@@ -178,6 +178,8 @@ export interface ApiDependencies {
   readonly daily?: DailyService;
   /** The Highlight flags and the account's daily report count (M7-T146): PUT .../look_result. Absent: the route answers 404 after the entitlement check. */
   readonly lookReports?: LookResultStore;
+  /** The look reports per account and UTC day (LOOK_REPORT_DAILY_CAP, M7-T156). Absent: the contract's 30. */
+  readonly lookReportDailyCap?: number;
   /** The catalogue image store in the photo bucket; absent without a usable PHOTO_BUCKET (no copies, GET is 404). */
   readonly catalogueImages?: CatalogueImageStore;
   /** The picture service of CoffeeDB coffees (M7-T93): the switch, the way back, the bucket and the fetch. Absent: pictures are off (the route is 404). */
@@ -630,7 +632,9 @@ const pickFlowRoutes: Route[] = [
     handle: async ({ event, user, params, deps }) => {
       const body = noQuery(event) ? parseJsonBody(event, LookResultReportSchema) : undefined;
       if (body === undefined) return BAD_REQUEST;
-      return pickFlowOutcome(() => putLookResult(deps.store, deps.lookReports, user, params.catalogue_coffee_id ?? '', body.result, (deps.now ?? defaultNow)()));
+      return pickFlowOutcome(() =>
+        putLookResult(deps.store, deps.lookReports, user, params.catalogue_coffee_id ?? '', body.result, (deps.now ?? defaultNow)(), deps.lookReportDailyCap),
+      );
     },
   },
   {

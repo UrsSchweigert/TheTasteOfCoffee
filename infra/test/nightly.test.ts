@@ -53,6 +53,9 @@ describe('the stage settings in infra/src/config.ts', () => {
     expect(STAGE_SETTINGS.prod.nightlyScheduleEnabled).toBe(false);
     expect(STAGE_SETTINGS.dev.pictureDailyCap).toBe('1000');
     expect(STAGE_SETTINGS.prod.pictureDailyCap).toBeUndefined();
+    // The look reports' cap (M7-T156): 1000 on dev for the test phase, the contract's default (unset) on prod.
+    expect(STAGE_SETTINGS.dev.lookReportDailyCap).toBe('1000');
+    expect(STAGE_SETTINGS.prod.lookReportDailyCap).toBeUndefined();
   });
 
   it('are what the real app synthesises: no alarm and no topic by default, either stage', () => {

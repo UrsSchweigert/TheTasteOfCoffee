@@ -50,6 +50,8 @@
 //   (pictureCapFromEnv).
 // - PICTURE_DAILY_CAP: CoffeeDB picture copies per account and UTC day, 1 to 10000; unset or
 //   invalid means the default 200 (set to 1000 on the dev stage only).
+// - LOOK_REPORT_DAILY_CAP: look reports (PUT .../look_result) per account and UTC day, 1 to 10000;
+//   unset or invalid means the contract's 30 (lookReportCapFromEnv; 1000 on the dev stage only, ADR 0095 addendum M7-T156).
 //
 // Without a usable key the list routes answer 500 and issue or accept no
 // cursor; every other route keeps working. A failed read is retried after
@@ -73,6 +75,7 @@ export const ENV = {
   appleEnvironments: 'APPLE_ENVIRONMENTS',
   subscriptionProducts: 'SUBSCRIPTION_PRODUCTS',
   pictureDailyCap: 'PICTURE_DAILY_CAP',
+  lookReportDailyCap: 'LOOK_REPORT_DAILY_CAP',
 } as const;
 
 /** Open Food Facts fetches per user and UTC day when OFF_LOOKUP_CAP is not set (docs/05, Barcode lookup). */
@@ -104,6 +107,21 @@ export function pictureCapFromEnv(value: string | undefined): number | undefined
   if (!/^[1-9][0-9]{0,4}$/.test(trimmed)) return undefined;
   const cap = Number(trimmed);
   return cap <= MAX_PICTURE_DAILY_CAP ? cap : undefined;
+}
+
+/** The largest LOOK_REPORT_DAILY_CAP accepted. */
+export const MAX_LOOK_REPORT_DAILY_CAP = 10_000;
+
+/**
+ * LOOK_REPORT_DAILY_CAP (ADR 0095 addendum, M7-T156): the look reports per account and UTC day, a plain decimal
+ * 1..MAX_LOOK_REPORT_DAILY_CAP. Missing or invalid is undefined: the route's default (30, the contract's value) applies.
+ */
+export function lookReportCapFromEnv(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]{0,4}$/.test(trimmed)) return undefined;
+  const cap = Number(trimmed);
+  return cap <= MAX_LOOK_REPORT_DAILY_CAP ? cap : undefined;
 }
 
 /** Only parameters this project owns (CLAUDE.md, invariant 9). */
