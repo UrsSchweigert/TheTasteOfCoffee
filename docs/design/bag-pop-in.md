@@ -15,8 +15,8 @@ pop and hid the growing label; the ghost was up only 0.4 to 0.6 s. The fix, in t
 
 1. **No label and no name while the look is made.** In the waiting and ghost states the bag is drawn without its
    label, the name and the score (`BagPopInMachine.isMaking`). The label and the body appear with the pop.
-2. **The ghost is dark.** Fill: `Theme.ghostFill` (espresso at 35 %). Outline: `Theme.ghostOutline` (cream at 90 %,
-   2 pt). Shimmer: cream at 55 % at its peak (`Theme.ghostShimmerOpacity`). It reads on cream and on kraft bags.
+2. **The ghost is dark.** Fill: `Theme.ghostFill` (espresso at 35 %). Outline: `Theme.ghostOutline` (`Theme.busy`,
+   2 pt). Shimmer: `Theme.busy` at 55 % at its peak (`Theme.ghostShimmerOpacity`). It reads on cream and on kraft bags.
 3. **The pulse is brighter and wider.** Cream with the `plusLighter` blend, peak 85 % (`pulsePeakOpacity`), running
    12 % of the label's size past each edge (`pulseOutset`).
 4. **The body fades with the pop.** While the look is made the stock art the bag was drawn with stays
@@ -154,11 +154,17 @@ M14-T59 cache the looks are then finished at first draw, so nothing pops again.
 
 - A rounded rectangle on the label spot (`HomeSceneLayout.labelOrigin` and `labelSize`, or the photo label's frame
   for a bag that will carry a front), corner radius 6 % of the label's width.
-- Outline: `Theme.ghostOutline` (cream at 90 %), 2 pt, a soft edge (no dashes). Fill: `Theme.ghostFill` (espresso at
+- Outline: `Theme.ghostOutline` (`Theme.busy`, 2 pt), a soft edge (no dashes). Fill: `Theme.ghostFill` (espresso at
   35 %), so the ghost reads on cream labels and on kraft bags (M14-T62; the first build used cream and was invisible).
-- Shimmer: a diagonal band (20 degrees) of cream, clear at both ends, peak 55 % (`Theme.ghostShimmerOpacity`), 40 %
+- Shimmer: a diagonal band (20 degrees) of `Theme.busy`, clear at both ends, peak 55 % (`Theme.ghostShimmerOpacity`), 40 %
   of the label's width, masked to the ghost's shape, sweeping left to right.
-- Decoration only: no contrast rule applies, and the colour check is not touched. All of it is named in `Theme.swift`.
+- Colour (owner, 2026-12-11, M14-T62): the outline and the shimmer are `Theme.busy`, the one teal of the palette
+  (`#008287`), which means **loading or waiting only, never decoration** (ADR 0032 amendment). It is a non-text
+  graphic: 3:1 or more on espresso and on cream, checked in `scripts/check-ios-colours.mjs`. Kraft is not reached (about
+  1.7:1), so the dark fill under the outline carries the contrast there.
+- The light pulse stays cream with `plusLighter` (bright, whitish). It does not carry a teal rim: a rim would be
+  decoration in `Theme.busy`, which the owner's rule forbids. Owner to decide if a rim is wanted.
+- Other spinners and loading indicators are not converted to `Theme.busy` yet (follow-up).
 
 ## The burst
 

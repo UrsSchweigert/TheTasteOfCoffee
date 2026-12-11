@@ -45,6 +45,10 @@ enum Theme {
     /// Dark espresso (`#2A1810`, the same in both appearances): text on the amber pill and on the
     /// bag labels, and the opaque plate and title bar that cream text sits on (M2-T59).
     static let espresso = Color("Espresso")
+    /// The one teal (`#008287`, the same in both appearances, M14-T62): for loading or waiting states only, never
+    /// decoration. It marks a bag whose look is still being made (the ghost outline and shimmer). A non-text graphic:
+    /// 3:1 or more on espresso and on cream (`scripts/check-ios-colours.mjs`, `ThemeColourTests`).
+    static let busy = Color("Busy")
     /// The rating beans, the one amber that is not the main action's pill (M14-T42): light `#94560F` (5.66:1 on
     /// `Surface`), dark `#E8942A` (6.71:1). Amber means the score, the main action and the app's own mark, nothing else.
     static let amber = Color("Amber")
@@ -257,14 +261,14 @@ private struct MarblePlate: ViewModifier {
 }
 
 /// The ghost of a look being made (M14-T60, made visible in M14-T62): a dark espresso fill on the label spot, a bright
-/// cream outline and a cream shimmer. Dark, not cream, so it reads on cream labels and on kraft bags alike.
+/// outline and a shimmer in `Theme.busy`. Dark fill, so it reads on cream labels and on kraft bags alike.
 extension Theme {
     /// The espresso fill of a ghost (`espresso` at this strength).
     static let ghostFillOpacity = 0.35
-    /// The ghost's outline: cream at this strength, over the dark fill.
-    static let ghostOutlineOpacity = 0.9
+    /// The ghost's outline: `busy` at this strength, over the dark fill.
+    static let ghostOutlineOpacity = 1.0
     static let ghostOutlineWidth: CGFloat = 2
-    /// The shimmer band's brightest cream (clear at both ends).
+    /// The shimmer band's brightest `busy` (clear at both ends).
     static let ghostShimmerOpacity = 0.55
 
     static var ghostFill: Color {
@@ -272,16 +276,16 @@ extension Theme {
     }
 
     static var ghostOutline: Color {
-        cream.opacity(ghostOutlineOpacity)
+        busy.opacity(ghostOutlineOpacity)
     }
 }
 
-/// The shimmer band of a bag's ghost (M14-T60): cream, clear at both ends. Here, not in the bag view, because colours and
-/// gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.
+/// The shimmer band of a bag's ghost (M14-T60): `Theme.busy`, clear at both ends. Here, not in the bag view, because
+/// colours and gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.
 struct GhostShimmerBand: View {
     var body: some View {
         Rectangle()
-            .fill(LinearGradient(colors: [.clear, Theme.cream.opacity(Theme.ghostShimmerOpacity), .clear], startPoint: .leading, endPoint: .trailing))
+            .fill(LinearGradient(colors: [.clear, Theme.busy.opacity(Theme.ghostShimmerOpacity), .clear], startPoint: .leading, endPoint: .trailing))
     }
 }
 
