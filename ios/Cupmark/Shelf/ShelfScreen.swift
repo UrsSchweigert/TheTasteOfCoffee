@@ -800,6 +800,8 @@ struct ShelfScreen: View {
                 lookOf: { [library = store.bagLookLibrary] id in library.look(of: id) },
                 // The whole picture of a catalogue bag whose look has no front (M7-T161).
                 photoOf: { [library = store.bagLookLibrary] id in library.photo(of: id) },
+                // The ghost while a look is made, then the label pops in (M14-T60).
+                popInOf: { [library = store.bagLookLibrary] id in library.popIn(of: id, marker: "home-bag") },
                 // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
                 isInvitation: blocks.contains(.firstBagInvitation)
             )

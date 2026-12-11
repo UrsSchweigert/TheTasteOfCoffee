@@ -120,6 +120,7 @@ struct BagFigureComposition: Equatable {
 /// under it (the name on the strip, the score on a small plate in the photo's corner) or, where there is no good
 /// front, a cream label with bands of the second colour and the name and score where they always are. Without texts
 /// it is the front alone or, without a front, no label.
+@MainActor
 struct BagFigure: View {
     let choice: BagGraphicChoice
     /// The numbers of the shelf scene the bag is drawn with: its size and where the labels are.
@@ -137,51 +138,266 @@ struct BagFigure: View {
     /// The score's size: fixed, so it never shrinks below what reads on a bag (M2-T65).
     static let scoreSize: CGFloat = 11
 
+    /// Where the bag is in its pop-in (M14-T60): the source of its look (the key, whether it is being made).
+    let popIn: BagPopInSource
+    /// The pop-in's state: the ghost while the look is made, the arrival when it is ready, then shown.
+    @State private var machine: BagPopInMachine
+    /// The arrival's progress: 0 hidden, 1 shown (a spring may pass 1). Set to 0 before a look can pop in.
+    @State private var reveal: Double = 1
+    /// The pulse of light is passing over the label now.
+    @State private var pulsing = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    init(
+        choice: BagGraphicChoice,
+        layout: HomeSceneLayout,
+        title: String? = nil,
+        score: String? = nil,
+        photo: CGImage? = nil,
+        popIn: BagPopInSource = .still
+    ) {
+        self.choice = choice
+        self.layout = layout
+        self.title = title
+        self.score = score
+        self.photo = photo
+        self.popIn = popIn
+        let input = popIn.input(hasLook: choice.look != nil, lookHasLabel: choice.look?.label != nil, hasPhoto: photo != nil)
+        _machine = State(initialValue: BagPopInMachine(input: input, key: popIn.key, ledger: BagPopInLedger.shared))
+    }
+
     var body: some View {
         let composition = BagFigureComposition(choice, hasText: title != nil || score != nil, hasPhoto: photo != nil)
+        let input = popIn.input(hasLook: choice.look != nil, lookHasLabel: choice.look?.label != nil, hasPhoto: photo != nil)
         picture
             .frame(width: layout.bagWidth, height: layout.bagHeight)
             .allowsHitTesting(false)
             .overlay(alignment: .topLeading) {
-                switch composition.label {
-                case .photo:
-                    if let front = choice.look?.label {
-                        photoLabel(front: front)
+                labels(composition)
+            }
+            .overlay(alignment: .topLeading) {
+                ghostLayer
+            }
+            .overlay(alignment: .topLeading) {
+                pulseLayer(composition)
+            }
+            .frame(width: layout.bagWidth, height: layout.bagHeight)
+            .onChange(of: input) { _, newInput in
+                machine.receive(newInput, key: popIn.key, ledger: BagPopInLedger.shared)
+            }
+            .onChange(of: popIn.key) { _, newKey in
+                machine.receive(input, key: newKey, ledger: BagPopInLedger.shared)
+            }
+            .task(id: machine.phase) {
+                await runPhase(machine.phase)
+            }
+            .onAppear {
+                machine.arrivedOnScreen()
+            }
+            .onDisappear {
+                machine.leftScreen()
+            }
+    }
+
+    /// The labels of the bag, as its composition says. A look's label arrives with the pop-in (`revealed`); the
+    /// shelf's name and score are always drawn.
+    @ViewBuilder
+    private func labels(_ composition: BagFigureComposition) -> some View {
+        switch composition.label {
+        case .photo:
+            if let front = choice.look?.label {
+                revealed(.photo) {
+                    photoLabel(front: front)
+                }
+            }
+        case .front:
+            if let front = choice.look?.label {
+                revealed(.front) {
+                    frontLabel(front: front)
+                }
+            }
+        case .colour:
+            ZStack(alignment: .topLeading) {
+                if let look = choice.look {
+                    revealed(.colour) {
+                        colourLabel(accent: look.accent)
                     }
-                case .front:
-                    if let front = choice.look?.label {
-                        frontLabel(front: front)
-                    }
-                case .colour:
-                    ZStack(alignment: .topLeading) {
-                        if let look = choice.look {
-                            colourLabel(accent: look.accent)
-                        }
-                        plainLabel
-                    }
-                case .bare:
+                }
+                plainLabel
+            }
+        case .bare:
+            if let look = choice.look, look.hasPrintedLabel {
+                revealed(.bare) {
+                    bareLabel(body: look.body)
+                }
+            }
+        case .picture:
+            revealed(.picture) {
+                ZStack(alignment: .topLeading) {
+                    // Under the picture a tinted bag's printed label takes the body's colour, as without one.
                     if let look = choice.look, look.hasPrintedLabel {
                         bareLabel(body: look.body)
                     }
-                case .picture:
-                    ZStack(alignment: .topLeading) {
-                        // Under the picture a tinted bag's printed label takes the body's colour, as without one.
-                        if let look = choice.look, look.hasPrintedLabel {
-                            bareLabel(body: look.body)
-                        }
-                        if let photo {
-                            pictureLabel(photo)
-                        }
-                    }
-                case .pictureStrip:
                     if let photo {
-                        pictureStripLabel(photo)
+                        pictureLabel(photo)
                     }
-                case .plain:
-                    plainLabel
                 }
             }
-            .frame(width: layout.bagWidth, height: layout.bagHeight)
+        case .pictureStrip:
+            if let photo {
+                revealed(.pictureStrip) {
+                    pictureStripLabel(photo)
+                }
+            }
+        case .plain:
+            plainLabel
+        }
+    }
+
+    /// Wraps a look's label in the arrival: scaled from its start size and faded in, as the progress runs. Once shown
+    /// the progress is 1 and the label is drawn as it always was.
+    private func revealed<Content: View>(_ label: BagFigureComposition.Label, @ViewBuilder _ content: () -> Content) -> some View {
+        let frame = labelFrame(label)
+        let isWhole = label == .picture || label == .pictureStrip
+        let progress = machine.phase == .shown ? 1 : reveal
+        return content().modifier(
+            BagPopRevealEffect(
+                progress: progress,
+                startScale: isWhole ? BagPopInTiming.pictureStartScale : BagPopInTiming.labelStartScale,
+                anchor: UnitPoint(x: frame.midX / max(layout.bagWidth, 1), y: frame.midY / max(layout.bagHeight, 1)),
+                reduceMotion: reduceMotion
+            )
+        )
+    }
+
+    /// Where a label is drawn, in the bag's coordinates (the frames `labels` uses).
+    private func labelFrame(_ label: BagFigureComposition.Label) -> CGRect {
+        switch label {
+        case .photo, .pictureStrip:
+            return layout.photoLabelFrame
+        case .front:
+            return layout.frontLabelFrame
+        case .colour, .bare:
+            return layout.colourLabelFrame
+        case .picture:
+            return BagFigure.pictureFrame(for: choice, layout: layout)
+        case .plain:
+            return CGRect(origin: layout.labelOrigin, size: layout.labelSize)
+        }
+    }
+
+    /// The ghost on the label spot of the stock bag, while the look is made (`waiting` draws nothing yet).
+    private var ghostLayer: some View {
+        ZStack(alignment: .topLeading) {
+            if machine.phase == .ghost {
+                BagGhostOutline(frame: CGRect(origin: layout.labelOrigin, size: layout.labelSize), reduceMotion: reduceMotion)
+                    .transition(.opacity)
+            }
+            #if DEBUG
+            BagPopInMarker(showsGhost: machine.phase == .ghost, prefix: popIn.marker)
+            #endif
+        }
+        .frame(width: layout.bagWidth, height: layout.bagHeight)
+        .allowsHitTesting(false)
+        .animation(
+            machine.phase == .ghost
+                ? .easeInOut(duration: BagPopInTiming.ghostFadeIn)
+                : .easeOut(duration: BagPopInTiming.ghostFadeOut),
+            value: machine.phase == .ghost
+        )
+    }
+
+    /// The pulse of light over the label while it passes (once per bag per session, `BagPopInMachine`).
+    private func pulseLayer(_ composition: BagFigureComposition) -> some View {
+        ZStack(alignment: .topLeading) {
+            if pulsing {
+                BagPulseGlow(frame: labelFrame(composition.label))
+            }
+        }
+        .frame(width: layout.bagWidth, height: layout.bagHeight)
+        .allowsHitTesting(false)
+    }
+
+    /// The machine's work for a phase: the grace before the ghost, the ghost's minimum time, the arrival and its pulse.
+    /// A task per phase, cancelled when the phase changes or the bag leaves the screen.
+    private func runPhase(_ phase: BagPopInMachine.Phase) async {
+        switch phase {
+        case .waiting:
+            guard await sleep(BagPopInTiming.grace) else {
+                return
+            }
+            machine.graceElapsed()
+        case .ghost:
+            reveal = 0
+            guard await sleep(BagPopInTiming.ghostMinimum) else {
+                return
+            }
+            machine.ghostShownLongEnough(ledger: BagPopInLedger.shared)
+        case .plain:
+            reveal = 0
+        case .shown:
+            reveal = 1
+        case .popping(let kind):
+            await arrive(kind)
+        }
+    }
+
+    /// The arrival of a look: after its place in the batch's stagger, the label springs in; a label then gets the pulse
+    /// if one is free, and the pop ends.
+    private func arrive(_ kind: BagPopInKind) async {
+        let style = BagPopInStyle.arrival(kind: kind, reduceMotion: reduceMotion, pulseSwitchedOn: !BagBurst.isSkippedByLaunch)
+        let delay = BagPopInBudget.shared.reserveStart(now: ProcessInfo.processInfo.systemUptime)
+        var holdsPulse = false
+        // A cancelled arrival (the bag left the screen) never leaves its pulse or its place behind.
+        defer {
+            pulsing = false
+            if holdsPulse {
+                BagPopInBudget.shared.releasePulse()
+            }
+        }
+        guard await sleep(delay) else {
+            return
+        }
+        reveal = 0
+        let motion: Animation = style.spring
+            ? .spring(duration: BagPopInTiming.popSpringDuration, bounce: BagPopInTiming.popSpringBounce)
+            : .easeOut(duration: BagPopInTiming.reduceMotionFade)
+        withAnimation(motion) {
+            reveal = 1
+        }
+        var pulsed = false
+        if style.pulses {
+            guard await sleep(BagPopInTiming.pulseStart) else {
+                return
+            }
+            if BagPopInBudget.shared.acquirePulse() {
+                holdsPulse = true
+                pulsed = true
+                pulsing = true
+                guard await sleep(BagPopInTiming.pulseDuration) else {
+                    return
+                }
+                pulsing = false
+                BagPopInBudget.shared.releasePulse()
+                holdsPulse = false
+            }
+        }
+        if !pulsed {
+            guard await sleep(BagPopInTiming.popEnd) else {
+                return
+            }
+        }
+        machine.popEnded()
+    }
+
+    /// Sleeps `seconds`; false when the task was cancelled meanwhile.
+    private func sleep(_ seconds: TimeInterval) async -> Bool {
+        do {
+            try await Task.sleep(for: .seconds(seconds))
+            return !Task.isCancelled
+        } catch {
+            return false
+        }
     }
 
     @ViewBuilder
@@ -311,7 +527,7 @@ struct BagFigure: View {
 
     /// The room the whole picture has on the bag: on a look, where the front would be (it covers the art's printed
     /// label); on the stock art, inside the art's own label, where a name would be written, so the label frames it.
-    static func pictureFrame(for choice: BagGraphicChoice, layout: HomeSceneLayout) -> CGRect {
+    nonisolated static func pictureFrame(for choice: BagGraphicChoice, layout: HomeSceneLayout) -> CGRect {
         switch choice {
         case .look:
             return layout.frontLabelFrame
@@ -322,7 +538,7 @@ struct BagFigure: View {
 
     /// Where a picture of `size` is drawn in a box of `box`: whole, centred, with its own proportions (aspect fit).
     /// Empty for a picture or a box without a size.
-    static func fitted(_ size: CGSize, in box: CGSize) -> CGRect {
+    nonisolated static func fitted(_ size: CGSize, in box: CGSize) -> CGRect {
         guard size.width > 0, size.height > 0, box.width > 0, box.height > 0 else {
             return .zero
         }

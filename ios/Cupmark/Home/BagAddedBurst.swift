@@ -13,7 +13,8 @@ struct BagBurst: Equatable, Sendable {
     /// The highlight that replaces the particles with Reduce Motion, in seconds.
     static let highlightDuration: TimeInterval = 1.2
     /// Launch argument that skips the effect, so UI tests stay stable (not UI-test-only text, like the
-    /// carousel's `-CupmarkTilesPerPage`).
+    /// carousel's `-CupmarkTilesPerPage`). Since M14-T60 it also switches off the light pulse of a bag's pop-in
+    /// (`BagPopInStyle`): one switch for both, so the UI tests keep their screens still.
     static let skipArgument = "-CupmarkNoParticles"
 
     static var isSkippedByLaunch: Bool {

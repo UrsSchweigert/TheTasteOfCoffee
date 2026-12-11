@@ -256,6 +256,26 @@ private struct MarblePlate: ViewModifier {
     }
 }
 
+/// The shimmer band of a bag's ghost (M14-T60): cream, clear at both ends. Here, not in the bag view, because colours and
+/// gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.
+struct GhostShimmerBand: View {
+    var body: some View {
+        Rectangle()
+            .fill(LinearGradient(colors: [.clear, Theme.cream.opacity(0.18), .clear], startPoint: .leading, endPoint: .trailing))
+    }
+}
+
+/// The soft cream glow of a bag's pulse of light (M14-T60): a radial fade from the centre to clear. Decorative.
+struct PulseGlowFill: View {
+    let radius: CGFloat
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+            .fill(RadialGradient(colors: [Theme.cream, Theme.cream.opacity(0)], center: .center, startRadius: 0, endRadius: radius))
+    }
+}
+
 /// The espresso scrim over a nearby tile's roast photo (M2-T89): `Theme.nearbyScrimOpacity` at the leading edge, where
 /// the text starts, to `Theme.nearbyScrimEndOpacity` at the trailing edge. Here, not in the tile, because colours and
 /// gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.

@@ -16,10 +16,12 @@ struct BagGraphicView: View {
     let score: String?
     /// The whole picture of a catalogue bag with no front (M7-T161), drawn where the label is; nil otherwise.
     var photo: CGImage? = nil
+    /// The pop-in of the bag's look (M14-T60): the ghost while it is made, the arrival when it is ready.
+    var popIn: BagPopInSource = .still
 
     var body: some View {
         if layout.bagWidth > 0, layout.bagHeight > 0 {
-            BagFigure(choice: choice, layout: layout, title: title, score: score, photo: photo)
+            BagFigure(choice: choice, layout: layout, title: title, score: score, photo: photo, popIn: popIn)
                 .accessibilityElement(children: .ignore)
                 .accessibilityHidden(true)
                 .accessibilityIdentifier("shelf-entry-bag-graphic")

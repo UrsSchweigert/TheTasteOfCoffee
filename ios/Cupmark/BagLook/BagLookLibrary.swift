@@ -29,6 +29,13 @@ final class BagLookLibrary {
     /// The whole picture of a catalogue coffee's bag whose look has no front, is a fallback or is poor (M7-T161), by the
     /// bag's local id: drawn on the stock bag, in memory only (ADR 0072).
     private(set) var photos: [UUID: CGImage] = [:]
+    /// The bags whose look is still being made (M14-T60): the bag shows its ghost outline meanwhile. Published in the
+    /// same groups as the looks (`makingBatch`).
+    private(set) var making: Set<UUID> = []
+    /// The pop-in key of each bag's look, `picture:<image id>` for a catalogue picture and the source key otherwise
+    /// (M14-T60). Not observed: it is read with the look, which is published.
+    @ObservationIgnored private var popKeys: [UUID: String] = [:]
+    @ObservationIgnored private let makingBatch = LookBatch<UUID, Bool>()
 
     @ObservationIgnored private weak var store: AccountStore?
     @ObservationIgnored private let files: BagLookStore?
@@ -95,6 +102,27 @@ final class BagLookLibrary {
         photoBatch.onFlush = { [weak self] changes in
             self?.applyPhotos(changes)
         }
+        makingBatch.onFlush = { [weak self] changes in
+            self?.applyMaking(changes)
+        }
+    }
+
+    /// Whether the bag's look is still being made (M14-T60): a ghost, not a stock bag, is drawn meanwhile.
+    func isMaking(_ entry: UUID) -> Bool {
+        if let pending = makingBatch.pendingChange(for: entry) {
+            return pending ?? false
+        }
+        return making.contains(entry)
+    }
+
+    /// The pop-in key of the bag's look (M14-T60); nil before its look is known.
+    func popKey(of entry: UUID) -> String? {
+        popKeys[entry]
+    }
+
+    /// The pop-in source of a bag (M14-T60): its key and whether its look is being made.
+    func popIn(of entry: UUID, marker: String? = nil) -> BagPopInSource {
+        BagPopInSource(key: popKey(of: entry), making: isMaking(entry), marker: marker)
     }
 
     func look(of entry: UUID) -> BagLook? {
@@ -126,9 +154,24 @@ final class BagLookLibrary {
         paused = false
         for entry in entries where !queue.contains(entry) {
             queue.append(entry)
+            // A bag with a picture to read or make is being made from now (M14-T60); a bag without one never shows a ghost.
+            if hasPicture(entry) {
+                makingBatch.set(entry, true)
+            }
         }
         prioritize(first)
         startWorkerIfIdle()
+    }
+
+    /// Whether the bag has a picture its look can be made from: an own photo, or a catalogue coffee (M14-T60).
+    private func hasPicture(_ entry: UUID) -> Bool {
+        guard let store else {
+            return false
+        }
+        if BagPackagePhotoSource.candidates(ofShelfEntry: entry, in: store).first != nil {
+            return true
+        }
+        return BagLookLibrary.catalogueCoffeeID(of: entry, in: store) != nil
     }
 
     /// Puts the bags of `entries` that wait for a look first, in their order (M14-T59): the bags on screen.
@@ -196,6 +239,10 @@ final class BagLookLibrary {
         photos = [:]
         shelfPictures = [:]
         keys = [:]
+        makingBatch.cancel()
+        making = []
+        popKeys = [:]
+        BagPopInLedger.shared.clear()
     }
 
     private func work(_ round: Int) async {
@@ -205,6 +252,9 @@ final class BagLookLibrary {
             if Task.isCancelled {
                 break
             }
+            // Settled: a look that was published cleared the flag already; a bag that got no look (a failure waiting for
+            // its retry, no picture) is no longer being made, so it shows its stock bag and no ghost (M14-T60).
+            makingBatch.set(entry, false)
             if let index = queue.firstIndex(of: entry) {
                 queue.remove(at: index)
             }
@@ -219,12 +269,29 @@ final class BagLookLibrary {
 
     private func forget(_ entry: UUID) {
         keys[entry] = nil
+        popKeys[entry] = nil
         if looks[entry] != nil || looksBatch.pendingChange(for: entry) != nil {
             looksBatch.set(entry, nil)
         }
         if photos[entry] != nil || photoBatch.pendingChange(for: entry) != nil {
             photoBatch.set(entry, nil)
         }
+    }
+
+    /// Publishes a group of changes of the making flags in one assignment (M14-T60).
+    private func applyMaking(_ changes: [UUID: Bool?]) {
+        guard !isStopped else {
+            return
+        }
+        var next = making
+        for (entry, flag) in changes {
+            if flag == true {
+                next.insert(entry)
+            } else {
+                next.remove(entry)
+            }
+        }
+        making = next
     }
 
     /// Publishes a group of whole pictures in one assignment (M7-T161).
@@ -310,6 +377,10 @@ final class BagLookLibrary {
         }
         diagnostics.pictureRead()
         let maker = maker
+        // UI tests only: the pause runs before the work gate, per picture, in parallel with other pictures' pauses.
+        #if DEBUG
+        await BagLookUITestPause.pause()
+        #endif
         let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?) in
             let run = maker.run(from: data, source: key)
             guard let record = run.record else {
@@ -385,7 +456,8 @@ final class BagLookLibrary {
         // The look kept from the last 24 hours is shown at once, before any network read (M14-T59).
         if let kept = await keptCatalogueLook(coffeeID: coffeeID) {
             forget(entry)
-            publish(kept.look, photo: kept.photo, key: key, for: entry)
+            // Shown in this frame: a kept look is finished at first draw, with no ghost and no pop (M14-T60).
+            publish(kept.look, photo: kept.photo, key: key, for: entry, popKey: "picture:\(kept.imageID)", immediately: true)
             return
         }
         forget(entry)
@@ -427,11 +499,11 @@ final class BagLookLibrary {
         // while the page showed the package. The page's whole picture (M7-T161) is taken over the same way, with its look
         // when there is one, else the stock bag.
         if let madeOnPage = session.madeLook(pictureID: imageID) {
-            publish(madeOnPage, key: key, for: entry)
+            publish(madeOnPage, key: key, for: entry, popKey: "picture:\(imageID)")
             return
         }
         if let pagePhoto = session.madePhoto(pictureID: imageID) {
-            publish(nil, photo: pagePhoto, key: key, for: entry)
+            publish(nil, photo: pagePhoto, key: key, for: entry, popKey: "picture:\(imageID)")
             return
         }
         let loader = session.pictures(reading: client)
@@ -476,6 +548,10 @@ final class BagLookLibrary {
         // The whole picture is kept where the bag has no front to show, or the look is a fallback or poor (M7-T161): the
         // stock bag then carries the whole picture, as a "New today" card and the coffee page do. Only the finished look
         // shows it, never a stand-in while the look is made (owner, 2026-12-11: a ghost outline with shimmer waits instead).
+        // UI tests only: the pause runs before the work gate, per picture, in parallel with other pictures' pauses.
+        #if DEBUG
+        await BagLookUITestPause.pause()
+        #endif
         let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?, photo: CGImage?, photoData: Data?) in
             let run = maker.run(from: data, source: key)
             guard let record = run.record else {
@@ -514,23 +590,27 @@ final class BagLookLibrary {
         guard let look = made.look, look.label != nil, !look.isFallback else {
             // A poor, fallback or colours-only look: the stock bag with the whole picture (M7-T161). A poor look (no look at
             // all) is not tried again this session, as before; the picture stays on the bag.
-            publish(nil, photo: made.photo, key: key, for: entry)
+            publish(nil, photo: made.photo, key: key, for: entry, popKey: "picture:\(imageID)")
             if made.look == nil {
                 failed.insert(key)
             }
             return
         }
-        publish(look, key: key, for: entry)
+        publish(look, key: key, for: entry, popKey: "picture:\(imageID)")
     }
 
     /// The kept look of a catalogue coffee, read off the main actor (M14-T59). Nil when none is kept (or the switch is off).
-    private func keptCatalogueLook(coffeeID: String) async -> (look: BagLook?, photo: CGImage?)? {
+    private func keptCatalogueLook(coffeeID: String) async -> (look: BagLook?, photo: CGImage?, imageID: String)? {
         guard let cache = catalogueCache else {
             return nil
         }
         let pixels = BagLookLibrary.shelfPhotoPixelSize
-        return await Task.detached(priority: .utility) { () -> (look: BagLook?, photo: CGImage?)? in
-            cache.entry(for: coffeeID)?.shown(maxPixelSize: pixels)
+        return await Task.detached(priority: .utility) { () -> (look: BagLook?, photo: CGImage?, imageID: String)? in
+            guard let entry = cache.entry(for: coffeeID) else {
+                return nil
+            }
+            let shown = entry.shown(maxPixelSize: pixels)
+            return (shown.look, shown.photo, entry.imageID)
         }.value
     }
 
@@ -547,14 +627,23 @@ final class BagLookLibrary {
         return BagLookSource.key(of: source, ownData: ownData) == key
     }
 
-    private func publish(_ look: BagLook?, photo: CGImage? = nil, key: String, for entry: UUID) {
+    /// Publishes the settled look of a bag. `popKey` names the look for the pop-in (M14-T60); the source key by default.
+    /// `immediately` shows it in this frame instead of at the next group (a kept look, which must not show a ghost first).
+    private func publish(_ look: BagLook?, photo: CGImage? = nil, key: String, for entry: UUID, popKey: String? = nil, immediately: Bool = false) {
         guard !isStopped else {
             return
         }
         keys[entry] = key
+        popKeys[entry] = popKey ?? key
         looksBatch.set(entry, look)
         if photo != nil || photos[entry] != nil || photoBatch.pendingChange(for: entry) != nil {
             photoBatch.set(entry, photo)
+        }
+        makingBatch.set(entry, false)
+        if immediately {
+            looksBatch.flush()
+            photoBatch.flush()
+            makingBatch.flush()
         }
     }
 
