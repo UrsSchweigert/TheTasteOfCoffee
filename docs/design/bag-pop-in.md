@@ -1,4 +1,4 @@
-# Bag pop-in: a ghost while the look is made, then the label pops in (M14-T58)
+# Bag pop-in: a ghost while the look is made, then the label pops in (M14-T60)
 
 Owner, 2026-12-11: "instead of showing an incomplete bag and completing it later, an animation of where something
 should be and then popping it in, preferably with particle effects."
