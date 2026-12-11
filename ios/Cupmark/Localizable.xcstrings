@@ -17423,7 +17423,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Beutel im Regal bekommt Farbe und Etikett aus seinem Bild, wenn der Umriss der Packung nicht gefunden wird, zum Beispiel bei einer Packung auf Weiß."
+            "value" : "Auch wenn der Umriss der Packung nicht gefunden wird, bekommt der Beutel im Regal Farbe und Etikett aus seinem Bild."
           }
         },
         "en" : {
