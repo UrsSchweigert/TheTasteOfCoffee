@@ -138,6 +138,90 @@ final class HighlightLookReportsTests: XCTestCase {
         XCTAssertEqual(ledger.remainingBudget, 10)
     }
 
+    // MARK: - The Test data row "Test 100 coffees" (M7-T147)
+
+    private func candidates(_ range: Range<Int>) -> [API.HighlightLookCandidate] {
+        range.map { index in API.HighlightLookCandidate(catalogueCoffeeId: "c\(index)", imageId: "p\(index)") }
+    }
+
+    private func bulk(_ ledger: HighlightDayLedger, sent: Sent, offered: [API.HighlightLookCandidate], read: @escaping NewTodayLooks.ReadPicture = { _ in Data([1, 2, 3]) }) -> HighlightBulkTest {
+        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        return HighlightBulkTest(ledger: ledger, reporter: reporter(ledger, sent: sent), looks: looks, read: read, fetch: { offered })
+    }
+
+    func testTheRowStopsAtOneHundredAndReportsEachCoffeeOnce() async {
+        let sent = Sent()
+        let ledger = ledger()
+        let test = bulk(ledger, sent: sent, offered: candidates(0..<130))
+        await test.run()
+        XCTAssertEqual(test.done, 100)
+        XCTAssertEqual(test.total, 100)
+        XCTAssertEqual(test.phase, .finished(stopped: false))
+        await waitForSent(sent, count: 100)
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(sent.all.count, 100)
+        XCTAssertEqual(Set(sent.all).count, 100, "one report per coffee")
+        await bulk(ledger, sent: sent, offered: candidates(0..<130)).run()
+        XCTAssertEqual(ledger.bulkTried.count, 100, "the limit holds on a later run")
+    }
+
+    func testTheRowSkipsIdsAlreadyTriedByTheBudgetOrTheRow() async {
+        let sent = Sent()
+        let ledger = ledger()
+        XCTAssertTrue(ledger.markTried("c0"))
+        XCTAssertTrue(ledger.markBulkTried("c1"))
+        let test = bulk(ledger, sent: sent, offered: candidates(0..<5))
+        await test.run()
+        XCTAssertEqual(ledger.bulkTried, ["c1", "c2", "c3", "c4"])
+        XCTAssertEqual(test.total, 4)
+        await waitForSent(sent, count: 3)
+        XCTAssertEqual(Set(sent.all.map { $0.prefix(2) }), ["c2", "c3", "c4"])
+    }
+
+    func testAStoppedRunResumesWithoutTestingACoffeeTwice() async {
+        let sent = Sent()
+        let ledger = ledger()
+        let offered = candidates(0..<20)
+        let test = bulk(ledger, sent: sent, offered: offered)
+        test.start()
+        test.stop()
+        for _ in 0..<100 where test.isRunning {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        XCTAssertEqual(test.phase, .finished(stopped: true))
+        let first = ledger.bulkTried
+        let resumed = bulk(ledger, sent: sent, offered: offered)
+        XCTAssertEqual(resumed.done, first.count, "a new session starts from what the ledger holds")
+        await resumed.run()
+        XCTAssertEqual(ledger.bulkTried.count, 20)
+        await waitForSent(sent, count: 20)
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertEqual(sent.all.count, 20)
+        XCTAssertEqual(Set(sent.all).count, 20, "no coffee twice")
+    }
+
+    func testFewerThanOneHundredCandidatesTestWhatIsThere() async {
+        let sent = Sent()
+        let test = bulk(ledger(), sent: sent, offered: candidates(0..<7))
+        await test.run()
+        XCTAssertEqual(test.done, 7)
+        XCTAssertEqual(test.total, 7)
+        XCTAssertEqual(test.phase, .finished(stopped: false))
+    }
+
+    func testTheRowDoesNotUseTheDailyBudget() async {
+        let ledger = ledger()
+        await bulk(ledger, sent: Sent(), offered: candidates(0..<30)).run()
+        XCTAssertEqual(ledger.remainingBudget, 10)
+        XCTAssertTrue(ledger.tried.isEmpty)
+        // The idle test skips what the row tried and still has its ten.
+        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        let tester = HighlightIdleTester(ledger: ledger, reporter: reporter(ledger, sent: Sent()), looks: looks, read: { _ in Data([1]) }, isIdle: { true })
+        let done = await tester.run(candidates(0..<40))
+        XCTAssertEqual(done.count, 10)
+        XCTAssertTrue(Set(done).isDisjoint(with: ledger.bulkTried))
+    }
+
     func testAnOldAnswerWithoutTheNewFieldsStillWorks() throws {
         let json = """
         {"date":"2026-12-11","next_change_at":"2026-12-12T00:00:00Z","coffees":[]}

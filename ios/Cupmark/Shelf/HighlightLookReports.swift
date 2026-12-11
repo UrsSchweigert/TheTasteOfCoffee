@@ -10,6 +10,10 @@ final class HighlightDayLedger: @unchecked Sendable {
     private static let dayKey = "cupmark.highlight.day"
     private static let reportedKey = "cupmark.highlight.reported"
     private static let triedKey = "cupmark.highlight.tried"
+    /// The ids tried by the Test data row "Test 100 coffees" (M7-T147): kept for good, not emptied at midnight.
+    private static let bulkKey = "cupmark.highlight.bulk"
+    /// The row tests at most this many coffees on a phone.
+    static let bulkLimit = 100
 
     private let defaults: UserDefaults
     private let now: () -> Date
@@ -30,6 +34,24 @@ final class HighlightDayLedger: @unchecked Sendable {
     /// The ids tried from the candidate list today.
     var tried: Set<String> {
         locked { Set(defaults.stringArray(forKey: HighlightDayLedger.triedKey) ?? []) }
+    }
+
+    /// The ids the Test data row tried (M7-T147). They do not use the day's budget.
+    var bulkTried: Set<String> {
+        locked { Set(defaults.stringArray(forKey: HighlightDayLedger.bulkKey) ?? []) }
+    }
+
+    /// Marks the id tried by the row; false when it was tried by the row or by today's budget, or the row's limit is reached.
+    func markBulkTried(_ id: String) -> Bool {
+        locked {
+            var ids = Set(defaults.stringArray(forKey: HighlightDayLedger.bulkKey) ?? [])
+            let today = Set(defaults.stringArray(forKey: HighlightDayLedger.triedKey) ?? [])
+            guard ids.count < HighlightDayLedger.bulkLimit, !today.contains(id), ids.insert(id).inserted else {
+                return false
+            }
+            defaults.set(Array(ids), forKey: HighlightDayLedger.bulkKey)
+            return true
+        }
     }
 
     var remainingBudget: Int {
@@ -148,7 +170,7 @@ struct HighlightIdleTester {
             return []
         }
         var done: [String] = []
-        let tried = ledger.tried
+        let tried = ledger.tried.union(ledger.bulkTried)
         let pool = candidates.filter { candidate in !tried.contains(candidate.catalogueCoffeeId) }
         for candidate in shuffled ? pool.shuffled() : pool {
             guard ledger.remainingBudget > 0, isIdle(), !Task.isCancelled else {
