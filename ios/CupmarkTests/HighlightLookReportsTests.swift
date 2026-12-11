@@ -92,11 +92,13 @@ final class HighlightLookReportsTests: XCTestCase {
         let sent = Sent()
         let ledger = ledger()
         let reporter = reporter(ledger, sent: sent)
-        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        // A picture with no package in it: the maker makes no look, a poor one, reported as such (M7-T149).
+        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision(maskRect: nil)))
         let candidates = (0..<14).map { index in
             API.HighlightLookCandidate(catalogueCoffeeId: "c\(index)", imageId: "p\(index)")
         }
-        let tester = HighlightIdleTester(ledger: ledger, reporter: reporter, looks: looks, read: { _ in Data([1, 2, 3]) }, isIdle: { true })
+        let photo = try BagLookFixtures.jpeg()
+        let tester = HighlightIdleTester(ledger: ledger, reporter: reporter, looks: looks, read: { _ in photo }, isIdle: { true })
         let first = await tester.run(candidates)
         XCTAssertEqual(first.count, 10)
         XCTAssertEqual(Set(first).count, 10, "ten different coffees")
@@ -109,7 +111,21 @@ final class HighlightLookReportsTests: XCTestCase {
         let next = await tester.run(candidates)
         XCTAssertEqual(next.count, 10)
         await waitForSent(sent, count: 14)
-        XCTAssertTrue(sent.all.allSatisfy { $0.hasSuffix(":poor") }, "an unreadable picture is reported poor")
+        XCTAssertTrue(sent.all.allSatisfy { $0.hasSuffix(":poor") }, "a picture with no look is reported poor")
+    }
+
+    /// M7-T149: a picture that did not load says nothing about the package. It is neither reported nor counted against
+    /// the day's budget, so the server's flag is not flipped by a failed read.
+    func testAPictureThatDidNotLoadIsNeitherReportedNorCounted() async {
+        let sent = Sent()
+        let ledger = ledger()
+        let reporter = reporter(ledger, sent: sent)
+        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        let tester = HighlightIdleTester(ledger: ledger, reporter: reporter, looks: looks, read: { _ in nil }, isIdle: { true })
+        let done = await tester.run([API.HighlightLookCandidate(catalogueCoffeeId: "c1", imageId: "p1")], shuffled: false)
+        XCTAssertEqual(done, [])
+        XCTAssertEqual(ledger.remainingBudget, HighlightDayLedger.dailyBudget)
+        XCTAssertEqual(sent.all, [])
     }
 
     func testNothingIsTriedWhileTheHomeIsCovered() async {
@@ -193,14 +209,15 @@ final class HighlightLookReportsTests: XCTestCase {
         XCTAssertEqual(test.phase, .finished(stopped: false))
     }
 
-    func testTheRowDoesNotUseTheDailyBudget() async {
+    func testTheRowDoesNotUseTheDailyBudget() async throws {
         let ledger = ledger()
         await bulk(ledger, sent: Sent(), offered: candidates(0..<30)).run()
         XCTAssertEqual(ledger.remainingBudget, 10)
         XCTAssertTrue(ledger.tried.isEmpty)
         // The idle test skips what the row tried and still has its ten.
         let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
-        let tester = HighlightIdleTester(ledger: ledger, reporter: reporter(ledger, sent: Sent()), looks: looks, read: { _ in Data([1]) }, isIdle: { true })
+        let photo = try BagLookFixtures.jpeg()
+        let tester = HighlightIdleTester(ledger: ledger, reporter: reporter(ledger, sent: Sent()), looks: looks, read: { _ in photo }, isIdle: { true })
         let done = await tester.run(candidates(0..<40))
         XCTAssertEqual(done.count, 10)
         XCTAssertTrue(Set(done).isDisjoint(with: ledger.bulkTried))
