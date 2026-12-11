@@ -18033,13 +18033,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Tüte, deren Aussehen noch entsteht, zeigt einen dunklen Umriss mit hellem Schimmer und noch kein Etikett."
+            "value" : "Eine Tüte, deren Aussehen noch entsteht, zeigt eine dunkle Fläche mit türkisem Umriss und Schimmer und noch kein Etikett."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A bag whose look is still being made shows a dark outline with a light shimmer, and no label yet."
+            "value" : "A bag whose look is still being made shows a dark patch with a teal outline and shimmer, and no label yet."
           }
         }
       }
