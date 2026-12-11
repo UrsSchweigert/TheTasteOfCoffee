@@ -502,4 +502,85 @@ final class HighlightLookReportsTests: XCTestCase {
         XCTAssertTrue(after.contains { $0.contains(" bulk coffee=c9 image=p9 outcome=poor: no front") && $0.contains("label=no") }, "colours only: \(after)")
         BagLookLog.shared.removeAll()
     }
+
+    // MARK: - The Test 100 row waits while pictures are paused (M7-T157)
+
+    /// A fake clock for the wait: a sleep moves it on, and the picture loader is paused until `pausedUntil`.
+    private final class PausedClock {
+        var elapsed: TimeInterval = 0
+        var pausedUntil: TimeInterval = 0
+        var readAt: [TimeInterval] = []
+        var isPaused: Bool { elapsed < pausedUntil }
+        func sleep(_ seconds: TimeInterval) {
+            elapsed += seconds
+        }
+    }
+
+    private func pausedBulk(_ ledger: HighlightDayLedger, clock: PausedClock, offered: [API.HighlightLookCandidate], budget: TimeInterval = 40, read: NewTodayLooks.ReadPicture? = nil) -> HighlightBulkTest {
+        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        let picture = try? BagLookFixtures.jpeg()
+        let reading: NewTodayLooks.ReadPicture = read ?? { _ in
+            clock.readAt.append(clock.elapsed)
+            return picture
+        }
+        return HighlightBulkTest(
+            ledger: ledger,
+            reporter: reporter(ledger, sent: Sent()),
+            looks: looks,
+            read: reading,
+            fetch: { offered },
+            isPaused: { clock.isPaused },
+            sleep: { seconds in clock.sleep(seconds) },
+            pauseBudget: budget,
+            pauseStep: 1
+        )
+    }
+
+    /// A pause at the start: the run waits for it to end, then asks each coffee; no picture is asked during the pause.
+    func testTheRowWaitsForAPauseToEndAndThenAsksEachCoffee() async {
+        let clock = PausedClock()
+        clock.pausedUntil = 5
+        let ledger = ledger()
+        let test = pausedBulk(ledger, clock: clock, offered: candidates(0..<3))
+        await test.run()
+        XCTAssertEqual(clock.readAt, [5, 5, 5], "no picture is asked while paused")
+        XCTAssertEqual(test.done, 3)
+        XCTAssertEqual(test.phase, .finished(stopped: false))
+    }
+
+    /// A pause longer than the budget: the run waits at most the budget (40 s), then stops; it burns through no list.
+    func testTheRowStopsAfterTheWaitBudgetWhenThePauseOutlastsIt() async {
+        let clock = PausedClock()
+        clock.pausedUntil = 1_000
+        let ledger = ledger()
+        let test = pausedBulk(ledger, clock: clock, offered: candidates(0..<3))
+        await test.run()
+        XCTAssertEqual(clock.elapsed, HighlightBulkTest.pauseBudget)
+        XCTAssertTrue(clock.readAt.isEmpty)
+        XCTAssertEqual(test.done, 0)
+        XCTAssertTrue(ledger.bulkTried.isEmpty, "nothing counted as tested")
+        XCTAssertEqual(test.phase, .finished(stopped: true))
+    }
+
+    /// A pause that starts during a load: that coffee is not counted (its picture was not read), and the run waits for
+    /// the pause before it asks the next one, which is counted.
+    func testACoffeeNotReadDuringAPauseIsNotCountedAndTheNextWaits() async {
+        let clock = PausedClock()
+        let ledger = ledger()
+        let picture = try? BagLookFixtures.jpeg()
+        var calls = 0
+        let test = pausedBulk(ledger, clock: clock, offered: candidates(0..<2), read: { _ in
+            calls += 1
+            if calls == 1 {
+                clock.pausedUntil = 30
+                return nil
+            }
+            clock.readAt.append(clock.elapsed)
+            return picture
+        })
+        await test.run()
+        XCTAssertEqual(ledger.bulkTried, ["c1"], "the coffee whose picture was not read is not tried")
+        XCTAssertEqual(clock.readAt, [30], "the next coffee is asked once the pause has ended")
+        XCTAssertEqual(test.done, 1)
+    }
 }

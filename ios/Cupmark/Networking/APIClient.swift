@@ -149,9 +149,12 @@ final class APIClient: Sendable {
             return .notFound
         case 429:
             return .throttled(retryAfterSeconds: response.retryAfterSeconds)
-        case 503:
+        case 500...599:
+            // Any 5xx is this one picture only (M7-T157): the server could not make it now (a write that kept racing, a
+            // fetch that failed). It never pauses the other pictures.
             return .unavailable
         default:
+            // Any other status is an answer too (for example 400 or 401): the loader shows the placeholder for this picture.
             throw APIError(status: response.status)
         }
     }

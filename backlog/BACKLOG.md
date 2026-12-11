@@ -9032,6 +9032,20 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - owner: ios-engineer
 - cause/fix: every row of a roaster's coffee list asked `GET /catalogue_pictures/{image_id}` (ADR 0072, 200 a day per account); the row now shows no picture (name and facts as before), and only the coffee's page loads its picture when it opens. The "Add to shelf" pick list is unchanged.
 
+### M7-T157 Pictures: a 5xx is one picture, not a pause; the Test 100 row waits for a pause; the picture route repeats a raced counter write, then 503
+- status: needs-mac-verification (iOS part; backend part tested on Linux with Vitest; branch `task/m7-t157-picture-500`, no PR yet)
+- owner: ios-engineer and backend-engineer (lead's investigation of the owner's phone log and CloudWatch, 2026-12-11; ADR 0095 addendum M7-T157)
+- evidence: during "Test 100 coffees" one `getCataloguePicture` answered 500 (`WriteConflictError`, three loads at once). The app paused all picture loading for 30 s on any non-200/404/429/503 status, so about 80 coffees were marked "picture not read" in one second; only about 20 were tested.
+- fix (iOS): `APIClient.cataloguePicture` maps any 5xx to `.unavailable` (that picture only, 10 minutes). The loader pauses all loading only for a transport error; any other thrown failure hides only its picture.
+- fix (iOS, bulk test): `HighlightBulkTest` waits while the picture loader is paused, in one-second steps, for at most 40 s; past that the run stops and keeps what it did. A coffee whose picture was not read is not counted (as before).
+- fix (server): the picture route repeats its call when the picture counter write races (`attempt`, three tries, the same as the other writes); still racing it answers 503 (`WriteConflictError` in the log), not 500. The cap rules are unchanged.
+- release note: release 12 (`whats_new.r12.line1` and `line2`, en and de).
+- acceptance:
+  - iOS unit tests: the 5xx mapping (500, 502, 503, 504 to `.unavailable`); a thrown server error hides one picture and does not pause; the bulk test waits for a pause and asks no picture during it; the wait stops after the budget; a coffee not read during a pause is not counted.
+  - Vitest: a raced picture counter write is repeated and served; a write that keeps racing answers 503 with three tries and counts nothing.
+  - `scripts/check-no-free-text.sh` passes; the smoke set is not run for this batch (the lead's call); the full UI suite is not run.
+- no contract change; no infra change; no new resource.
+
 ### M7-T156 Backend: the look candidates survive a refused page; the look-report cap is set per stage; the shelf reads get BatchGetItem
 - status: in-review (added 2026-12-11, owner's dev phone report and the dev logs; backend and infra only, branch `task/m7-t156-candidates-fix`, no PR)
 - owner: backend-engineer (lead's investigation, ADR 0095 addendum M7-T156)
