@@ -162,7 +162,8 @@ Chevrons stay system symbols: `chevron.right`, `.body.weight(.semibold)`, `Theme
 | Seal, "More Artisans" | caramel, 24 pt | roaster drum, row family (one meaning per icon) |
 | Globe | SF at `.title3`, caramel | SF through `ThemeIcon(.system("globe"), family: .row)`: same slot as the row icon, caramel |
 | Group, "Rankings" | caramel, 24 pt | unchanged (row family) |
-| "Cupmark" bean | the app icon | brand family, renamed `BrandAppBean`; unchanged look |
+| "Cupmark" bean | the app icon | brand family, renamed `BrandAppBean`; unchanged look; on the title plate (bean and signature) |
+| Handwritten name, title plate and sign-in header | white signature, 30 to 40 pt on Home, 56 to 84 pt at sign-in | brand family `BrandSignature` (M14-T51, ADR 0096): the picture as it is, never recoloured, only `BrandSignatureView` draws it |
 | Nearby tile badge | amber bean on espresso, 28 + 4 | source tile, 42 pt: roaster drum for Apple Maps places, coffeeDB mark for coffeeDB records |
 | Roaster page header mark | drum on 20 + 6 badge | source tile, 42 pt, coffeeDB mark (the page is a coffeeDB record) |
 | Trial banner hourglass | inherits; capsule at `Accent` 20 % | inline family in the line's `TextPrimary` (unchanged look, made explicit) |

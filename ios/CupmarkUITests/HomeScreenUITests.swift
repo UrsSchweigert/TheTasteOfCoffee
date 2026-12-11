@@ -43,7 +43,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["All bags"].waitForExistence(timeout: 15), "the list did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "the bag cards did not appear")
-        XCTAssertEqual(app.navigationBars.buttons.firstMatch.label, "Cupmark", "back returns to the title screen")
+        XCTAssertEqual(app.navigationBars.buttons.firstMatch.label, "Mokiva", "back returns to the title screen")
     }
 
     @MainActor
@@ -348,7 +348,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(settings.frame.minY, window.minY + 20 - 0.01, "below the status bar (exactly 20 points high on the small phone)")
         let scan = app.buttons["shelf-scan"]
         XCTAssertTrue(scan.waitForExistence(timeout: 10), "the scan tile, to compare against")
-        // M2-T123: the logo and "Cupmark" are at the left of the gear's row, the shelf starts below it.
+        // M2-T123: the logo and "Mokiva" are at the left of the gear's row, the shelf starts below it.
         let name = app.descendants(matching: .any).matching(identifier: "shelf-title").firstMatch
         XCTAssertTrue(name.exists, "the app's name in the top row")
         XCTAssertLessThan(name.frame.maxX, settings.frame.minX, "the name is left of the gear: \(name.frame), \(settings.frame)")
@@ -381,7 +381,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertEqual(app.navigationBars.count, 0, "no navigation bar on the title screen; it holds: \(barContents)")
         let heading = app.descendants(matching: .any).matching(identifier: "shelf-title").firstMatch
         XCTAssertTrue(heading.exists, "the title heading")
-        XCTAssertEqual(heading.label, "Cupmark")
+        XCTAssertEqual(heading.label, "Mokiva")
         // No bottom bar and no Statistics on the title screen itself.
         XCTAssertFalse(app.buttons["shelf-statistics"].exists, "no Statistics row on the title screen; the Your week card opens it")
         // The gallery icon is gone from the navigation bar (the gallery link is in the photo section).
@@ -391,7 +391,7 @@ final class HomeScreenUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 15), "Settings did not open")
         // The navigation title of the title screen is the back button's label.
         let back = app.navigationBars.buttons.firstMatch
-        XCTAssertEqual(back.label, "Cupmark", "the back button of Settings; identifier \(back.identifier)")
+        XCTAssertEqual(back.label, "Mokiva", "the back button of Settings; identifier \(back.identifier)")
         // M2-T76: the smoke check of the settings screen (it was AccessibilityVoiceOverTests.testSettingsAppear,
         // a launch of its own): the consent switch is on the screen, which is what that test waited for.
         // (Privacy is the second group since M14-T22: the first heading is there at once, the switch after a short scroll.)

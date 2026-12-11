@@ -116,11 +116,11 @@ final class ExportTests: XCTestCase {
     func testTheFileNameIsTheDayInTheDeviceCalendar() throws {
         // 2026-11-24 23:30 UTC is already the 25th in Berlin and still the 24th in UTC.
         let late = Date(timeIntervalSince1970: 1_795_563_000)
-        XCTAssertEqual(ExportFileStore.fileName(for: late, calendar: try calendar("Europe/Berlin")), "cupmark-export-2026-11-25.csv")
-        XCTAssertEqual(ExportFileStore.fileName(for: late, calendar: try calendar("UTC")), "cupmark-export-2026-11-24.csv")
+        XCTAssertEqual(ExportFileStore.fileName(for: late, calendar: try calendar("Europe/Berlin")), "mokiva-export-2026-11-25.csv")
+        XCTAssertEqual(ExportFileStore.fileName(for: late, calendar: try calendar("UTC")), "mokiva-export-2026-11-24.csv")
         XCTAssertEqual(
             ExportFileStore.fileName(for: Date(timeIntervalSince1970: 1_767_225_600), calendar: try calendar("UTC")),
-            "cupmark-export-2026-01-01.csv"
+            "mokiva-export-2026-01-01.csv"
         )
     }
 
@@ -131,7 +131,7 @@ final class ExportTests: XCTestCase {
         await model.export()
 
         let ready = try readyFile(model)
-        XCTAssertEqual(ready.url.lastPathComponent, "cupmark-export-2026-11-18.csv")
+        XCTAssertEqual(ready.url.lastPathComponent, "mokiva-export-2026-11-18.csv")
         XCTAssertEqual(try Data(contentsOf: ready.url), csvBytes)
         XCTAssertTrue(ready.url.standardizedFileURL.path(percentEncoded: false).hasPrefix(root.standardizedFileURL.path(percentEncoded: false)))
         XCTAssertFalse(ready.hasPendingChanges)

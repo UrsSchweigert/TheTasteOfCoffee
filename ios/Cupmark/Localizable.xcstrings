@@ -44,13 +44,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Von Cupmark abmelden?"
+            "value" : "Von Mokiva abmelden?"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign out of Cupmark?"
+            "value" : "Sign out of Mokiva?"
           }
         }
       }
@@ -260,13 +260,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du bleibst angemeldet, bis der Server das Löschen bestätigt. Wenn Cupmark geschlossen wird, geht das Löschen beim nächsten Öffnen weiter."
+            "value" : "Du bleibst angemeldet, bis der Server das Löschen bestätigt. Wenn Mokiva geschlossen wird, geht das Löschen beim nächsten Öffnen weiter."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You stay signed in until the server confirms the deletion. If Cupmark closes, the deletion goes on the next time you open it."
+            "value" : "You stay signed in until the server confirms the deletion. If Mokiva closes, the deletion goes on the next time you open it."
           }
         }
       }
@@ -314,13 +314,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Server war nicht erreichbar oder hat das Löschen noch nicht abgeschlossen. Cupmark versucht es automatisch erneut."
+            "value" : "Der Server war nicht erreichbar oder hat das Löschen noch nicht abgeschlossen. Mokiva versucht es automatisch erneut."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The server could not be reached or could not finish yet. Cupmark tries again by itself."
+            "value" : "The server could not be reached or could not finish yet. Mokiva tries again by itself."
           }
         }
       }
@@ -368,13 +368,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Melde dich mit dem Konto an, das du löschen wolltest, um das Löschen abzuschließen. Wenn du dich mit einem anderen Konto anmeldest, fragt Cupmark dich, bevor etwas gelöscht wird."
+            "value" : "Melde dich mit dem Konto an, das du löschen wolltest, um das Löschen abzuschließen. Wenn du dich mit einem anderen Konto anmeldest, fragt Mokiva dich, bevor etwas gelöscht wird."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in with the account you asked to delete to finish deleting it. If you sign in with a different account, Cupmark asks you before it deletes anything."
+            "value" : "Sign in with the account you asked to delete to finish deleting it. If you sign in with a different account, Mokiva asks you before it deletes anything."
           }
         }
       }
@@ -548,15 +548,31 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Anmeldung: Dein Cupmark-Konto wird entfernt, und dieses iPhone wird abgemeldet."
+            "value" : "Deine Anmeldung: Dein Mokiva-Konto wird entfernt, und dieses iPhone wird abgemeldet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your sign-in: your Cupmark account is removed, and this iPhone is signed out."
+            "value" : "Your sign-in: your Mokiva account is removed, and this iPhone is signed out."
           }
         }
+      }
+    },
+    "app.status.premium" : {
+      "comment" : "The word after the app's name on Home (M7-T129) for a paid subscription. The same word in English and German; the owner may change it here.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Premium" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Premium" } }
+      }
+    },
+    "app.status.trial" : {
+      "comment" : "The word after the app's name on Home (M7-T129) during the free month of the server. The same word in English and German; the owner may change it here.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Trial" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Trial" } }
       }
     },
     "app.title" : {
@@ -566,13 +582,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark"
+            "value" : "Mokiva"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark"
+            "value" : "Mokiva"
           }
         }
       }
@@ -1532,19 +1548,19 @@
       }
     },
     "bean.source.operator" : {
-      "comment" : "Under a bean detail set by the Cupmark team.",
+      "comment" : "Under a bean detail set by the Mokiva team.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Von Cupmark geprüft"
+            "value" : "Von Mokiva geprüft"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Checked by Cupmark"
+            "value" : "Checked by Mokiva"
           }
         }
       }
@@ -1586,7 +1602,7 @@
       }
     },
     "bean.unverified" : {
-      "comment" : "State of a bean not yet checked by the Cupmark team.",
+      "comment" : "State of a bean not yet checked by the Mokiva team.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1610,19 +1626,19 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Von Nutzern angelegt. Das Cupmark-Team hat sie noch nicht geprüft."
+            "value" : "Von Nutzern angelegt. Das Mokiva-Team hat sie noch nicht geprüft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added by users. The Cupmark team has not checked it yet."
+            "value" : "Added by users. The Mokiva team has not checked it yet."
           }
         }
       }
     },
     "bean.verified" : {
-      "comment" : "State of a bean checked by the Cupmark team.",
+      "comment" : "State of a bean checked by the Mokiva team.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -1646,13 +1662,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Das Cupmark-Team hat diesen Kaffee geprüft."
+            "value" : "Das Mokiva-Team hat diesen Kaffee geprüft."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Cupmark team has checked this coffee."
+            "value" : "The Mokiva team has checked this coffee."
           }
         }
       }
@@ -5102,13 +5118,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Food Facts kennt diesen Barcode. Bestätige, wenn er zu deiner Packung passt, dann kommt er als ungeprüfter Kaffee in den Cupmark-Katalog."
+            "value" : "Open Food Facts kennt diesen Barcode. Bestätige, wenn er zu deiner Packung passt, dann kommt er als ungeprüfter Kaffee in den Mokiva-Katalog."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Food Facts knows this barcode. Confirm if it matches your bag, and it is added to the Cupmark catalogue as an unverified coffee."
+            "value" : "Open Food Facts knows this barcode. Confirm if it matches your bag, and it is added to the Mokiva catalogue as an unverified coffee."
           }
         }
       }
@@ -5264,13 +5280,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Weder Cupmark noch Open Food Facts kennen diesen Barcode bisher. Beschreibe den Kaffee mit Auswahllisten."
+            "value" : "Weder Mokiva noch Open Food Facts kennen diesen Barcode bisher. Beschreibe den Kaffee mit Auswahllisten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neither Cupmark nor Open Food Facts knows this barcode yet. Describe the coffee with pick lists."
+            "value" : "Neither Mokiva nor Open Food Facts knows this barcode yet. Describe the coffee with pick lists."
           }
         }
       }
@@ -5606,13 +5622,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Brews in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
+            "value" : "Mokiva kann für jeden Kaffee Werte der Community zeigen, etwa durchschnittliche Bewertungen und die häufigsten Aromen. Diese Werte sehen Abonnentinnen und Abonnenten sowie Personen, die denselben Kaffee bewertet haben. Wenn du zustimmst, fließen alle deine bewerteten Brews in diese Werte ein, auch frühere, solange das Teilen an ist, zusammen mit der Zubereitungsart und den Rezeptwerten, aber nie mit deinem Namen oder deinem Konto. Die Werte eines Kaffees werden erst gezeigt, wenn ihn mindestens 3 verschiedene Personen bewertet haben. Schaltest du das Teilen aus, werden deine Bewertungen bei der nächsten erfolgreichen nächtlichen Aktualisierung wieder entfernt. Die Werte sind in der Regel bis zu einen Tag alt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark can show community figures for each coffee, such as average scores and the most common flavour notes. Subscribers, and people who rated the same coffee, see these figures. If you agree, then while sharing is on all your rated brews, including earlier ones, are counted into them, together with the brew method and recipe values, but never with your name or account. A coffee's figures are shown only once at least 3 different people have rated it. If you turn sharing off, your ratings are removed again at the next successful nightly update. The figures are usually up to a day old."
+            "value" : "Mokiva can show community figures for each coffee, such as average scores and the most common flavour notes. Subscribers, and people who rated the same coffee, see these figures. If you agree, then while sharing is on all your rated brews, including earlier ones, are counted into them, together with the brew method and recipe values, but never with your name or account. A coffee's figures are shown only once at least 3 different people have rated it. If you turn sharing off, your ratings are removed again at the next successful nightly update. The figures are usually up to a day old."
           }
         }
       }
@@ -6650,13 +6666,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Brew wurde mit einer neueren Version von Cupmark gespeichert. Aktualisiere die App, um seine Bewertung zu ändern."
+            "value" : "Dieser Brew wurde mit einer neueren Version von Mokiva gespeichert. Aktualisiere die App, um seine Bewertung zu ändern."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This brew was saved with a newer version of Cupmark. Update the app to change its rating."
+            "value" : "This brew was saved with a newer version of Mokiva. Update the app to change its rating."
           }
         }
       }
@@ -7640,13 +7656,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Erlaube Cupmark in den Einstellungen den Kamerazugriff, um Barcodes zu scannen, oder beschreibe den Kaffee mit Auswahllisten."
+            "value" : "Erlaube Mokiva in den Einstellungen den Kamerazugriff, um Barcodes zu scannen, oder beschreibe den Kaffee mit Auswahllisten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Allow camera access for Cupmark in Settings to scan barcodes, or describe the coffee with pick lists."
+            "value" : "Allow camera access for Mokiva in Settings to scan barcodes, or describe the coffee with pick lists."
           }
         }
       }
@@ -8810,13 +8826,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Schließe Cupmark und öffne die App erneut. Passiert das wieder, melde dich ab und wieder an."
+            "value" : "Schließe Mokiva und öffne die App erneut. Passiert das wieder, melde dich ab und wieder an."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Close Cupmark and open it again. If this keeps happening, sign out and in again."
+            "value" : "Close Mokiva and open it again. If this keeps happening, sign out and in again."
           }
         }
       }
@@ -8918,13 +8934,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Melde dich an, um deine Kaffees, Brews und Bewertungen zu speichern. Cupmark fragt weder nach deinem Namen noch nach deiner E-Mail-Adresse."
+            "value" : "Melde dich an, um deine Kaffees, Brews und Bewertungen zu speichern. Mokiva fragt weder nach deinem Namen noch nach deiner E-Mail-Adresse."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sign in to keep your coffees, brews and ratings. Cupmark does not ask for your name or your email address."
+            "value" : "Sign in to keep your coffees, brews and ratings. Mokiva does not ask for your name or your email address."
           }
         }
       }
@@ -9008,13 +9024,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Willkommen bei Cupmark"
+            "value" : "Willkommen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Welcome to Cupmark"
+            "value" : "Welcome"
           }
         }
       }
@@ -11762,13 +11778,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark kann Röstereien und Cafés in deiner Nähe zeigen. Die Suche läuft mit Apple Karten, solange die App geöffnet ist; deine Position wird nicht gespeichert und nicht an Cupmark gesendet."
+            "value" : "Mokiva kann Röstereien und Cafés in deiner Nähe zeigen. Die Suche läuft mit Apple Karten, solange die App geöffnet ist; deine Position wird nicht gespeichert und nicht an Mokiva gesendet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark can show roasters and coffee shops near you. The search runs with Apple Maps while the app is open; your position is not saved and not sent to Cupmark."
+            "value" : "Mokiva can show roasters and coffee shops near you. The search runs with Apple Maps while the app is open; your position is not saved and not sent to Mokiva."
           }
         }
       }
@@ -11852,13 +11868,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet die Einstellungen, in denen du den Standort für Cupmark erlauben kannst."
+            "value" : "Öffnet die Einstellungen, in denen du den Standort für Mokiva erlauben kannst."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens the Settings app, where you can allow your location for Cupmark."
+            "value" : "Opens the Settings app, where you can allow your location for Mokiva."
           }
         }
       }
@@ -11978,13 +11994,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Röstereien und Cafés werden mit Apple Karten gesucht, solange die App geöffnet ist, anhand deiner Position. Nichts wird gespeichert oder an Cupmark gesendet. Diese Auswahl bleibt auf diesem Gerät."
+            "value" : "Röstereien und Cafés werden mit Apple Karten gesucht, solange die App geöffnet ist, anhand deiner Position. Nichts wird gespeichert oder an Mokiva gesendet. Diese Auswahl bleibt auf diesem Gerät."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Roasters and coffee shops are looked up with Apple Maps while the app is open, using your position. Nothing is saved or sent to Cupmark. These choices stay on this phone."
+            "value" : "Roasters and coffee shops are looked up with Apple Maps while the app is open, using your position. Nothing is saved or sent to Mokiva. These choices stay on this phone."
           }
         }
       }
@@ -12482,13 +12498,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Nachricht geht nur an den Betreiber von Cupmark, nie an andere Personen."
+            "value" : "Deine Nachricht geht nur an den Betreiber von Mokiva, nie an andere Personen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your message goes to the operator of Cupmark only, never to other people."
+            "value" : "Your message goes to the operator of Mokiva only, never to other people."
           }
         }
       }
@@ -12536,13 +12552,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Betreiber von Cupmark liest deine Nachricht. Sie wird mit deinem Konto gespeichert und anderen Personen nie angezeigt."
+            "value" : "Der Betreiber von Mokiva liest deine Nachricht. Sie wird mit deinem Konto gespeichert und anderen Personen nie angezeigt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The operator of Cupmark reads your message. It is stored with your account and is never shown to other people."
+            "value" : "The operator of Mokiva reads your message. It is stored with your account and is never shown to other people."
           }
         }
       }
@@ -13328,13 +13344,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein Kauf ist bei Apple durchgegangen, aber Cupmark konnte ihn noch nicht bestätigen. Er wird erneut gesendet, sobald du online bist."
+            "value" : "Dein Kauf ist bei Apple durchgegangen, aber Mokiva konnte ihn noch nicht bestätigen. Er wird erneut gesendet, sobald du online bist."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your purchase went through with Apple, but Cupmark could not confirm it yet. It will be sent again when you are online."
+            "value" : "Your purchase went through with Apple, but Mokiva could not confirm it yet. It will be sent again when you are online."
           }
         }
       }
@@ -13346,13 +13362,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark hat diesen Kauf nicht akzeptiert. Er gehört möglicherweise zu einem anderen Cupmark-Konto."
+            "value" : "Mokiva hat diesen Kauf nicht akzeptiert. Er gehört möglicherweise zu einem anderen Mokiva-Konto."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark did not accept this purchase. It may belong to another Cupmark account."
+            "value" : "Mokiva did not accept this purchase. It may belong to another Mokiva account."
           }
         }
       }
@@ -14264,13 +14280,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Willkommen bei Cupmark"
+            "value" : "Willkommen bei Mokiva"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Welcome to Cupmark"
+            "value" : "Welcome to Mokiva"
           }
         }
       }
@@ -14462,13 +14478,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zwei Wege, Cupmark zu nutzen"
+            "value" : "Zwei Wege, Mokiva zu nutzen"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Two ways to use Cupmark"
+            "value" : "Two ways to use Mokiva"
           }
         }
       }
@@ -15902,13 +15918,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Um Röstereien nach Entfernung zu sortieren, nutzt Cupmark deine Position, solange die App geöffnet ist. Sie bleibt auf diesem Telefon und wird nie an Cupmark gesendet."
+            "value" : "Um Röstereien nach Entfernung zu sortieren, nutzt Mokiva deine Position, solange die App geöffnet ist. Sie bleibt auf diesem Telefon und wird nie an Mokiva gesendet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To sort roasters by distance, Cupmark uses your position while the app is open. It stays on this phone and is never sent to Cupmark."
+            "value" : "To sort roasters by distance, Mokiva uses your position while the app is open. It stays on this phone and is never sent to Mokiva."
           }
         }
       }
@@ -15938,13 +15954,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Standort ist für Cupmark ausgeschaltet, daher können Röstereien in deiner Nähe nicht gefunden werden. Du kannst ihn in der Einstellungen-App erlauben."
+            "value" : "Der Standort ist für Mokiva ausgeschaltet, daher können Röstereien in deiner Nähe nicht gefunden werden. Du kannst ihn in der Einstellungen-App erlauben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Location is off for Cupmark, so roasters near you cannot be found. You can allow it in the Settings app."
+            "value" : "Location is off for Mokiva, so roasters near you cannot be found. You can allow it in the Settings app."
           }
         }
       }
@@ -16028,13 +16044,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Ortstabelle von GeoNames, die in der App liegt, sortiert Röstereien nach Entfernung. Sie wird nur auf Ihrem Telefon genutzt; Ihre Position wird nie an Cupmark gesendet. Einen Ort, den die Tabelle nicht kennt, sucht Ihr Telefon bei Apple Karten, nur mit dem Ortsnamen und dem Land; die App fügt keine Position hinzu."
+            "value" : "Eine Ortstabelle von GeoNames, die in der App liegt, sortiert Röstereien nach Entfernung. Sie wird nur auf Ihrem Telefon genutzt; Ihre Position wird nie an Mokiva gesendet. Einen Ort, den die Tabelle nicht kennt, sucht Ihr Telefon bei Apple Karten, nur mit dem Ortsnamen und dem Land; die App fügt keine Position hinzu."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A table of towns from GeoNames, kept in the app, sorts roasters by distance. It is used on your phone only; your position is never sent to Cupmark. A town the table does not know is looked up by your phone in Apple Maps, with only the town name and the country; the app adds no position."
+            "value" : "A table of towns from GeoNames, kept in the app, sorts roasters by distance. It is used on your phone only; your position is never sent to Mokiva. A town the table does not know is looked up by your phone in Apple Maps, with only the town name and the country; the app adds no position."
           }
         }
       }
@@ -16370,13 +16386,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffnet die Begrüßung mit dem ersten Monat und den zwei Wegen, Cupmark zu nutzen."
+            "value" : "Öffnet die Begrüßung mit dem ersten Monat und den zwei Wegen, Mokiva zu nutzen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens the welcome with the first month and the two ways to use Cupmark."
+            "value" : "Opens the welcome with the first month and the two ways to use Mokiva."
           }
         }
       }
@@ -18024,6 +18040,22 @@
       "localizations" : {
         "de" : { "stringUnit" : { "state" : "translated", "value" : "Solange das Aussehen einer Tüte entsteht, zeigt seine Stelle auf der Tüte einen weichen Umriss." } },
         "en" : { "stringUnit" : { "state" : "translated", "value" : "While a bag's look is being made, its place on the bag shows a soft outline." } }
+      }
+    },
+    "whats_new.r18.line1" : {
+      "comment" : "What's new, line 1 of release 18 (M7-T129, M14-T51): the app is now called Mokiva, and its name on Home is a signature.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Die App heißt jetzt Mokiva. Auf der Startseite steht ihr Name als handgeschriebene Unterschrift." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The app is now called Mokiva. On Home, its name is a handwritten signature." } }
+      }
+    },
+    "whats_new.r18.line2" : {
+      "comment" : "What's new, line 2 of release 18 (M7-T129): on Home, a word after the name shows Trial or Premium.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Auf der Startseite zeigt ein Wort nach dem Namen, ob du Trial oder Premium hast." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "On Home, a word after the name shows whether you have Trial or Premium." } }
       }
     },
     "whats_new.r10.line1" : {

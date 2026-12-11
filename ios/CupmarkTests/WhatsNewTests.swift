@@ -147,7 +147,6 @@ final class WhatsNewTests: XCTestCase {
                     for word in banned {
                         XCTAssertFalse(line.lowercased().contains(word), "\(language) \(key) uses a technical word: \(word)")
                     }
-                    XCTAssertFalse(line.contains("Mokiva"), "the new app name stays out of the app")
                     XCTAssertFalse(line.contains("New today") || line.contains("Neu heute"), "the old name of the Highlight of the day")
                 }
             }

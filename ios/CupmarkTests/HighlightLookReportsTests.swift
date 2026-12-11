@@ -433,7 +433,7 @@ final class HighlightLookReportsTests: XCTestCase {
             looks: "pictures read 3"
         )
         XCTAssertEqual(header.lines(entries: 1), [
-            "Cupmark look log",
+            "Mokiva look log",
             "app 1.2 (107)",
             "iOS 26.1",
             "device iPhone17,3",
@@ -443,7 +443,7 @@ final class HighlightLookReportsTests: XCTestCase {
             "entries: 1 of 300",
         ])
         let text = log.text(header: header)
-        XCTAssertTrue(text.hasPrefix("Cupmark look log\n"))
+        XCTAssertTrue(text.hasPrefix("Mokiva look log\n"))
         XCTAssertTrue(text.contains("\n---\n00:00:00 daily fetch: offered 18, skipped 12, new 6, look_limit 100\n"))
         XCTAssertTrue(text.hasSuffix("\n"))
         XCTAssertEqual(BagLookLogHeader.rowText(offered: nil, alreadyTested: 0, newCount: 0, fetchFailed: false), "no run yet")
