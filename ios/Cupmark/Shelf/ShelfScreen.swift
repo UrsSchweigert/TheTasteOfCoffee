@@ -275,13 +275,13 @@ struct ShelfScreen: View {
     /// and its card is left out until it is good.
     private func loadHighlight() async {
         await loadNewToday()
-        let cards = newToday.cards
-        await preloadLooks(cards.map(\.imageID), within: HomeLoadGate.timeLimit)
+        let candidates = newToday.candidates
+        await preloadLooks(candidates.map(\.imageID), within: HomeLoadGate.timeLimit)
         guard !Task.isCancelled else {
             return
         }
         let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
-        let shown = looks.qualifying(cards)
+        let shown = looks.visible(candidates, limit: NewTodayModel.maximumCards)
         gate.report(.highlight, shown.isEmpty ? .empty : .ready, value: shown.map(\.id).hashValue)
     }
 

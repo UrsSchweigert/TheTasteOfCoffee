@@ -19,8 +19,8 @@ struct NewTodaySection: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        // Only the cards whose picture gives a good bag look (M14-T57); the others are left out, not drawn plain.
-        let cards = looks.qualifying(model.cards)
+        // The usable cards (M14-T58): a good look or a look still pending; a card that settled unusable is replaced by the next.
+        let cards = looks.visible(model.candidates, limit: NewTodayModel.maximumCards)
         if phase == .placeholder {
             // The board's exact height, empty (M14-T48): three bags, as the day has.
             Section {

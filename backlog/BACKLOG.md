@@ -9773,3 +9773,15 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The Highlight shows only cards whose picture gives a good look: a poor or missing look is left out, all left out hides the section, and a look still out after the gate's time limit is not waited for (`NewTodayLooksTests.testTheHighlightKeepsOnlyTheCardsWhoseLookIsGood`, `testWhenNoLookIsGoodNothingQualifies`, `testASlowWaitEndsAtTheLimitAndDoesNotWaitForTheWork`). Design note `docs/design/home-shelf-boards.md`.
   - Unit tests of `NewTodayLooks` and `BagLookLibrary` stay green; the smoke set passes.
   - Owner's phone check (a `human` issue): the Highlight bags show their package and name after opening and returning to Home.
+
+### M14-T58 iOS: the Highlight of the day comes back: pending cards stay, only settled-unusable cards are removed
+- status: needs-mac-verification (built 2026-12-11 on branch `task/m14-t58-highlight-comes-back` from origin/main, after PR 567; unit tests and the smoke set ran on the Mac, see the report)
+- owner: ios-engineer
+- batch: none (urgent regression of M14-T57)
+- depends: M14-T57
+- implements: owner, 2026-12-11 (after PR 567 the owner's phone showed no Highlight shelf at all)
+- notes: cause: M14-T57 showed only cards whose look was already good when the 1.5 s wait ended. Looks are made one at a time and take seconds, so no card qualified and the section was hidden and not shown again. Fix: a card is removed only when it settled unusable (no picture, or a poor look, `NewTodayLooks.visible`); a pending look keeps the card as the stock bag with its name; the visible set is observed, so a look that settles later updates the section; a removed card is replaced by the next candidate (`NewTodayModel.candidates`); hidden only when every candidate settled unusable.
+- acceptance:
+  - A pending card is shown; a settled-poor card is removed; a late look changes the section without another reveal; all settled-poor hides the section; a removed card is replaced by the next one (`NewTodayLooksTests`).
+  - Unit tests and the smoke set pass; the Highlight UI test shows its cards.
+  - Owner's phone check (a `human` issue): the Highlight shelf shows after opening Home, with its name, and its bags take their package when made.

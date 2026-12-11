@@ -60,7 +60,8 @@ final class NewTodayLooks {
     @ObservationIgnored private let maker: BagLookMaker
     @ObservationIgnored private let now: () -> Date
     /// Pictures that give no look: drawn with the stock art, not worked on again.
-    @ObservationIgnored private var poor: Set<String> = []
+    /// The pictures whose look settled as poor (observed: the Highlight re-draws when one settles, M14-T58).
+    private var poor: Set<String> = []
     @ObservationIgnored private var retryAt: [String: Date] = [:]
     @ObservationIgnored private var loading: Set<String> = []
     /// The looks and photos made since the last publish: shown once for a group, not once per look (M14-T56).
@@ -120,18 +121,23 @@ final class NewTodayLooks {
         imageID.flatMap { id in photos[id] }
     }
 
-    /// Whether the picture gives a good bag look, made and not poor. The Highlight of the day shows only such cards
-    /// (owner, 2026-12-10): a card with no picture, a picture that did not load, or a poor look is left out.
-    func hasGoodLook(_ imageID: String?) -> Bool {
-        guard let imageID else {
+    /// Whether the card is still usable on the Highlight (M14-T58): it has a good look, or its look is still pending. A
+    /// card is out only once it has settled as unusable: no picture at all, or a poor look (no image the maker can read).
+    /// A pending look (not yet made, or made later) keeps the card, drawn as the stock bag with its name until the look comes.
+    func isUsable(_ card: NewTodayCard) -> Bool {
+        guard let imageID = card.imageID else {
             return false
         }
-        return looks[imageID] != nil
+        if looks[imageID] != nil {
+            return true
+        }
+        return !poor.contains(imageID)
     }
 
-    /// The cards whose picture gives a good look, in their order.
-    func qualifying(_ cards: [NewTodayCard]) -> [NewTodayCard] {
-        cards.filter { card in hasGoodLook(card.imageID) }
+    /// The first `limit` usable cards of `candidates`, in their order: a removed card is replaced by the next candidate.
+    /// Observed state (not a one-time decision): a look that settles later changes what the section shows.
+    func visible(_ candidates: [NewTodayCard], limit: Int) -> [NewTodayCard] {
+        Array(candidates.filter(isUsable).prefix(max(0, limit)))
     }
 
     /// Makes the look of `imageID` unless it is there, known to be poor, being made, or failed less than

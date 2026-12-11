@@ -183,9 +183,8 @@ final class NewTodayLooksTests: XCTestCase {
         XCTAssertNotNil(looks.choice(for: card).look, "the look arrives after the retry")
     }
 
-    /// M14-T57 (owner, 2026-12-10): the Highlight shows only the cards whose picture gives a good look. A good one is kept,
-    /// a poor one (the picture is no image the maker can read) and a card with no picture are left out.
-    func testTheHighlightKeepsOnlyTheCardsWhoseLookIsGood() async throws {
+    /// M14-T58: a card with a good look is kept; a card whose picture settled as poor, or that has no picture, is removed.
+    func testASettledPoorCardIsRemovedAndAGoodOneStays() async throws {
         let looks = looks()
         let reader = Reader()
         reader.answer = try BagLookFixtures.jpeg()
@@ -195,11 +194,19 @@ final class NewTodayLooksTests: XCTestCase {
         reader.answer = Data([1, 2, 3])
         await settle(looks, poor.imageID, read: read(reader))
         let none = card(image: nil, index: 2)
-        XCTAssertEqual(looks.qualifying([good, poor, none]).map(\.id), [good.id])
+        XCTAssertEqual(looks.visible([good, poor, none], limit: 3).map(\.id), [good.id])
     }
 
-    /// All three failed: nothing qualifies, so the section is hidden like an empty one (M14-T57).
-    func testWhenNoLookIsGoodNothingQualifies() async throws {
+    /// M14-T58: a look still pending keeps the card (the stock bag with its name until the look comes); nothing settled
+    /// means the cards show, and no reveal is held back for a look.
+    func testAPendingCardIsShownAsTheStockBag() {
+        let looks = looks()
+        let cards = (0..<3).map { card(image: "pending\($0)", index: $0) }
+        XCTAssertEqual(looks.visible(cards, limit: 3).map(\.id), cards.map(\.id))
+    }
+
+    /// M14-T58: all three settled unusable hides the section (nothing is visible).
+    func testAllSettledBadHidesTheHighlight() async throws {
         let looks = looks()
         let reader = Reader()
         reader.answer = Data([1, 2, 3])
@@ -207,7 +214,36 @@ final class NewTodayLooksTests: XCTestCase {
         for item in cards {
             await settle(looks, item.imageID, read: read(reader))
         }
-        XCTAssertTrue(looks.qualifying(cards).isEmpty)
+        XCTAssertTrue(looks.visible(cards, limit: 3).isEmpty)
+    }
+
+    /// M14-T58: a removed card is replaced by the next candidate of the day's answer.
+    func testARemovedCardIsReplacedByTheNextCandidate() async throws {
+        let looks = looks()
+        let reader = Reader()
+        reader.answer = Data([1, 2, 3])
+        let poor = card(image: "poor", index: 0)
+        await settle(looks, poor.imageID, read: read(reader))
+        let next = (1...3).map { card(image: "next\($0)", index: $0) }
+        XCTAssertEqual(looks.visible([poor] + next, limit: 3).map(\.id), next.map(\.id))
+    }
+
+    /// M14-T58: a look that settles later changes what is visible without another reveal: a pending card stays while it
+    /// is pending, and a card that settles poor later leaves.
+    func testALateLookChangesWhatIsVisibleWithoutAnotherReveal() async throws {
+        let looks = looks()
+        let reader = Reader()
+        let pending = card(image: "late", index: 0)
+        XCTAssertEqual(looks.visible([pending], limit: 3).count, 1, "shown while pending")
+        reader.answer = try BagLookFixtures.jpeg()
+        await settle(looks, pending.imageID, read: read(reader))
+        XCTAssertEqual(looks.visible([pending], limit: 3).count, 1)
+        XCTAssertNotNil(looks.choice(for: pending).look, "the look arrived")
+        let later = card(image: "later", index: 1)
+        XCTAssertEqual(looks.visible([later], limit: 3).count, 1, "pending, still shown")
+        reader.answer = Data([1, 2, 3])
+        await settle(looks, later.imageID, read: read(reader))
+        XCTAssertTrue(looks.visible([later], limit: 3).isEmpty, "settled poor later: removed")
     }
 
     /// A look still out when the wait ends is not waited for: the Home goes on at the limit, not when the look is made

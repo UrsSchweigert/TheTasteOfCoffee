@@ -84,12 +84,25 @@ final class NewTodayModel {
         return answer.coffees.first { item in item.coffee.catalogueCoffeeId == coffeeID }
     }
 
+    /// Every candidate of the day's answer with a name and a roaster, in the server's order (M14-T58: a card that
+    /// settles unusable on the Highlight is replaced by the next one).
+    var candidates: [NewTodayCard] {
+        guard let answer, isCurrent(answer) else {
+            return []
+        }
+        return NewTodayModel.candidates(from: answer)
+    }
+
     static func cards(from answer: API.CatalogueDaily) -> [NewTodayCard] {
+        Array(candidates(from: answer).prefix(maximumCards))
+    }
+
+    static func candidates(from answer: API.CatalogueDaily) -> [NewTodayCard] {
         let usable = answer.coffees.filter { item in
             !item.coffee.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 && !item.roaster.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
-        return usable.prefix(maximumCards).enumerated().map { index, item in
+        return usable.enumerated().map { index, item in
             NewTodayCard(
                 id: item.coffee.catalogueCoffeeId,
                 coffeeName: item.coffee.name,
