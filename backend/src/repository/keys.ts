@@ -687,6 +687,30 @@ export function coffeeDbDailyPickKey(countryCode: string, utcDay: string): Key {
   return { pk: `${PREFIX.coffeeDb}DAILY#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'daily day')}`, sk: 'PICK' };
 }
 
+/**
+ * `CDB#HIGHLIGHT` / `COFFEE#<catalogueCoffeeId>`: the operator's flag of one
+ * catalogue coffee for the Highlight of the day (M7-T146; ADR 0095): a closed
+ * good/poor id, the time it was set and the ids the daily job needs. All flags
+ * share one partition, so the pool is one query. No user id, no text.
+ */
+export function coffeeDbHighlightFlagKey(catalogueCoffeeId: string): Key {
+  return { pk: coffeeDbHighlightPoolPk(), sk: `COFFEE#${id(catalogueCoffeeId, 'catalogue coffee id')}` };
+}
+
+/** The partition of every Highlight flag (`CDB#HIGHLIGHT`). Not a full key: the store queries it. */
+export function coffeeDbHighlightPoolPk(): string {
+  return `${PREFIX.coffeeDb}HIGHLIGHT`;
+}
+
+/**
+ * `CDB#HIGHLIGHTLIST#<country>#<date>` / `LIST`: the list the daily job
+ * prepared for one country and one UTC day (ADR 0095 point 3): ids only, TTL
+ * the end of that day.
+ */
+export function coffeeDbHighlightListKey(countryCode: string, utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTLIST#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'highlight day')}`, sk: 'LIST' };
+}
+
 /** `CDB#DAILYPOOL#<date>` / `NEWEST#<offset>`: one cached source page of 200 of the newest offered lots, read for that day's pick (24 h). */
 export function coffeeDbDailyPoolKey(utcDay: string, offset: number): Key {
   return { pk: `${PREFIX.coffeeDb}DAILYPOOL#${calendarDate(utcDay, 'daily day')}`, sk: `NEWEST#${pagePart(offset)}` };

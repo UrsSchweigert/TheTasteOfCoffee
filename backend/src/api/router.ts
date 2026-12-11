@@ -600,8 +600,11 @@ const pickFlowRoutes: Route[] = [
     parameters: {},
     operation: 'getCatalogueDaily',
     handle: async ({ event, deps }) => {
-      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
-      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, (deps.now ?? defaultNow)()));
+      const query = parseQuery(event, ['country_id']);
+      const rawCountry = query?.get('country_id');
+      const country = rawCountry === undefined ? undefined : IdSchema.safeParse(rawCountry);
+      if (query === undefined || country?.success === false || !hasNoBody(event)) return BAD_REQUEST;
+      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, (deps.now ?? defaultNow)(), country?.data));
     },
   },
   {

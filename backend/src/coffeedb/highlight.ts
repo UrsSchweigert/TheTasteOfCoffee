@@ -1,0 +1,107 @@
+// The Highlight of the day, prepared on the server (M7-T146; ADR 0095).
+//
+// The pure rule (pickHighlights) and the daily job (runHighlightJob). The job
+// runs once a day shortly after 00:00 UTC (handlers/highlight-daily.ts, the
+// schedule is infra's) and writes, per country with at least one coffee the
+// operator flagged `good`, the list of the day: the country's good coffees,
+// one per roaster, ordered by FNV-1a of
+// `cupmark-highlight|<country_id>|<UTC date>|<catalogue coffee id>` (ties by
+// coffee id), the first three. Never the clock at request time, never a caller.
+//
+// Safe to run twice: a list is stored by a conditional put, the first writer
+// wins, a second run writes nothing. Fail closed: the flags are read and every
+// list is worked out before the first write, so a failed read writes nothing.
+// A country with no good coffee gets no list (the endpoint then serves the
+// default list). One log line, counts only; no id, no name.
+import type { DailyPickEntry, HighlightFlag, HighlightStore } from '../repository/coffeedb-store.ts';
+import { fnv1a } from './daily.ts';
+import { countryId, roasterId } from './ids.ts';
+
+/** Coffees in a list (ADR 0095 point 3, as the app shows today). */
+export const HIGHLIGHT_SIZE = 3;
+
+/** The seed text of one coffee: the same country, date and coffee always give the same number. */
+export function highlightSeedText(country: string, date: string, catalogueCoffeeId: string): string {
+  return `cupmark-highlight|${country}|${date}|${catalogueCoffeeId}`;
+}
+
+const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The list of one country and day from its good coffees (pure; `country` is the
+ * country id of the contract). One coffee per roaster: the first of each by the
+ * order above; then the first HIGHLIGHT_SIZE of those.
+ */
+export function pickHighlights<T extends Pick<HighlightFlag, 'catalogueCoffeeId' | 'roasterSlug'>>(good: readonly T[], country: string, date: string): T[] {
+  const ordered = good
+    .map((flag) => ({ flag, hash: fnv1a(highlightSeedText(country, date, flag.catalogueCoffeeId)) }))
+    .sort((a, b) => a.hash - b.hash || byCodeUnits(a.flag.catalogueCoffeeId, b.flag.catalogueCoffeeId));
+  const roasters = new Set<string>();
+  const chosen: T[] = [];
+  for (const { flag } of ordered) {
+    if (chosen.length >= HIGHLIGHT_SIZE) break;
+    if (roasters.has(flag.roasterSlug)) continue;
+    roasters.add(flag.roasterSlug);
+    chosen.push(flag);
+  }
+  return chosen;
+}
+
+/** The one log line of the job: fixed keys and counts only. */
+export interface HighlightJobLogLine {
+  readonly operation: 'highlight-daily';
+  readonly outcome: 'done';
+  readonly flags: number;
+  readonly good: number;
+  readonly countries: number;
+  readonly written: number;
+  readonly existing: number;
+}
+
+export interface HighlightJobOptions {
+  readonly store: Pick<HighlightStore, 'listHighlightFlags' | 'readRoaster' | 'setHighlightCountry' | 'writePreparedList'>;
+  readonly now: Date;
+  readonly log?: (line: HighlightJobLogLine) => void;
+}
+
+const entryOf = (flag: HighlightFlag): DailyPickEntry => ({ catalogueCoffeeId: flag.catalogueCoffeeId, coffeeId: flag.coffeeId, roasterSlug: flag.roasterSlug });
+
+/** Runs the job for the UTC day of `now`. A failed read throws before anything is written. */
+export async function runHighlightJob(options: HighlightJobOptions): Promise<HighlightJobLogLine> {
+  const { store, now } = options;
+  const date = now.toISOString().slice(0, 10);
+  const flags = await store.listHighlightFlags();
+  const good = flags.filter((flag) => flag.quality === 'good');
+
+  // Each good coffee's country: its own, else the roaster's from the 24-hour cache (no source call).
+  const byCountry = new Map<string, HighlightFlag[]>();
+  const fills: { catalogueCoffeeId: string; countryCode: string }[] = [];
+  for (const flag of good) {
+    let code = flag.countryCode;
+    if (code === undefined) {
+      const roaster = await store.readRoaster(roasterId(flag.roasterSlug));
+      code = roaster.cache?.kind === 'ok' ? roaster.cache.value.countryCode : undefined;
+      if (code !== undefined) fills.push({ catalogueCoffeeId: flag.catalogueCoffeeId, countryCode: code });
+    }
+    if (code === undefined) continue;
+    byCountry.set(code, [...(byCountry.get(code) ?? []), flag]);
+  }
+
+  const lists = [...byCountry.keys()]
+    .sort(byCodeUnits)
+    .map((code) => ({ code, picks: pickHighlights(byCountry.get(code) ?? [], countryId(code), date) }))
+    .filter((list) => list.picks.length > 0);
+
+  // Everything above only read; the writes start here.
+  for (const fill of fills) await store.setHighlightCountry(fill.catalogueCoffeeId, fill.countryCode);
+  let written = 0;
+  let existing = 0;
+  for (const list of lists) {
+    const result = await store.writePreparedList(list.code, date, list.picks.map(entryOf), now);
+    if (result === 'written') written += 1;
+    else existing += 1;
+  }
+  const line: HighlightJobLogLine = { operation: 'highlight-daily', outcome: 'done', flags: flags.length, good: good.length, countries: lists.length, written, existing };
+  (options.log ?? ((entry) => { console.log(JSON.stringify(entry)); }))(line);
+  return line;
+}

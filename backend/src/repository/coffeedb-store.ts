@@ -29,7 +29,7 @@
 //   released after a good build, kept as "failed" for a few minutes after a
 //   failed one, so neither parallel callers nor retries start more builds.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient, TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.ts';
@@ -49,6 +49,9 @@ import {
   coffeeDbDailyJobKey,
   coffeeDbDailyPickKey,
   coffeeDbDailyPoolKey,
+  coffeeDbHighlightFlagKey,
+  coffeeDbHighlightListKey,
+  coffeeDbHighlightPoolPk,
   coffeeDbHourBudgetKey,
   coffeeDbLookupCounterKey,
   coffeeDbPauseKey,
@@ -79,7 +82,7 @@ export const COFFEEDB_BATCH_ATTEMPTS = 3;
 const BATCH_BACKOFF_MS = 25;
 
 const SOURCE = 'coffeedb';
-const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY', daily: 'CDB_DAILY', job: 'CDB_JOB' } as const;
+const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY', daily: 'CDB_DAILY', job: 'CDB_JOB', highlightFlag: 'CDB_HIGHLIGHT', highlightList: 'CDB_HIGHLIGHT_LIST' } as const;
 
 export type CachedLookup<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' };
 
@@ -133,6 +136,56 @@ export const DAILY_PICK_ATTRIBUTES = ['pk', 'sk', 'type', 'source', 'country', '
 /** An empty pick (nothing found) is kept this long, so a quiet source is not asked at every opening. */
 export const DAILY_EMPTY_PICK_TTL_SECONDS = 60 * 60;
 const SECONDS_PER_DAY = 24 * 60 * 60;
+
+/** The operator's judgement of a coffee's picture for the Highlight (ADR 0095): a closed id. */
+export type HighlightQuality = 'good' | 'poor';
+
+/** One flag: ids and a time. No name, no picture, no user. */
+export interface HighlightFlag {
+  readonly catalogueCoffeeId: string;
+  readonly quality: HighlightQuality;
+  /** The time the quality was last changed, `YYYY-MM-DDTHH:MM:SS.mmmZ`. */
+  readonly setAt: string;
+  /** CoffeeDB's UUID of the coffee, for the prepared list. Never part of a response. */
+  readonly coffeeId: string;
+  /** The roaster's slug, for "one per roaster" and the display data. Never part of a response. */
+  readonly roasterSlug: string;
+  /** The roaster's country code (lower case) when known; the flag takes part in a country's list only with it. */
+  readonly countryCode: string | undefined;
+}
+
+/** What a first flag is made from: the ids the table already knows of the coffee. */
+export interface HighlightSource {
+  readonly coffeeId: string;
+  readonly roasterSlug: string;
+  readonly countryCode?: string | undefined;
+}
+
+/** The attribute names of a flag item: a test pins that nothing else is written. */
+export const HIGHLIGHT_FLAG_ATTRIBUTES = ['pk', 'sk', 'type', 'source', 'catalogue_coffee_id', 'quality', 'set_at', 'coffee_id', 'roaster_slug', 'country'] as const;
+
+/** The part of the store the admin routes and the daily job use. */
+export type HighlightStore = Pick<
+  CoffeeDbStore,
+  'readHighlightFlag' | 'listHighlightFlags' | 'setHighlightQuality' | 'setHighlightCountry' | 'readCoffee' | 'readRoaster' | 'writePreparedList'
+>;
+
+const highlightFlagItem = z.object({
+  type: z.literal(ITEM.highlightFlag),
+  catalogue_coffee_id: IdSchema,
+  quality: z.enum(['good', 'poor']),
+  set_at: z.string(),
+  coffee_id: z.string().regex(COFFEEDB_UUID),
+  roaster_slug: z.string().regex(ROASTER_SLUG),
+  country: z.string().regex(COUNTRY_CODE).optional(),
+});
+
+function highlightFlagOf(raw: Record<string, unknown> | undefined): HighlightFlag | undefined {
+  const parsed = highlightFlagItem.safeParse(raw);
+  if (!parsed.success) return undefined;
+  const item = parsed.data;
+  return { catalogueCoffeeId: item.catalogue_coffee_id, quality: item.quality, setAt: item.set_at, coffeeId: item.coffee_id, roasterSlug: item.roaster_slug, countryCode: item.country };
+}
 
 /** A picture's address and until when its record's 24-hour cache holds it (M7-T93). */
 export interface StoredPicture {
@@ -271,7 +324,7 @@ const coffeePageValue = z.object({ items: z.array(coffeeValue), hasMore: z.boole
 
 const epochSeconds = z.number().int().nonnegative();
 const dailyPickItem = z.object({
-  type: z.literal(ITEM.daily),
+  type: z.enum([ITEM.daily, ITEM.highlightList]),
   source: z.literal(SOURCE),
   country: z.string().regex(COUNTRY_CODE),
   date: z.string(),
@@ -657,8 +710,12 @@ export class CoffeeDbStore {
 
   /** The stored pick of `date`, while it lives (compared with the clock: the TTL delete comes later); undefined when there is none, it is for another day, or it does not decode. */
   public async readDailyPick(country: string, date: string): Promise<readonly DailyPickEntry[] | undefined> {
-    const parsed = dailyPickItem.safeParse(await this.#get(coffeeDbDailyPickKey(country, date)));
-    if (!parsed.success || parsed.data.date !== date || parsed.data.country !== country) return undefined;
+    return this.#readPick(coffeeDbDailyPickKey(country, date), ITEM.daily, country, date);
+  }
+
+  async #readPick(key: Key, type: string, country: string, date: string): Promise<readonly DailyPickEntry[] | undefined> {
+    const parsed = dailyPickItem.safeParse(await this.#get(key));
+    if (!parsed.success || parsed.data.type !== type || parsed.data.date !== date || parsed.data.country !== country) return undefined;
     if (!this.#fresh(parsed.data.expires_at) || parsed.data.expires_at > dayEndSeconds(date)) return undefined;
     return parsed.data.picks.map((p) => ({ catalogueCoffeeId: p.catalogue_coffee_id, coffeeId: p.coffee_id, roasterSlug: p.roaster_slug }));
   }
@@ -672,13 +729,17 @@ export class CoffeeDbStore {
    * end). `builtAt` must lie on `date`.
    */
   public async writeDailyPick(country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date): Promise<'written' | 'exists'> {
+    return this.#writePick(coffeeDbDailyPickKey(country, date), ITEM.daily, country, date, entries, builtAt);
+  }
+
+  async #writePick(key: Key, type: string, country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date): Promise<'written' | 'exists'> {
     if (entries.length > 3 || utcOf(builtAt, 'build time').slice(0, 10) !== date) throw new InvalidValuesError('invalid daily pick');
     const builtSeconds = toEpochSeconds(builtAt);
     const end = dayEndSeconds(date);
     const expiresAt = entries.length === 0 ? Math.min(builtSeconds + DAILY_EMPTY_PICK_TTL_SECONDS, end) : end;
     const item = {
-      ...coffeeDbDailyPickKey(country, date),
-      type: ITEM.daily,
+      ...key,
+      type,
       source: SOURCE,
       country,
       date,
@@ -699,6 +760,132 @@ export class CoffeeDbStore {
     } catch (error) {
       if (error instanceof ConditionalCheckFailedException) return 'exists';
       throw error;
+    }
+  }
+
+  // ---- the Highlight of the day (M7-T146; ADR 0095) ----
+
+  /** The list the daily job prepared for `country` and `date`, while it lives; undefined when there is none. Ids only. */
+  public async readPreparedList(country: string, date: string): Promise<readonly DailyPickEntry[] | undefined> {
+    const entries = await this.#readPick(coffeeDbHighlightListKey(country, date), ITEM.highlightList, country, date);
+    return entries === undefined || entries.length === 0 ? undefined : entries;
+  }
+
+  /**
+   * Stores the prepared list of one country and day once, by a conditional
+   * put: the first writer wins ('written'), a second run gets 'exists' and
+   * changes nothing. A list holds one to three entries; TTL the end of the day.
+   */
+  public async writePreparedList(country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date): Promise<'written' | 'exists'> {
+    if (entries.length < 1) throw new InvalidValuesError('an empty prepared list is never stored');
+    return this.#writePick(coffeeDbHighlightListKey(country, date), ITEM.highlightList, country, date, entries, builtAt);
+  }
+
+  /** One flag, or undefined when the coffee has none (or the item does not decode). */
+  public async readHighlightFlag(catalogueCoffeeId: string): Promise<HighlightFlag | undefined> {
+    return highlightFlagOf(await this.#get(coffeeDbHighlightFlagKey(catalogueCoffeeId)));
+  }
+
+  /** Every flag (one partition, all pages). The pool is small; the caller filters and sorts. A failed read throws. */
+  public async listHighlightFlags(): Promise<readonly HighlightFlag[]> {
+    const flags: HighlightFlag[] = [];
+    let start: Record<string, unknown> | undefined;
+    do {
+      const page = await this.#client.send(
+        new QueryCommand({
+          TableName: this.#table,
+          KeyConditionExpression: 'pk = :pk',
+          ExpressionAttributeValues: { ':pk': coffeeDbHighlightPoolPk() },
+          ExclusiveStartKey: start,
+        }),
+      );
+      for (const item of page.Items ?? []) {
+        const flag = highlightFlagOf(item);
+        if (flag !== undefined) flags.push(flag);
+      }
+      start = page.LastEvaluatedKey;
+    } while (start !== undefined);
+    return flags;
+  }
+
+  /**
+   * Sets the flag of a coffee. Idempotent: the same quality again changes
+   * nothing (the time stays). A first flag needs `source` (the ids the job
+   * needs); without it and without an existing flag the coffee is unknown
+   * (undefined). A known country is filled in when the flag has none.
+   */
+  public async setHighlightQuality(
+    catalogueCoffeeId: string,
+    quality: HighlightQuality,
+    source: HighlightSource | undefined,
+    at: Date,
+  ): Promise<HighlightFlag | undefined> {
+    const key = coffeeDbHighlightFlagKey(catalogueCoffeeId);
+    const setAt = utcOf(at, 'flag time');
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const existing = highlightFlagOf(await this.#get(key));
+      if (existing === undefined) {
+        if (source === undefined) return undefined;
+        const item = {
+          ...key,
+          type: ITEM.highlightFlag,
+          source: SOURCE,
+          catalogue_coffee_id: catalogueCoffeeId,
+          quality,
+          set_at: setAt,
+          coffee_id: checked(COFFEEDB_UUID, source.coffeeId),
+          roaster_slug: checked(ROASTER_SLUG, source.roasterSlug),
+          ...(source.countryCode === undefined ? {} : { country: checked(COUNTRY_CODE, source.countryCode) }),
+        };
+        try {
+          await this.#client.send(new PutCommand({ TableName: this.#table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' }));
+          return highlightFlagOf(item);
+        } catch (error) {
+          if (error instanceof ConditionalCheckFailedException) continue;
+          throw error;
+        }
+      }
+      const country = existing.countryCode === undefined ? source?.countryCode : undefined;
+      const changed = existing.quality !== quality;
+      if (!changed && country === undefined) return existing;
+      const changes = changed ? ['quality = :q', 'set_at = :t'] : [];
+      if (country !== undefined) changes.push('country = :c');
+      try {
+        await this.#client.send(
+          new UpdateCommand({
+            TableName: this.#table,
+            Key: key,
+            UpdateExpression: `SET ${changes.join(', ')}`,
+            ConditionExpression: 'attribute_exists(pk)',
+            ExpressionAttributeValues: {
+              ...(changed ? { ':q': quality, ':t': setAt } : {}),
+              ...(country === undefined ? {} : { ':c': checked(COUNTRY_CODE, country) }),
+            },
+          }),
+        );
+      } catch (error) {
+        if (error instanceof ConditionalCheckFailedException) continue;
+        throw error;
+      }
+      return { ...existing, quality, setAt: changed ? setAt : existing.setAt, countryCode: existing.countryCode ?? country };
+    }
+    throw new WriteConflictError('the highlight flag kept changing');
+  }
+
+  /** Fills in a flag's country when it has none (the job found it in the cache). Never replaces one. */
+  public async setHighlightCountry(catalogueCoffeeId: string, countryCode: string): Promise<void> {
+    try {
+      await this.#client.send(
+        new UpdateCommand({
+          TableName: this.#table,
+          Key: coffeeDbHighlightFlagKey(catalogueCoffeeId),
+          UpdateExpression: 'SET country = :c',
+          ConditionExpression: 'attribute_exists(pk) AND attribute_not_exists(country)',
+          ExpressionAttributeValues: { ':c': checked(COUNTRY_CODE, countryCode) },
+        }),
+      );
+    } catch (error) {
+      if (!(error instanceof ConditionalCheckFailedException)) throw error;
     }
   }
 

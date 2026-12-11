@@ -11,8 +11,10 @@
 //   `Cache-Control: private, no-store` (CoffeeDB text).
 // - 503: the feature or lookups are off or not set up, the source is paused, or
 //   CoffeeDB cannot be asked and no pick exists for the day.
-// - A query or a body is 400 (the router).
+// - The one query is the optional `country_id` (ADR 0095): `country_id` and `is_default_list` tell which list
+//   was served. Any other query, or a body, is 400 (the router).
 import type { DailyService } from '../coffeedb/daily.ts';
+import { countryCodeOfId, countryId } from '../coffeedb/ids.ts';
 import { CatalogueDailySchema } from '../generated/contract.ts';
 import { catalogueCoffeeOf, picturesAreOn, roasterSummaryOf } from './catalogue-coffees.ts';
 import { CoffeeDbNotReachableError } from './catalogue-coffees.ts';
@@ -22,14 +24,26 @@ import { CorruptItemError } from '../repository/index.ts';
 
 const UNAVAILABLE: PickFlowOutcome = { result: empty(503), error: CoffeeDbNotReachableError.name };
 
-export async function getCatalogueDaily(daily: DailyService | undefined, coffeeDb: CoffeeDbDependencies | undefined, now: Date): Promise<PickFlowOutcome> {
+/**
+ * `countryId` is the validated `country_id` query (or undefined). An id that is
+ * not one of our country ids is no country: the default list is served (ADR 0095).
+ */
+export async function getCatalogueDaily(
+  daily: DailyService | undefined,
+  coffeeDb: CoffeeDbDependencies | undefined,
+  now: Date,
+  askedCountryId?: string,
+): Promise<PickFlowOutcome> {
   if (daily === undefined) return UNAVAILABLE;
-  const found = await daily.get(now);
+  const countryCode = askedCountryId === undefined ? undefined : countryCodeOfId(askedCountryId);
+  const found = await daily.get(now, { countryCode });
   if (found.kind !== 'ok') return UNAVAILABLE;
   const pictures = coffeeDb !== undefined && (await picturesAreOn(coffeeDb));
   const body = {
     date: found.date,
     next_change_at: found.nextChangeAt.toISOString(),
+    ...(found.countryCode === undefined ? {} : { country_id: countryId(found.countryCode) }),
+    is_default_list: found.isDefaultList,
     coffees: found.items.map((item) => ({ coffee: catalogueCoffeeOf(item.coffee, pictures), roaster: roasterSummaryOf(item.roaster) })),
   };
   const checked = CatalogueDailySchema.safeParse(body);

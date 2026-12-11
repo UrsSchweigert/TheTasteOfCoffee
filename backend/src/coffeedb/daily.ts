@@ -166,12 +166,26 @@ export interface DailyItem {
 }
 
 export type DailyOutcome =
-  | { readonly kind: 'ok'; readonly date: string; readonly nextChangeAt: Date; readonly items: readonly DailyItem[] }
+  | {
+      readonly kind: 'ok';
+      readonly date: string;
+      readonly nextChangeAt: Date;
+      readonly items: readonly DailyItem[];
+      /** The country (code) the list was prepared for; undefined when the first-request build of ADR 0073 served it (no country list). */
+      readonly countryCode: string | undefined;
+      /** True when the default list was served (no country asked, or the asked one has no prepared list; ADR 0095 point 2). */
+      readonly isDefaultList: boolean;
+    }
   /** Off, not set up, paused, or CoffeeDB cannot be asked and no pick exists (503). */
   | { readonly kind: 'unavailable' };
 
+/** What the caller asked for: the country code of the `country_id` the app sent, when it sent one our list knows (ADR 0095). */
+export interface DailyRequest {
+  readonly countryCode?: string | undefined;
+}
+
 export interface DailyService {
-  get(now: Date): Promise<DailyOutcome>;
+  get(now: Date, request?: DailyRequest): Promise<DailyOutcome>;
 }
 
 /** The one log line: fixed keys, fixed words and counts only. */
@@ -186,7 +200,7 @@ export interface DailyLogLine {
   readonly dropped: number;
 }
 
-export type DailyPickStore = Pick<CoffeeDbStore, 'readDailyPick' | 'writeDailyPick'>;
+export type DailyPickStore = Pick<CoffeeDbStore, 'readDailyPick' | 'writeDailyPick' | 'readPreparedList'>;
 
 export interface DailyServiceOptions {
   readonly source: DailySource;
@@ -246,7 +260,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   const entryOf = (lot: DailyLot): DailyPickEntry => ({ catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug });
 
   return {
-    async get(now) {
+    async get(now, request) {
       const began = monotonic();
       const date = now.toISOString().slice(0, 10);
       const counts = { scanned: 0, german: 0, picked: 0, shown: 0, dropped: 0 };
@@ -264,7 +278,25 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       }
 
       let outcome = 'stored';
-      let entries = await store.readDailyPick(country, date);
+      // The list prepared by the daily job (ADR 0095): the asked country's, else the default's; one read each.
+      let entries: readonly DailyPickEntry[] | undefined;
+      let servedCode: string | undefined;
+      let isDefaultList = true;
+      const asked = request?.countryCode;
+      if (asked !== undefined) {
+        entries = await store.readPreparedList(asked, date);
+        if (entries !== undefined) {
+          servedCode = asked;
+          isDefaultList = false;
+        }
+      }
+      if (entries === undefined && asked !== country) {
+        entries = await store.readPreparedList(country, date);
+        if (entries !== undefined) servedCode = country;
+      }
+      if (entries !== undefined) outcome = 'prepared';
+      // Nothing prepared (the pool is empty, or the job has not run): today's first-request build.
+      entries ??= await store.readDailyPick(country, date);
       if (entries === undefined) {
         const pool = await readPool(date);
         if (pool === undefined) {
@@ -325,7 +357,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       }
       counts.shown = items.length;
       line(outcome);
-      return { kind: 'ok', date, nextChangeAt: dayEnd(date), items };
+      return { kind: 'ok', date, nextChangeAt: dayEnd(date), items, countryCode: servedCode, isDefaultList };
     },
   };
 }
