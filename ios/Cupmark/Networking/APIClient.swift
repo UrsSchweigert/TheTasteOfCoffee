@@ -250,10 +250,21 @@ final class APIClient: Sendable {
         return try decode(API.CatalogueCoffeePage.self, from: data)
     }
 
-    /// `GET /catalogue_daily` (M7-T102, ADR 0073): up to three coffees of the day. No query, no body.
+    /// `GET /catalogue_daily` (M7-T102, ADR 0073): up to three coffees of the day. No body.
     /// `countryID` is the optional `country_id` query (since 0.29.0); the app sends none where it has no country signal.
-    func getCatalogueDaily(countryID: ResourceID? = nil) async throws -> API.CatalogueDaily {
-        let query = countryID.map { id in [URLQueryItem(name: "country_id", value: id.rawValue)] } ?? []
+    /// `lookLimit` is the optional `look_limit` query (since 0.31.0, M7-T150, 1 to 100): only the Test data row asks for
+    /// 100; every other caller sends none and gets the server's default of 30.
+    func getCatalogueDaily(countryID: ResourceID? = nil, lookLimit: Int? = nil) async throws -> API.CatalogueDaily {
+        var query: [URLQueryItem] = []
+        if let countryID {
+            query.append(URLQueryItem(name: "country_id", value: countryID.rawValue))
+        }
+        if let lookLimit {
+            guard (1...100).contains(lookLimit) else {
+                throw APIError.invalidRequest
+            }
+            query.append(URLQueryItem(name: "look_limit", value: String(lookLimit)))
+        }
         let data = try await send(.getCatalogueDaily, query: query)
         return try decode(API.CatalogueDaily.self, from: data)
     }

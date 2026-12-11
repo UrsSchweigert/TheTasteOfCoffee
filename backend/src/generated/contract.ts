@@ -635,7 +635,7 @@ export const CatalogueDailySchema = z.strictObject({
   coffees: z.array(CatalogueDailyItemSchema).max(3),
   country_id: IdSchema.optional(),
   is_default_list: z.boolean().optional(),
-  look_candidates: z.array(HighlightLookCandidateSchema).max(30).optional(),
+  look_candidates: z.array(HighlightLookCandidateSchema).max(100).optional(),
 });
 export type CatalogueDaily = z.infer<typeof CatalogueDailySchema>;
 
