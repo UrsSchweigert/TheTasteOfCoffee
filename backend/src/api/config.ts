@@ -47,6 +47,9 @@
 //   id to plan, `<product id>=explore_annual,<product id>=explore_monthly` (productsFromEnv;
 //   default the placeholder ids until the owner creates the products, M4-T30; a bad value
 //   makes both routes 503). Plain configuration, no secret.
+//   (pictureCapFromEnv).
+// - PICTURE_DAILY_CAP: CoffeeDB picture copies per account and UTC day, 1 to 10000; unset or
+//   invalid means the default 200 (set to 1000 on the dev stage only).
 //
 // Without a usable key the list routes answer 500 and issue or accept no
 // cursor; every other route keeps working. A failed read is retried after
@@ -69,6 +72,7 @@ export const ENV = {
   placementDailyCap: 'PLACEMENT_DAILY_CAP',
   appleEnvironments: 'APPLE_ENVIRONMENTS',
   subscriptionProducts: 'SUBSCRIPTION_PRODUCTS',
+  pictureDailyCap: 'PICTURE_DAILY_CAP',
 } as const;
 
 /** Open Food Facts fetches per user and UTC day when OFF_LOOKUP_CAP is not set (docs/05, Barcode lookup). */
@@ -88,6 +92,18 @@ export function lookupCapFromEnv(value: string | undefined): number | undefined 
   if (!/^(?:0|[1-9][0-9]{0,4})$/.test(trimmed)) return undefined;
   const cap = Number(trimmed);
   return cap <= MAX_LOOKUP_CAP ? cap : undefined;
+}
+
+/** The largest PICTURE_DAILY_CAP accepted. */
+export const MAX_PICTURE_DAILY_CAP = 10_000;
+
+/** PICTURE_DAILY_CAP: a plain decimal 1..MAX_PICTURE_DAILY_CAP; missing or invalid is undefined (the service default). */
+export function pictureCapFromEnv(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]{0,4}$/.test(trimmed)) return undefined;
+  const cap = Number(trimmed);
+  return cap <= MAX_PICTURE_DAILY_CAP ? cap : undefined;
 }
 
 /** Only parameters this project owns (CLAUDE.md, invariant 9). */
