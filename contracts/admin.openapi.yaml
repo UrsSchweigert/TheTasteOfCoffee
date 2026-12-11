@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.7.0
+  version: 0.8.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -1007,7 +1007,8 @@ paths:
       description: >-
         Since 0.7.0. Sets or replaces the flag of the catalogue coffee
         coffee_id (our catalogue_coffee_id). Own-record write: changes only
-        that flag, so no dry run and no confirmation
+        that flag and marks it source operator, which phone reports no longer
+        change (ADR 0095 addendum), so no dry run and no confirmation
         (ADMIN_OWN_RECORD_WRITES); repeating it changes nothing. 404 when the
         coffee is unknown to the server. The answer is the stored item.
       parameters:
@@ -3156,6 +3157,14 @@ components:
       enum: [good, poor]
       x-admin-enum: highlight_quality
 
+    HighlightQualitySource:
+      description: >-
+        Who set the flag (ADR 0095 addendum), the operator by hand or the
+        phones' reports. The operator's flag wins over reports.
+      type: string
+      enum: [operator, phones]
+      x-admin-enum: highlight_quality_source
+
     HighlightQualityChange:
       description: The request of PUT /admin/highlight_pool/{coffee_id}.
       type: object
@@ -3175,6 +3184,12 @@ components:
           $ref: '#/components/schemas/Id'
         quality:
           $ref: '#/components/schemas/HighlightQuality'
+        source:
+          description: >-
+            Since 0.8.0. operator when the operator set the flag (a phone
+            report does not change it), phones when the latest phone report
+            set it. Absent on an item written before 0.8.0 means operator.
+          $ref: '#/components/schemas/HighlightQualitySource'
         set_at:
           $ref: '#/components/schemas/Timestamp'
         country_id:

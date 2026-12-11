@@ -3438,6 +3438,25 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "roaster": {
         "ref": "RoasterSummary"
+      },
+      "look_unchecked": {}
+    }
+  },
+  "HighlightQuality": {},
+  "LookResultReport": {
+    "properties": {
+      "result": {
+        "ref": "HighlightQuality"
+      }
+    }
+  },
+  "HighlightLookCandidate": {
+    "properties": {
+      "catalogue_coffee_id": {
+        "ref": "Id"
+      },
+      "image_id": {
+        "ref": "Id"
       }
     }
   },
@@ -3457,7 +3476,12 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "country_id": {
         "ref": "Id"
       },
-      "is_default_list": {}
+      "is_default_list": {},
+      "look_candidates": {
+        "items": {
+          "ref": "HighlightLookCandidate"
+        }
+      }
     }
   },
   "OpenFoodFactsProduct": {

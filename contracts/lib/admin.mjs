@@ -140,6 +140,7 @@ export const ADMIN_ENUMS = {
   run_state: ['queued', 'running', 'finished', 'stopped', 'failed'],
   proposal_state: ['pending', 'confirmed', 'rejected'],
   highlight_quality: ['good', 'poor'],
+  highlight_quality_source: ['operator', 'phones'],
   proposal_attribute: ['process', 'roast_level', 'origin', 'species', 'variety'],
 };
 

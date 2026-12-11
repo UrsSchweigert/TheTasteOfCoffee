@@ -549,6 +549,9 @@ export type AdminRoasterCountry = z.infer<typeof AdminRoasterCountrySchema>;
 export const HighlightQualitySchema = z.enum(['good', 'poor']);
 export type HighlightQuality = z.infer<typeof HighlightQualitySchema>;
 
+export const HighlightQualitySourceSchema = z.enum(['operator', 'phones']);
+export type HighlightQualitySource = z.infer<typeof HighlightQualitySourceSchema>;
+
 export const HighlightQualityChangeSchema = z.strictObject({
   quality: HighlightQualitySchema,
 });
@@ -557,6 +560,7 @@ export type HighlightQualityChange = z.infer<typeof HighlightQualityChangeSchema
 export const AdminHighlightPoolItemSchema = z.strictObject({
   catalogue_coffee_id: IdSchema,
   quality: HighlightQualitySchema,
+  source: HighlightQualitySourceSchema.optional(),
   set_at: TimestampSchema,
   country_id: IdSchema.optional(),
   name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
@@ -1280,6 +1284,7 @@ export const componentSchemas = {
   AdminRoasterPage: AdminRoasterPageSchema,
   AdminRoasterCountry: AdminRoasterCountrySchema,
   HighlightQuality: HighlightQualitySchema,
+  HighlightQualitySource: HighlightQualitySourceSchema,
   HighlightQualityChange: HighlightQualityChangeSchema,
   AdminHighlightPoolItem: AdminHighlightPoolItemSchema,
   AdminHighlightPoolPage: AdminHighlightPoolPageSchema,
