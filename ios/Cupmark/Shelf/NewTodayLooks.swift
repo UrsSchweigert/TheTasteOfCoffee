@@ -42,8 +42,9 @@ final class NewTodayLooks {
 
     @ObservationIgnored private let maker: BagLookMaker
     @ObservationIgnored private let now: () -> Date
-    /// Pictures that give no look: drawn with the stock art, not worked on again.
-    @ObservationIgnored private var poor: Set<String> = []
+    /// Pictures that give no look: drawn with the stock art, not worked on again. Observable, so a Highlight card whose
+    /// look turned out poor leaves the shelf as it settles (M7-T149).
+    private(set) var poor: Set<String> = []
     @ObservationIgnored private var retryAt: [String: Date] = [:]
     @ObservationIgnored private var loading: Set<String> = []
     /// The looks and photos made since the last publish: shown once for a group, not once per look (M14-T56).
@@ -103,15 +104,20 @@ final class NewTodayLooks {
         imageID.flatMap { id in photos[id] }
     }
 
-    /// The cards the Highlight shows (M7-T146): every card at once, as any bag; a candidate (`lookUnchecked`) is left out
-    /// once its look settled as unusable, or when it has no picture. A card whose look is still pending stays.
+    /// The cards the Highlight shows (M7-T146, M7-T149): every card at once, as any bag, except a card whose look settled
+    /// as poor on this phone (it leaves the shelf, prepared or not). A candidate (`lookUnchecked`) is also left out once
+    /// its look settled as unusable, or when it has no picture. A card whose look is still pending stays, and a card
+    /// whose picture did not load stays as the stock bag. When every card is left out the section hides, as an empty one.
     func visible(_ cards: [NewTodayCard]) -> [NewTodayCard] {
         cards.filter { card in
+            guard let imageID = card.imageID else {
+                return !card.lookUnchecked
+            }
+            if poor.contains(imageID) {
+                return false
+            }
             guard card.lookUnchecked else {
                 return true
-            }
-            guard let imageID = card.imageID else {
-                return false
             }
             return !unusable.contains(imageID)
         }

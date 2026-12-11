@@ -17308,6 +17308,42 @@
         }
       }
     },
+    "whats_new.r7.line1" : {
+      "comment" : "What's new, line 1 of release 7 (M7-T149): a Highlight coffee whose package photo gives a poor bag is left off the Highlight on this phone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Highlight des Tages lässt Kaffees weg, deren Packungsfoto auf deinem Telefon keinen guten Beutel ergibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Highlight of the day leaves out a coffee whose package photo does not make a good bag on your phone."
+          }
+        }
+      }
+    },
+    "whats_new.r7.line2" : {
+      "comment" : "What's new, line 2 of release 7 (M7-T149): a coffee whose picture has not loaded yet stays on the Highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Kaffee, dessen Bild noch nicht geladen ist, bleibt im Highlight."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A coffee whose picture has not loaded yet stays on the Highlight."
+          }
+        }
+      }
+    },
     "whats_new.title" : {
       "comment" : "Title of the screen that says what is new after an update (M7-T136).",
       "extractionState" : "manual",

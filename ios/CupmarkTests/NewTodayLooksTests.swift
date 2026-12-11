@@ -335,4 +335,45 @@ final class NewTodayLooksTests: XCTestCase {
         let second = session.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
         XCTAssertTrue(first === second)
     }
+
+    /// M7-T149: a prepared Highlight card (not a candidate) whose look settles as poor leaves the shelf on this phone;
+    /// one that is still pending, or whose picture did not load, stays.
+    func testAPreparedCardWhoseLookIsPoorLeavesTheShelf() async throws {
+        let looks = looks(BagLookFixtures.vision(maskRect: nil))
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let poorCard = card(image: "poor", index: 0)
+        let pending = card(image: "pending", index: 1)
+        XCTAssertEqual(looks.visible([poorCard, pending]).count, 2, "nothing is settled yet")
+        await settle(looks, poorCard.imageID, read: read(reader))
+        XCTAssertEqual(looks.visible([poorCard, pending]).map(\.id), [pending.id])
+    }
+
+    func testAPreparedCardWhosePictureDidNotLoadStaysOnTheShelf() async {
+        let looks = looks(BagLookFixtures.vision(maskRect: nil))
+        let failed = card(image: "failed", index: 0)
+        await settle(looks, failed.imageID, read: { _ in nil })
+        XCTAssertEqual(looks.visible([failed]).map(\.id), [failed.id], "a failed read is not a poor look")
+    }
+
+    func testAPreparedCardWithAGoodLookStaysOnTheShelf() async throws {
+        let looks = looks()
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let good = card(image: "good", index: 0)
+        await settle(looks, good.imageID, read: read(reader))
+        XCTAssertEqual(looks.visible([good]).map(\.id), [good.id])
+    }
+
+    /// When every card is poor nothing is visible, so the section hides as an empty one (no crash, no empty board).
+    func testWhenEveryPreparedCardIsPoorNothingIsVisible() async throws {
+        let looks = looks(BagLookFixtures.vision(maskRect: nil))
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let first = card(image: "a", index: 0)
+        let second = card(image: "b", index: 1)
+        await settle(looks, first.imageID, read: read(reader))
+        await settle(looks, second.imageID, read: read(reader))
+        XCTAssertTrue(looks.visible([first, second]).isEmpty)
+    }
 }
