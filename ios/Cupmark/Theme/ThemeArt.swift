@@ -43,9 +43,13 @@ extension Theme {
         case appBean = "BrandAppBean"
         /// The coffeeDB mark as supplied (white, 3x only; `ios/README.md` has the licence note).
         case coffeeDBMarkWhite = "BrandCoffeeDBMarkWhite"
+        /// The handwritten signature that stands for the app's name where it is a title (M14-T51; drawn only by
+        /// `BrandSignatureView`). White strokes on transparent, 852 by 324 px, the picture as it is.
+        case signature = "BrandSignature"
 
-        /// The pixel size of each file: the app bean 256 square; the coffeeDB mark is checked by `ThemeArtTests` only to load.
-        static let sizes: [(name: String, width: Int, height: Int)] = [(appBean.rawValue, 256, 256)]
+        /// The pixel size of each file: the app bean 256 square, the signature 852 by 324; the coffeeDB mark is checked by
+        /// `ThemeArtTests` only to load.
+        static let sizes: [(name: String, width: Int, height: Int)] = [(appBean.rawValue, 256, 256), (signature.rawValue, 852, 324)]
     }
 
     /// The names of the title-screen art in `Assets.xcassets` (M2-T58, M2-T59). Pictures, not

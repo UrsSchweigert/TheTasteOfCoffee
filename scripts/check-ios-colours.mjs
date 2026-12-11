@@ -213,6 +213,9 @@ export function imagePairings(sets, opacities = readOpacities()) {
       // Cream text on the espresso plate over the marble (headers, page dots), and with Reduce
       // Transparency (an opaque plate).
       out.push({ label: `Cream on the marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
+      // The white signature (M14-T51, `BrandSignature`, never recoloured) on the same plate: its own colours are white,
+      // a graphic kept at the 4.5:1 of the text pairings as the margin (`ThemeColourTests`).
+      out.push({ label: `White signature on the marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio([1, 1, 1], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       // The footers, notes and plain headers (sectionNotePlate, M2-T79) and the A to Z index are this same plate.
       // The gear at the top right (M2-T60) is the cream icon on the same plate, in a circle, over the marble.
       // The cream cup shot picture in the gallery link of the photo section header (the header of the old photo grid, M2-T86; the grid is gone, M14-T38) sits on the same marble plate: this pairing covers it.

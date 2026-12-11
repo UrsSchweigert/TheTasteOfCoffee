@@ -29,7 +29,7 @@ final class WelcomeUITests: XCTestCase {
     func testTheTrialWelcomeOffersThePlansTheVideoAndClosesToTheTitleScreen() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, reset, video, entitlement, "trial", "-CupmarkUITestTrialDaysLeft", "20"])
         XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "the welcome did not appear")
-        XCTAssertTrue(app.navigationBars["Welcome to Cupmark"].exists)
+        XCTAssertTrue(app.navigationBars["Welcome to Mokiva"].exists)
         let month = firstMonth(in: app)
         XCTAssertTrue(month.label.contains("Your first month is running"), month.label)
         XCTAssertTrue(app.staticTexts["After the first month, two ways to go on"].exists)
@@ -84,7 +84,7 @@ final class WelcomeUITests: XCTestCase {
         }
         row.tap()
         XCTAssertTrue(screen(in: app).waitForExistence(timeout: 10), "the welcome opens from Settings")
-        XCTAssertTrue(app.navigationBars["Welcome to Cupmark"].exists)
+        XCTAssertTrue(app.navigationBars["Welcome to Mokiva"].exists)
         let month = firstMonth(in: app)
         let shows = NSPredicate(format: "label CONTAINS %@", "Your first month is running")
         _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shows, object: month)], timeout: 10)
@@ -114,7 +114,7 @@ final class WelcomeUITests: XCTestCase {
             _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shows, object: month)], timeout: 10)
             XCTAssertTrue(month.label.contains(title), "\(state): \(month.label)")
             XCTAssertFalse(month.label.contains("is running"), "\(state): \(month.label)")
-            XCTAssertTrue(app.staticTexts["Two ways to use Cupmark"].exists, state)
+            XCTAssertTrue(app.staticTexts["Two ways to use Mokiva"].exists, state)
             XCTAssertEqual(app.buttons["welcome-view-plans"].exists, state != "subscribed", "\(state): View plans")
             XCTAssertFalse(UITestKit.element("welcome-video", in: app).exists, "\(state): no video, no link")
             app.terminate()

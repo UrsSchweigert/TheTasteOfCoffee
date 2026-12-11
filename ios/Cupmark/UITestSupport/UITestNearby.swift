@@ -103,7 +103,7 @@ struct FakeNearbySearch: NearbyPlaceSearching {
         .roaster: [
             place(.roaster, "Fixture Roastery A", 1_200),
             NearbyPlace(
-                id: "mixed-potsdam", kind: .roaster, name: "Cupmark Potsdam Kaffeer\u{00F6}sterei GmbH", address: "Fixture Street 2", city: "Potsdam",
+                id: "mixed-potsdam", kind: .roaster, name: "Mokiva Potsdam Kaffeer\u{00F6}sterei GmbH", address: "Fixture Street 2", city: "Potsdam",
                 coordinate: NearbyCoordinate(latitude: 52.40, longitude: 13.06), distanceMeters: 27_000, mapItemIdentifier: "FIXTUREMixedPotsdam"
             ),
         ],

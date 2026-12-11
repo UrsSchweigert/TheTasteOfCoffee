@@ -15,9 +15,13 @@ struct SignInView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 24) {
-                // The marble header with the bean glyph, then the card with the words and the
-                // button (M2-T56a). Apple's own button is drawn as before.
-                ThemeBeanBadge()
+                // The marble header, then the card with the words and the button (M2-T56a). Apple's own button is
+                // drawn as before. The header is the handwritten name on an opaque espresso plate (M14-T51), in place
+                // of the bean badge; the card's title is "Welcome", so the name is not written twice.
+                BrandSignatureView(height: 56, maximum: 84, relativeTo: .largeTitle)
+                    .accessibilityIdentifier("sign-in-signature")
+                    .padding(ThemeBlockMetrics.glyphPadding)
+                    .background(Theme.espresso, in: RoundedRectangle(cornerRadius: ThemeBlockMetrics.glyphCornerRadius, style: .continuous))
                 VStack(spacing: 20) {
                     Text(L10n.signInTitle)
                         .themeTitle()

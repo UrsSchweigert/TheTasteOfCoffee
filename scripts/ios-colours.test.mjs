@@ -196,7 +196,8 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   const backdrop = pairings.filter(({ label }) => label.startsWith('Cream on the marble plate over the dimmed bag backdrop'));
   assert.equal(backdrop.length, 2);
   for (const { label, ratio } of backdrop) assert.ok(ratio >= colours.MIN_CONTRAST, `${label}: ${ratio}`);
-  assert.equal(pairings.length, 72);
+  // M14-T51 adds the white signature on the marble plate over the lightest and darkest pixels (four).
+  assert.equal(pairings.length, 76);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the nearby tile scrim')).length, 2);
   // (the icons on the two pills are the pill text pairings: no second entry)
   assert.equal(pairings.filter(({ label }) => label.includes('function icon on the')).length, 0);

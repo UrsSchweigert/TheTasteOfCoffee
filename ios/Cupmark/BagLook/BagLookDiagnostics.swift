@@ -350,7 +350,7 @@ struct BagLookLogHeader: Equatable {
     /// The header lines, then the entry count.
     func lines(entries: Int) -> [String] {
         [
-            "Cupmark look log",
+            "Mokiva look log",
             "app \(appVersion) (\(build))",
             "iOS \(systemVersion)",
             "device \(device)",

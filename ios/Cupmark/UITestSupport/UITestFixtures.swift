@@ -590,7 +590,7 @@ enum UITestFixtures {
     /// A roaster in Frankfurt (Oder), about 80 km from Berlin: shown with 100 km, not with 50 km (M7-T105).
     static let nearMeFrankfurtRoasterID = "01JD00000000000000000000RB"
     static let nearMeFrankfurtRoasterName = "Cupmark Frankfurt Roastery"
-    static let nearMePotsdamRoasterName = "Cupmark Potsdam Roastery"
+    static let nearMePotsdamRoasterName = "Mokiva Potsdam Roastery"
     static let nearMeUnplacedRoasterName = "Cupmark Unplaced Roastery"
     static let nearMeCitylessRoasterName = "Cupmark Cityless Roastery"
 

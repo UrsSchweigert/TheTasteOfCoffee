@@ -39,7 +39,7 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertLessThan(berlin.frame.minY, potsdam.frame.minY, "nearest first")
         // The launch is en_US, so the distance is in miles; the metric text is unit-tested.
         XCTAssertTrue(berlin.label.contains("in or near Berlin"), "VoiceOver reads '\(berlin.label)'")
-        XCTAssertTrue(potsdam.label.hasPrefix("Cupmark Potsdam Roastery, Potsdam, about 16 mile"), "VoiceOver reads '\(potsdam.label)'")
+        XCTAssertTrue(potsdam.label.hasPrefix("Mokiva Potsdam Roastery, Potsdam, about 16 mile"), "VoiceOver reads '\(potsdam.label)'")
         XCTAssertFalse(app.buttons["near-me-roaster-\(leipzigRoaster)"].exists, "Leipzig is more than 100 km away")
         XCTAssertFalse(app.buttons["near-me-roaster-\(frankfurtRoaster)"].exists, "Frankfurt (Oder) is about 80 km away: not within the standard 50 km")
         XCTAssertTrue(UITestKit.element("near-me-roaster-\(potsdamRoaster)-credit", in: app).exists, "Data by coffeeDB per row")
