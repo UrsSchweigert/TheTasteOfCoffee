@@ -12,8 +12,12 @@ final class HighlightDayLedger: @unchecked Sendable {
     private static let triedKey = "cupmark.highlight.tried"
     /// The ids tried by the Test data row "Test 100 coffees" (M7-T147): kept for good, not emptied at midnight.
     private static let bulkKey = "cupmark.highlight.bulk"
-    /// The row tests at most this many coffees on a phone.
+    /// The row's limit at first (M7-T147): it tests at most this many coffees on a phone. "Next 100" (M7-T162) adds this many.
     static let bulkLimit = 100
+    /// The most the row tests on a phone in all (M7-T162): the contract's `look_limit` maximum (API 0.32.0).
+    static let bulkMaxLimit = APIClient.lookLimitRange.upperBound
+    /// The row's limit now, kept with the ids (M7-T162); absent until "Next 100" is used. "Start over" removes it.
+    private static let bulkLimitKey = "cupmark.highlight.bulk.limit"
     /// The version of the rule that decides a look is good (M7-T154: a real photo label is needed). When the stored version
     /// is older, the tried ids are cleared once so that every coffee is tested again under the new rule (M7-T155).
     static let ruleVersion = 2
@@ -23,11 +27,23 @@ final class HighlightDayLedger: @unchecked Sendable {
     private let now: () -> Date
     private let calendar: Calendar
     private let lock = NSLock()
+    /// How much "Next 100" adds to the row's limit (M7-T162). Production: `bulkLimit`; tests use a small step.
+    let bulkStep: Int
+    /// The row's ceiling (M7-T162). Production: `bulkMaxLimit`; tests use a small ceiling.
+    let bulkCeiling: Int
 
-    init(defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() }, calendar: Calendar = .current) {
+    init(
+        defaults: UserDefaults = .standard,
+        now: @escaping () -> Date = { Date() },
+        calendar: Calendar = .current,
+        bulkStep: Int = HighlightDayLedger.bulkLimit,
+        bulkCeiling: Int = HighlightDayLedger.bulkMaxLimit
+    ) {
         self.defaults = defaults
         self.now = now
         self.calendar = calendar
+        self.bulkStep = bulkStep
+        self.bulkCeiling = bulkCeiling
         migrateRuleIfNeeded()
     }
 
@@ -42,6 +58,7 @@ final class HighlightDayLedger: @unchecked Sendable {
             return
         }
         defaults.removeObject(forKey: HighlightDayLedger.bulkKey)
+        defaults.removeObject(forKey: HighlightDayLedger.bulkLimitKey)
         defaults.removeObject(forKey: HighlightDayLedger.triedKey)
         defaults.set(HighlightDayLedger.ruleVersion, forKey: HighlightDayLedger.ruleKey)
     }
@@ -51,8 +68,33 @@ final class HighlightDayLedger: @unchecked Sendable {
     func startOver() {
         locked {
             defaults.removeObject(forKey: HighlightDayLedger.bulkKey)
+            defaults.removeObject(forKey: HighlightDayLedger.bulkLimitKey)
             defaults.removeObject(forKey: HighlightDayLedger.triedKey)
         }
+    }
+
+    /// The row's limit now (M7-T162): `bulkLimit` at first, the most `bulkMaxLimit`.
+    var currentBulkLimit: Int {
+        locked { storedBulkLimit() }
+    }
+
+    /// "Next 100" (M7-T162): raises the row's limit by `bulkLimit`, up to `bulkMaxLimit`. Returns the limit now.
+    @discardableResult
+    func raiseBulkLimit() -> Int {
+        locked {
+            let raised = min(storedBulkLimit() + bulkStep, bulkCeiling)
+            defaults.set(raised, forKey: HighlightDayLedger.bulkLimitKey)
+            return raised
+        }
+    }
+
+    /// The stored limit, read without the lock (callers hold it).
+    private func storedBulkLimit() -> Int {
+        let stored = defaults.integer(forKey: HighlightDayLedger.bulkLimitKey)
+        guard stored != 0 else {
+            return bulkStep
+        }
+        return min(max(stored, bulkStep), bulkCeiling)
     }
 
     /// The ids reported today.
@@ -75,7 +117,7 @@ final class HighlightDayLedger: @unchecked Sendable {
         locked {
             var ids = Set(defaults.stringArray(forKey: HighlightDayLedger.bulkKey) ?? [])
             let today = Set(defaults.stringArray(forKey: HighlightDayLedger.triedKey) ?? [])
-            guard ids.count < HighlightDayLedger.bulkLimit, !today.contains(id), ids.insert(id).inserted else {
+            guard ids.count < storedBulkLimit(), !today.contains(id), ids.insert(id).inserted else {
                 return false
             }
             defaults.set(Array(ids), forKey: HighlightDayLedger.bulkKey)

@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.31.0
+  version: 0.32.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -526,7 +526,7 @@ paths:
         carries look_candidates, coffees for the phone to test, and the
         prepared list may be topped up with unflagged coffees marked
         look_unchecked. Since 0.31.0 (M7-T150) look_limit asks for up to 100
-        look_candidates (default 30), and the candidates reach back past
+        look_candidates (default 30); since 0.32.0 (M7-T162) up to 300 (100 before), and the candidates reach back past
         today's new coffees to older ones with a picture, newest first; since
         M7-T153 they are the coffees of all countries. Nothing about any user is read or returned. Show
         each coffee with its roaster and the per-record credit "Data by
@@ -2009,7 +2009,8 @@ components:
     LookLimitQuery:
       description: >-
         Since 0.31.0 (M7-T150, ADR 0095 addendum). How many look candidates
-        GET /catalogue_daily carries: 1 to 100, default 30. The candidates are
+        GET /catalogue_daily carries: 1 to 300 since 0.32.0 (M7-T162; 1 to 100
+        before), default 30. The candidates are
         the coffees of all countries with a picture and no flag, newest first
         (today's new ones first, then older ones). Only the candidates are counted; the three
         coffees of the list are not.
@@ -2019,7 +2020,7 @@ components:
       schema:
         type: integer
         minimum: 1
-        maximum: 100
+        maximum: 300
         default: 30
     RoasterLimitQuery:
       description: >-
@@ -3197,14 +3198,14 @@ components:
         look_candidates:
           description: >-
             Since 0.30.0 (ADR 0095 addendum); since 0.31.0 (M7-T150) up to
-            look_limit of them, 100 at most. Since M7-T153 the coffees of all
+            look_limit of them, 100 at most; since 0.32.0 (M7-T162) 300 at most. Since M7-T153 the coffees of all
             countries with a picture that no phone or operator has flagged yet,
             newest first
             (today's new ones, then older ones), for the phone to test (it
             tries at most 10 random ones a day and reports each). Absent or
             empty when there is none. Older apps ignore it.
           type: array
-          maxItems: 100
+          maxItems: 300
           items:
             $ref: '#/components/schemas/HighlightLookCandidate'
 

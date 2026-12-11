@@ -9046,6 +9046,18 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - `npm test` and `npm run lint` in backend pass; `scripts/check-no-free-text.sh` passes.
 - no contract change (no version bump, no iOS API regeneration); no infra change (the API role already has Query, GetItem, PutItem and UpdateItem on the table).
 - follow-up: the store's ADR 0073 pick items are unused by the service and can be deleted in a cleanup. The app side is M7-T161 (another agent).
+### M7-T162 Contract 0.32.0, backend and iOS: "Test 100 coffees" continues with "Next 100", up to 300 coffees
+- status: needs-mac-verification (added 2026-12-11, owner request "can I request another 100 coffees to test after the 100?"; branch `task/m7-t162-test-more-coffees`, no PR yet; ADR 0095 addendum M7-T162)
+- owner: contract-keeper (`look_limit` 1 to 300, API 0.32.0), backend-engineer (the cap of 300), ios-engineer (the row's limit, "Next 100", the tests)
+- acceptance:
+  - contract 0.32.0: `look_limit` is 1 to 300, default 30, and `look_candidates` holds up to 300; `contracts/test/openapi.test.mjs` pins it; `ios/Cupmark/Generated/API.swift` and `backend/src/generated/contract.ts` regenerated. Prod default stays 30; normal phones send no `look_limit`.
+  - backend: `LOOK_CANDIDATE_MAX` is 300 (`backend/src/coffeedb/daily.ts`). Vitest in `look-candidates.test.ts`: 300 accepted with a full 300 candidates from a pool of 320 lots, 301 is 400. The pool stays 1,000 lots and the CoffeeDB calls stay as they were (five cached page reads a day).
+  - iOS: the row's limit starts at 100 and is kept on the phone (`HighlightDayLedger.currentBulkLimit`); "Next 100" (`HighlightBulkTest.raiseLimit`, shown by `canRaiseLimit` once the limit is reached and below 300) raises it by 100, up to 300, and runs at once; the fetch asks for the raised limit; the coffees already tested are skipped; "Start over" resets the limit to 100 and forgets the tested ones. No free text, no new control that types.
+  - The counts line stays "Server offered N, M already tested, K new". The day ledger rules and `ruleVersion` 2 are unchanged.
+  - XCTest in `HighlightLookReportsTests.swift`: Next 100 raises the limit and skips the tested coffees; the row stops at 300; Start over brings the newest hundred back; the limit is kept and capped on the phone. `APIClientTests`: the row asks 100 then 200, normal callers send none. The unit tests of the touched areas pass on the Mac.
+  - What's new release 15 (M7-T162) in `WhatsNewNotes.json`, en and de strings, no technical words.
+  - Phone check (owner, a build is needed): run "Test 100 coffees" to its end, then "Next 100" appears; after the second "Next 100" the row stops at 300; "Start over" starts from 100 again.
+
 ### M7-T161 iOS: a shelf bag of a catalogue coffee shows the whole picture when its look has no front; a 404 for the picture re-reads the coffee once
 - status: needs-mac-verification (added 2026-12-11, owner's build 111: a catalogue coffee on the shelf still showed no picture; branch `task/m7-t161-shelf-picture-fallback`, no PR)
 - owner: ios-engineer (lead's investigation, ADR 0072 addendum M7-T161)

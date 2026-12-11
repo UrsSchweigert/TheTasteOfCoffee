@@ -1,6 +1,6 @@
 // The look candidates of GET /catalogue_daily (M7-T150; ADR 0095 addendum): the
-// older coffees fill up behind today's new ones, the look_limit query (1 to 100,
-// default 30), the order, no flagged coffee and no duplicate, the source calls
+// older coffees fill up behind today's new ones, the look_limit query (1 to 300
+// since M7-T162, default 30), the order, no flagged coffee and no duplicate, the source calls
 // (at most one per page a day, cached), and the 400s of the query. Over the real
 // store on the in-memory condition table and a made-up CoffeeDB. No test reaches
 // CoffeeDB or AWS.
@@ -134,9 +134,20 @@ describe('GET /catalogue_daily: look_limit (M7-T150)', () => {
     expect(ids(await s.daily200('look_limit=1'))).toStrictEqual(expected(lots, 1));
   });
 
-  it('answers 400 for 0, 101, a non-number, a fraction, an empty value, a repeat, and an unknown query', async () => {
+  it('gives up to 300 candidates, the pool of 1,000 lots reached past the second page (M7-T162)', async () => {
+    const lots = germanLots(320, 1, { picture: true });
+    const s = setup(lots);
+    const body = await s.daily200('look_limit=300');
+    expect(ids(body)).toHaveLength(300);
+    expect(ids(body)).toStrictEqual(expected(lots, 300));
+    expect(new Set(ids(body)).size).toBe(300);
+    // One more than the ceiling is a 400; 300 itself is not.
+    expect((await s.h.call('GET', '/catalogue_daily', { query: 'look_limit=301' })).status).toBe(400);
+  });
+
+  it('answers 400 for 0, 301, a non-number, a fraction, an empty value, a repeat, and an unknown query', async () => {
     const s = setup(germanLots(5, 1, { picture: true }));
-    for (const query of ['look_limit=0', 'look_limit=101', 'look_limit=abc', 'look_limit=1.5', 'look_limit=', 'look_limit=10&look_limit=20', 'look_limit=-3', 'look_limit=1000', 'look_limits=10']) {
+    for (const query of ['look_limit=0', 'look_limit=301', 'look_limit=abc', 'look_limit=1.5', 'look_limit=', 'look_limit=10&look_limit=20', 'look_limit=-3', 'look_limit=1000', 'look_limits=10']) {
       const response = await s.h.call('GET', '/catalogue_daily', { query });
       expect(response.status, query).toBe(400);
       expect(response.result.body, query).toBeUndefined();

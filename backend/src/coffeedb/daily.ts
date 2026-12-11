@@ -44,9 +44,13 @@ export const PICK_SIZE = 3;
  * CoffeeDB's list result limit of 1,000 (offsets 0 to 800). The pages are cached a day each, so at most five source calls a day.
  */
 export const CANDIDATE_POOL_OFFSETS = [0, 200, 400, 600, 800] as const;
-/** How many look candidates a response carries by default, and at most when the caller asks for more (`look_limit`, the contract's LookLimitQuery). */
+/**
+ * How many look candidates a response carries by default, and at most when the caller asks for more (`look_limit`, the contract's
+ * LookLimitQuery). 300 since API 0.32.0 (M7-T162): the same pool of 1,000 lots and the same CoffeeDB calls; a larger limit only
+ * reads more of the lots already in the pool, and seeds more of them in the store.
+ */
 export const LOOK_CANDIDATE_DEFAULT = 30;
-export const LOOK_CANDIDATE_MAX = 100;
+export const LOOK_CANDIDATE_MAX = 300;
 /** How many other good flags are tried, at most, to fill a list whose coffees are dead (M7-T160). Cached dead coffees cost nothing; the job's cap bounds the rest. */
 export const FILL_ATTEMPTS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -144,6 +148,8 @@ export interface CandidatesLogLine {
   readonly returned: number;
   /** The name of the first error met (a class name such as `AccessDeniedException`), when there was one. */
   readonly error?: string;
+  /** Wall time of the candidates' work in milliseconds (M7-T162 review): a number only. */
+  readonly duration_ms: number;
 }
 
 /** The store of the service: the flags and the job's lists (which the request builds for a day that has none yet), and the lists' read. */
@@ -161,6 +167,46 @@ export interface DailyServiceOptions {
 
 function defaultLog(line: DailyLogLine): void {
   console.log(JSON.stringify(line));
+}
+
+/** Whole milliseconds since `startedAt` (performance.now, M7-T162 review). */
+const elapsedMs = (startedAt: number): number => Math.round(performance.now() - startedAt);
+
+/** How many candidate lots are seeded at once (M7-T162 review): 300 lots take about 20 rounds of writes, not 300 in a row. */
+export const SEED_GROUP_SIZE = 16;
+
+/**
+ * Seeds the lots in their order, in groups of `groupSize` written together, until `limit` lots are written (M7-T162 review).
+ * A lot whose seed throws or writes nothing is left out; the others still count, and the order of the written lots is the
+ * order of `lots`. Returns the first error's name (never its message) when one was met.
+ */
+export async function seedInGroups<T>(
+  lots: readonly T[],
+  limit: number,
+  seedOne: (lot: T) => Promise<boolean>,
+  groupSize: number = SEED_GROUP_SIZE,
+): Promise<{ readonly written: readonly T[]; readonly error?: string }> {
+  const written: T[] = [];
+  let error: string | undefined;
+  let next = 0;
+  while (written.length < limit && next < lots.length) {
+    const group = lots.slice(next, next + Math.max(1, Math.min(groupSize, limit - written.length)));
+    next += group.length;
+    const outcomes = await Promise.all(
+      group.map(async (lot) => {
+        try {
+          return { lot, wrote: await seedOne(lot), error: undefined };
+        } catch (caught) {
+          return { lot, wrote: false, error: nameOf(caught) };
+        }
+      }),
+    );
+    for (const outcome of outcomes) {
+      if (outcome.error !== undefined) error ??= outcome.error;
+      else if (outcome.wrote) written.push(outcome.lot);
+    }
+  }
+  return error === undefined ? { written } : { written, error };
 }
 
 function defaultLogCandidates(line: CandidatesLogLine): void {
@@ -224,34 +270,30 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
    * logged). Never throws. The one log line of the candidates is returned, counts and names only.
    */
   async function candidatesFor(date: string, limit: number): Promise<{ readonly lots: readonly DailyLot[]; readonly line: CandidatesLogLine }> {
+    const startedAt = performance.now();
     const read = await readCandidatePages(date);
     const base = { operation: 'coffeedb-candidates' as const, pages_read: read.pagesRead, lots: read.lots.length };
     let flagged: ReadonlySet<string>;
     try {
       flagged = new Set((await store.listHighlightFlags()).map((flag) => flag.catalogueCoffeeId));
     } catch (caught) {
-      return { lots: [], line: { ...base, outcome: 'error', unflagged: 0, returned: 0, error: nameOf(caught) } };
+      return { lots: [], line: { ...base, outcome: 'error', unflagged: 0, returned: 0, error: nameOf(caught), duration_ms: elapsedMs(startedAt) } };
     }
     const unflagged = read.lots
       .filter((lot) => lot.imageId !== undefined && !flagged.has(lot.catalogueCoffeeId))
       .sort((a, b) => releasedDesc(a, b) || byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId));
-    const chosen: DailyLot[] = [];
-    let error = read.error;
-    for (const lot of unflagged) {
-      if (chosen.length >= limit) break;
-      try {
-        // Only a lot the source wrote is a candidate: a lot the cache could not take (its page has run out) is left out.
-        if ((await source.seed([lot])).length === 1) chosen.push(lot);
-      } catch (caught) {
-        error ??= nameOf(caught);
-      }
-    }
+    // Only a lot the source wrote is a candidate: a lot the cache could not take (its page has run out) is left out.
+    // The lots are seeded in groups (M7-T162 review), each lot on its own: one failure does not drop the others.
+    const seeded = await seedInGroups(unflagged, limit, async (lot) => (await source.seed([lot])).length === 1);
+    const chosen = seeded.written;
+    const error = read.error ?? seeded.error;
     const line: CandidatesLogLine = {
       ...base,
       outcome: read.outcome,
       unflagged: unflagged.length,
       returned: chosen.length,
       ...(error === undefined ? {} : { error }),
+      duration_ms: elapsedMs(startedAt),
     };
     return { lots: chosen, line };
   }

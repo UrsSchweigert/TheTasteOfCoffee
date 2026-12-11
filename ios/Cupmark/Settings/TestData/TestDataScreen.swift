@@ -121,20 +121,38 @@ struct TestDataScreen: View {
                 }
                 .accessibilityIdentifier("test-data-look-stop")
             } else {
-                Button {
-                    lookTest?.start()
-                } label: {
-                    Label {
-                        Text(L10n.testDataLookStart)
-                    } icon: {
-                        ThemeIcon(.system("checkmark.seal"), family: .row)
+                if let lookTest, lookTest.canRaiseLimit {
+                    // The limit is reached (M7-T162): the next hundred, up to the server's 300.
+                    Button {
+                        lookTest.raiseLimit()
+                    } label: {
+                        Label {
+                            Text(L10n.testDataLookNext)
+                        } icon: {
+                            ThemeIcon(.system("forward.end"), family: .row)
+                        }
+                        .foregroundStyle(isPaid ? Theme.textPrimary : Theme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .minimumTapTarget()
                     }
-                    .foregroundStyle(isPaid ? Theme.textPrimary : Theme.textSecondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .minimumTapTarget()
+                    .disabled(!isPaid)
+                    .accessibilityIdentifier("test-data-look-next")
+                } else {
+                    Button {
+                        lookTest?.start()
+                    } label: {
+                        Label {
+                            Text(L10n.testDataLookStart)
+                        } icon: {
+                            ThemeIcon(.system("checkmark.seal"), family: .row)
+                        }
+                        .foregroundStyle(isPaid ? Theme.textPrimary : Theme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .minimumTapTarget()
+                    }
+                    .disabled(!isPaid || lookTest == nil || lookTest?.isLimitReached == true)
+                    .accessibilityIdentifier("test-data-look-start")
                 }
-                .disabled(!isPaid || lookTest == nil)
-                .accessibilityIdentifier("test-data-look-start")
                 Button {
                     lookTest?.startOver()
                 } label: {
@@ -262,7 +280,7 @@ struct TestDataScreen: View {
             reporter: HighlightLookReporter(ledger: ledger, send: HighlightLookReporter.live(client: client)),
             looks: looks,
             read: { id in await pictures.data(for: id) },
-            fetch: HighlightBulkTest.liveFetch(client: client),
+            fetch: HighlightBulkTest.liveFetch(client: client, ledger: ledger),
             isPaused: { pictures.isPaused }
         )
     }
