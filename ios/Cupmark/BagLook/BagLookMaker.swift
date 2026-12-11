@@ -50,7 +50,7 @@ struct BagLookMaker: Sendable {
     static let quality = 0.8
     /// A package smaller or larger than this share of the photo gives no look at all: the mask is not to be trusted.
     static let packageAreaRange = 0.08...0.95
-    /// A cell of the picture (`PackageColours.sampleSide` square) is part of the package in the fallback when it is at
+    /// A cell of the picture (`PackageColours.sampleSide` square) is part of the package in the fallback when it is
     /// more than this far from the picture's border colour (`PackageRGB.distance`, 0 to 1).
     static let farDistance = 0.12
     /// The fallback needs at least this share of cells away from the border colour; a uniform picture gives no look.
