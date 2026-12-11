@@ -333,7 +333,7 @@ describe('in the page', () => {
     await settle();
     expect(CONFIG.apiUrl).toContain('https');
     const menu = [...root.querySelectorAll('nav button')].map((b) => b.textContent);
-    expect(menu).toEqual(['Health', 'Audit', 'Shop visit', 'Sign out']);
+    expect(menu).toEqual(['Health', 'Audit', 'Highlight pool', 'Shop visit', 'Sign out']);
     button(root, 'Shop visit').click();
     await settle();
     expect(root.querySelector('.notice')?.textContent).toContain('Packaging only, no people');
