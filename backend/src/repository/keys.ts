@@ -729,6 +729,15 @@ export function coffeeDbHighlightListKey(scope: string, utcDay: string): Key {
   return { pk: `${PREFIX.coffeeDb}HIGHLIGHTLIST#${scope}#${calendarDate(utcDay, 'highlight day')}`, sk: 'LIST' };
 }
 
+/**
+ * `CDB#HIGHLIGHTDAY#<YYYY-MM-DD>` / `INDEX`: the scopes that have a prepared list of the day (M7-T153), so the dev replace can
+ * clear the lists of a scope that has no good coffee left. Ids only (scope codes), TTL the end of that day. Starts with
+ * `CDB#HIGHLIGHT`, like the flags and the lists, which is what the dev wipe's delete is allowed on (infra).
+ */
+export function coffeeDbHighlightDayKey(utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTDAY#${calendarDate(utcDay, 'highlight day')}`, sk: 'INDEX' };
+}
+
 /** `CDB#DAILYPOOL#<date>` / `NEWEST#<offset>`: one cached source page of 200 of the newest offered lots, read for that day's pick (24 h). */
 export function coffeeDbDailyPoolKey(utcDay: string, offset: number): Key {
   return { pk: `${PREFIX.coffeeDb}DAILYPOOL#${calendarDate(utcDay, 'daily day')}`, sk: `NEWEST#${pagePart(offset)}` };

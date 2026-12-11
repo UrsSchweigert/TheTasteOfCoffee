@@ -67,10 +67,22 @@ export interface HighlightJobLogLine {
   readonly written: number;
   readonly existing: number;
   readonly replaced: number;
+  /** Lists of the day deleted by a replace because their scope has no good coffee left (M7-T153, dev only). */
+  readonly cleared: number;
 }
 
 export interface HighlightJobOptions {
-  readonly store: Pick<HighlightStore, 'listHighlightFlags' | 'readRoaster' | 'setHighlightCountry' | 'writePreparedList' | 'replacePreparedList'>;
+  readonly store: Pick<
+    HighlightStore,
+    | 'listHighlightFlags'
+    | 'readRoaster'
+    | 'setHighlightCountry'
+    | 'writePreparedList'
+    | 'replacePreparedList'
+    | 'readPreparedScopes'
+    | 'setPreparedScopes'
+    | 'deletePreparedList'
+  >;
   readonly now: Date;
   /** Overwrite the day's lists (M7-T151). Only `true` replaces; the scheduled run leaves it out. */
   readonly replace?: boolean;
@@ -85,6 +97,8 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
   const date = now.toISOString().slice(0, 10);
   const flags = await store.listHighlightFlags();
   const good = flags.filter((flag) => flag.quality === 'good');
+  // The scopes that had a list of the day before this run (M7-T153), read before anything is written.
+  const indexed = await store.readPreparedScopes(date);
 
   // Each good coffee's country: its own, else the roaster's from the 24-hour cache (no source call).
   const byCountry = new Map<string, HighlightFlag[]>();
@@ -108,8 +122,15 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
   const globalPicks = pickHighlights(good, GLOBAL_LIST_SCOPE, date);
   const lists = globalPicks.length > 0 ? [...countryLists, { code: GLOBAL_LIST_SCOPE, picks: globalPicks }] : countryLists;
 
+  // A replace clears the lists of the day whose scope has no pick any more (M7-T153): the scopes the index names, the global one,
+  // and every country a flag has (a list written before the index existed is found through its flags). Only a replace deletes.
+  const current = new Set(lists.map((list) => list.code));
+  const known = new Set([...indexed, GLOBAL_LIST_SCOPE, ...flags.flatMap((flag) => (flag.countryCode === undefined ? [] : [flag.countryCode]))]);
+  const stale = options.replace === true ? [...known].filter((scope) => !current.has(scope)).sort(byCodeUnits) : [];
+
   // Everything above only read; the writes start here.
   for (const fill of fills) await store.setHighlightCountry(fill.catalogueCoffeeId, fill.countryCode);
+  for (const scope of stale) await store.deletePreparedList(scope, date);
   let written = 0;
   let existing = 0;
   let replaced = 0;
@@ -123,6 +144,8 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
     if (result === 'written') written += 1;
     else existing += 1;
   }
+  // The index last: after a failed write the next run reads the old index and clears again.
+  await store.setPreparedScopes(date, options.replace === true ? [...current] : [...indexed, ...current]);
   const line: HighlightJobLogLine = {
     operation: 'highlight-daily',
     outcome: 'done',
@@ -133,6 +156,7 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
     written,
     existing,
     replaced,
+    cleared: stale.length,
   };
   (options.log ?? ((entry) => { console.log(JSON.stringify(entry)); }))(line);
   return line;

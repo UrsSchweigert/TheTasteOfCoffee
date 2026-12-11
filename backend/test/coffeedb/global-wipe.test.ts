@@ -6,9 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { isWipeEvent, runHighlightDaily } from '../../src/handlers/highlight-daily.ts';
 import { catalogueCoffeeId } from '../../src/coffeedb/ids.ts';
 import { CoffeeDbStore } from '../../src/repository/coffeedb-store.ts';
+import { coffeeDbHighlightFlagKey } from '../../src/repository/keys.ts';
 import { ConditionTable } from '../repository/condition-table.ts';
 import { T0, slugOf, uuidOf } from './daily-world.ts';
 
+const DATE = '2026-12-07';
 const DEV_TABLE = 'cupmark-dev-main';
 const PROD_TABLE = 'cupmark-prod-main';
 const idOf = (n: number): string => catalogueCoffeeId(uuidOf(n));
@@ -77,5 +79,83 @@ describe('the dev wipe of the phones\' good flags (M7-T153)', () => {
     await fourFlags(s);
     expect(await wipe(s, { wipe_phone_good: true }, DEV_TABLE)).toMatchObject({ wiped: 1 });
     expect(await wipe(s, { wipe_phone_good: true }, DEV_TABLE)).toMatchObject({ wiped: 0 });
+  });
+
+  it('the delete touches exactly the key of each phone-good flag (the key of the stored item)', async () => {
+    const s = build();
+    await fourFlags(s);
+    const before = s.table.keys();
+    await wipe(s, { wipe_phone_good: true }, DEV_TABLE);
+    const after = s.table.keys();
+    const removed = before.filter((key) => !after.includes(key));
+    const flagKey = coffeeDbHighlightFlagKey(idOf(2));
+    expect(removed).toStrictEqual([`${flagKey.pk} | ${flagKey.sk}`]);
+  });
+
+  it('on prod the result is the wipe-ignored outcome the log line says', async () => {
+    const s = build();
+    await fourFlags(s);
+    expect(await wipe(s, { wipe_phone_good: true }, PROD_TABLE)).toStrictEqual({ operation: 'highlight-daily', outcome: 'wipe-ignored', wiped: 0 });
+  });
+});
+
+describe('the dev replace clears the lists of a scope with no good coffee left (M7-T153)', () => {
+  const src = (n: number, country: string) => ({ coffeeId: uuidOf(n), roasterSlug: slugOf(n), countryCode: country });
+  const job = (s: ReturnType<typeof build>, event: unknown, tableName: string = DEV_TABLE) =>
+    runHighlightDaily({ event, tableName, store: s.store, now: NOW, log: () => undefined });
+  const listed = async (s: ReturnType<typeof build>, scope: string): Promise<string[] | undefined> => {
+    const entries = await s.store.readPreparedList(scope, DATE);
+    return entries?.map((e) => e.catalogueCoffeeId);
+  };
+
+  it('wipe every phone-good coffee of Germany, replace: the German list is absent; the others are the new day\'s', async () => {
+    const s = build();
+    await s.store.setHighlightQuality(idOf(1), 'good', src(1, 'de'), NOW, 'phones');
+    await s.store.setHighlightQuality(idOf(2), 'good', src(2, 'de'), NOW, 'phones');
+    await s.store.setHighlightQuality(idOf(3), 'good', src(3, 'fr'), NOW, 'operator');
+    await job(s, {});
+    expect(await listed(s, 'de')).toHaveLength(2);
+    expect(await listed(s, 'global')).toHaveLength(3);
+    await wipe(s, { wipe_phone_good: true }, DEV_TABLE);
+    const line = await job(s, { replace: true });
+    expect(line).toMatchObject({ cleared: 1, replaced: 2 });
+    expect(await listed(s, 'de')).toBeUndefined();
+    expect(await listed(s, 'fr')).toStrictEqual([idOf(3)]);
+    expect(await listed(s, 'global')).toStrictEqual([idOf(3)]);
+    // The index names the scopes that have a list now.
+    expect(await s.store.readPreparedScopes(DATE)).toStrictEqual(['fr', 'global']);
+  });
+
+  it('wipe every phone-good coffee of everything, replace: no list of the day is left, and the index is empty', async () => {
+    const s = build();
+    await s.store.setHighlightQuality(idOf(1), 'good', src(1, 'de'), NOW, 'phones');
+    await s.store.setHighlightQuality(idOf(2), 'good', src(2, 'fr'), NOW, 'phones');
+    await job(s, {});
+    await wipe(s, { wipe_phone_good: true }, DEV_TABLE);
+    const line = await job(s, { replace: true });
+    expect(line).toMatchObject({ countries: 0, global: 0, replaced: 0, cleared: 3 });
+    for (const scope of ['de', 'fr', 'global']) expect(await listed(s, scope), scope).toBeUndefined();
+    expect(s.table.keys('CDB#HIGHLIGHTLIST')).toStrictEqual([]);
+    expect(await s.store.readPreparedScopes(DATE)).toStrictEqual([]);
+  });
+
+  it('the scheduled run never clears: with no good coffee left it writes nothing and deletes nothing on dev', async () => {
+    const s = build();
+    await s.store.setHighlightQuality(idOf(1), 'good', src(1, 'de'), NOW, 'phones');
+    await job(s, {});
+    await wipe(s, { wipe_phone_good: true }, DEV_TABLE);
+    const line = await job(s, {});
+    expect(line).toMatchObject({ cleared: 0 });
+    expect(await listed(s, 'de')).toHaveLength(1);
+  });
+
+  it('on prod a replace never deletes a list, even one whose coffees are gone', async () => {
+    const s = build();
+    await s.store.setHighlightQuality(idOf(1), 'good', src(1, 'de'), NOW, 'phones');
+    await job(s, {});
+    await wipe(s, { wipe_phone_good: true }, DEV_TABLE);
+    const line = await job(s, { replace: true }, PROD_TABLE);
+    expect(line).toMatchObject({ cleared: 0 });
+    expect(await listed(s, 'de')).toHaveLength(1);
   });
 });

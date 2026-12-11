@@ -59,7 +59,7 @@ export function isWipeEvent(event: unknown): boolean {
 /** The one log line of the dev wipe: a count only, no id. */
 export interface HighlightWipeLogLine {
   readonly operation: 'highlight-daily';
-  readonly outcome: 'done';
+  readonly outcome: 'done' | 'wipe-ignored';
   readonly wiped: number;
 }
 
@@ -69,8 +69,9 @@ export async function runHighlightDaily(run: HighlightDailyRun): Promise<Highlig
   const stage = stageOfTableName(run.tableName);
   if (isWipeEvent(run.event)) {
     if (stage !== 'dev') {
+      const ignored: HighlightWipeLogLine = { operation: 'highlight-daily', outcome: 'wipe-ignored', wiped: 0 };
       log({ operation: 'highlight-daily', outcome: 'wipe-ignored', stage: stage ?? 'unknown' });
-      return { operation: 'highlight-daily', outcome: 'done', wiped: 0 };
+      return ignored;
     }
     const line: HighlightWipeLogLine = { operation: 'highlight-daily', outcome: 'done', wiped: await run.store.deletePhoneGoodFlags() };
     log(line);
