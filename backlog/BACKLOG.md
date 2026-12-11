@@ -8995,6 +8995,16 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Docs updated; `scripts/check-no-free-text.sh` passes; an ADR for the decision.
 - notes: v2 (the server draws the finished bag image) was NOT chosen; it needs image processing cost and a licence answer first.
 
+### M7-T147 iOS: the owner's phone tests the first 100 coffees to start the Highlight pool
+- status: todo (added 2026-12-11, owner request; after M7-T146)
+- owner: ios-engineer (small; may be batched with other iOS tasks that do not change the contract)
+- depends: M7-T146 (the report route `PUT /catalogue_coffees/{id}/look_result` and `look_candidates` in `GET /catalogue_daily`), M7-T144 (the Test data row in Settings)
+- why: with only 10 random tests per phone per day (M7-T146) the pool of good bags would fill slowly. The owner's phone tests the first 100 candidates once, so the Highlight has good coffees from the first day.
+- acceptance:
+  - In the Settings "Test data" section (M7-T144, removed before the public launch by M7-T145) a row "Test 100 coffees" (a tap, no typing): the app takes up to 100 candidates from `look_candidates` (several `GET /catalogue_daily` calls are not needed: use the candidates the server already sends; if fewer than 100 are offered it tests what it has and says how many), tries their bag looks one at a time through `BagLookWorkGate` in the foreground with a progress line ("23 of 100"), and reports each result with the report route (good or poor). It can be stopped, resumes without testing a coffee twice (the ids tried are kept locally with the day's ledger), and does not count against the 10 a day budget of normal phones.
+  - Only in a build where the Test data row exists (the same gate as M7-T144); M7-T145 removes it with the row.
+  - Unit tests (stops at 100, skips tried ids, stop and resume, reports once per coffee), a UI test with the stub; the smoke set; `scripts/check-no-free-text.sh` passes. Strings through the catalogue (en, de). The notes check needs a release-notes edit only if people can see the change; the row is a test row, so say so in the PR if the check is not required.
+
 ### M7-T145 iOS: remove the Test data row before the public launch
 - status: todo (added 2026-12-10 from the review of M7-T144; the row's gate cannot tell App Review's sandbox receipt from TestFlight's, guideline 2.2 risk, ADR 0091)
 - owner: ios-engineer
