@@ -40,3 +40,11 @@ Decided by the owner on 2026-12-11. Replaces the source of the flag in point 1 (
 5. **Candidates.** `GET /catalogue_daily` gains the optional `look_candidates` (up to 30 of `{catalogue_coffee_id, image_id}`): today's new coffees of the country that nobody has flagged. The phone fetches the picture through the existing `GET /catalogue_pictures/{image_id}`. Until the pool has three `good` coffees for the country, the server tops the prepared list up with unflagged candidates, each marked `look_unchecked: true` on `CatalogueDailyItem`; the phone tries their look, leaves a failed one out and reports it `poor`. Ids and booleans only.
 6. **Invariants.** 1: closed enum and ids only; 3: no user id in the request or the flag; 4: no aggregate, the flag is per coffee; 5, 6: on-demand DynamoDB and Lambda in eu-central-1, no fixed fee. A bad or hostile report can only flag one coffee, reversibly, and is limited by point 2; the operator override fixes any wrong flag.
 7. **Contract.** API 0.30.0 (additive: the route, `look_candidates`, `look_unchecked`, a 403 on `/catalogue_daily` that ADR 0093 already stated) and admin API 0.8.0 (`source`). An older app ignores the new fields.
+
+## Addendum 2026-12-11: manual replace on dev (M7-T151)
+
+Decided by the lead under ADR 0014 for the owner's request (the owner invokes the job by hand after a pool change; a run on the same day kept the old list). No new resource, no IAM change (the replace is a PutItem on the table the job already writes).
+
+1. **The event.** The job's Lambda (`cupmark-<stage>-highlight-daily`) accepts an optional invoke event of exactly `{"replace": true}`. It overwrites today's list of each country (the same item, by an unconditional put) and logs `replaced: <n>`.
+2. **Dev only.** The stage is read from the table name (`cupmark-<stage>-main`). On prod the event is ignored: the write-once run happens as usual and one log line `outcome: replace-ignored` is written. Any other payload (the scheduler's `{}`, an unknown shape, `replace: "true"`) is the scheduled run, write-once.
+3. **Nothing else changes.** Same rule, same ids, same TTL, same log fields and failure behaviour.

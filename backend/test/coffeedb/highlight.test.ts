@@ -175,6 +175,7 @@ describe('the daily job', () => {
       readRoaster: s.store.readRoaster.bind(s.store),
       setHighlightCountry: s.store.setHighlightCountry.bind(s.store),
       writePreparedList: s.store.writePreparedList.bind(s.store),
+      replacePreparedList: s.store.replacePreparedList.bind(s.store),
     };
     await expect(runHighlightJob({ store: broken, now: NOW, log: () => undefined })).rejects.toThrow('scan failed');
     expect(s.table.puts).toBe(puts);

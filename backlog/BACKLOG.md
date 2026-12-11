@@ -9037,6 +9037,19 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - acceptance:
   - `Settings/TestData/`, the `testData` row of `SettingsLayout`, its strings and tests are removed before the first App Review submission in any case, and in the same change as M2-T176 (or the row is hidden behind a build flag that the App Store archive never sets, if the owner wants to keep it for later test builds). The local-only mark stays (it is harmless). ADR 0091 is updated.
 
+### M7-T151 Backend: a manual replace of today's Highlight lists on dev (invoke event)
+- status: in-review (added 2026-12-11, owner request; backend only, no PR until the owner asks; branch `task/m7-t151-highlight-replace`)
+- owner: backend-engineer
+- depends: M7-T146 (the job), ADR 0095 addendum (2026-12-11)
+- why: the owner invokes `cupmark-dev-highlight-daily` by hand after the pool changes; the day's list already existed, so the write-once run wrote nothing.
+- acceptance:
+  - An invoke event of exactly `{"replace": true}` overwrites today's list of each country and logs `replaced: <n>`; the scheduled event (`{}`) keeps the write-once rule.
+  - Replace is honoured on the dev stage only (stage from `TABLE_NAME`); on prod it is ignored and logged as `replace-ignored`; any other payload is ignored.
+  - No new resource, no IAM change (PutItem already granted to the job).
+  - Vitest: scheduled event write-once; replace on dev overwrites and counts `replaced`; replace on prod ignored; unknown shapes ignored (`backend/test/handlers/highlight-daily.test.ts`).
+  - `npm test` and `npm run lint` in backend pass.
+- invoke (dev): `aws lambda invoke --function-name cupmark-dev-highlight-daily --cli-binary-format raw-in-base64-out --payload '{"replace":true}' --profile cupmark-operator out.json`
+
 ### M14-T47 Design: make the bag, brew and Explore screens look like one family with the title page
 - status: todo (added 2026-12-10, owner remark in the phone check of #451: "bag, brew, explore 50 and 100 and browse globe" do not look well integrated visually; the owner will send screenshots, ask for them before starting)
 - owner: planner (design review; the lead writes the ADR under ADR 0014), then ios-engineer tasks

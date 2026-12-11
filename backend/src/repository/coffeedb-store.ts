@@ -180,7 +180,7 @@ export const HIGHLIGHT_FLAG_ATTRIBUTES = ['pk', 'sk', 'type', 'source', 'catalog
 /** The part of the store the admin routes and the daily job use. */
 export type HighlightStore = Pick<
   CoffeeDbStore,
-  'readHighlightFlag' | 'listHighlightFlags' | 'setHighlightQuality' | 'setHighlightCountry' | 'readCoffee' | 'readRoaster' | 'writePreparedList'
+  'readHighlightFlag' | 'listHighlightFlags' | 'setHighlightQuality' | 'setHighlightCountry' | 'readCoffee' | 'readRoaster' | 'writePreparedList' | 'replacePreparedList'
 >;
 
 const highlightFlagItem = z.object({
@@ -797,10 +797,10 @@ export class CoffeeDbStore {
    * end). `builtAt` must lie on `date`.
    */
   public async writeDailyPick(country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date): Promise<'written' | 'exists'> {
-    return this.#writePick(coffeeDbDailyPickKey(country, date), ITEM.daily, country, date, entries, builtAt);
+    return this.#writePick(coffeeDbDailyPickKey(country, date), ITEM.daily, country, date, entries, builtAt, false);
   }
 
-  async #writePick(key: Key, type: string, country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date): Promise<'written' | 'exists'> {
+  async #writePick(key: Key, type: string, country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date, overwrite: boolean): Promise<'written' | 'exists'> {
     if (entries.length > 3 || utcOf(builtAt, 'build time').slice(0, 10) !== date) throw new InvalidValuesError('invalid daily pick');
     const builtSeconds = toEpochSeconds(builtAt);
     const end = dayEndSeconds(date);
@@ -817,12 +817,14 @@ export class CoffeeDbStore {
     };
     try {
       await this.#client.send(
-        new PutCommand({
-          TableName: this.#table,
-          Item: item,
-          ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :now',
-          ExpressionAttributeValues: { ':now': builtSeconds },
-        }),
+        overwrite
+          ? new PutCommand({ TableName: this.#table, Item: item })
+          : new PutCommand({
+              TableName: this.#table,
+              Item: item,
+              ConditionExpression: 'attribute_not_exists(pk) OR expires_at <= :now',
+              ExpressionAttributeValues: { ':now': builtSeconds },
+            }),
       );
       return 'written';
     } catch (error) {
@@ -846,7 +848,16 @@ export class CoffeeDbStore {
    */
   public async writePreparedList(country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date): Promise<'written' | 'exists'> {
     if (entries.length < 1) throw new InvalidValuesError('an empty prepared list is never stored');
-    return this.#writePick(coffeeDbHighlightListKey(country, date), ITEM.highlightList, country, date, entries, builtAt);
+    return this.#writePick(coffeeDbHighlightListKey(country, date), ITEM.highlightList, country, date, entries, builtAt, false);
+  }
+
+  /**
+   * Overwrites the day's prepared list of a country (M7-T151; the job's manual replace on dev only).
+   * Unconditional put of the same item; the caller decides when this is allowed.
+   */
+  public async replacePreparedList(country: string, date: string, entries: readonly DailyPickEntry[], builtAt: Date): Promise<void> {
+    if (entries.length < 1) throw new InvalidValuesError('an empty prepared list is never stored');
+    await this.#writePick(coffeeDbHighlightListKey(country, date), ITEM.highlightList, country, date, entries, builtAt, true);
   }
 
   /** One flag, or undefined when the coffee has none (or the item does not decode). */
