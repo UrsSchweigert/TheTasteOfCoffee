@@ -68,6 +68,9 @@ final class AccountStore {
     var packageVision = PackageVision.live
     /// Made at the first use (`bagLookLibrary`).
     var lookLibrary: BagLookLibrary?
+    /// The kept looks of CoffeeDB pictures (M14-T59), nil unless the app sets one (`SyncHost`): tests keep none, the App
+    /// Store build has the switch off.
+    var catalogueBagLooks: CatalogueBagLookCache?
     /// CoffeeDB text held for the session only, never in the store (M7-T26, ADR 0067): the roaster
     /// of a bean and the pick lists. It ends with this store.
     let catalogueSession = CatalogueSession()

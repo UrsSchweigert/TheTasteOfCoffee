@@ -115,6 +115,20 @@ final class HomeCarouselModel {
     /// The page the selected tile is on, 0 for the first page.
     var selectedPage: Int { selectedIndex / tilesPerPage }
 
+    /// The bags on the selected page, in order (M14-T59): their looks are made first, as they are on screen.
+    var selectedPageBagIDs: [UUID] {
+        let start = selectedPage * tilesPerPage
+        guard start < items.count else {
+            return []
+        }
+        return items[start..<min(start + tilesPerPage, items.count)].compactMap { item -> UUID? in
+            if case .bag(let id) = item {
+                return id
+            }
+            return nil
+        }
+    }
+
     var canGoPrevious: Bool { selectedPage > 0 }
     var canGoNext: Bool { selectedPage < pageCount - 1 }
 

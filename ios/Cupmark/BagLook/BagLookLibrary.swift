@@ -50,10 +50,19 @@ final class BagLookLibrary {
     @ObservationIgnored private let now: () -> Date
     /// How long a picture that did not load is left alone.
     static let loadRetryPause: TimeInterval = 60
+    /// The bags waiting for their look, the first one next. A bag on screen is moved to the front (`prioritize`) and
+    /// stays in the queue until its look is settled, so a cancelled work round loses nothing (M14-T59).
     @ObservationIgnored private var queue: [UUID] = []
     @ObservationIgnored private var worker: Task<Void, Never>?
+    /// Counts the work rounds, so a round that ends does not clear the worker of a newer one.
+    @ObservationIgnored private var generation = 0
+    /// Set by `pauseWork()` (the app went to the background): no new round starts until `refresh` again.
+    @ObservationIgnored private var paused = false
     @ObservationIgnored private var client: APIClient?
     @ObservationIgnored private var isStopped = false
+    /// The kept looks of catalogue pictures (M14-T59), nil when the switch is off (the App Store build) or for a store
+    /// without one. Read before any network read; written only for a finished look.
+    @ObservationIgnored private let catalogueCache: CatalogueBagLookCache?
     /// The looks made since the last publish: shown once for a group, at most every quarter second (M14-T56).
     @ObservationIgnored private let looksBatch = LookBatch<UUID, BagLook>()
     @ObservationIgnored private let photoBatch = LookBatch<UUID, CGImage>()
@@ -66,12 +75,20 @@ final class BagLookLibrary {
     /// The longest side of a whole picture on the shelf: a shelf bag is small on screen.
     static let shelfPhotoPixelSize = 320
 
-    init(store: AccountStore, files: BagLookStore?, maker: BagLookMaker, now: @escaping () -> Date = { Date() }, diagnostics: BagLookDiagnostics = .shared) {
+    init(
+        store: AccountStore,
+        files: BagLookStore?,
+        maker: BagLookMaker,
+        now: @escaping () -> Date = { Date() },
+        diagnostics: BagLookDiagnostics = .shared,
+        catalogueCache: CatalogueBagLookCache? = nil
+    ) {
         self.store = store
         self.files = files
         self.maker = maker
         self.now = now
         self.diagnostics = diagnostics
+        self.catalogueCache = catalogueCache
         looksBatch.onFlush = { [weak self] changes in
             self?.applyLooks(changes)
         }
@@ -98,21 +115,55 @@ final class BagLookLibrary {
 
     /// Brings the looks of `entries` up to date, in their order. Returns at once; `waitUntilIdle()` waits.
     /// `client` loads a catalogue picture, only for a bag without an own photo and without a kept result.
-    func refresh(_ entries: [UUID], client: APIClient?) {
+    /// `first` are the bags on screen: their looks are made before the others (M14-T59).
+    func refresh(_ entries: [UUID], client: APIClient?, first: [UUID] = []) {
         guard !isStopped, files != nil else {
             return
         }
         if let client {
             self.client = client
         }
+        paused = false
         for entry in entries where !queue.contains(entry) {
             queue.append(entry)
         }
-        guard worker == nil, !queue.isEmpty else {
+        prioritize(first)
+        startWorkerIfIdle()
+    }
+
+    /// Puts the bags of `entries` that wait for a look first, in their order (M14-T59): the bags on screen.
+    func prioritize(_ entries: [UUID]) {
+        guard !isStopped else {
             return
         }
+        queue = BagLookLibrary.prioritized(queue, first: entries)
+    }
+
+    /// The queue with the bags of `first` that wait in it moved to the front, in their order; the rest keep theirs
+    /// (M14-T59).
+    nonisolated static func prioritized(_ queue: [UUID], first: [UUID]) -> [UUID] {
+        var front: [UUID] = []
+        for entry in first where queue.contains(entry) && !front.contains(entry) {
+            front.append(entry)
+        }
+        return front + queue.filter { !front.contains($0) }
+    }
+
+    /// The app went to the background (M14-T59): the round in progress is cancelled and no new one starts. A bag's
+    /// picture that was being read is not a failure; it is read again at the next `refresh`, which is the return.
+    func pauseWork() {
+        paused = true
+        worker?.cancel()
+    }
+
+    private func startWorkerIfIdle() {
+        guard worker == nil, !queue.isEmpty, !paused, !isStopped else {
+            return
+        }
+        generation += 1
+        let round = generation
         worker = Task { [weak self] in
-            await self?.work()
+            await self?.work(round)
         }
     }
 
@@ -125,9 +176,13 @@ final class BagLookLibrary {
     }
 
     func waitUntilIdle() async {
-        await worker?.value
+        // A round that a pause cancelled may be followed by one a refresh started: both are waited for (M14-T59).
+        while let current = worker {
+            await current.value
+        }
         // What the round made is shown now, not after the coalescing pause (M14-T56).
         looksBatch.flush()
+        photoBatch.flush()
     }
 
     /// The store was closed (sign-out, account deletion): nothing more is made or written.
@@ -143,13 +198,23 @@ final class BagLookLibrary {
         keys = [:]
     }
 
-    private func work() async {
-        while !isStopped, !queue.isEmpty {
-            let entry = queue.removeFirst()
+    private func work(_ round: Int) async {
+        while !isStopped, !Task.isCancelled, let entry = queue.first {
             await settle(entry)
+            // A cancelled round leaves the bag queued: the next round settles it.
+            if Task.isCancelled {
+                break
+            }
+            if let index = queue.firstIndex(of: entry) {
+                queue.remove(at: index)
+            }
         }
-        worker = nil
+        if round == generation {
+            worker = nil
+        }
         looksBatch.flush()
+        // A round cancelled by `pauseWork` leaves its bags queued; a refresh that came meanwhile starts the next one here.
+        startWorkerIfIdle()
     }
 
     private func forget(_ entry: UUID) {
@@ -317,6 +382,12 @@ final class BagLookLibrary {
         if keys[entry] == key {
             return
         }
+        // The look kept from the last 24 hours is shown at once, before any network read (M14-T59).
+        if let kept = await keptCatalogueLook(coffeeID: coffeeID) {
+            forget(entry)
+            publish(kept.look, photo: kept.photo, key: key, for: entry)
+            return
+        }
         forget(entry)
         if failed.contains(key) || gaveUp(key) {
             return
@@ -401,18 +472,20 @@ final class BagLookLibrary {
         }
         diagnostics.pictureRead()
         let maker = maker
+        let pixels = BagLookLibrary.shelfPhotoPixelSize
         // The whole picture is kept where the bag has no front to show, or the look is a fallback or poor (M7-T161): the
-        // stock bag then carries the whole picture, as a "New today" card and the coffee page do.
-        let shared = shelfPictures[imageID]
-        let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?, photo: CGImage?) in
+        // stock bag then carries the whole picture, as a "New today" card and the coffee page do. Only the finished look
+        // shows it, never a stand-in while the look is made (owner, 2026-12-11: a ghost outline with shimmer waits instead).
+        let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?, photo: CGImage?, photoData: Data?) in
             let run = maker.run(from: data, source: key)
             guard let record = run.record else {
-                return (run, nil, nil)
+                return (run, nil, nil, nil)
             }
             let look = BagLook(record)
             let whole = look == nil || look?.label == nil || look?.isFallback == true
-            let photo = whole ? (shared ?? BagLookMaker.decode(data, maxPixelSize: BagLookLibrary.shelfPhotoPixelSize)) : nil
-            return (run, look, photo)
+            let photo = whole ? BagLookMaker.decode(data, maxPixelSize: pixels) : nil
+            let photoData = photo.flatMap { BagLookMaker.encode($0, as: .jpeg) }
+            return (run, look, photo, photoData)
         }
         if let photo = made.photo {
             shelfPictures[imageID] = photo
@@ -427,6 +500,17 @@ final class BagLookLibrary {
         guard !isStopped, BagLookLibrary.catalogueCoffeeID(of: entry, in: store) == coffeeID else {
             return
         }
+        // Kept for 24 hours (M14-T59): the next start shows it at once. Written only while the bag is still this coffee's.
+        if let catalogueCache, let record = made.run.record {
+            let kept = CatalogueBagLookEntry(
+                coffeeID: coffeeID,
+                imageID: imageID,
+                savedAt: now(),
+                record: record,
+                photo: made.photoData
+            )
+            await Task.detached(priority: .utility) { catalogueCache.write(kept) }.value
+        }
         guard let look = made.look, look.label != nil, !look.isFallback else {
             // A poor, fallback or colours-only look: the stock bag with the whole picture (M7-T161). A poor look (no look at
             // all) is not tried again this session, as before; the picture stays on the bag.
@@ -437,6 +521,17 @@ final class BagLookLibrary {
             return
         }
         publish(look, key: key, for: entry)
+    }
+
+    /// The kept look of a catalogue coffee, read off the main actor (M14-T59). Nil when none is kept (or the switch is off).
+    private func keptCatalogueLook(coffeeID: String) async -> (look: BagLook?, photo: CGImage?)? {
+        guard let cache = catalogueCache else {
+            return nil
+        }
+        let pixels = BagLookLibrary.shelfPhotoPixelSize
+        return await Task.detached(priority: .utility) { () -> (look: BagLook?, photo: CGImage?)? in
+            cache.entry(for: coffeeID)?.shown(maxPixelSize: pixels)
+        }.value
     }
 
     /// Whether `key` still names the bag's photo. The own photo is read again, as another photo keeps the file name;
@@ -490,7 +585,7 @@ extension AccountStore {
         if let lookLibrary {
             return lookLibrary
         }
-        let library = BagLookLibrary(store: self, files: bagLooks, maker: .app(vision: packageVision))
+        let library = BagLookLibrary(store: self, files: bagLooks, maker: .app(vision: packageVision), catalogueCache: catalogueBagLooks)
         lookLibrary = library
         return library
     }
