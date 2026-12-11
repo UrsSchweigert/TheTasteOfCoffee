@@ -171,12 +171,14 @@ describe('the look candidates when the source refuses a page (M7-T156)', () => {
     const b = build(lotsOf(), {
       wrapStore: (store) => {
         const denied = Object.assign(new Error('access denied for a table key'), { name: 'AccessDeniedException' });
-        return {
-          readDailyPick: store.readDailyPick.bind(store),
-          writeDailyPick: store.writeDailyPick.bind(store),
-          readPreparedList: store.readPreparedList.bind(store),
-          listHighlightFlags: () => Promise.reject(denied),
-        };
+        // Every method of the store as it is, except the flag read, which is refused.
+        return new Proxy(store, {
+          get: (target, key) => {
+            if (key === 'listHighlightFlags') return () => Promise.reject(denied);
+            const value: unknown = Reflect.get(target, key, target);
+            return typeof value === 'function' ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+          },
+        });
       },
     });
     const outcome = await b.service.get(new Date(T0), { lookLimit: 100 });
@@ -194,7 +196,9 @@ describe('the look candidates when the source refuses a page (M7-T156)', () => {
     const b = build(lotsOf(), { world: (w) => (w.down = true) });
     const outcome = await b.service.get(new Date(T0), { lookLimit: 100 });
     expect(outcome.kind).toBe('unavailable');
-    expect(b.lines).toStrictEqual([]);
+    // The day's flags are read first (no CoffeeDB call); the candidates are asked once, and their line says not_reachable.
+    expect(b.lines).toHaveLength(1);
+    expect(b.lines[0]).toMatchObject({ outcome: 'not_reachable', pages_read: 0, returned: 0 });
   });
 
   it('a request that asks for fewer candidates reads the same pages and returns the first ones of the same order', async () => {

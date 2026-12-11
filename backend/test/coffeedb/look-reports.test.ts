@@ -185,8 +185,9 @@ describe('the daily job and the pool', () => {
     await s.report(2, 'poor');
     await s.store.setHighlightQuality(idOf(3), 'good', { coffeeId: uuidOf(3), roasterSlug: slugOf(3), countryCode: 'de' }, new Date(T0));
     await s.store.setHighlightQuality(idOf(4), 'poor', { coffeeId: uuidOf(4), roasterSlug: slugOf(4), countryCode: 'de' }, new Date(T0));
-    await runHighlightJob({ store: s.store, now: new Date(T0), log: () => undefined });
-    const list = (await s.store.readPreparedList('de', DATE))?.map((e) => e.catalogueCoffeeId).sort();
+    // The day's lists were built at the first good report (write-once); the job of the next day sees all good flags.
+    await runHighlightJob({ store: s.store, now: new Date(T0 + 24 * 3600 * 1000), log: () => undefined });
+    const list = (await s.store.readPreparedList('de', '2026-12-08'))?.map((e) => e.catalogueCoffeeId).sort();
     expect(list).toStrictEqual([idOf(1), idOf(3)].sort());
   });
 });

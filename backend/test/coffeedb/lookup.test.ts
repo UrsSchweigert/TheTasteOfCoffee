@@ -123,6 +123,7 @@ function delegate(store: CoffeeDbStore, overrides: Partial<LookupStore> = {}): L
     writeRoasterCoffees: (id, offset, result, at) => store.writeRoasterCoffees(id, offset, result, at),
     readCoffee: (id) => store.readCoffee(id),
     writeCoffee: (id, result, at) => store.writeCoffee(id, result, at),
+    readPicture: (imageId) => store.readPicture(imageId),
     writeRefs: (refs, at) => store.writeRefs(refs, at),
     reserve: (user, calls, limits) => store.reserve(user, calls, limits),
     pauseUntil: (until) => store.pauseUntil(until),
