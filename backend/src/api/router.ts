@@ -129,6 +129,7 @@ import {
 } from './catalogue-coffees.ts';
 import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
 import { getCatalogueDaily } from './catalogue-daily.ts';
+import { LOOK_CANDIDATE_DEFAULT, LOOK_CANDIDATE_MAX } from '../coffeedb/daily.ts';
 import { putLookResult } from './look-result.ts';
 import { requirePaid } from './paid.ts';
 import type { LookResultStore } from './look-result.ts';
@@ -143,6 +144,9 @@ import { empty, hasNoBody, json, parseBody, parseJsonBody, parseLimit, parseQuer
 import type { ApiEvent, ApiResult } from './http.ts';
 import { brewResource, recipeResource, shelfResource } from './resources.ts';
 import type { ApiStore, Resource } from './resources.ts';
+
+/** The contract's LookLimitQuery (M7-T150): the look candidates of GET /catalogue_daily. */
+const LOOK_LIMIT_QUERY = { minimum: 1, maximum: LOOK_CANDIDATE_MAX, default: LOOK_CANDIDATE_DEFAULT } as const;
 
 export interface LogEntry {
   readonly operation: string;
@@ -605,15 +609,17 @@ const pickFlowRoutes: Route[] = [
     parameters: {},
     operation: 'getCatalogueDaily',
     handle: async ({ event, user, deps }) => {
-      const query = parseQuery(event, ['country_id']);
+      const query = parseQuery(event, ['country_id', 'look_limit']);
       const rawCountry = query?.get('country_id');
       const country = rawCountry === undefined ? undefined : IdSchema.safeParse(rawCountry);
-      if (query === undefined || country?.success === false || !hasNoBody(event)) return BAD_REQUEST;
+      // look_limit: 1 to 100, default 30 (M7-T150, the contract's LookLimitQuery); anything else is 400.
+      const lookLimit = query === undefined ? undefined : parseLimit(query.get('look_limit'), LOOK_LIMIT_QUERY);
+      if (query === undefined || country?.success === false || lookLimit === undefined || !hasNoBody(event)) return BAD_REQUEST;
       const now = (deps.now ?? defaultNow)();
       // Paid since ADR 0093: the check comes before any lookup.
       const denied = await requirePaid(deps.store, user, now);
       if (denied !== undefined) return denied;
-      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, now, country?.data));
+      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, now, country?.data, lookLimit));
     },
   },
   {

@@ -30,6 +30,14 @@ export const DAILY_COUNTRY = 'de';
 /** The pool: source pages of 200 at these offsets, newest first, stopping at GERMAN_LOT_TARGET German lots (ADR 0073 point 1.2). */
 export const POOL_OFFSETS = [0, 200, 400] as const;
 export const GERMAN_LOT_TARGET = 40;
+/**
+ * The look candidates (ADR 0095 addendum; M7-T150): the same newest-first pages, read to their end (no German target), up to
+ * CoffeeDB's list result limit of 1,000 (offsets 0 to 800). The pages are cached a day each, so at most five source calls a day in all.
+ */
+export const CANDIDATE_POOL_OFFSETS = [0, 200, 400, 600, 800] as const;
+/** How many look candidates a response carries by default, and at most when the caller asks for more (`look_limit`, the contract's LookLimitQuery). */
+export const LOOK_CANDIDATE_DEFAULT = 30;
+export const LOOK_CANDIDATE_MAX = 100;
 /** How many coffees a day, and how recent "fresh" is (ADR 0073 point 1.3). */
 export const PICK_SIZE = 3;
 /** The first request makes picture copies only while this little time has passed since it began (the function has 10 s); the next request can make the rest. */
@@ -173,9 +181,6 @@ export interface LookCandidate {
   readonly imageId: string;
 }
 
-/** How many candidates a response carries at most (the contract's maxItems). */
-export const LOOK_CANDIDATE_MAX = 30;
-
 export type DailyOutcome =
   | {
       readonly kind: 'ok';
@@ -186,7 +191,7 @@ export type DailyOutcome =
       readonly countryCode: string | undefined;
       /** True when the default list was served (no country asked, or the asked one has no prepared list; ADR 0095 point 2). */
       readonly isDefaultList: boolean;
-      /** Up to LOOK_CANDIDATE_MAX of today's new coffees of the asked (else default) country with a picture and no flag. */
+      /** Up to the asked look limit (default LOOK_CANDIDATE_DEFAULT, at most LOOK_CANDIDATE_MAX) of the asked (else default) country's coffees with a picture and no flag, newest first. */
       readonly lookCandidates: readonly LookCandidate[];
     }
   /** Off, not set up, paused, or CoffeeDB cannot be asked and no pick exists (503). */
@@ -195,6 +200,14 @@ export type DailyOutcome =
 /** What the caller asked for: the country code of the `country_id` the app sent, when it sent one our list knows (ADR 0095). */
 export interface DailyRequest {
   readonly countryCode?: string | undefined;
+  /** How many look candidates to carry: 1 to LOOK_CANDIDATE_MAX, default LOOK_CANDIDATE_DEFAULT (the handler checks the query). */
+  readonly lookLimit?: number | undefined;
+}
+
+/** The asked look limit, kept to 1 to LOOK_CANDIDATE_MAX; anything else (never asked by the handler) is the default. */
+export function lookLimitOf(asked: number | undefined): number {
+  if (asked === undefined || !Number.isInteger(asked) || asked < 1 || asked > LOOK_CANDIDATE_MAX) return LOOK_CANDIDATE_DEFAULT;
+  return asked;
 }
 
 export interface DailyService {
@@ -248,8 +261,11 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   const unavailable: DailyOutcome = { kind: 'unavailable' };
   const monotonic = options.monotonicMs ?? (() => performance.now());
 
-  /** The German, offered lots of the newest pages; undefined when the source cannot be asked (nothing is then stored). */
-  async function readPool(date: string, code: string = country): Promise<Pool | undefined> {
+  /**
+   * The German, offered lots of the newest pages; undefined when the source cannot be asked (nothing is then stored). The pick reads
+   * up to GERMAN_LOT_TARGET lots of POOL_OFFSETS; the candidates read every page of CANDIDATE_POOL_OFFSETS.
+   */
+  async function readPool(date: string, code: string = country, offsets: readonly number[] = POOL_OFFSETS, target: number = GERMAN_LOT_TARGET): Promise<Pool | undefined> {
     let slugs: ReadonlySet<string> | undefined;
     if (germanSource === 'roaster_list' && code === DAILY_COUNTRY) {
       const listed = await source.germanRoasterSlugs();
@@ -259,30 +275,31 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
     const isGerman = (lot: DailyLot): boolean => (slugs === undefined ? lot.roasterCountryCode === code : isGermanBySlugSet(lot, slugs));
     const candidates = new Map<string, DailyLot>();
     let scanned = 0;
-    for (const offset of POOL_OFFSETS) {
+    for (const offset of offsets) {
       const page = await source.newestOfferedLots(date, offset);
       if (page.kind === 'not_found') break;
       if (page.kind !== 'ok') return undefined;
       scanned += page.value.items.length;
       for (const lot of page.value.items) if (lot.offered && isGerman(lot)) candidates.set(lot.catalogueCoffeeId, lot);
-      if (candidates.size >= GERMAN_LOT_TARGET || !page.value.hasMore || page.value.items.length === 0) break;
+      if (candidates.size >= target || !page.value.hasMore || page.value.items.length === 0) break;
     }
     return { candidates: [...candidates.values()], scanned };
   }
 
   /**
-   * Today's new coffees of `code` with a picture and no flag, for the phones to test (ADR 0095 addendum).
-   * Never fails the request: a source or store problem gives none. The lots are seeded so a report finds the coffee.
+   * Coffees of `code` with a picture and no flag, for the phones to test (ADR 0095 addendum; M7-T150). Newest release first, so
+   * today's new ones come first and the older ones fill up behind them, ties by our id: the same list for the same pages. At most
+   * `limit`. Never fails the request: a source or store problem gives none. The lots are seeded so a report finds the coffee.
    */
-  async function readCandidates(date: string, code: string): Promise<readonly DailyLot[]> {
+  async function readCandidates(date: string, code: string, limit: number): Promise<readonly DailyLot[]> {
     try {
-      const pool = await readPool(date, code);
+      const pool = await readPool(date, code, CANDIDATE_POOL_OFFSETS, Number.POSITIVE_INFINITY);
       if (pool === undefined) return [];
       const flagged = new Set((await store.listHighlightFlags()).map((flag) => flag.catalogueCoffeeId));
       const unflagged = pool.candidates
         .filter((lot) => lot.imageId !== undefined && !flagged.has(lot.catalogueCoffeeId))
         .sort((a, b) => releasedDesc(a, b) || byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId))
-        .slice(0, LOOK_CANDIDATE_MAX);
+        .slice(0, limit);
       await source.seed(unflagged);
       return unflagged;
     } catch {
@@ -389,7 +406,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         items.push({ coffee: coffee.value, roaster: roaster.value });
       }
       // Candidates for the phones' look test; with fewer than three good coffees the list is topped up with unflagged ones.
-      const candidates = await readCandidates(date, asked ?? country);
+      const candidates = await readCandidates(date, asked ?? country, lookLimitOf(request?.lookLimit));
       for (const lot of candidates) {
         if (items.length >= PICK_SIZE) break;
         if (items.some((item) => item.coffee.catalogueCoffeeId === lot.catalogueCoffeeId)) continue;

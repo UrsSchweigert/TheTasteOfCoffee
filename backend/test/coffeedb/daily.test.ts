@@ -292,10 +292,12 @@ describe('the daily service', () => {
     expect(listCalls(plenty)).toHaveLength(1);
     expect(plenty.logs.at(-1)).toMatchObject({ scanned: 200, german: 50 });
 
-    // Few German lots: all three pages are read, never a fourth.
+    // Few German lots: the pick reads three pages (scanned 600). The look candidates then read on through the newest
+    // lots (ADR 0095 addendum, M7-T150): at most five pages a day in all, each cached for the day. This world has 800 lots,
+    // so the list ends after the fourth page.
     const few = setup({ lots: Array.from({ length: 800 }, (_, i) => ({ n: i + 1, country: i % 100 === 0 ? 'DE' : 'FR' })) });
     await few.service.get(new Date(T0));
-    expect(listCalls(few)).toHaveLength(3);
+    expect(listCalls(few)).toHaveLength(4);
     expect(few.logs.at(-1)).toMatchObject({ scanned: 600, german: 6 });
     expect(GERMAN_LOT_TARGET).toBe(40);
 

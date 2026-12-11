@@ -9014,6 +9014,19 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Only in a build where the Test data row exists (the same gate as M7-T144); M7-T145 removes it with the row.
   - Unit tests (stops at 100, skips tried ids, stop and resume, reports once per coffee), a UI test with the stub; the smoke set; `scripts/check-no-free-text.sh` passes. Strings through the catalogue (en, de). The notes check needs a release-notes edit only if people can see the change; the row is a test row, so say so in the PR if the check is not required.
 
+### M7-T150 Backend and contract: the look candidates reach back to older coffees, and the phone can ask for 100
+- status: in-review (built 2026-12-11, branch `task/m7-t150-older-candidates`, no PR yet; backend suite and contract tests pass; the iOS follow-up is open)
+- owner: backend-engineer (the contract change by the lead, ADR 0095 addendum of 2026-12-11)
+- depends: M7-T146 (the candidates), M7-T147 (the "Test 100 coffees" row that asks for them)
+- why: on dev the "Test 100 coffees" row got 18 candidates. The candidates were cut to the first 40 German lots and to today's new ones of those; the owner wants older coffees tested too (a good older coffee is listed with no date limit).
+- acceptance:
+  - Candidates: after today's new unflagged coffees with a picture, the older ones fill up, newest release first, ties by our id; read from the same source pages (up to the 1,000 newest offered lots), at most five page calls a day in all, cached; the pick of three unchanged; flagged coffees (good or poor) never listed; no duplicate.
+  - Limit: `GET /catalogue_daily` takes `look_limit`, an integer 1 to 100, default 30; anything else is 400. Contract API 0.31.0 (additive; `look_candidates` up to 100). An app that sends nothing keeps the default.
+  - Tests in `backend/` (Vitest): the default of 30 unchanged, the older fill-up, the limit of 100, the order, no duplicate with the flagged coffees, the source calls bounded and cached, the 400s; `contracts/` tests pinned to 0.31.0. `npm test` in `backend/` and `contracts/` pass.
+  - ADR 0095 addendum (2026-12-11, M7-T150).
+- follow-up (iOS, `ios-engineer`, not in this branch): the "Test 100 coffees" row sends `look_limit=100` with its one `GET /catalogue_daily` call; regenerate `ios/Cupmark/Generated/API.swift` for 0.31.0 with `scripts/generate-ios-api.mjs` on the Mac (until then the CI check `generate-ios-api --check` fails on this branch, as the contract version moved). Normal phones send nothing and keep 30.
+- cost: pay-per-use only. The candidates' way back is written again on each request (up to 100 candidates now); if the writes show on the bill, seed only the coffees not yet seeded.
+
 ### M7-T148 iOS: the roaster's coffee list loads no picture, the coffee's page loads its own (frugal pictures)
 - status: needs-mac-verification (added 2026-12-11, owner request; branch `task/m7-t148-frugal-pictures`, ios-engineer)
 - owner: ios-engineer

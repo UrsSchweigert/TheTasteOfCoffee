@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.30.0
+  version: 0.31.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -515,12 +515,14 @@ paths:
         the day: the app treats every answer but 200 the same and hides the
         section. 429 as for the pick flow (the caller's own limit; the build
         itself is not counted against any caller). No request body and no query
-        parameter (Germany only; a country_id is a proposed later addition,
+        parameter other than country_id and look_limit (Germany by default;
         ADR 0073 point 1.8). Paid since ADR 0093: 403 entitlement_required
         before any lookup. Since 0.30.0 (ADR 0095 addendum) the answer also
         carries look_candidates, coffees for the phone to test, and the
         prepared list may be topped up with unflagged coffees marked
-        look_unchecked. Nothing about any user is read or returned. Show
+        look_unchecked. Since 0.31.0 (M7-T150) look_limit asks for up to 100
+        look_candidates (default 30), and the candidates reach back past
+        today's new coffees to older ones with a picture, newest first. Nothing about any user is read or returned. Show
         each coffee with its roaster and the per-record credit "Data by
         coffeeDB". Answers carry CoffeeDB text and are Cache-Control private,
         no-store.
@@ -535,6 +537,7 @@ paths:
             code.
           schema:
             $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/LookLimitQuery'
       responses:
         '200':
           description: The coffees of the day, possibly fewer than three or none.
@@ -1997,6 +2000,21 @@ components:
         minimum: 1
         maximum: 100
         default: 50
+    LookLimitQuery:
+      description: >-
+        Since 0.31.0 (M7-T150, ADR 0095 addendum). How many look candidates
+        GET /catalogue_daily carries: 1 to 100, default 30. The candidates are
+        the coffees with a picture and no flag, newest first (today's new ones
+        first, then older ones). Only the candidates are counted; the three
+        coffees of the list are not.
+      name: look_limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 30
     RoasterLimitQuery:
       description: >-
         The page size of GET /roasters only (since 0.24.0, ADR 0070 point
@@ -3170,12 +3188,14 @@ components:
           type: boolean
         look_candidates:
           description: >-
-            Since 0.30.0 (ADR 0095 addendum). Up to 30 of today's new coffees of
-            the country that no phone or operator has flagged yet, for the
-            phone to test (it tries at most 10 random ones a day and reports
-            each). Absent or empty when there is none. Older apps ignore it.
+            Since 0.30.0 (ADR 0095 addendum); since 0.31.0 (M7-T150) up to
+            look_limit of them, 100 at most. The coffees of the country with a
+            picture that no phone or operator has flagged yet, newest first
+            (today's new ones, then older ones), for the phone to test (it
+            tries at most 10 random ones a day and reports each). Absent or
+            empty when there is none. Older apps ignore it.
           type: array
-          maxItems: 30
+          maxItems: 100
           items:
             $ref: '#/components/schemas/HighlightLookCandidate'
 
