@@ -163,7 +163,18 @@ export function pickDaily(candidates: readonly DailyLot[], country: string, date
 export interface DailyItem {
   readonly coffee: LookupCoffee;
   readonly roaster: LookupRoaster;
+  /** True for a coffee added to top the list up to three: nobody has flagged it (ADR 0095 addendum). */
+  readonly lookUnchecked?: boolean;
 }
+
+/** A coffee of today's new ones for the phone to test: our id and its picture's id. */
+export interface LookCandidate {
+  readonly catalogueCoffeeId: string;
+  readonly imageId: string;
+}
+
+/** How many candidates a response carries at most (the contract's maxItems). */
+export const LOOK_CANDIDATE_MAX = 30;
 
 export type DailyOutcome =
   | {
@@ -175,6 +186,8 @@ export type DailyOutcome =
       readonly countryCode: string | undefined;
       /** True when the default list was served (no country asked, or the asked one has no prepared list; ADR 0095 point 2). */
       readonly isDefaultList: boolean;
+      /** Up to LOOK_CANDIDATE_MAX of today's new coffees of the asked (else default) country with a picture and no flag. */
+      readonly lookCandidates: readonly LookCandidate[];
     }
   /** Off, not set up, paused, or CoffeeDB cannot be asked and no pick exists (503). */
   | { readonly kind: 'unavailable' };
@@ -200,7 +213,7 @@ export interface DailyLogLine {
   readonly dropped: number;
 }
 
-export type DailyPickStore = Pick<CoffeeDbStore, 'readDailyPick' | 'writeDailyPick' | 'readPreparedList'>;
+export type DailyPickStore = Pick<CoffeeDbStore, 'readDailyPick' | 'writeDailyPick' | 'readPreparedList' | 'listHighlightFlags'>;
 
 export interface DailyServiceOptions {
   readonly source: DailySource;
@@ -236,14 +249,14 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   const monotonic = options.monotonicMs ?? (() => performance.now());
 
   /** The German, offered lots of the newest pages; undefined when the source cannot be asked (nothing is then stored). */
-  async function readPool(date: string): Promise<Pool | undefined> {
+  async function readPool(date: string, code: string = country): Promise<Pool | undefined> {
     let slugs: ReadonlySet<string> | undefined;
-    if (germanSource === 'roaster_list') {
+    if (germanSource === 'roaster_list' && code === DAILY_COUNTRY) {
       const listed = await source.germanRoasterSlugs();
       if (listed.kind !== 'ok') return undefined;
       slugs = listed.value;
     }
-    const isGerman = (lot: DailyLot): boolean => (slugs === undefined ? isGermanByLotRoaster(lot) : isGermanBySlugSet(lot, slugs));
+    const isGerman = (lot: DailyLot): boolean => (slugs === undefined ? lot.roasterCountryCode === code : isGermanBySlugSet(lot, slugs));
     const candidates = new Map<string, DailyLot>();
     let scanned = 0;
     for (const offset of POOL_OFFSETS) {
@@ -255,6 +268,26 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       if (candidates.size >= GERMAN_LOT_TARGET || !page.value.hasMore || page.value.items.length === 0) break;
     }
     return { candidates: [...candidates.values()], scanned };
+  }
+
+  /**
+   * Today's new coffees of `code` with a picture and no flag, for the phones to test (ADR 0095 addendum).
+   * Never fails the request: a source or store problem gives none. The lots are seeded so a report finds the coffee.
+   */
+  async function readCandidates(date: string, code: string): Promise<readonly DailyLot[]> {
+    try {
+      const pool = await readPool(date, code);
+      if (pool === undefined) return [];
+      const flagged = new Set((await store.listHighlightFlags()).map((flag) => flag.catalogueCoffeeId));
+      const unflagged = pool.candidates
+        .filter((lot) => lot.imageId !== undefined && !flagged.has(lot.catalogueCoffeeId))
+        .sort((a, b) => releasedDesc(a, b) || byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId))
+        .slice(0, LOOK_CANDIDATE_MAX);
+      await source.seed(unflagged);
+      return unflagged;
+    } catch {
+      return [];
+    }
   }
 
   const entryOf = (lot: DailyLot): DailyPickEntry => ({ catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug });
@@ -355,9 +388,21 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         }
         items.push({ coffee: coffee.value, roaster: roaster.value });
       }
+      // Candidates for the phones' look test; with fewer than three good coffees the list is topped up with unflagged ones.
+      const candidates = await readCandidates(date, asked ?? country);
+      for (const lot of candidates) {
+        if (items.length >= PICK_SIZE) break;
+        if (items.some((item) => item.coffee.catalogueCoffeeId === lot.catalogueCoffeeId)) continue;
+        const coffee = await source.coffee(entryOf(lot));
+        if (coffee.kind !== 'ok' || !coffee.value.available || coffee.value.archived) continue;
+        const roaster = await source.roaster(lot.roasterSlug);
+        if (roaster.kind !== 'ok') continue;
+        items.push({ coffee: coffee.value, roaster: roaster.value, lookUnchecked: true });
+      }
       counts.shown = items.length;
       line(outcome);
-      return { kind: 'ok', date, nextChangeAt: dayEnd(date), items, countryCode: servedCode, isDefaultList };
+      const lookCandidates = candidates.flatMap((lot) => (lot.imageId === undefined ? [] : [{ catalogueCoffeeId: lot.catalogueCoffeeId, imageId: lot.imageId }]));
+      return { kind: 'ok', date, nextChangeAt: dayEnd(date), items, countryCode: servedCode, isDefaultList, lookCandidates };
     },
   };
 }

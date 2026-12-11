@@ -13,7 +13,7 @@
 // list is worked out before the first write, so a failed read writes nothing.
 // A country with no good coffee gets no list (the endpoint then serves the
 // default list). One log line, counts only; no id, no name.
-import type { DailyPickEntry, HighlightFlag, HighlightStore } from '../repository/coffeedb-store.ts';
+import type { DailyPickEntry, HighlightFlag, HighlightSource, HighlightStore } from '../repository/coffeedb-store.ts';
 import { fnv1a } from './daily.ts';
 import { countryId, roasterId } from './ids.ts';
 
@@ -104,4 +104,18 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
   const line: HighlightJobLogLine = { operation: 'highlight-daily', outcome: 'done', flags: flags.length, good: good.length, countries: lists.length, written, existing };
   (options.log ?? ((entry) => { console.log(JSON.stringify(entry)); }))(line);
   return line;
+}
+
+/** The ids a first flag needs, from the cache and the way back only (no source call); undefined when the server does not know the coffee. */
+export async function highlightSourceOf(store: Pick<HighlightStore, 'readCoffee' | 'readRoaster'>, catalogueCoffeeId: string): Promise<HighlightSource | undefined> {
+  const stored = await store.readCoffee(catalogueCoffeeId);
+  if (stored.cache?.kind === 'not_found') return undefined;
+  const cached = stored.cache?.kind === 'ok' ? stored.cache.value : undefined;
+  const coffeeId = stored.source?.coffeeId ?? cached?.id;
+  const roasterSlug = stored.source?.roasterSlug ?? cached?.roasterSlug;
+  if (coffeeId === undefined || roasterSlug === undefined) return undefined;
+  // The country the lot carried when it was seeded, else the roaster's from the 24-hour cache (no source call).
+  const roaster = stored.source?.roasterCountryCode === undefined ? await store.readRoaster(roasterId(roasterSlug)) : undefined;
+  const countryCode = stored.source?.roasterCountryCode ?? (roaster?.cache?.kind === 'ok' ? roaster.cache.value.countryCode : undefined);
+  return { coffeeId, roasterSlug, countryCode };
 }

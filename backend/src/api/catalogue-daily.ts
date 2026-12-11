@@ -44,7 +44,15 @@ export async function getCatalogueDaily(
     next_change_at: found.nextChangeAt.toISOString(),
     ...(found.countryCode === undefined ? {} : { country_id: countryId(found.countryCode) }),
     is_default_list: found.isDefaultList,
-    coffees: found.items.map((item) => ({ coffee: catalogueCoffeeOf(item.coffee, pictures), roaster: roasterSummaryOf(item.roaster) })),
+    coffees: found.items.map((item) => ({
+      coffee: catalogueCoffeeOf(item.coffee, pictures),
+      roaster: roasterSummaryOf(item.roaster),
+      ...(item.lookUnchecked === true ? { look_unchecked: true } : {}),
+    })),
+    // A picture id is of no use while pictures are off.
+    ...(pictures && found.lookCandidates.length > 0
+      ? { look_candidates: found.lookCandidates.map((c) => ({ catalogue_coffee_id: c.catalogueCoffeeId, image_id: c.imageId })) }
+      : {}),
   };
   const checked = CatalogueDailySchema.safeParse(body);
   if (!checked.success) throw new CorruptItemError('a daily answer does not fit the contract');

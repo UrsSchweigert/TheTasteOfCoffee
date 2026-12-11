@@ -20,12 +20,13 @@
 // never stored. One log line per request: operation, status, request id and, on failure, the
 // error class name. Never an id, a body or a token.
 import type { z } from 'zod';
-import { countryCodeOfId, countryId, roasterId } from '../coffeedb/ids.ts';
+import { highlightSourceOf } from '../coffeedb/highlight.ts';
+import { countryCodeOfId, countryId } from '../coffeedb/ids.ts';
 import { empty, hasNoBody, json, parseJsonBody, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import type { LogEntry } from '../api/router.ts';
 import { AdminHighlightPoolItemSchema, AdminHighlightPoolPageSchema, CursorSchema, HighlightQualityChangeSchema, HighlightQualitySchema, IdSchema } from '../generated/admin.ts';
-import type { HighlightFlag, HighlightSource, HighlightStore } from '../repository/coffeedb-store.ts';
+import type { HighlightFlag, HighlightStore } from '../repository/coffeedb-store.ts';
 import { decodeCursor, encodeCursor } from '../repository/cursor.ts';
 import { InvalidCursorError } from '../repository/errors.ts';
 import { operatorFromEvent } from './operator.ts';
@@ -69,6 +70,7 @@ async function itemOf(store: HighlightStore, flag: HighlightFlag): Promise<unkno
   return {
     catalogue_coffee_id: flag.catalogueCoffeeId,
     quality: flag.quality,
+    source: flag.by,
     set_at: flag.setAt,
     ...(flag.countryCode === undefined ? {} : { country_id: countryId(flag.countryCode) }),
     ...(name === undefined ? {} : { name }),
@@ -107,25 +109,12 @@ async function list(event: ApiEvent, deps: AdminHighlightDependencies): Promise<
   });
 }
 
-/** The ids a first flag needs, from the cache and the way back only (no source call); undefined when the server does not know the coffee. */
-async function sourceOf(store: HighlightStore, catalogueCoffeeId: string): Promise<HighlightSource | undefined> {
-  const stored = await store.readCoffee(catalogueCoffeeId);
-  if (stored.cache?.kind === 'not_found') return undefined;
-  const cached = stored.cache?.kind === 'ok' ? stored.cache.value : undefined;
-  const coffeeId = stored.source?.coffeeId ?? cached?.id;
-  const roasterSlug = stored.source?.roasterSlug ?? cached?.roasterSlug;
-  if (coffeeId === undefined || roasterSlug === undefined) return undefined;
-  const roaster = await store.readRoaster(roasterId(roasterSlug));
-  const countryCode = roaster.cache?.kind === 'ok' ? roaster.cache.value.countryCode : undefined;
-  return { coffeeId, roasterSlug, countryCode };
-}
-
 async function set(event: ApiEvent, deps: AdminHighlightDependencies, rawId: string | undefined): Promise<Outcome> {
   const coffeeId = IdSchema.safeParse(rawId);
   if (!coffeeId.success || parseQuery(event, []) === undefined) return bad();
   const body = parseJsonBody(event, HighlightQualityChangeSchema);
   if (body === undefined) return bad();
-  const source = await sourceOf(deps.store, coffeeId.data);
+  const source = await highlightSourceOf(deps.store, coffeeId.data);
   const flag = await deps.store.setHighlightQuality(coffeeId.data, body.quality, source, (deps.now ?? (() => new Date()))());
   if (flag === undefined) return { result: empty(404) };
   return reply(AdminHighlightPoolItemSchema, await itemOf(deps.store, flag));

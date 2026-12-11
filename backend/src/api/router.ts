@@ -70,7 +70,7 @@ import type { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { cognitoUsernameFromEvent, userIdFromEvent } from '../auth/user-id.ts';
 import { computeEntitlement } from '../entitlement/entitlement.ts';
-import { IdSchema, ProfileInputSchema } from '../generated/contract.ts';
+import { IdSchema, LookResultReportSchema, ProfileInputSchema } from '../generated/contract.ts';
 import type { Bean, ProfileInput } from '../generated/contract.ts';
 import type { AuditProcess } from '../generated/audit.ts';
 import { payloadDecision } from '../audit/subscription.ts';
@@ -129,6 +129,9 @@ import {
 } from './catalogue-coffees.ts';
 import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
 import { getCatalogueDaily } from './catalogue-daily.ts';
+import { putLookResult } from './look-result.ts';
+import { requirePaid } from './paid.ts';
+import type { LookResultStore } from './look-result.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
 import { getCataloguePicture } from './catalogue-pictures.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
@@ -169,6 +172,8 @@ export interface ApiDependencies {
   readonly coffeeDb?: CoffeeDbDependencies;
   /** "New today" (M7-T100): GET /catalogue_daily. Absent: the route answers 503, as with the feature off. */
   readonly daily?: DailyService;
+  /** The Highlight flags and the account's daily report count (M7-T146): PUT .../look_result. Absent: the route answers 404 after the entitlement check. */
+  readonly lookReports?: LookResultStore;
   /** The catalogue image store in the photo bucket; absent without a usable PHOTO_BUCKET (no copies, GET is 404). */
   readonly catalogueImages?: CatalogueImageStore;
   /** The picture service of CoffeeDB coffees (M7-T93): the switch, the way back, the bucket and the fetch. Absent: pictures are off (the route is 404). */
@@ -599,12 +604,27 @@ const pickFlowRoutes: Route[] = [
     segments: ['', 'catalogue_daily'],
     parameters: {},
     operation: 'getCatalogueDaily',
-    handle: async ({ event, deps }) => {
+    handle: async ({ event, user, deps }) => {
       const query = parseQuery(event, ['country_id']);
       const rawCountry = query?.get('country_id');
       const country = rawCountry === undefined ? undefined : IdSchema.safeParse(rawCountry);
       if (query === undefined || country?.success === false || !hasNoBody(event)) return BAD_REQUEST;
-      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, (deps.now ?? defaultNow)(), country?.data));
+      const now = (deps.now ?? defaultNow)();
+      // Paid since ADR 0093: the check comes before any lookup.
+      const denied = await requirePaid(deps.store, user, now);
+      if (denied !== undefined) return denied;
+      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, now, country?.data));
+    },
+  },
+  {
+    method: 'PUT',
+    segments: ['', 'catalogue_coffees', '{catalogue_coffee_id}', 'look_result'],
+    parameters: { catalogue_coffee_id: IdSchema },
+    operation: 'putCatalogueCoffeeLookResult',
+    handle: async ({ event, user, params, deps }) => {
+      const body = noQuery(event) ? parseJsonBody(event, LookResultReportSchema) : undefined;
+      if (body === undefined) return BAD_REQUEST;
+      return pickFlowOutcome(() => putLookResult(deps.store, deps.lookReports, user, params.catalogue_coffee_id ?? '', body.result, (deps.now ?? defaultNow)()));
     },
   },
   {

@@ -1,0 +1,47 @@
+// PUT /catalogue_coffees/{catalogue_coffee_id}/look_result (M7-T146; ADR 0095
+// addendum; contracts/openapi.yaml, putCatalogueCoffeeLookResult).
+//
+// A phone reports whether the bag look of a coffee's picture worked: `good` or
+// `poor`. Order of checks:
+// 1. Paid (requirePaid, ADR 0093): 403 entitlement_required before anything else.
+// 2. The coffee is known to the server (its flag, 24-hour cache or way back; no
+//    source call): 404 otherwise.
+// 3. The account's reports of the UTC day are below LOOK_REPORT_DAILY_CAP: 429
+//    otherwise. The count is in the caller's own partition.
+// 4. The flag with source `phones` is set (the latest result and its time per
+//    coffee). A flag the operator set stays as it is; the answer is 204 all the
+//    same. The flag holds no user id, no device id.
+// The body was validated by the router (strict schema). Nothing is logged but
+// the operation, status and request id.
+import type { UserId } from '../auth/user-id.ts';
+import { highlightSourceOf } from '../coffeedb/highlight.ts';
+import type { HighlightQuality, HighlightStore } from '../repository/coffeedb-store.ts';
+import type { PickFlowOutcome } from './catalogue-coffees.ts';
+import { empty } from './http.ts';
+import { requirePaid } from './paid.ts';
+import type { ApiStore } from './resources.ts';
+
+/** Reports per account and UTC day (the contract's 30). */
+export const LOOK_REPORT_DAILY_CAP = 30;
+
+/** The part of the CoffeeDB store this route uses. */
+export type LookResultStore = HighlightStore & { reserveLookReport(user: UserId, cap: number): Promise<'reserved' | 'caller_cap'> };
+
+export async function putLookResult(
+  profiles: Pick<ApiStore, 'getProfileRecord'>,
+  store: LookResultStore | undefined,
+  user: UserId,
+  catalogueCoffeeId: string,
+  result: HighlightQuality,
+  now: Date,
+): Promise<PickFlowOutcome> {
+  const denied = await requirePaid(profiles, user, now);
+  if (denied !== undefined) return denied;
+  if (store === undefined) return { result: empty(404), error: 'LookReportsOff' };
+  const existing = await store.readHighlightFlag(catalogueCoffeeId);
+  const source = existing === undefined ? await highlightSourceOf(store, catalogueCoffeeId) : undefined;
+  if (existing === undefined && source === undefined) return { result: empty(404), error: 'ItemNotFoundError' };
+  if ((await store.reserveLookReport(user, LOOK_REPORT_DAILY_CAP)) === 'caller_cap') return { result: empty(429), error: 'LookReportCapReached' };
+  await store.setHighlightQuality(catalogueCoffeeId, result, source, now, 'phones');
+  return { result: empty(204) };
+}

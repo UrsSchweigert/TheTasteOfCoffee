@@ -20,7 +20,7 @@ import { T0, germanLots, newWorld, respondWith, slugOf, uuidOf } from './daily-w
 import { FAKE_KEY } from './fixtures.ts';
 import { ConditionTable } from '../repository/condition-table.ts';
 import { FakeStore } from '../api/fake-store.ts';
-import { harness } from '../api/helpers.ts';
+import { entitled, harness } from '../api/helpers.ts';
 
 const DATE = '2026-12-07';
 const NOW = new Date(T0);
@@ -28,7 +28,7 @@ const TABLE = 'cupmark-test-main';
 
 const idOf = (n: number): string => catalogueCoffeeId(uuidOf(n));
 function flagFor(n: number, roaster = n, country: string | undefined = 'de'): HighlightFlag {
-  return { catalogueCoffeeId: idOf(n), quality: 'good', setAt: NOW.toISOString(), coffeeId: uuidOf(n), roasterSlug: slugOf(roaster), countryCode: country };
+  return { catalogueCoffeeId: idOf(n), quality: 'good', by: 'operator', setAt: NOW.toISOString(), coffeeId: uuidOf(n), roasterSlug: slugOf(roaster), countryCode: country };
 }
 
 function setup() {
@@ -226,7 +226,7 @@ describe('the admin pool routes', () => {
     const first = await a.call('PUT', put(1, 'good').path, { body: { quality: 'good' } });
     expect(first.status).toBe(200);
     const item = AdminHighlightPoolItemSchema.parse(first.body);
-    expect(item).toStrictEqual({ catalogue_coffee_id: idOf(1), quality: 'good', set_at: NOW.toISOString(), country_id: countryId('fr'), name: 'Coffee 1 Example' });
+    expect(item).toStrictEqual({ catalogue_coffee_id: idOf(1), quality: 'good', source: 'operator', set_at: NOW.toISOString(), country_id: countryId('fr'), name: 'Coffee 1 Example' });
     a.clock.now += 60_000;
     const snapshot = JSON.stringify([...a.table.items.entries()].filter(([, i]) => i.type === 'CDB_HIGHLIGHT'));
     const again = await a.call('PUT', put(1, 'good').path, { body: { quality: 'good' } });
@@ -367,7 +367,7 @@ describe('GET /catalogue_daily with a prepared list', () => {
       limits: DEFAULT_LIMITS,
     });
     const daily = createDailyService({ source: lookup.daily, store: s.store, dailyOn: () => Promise.resolve(true), log: () => undefined });
-    const h = harness({ store: new FakeStore(), now: () => new Date(s.clock.now), daily, coffeeDb: { lookup, kept: s.store, picturesOn: () => Promise.resolve(false) } });
+    const h = harness({ store: entitled(new FakeStore()), now: () => new Date(s.clock.now), daily, coffeeDb: { lookup, kept: s.store, picturesOn: () => Promise.resolve(false) } });
     const get = async (query?: string) => {
       const response = await h.call('GET', '/catalogue_daily', query === undefined ? {} : { query });
       return { status: response.status, body: response.status === 200 ? CatalogueDailySchema.parse(response.body) : response.body };

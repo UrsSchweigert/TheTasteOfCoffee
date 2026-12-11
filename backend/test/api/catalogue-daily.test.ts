@@ -13,7 +13,7 @@ import { DAY, T0, germanLots, newWorld, respondWith } from '../coffeedb/daily-wo
 import { FAKE_KEY } from '../coffeedb/fixtures.ts';
 import { ConditionTable } from '../repository/condition-table.ts';
 import { FakeStore } from './fake-store.ts';
-import { ALICE_SUB, BOB_SUB, harness } from './helpers.ts';
+import { ALICE_SUB, BOB_SUB, entitled, harness } from './helpers.ts';
 
 const PRIVATE = { 'content-type': 'application/json', 'cache-control': 'private, no-store' };
 
@@ -42,7 +42,7 @@ function setup(options: { readonly pictures?: boolean; readonly wired?: boolean 
   });
   const daily = createDailyService({ source: lookup.daily, store, dailyOn: () => Promise.resolve(state.dailyOn), log: () => undefined });
   const h = harness({
-    store: new FakeStore(),
+    store: entitled(new FakeStore()),
     now: () => new Date(clock.now),
     ...(options.wired === false ? {} : { daily, coffeeDb: { lookup, kept: store, picturesOn: () => Promise.resolve(options.pictures === true) } }),
   });
