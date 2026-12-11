@@ -256,16 +256,37 @@ private struct MarblePlate: ViewModifier {
     }
 }
 
+/// The ghost of a look being made (M14-T60, made visible in M14-T62): a dark espresso fill on the label spot, a bright
+/// cream outline and a cream shimmer. Dark, not cream, so it reads on cream labels and on kraft bags alike.
+extension Theme {
+    /// The espresso fill of a ghost (`espresso` at this strength).
+    static let ghostFillOpacity = 0.35
+    /// The ghost's outline: cream at this strength, over the dark fill.
+    static let ghostOutlineOpacity = 0.9
+    static let ghostOutlineWidth: CGFloat = 2
+    /// The shimmer band's brightest cream (clear at both ends).
+    static let ghostShimmerOpacity = 0.55
+
+    static var ghostFill: Color {
+        espresso.opacity(ghostFillOpacity)
+    }
+
+    static var ghostOutline: Color {
+        cream.opacity(ghostOutlineOpacity)
+    }
+}
+
 /// The shimmer band of a bag's ghost (M14-T60): cream, clear at both ends. Here, not in the bag view, because colours and
 /// gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.
 struct GhostShimmerBand: View {
     var body: some View {
         Rectangle()
-            .fill(LinearGradient(colors: [.clear, Theme.cream.opacity(0.18), .clear], startPoint: .leading, endPoint: .trailing))
+            .fill(LinearGradient(colors: [.clear, Theme.cream.opacity(Theme.ghostShimmerOpacity), .clear], startPoint: .leading, endPoint: .trailing))
     }
 }
 
-/// The soft cream glow of a bag's pulse of light (M14-T60): a radial fade from the centre to clear. Decorative.
+/// The soft cream glow of a bag's pulse of light (M14-T60): a radial fade from the centre to clear. Decorative. Drawn
+/// with the `plusLighter` blend (M14-T62), so it brightens what is under it, cream or kraft, and reads as light.
 struct PulseGlowFill: View {
     let radius: CGFloat
     let cornerRadius: CGFloat

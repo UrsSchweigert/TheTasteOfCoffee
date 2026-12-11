@@ -7,6 +7,28 @@
 2. **While a bag is still loading, only the ghost outline with the shimmer shows.** M14-T59 does not show the whole picture first; the picture or the label pops in when ready.
 3. **The bag screen's big bag pops in too**, the same as the shelf and the coffee page.
 
+## Visible ghost (M14-T62, owner's phone check on build 116)
+
+The first build showed the ghost and the pulse in cream over the bag's own cream label, so they were nearly
+invisible; the coffee name stayed drawn under the ghost; the body changed from kraft to silver at the moment of the
+pop and hid the growing label; the ghost was up only 0.4 to 0.6 s. The fix, in this order:
+
+1. **No label and no name while the look is made.** In the waiting and ghost states the bag is drawn without its
+   label, the name and the score (`BagPopInMachine.isMaking`). The label and the body appear with the pop.
+2. **The ghost is dark.** Fill: `Theme.ghostFill` (espresso at 35 %). Outline: `Theme.ghostOutline` (cream at 90 %,
+   2 pt). Shimmer: cream at 55 % at its peak (`Theme.ghostShimmerOpacity`). It reads on cream and on kraft bags.
+3. **The pulse is brighter and wider.** Cream with the `plusLighter` blend, peak 85 % (`pulsePeakOpacity`), running
+   12 % of the label's size past each edge (`pulseOutset`).
+4. **The body fades with the pop.** While the look is made the stock art the bag was drawn with stays
+   (`BagFigure.priorArt`); the look's body fades in over the pop's reveal, with the label. A bag shown finished (no
+   pop, e.g. the look came within the grace) still changes at once.
+5. **The ghost minimum is 0.8 s**, and it applies only to a ghost that showed. A look that arrives within the grace
+   (0.15 s) is still shown at once with no ghost, so a ready bag is never delayed.
+
+Reduce Motion is unchanged: a still outline, no shimmer, no pulse, a 0.25 s fade for the label and the body.
+The colours and gradients live in `Theme.swift` only. Known limit: the stock art's own printed label is not
+painted over; the dark ghost fill covers it, and the name and score are not drawn while the look is made.
+
 Owner, 2026-12-11: "instead of showing an incomplete bag and completing it later, an animation of where something
 should be and then popping it in, preferably with particle effects."
 
@@ -68,8 +90,8 @@ States:
 
 | State | Drawn | Leaves to |
 | --- | --- | --- |
-| `waiting` | the bag without its label, ghost not yet visible (the first 0.15 s) | `shown` if `finished` arrives in time; `ghost` after 0.15 s; `plain` on `none` |
-| `ghost` | the bag with the ghost on the label spot | `popping` on `finished` (after the ghost has been visible at least 0.4 s); `plain` on `none` (ghost fades out 0.2 s) |
+| `waiting` | the bag without its label and name, ghost not yet visible (the first 0.15 s) | `shown` if `finished` arrives in time; `ghost` after 0.15 s; `plain` on `none` |
+| `ghost` | the bag without its label and name, with the ghost on the label spot | `popping` on `finished` (after the ghost has been visible at least 0.8 s); `plain` on `none` (ghost fades out 0.2 s) |
 | `popping(label or picture)` | the pop (and, for a label, the burst) | `shown` when the pop ends |
 | `shown` | the finished bag | final |
 | `plain` | the stock bag | `shown` with a pop if a later retry finishes while on screen; never back to `ghost` |
@@ -83,7 +105,7 @@ The first frame decides the entry:
 Rules that keep it calm:
 
 - **No flicker.** The 0.15 s grace before the ghost shows means a look that arrives from the cache or the batch
-  quickly is shown at once, with no ghost flash. Once the ghost is visible it stays at least 0.4 s, so it never
+  quickly is shown at once, with no ghost flash. Once the ghost is visible it stays at least 0.8 s, so it never
   blinks. A bag never goes from shown back to ghost, and a retry after a failure never brings the ghost back.
 - **Once per session.** The key goes into the popped set when the pop starts (not when it ends), so a pop cut short
   by scrolling, a screen change or the app going to the background is never replayed. Coming back shows the
@@ -114,7 +136,7 @@ M14-T59 cache the looks are then finished at first draw, so nothing pops again.
 | What | Value |
 | --- | --- |
 | Grace before the ghost shows | 0.15 s, then the ghost fades in over 0.2 s |
-| Ghost shortest visible time | 0.4 s |
+| Ghost shortest visible time | 0.8 s (M14-T62; only for a ghost that showed) |
 | Shimmer period | 1.6 s per sweep (1.2 s moving, 0.4 s rest), linear, repeating |
 | Ghost fade out | 0.15 s, at the start of the pop |
 | Label pop | scale 0.6 to 1.0, opacity 0 to 1 in the first 0.12 s |
@@ -123,6 +145,8 @@ M14-T59 cache the looks are then finished at first draw, so nothing pops again.
 | Burst start | 0.08 s after the pop starts (as the label passes full size) |
 | Burst length | 0.7 s; each bean fades over its last 40 % |
 | Stagger | looks that arrive in one batch pop 0.12 s apart, in reading order |
+| Body fade (stock art to the look) | with the pop, over the same reveal as the label (M14-T62) |
+| Pulse | `plusLighter`, peak 85 %, 0.7 s, 12 % past the label's edge |
 | Reduce Motion fade | 0.25 s ease-out, no scale |
 | Ghost fade out on failure | 0.2 s |
 
@@ -130,11 +154,11 @@ M14-T59 cache the looks are then finished at first draw, so nothing pops again.
 
 - A rounded rectangle on the label spot (`HomeSceneLayout.labelOrigin` and `labelSize`, or the photo label's frame
   for a bag that will carry a front), corner radius 6 % of the label's width.
-- Outline: `Theme.cream` at 35 %, 1.5 pt, a soft edge (no dashes). Fill: `Theme.cream` at 8 %.
-- Shimmer: a diagonal band (20 degrees) of `Theme.cream` from 0 % to 18 % and back, 40 % of the label's width,
-  masked to the ghost's shape, sweeping left to right.
-- On the bag in the package's colour or on the stock art, both dark or mid-tone, cream at these strengths reads as
-  a soft highlight, not as text: no contrast rule applies (decoration only), and the colour check is not touched.
+- Outline: `Theme.ghostOutline` (cream at 90 %), 2 pt, a soft edge (no dashes). Fill: `Theme.ghostFill` (espresso at
+  35 %), so the ghost reads on cream labels and on kraft bags (M14-T62; the first build used cream and was invisible).
+- Shimmer: a diagonal band (20 degrees) of cream, clear at both ends, peak 55 % (`Theme.ghostShimmerOpacity`), 40 %
+  of the label's width, masked to the ghost's shape, sweeping left to right.
+- Decoration only: no contrast rule applies, and the colour check is not touched. All of it is named in `Theme.swift`.
 
 ## The burst
 
