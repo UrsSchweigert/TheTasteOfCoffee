@@ -300,22 +300,23 @@ final class BagLookUITests: XCTestCase {
         XCTAssertTrue(UITestKit.coffeePageCreditShown(in: app), "Data by coffeeDB stays")
     }
 
-    /// The owner's card (M7-T111): its picture gives the package's colours but no front (no words found). The bag has
-    /// the package's colour and the whole picture where the label is; before, it was a bare coloured bag and the
-    /// picture was never seen (and before that it had an empty cream label). On the Highlight's shelf (M14-T49) the
-    /// picture stands above the cream strip with the coffee's name; the two bags without a picture are the stock bags
-    /// with the name on their label. The page the card opens shows the same bag, bigger, and no plain picture.
+    /// A card whose picture gives the package's colours but no front (no words found): since M7-T154 a good look needs
+    /// a photo label, so this look is poor and, like M7-T149 says, left out of the Highlight. The card of that coffee
+    /// goes once its look is settled; the two other coffees stay as stock bags with their names, and no bag carries
+    /// a look or the whole picture.
     @MainActor
-    func testANewTodayCardWhoseLookHasNoFrontShowsTheWholePictureOnTheBag() throws {
+    func testANewTodayCardWhoseLookHasNoFrontIsLeftOutOfTheHighlight() throws {
         let arguments = ["-CupmarkUITestCataloguePick", "ok", BagLookUITests.markers, BagLookUITests.noLabelText]
         let app = UITestKit.launch(screen: "shelf", extraArguments: arguments)
-        let card = firstCard(app)
-        XCTAssertEqual(labelsDrawn("home-new-today", in: app), ["picture-strip": 1, "plain": 2], "the picture and the name on the first bag; two stock bags with their names")
-        keepScreenshot(app.screenshot(), "new-today-no-front-whole-picture")
-        XCTAssertFalse(try cardLabelIsCream(card), "an empty cream label on the card's bag")
-        openPage(of: card, expecting: "picture", in: app)
-        keepScreenshot(app.screenshot(), "coffee-page-no-front-whole-picture")
-        assertCreditShown(app)
+        let header = UITestKit.element("home-new-today-header", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(header, in: app), "no Highlight of the day header on the title screen")
+        let deadline = Date().addingTimeInterval(45)
+        while labelsDrawn("home-new-today", in: app) != ["plain": 2] && Date() < deadline {
+            _ = UITestKit.element("home-new-today-never", in: app).waitForExistence(timeout: 1)
+        }
+        XCTAssertEqual(labelsDrawn("home-new-today", in: app), ["plain": 2], "the poor look's card is gone; two stock bags with their names")
+        XCTAssertFalse(UITestKit.element("home-new-today-look", in: app).exists, "no bag carries a look")
+        keepScreenshot(app.screenshot(), "new-today-no-front-left-out")
     }
 
     /// A plain product shot (M7-T111): no package is found in it, so it gives no look. Since M7-T149 a poor look is
