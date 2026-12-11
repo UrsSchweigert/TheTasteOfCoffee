@@ -57,6 +57,26 @@ enum BagLookFixtures {
         return try XCTUnwrap(BagLookMaker.encode(picture, as: .jpeg))
     }
 
+    /// A package on a white photo (M7-T152): the maker finds no outline for it, so the fallback look.
+    static func whiteBackgroundJpeg() throws -> Data {
+        try jpeg()
+    }
+
+    /// A small package on a dark square (M7-T152): no outline for it, so the fallback look; its colours are the package's.
+    static func darkSquareJpeg() throws -> Data {
+        let picture = try XCTUnwrap(image(
+            rect: CGRect(x: 0.3, y: 0.3, width: 0.25, height: 0.3),
+            background: PackageRGB(r: 0.05, g: 0.05, b: 0.05)
+        ))
+        return try XCTUnwrap(BagLookMaker.encode(picture, as: .jpeg))
+    }
+
+    /// One colour everywhere, no package in it (M7-T152): no look at all.
+    static func uniformJpeg() throws -> Data {
+        let picture = try XCTUnwrap(image(rect: .zero, background: PackageRGB(r: 0.5, g: 0.5, b: 0.5)))
+        return try XCTUnwrap(BagLookMaker.encode(picture, as: .jpeg))
+    }
+
     static func vision(
         maskRect: CGRect? = BagLookFixtures.package,
         words: [CGRect] = BagLookFixtures.words,
@@ -364,16 +384,81 @@ final class BagLookPictureTests: XCTestCase {
         XCTAssertNil(record.backdrop)
     }
 
-    func testNoPackageGivesNoLookAndThatIsKept() throws {
+    /// M7-T152 (owner 2026-12-11): no outline (no mask, or one outside the package's range) gives the fallback look: the
+    /// whole picture is the label, on a bag in a colour taken from the picture, marked as a fallback.
+    func testAPictureWithoutAnOutlineGivesTheFallbackLook() throws {
         for vision in [
             BagLookFixtures.vision(maskRect: nil),
             BagLookFixtures.vision(maskRect: CGRect(x: 0.45, y: 0.45, width: 0.1, height: 0.1)),
             BagLookFixtures.vision(maskRect: CGRect(x: 0, y: 0, width: 1, height: 1))
         ] {
-            let record = try XCTUnwrap(BagLookFixtures.maker(vision).make(from: try BagLookFixtures.jpeg(), source: "a"))
+            let record = try XCTUnwrap(BagLookFixtures.maker(vision).make(from: try BagLookFixtures.whiteBackgroundJpeg(), source: "a"))
+            XCTAssertEqual(record.fallback, true)
+            XCTAssertNotNil(record.bag)
+            let look = try XCTUnwrap(BagLook(record))
+            XCTAssertTrue(look.isFallback)
+            XCTAssertNotNil(look.label)
+            XCTAssertGreaterThan(look.body.b, look.body.r, "the bag takes the package's blue")
+        }
+    }
+
+    func testADarkSquareWithASmallPackageGivesTheFallbackLookInThePackagesColour() throws {
+        let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision(maskRect: nil)).make(from: try BagLookFixtures.darkSquareJpeg(), source: "a"))
+        let look = try XCTUnwrap(BagLook(record))
+        XCTAssertTrue(look.isFallback)
+        XCTAssertGreaterThan(look.body.b, look.body.r, "the dark square is not the bag's colour")
+        let label = try XCTUnwrap(look.label)
+        XCTAssertEqual(CGFloat(label.width) / CGFloat(label.height), HomeSceneLayout.photoLabelAspect, accuracy: 0.05)
+        XCTAssertLessThanOrEqual(max(label.width, label.height), BagLookMaker.labelPixelSize)
+    }
+
+    func testAPackageWithAnOutlineIsNotAFallback() throws {
+        let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: try BagLookFixtures.jpeg(), source: "a"))
+        XCTAssertNil(record.fallback)
+        XCTAssertEqual(BagLook(record)?.isFallback, false)
+    }
+
+    /// A uniform picture has no package in it: no look at all, and that is kept.
+    func testAUniformPictureGivesNoLookAndThatIsKept() throws {
+        for vision in [
+            BagLookFixtures.vision(maskRect: nil),
+            BagLookFixtures.vision(maskRect: CGRect(x: 0, y: 0, width: 1, height: 1))
+        ] {
+            let record = try XCTUnwrap(BagLookFixtures.maker(vision).make(from: try BagLookFixtures.uniformJpeg(), source: "a"))
             XCTAssertEqual(record, BagLookRecord(source: "a"))
             XCTAssertNil(BagLook(record))
         }
+    }
+
+    func testTheFallbackColoursAreThoseAwayFromTheBorder() throws {
+        let picture = try XCTUnwrap(BagLookFixtures.image(
+            rect: CGRect(x: 0.3, y: 0.3, width: 0.25, height: 0.3),
+            background: PackageRGB(r: 0.05, g: 0.05, b: 0.05)
+        ))
+        let side = PackageColours.sampleSide
+        let pixels = try XCTUnwrap(PixelImage(picture, width: side, height: side))
+        let border = BagLookMaker.borderColour(of: pixels)
+        XCTAssertLessThan(border.luma, 0.1)
+        let palette = PackageColours.palette(of: picture) { x, y in
+            pixels.colour(x, y).0.distance(border) > BagLookMaker.farDistance
+        }
+        let main = try XCTUnwrap(palette.first?.colour)
+        XCTAssertGreaterThan(main.b, main.r)
+    }
+
+    func testTheFallbackWindowHasTheLabelsShapeCoversThePackageAndStaysInThePicture() {
+        let wide = CGRect(x: 0.1, y: 0.2, width: 0.8, height: 0.2)
+        let window = BagLookMaker.labelWindow(around: wide, aspect: 1.5)
+        XCTAssertEqual(window.width / window.height, 1.5, accuracy: 0.0001)
+        XCTAssertTrue(window.contains(wide))
+        // A package taller than the label's shape, at the top corner: the window is kept in the picture.
+        let corner = BagLookMaker.labelWindow(around: CGRect(x: 0, y: 0, width: 0.05, height: 0.3), aspect: 0.5)
+        XCTAssertEqual(corner.width / corner.height, 0.5, accuracy: 0.0001)
+        XCTAssertTrue(CGRect(x: 0, y: 0, width: 1, height: 1).contains(corner))
+        // Wider than the picture allows: the whole height, centred.
+        let tall = BagLookMaker.labelWindow(around: CGRect(x: 0, y: 0, width: 1, height: 0.5), aspect: 0.5)
+        XCTAssertEqual(tall.height, 1, accuracy: 0.0001)
+        XCTAssertEqual(tall.midX, 0.5, accuracy: 0.0001)
     }
 
     func testAFailedMaskRequestOrUnreadableBytesKeepNothing() throws {
@@ -452,10 +537,10 @@ final class BagLookLibraryTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeStore(maskFails: Bool = false) throws -> AccountStore {
+    private func makeStore(maskFails: Bool = false, maskRect: CGRect? = BagLookFixtures.package) throws -> AccountStore {
         let store = try AccountStore.inMemory(bagLabelPhotos: bags, bagLooks: looks)
         let counter = masks
-        store.packageVision = BagLookFixtures.vision(maskFails: maskFails, onMask: { counter.add() })
+        store.packageVision = BagLookFixtures.vision(maskRect: maskRect, maskFails: maskFails, onMask: { counter.add() })
         return store
     }
 
@@ -497,6 +582,18 @@ final class BagLookLibraryTests: XCTestCase {
         await refresh(again, entry.localID)
         XCTAssertNotNil(again.look(of: entry.localID))
         XCTAssertEqual(masks.value, 1)
+    }
+
+    /// M7-T152: a bag whose photo gives no outline wears the fallback look on the shelf, kept as one.
+    func testAFallbackLookIsShownOnTheShelfAndKept() async throws {
+        let store = try makeStore(maskRect: nil)
+        let entry = try bagWithOwnPhoto(in: store)
+        let library = store.bagLookLibrary
+        await refresh(library, entry.localID)
+        let look = try XCTUnwrap(library.look(of: entry.localID))
+        XCTAssertTrue(look.isFallback)
+        XCTAssertNotNil(look.label)
+        XCTAssertEqual(looks.record(of: entry.localID)?.fallback, true)
     }
 
     func testAnotherPhotoUnderTheSameNameIsWorkedOnAgain() async throws {

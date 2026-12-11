@@ -11,7 +11,9 @@ import Observation
 /// - A card always shows the coffee's picture once it is read (M7-T111, owner 2026-12-08 "Photo on the bag"): the
 ///   front cut from it as the bag's label; where no front can be cut, the whole picture where the label is, on the
 ///   bag in the package's colour; where the look is poor (the maker finds no package or no colours), the whole
-///   picture on the stock bag. `photo(for:)` is that whole picture, kept only for these two cases.
+///   picture on the stock bag. `photo(for:)` is that whole picture, kept only for these two cases. A fallback look
+///   (M7-T152: no package outline, the whole picture is the label on a bag in its colour) is drawn like a look, but
+///   it counts as poor for the Highlight: hidden there and reported as poor.
 /// - A card shows the bare stock bag only while its picture loads, when it has none and when the picture cannot be
 ///   read. It never shows the cup placeholder.
 /// - A picture that did not load, or work that could not run, is tried again when the card next appears, at the
@@ -135,10 +137,11 @@ final class NewTodayLooks {
     /// package or no colours), nil while it is pending or its picture or the work failed (M7-T149). Only a verdict
     /// is reported to the server.
     func verdict(_ imageID: String) -> Bool? {
-        if looks[imageID] != nil {
-            return true
+        // Poor first: a fallback look (M7-T152) is drawn, and is still a poor verdict.
+        if poor.contains(imageID) {
+            return false
         }
-        return poor.contains(imageID) ? false : nil
+        return looks[imageID] != nil ? true : nil
     }
 
     /// Makes the look of `imageID` unless it is there, known to be poor, being made, or failed less than
@@ -186,7 +189,13 @@ final class NewTodayLooks {
         photosBatch.set(imageID, made.photo)
         if let look = made.look {
             looksBatch.set(imageID, look)
-            settle(imageID, good: true)
+            if look.isFallback {
+                // The fallback look (M7-T152) is drawn, but it is a poor one: hidden from the Highlight and reported as poor.
+                poor.insert(imageID)
+                settle(imageID, good: false)
+            } else {
+                settle(imageID, good: true)
+            }
         } else {
             poor.insert(imageID)
             settle(imageID, good: false)
