@@ -621,7 +621,7 @@ const pickFlowRoutes: Route[] = [
       const query = parseQuery(event, ['country_id', 'look_limit']);
       const rawCountry = query?.get('country_id');
       const country = rawCountry === undefined ? undefined : IdSchema.safeParse(rawCountry);
-      // look_limit: 1 to 100, default 30 (M7-T150, the contract's LookLimitQuery); anything else is 400.
+      // look_limit: 1 to 300, default 30 (M7-T150, M7-T162: the contract's LookLimitQuery); anything else is 400.
       const lookLimit = query === undefined ? undefined : parseLimit(query.get('look_limit'), LOOK_LIMIT_QUERY);
       if (query === undefined || country?.success === false || lookLimit === undefined || !hasNoBody(event)) return BAD_REQUEST;
       const now = (deps.now ?? defaultNow)();

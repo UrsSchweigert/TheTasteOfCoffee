@@ -44,9 +44,13 @@ export const PICK_SIZE = 3;
  * CoffeeDB's list result limit of 1,000 (offsets 0 to 800). The pages are cached a day each, so at most five source calls a day.
  */
 export const CANDIDATE_POOL_OFFSETS = [0, 200, 400, 600, 800] as const;
-/** How many look candidates a response carries by default, and at most when the caller asks for more (`look_limit`, the contract's LookLimitQuery). */
+/**
+ * How many look candidates a response carries by default, and at most when the caller asks for more (`look_limit`, the contract's
+ * LookLimitQuery). 300 since API 0.32.0 (M7-T162): the same pool of 1,000 lots and the same CoffeeDB calls; a larger limit only
+ * reads more of the lots already in the pool, and seeds more of them in the store.
+ */
 export const LOOK_CANDIDATE_DEFAULT = 30;
-export const LOOK_CANDIDATE_MAX = 100;
+export const LOOK_CANDIDATE_MAX = 300;
 /** How many other good flags are tried, at most, to fill a list whose coffees are dead (M7-T160). Cached dead coffees cost nothing; the job's cap bounds the rest. */
 export const FILL_ATTEMPTS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -143,3 +143,14 @@ Decided by the lead under ADR 0014 on the dev logs and the owner's phone report 
 7. **Not done here.** The store still has the ADR 0073 pick items (`CDB#DAILY#`, `readDailyPick`, `writeDailyPick`); the service no longer uses them. Removing them is a cleanup for later.
 8. **The shown list is live (the owner's rule: there must always be Highlights).** Good flags are persistent and all count. At serve time a dead coffee of the list (not offered, archived, or not found) is dropped. A list that is short (fewer than three shown) is filled from the other good flags, in the job's order, one per roaster, reading at most `FILL_ATTEMPTS` (10) coffees a request, each coffee once; a coffee already read in the request is not read again. A country list that shows nothing after its dead coffees are dropped gives way to the global list (no `country_id` in the answer, `is_default_list` true). The top-up of unchecked candidates runs after that, as before.
 9. **Day lists are fixed when built.** Today's lists keep the flags they were built from (write-once, as ADR 0095). A later good flag of the day joins the shown list through point 8 while the list is short; it joins the day's stored list from the next day's job (or the dev replace).
+
+## Addendum 2026-12-11 (M7-T162): the test row goes on past 100, in steps of 100, up to 300
+
+Decided by the lead under ADR 0014 from the owner's request "can I request another 100 coffees to test after the 100?". Contract 0.32.0 (additive: the maximum of `look_limit` goes from 100 to 300, and `look_candidates` holds up to 300). Nothing else of the API changes.
+
+1. **The limit.** `look_limit` is 1 to 300, default 30. Only the Test data row asks for more than 30. Normal phones send no `look_limit` and keep 30. Prod's default does not change.
+2. **Cost.** The look candidates are still read from the same pool of 1,000 lots (five cached page reads a day), so CoffeeDB calls do not grow. Each candidate is seeded into the store as before, so a 300 request writes up to 300 lots (more DynamoDB writes, bounded by the cap). The row is a paid, owner-only test path; this is accepted as small.
+3. **The phone's row.** The row's limit starts at 100 and is kept on the phone (`UserDefaults`, with the tested ids). When this phone has tested as many coffees as the limit, the row offers "Next 100": the limit rises by 100, up to 300, and the row runs at once. The fetch asks for the raised limit, and the coffees the phone already tested are skipped, so the run tests the next hundred.
+4. **Start over.** Resets the limit to 100 and forgets the tested coffees, as before. The newest hundred are offered again.
+5. **Not changed.** The day ledger rules (the daily budget of 10, the rule version 2, the reports once a coffee a day) and the counts line ("Server offered N, M already tested, K new").
+6. **Release.** What's new release 15 (M7-T162) tells the change in plain words. No new control takes typed text.

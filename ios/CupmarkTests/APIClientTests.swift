@@ -621,16 +621,23 @@ final class APIClientTests: XCTestCase {
         return try JSONSerialization.data(withJSONObject: page)
     }
 
-    func testOnlyTheTestRowAsksForOneHundredLookCandidatesAndNormalCallersSendNoLookLimit() async throws {
+    func testOnlyTheTestRowAsksForLookCandidatesAndNormalCallersSendNoLookLimit() async throws {
         let daily = API.CatalogueDaily(date: try XCTUnwrap(API.CalendarDate(year: 2026, month: 12, day: 7)), nextChangeAt: try XCTUnwrap(API.Timestamp(millisecondsSince1970: 1_796_688_000_000)), coffees: [])
         let body = try encoded(daily)
         let server = try StubServer { _ in StubResponse(status: 200, body: body) }
         let client = makeClient(server)
+        let suite = "cupmark.tests.lookfetch.\(UUID().uuidString)"
+        defer {
+            UserDefaults().removePersistentDomain(forName: suite)
+        }
+        let ledger = HighlightDayLedger(defaults: UserDefaults(suiteName: suite) ?? .standard)
 
-        _ = await HighlightBulkTest.liveFetch(client: client)()
+        _ = await HighlightBulkTest.liveFetch(client: client, ledger: ledger)()
+        ledger.raiseBulkLimit()
+        _ = await HighlightBulkTest.liveFetch(client: client, ledger: ledger)()
         _ = try await client.getCatalogueDaily()
 
-        XCTAssertEqual(server.requests.map(query(of:)), [["look_limit": "100"], [:]], "the row asks for 100; every other caller sends none (the server default is 30)")
+        XCTAssertEqual(server.requests.map(query(of:)), [["look_limit": "100"], ["look_limit": "200"], [:]], "the row asks for its limit (100, then 200 after Next 100); every other caller sends none (the server default is 30)")
         XCTAssertEqual(Set(server.requests.map(\.path)), ["/catalogue_daily"])
     }
 
