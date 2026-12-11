@@ -76,6 +76,9 @@ extension Theme {
         static let pillDark = "TitlePillDark"
         /// The bright amber pill (Add Brew); dark espresso text.
         static let pillAmber = "TitlePillAmber"
+        /// The grain of a bag's silhouette while its look is made (M14-T64): a 128 px tile of white speckles, the noise in
+        /// its alpha, drawn as a template in `Theme.busy` (`GhostGrain`, `Theme.swift`). Generated once with a fixed seed.
+        static let ghostGrain = "GhostGrain"
 
         /// Every name with the pixel size of its image (`scripts/art/README.md`).
         private static let titleSizes: [(name: String, width: Int, height: Int)] = [
@@ -83,7 +86,8 @@ extension Theme {
             (shelfBack, 1200, 60), (shelfFront, 1200, 50),
             (bagKraft, 250, 340), (bagBlack, 250, 340), (bagCream, 250, 340),
             (bagShadow, 340, 70),
-            (pillDark, 700, 180), (pillAmber, 700, 180)
+            (pillDark, 700, 180), (pillAmber, 700, 180),
+            (ghostGrain, 128, 128)
         ]
 
         /// The roast photos behind the nearby tiles (M2-T89): `NearbyRoast01` to `NearbyRoast50`, close-ups of the roasting

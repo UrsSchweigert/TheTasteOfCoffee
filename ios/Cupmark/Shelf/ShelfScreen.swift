@@ -402,7 +402,7 @@ struct ShelfScreen: View {
             return
         }
         // The scan flow's close animation, and the store's save has reached the scene.
-        try? await Task.sleep(for: .milliseconds(700))
+        try? await Task.sleep(for: .milliseconds(Int(BagBurst.scrollDelay * 1000)))
         guard !Task.isCancelled else {
             // Not announced twice when the task restarts (the shelf left and shown again).
             if addedBag == added {
@@ -414,7 +414,8 @@ struct ShelfScreen: View {
             let name = row.bean.title(vocabulary: vocabulary, language: language)
             AccessibilityNotification.Announcement(L10n.homeBagAdded(name)).post()
         }
-        try? await Task.sleep(for: .seconds(BagBurst.duration + 0.5))
+        // The first sleep was `scrollDelay`; the state goes at `endsAfterSave` counted from the save (M14-T64).
+        try? await Task.sleep(for: .seconds(BagBurst.endsAfterSave - BagBurst.scrollDelay))
         if addedBag == added {
             addedBag = nil
         }
@@ -425,10 +426,21 @@ struct ShelfScreen: View {
         // fifth of the screen's height (`HomeSceneLayout`). The safe areas are added back, so it is
         // the whole screen's height.
         GeometryReader { proxy in
-            list(
-                screenWidth: proxy.size.width,
-                screenHeight: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
-            )
+            ScrollViewReader { scroll in
+                list(
+                    screenWidth: proxy.size.width,
+                    screenHeight: proxy.size.height + proxy.safeAreaInsets.top + proxy.safeAreaInsets.bottom
+                )
+                // A bag was added: the shelf is scrolled into view, then the burst starts (M14-T64).
+                .onChange(of: addedBag) { _, added in
+                    guard added != nil else {
+                        return
+                    }
+                    Task {
+                        await scrollToShelf(scroll)
+                    }
+                }
+            }
         }
         // Off while a screen is pushed over the Home: its bags start no new looks (M14-T56).
         .environment(\.homeOnScreen, isOnScreen)
@@ -807,6 +819,7 @@ struct ShelfScreen: View {
             )
             .homeColumnMarker("home-scene")
             .marbleRow(horizontal: HomeColumn.inset, top: HomeSceneLayout.carouselTop(rowAbove: hasRowAboveScene), bottom: 0)
+            .id(Self.shelfScrollID)
         }
         if blocks.contains(.addBrew) {
             addBrewSection
@@ -995,6 +1008,26 @@ struct ShelfScreen: View {
         cupShot.reload()
         yourWeek.reload()
         refreshLooks()
+    }
+
+    /// The id of the title screen's carousel row, the place the Home screen scrolls back to after a bag was added (M14-T64).
+    static let shelfScrollID = "home-shelf-scene"
+
+    /// After a bag was added (M14-T64): once the add flow has closed, the Home screen scrolls back to the shelf so the new
+    /// bag is on screen. The burst starts after this (`BagBurst.afterScroll`). Under Reduce Motion the scroll is not
+    /// animated. The carousel itself already shows the bag's page (`HomeCarouselView`).
+    private func scrollToShelf(_ scroll: ScrollViewProxy) async {
+        try? await Task.sleep(for: .milliseconds(Int(BagBurst.scrollDelay * 1000)))
+        guard !Task.isCancelled else {
+            return
+        }
+        if systemReduceMotion {
+            scroll.scrollTo(Self.shelfScrollID, anchor: .top)
+        } else {
+            withAnimation(.easeInOut(duration: BagBurst.scrollDuration)) {
+                scroll.scrollTo(Self.shelfScrollID, anchor: .top)
+            }
+        }
     }
 
     /// Reads or makes the looks of the shelf's bags (M2-T156), off the main actor; nothing for a photo already done.

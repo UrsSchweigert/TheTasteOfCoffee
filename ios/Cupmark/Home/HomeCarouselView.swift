@@ -197,8 +197,11 @@ struct HomeCarouselView: View {
         }
         .frame(height: layout.rowHeight(hasControls: model.isPaged))
         .onChange(of: burst) { _, added in
-            // VoiceOver reads the new bag's tile; the announcement follows from the shelf screen.
+            // The carousel goes to the bag just added, whichever add flow it came from (M14-T64); the slide follows the
+            // selection (`onChange(of: model.selectedPage)`). VoiceOver reads the new bag's tile; the announcement follows
+            // from the shelf screen.
             if let added {
+                model.select(bag: added.bagID)
                 focusedBag = added.bagID
             }
         }
@@ -221,6 +224,11 @@ struct HomeCarouselView: View {
             state.jump(to: model.selectedPage)
             pageSlide = state
             dragClock.isHorizontal = nil
+            // A lazy list may build this row after the bag was added, when `burst` changed before the row existed (M14-T64):
+            // the page of the added bag is selected here too. Once selected, a second call changes nothing.
+            if let burst {
+                model.select(bag: burst.bagID)
+            }
         }
         // A cancelled drag has no `onEnded`: the row springs back. After a normal end there is nothing left to do.
         .onChange(of: isTouching) { _, touching in

@@ -34,7 +34,8 @@ struct BagSilhouetteLayer: View {
     }
 }
 
-/// The silhouette: the espresso base, the teal tint over it and the shimmer band, all masked by the bag's alpha.
+/// The silhouette: the espresso base, the teal tint over it, the grain (M14-T64) and the shimmer band, all masked by the
+/// bag's alpha.
 private struct BagSilhouette: View {
     let alpha: Image
     let width: CGFloat
@@ -47,6 +48,8 @@ private struct BagSilhouette: View {
         ZStack {
             Rectangle().fill(Theme.espresso)
             Rectangle().fill(Theme.ghostTint)
+            // The grain between the tint and the shimmer, inside the clip and the mask (M14-T64).
+            GhostGrain(width: width, height: height, drifts: shimmers)
             if shimmers {
                 GhostShimmerBand()
                     .frame(width: width * 0.4, height: height * 1.6)

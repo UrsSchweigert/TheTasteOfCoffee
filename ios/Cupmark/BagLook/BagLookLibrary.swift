@@ -104,10 +104,14 @@ final class BagLookLibrary {
     /// What the bag shows now, or what waits for the next group (M14-T63): one value for the look, its picture and the
     /// making flag, so they are read together.
     private func made(_ entry: UUID) -> BagMade {
+        // The published state is read first, and always (M14-T64): a view that draws the bag while a change waits in the
+        // batch must still depend on the observed properties, or the flush that publishes the change redraws nothing and
+        // the bag stays as the silhouette it was drawn as.
+        let published = BagMade(look: looks[entry], photo: photos[entry], making: making.contains(entry))
         if let pending = madeBatch.pendingChange(for: entry), let value = pending {
             return value
         }
-        return BagMade(look: looks[entry], photo: photos[entry], making: making.contains(entry))
+        return published
     }
 
     /// Changes what the bag waits for in the next group, from what it shows or waits for now (M14-T63).
@@ -160,9 +164,19 @@ final class BagLookLibrary {
         for entry in entries where !queue.contains(entry) {
             queue.append(entry)
             // A bag with a picture to read or make is being made from now (M14-T60); a bag without one never shows a ghost.
-            if hasPicture(entry) {
-                change(entry) { $0.making = true }
+            guard hasPicture(entry) else {
+                continue
             }
+            // A look the session already made for the bag's picture is shown at once (M14-T64): the bag is drawn finished
+            // in its first frame, with no ghost and no second reveal, as a bag that was made earlier in the session is.
+            if let ready = sessionLook(of: entry) {
+                // Already settled with this picture: nothing to publish again, so a refresh causes no redraw.
+                if keys[entry] != ready.key {
+                    publish(ready.look, photo: ready.photo, key: ready.key, for: entry, popKey: ready.popKey, immediately: true)
+                }
+                continue
+            }
+            change(entry) { $0.making = true }
         }
         prioritize(first)
         startWorkerIfIdle()
@@ -177,6 +191,31 @@ final class BagLookLibrary {
             return true
         }
         return BagLookLibrary.catalogueCoffeeID(of: entry, in: store) != nil
+    }
+
+    /// The look (or whole picture) the session already made for a bag's catalogue coffee (M14-T64): the coffee's answer
+    /// held for this session gives its picture id, and the page or a card's look for that picture is taken over. Nothing
+    /// is read. Nil for a bag with a photo of its own (its look comes from the file), a coffee without a held answer or
+    /// picture, or a picture no page or card made a look for in this session.
+    private func sessionLook(of entry: UUID) -> (look: BagLook?, photo: CGImage?, key: String, popKey: String)? {
+        guard let store, BagPackagePhotoSource.candidates(ofShelfEntry: entry, in: store).first == nil else {
+            return nil
+        }
+        guard
+            let coffeeID = BagLookLibrary.catalogueCoffeeID(of: entry, in: store),
+            let imageID = store.catalogueSession.coffee(coffeeID)?.imageId
+        else {
+            return nil
+        }
+        let key = "coffee:\(coffeeID)"
+        let popKey = "picture:\(imageID)"
+        if let look = store.catalogueSession.madeLook(pictureID: imageID) {
+            return (look, nil, key, popKey)
+        }
+        if let photo = store.catalogueSession.madePhoto(pictureID: imageID) {
+            return (nil, photo, key, popKey)
+        }
+        return nil
     }
 
     /// Puts the bags of `entries` that wait for a look first, in their order (M14-T59): the bags on screen.

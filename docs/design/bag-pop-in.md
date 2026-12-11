@@ -19,13 +19,20 @@ Pure SwiftUI, no new dependency, no asset, no new text except the release note, 
    espresso base hides the printed label, with a teal tint over it), with a teal shimmer sweeping across it. From the
    first frame of making the bag is this silhouette; it is never the stock bag with a box.
 2. **Glow.** After a grace of 0.15 s, a teal glow of the same shape encloses the whole bag: the silhouette blurred by
-   8 pt, breathing slowly. It says "something is coming", not "this bag is broken".
+   8 pt, breathing slowly. It says "something is coming", not "this bag is broken". The silhouette has a grain (M14-T64):
+   a fine speckle in a lighter teal, drifting slowly sideways, so it looks alive; still under Reduce Motion.
+   The silhouette shows for 15 s at most (M14-T64): a look that is not ready by then turns the bag into the stock
+   bag, and a look that comes later still reveals once.
 3. **Ready.** When the look is ready, the bag and its label come in together as one layer (from 92 % size to full,
    with a small spring), the silhouette fades out, and **one** cream flash passes: a copy of the silhouette in cream,
    added to what is under it (`plusLighter`), that swells once and fades. Then the bag is just the bag.
-4. **Nothing.** A bag whose look is already finished (from the 24 h cache, or made earlier in this session) is drawn
-   finished in its first frame: no silhouette, no reveal. A bag with no picture at all keeps its stock bag and never
-   shows a silhouette.
+4. **Nothing.** A bag whose look is already finished (from the 24 h cache, or made earlier in this session, also by the
+   coffee page or a "New today" card for the same picture, M14-T64) is drawn finished in its first frame: no silhouette,
+   no reveal. A bag with no picture at all keeps its stock bag and never shows a silhouette.
+5. **Adding a bag** (M14-T64). The carousel goes to the page of the bag just added at once. The Home screen scrolls back
+   to the shelf 0.7 s after the save (the add flow has closed), over 0.35 s (no animation under Reduce Motion). The
+   burst of beans and sparkles starts only after that, so it flies on the new bag once it is in view. It is drawn on
+   the carousel and follows the bag's place on the page. No burst while the bag is off its page.
 
 With Reduce Motion: a still silhouette with a still glow, no shimmer; the look fades in over 0.25 s with the silhouette;
 no spring and no flash.
@@ -66,7 +73,7 @@ The timing numbers are in `BagPopInTiming` in the same file and nowhere else.
 | State | Drawn | Leaves to |
 | --- | --- | --- |
 | `waiting` | the silhouette, no glow (the first 0.15 s) | `ghost` after the grace; `revealing` on ready; `plain` on failure |
-| `ghost` | the silhouette with its glow | `revealing` on ready; `plain` on failure |
+| `ghost` | the silhouette with its glow | `revealing` on ready; `plain` on failure or after the 15 s limit (`ghostTimedOut`, M14-T64) |
 | `revealing` | the bag and its label in one layer, the silhouette fading, one flash | `shown` when the reveal is over (0.6 s, or 0.25 s under Reduce Motion) |
 | `shown` | the finished bag | final |
 | `plain` | the stock bag and its name | `revealing` when a retry finishes while on screen; never back to a silhouette |
@@ -130,6 +137,9 @@ top edge; a glow there may be cut (to check on the phone).
 | What | Value |
 | --- | --- |
 | Grace before the glow | 0.15 s, then the glow fades in over 0.2 s |
+| Ghost time limit | 15 s in the glow; then the stock bag (M14-T64, `BagPopInTiming.ghostLimit`) |
+| Grain | a 128 px tile, `Theme.ghostGrainColour` (busy at 25 %), drifts 24 pt back and forth over 4 s; still under Reduce Motion |
+| Burst after an add | starts 1.15 s after the save (scroll 0.7 s + 0.35 s, plus 0.1 s) |
 | Shimmer | one linear sweep per 1.6 s, repeating |
 | Glow breathing | 1.6 s per half cycle, 35 % to 85 % opacity, repeating |
 | Glow blur | 8 pt; the glow reach past the frame 12 pt |
@@ -186,5 +196,11 @@ on `Espresso` and on `Cream` is 3:1 or more (`scripts/check-ios-colours.mjs`, `T
 - M14-T62: the ghost made visible (dark fill, teal outline, the label and name off while the look is made, a brighter
   pulse). On the owner's phone the ghost sat right and down of the label spot, the stock bag with its box stayed under
   it, and the body, the label and the pulse changed on separate clocks.
-- M14-T63 (this note): the whole bag as a silhouette with a glow; one reveal when the look and its picture are ready
+- M14-T63: the whole bag as a silhouette with a glow; one reveal when the look and its picture are ready
   together; one cream flash; the key known from the queue; no pending wait, no pulse rule, no separate body fade.
+- M14-T64 (this note, owner's report after a Highlight add): the new bag stayed the flat ghost until the screen was
+  paged. Cause: the carousel's read of a bag returned a change that waited in the batch and registered no dependency on
+  the observed state, so the publish redrew nothing. Now every read registers the published state first
+  (`BagLookLibrary.made`). A catalogue bag whose picture the session already made a look for is finished at once
+  (`sessionLook`). The silhouette gives up after 15 s (`ghostTimedOut`). The carousel goes to the added bag's page and
+  the shelf scrolls into view before the burst. The silhouette has a grain. Release note 21.

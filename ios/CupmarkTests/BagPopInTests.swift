@@ -318,4 +318,63 @@ final class BagPopInTests: XCTestCase {
         XCTAssertGreaterThan(Theme.ghostGlowRestingOpacity, Theme.ghostGlowLowOpacity)
         XCTAssertLessThan(Theme.ghostGlowRestingOpacity, Theme.ghostGlowHighOpacity)
     }
+
+    // MARK: - The ghost time limit (M14-T64)
+
+    func testTheGhostLimitComesAfterTheGlowStarts() {
+        XCTAssertEqual(BagPopInTiming.ghostLimit, 15)
+        XCTAssertGreaterThan(BagPopInTiming.ghostLimit, BagPopInTiming.grace)
+    }
+
+    func testAGhostThatTimesOutIsTheStockBagAndALookThatComesLaterRevealsOnce() {
+        var machine = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        machine.graceElapsed()
+        XCTAssertEqual(machine.phase, .ghost)
+        machine.ghostTimedOut()
+        XCTAssertEqual(machine.phase, .plain)
+        XCTAssertTrue(machine.failed)
+        XCTAssertFalse(machine.showsSilhouette, "the stock bag, no silhouette")
+
+        machine.receive(.making, key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .plain, "a timed-out silhouette never comes back")
+
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .revealing, "the look that came later reveals")
+        XCTAssertTrue(ledger.contains("picture:a"))
+        machine.revealEnded()
+        XCTAssertEqual(machine.phase, .shown)
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown, "and only once")
+    }
+
+    func testAGhostThatTimesOutWhileWaitingIsTheStockBagToo() {
+        var machine = BagPopInMachine(input: .making, key: "own:1", ledger: ledger)
+        XCTAssertEqual(machine.phase, .waiting)
+        machine.ghostTimedOut()
+        XCTAssertEqual(machine.phase, .plain)
+    }
+
+    func testATimedOutGhostThatIsOffScreenIsShownFinishedWhenItsLookComes() {
+        var machine = BagPopInMachine(input: .making, key: "picture:b", ledger: ledger)
+        machine.graceElapsed()
+        machine.leftScreen()
+        machine.ghostTimedOut()
+        machine.receive(.finished(.picture), key: "picture:b", ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown, "off screen a look is shown, never revealed")
+        XCTAssertTrue(ledger.contains("picture:b"))
+    }
+
+    func testTheTimeLimitChangesNothingOnceTheLookIsReadyOrRevealing() {
+        var ready = BagPopInMachine(input: .finished(.label), key: "picture:c", ledger: ledger)
+        ready.ghostTimedOut()
+        XCTAssertEqual(ready.phase, .shown)
+        XCTAssertFalse(ready.failed)
+
+        var revealing = BagPopInMachine(input: .making, key: "picture:d", ledger: ledger)
+        revealing.receive(.finished(.label), key: "picture:d", ledger: ledger)
+        XCTAssertEqual(revealing.phase, .revealing)
+        revealing.ghostTimedOut()
+        XCTAssertEqual(revealing.phase, .revealing, "a reveal in progress is not cut by the limit")
+        XCTAssertFalse(revealing.failed)
+    }
 }
