@@ -96,6 +96,8 @@ describe('the look candidates when the source refuses a page (M7-T156)', () => {
     expect(b.lines[0]?.outcome).toBe('partial');
     expect(b.lines[0]?.pages_read).toBeGreaterThan(0);
     expect(b.lines[0]?.returned).toBe(100);
+    // The wall time of the candidates' work is a number (M7-T162 review).
+    expect(typeof b.lines[0]?.duration_ms).toBe('number');
     // The pick's line stays the last line of the request.
     expect(b.daily.at(-1)?.operation).toBe('coffeedb-daily');
   });
@@ -187,7 +189,7 @@ describe('the look candidates when the source refuses a page (M7-T156)', () => {
     expect(outcome.lookCandidates).toStrictEqual([]);
     expect(b.lines).toHaveLength(1);
     // The keys are the fixed ones; no id, no text, only the error's name.
-    expect(Object.keys(b.lines[0] ?? {}).sort()).toStrictEqual(['error', 'lots', 'operation', 'outcome', 'pages_read', 'returned', 'unflagged']);
+    expect(Object.keys(b.lines[0] ?? {}).sort()).toStrictEqual(['duration_ms', 'error', 'lots', 'operation', 'outcome', 'pages_read', 'returned', 'unflagged']);
     expect(b.lines[0]).toMatchObject({ operation: 'coffeedb-candidates', outcome: 'error', pages_read: 5, unflagged: 0, returned: 0, error: 'AccessDeniedException' });
     expect(b.lines[0]?.lots).toBeGreaterThan(0);
   });
@@ -208,7 +210,7 @@ describe('the look candidates when the source refuses a page (M7-T156)', () => {
     if (outcome.kind !== 'ok') return;
     expect(outcome.lookCandidates).toHaveLength(10);
     // Exactly these keys: no error key when none was met.
-    expect(Object.keys(b.lines[0] ?? {}).sort()).toStrictEqual(['lots', 'operation', 'outcome', 'pages_read', 'returned', 'unflagged']);
+    expect(Object.keys(b.lines[0] ?? {}).sort()).toStrictEqual(['duration_ms', 'lots', 'operation', 'outcome', 'pages_read', 'returned', 'unflagged']);
     expect(b.lines[0]).toMatchObject({ operation: 'coffeedb-candidates', outcome: 'ok', pages_read: 5, returned: 10 });
     expect(b.lines[0]?.unflagged).toBeGreaterThanOrEqual(10);
     expect(JSON.stringify(b.lines)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);

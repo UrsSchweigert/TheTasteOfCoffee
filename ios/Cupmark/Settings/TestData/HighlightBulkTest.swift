@@ -108,7 +108,7 @@ final class HighlightBulkTest {
 
     /// "Next 100" (M7-T162): shown once the limit is reached and while it is below the server's 300.
     var canRaiseLimit: Bool {
-        isLimitReached && limit < HighlightDayLedger.bulkMaxLimit
+        isLimitReached && limit < ledger.bulkCeiling
     }
 
     func start() {
@@ -121,7 +121,7 @@ final class HighlightBulkTest {
         }
     }
 
-    /// "Next 100" (M7-T162): raises the row's limit by 100 (up to 300), then runs. The coffees already tested are skipped,
+    /// "Next 100" (M7-T162): raises the row's limit by the step (100; up to the ceiling, 300), then runs. The coffees already tested are skipped,
     /// so the run tests the next hundred.
     func raiseLimit() {
         guard canRaiseLimit else {

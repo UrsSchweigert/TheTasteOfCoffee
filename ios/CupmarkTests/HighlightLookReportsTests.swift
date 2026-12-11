@@ -28,13 +28,13 @@ final class HighlightLookReportsTests: XCTestCase {
     private let clock = Clock()
     private var suites: [String] = []
 
-    private func ledger() -> HighlightDayLedger {
+    private func ledger(bulkStep: Int = HighlightDayLedger.bulkLimit, bulkCeiling: Int = HighlightDayLedger.bulkMaxLimit) -> HighlightDayLedger {
         let name = "cupmark.tests.highlight.\(UUID().uuidString)"
         suites.append(name)
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? calendar.timeZone
         let clock = clock
-        return HighlightDayLedger(defaults: UserDefaults(suiteName: name) ?? .standard, now: { clock.now }, calendar: calendar)
+        return HighlightDayLedger(defaults: UserDefaults(suiteName: name) ?? .standard, now: { clock.now }, calendar: calendar, bulkStep: bulkStep, bulkCeiling: bulkCeiling)
     }
 
     override func tearDown() {
@@ -619,68 +619,75 @@ final class HighlightLookReportsTests: XCTestCase {
         }
     }
 
-    func testNextHundredRaisesTheLimitAndSkipsTheCoffeesAlreadyTested() async {
+    /// The row's step and ceiling are small here (2 and 6) so that the run is quick; the production values (100 and 300)
+    /// are pinned by `testTheRowLimitIsKeptOnThisPhoneAndNeverPassesThreeHundred`.
+    func testNextStepRaisesTheLimitAndSkipsTheCoffeesAlreadyTested() async {
         let sent = Sent()
-        let ledger = ledger()
+        let ledger = ledger(bulkStep: 2, bulkCeiling: 6)
         let asked = Asked()
-        let test = bulkServing(ledger, sent: sent, pool: candidates(0..<320), asked: asked)
+        let test = bulkServing(ledger, sent: sent, pool: candidates(0..<8), asked: asked)
         test.start()
         await waitUntilIdle(test)
-        XCTAssertEqual(test.done, 100)
-        XCTAssertEqual(test.limit, 100)
-        XCTAssertTrue(test.canRaiseLimit, "the limit is reached: Next 100 is offered")
+        XCTAssertEqual(test.done, 2)
+        XCTAssertEqual(test.limit, 2)
+        XCTAssertTrue(test.canRaiseLimit, "the limit is reached: Next is offered")
         test.raiseLimit()
-        XCTAssertEqual(test.limit, 200)
-        XCTAssertTrue(test.isRunning, "Next 100 runs at once")
+        XCTAssertEqual(test.limit, 4)
+        XCTAssertTrue(test.isRunning, "Next runs at once")
         await waitUntilIdle(test)
-        XCTAssertEqual(asked.limits, [100, 200], "the second fetch asks for the raised limit")
-        XCTAssertEqual(test.offered, 200)
-        XCTAssertEqual(test.alreadyTested, 100, "the first hundred are skipped")
-        XCTAssertEqual(test.newCount, 100)
-        XCTAssertEqual(test.done, 200)
-        XCTAssertEqual(test.total, 200)
-        XCTAssertEqual(ledger.bulkTried, Set(candidates(0..<200).map(\.catalogueCoffeeId)), "the next hundred are tested, once each")
-        await waitForReports(sent, count: 200)
-        XCTAssertEqual(Set(sent.all).count, 200, "one report per coffee over both runs")
+        XCTAssertEqual(asked.limits, [2, 4], "the second fetch asks for the raised limit")
+        XCTAssertEqual(test.offered, 4)
+        XCTAssertEqual(test.alreadyTested, 2, "the first two are skipped")
+        XCTAssertEqual(test.newCount, 2)
+        XCTAssertEqual(test.done, 4)
+        XCTAssertEqual(test.total, 4)
+        XCTAssertEqual(ledger.bulkTried, Set(candidates(0..<4).map(\.catalogueCoffeeId)), "the next two are tested, once each")
+        await waitForReports(sent, count: 4)
+        XCTAssertEqual(Set(sent.all).count, 4, "one report per coffee over both runs")
         XCTAssertEqual(test.phase, .finished(stopped: false))
     }
 
-    func testTheRowStopsAtThreeHundredAndStartOverBringsTheNewestBack() async {
+    func testTheRowStopsAtTheCeilingAndStartOverBringsTheNewestBack() async {
         let sent = Sent()
-        let ledger = ledger()
+        let ledger = ledger(bulkStep: 2, bulkCeiling: 6)
         let asked = Asked()
-        let test = bulkServing(ledger, sent: sent, pool: candidates(0..<320), asked: asked)
+        let test = bulkServing(ledger, sent: sent, pool: candidates(0..<8), asked: asked)
         test.start()
         await waitUntilIdle(test)
         test.raiseLimit()
         await waitUntilIdle(test)
         test.raiseLimit()
         await waitUntilIdle(test)
-        XCTAssertEqual(asked.limits, [100, 200, 300])
-        XCTAssertEqual(test.limit, 300)
-        XCTAssertEqual(test.done, 300)
-        XCTAssertFalse(test.canRaiseLimit, "at 300 there is no Next 100")
+        XCTAssertEqual(asked.limits, [2, 4, 6])
+        XCTAssertEqual(test.limit, 6)
+        XCTAssertEqual(test.done, 6)
+        XCTAssertFalse(test.canRaiseLimit, "at the ceiling there is no Next")
         test.raiseLimit()
-        XCTAssertFalse(test.isRunning, "nothing runs past 300")
-        XCTAssertEqual(test.limit, 300)
+        XCTAssertFalse(test.isRunning, "nothing runs past the ceiling")
+        XCTAssertEqual(test.limit, 6)
         test.start()
         XCTAssertFalse(test.isRunning, "a reached limit does not start a run")
-        XCTAssertEqual(ledger.bulkTried.count, 300)
+        XCTAssertEqual(ledger.bulkTried.count, 6)
         test.startOver()
-        XCTAssertEqual(test.limit, 100)
+        XCTAssertEqual(test.limit, 2)
         XCTAssertEqual(test.done, 0)
         XCTAssertTrue(ledger.bulkTried.isEmpty)
         test.start()
         await waitUntilIdle(test)
-        XCTAssertEqual(asked.limits.last, 100, "after Start over the row asks for 100 again")
-        XCTAssertEqual(ledger.bulkTried, Set(candidates(0..<100).map(\.catalogueCoffeeId)), "the newest hundred are offered again")
+        XCTAssertEqual(asked.limits.last, 2, "after Start over the row asks for the first step again")
+        XCTAssertEqual(ledger.bulkTried, Set(candidates(0..<2).map(\.catalogueCoffeeId)), "the newest two are offered again")
     }
 
+    /// The production values: 100 at first, Next 100 adds 100, 300 at most (contract look_limit 0.32.0).
     func testTheRowLimitIsKeptOnThisPhoneAndNeverPassesThreeHundred() {
+        XCTAssertEqual(HighlightDayLedger.bulkLimit, 100)
+        XCTAssertEqual(HighlightDayLedger.bulkMaxLimit, 300)
         let name = "cupmark.tests.highlight.\(UUID().uuidString)"
         suites.append(name)
         let defaults = UserDefaults(suiteName: name) ?? .standard
         let first = HighlightDayLedger(defaults: defaults)
+        XCTAssertEqual(first.bulkStep, 100)
+        XCTAssertEqual(first.bulkCeiling, 300)
         XCTAssertEqual(first.currentBulkLimit, 100)
         XCTAssertEqual(first.raiseBulkLimit(), 200)
         XCTAssertEqual(HighlightDayLedger(defaults: defaults).currentBulkLimit, 200, "kept after a restart of the app")

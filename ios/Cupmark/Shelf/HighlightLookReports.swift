@@ -27,11 +27,23 @@ final class HighlightDayLedger: @unchecked Sendable {
     private let now: () -> Date
     private let calendar: Calendar
     private let lock = NSLock()
+    /// How much "Next 100" adds to the row's limit (M7-T162). Production: `bulkLimit`; tests use a small step.
+    let bulkStep: Int
+    /// The row's ceiling (M7-T162). Production: `bulkMaxLimit`; tests use a small ceiling.
+    let bulkCeiling: Int
 
-    init(defaults: UserDefaults = .standard, now: @escaping () -> Date = { Date() }, calendar: Calendar = .current) {
+    init(
+        defaults: UserDefaults = .standard,
+        now: @escaping () -> Date = { Date() },
+        calendar: Calendar = .current,
+        bulkStep: Int = HighlightDayLedger.bulkLimit,
+        bulkCeiling: Int = HighlightDayLedger.bulkMaxLimit
+    ) {
         self.defaults = defaults
         self.now = now
         self.calendar = calendar
+        self.bulkStep = bulkStep
+        self.bulkCeiling = bulkCeiling
         migrateRuleIfNeeded()
     }
 
@@ -70,7 +82,7 @@ final class HighlightDayLedger: @unchecked Sendable {
     @discardableResult
     func raiseBulkLimit() -> Int {
         locked {
-            let raised = min(storedBulkLimit() + HighlightDayLedger.bulkLimit, HighlightDayLedger.bulkMaxLimit)
+            let raised = min(storedBulkLimit() + bulkStep, bulkCeiling)
             defaults.set(raised, forKey: HighlightDayLedger.bulkLimitKey)
             return raised
         }
@@ -80,9 +92,9 @@ final class HighlightDayLedger: @unchecked Sendable {
     private func storedBulkLimit() -> Int {
         let stored = defaults.integer(forKey: HighlightDayLedger.bulkLimitKey)
         guard stored != 0 else {
-            return HighlightDayLedger.bulkLimit
+            return bulkStep
         }
-        return min(max(stored, HighlightDayLedger.bulkLimit), HighlightDayLedger.bulkMaxLimit)
+        return min(max(stored, bulkStep), bulkCeiling)
     }
 
     /// The ids reported today.
