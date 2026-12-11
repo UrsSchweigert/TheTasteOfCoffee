@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Settings > Test data (M7-T144, owner request 2026-12-10). Only in a TestFlight, sandbox or Debug build
 /// (`TestDataGate`): "Add test bags and brews" fills the local store with a few bags and rated brews made from the
@@ -11,6 +12,8 @@ struct TestDataScreen: View {
     /// The bag-look counters of this app run (M7-T154), read-only on this screen.
     private let diagnostics = BagLookDiagnostics.shared
     @State private var isPaid = false
+    /// True after "Copy log" was tapped in this visit of the screen (M7-T155).
+    @State private var isLogCopied = false
     @Environment(\.apiClient) private var apiClient
     @Environment(\.entitlementProvider) private var entitlementProvider
     private let store: AccountStore
@@ -66,6 +69,7 @@ struct TestDataScreen: View {
             .cardRow()
             lookTestSection
             looksSection
+            copyLogSection
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
@@ -131,6 +135,20 @@ struct TestDataScreen: View {
                 }
                 .disabled(!isPaid || lookTest == nil)
                 .accessibilityIdentifier("test-data-look-start")
+                Button {
+                    lookTest?.startOver()
+                } label: {
+                    Label {
+                        Text(L10n.testDataLookStartOver)
+                    } icon: {
+                        ThemeIcon(.art(.reset), family: .row)
+                    }
+                    .foregroundStyle(isPaid ? Theme.textPrimary : Theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+                }
+                .disabled(!isPaid || lookTest == nil)
+                .accessibilityIdentifier("test-data-look-start-over")
                 if !isPaid {
                     Text(L10n.testDataLookPaid)
                         .secondaryText()
@@ -139,6 +157,11 @@ struct TestDataScreen: View {
                 if let lookTest, case .finished(let stopped) = lookTest.phase {
                     Text(finishLine(lookTest, stopped: stopped))
                         .accessibilityIdentifier("test-data-look-result")
+                    if let offered = lookTest.offered {
+                        Text(L10n.testDataLookCounts(String(offered), String(lookTest.alreadyTested), String(lookTest.newCount)))
+                            .secondaryText()
+                            .accessibilityIdentifier("test-data-look-counts")
+                    }
                 }
             }
         }
@@ -167,6 +190,42 @@ struct TestDataScreen: View {
         .cardRow()
     }
 
+    /// "Copy log" (M7-T155, owner 2026-12-11): puts the look log on the clipboard, with a header of the app, the system,
+    /// the rule version, the row's counts and the Bag looks counters. This only writes the clipboard when the owner taps:
+    /// nothing is sent anywhere and nothing is stored. The log holds ids and numbers only, never a name or a picture.
+    @ViewBuilder
+    private var copyLogSection: some View {
+        Section {
+            Button {
+                let row = BagLookLogHeader.rowText(
+                    offered: lookTest?.offered,
+                    alreadyTested: lookTest?.alreadyTested ?? 0,
+                    newCount: lookTest?.newCount ?? 0,
+                    fetchFailed: lookTest?.fetchFailed ?? false
+                )
+                let header = BagLookLogHeader.current(row: row, diagnostics: diagnostics)
+                UIPasteboard.general.string = BagLookLog.shared.text(header: header)
+                isLogCopied = true
+            } label: {
+                Label {
+                    Text(L10n.testDataLogCopy)
+                } icon: {
+                    ThemeIcon(.art(.list), family: .row)
+                }
+                .foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .minimumTapTarget()
+            }
+            .accessibilityIdentifier("test-data-copy-log")
+            if isLogCopied {
+                Text(L10n.testDataLogCopied)
+                    .secondaryText()
+                    .accessibilityIdentifier("test-data-log-copied")
+            }
+        }
+        .cardRow()
+    }
+
     /// The name of the last stage that went wrong (M7-T154), in the catalogue's words.
     private static func stageName(_ stage: BagLookStage?) -> String {
         switch stage {
@@ -180,11 +239,14 @@ struct TestDataScreen: View {
     }
 
     private func finishLine(_ test: HighlightBulkTest, stopped: Bool) -> String {
+        if test.fetchFailed {
+            return L10n.testDataLookFailedText()
+        }
         if stopped {
             return L10n.testDataLookStopped(String(test.done), String(test.total))
         }
         if test.total == 0 || test.done == 0 {
-            return L10n.testDataLookNoneText()
+            return test.allOfferedAlreadyTested ? L10n.testDataLookAllTriedText() : L10n.testDataLookNoneText()
         }
         return L10n.testDataLookFinished(String(test.done), String(test.total))
     }

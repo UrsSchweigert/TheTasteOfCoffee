@@ -73,6 +73,22 @@ struct BagLookMaker: Sendable {
     /// the picture gets the fallback look, with the stage `visionError`. Nil only for a failure that is not about the
     /// picture (the picture does not decode) or the bag art (missing).
     func run(from data: Data, source: String) -> BagLookRun {
+        var trace = BagLookTrace()
+        var result = work(from: data, source: source, trace: &trace)
+        result.packageShare = trace.packageShare
+        result.farShare = trace.farShare
+        result.frontRejection = trace.frontRejection
+        return result
+    }
+
+    /// The numbers of one run for the look log (M7-T155): ids and percentages only, never the picture.
+    private struct BagLookTrace {
+        var packageShare: Int?
+        var farShare: Int?
+        var frontRejection: String?
+    }
+
+    private func work(from data: Data, source: String, trace: inout BagLookTrace) -> BagLookRun {
         guard let image = BagLookMaker.decode(data, maxPixelSize: BagLookMaker.workingPixelSize) else {
             return BagLookRun(record: nil, stage: .decode)
         }
@@ -90,10 +106,11 @@ struct BagLookMaker: Sendable {
         }
         let none = BagLookRecord(source: source)
         guard let mask, let shape = PackageShape(mask: mask) else {
-            return fallback(of: image, source: source, stage: problem == nil ? "no outline" : "vision error", area: nil, problem: problem)
+            return fallback(of: image, source: source, stage: problem == nil ? "no outline" : "vision error", area: nil, problem: problem, trace: &trace)
         }
+        trace.packageShare = Int((shape.area * 100).rounded())
         guard BagLookMaker.packageAreaRange.contains(shape.area) else {
-            return fallback(of: image, source: source, stage: "outline area", area: shape.area, problem: problem)
+            return fallback(of: image, source: source, stage: "outline area", area: shape.area, problem: problem, trace: &trace)
         }
         let palette = PackageColours.palette(of: image, mask: mask)
         guard let main = palette.first?.colour, let accent = PackageColours.accent(of: palette) else {
@@ -109,7 +126,8 @@ struct BagLookMaker: Sendable {
         var record = none
         record.bag = bagData
         record.accent = accent
-        if case .label(let front) = PackageFront.make(image: image, mask: mask, shape: shape, vision: vision, aspect: labelAspect) {
+        switch PackageFront.make(image: image, mask: mask, shape: shape, vision: vision, aspect: labelAspect) {
+        case .label(let front):
             record.label = BagLookMaker.encode(front, as: .jpeg).flatMap { full in
                 guard max(front.width, front.height) > BagLookMaker.labelPixelSize,
                       let small = BagLookMaker.decode(full, maxPixelSize: BagLookMaker.labelPixelSize) else {
@@ -117,6 +135,8 @@ struct BagLookMaker: Sendable {
                 }
                 return BagLookMaker.encode(small, as: .jpeg)
             }
+        case .rejected(let rejection):
+            trace.frontRejection = "\(rejection)"
         }
         return BagLookRun(record: record, stage: problem)
     }
@@ -151,7 +171,7 @@ struct BagLookMaker: Sendable {
     /// border colour; a uniform picture gives the empty record. A picture the cut or the bitmaps fail on gives the empty
     /// record too, a poor one (M7-T154): only the bag art missing gives no record (could not run). Logs a fixed message
     /// with the failing stage and the package share, never the picture.
-    private func fallback(of image: CGImage, source: String, stage: String, area: Double?, problem: BagLookStage?) -> BagLookRun {
+    private func fallback(of image: CGImage, source: String, stage: String, area: Double?, problem: BagLookStage?, trace: inout BagLookTrace) -> BagLookRun {
         let side = PackageColours.sampleSide
         let share = area.map { String(Int(($0 * 100).rounded())) } ?? "none"
         guard let pixels = PixelImage(image, width: side, height: side) else {
@@ -171,6 +191,7 @@ struct BagLookMaker: Sendable {
                 most = pointwiseMax(most, SIMD2(x, y))
             }
         }
+        trace.farShare = Int((Double(count) / Double(side * side) * 100).rounded())
         guard Double(count) >= BagLookMaker.farShare * Double(side * side) else {
             BagLookMaker.logger.info("A bag look found no package: \(stage, privacy: .public), package share \(share, privacy: .public) percent, uniform picture")
             return BagLookRun(record: BagLookRecord(source: source), stage: problem)

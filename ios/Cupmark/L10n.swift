@@ -871,6 +871,12 @@ enum L10n {
     static var testDataFailed: LocalizedStringKey { "test_data.failed" }
     static var testDataLookStart: LocalizedStringKey { "test_data.look.start" }
     static var testDataLookStop: LocalizedStringKey { "test_data.look.stop" }
+    static var testDataLookStartOver: LocalizedStringKey { "test_data.look.start_over" }
+    static var testDataLogCopy: LocalizedStringKey { "test_data.log.copy" }
+    static var testDataLogCopied: LocalizedStringKey { "test_data.log.copied" }
+    static func testDataLookAllTriedText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.all_tried", bundle: bundle) }
+    static func testDataLookCounts(_ offered: String, _ alreadyTested: String, _ new: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.counts \(offered) \(alreadyTested) \(new)", bundle: bundle) }
+    static func testDataLookFailedText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.failed", bundle: bundle) }
     static func testDataLookNoneText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.none", bundle: bundle) }
     static var testDataLookPaid: LocalizedStringKey { "test_data.look.paid" }
     static func testDataLookProgress(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.progress \(done) \(total)", bundle: bundle) }
@@ -915,6 +921,8 @@ enum L10n {
     static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
     static var whatsNewR10Line1: LocalizedStringKey { "whats_new.r10.line1" }
     static var whatsNewR10Line2: LocalizedStringKey { "whats_new.r10.line2" }
+    static var whatsNewR11Line1: LocalizedStringKey { "whats_new.r11.line1" }
+    static var whatsNewR11Line2: LocalizedStringKey { "whats_new.r11.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }

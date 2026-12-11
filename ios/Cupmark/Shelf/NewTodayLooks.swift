@@ -172,6 +172,7 @@ final class NewTodayLooks {
             // failure: the next appearance asks at once (owner, 2026-12-10).
             if !Task.isCancelled {
                 diagnostics.pictureNotRead()
+                BagLookLog.shared.addNotRead(imageID: imageID)
                 retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
                 // A picture that did not load says nothing about the package: not reported (M7-T149).
                 settle(imageID, good: false, report: false)
@@ -192,6 +193,9 @@ final class NewTodayLooks {
             return (run, look, photo)
         }
         diagnostics.made(made.run)
+        // The look log (M7-T155) is written before the report, so the report can name this look.
+        let failedTries = made.run.record == nil ? (couldNotRunCount[imageID] ?? 0) + 1 : 0
+        BagLookLog.shared.add(imageID: imageID, run: made.run, gaveUp: failedTries >= BagLookDiagnostics.couldNotRunLimit)
         guard made.run.record != nil else {
             // The work could not run (the picture does not decode, the art is missing): tried again later, and after
             // `couldNotRunLimit` tries hidden for the session, so a card never sits raw forever (M7-T154).

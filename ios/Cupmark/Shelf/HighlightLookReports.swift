@@ -14,6 +14,10 @@ final class HighlightDayLedger: @unchecked Sendable {
     private static let bulkKey = "cupmark.highlight.bulk"
     /// The row tests at most this many coffees on a phone.
     static let bulkLimit = 100
+    /// The version of the rule that decides a look is good (M7-T154: a real photo label is needed). When the stored version
+    /// is older, the tried ids are cleared once so that every coffee is tested again under the new rule (M7-T155).
+    static let ruleVersion = 2
+    private static let ruleKey = "cupmark.highlight.rule"
 
     private let defaults: UserDefaults
     private let now: () -> Date
@@ -24,6 +28,31 @@ final class HighlightDayLedger: @unchecked Sendable {
         self.defaults = defaults
         self.now = now
         self.calendar = calendar
+        migrateRuleIfNeeded()
+    }
+
+    /// Clears the tried ids once when the stored rule version is older than `ruleVersion`, then stores the new version.
+    /// Reports already sent to the server are not touched.
+    private func migrateRuleIfNeeded() {
+        lock.lock()
+        defer {
+            lock.unlock()
+        }
+        guard defaults.integer(forKey: HighlightDayLedger.ruleKey) < HighlightDayLedger.ruleVersion else {
+            return
+        }
+        defaults.removeObject(forKey: HighlightDayLedger.bulkKey)
+        defaults.removeObject(forKey: HighlightDayLedger.triedKey)
+        defaults.set(HighlightDayLedger.ruleVersion, forKey: HighlightDayLedger.ruleKey)
+    }
+
+    /// "Start over" on the Test data row (M7-T155): forgets the coffees tried by the row and by today's idle tests, so
+    /// they can be tested again. The reports already sent stay.
+    func startOver() {
+        locked {
+            defaults.removeObject(forKey: HighlightDayLedger.bulkKey)
+            defaults.removeObject(forKey: HighlightDayLedger.triedKey)
+        }
     }
 
     /// The ids reported today.
@@ -117,6 +146,7 @@ final class HighlightLookReporter {
 
     func know(imageID: String, coffeeID: String) {
         coffeeByImage[imageID] = coffeeID
+        BagLookLog.shared.know(imageID: imageID, coffeeID: coffeeID)
     }
 
     /// The look of a picture settled: reported when the picture belongs to a known coffee.
@@ -128,16 +158,22 @@ final class HighlightLookReporter {
     }
 
     func report(coffeeID: String, good: Bool) {
-        guard let send, ledger.markReported(coffeeID) else {
+        guard let send else {
             return
         }
+        guard ledger.markReported(coffeeID) else {
+            BagLookLog.shared.reported(coffeeID: coffeeID, state: "no (reported today)")
+            return
+        }
+        BagLookLog.shared.reported(coffeeID: coffeeID, state: "yes")
         let result: API.HighlightQuality = good ? .good : .poor
         Task.detached(priority: .utility) {
             await send(coffeeID, result)
         }
     }
 
-    /// The live sender: errors are swallowed.
+    /// The live sender: errors are swallowed. The look log (M7-T155) records the status class of the answer, and the
+    /// class of a failure, never the server's text.
     static func live(client: APIClient?) -> Send? {
         guard let client else {
             return nil
@@ -146,7 +182,12 @@ final class HighlightLookReporter {
             guard let id = ResourceID(coffeeID) else {
                 return
             }
-            try? await client.putCatalogueCoffeeLookResult(id, result: result)
+            do {
+                try await client.putCatalogueCoffeeLookResult(id, result: result)
+                BagLookLog.shared.serverAnswered(coffeeID: coffeeID, status: "2xx")
+            } catch {
+                BagLookLog.shared.serverAnswered(coffeeID: coffeeID, status: BagLookLog.serverClass(of: error))
+            }
         }
     }
 }
@@ -166,6 +207,13 @@ struct HighlightIdleTester {
     /// the ids tried to completion.
     @discardableResult
     func run(_ candidates: [API.HighlightLookCandidate], shuffled: Bool = true) async -> [String] {
+        await BagLookLogSource.$current.withValue("idle") {
+            await testCandidates(candidates, shuffled: shuffled)
+        }
+    }
+
+    /// The looks of the candidates, named "idle" in the look log (M7-T155).
+    private func testCandidates(_ candidates: [API.HighlightLookCandidate], shuffled: Bool) async -> [String] {
         guard read != nil else {
             return []
         }

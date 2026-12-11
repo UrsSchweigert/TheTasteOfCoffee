@@ -14,12 +14,20 @@ final class HighlightBulkTest {
         case finished(stopped: Bool)
     }
 
-    typealias Fetch = @MainActor () async -> [API.HighlightLookCandidate]
+    /// Nil when the fetch failed; an empty list when the server offered nothing.
+    typealias Fetch = @MainActor () async -> [API.HighlightLookCandidate]?
 
     /// The live fetch of the row: `GET /catalogue_daily` with `look_limit=100` (M7-T150), and nothing else.
     static func liveFetch(client: APIClient) -> Fetch {
         {
-            (try? await client.getCatalogueDaily(lookLimit: HighlightDayLedger.bulkLimit))?.lookCandidates ?? []
+            do {
+                let daily = try await client.getCatalogueDaily(lookLimit: HighlightDayLedger.bulkLimit)
+                return daily.lookCandidates ?? []
+            } catch {
+                // The error's class only (the look log, M7-T155): never the server's text.
+                BagLookLog.shared.note("daily fetch: failed, \(BagLookLog.errorClass(of: error)), look_limit \(HighlightDayLedger.bulkLimit)")
+                return nil
+            }
         }
     }
 
@@ -28,6 +36,14 @@ final class HighlightBulkTest {
     private(set) var done = 0
     /// The aim of this run: at most 100, fewer when the server offered fewer.
     private(set) var total = HighlightDayLedger.bulkLimit
+    /// True when the server offered coffees and every one was skipped because this phone already tested it (M7-T155).
+    private(set) var allOfferedAlreadyTested = false
+    /// The last fetch of the row (M7-T155): nil before a run or after a start over, the coffees the server offered, the
+    /// ones this phone already tested, and the new ones. `fetchFailed` when the fetch did not work.
+    private(set) var offered: Int?
+    private(set) var alreadyTested = 0
+    private(set) var newCount = 0
+    private(set) var fetchFailed = false
 
     @ObservationIgnored private let ledger: HighlightDayLedger
     @ObservationIgnored private let reporter: HighlightLookReporter
@@ -63,14 +79,46 @@ final class HighlightBulkTest {
         task?.cancel()
     }
 
+    /// "Start over" (M7-T155): forgets the tried coffees on this phone and the progress. Not while a run is going.
+    func startOver() {
+        guard !isRunning else {
+            return
+        }
+        ledger.startOver()
+        done = 0
+        total = HighlightDayLedger.bulkLimit
+        allOfferedAlreadyTested = false
+        offered = nil
+        alreadyTested = 0
+        newCount = 0
+        fetchFailed = false
+        phase = .idle
+    }
+
     /// Runs to the end of the candidates, the limit or a stop. Returns when finished (tests await it).
     func run() async {
+        await BagLookLogSource.$current.withValue("bulk") {
+            await runRows()
+        }
+    }
+
+    /// The row's run, named "bulk" in the look log (M7-T155).
+    private func runRows() async {
         phase = .running
         done = ledger.bulkTried.count
-        let candidates = await fetch()
+        let fetched = await fetch()
+        let candidates = fetched ?? []
         let skip = ledger.bulkTried.union(ledger.tried)
         let pool = candidates.filter { candidate in !skip.contains(candidate.catalogueCoffeeId) }
         total = min(HighlightDayLedger.bulkLimit, done + pool.count)
+        allOfferedAlreadyTested = !candidates.isEmpty && pool.isEmpty
+        fetchFailed = fetched == nil
+        offered = fetched == nil ? nil : candidates.count
+        alreadyTested = candidates.count - pool.count
+        newCount = pool.count
+        if fetched != nil {
+            BagLookLog.shared.note("daily fetch: offered \(candidates.count), skipped \(alreadyTested), new \(newCount), look_limit \(HighlightDayLedger.bulkLimit)")
+        }
         var stopped = false
         if read != nil {
             for candidate in pool {
