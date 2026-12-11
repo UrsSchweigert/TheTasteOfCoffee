@@ -179,14 +179,15 @@ struct HighlightIdleTester {
             reporter.know(imageID: candidate.imageId, coffeeID: candidate.catalogueCoffeeId)
             await looks.load(candidate.imageId, read: read)
             looks.flushPending()
-            guard looks.isSettled(candidate.imageId) else {
-                // Cancelled or still pending: not counted, tried again another time.
+            guard looks.isSettled(candidate.imageId), let good = looks.verdict(candidate.imageId) else {
+                // Cancelled, pending, or its picture did not load: not counted and not reported (a failed read says
+                // nothing about the package, M7-T149); tried again another time.
                 continue
             }
             guard ledger.markTried(candidate.catalogueCoffeeId) else {
                 continue
             }
-            reporter.report(coffeeID: candidate.catalogueCoffeeId, good: looks.looks[candidate.imageId] != nil)
+            reporter.report(coffeeID: candidate.catalogueCoffeeId, good: good)
             done.append(candidate.catalogueCoffeeId)
         }
         return done

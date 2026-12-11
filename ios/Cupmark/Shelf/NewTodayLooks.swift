@@ -36,13 +36,15 @@ final class NewTodayLooks {
     /// Pictures whose look settled as unusable: the picture could not be read or gives no good look (M7-T146). A pending
     /// picture is in no set. Observable, so a card of the Highlight that is only a candidate drops out when it settles.
     private(set) var unusable: Set<String> = []
-    /// Called once when a look settles: the picture's id and whether the look is good (M7-T146, reports to the server).
+    /// Called once when a look settles by the maker: the picture's id and whether the look is good (M7-T146, reports to
+    /// the server). Not called for a picture that did not load or work that could not run (M7-T149).
     @ObservationIgnored var onSettled: (@MainActor (String, Bool) -> Void)?
 
     @ObservationIgnored private let maker: BagLookMaker
     @ObservationIgnored private let now: () -> Date
-    /// Pictures that give no look: drawn with the stock art, not worked on again.
-    @ObservationIgnored private var poor: Set<String> = []
+    /// Pictures that give no look: drawn with the stock art, not worked on again. Observable, so a Highlight card whose
+    /// look turned out poor leaves the shelf as it settles (M7-T149).
+    private(set) var poor: Set<String> = []
     @ObservationIgnored private var retryAt: [String: Date] = [:]
     @ObservationIgnored private var loading: Set<String> = []
     /// The looks and photos made since the last publish: shown once for a group, not once per look (M14-T56).
@@ -102,15 +104,20 @@ final class NewTodayLooks {
         imageID.flatMap { id in photos[id] }
     }
 
-    /// The cards the Highlight shows (M7-T146): every card at once, as any bag; a candidate (`lookUnchecked`) is left out
-    /// once its look settled as unusable, or when it has no picture. A card whose look is still pending stays.
+    /// The cards the Highlight shows (M7-T146, M7-T149): every card at once, as any bag, except a card whose look settled
+    /// as poor on this phone (it leaves the shelf, prepared or not). A candidate (`lookUnchecked`) is also left out once
+    /// its look settled as unusable, or when it has no picture. A card whose look is still pending stays, and a card
+    /// whose picture did not load stays as the stock bag. When every card is left out the section hides, as an empty one.
     func visible(_ cards: [NewTodayCard]) -> [NewTodayCard] {
         cards.filter { card in
+            guard let imageID = card.imageID else {
+                return !card.lookUnchecked
+            }
+            if poor.contains(imageID) {
+                return false
+            }
             guard card.lookUnchecked else {
                 return true
-            }
-            guard let imageID = card.imageID else {
-                return false
             }
             return !unusable.contains(imageID)
         }
@@ -122,6 +129,16 @@ final class NewTodayLooks {
             return true
         }
         return looks[imageID] != nil || unusable.contains(imageID)
+    }
+
+    /// What the maker said about the picture: true for a look, false for a poor one (the maker ran and found no
+    /// package or no colours), nil while it is pending or its picture or the work failed (M7-T149). Only a verdict
+    /// is reported to the server.
+    func verdict(_ imageID: String) -> Bool? {
+        if looks[imageID] != nil {
+            return true
+        }
+        return poor.contains(imageID) ? false : nil
     }
 
     /// Makes the look of `imageID` unless it is there, known to be poor, being made, or failed less than
@@ -142,7 +159,8 @@ final class NewTodayLooks {
             // failure: the next appearance asks at once (owner, 2026-12-10).
             if !Task.isCancelled {
                 retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
-                settle(imageID, good: false)
+                // A picture that did not load says nothing about the package: not reported (M7-T149).
+                settle(imageID, good: false, report: false)
             }
             return
         }
@@ -160,7 +178,8 @@ final class NewTodayLooks {
         guard made.hasRun else {
             // The work could not run (a system request failed): tried again later.
             retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
-            settle(imageID, good: false)
+            // Not a poor look: the maker never ran, so nothing is reported to the server (M7-T149).
+            settle(imageID, good: false, report: false)
             return
         }
         retryAt[imageID] = nil
@@ -174,12 +193,16 @@ final class NewTodayLooks {
         }
     }
 
-    private func settle(_ imageID: String, good: Bool) {
+    /// `report` is false where the picture or the work failed: the card is held back as before, but the server is not
+    /// told the package is poor, since a failed read must not flip a coffee's flag (M7-T149).
+    private func settle(_ imageID: String, good: Bool, report: Bool = true) {
         if good {
             unusable.remove(imageID)
         } else {
             unusable.insert(imageID)
         }
-        onSettled?(imageID, good)
+        if report {
+            onSettled?(imageID, good)
+        }
     }
 }

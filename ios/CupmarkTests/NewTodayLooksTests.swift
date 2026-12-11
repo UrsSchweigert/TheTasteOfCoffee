@@ -235,9 +235,43 @@ final class NewTodayLooksTests: XCTestCase {
         reader.answer = try BagLookFixtures.jpeg()
         await settle(looks, "good", read: read(reader))
         await settle(looks, "good", read: read(reader))
+        // Data that is no picture: the work could not run, so nothing is reported (M7-T149).
         reader.answer = Data([1, 2, 3])
+        await settle(looks, "broken", read: read(reader))
+        XCTAssertEqual(results, ["good:true"])
+    }
+
+    /// M7-T149: only a look the maker made and found poor is reported as poor. A picture that did not load, or a
+    /// maker that could not run, is held back and tried again, but the server is not told the package is poor.
+    func testAPictureThatDidNotLoadIsNotReportedAsPoor() async throws {
+        let looks = looks()
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        await settle(looks, "unloaded", read: read(reader))
+        XCTAssertEqual(reader.reads, 1)
+        XCTAssertEqual(results, [])
+    }
+
+    func testWorkThatCouldNotRunIsNotReportedAsPoor() async throws {
+        let looks = looks(BagLookFixtures.vision(maskFails: true))
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        await settle(looks, "failed", read: read(reader))
+        XCTAssertEqual(results, [])
+    }
+
+    func testAPackageTheMakerFindsNoLookInIsReportedAsPoor() async throws {
+        // No foreground found (a white package on a white photo): the maker makes no look, which is a poor one.
+        let looks = looks(BagLookFixtures.vision(maskRect: nil))
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
         await settle(looks, "poor", read: read(reader))
-        XCTAssertEqual(results, ["good:true", "poor:false"])
+        XCTAssertEqual(results, ["poor:false"])
     }
 
     /// A load cancelled while the picture is read (the card's row went off screen, or the Home was covered and the bag's
@@ -300,5 +334,46 @@ final class NewTodayLooksTests: XCTestCase {
         let first = session.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
         let second = session.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
         XCTAssertTrue(first === second)
+    }
+
+    /// M7-T149: a prepared Highlight card (not a candidate) whose look settles as poor leaves the shelf on this phone;
+    /// one that is still pending, or whose picture did not load, stays.
+    func testAPreparedCardWhoseLookIsPoorLeavesTheShelf() async throws {
+        let looks = looks(BagLookFixtures.vision(maskRect: nil))
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let poorCard = card(image: "poor", index: 0)
+        let pending = card(image: "pending", index: 1)
+        XCTAssertEqual(looks.visible([poorCard, pending]).count, 2, "nothing is settled yet")
+        await settle(looks, poorCard.imageID, read: read(reader))
+        XCTAssertEqual(looks.visible([poorCard, pending]).map(\.id), [pending.id])
+    }
+
+    func testAPreparedCardWhosePictureDidNotLoadStaysOnTheShelf() async {
+        let looks = looks(BagLookFixtures.vision(maskRect: nil))
+        let failed = card(image: "failed", index: 0)
+        await settle(looks, failed.imageID, read: { _ in nil })
+        XCTAssertEqual(looks.visible([failed]).map(\.id), [failed.id], "a failed read is not a poor look")
+    }
+
+    func testAPreparedCardWithAGoodLookStaysOnTheShelf() async throws {
+        let looks = looks()
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let good = card(image: "good", index: 0)
+        await settle(looks, good.imageID, read: read(reader))
+        XCTAssertEqual(looks.visible([good]).map(\.id), [good.id])
+    }
+
+    /// When every card is poor nothing is visible, so the section hides as an empty one (no crash, no empty board).
+    func testWhenEveryPreparedCardIsPoorNothingIsVisible() async throws {
+        let looks = looks(BagLookFixtures.vision(maskRect: nil))
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let first = card(image: "a", index: 0)
+        let second = card(image: "b", index: 1)
+        await settle(looks, first.imageID, read: read(reader))
+        await settle(looks, second.imageID, read: read(reader))
+        XCTAssertTrue(looks.visible([first, second]).isEmpty)
     }
 }

@@ -9032,6 +9032,17 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - owner: ios-engineer
 - cause/fix: every row of a roaster's coffee list asked `GET /catalogue_pictures/{image_id}` (ADR 0072, 200 a day per account); the row now shows no picture (name and facts as before), and only the coffee's page loads its picture when it opens. The "Add to shelf" pick list is unchanged.
 
+### M7-T149 iOS: the Highlight of the day leaves out a prepared coffee whose look is poor on this phone; why package photos on white get no look
+- status: needs-mac-verification (added 2026-12-11, owner's phone report on the Pink Bourbon Anaerobic and EL ENCANTO cards; branch `task/m7-t149-look-rejects`, ios-engineer; unit tests of the touched area on the Mac, no UI run)
+- owner: ios-engineer
+- cause: `BagLookMaker.make` makes no look (a poor one) when the foreground mask finds no package or an area outside 0.08 to 0.95 (`PackageVision.liveMask` finds no subject on a white pack on a white photo). The Highlight kept every prepared card whatever its look, so the card showed the raw photo on the stock bag. A failed picture read or a maker that could not run was reported to `look_result` as poor (a flag flip from a network error).
+- fix: a poor verdict hides the card for the rest of the session on this phone (`NewTodayLooks.visible`, prepared and candidate cards alike; the section hides when none is left); a card that is pending or whose picture did not load stays; only a maker verdict is reported (`NewTodayLooks.load`, `HighlightIdleTester` through `verdict`).
+- open: the maker's rejection stage on a white pack is not verified on a device; a debug log of the stage would settle it. A poor flag from the server (not from this phone) is still shown until the next day's list.
+- acceptance:
+  - A prepared Highlight card whose look settles poor is hidden; pending, failed-read and good cards stay (`NewTodayLooksTests.testAPreparedCardWhoseLookIsPoorLeavesTheShelf`, `testAPreparedCardWhosePictureDidNotLoadStaysOnTheShelf`, `testAPreparedCardWithAGoodLookStaysOnTheShelf`, `testWhenEveryPreparedCardIsPoorNothingIsVisible`).
+  - A failed read or a maker that could not run is not reported to `look_result` (`NewTodayLooksTests.testAPictureThatDidNotLoadIsNotReportedAsPoor`, `testWorkThatCouldNotRunIsNotReportedAsPoor`, `HighlightLookReportsTests.testAPictureThatDidNotLoadIsNeitherReportedNorCounted`).
+  - What's new release 7 (`whats_new.r7.line1`, `line2`, English and German in the String Catalog; the text says Highlight, never "title screen"). Note: release 6 (PR 569) is not on main yet, so the release numbers skip 6 and `scripts/check-whats-new.mjs` numbering fails until it lands.
+
 ### M7-T145 iOS: remove the Test data row before the public launch
 - status: todo (added 2026-12-10 from the review of M7-T144; the row's gate cannot tell App Review's sandbox receipt from TestFlight's, guideline 2.2 risk, ADR 0091)
 - owner: ios-engineer
