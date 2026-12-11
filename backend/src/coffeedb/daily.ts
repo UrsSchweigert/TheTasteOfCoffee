@@ -472,11 +472,15 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       counts.picked = entries.length;
 
       const items: DailyItem[] = [];
+      // A coffee or roaster that cannot be read now (the job's cap spent, or CoffeeDB unreachable) is dropped from the list, and the
+      // list is served shorter (M7-T156). Only when nothing at all can be served (no item and no candidate) the answer is 503.
+      let unreachable = false;
       for (const entry of entries) {
         const coffee = await source.coffee(entry);
         if (coffee.kind === 'not_available' || coffee.kind === 'not_reachable') {
-          line(coffee.kind);
-          return unavailable;
+          counts.dropped += 1;
+          unreachable = true;
+          continue;
         }
         if (coffee.kind === 'not_found' || !coffee.value.available || coffee.value.archived) {
           counts.dropped += 1;
@@ -484,8 +488,9 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         }
         const roaster = await source.roaster(entry.roasterSlug);
         if (roaster.kind === 'not_available' || roaster.kind === 'not_reachable') {
-          line(roaster.kind);
-          return unavailable;
+          counts.dropped += 1;
+          unreachable = true;
+          continue;
         }
         if (roaster.kind === 'not_found') {
           counts.dropped += 1;
@@ -507,8 +512,12 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         items.push({ coffee: coffee.value, roaster: roaster.value, lookUnchecked: true });
       }
       counts.shown = items.length;
-      line(outcome);
       const lookCandidates = candidates.flatMap((lot) => (lot.imageId === undefined ? [] : [{ catalogueCoffeeId: lot.catalogueCoffeeId, imageId: lot.imageId }]));
+      if (items.length === 0 && lookCandidates.length === 0 && unreachable) {
+        line('not_reachable');
+        return unavailable;
+      }
+      line(outcome);
       return { kind: 'ok', date, nextChangeAt: dayEnd(date), items, countryCode: servedCode, isDefaultList, lookCandidates };
     },
   };

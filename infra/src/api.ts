@@ -255,6 +255,8 @@ export class CupmarkApi extends Construct {
         ...(STAGE_SETTINGS[stage].pictureDailyCap === undefined ? {} : { PICTURE_DAILY_CAP: STAGE_SETTINGS[stage].pictureDailyCap }),
         // ADR 0095 addendum (M7-T156): the look reports' daily cap; the route is served by this function only (routes.ts).
         ...(STAGE_SETTINGS[stage].lookReportDailyCap === undefined ? {} : { LOOK_REPORT_DAILY_CAP: STAGE_SETTINGS[stage].lookReportDailyCap }),
+        // ADR 0073 point 3.6 (M7-T156): the source calls a day of the job; only the API function reads CoffeeDB.
+        ...(STAGE_SETTINGS[stage].dailyJobCallCap === undefined ? {} : { DAILY_JOB_CALL_CAP: STAGE_SETTINGS[stage].dailyJobCallCap }),
         ...(backend.subscriptionProducts === undefined ? {} : { SUBSCRIPTION_PRODUCTS: backend.subscriptionProducts }),
         ...(backend.placementDailyCap === undefined ? {} : { PLACEMENT_DAILY_CAP: backend.placementDailyCap }),
         ...(backend.feedbackDailyLimit === undefined ? {} : { FEEDBACK_DAILY_LIMIT: backend.feedbackDailyLimit }),

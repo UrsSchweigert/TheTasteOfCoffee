@@ -6,9 +6,10 @@
 // in-memory condition table and a made-up CoffeeDB. No test reaches CoffeeDB or AWS.
 import { describe, expect, it } from 'vitest';
 import type { Fetch } from '../../src/coffeedb/client.ts';
-import { type CandidatesLogLine, type DailyLogLine, createDailyService } from '../../src/coffeedb/daily.ts';
+import { GLOBAL_LIST_SCOPE, type CandidatesLogLine, type DailyLogLine, createDailyService } from '../../src/coffeedb/daily.ts';
+import { roasterId } from '../../src/coffeedb/ids.ts';
 import { catalogueCoffeeId } from '../../src/coffeedb/ids.ts';
-import { DAILY_JOB_CALL_CAP, DEFAULT_LIMITS, createCoffeeDbLookup } from '../../src/coffeedb/lookup.ts';
+import { DAILY_JOB_CALL_CAP, DEFAULT_LIMITS, MAX_DAILY_JOB_CALL_CAP, createCoffeeDbLookup, dailyJobCallCapFromEnv } from '../../src/coffeedb/lookup.ts';
 import type { DailySource } from '../../src/coffeedb/lookup.ts';
 import { CoffeeDbStore } from '../../src/repository/coffeedb-store.ts';
 import type { DailyPickStore } from '../../src/coffeedb/daily.ts';
@@ -23,6 +24,14 @@ const idOf = (n: number): string => catalogueCoffeeId(uuidOf(n));
 const lotsOf = (count = 1000): LotSpec[] =>
   Array.from({ length: count }, (_, i) => ({ n: 1 + i, daysAgo: i % 50, picture: i % 3 !== 0, country: i % 2 === 0 ? 'DE' : 'FR' }));
 
+interface BuildOptions {
+  readonly world?: (world: World) => void;
+  readonly wrapSource?: (source: DailySource) => DailySource;
+  readonly wrapStore?: (store: CoffeeDbStore) => DailyPickStore;
+  /** The job's cap of source calls a day (DAILY_JOB_CALL_CAP); absent: the default 10. */
+  readonly dailyJobCallCap?: number;
+}
+
 interface Built {
   readonly store: CoffeeDbStore;
   readonly world: World;
@@ -33,7 +42,7 @@ interface Built {
 }
 
 /** The service over the real lookup (its fetch is the made-up CoffeeDB); `source` and `store` can be wrapped by the test. */
-function build(lots: LotSpec[], options: { readonly world?: (world: World) => void; readonly wrapSource?: (source: DailySource) => DailySource; readonly wrapStore?: (store: CoffeeDbStore) => DailyPickStore } = {}): Built {
+function build(lots: LotSpec[], options: BuildOptions = {}): Built {
   const table = new ConditionTable();
   const clock = { now: T0 };
   const store = new CoffeeDbStore({ client: table.client, tableName: 'cupmark-test-main', now: () => new Date(clock.now) });
@@ -55,6 +64,7 @@ function build(lots: LotSpec[], options: { readonly world?: (world: World) => vo
     now: () => clock.now,
     log: () => undefined,
     limits: DEFAULT_LIMITS,
+    ...(options.dailyJobCallCap === undefined ? {} : { dailyJobCallCap: options.dailyJobCallCap }),
   });
   const lines: CandidatesLogLine[] = [];
   const daily: DailyLogLine[] = [];
@@ -181,5 +191,84 @@ describe('the look candidates when the source refuses a page (M7-T156)', () => {
     expect(b.lines[0]).toMatchObject({ operation: 'coffeedb-candidates', outcome: 'ok', pages_read: 5, returned: 10 });
     expect(b.lines[0]?.unflagged).toBeGreaterThanOrEqual(10);
     expect(JSON.stringify(b.lines)).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+  });
+});
+
+describe('a prepared list when the job\'s cap is spent (M7-T156)', () => {
+  const day = new Date(T0).toISOString().slice(0, 10);
+  const slugOfN = (n: number): string => `roaster-${String(n).padStart(3, '0')}`;
+
+  /** A prepared global list of coffees 21, 22 and 23. The first two are in the 24-hour caches (coffee and roaster); 23 is cold. */
+  async function preparedWith(warm: readonly number[], cap: 'spent' | 'free') {
+    const b = build(lotsOf());
+    for (const n of warm) {
+      const slug = slugOfN(n);
+      const coffee = { id: uuidOf(n), roasterSlug: slug, name: `Coffee ${String(n)} Example`, available: true, archived: false, countryCode: undefined, varietyId: undefined, processId: undefined, roastLevel: undefined, imageUrl: undefined };
+      await b.store.writeCoffee(catalogueCoffeeId(uuidOf(n)), { kind: 'ok', value: coffee }, new Date(T0));
+      await b.store.writeRoaster(roasterId(slug), { kind: 'ok', value: { slug, name: `Roaster ${slug} Example`, city: undefined, countryCode: undefined, website: undefined } }, new Date(T0));
+    }
+    const entries = [21, 22, 23].map((n) => ({ catalogueCoffeeId: catalogueCoffeeId(uuidOf(n)), coffeeId: uuidOf(n), roasterSlug: slugOfN(n) }));
+    await b.store.writePreparedList(GLOBAL_LIST_SCOPE, day, entries, new Date(T0));
+    if (cap === 'spent') await b.store.reserveJob(DAILY_JOB_CALL_CAP, DEFAULT_LIMITS, DAILY_JOB_CALL_CAP);
+    return b;
+  }
+
+  it('a cold coffee is dropped and the rest are served: the list is shorter, the answer is 200', async () => {
+    const b = await preparedWith([21, 22], 'spent');
+    const outcome = await b.service.get(new Date(T0), { lookLimit: 100 });
+    expect(outcome.kind).toBe('ok');
+    if (outcome.kind !== 'ok') return;
+    expect(outcome.items.map((item) => item.coffee.catalogueCoffeeId)).toStrictEqual([catalogueCoffeeId(uuidOf(21)), catalogueCoffeeId(uuidOf(22))]);
+    expect(b.daily.at(-1)).toMatchObject({ operation: 'coffeedb-daily', outcome: 'prepared', shown: 2, dropped: 1 });
+    // No source call was made for the cold coffee: the cap was spent and nothing was counted beyond it.
+    expect(b.calls.filter((url) => url.pathname.includes('/coffees/') || url.pathname.endsWith('/coffee-lots/' + uuidOf(23)))).toHaveLength(0);
+  });
+
+  it('every coffee cold with the cap spent and no candidate: nothing can be served, so 503', async () => {
+    const b = await preparedWith([], 'spent');
+    const outcome = await b.service.get(new Date(T0), { lookLimit: 100 });
+    expect(outcome.kind).toBe('unavailable');
+    expect(b.daily.at(-1)).toMatchObject({ outcome: 'not_reachable' });
+  });
+
+  it('all coffees cached with the cap spent: the full list is served (no source call needed)', async () => {
+    const b = await preparedWith([21, 22, 23], 'spent');
+    const outcome = await b.service.get(new Date(T0), { lookLimit: 100 });
+    expect(outcome.kind).toBe('ok');
+    if (outcome.kind !== 'ok') return;
+    expect(outcome.items).toHaveLength(3);
+  });
+
+  it('the configured cap decides how many cold reads the day allows: cap 4 with 3 spent gives one more read, the rest dropped', async () => {
+    const b = build(lotsOf(), { dailyJobCallCap: 4 });
+    for (const n of [21, 22, 23]) {
+      const slug = slugOfN(n);
+      await b.store.writeRoaster(roasterId(slug), { kind: 'ok', value: { slug, name: `Roaster ${slug} Example`, city: undefined, countryCode: undefined, website: undefined } }, new Date(T0));
+    }
+    await b.store.writePreparedList(GLOBAL_LIST_SCOPE, day, [21, 22, 23].map((n) => ({ catalogueCoffeeId: catalogueCoffeeId(uuidOf(n)), coffeeId: uuidOf(n), roasterSlug: slugOfN(n) })), new Date(T0));
+    await b.store.reserveJob(3, DEFAULT_LIMITS, 4);
+    const outcome = await b.service.get(new Date(T0), { lookLimit: 100 });
+    expect(outcome.kind).toBe('ok');
+    if (outcome.kind !== 'ok') return;
+    expect(outcome.items.map((item) => item.coffee.catalogueCoffeeId)).toStrictEqual([catalogueCoffeeId(uuidOf(21))]);
+    expect(b.daily.at(-1)).toMatchObject({ shown: 1, dropped: 2 });
+  });
+
+  it('DAILY_JOB_CALL_CAP: a plain decimal 1 to 800 is taken; unset, empty, zero, too large or not a number is undefined (the default 10)', () => {
+    expect(DAILY_JOB_CALL_CAP).toBe(10);
+    expect(MAX_DAILY_JOB_CALL_CAP).toBe(800);
+    expect(dailyJobCallCapFromEnv(undefined)).toBeUndefined();
+    expect(dailyJobCallCapFromEnv('40')).toBe(40);
+    expect(dailyJobCallCapFromEnv(' 1 ')).toBe(1);
+    expect(dailyJobCallCapFromEnv('800')).toBe(800);
+    for (const value of ['', '0', '801', '-1', '4.5', 'forty', '040', '1e2']) expect(dailyJobCallCapFromEnv(value), value).toBeUndefined();
+  });
+
+  it('with the cap free the cold coffee is read and the list is whole', async () => {
+    const b = await preparedWith([21, 22], 'free');
+    const outcome = await b.service.get(new Date(T0), { lookLimit: 100 });
+    expect(outcome.kind).toBe('ok');
+    if (outcome.kind !== 'ok') return;
+    expect(outcome.items).toHaveLength(3);
   });
 });

@@ -9044,7 +9044,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - infra: the API function's variables carry `LOOK_REPORT_DAILY_CAP` on dev only; the API role's table actions include `BatchGetItem`; `cdk synth` succeeds.
   - no contract change (API 0.31.0 unchanged); no new resource, no IAM change beyond one table action on the API role.
 - deploy: a `cdk deploy` of the dev stage (API function env, API role action) and the dev deploy of the server; the shelf 500s stop with the API role change. Prod: the owner's approval as usual.
-- open (decision, not changed here): the job's cap of 10 source calls a day is spent by the pick and the global list's cold reads before the candidates are read (the M7-T153 addendum of ADR 0095, point 7, warned of this). Raising it is a decision for the lead and the owner (ADR 0073 point 3.6); the candidates now survive a spent cap but read no page the cap refused.
+- decided by the lead (ADR 0014, 2026-12-11; ADR 0095 addendum points 5 and 6): `DAILY_JOB_CALL_CAP` (1 to 800, unset or invalid = 10); dev 40 on the API function (`STAGE_SETTINGS.dev.dailyJobCallCap`), prod unset (10) until reviewed. A coffee or roaster of the prepared list that cannot be read is dropped (the list is shorter); 503 only when nothing can be served.
 
 ### M7-T155 iOS: the Test 100 row forgets the coffees tested on this phone (rule version 2, "Start over", counts line)
 - status: needs-mac-verification (added 2026-12-11, owner's phone report: "No coffees left to test." after the server flags were wiped; branch `task/m7-t155-bulk-reset`, ios-engineer; unit tests of the touched areas on the Mac, no UI run)

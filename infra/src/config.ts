@@ -163,6 +163,8 @@ export interface StageSettings {
   readonly pictureDailyCap?: string;
   /** LOOK_REPORT_DAILY_CAP: look reports (PUT .../look_result) per account and day, the API function only. Set on dev only (1000, for testing); unset means the backend default 30 (ADR 0095 addendum, M7-T156). */
   readonly lookReportDailyCap?: string;
+  /** DAILY_JOB_CALL_CAP: the source calls a day of the "New today" job and the Highlight candidates (ADR 0073 point 3.6, M7-T156), the API function only. Set on dev only (40, for testing); unset means the backend default 10. */
+  readonly dailyJobCallCap?: string;
   /**
    * The Overpass host of the nearby shops lookup (ADR 0088 addendum 5 point 4, M11-T34): a bare
    * host name, or '' for none (the lookup then answers available false even with the switch on).
@@ -178,7 +180,7 @@ export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
 export const DEFAULT_OVERPASS_HOST = 'overpass.openstreetmap.fr';
 
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', overpassHost: DEFAULT_OVERPASS_HOST },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST },
   prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST },
 };
 

@@ -56,6 +56,9 @@ describe('the stage settings in infra/src/config.ts', () => {
     // The look reports' cap (M7-T156): 1000 on dev for the test phase, the contract's default (unset) on prod.
     expect(STAGE_SETTINGS.dev.lookReportDailyCap).toBe('1000');
     expect(STAGE_SETTINGS.prod.lookReportDailyCap).toBeUndefined();
+    // The job's source calls a day (M7-T156): 40 on dev for the test phase, unset (10) on prod until reviewed.
+    expect(STAGE_SETTINGS.dev.dailyJobCallCap).toBe('40');
+    expect(STAGE_SETTINGS.prod.dailyJobCallCap).toBeUndefined();
   });
 
   it('are what the real app synthesises: no alarm and no topic by default, either stage', () => {

@@ -551,7 +551,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },
         APPLE_ENVIRONMENTS: stage === 'prod' ? 'Sandbox,Production' : 'Sandbox',
-        ...(stage === 'prod' ? {} : { PICTURE_DAILY_CAP: '1000', LOOK_REPORT_DAILY_CAP: '1000' }),
+        ...(stage === 'prod' ? {} : { PICTURE_DAILY_CAP: '1000', LOOK_REPORT_DAILY_CAP: '1000', DAILY_JOB_CALL_CAP: '40' }),
         // The owner's App Store products (M4-T30), committed in cdk.json.
         SUBSCRIPTION_PRODUCTS: 'cupmpark_explore_yearly=explore_annual,cupmpark_explore_monthly=explore_monthly',
         NODE_OPTIONS: '--enable-source-maps',

@@ -210,6 +210,19 @@ export type DailyStore = Pick<
 
 /** The "New today" job's own source calls per UTC day (ADR 0073 point 3.6): not a caller's 100, and on top of the shared hourly budget. */
 export const DAILY_JOB_CALL_CAP = 10;
+/** The env name of the job's cap (M7-T156, ADR 0095 addendum): dev only sets it (40); unset or invalid is DAILY_JOB_CALL_CAP. */
+export const DAILY_JOB_CALL_CAP_ENV = 'DAILY_JOB_CALL_CAP';
+/** The largest cap accepted: the shared hourly budget (DEFAULT_LIMITS.hourlyBudget), above which a cap means nothing. */
+export const MAX_DAILY_JOB_CALL_CAP = 800;
+
+/** DAILY_JOB_CALL_CAP: a plain decimal 1..MAX_DAILY_JOB_CALL_CAP; missing or invalid is undefined (the default of 10 applies). */
+export function dailyJobCallCapFromEnv(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]{0,2}$/.test(trimmed)) return undefined;
+  const cap = Number(trimmed);
+  return cap <= MAX_DAILY_JOB_CALL_CAP ? cap : undefined;
+}
 
 export type JobResult<T> =
   | { readonly kind: 'ok'; readonly value: T }
@@ -289,6 +302,8 @@ export interface CoffeeDbLookupOptions {
   readonly timeoutMs?: number;
   /** The store of the "New today" job (M7-T100); without it that job answers not_available. */
   readonly daily?: DailyStore;
+  /** The job's cap of source calls a day (DAILY_JOB_CALL_CAP, M7-T156); absent: DAILY_JOB_CALL_CAP (10). */
+  readonly dailyJobCallCap?: number;
 }
 
 type Fetched<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' } | { readonly kind: 'not_reachable' } | { readonly kind: 'caller_cap' };
@@ -493,12 +508,14 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
   // ---- "New today" (M7-T100): the job's calls, counted against the job's cap and the shared hour, never a caller ----
 
   const dailyStore = options.daily;
+  /** The job's cap of source calls a day (ADR 0073 point 3.6; M7-T156 makes it configurable: dev 40, prod 10). */
+  const jobCap = options.dailyJobCallCap ?? DAILY_JOB_CALL_CAP;
 
   /** One source call for the job: reserved first (a raced counter is "busy"), never throws for CoffeeDB. */
   async function jobFetch<T>(store: DailyStore, name: SourceCall, run: (source: CoffeeDbClient) => Promise<CoffeeDbResult<T>>): Promise<Exclude<Fetched<T>, { readonly kind: 'caller_cap' }>> {
     let reservation: JobReservation;
     try {
-      reservation = await store.reserveJob(1, limits, DAILY_JOB_CALL_CAP);
+      reservation = await store.reserveJob(1, limits, jobCap);
     } catch (error) {
       if (error instanceof WriteConflictError) return NOT_REACHABLE;
       throw error;
@@ -771,6 +788,7 @@ export interface CoffeeDbLookupEnvironment {
  * descriptions switch; missing means no descriptions.
  */
 export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, string | undefined>>, deps: CoffeeDbLookupEnvironment): CoffeeDbLookupWithDaily {
+  const dailyJobCallCap = dailyJobCallCapFromEnv(env[DAILY_JOB_CALL_CAP_ENV]);
   return createCoffeeDbLookup({
     store: deps.store,
     ...(deps.daily === undefined ? {} : { daily: deps.daily }),
@@ -778,5 +796,6 @@ export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, strin
     descriptionsOn: descriptionsSwitch({ parameterName: env[DESCRIPTIONS_SWITCH_PARAMETER_ENV], client: deps.ssm }),
     apiKey: coffeeDbKeyFromParameterStore(env[COFFEEDB_KEY_PARAMETER_ENV], deps.ssm),
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
+    ...(dailyJobCallCap === undefined ? {} : { dailyJobCallCap }),
   });
 }
