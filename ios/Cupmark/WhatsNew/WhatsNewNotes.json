@@ -28,8 +28,14 @@
     {
       "release": 5,
       "date": "2026-12-11",
-      "tasks": ["M7-T148", "M7-T147"],
+      "tasks": ["M7-T148"],
       "lines": ["whats_new.r5.line1", "whats_new.r5.line2"]
+    },
+    {
+      "release": 6,
+      "date": "2026-12-11",
+      "tasks": ["M7-T147"],
+      "lines": ["whats_new.r6.line1", "whats_new.r6.line2"]
     }
   ]
 }
