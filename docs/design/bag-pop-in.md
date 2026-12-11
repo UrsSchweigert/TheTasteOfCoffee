@@ -1,5 +1,12 @@
 # Bag pop-in: a ghost while the look is made, then the label pops in (M14-T60)
 
+
+## Owner decisions (2026-12-11) - these override the text below
+
+1. **No particles.** The effect is one short **pulse of light** (a soft glow that sweeps or swells once over the label as it pops in), not coffee beans or sparkles. Everything below that talks about particles, the burst, the particle cap, the burst budget and `-CupmarkNoParticles` is replaced by the light pulse (one pulse per bag, at most two pulses on screen at a time, no extra drawing work off screen). Reduce Motion: the plain 0.25 s fade, no pulse.
+2. **While a bag is still loading, only the ghost outline with the shimmer shows.** M14-T59 does not show the whole picture first; the picture or the label pops in when ready.
+3. **The bag screen's big bag pops in too**, the same as the shelf and the coffee page.
+
 Owner, 2026-12-11: "instead of showing an incomplete bag and completing it later, an animation of where something
 should be and then popping it in, preferably with particle effects."
 

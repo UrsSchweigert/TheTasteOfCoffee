@@ -10003,13 +10003,13 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Unit tests of `NewTodayLooks` and `BagLookLibrary` stay green; the smoke set passes.
   - Owner's phone check (a `human` issue): the Highlight bags show their package and name after opening and returning to Home.
 
-### M14-T60 iOS: a bag's label pops in when its look is ready (a ghost while it is made, a short bean burst)
+### M14-T60 iOS: a bag's label pops in when its look is ready (a ghost while it is made, a short pulse of light)
 - status: todo
 - owner: ios-engineer
 - batch: none (own branch; it touches the bag view every screen draws)
 - depends: M14-T59 (cached bags: finished looks from a 24 h cache, shown at once)
 - implements: owner, 2026-12-11 ("instead of showing an incomplete bag and completing it later, an animation of where something should be and then popping it in, preferably with particle effects"). Design note `docs/design/bag-pop-in.md` (the places, the state machine, the timings, the particles, Reduce Motion, the budget, the owner's open questions).
-- notes: (renumbered from M14-T58 by the lead: that id was used by an old unmerged branch.) Pure SwiftUI (`Canvas`, `TimelineView`, springs), no new dependency, no asset, no new string, no new colour. The add-bag burst (M2-T101) stays.
+- notes: (renumbered from M14-T58 by the lead: that id was used by an old unmerged branch.) Owner decisions 2026-12-11: a pulse of light instead of particles (no bean burst, no particle cap: one pulse per bag, at most two pulses on screen), only the ghost while loading (no whole picture first), the bag screen's big bag pops in too; the acceptance lines below that name a bean burst or particles read as 'light pulse'. Pure SwiftUI (`Canvas`, `TimelineView`, springs), no new dependency, no asset, no new string, no new colour. The add-bag burst (M2-T101) stays.
 - acceptance:
   - While a bag's look is really being made, its label spot shows a soft outline with a gentle shimmer (the ghost), never a bare incomplete bag; the ghost shows only after a 0.15 s grace and stays at least 0.4 s once visible (no flicker). A bag with no picture never shows a ghost.
   - When the look is ready the label pops in with a small overshoot spring and a burst of coffee-bean particles (amber, cream, espresso of `Theme`); a fallback or poor look (the whole picture on the bag, M7-T161) pops in the same way without the burst.
