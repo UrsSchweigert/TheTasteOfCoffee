@@ -11,8 +11,9 @@ enum BagPopInTiming {
     static let ghostFadeIn: TimeInterval = 0.2
     /// The ghost fades out over this time when the look pops in (or the work failed).
     static let ghostFadeOut: TimeInterval = 0.15
-    /// Once visible, the ghost stays at least this long, so it never blinks.
-    static let ghostMinimum: TimeInterval = 0.4
+    /// Once visible, the ghost stays at least this long, so it never blinks. Only a ghost that showed waits this long:
+    /// a look that arrives within the grace is shown at once (M14-T62 raised it from 0.4 s).
+    static let ghostMinimum: TimeInterval = 0.8
     /// One sweep of the shimmer (1.2 s moving, 0.4 s rest in the design; one linear sweep per period here).
     static let shimmerPeriod: TimeInterval = 1.6
     /// The spring of the label's arrival: `.spring(duration:bounce:)`.
@@ -27,8 +28,10 @@ enum BagPopInTiming {
     static let pulseStart: TimeInterval = 0.08
     /// How long the pulse of light passes over the label.
     static let pulseDuration: TimeInterval = 0.7
-    /// The pulse's peak opacity over the label.
-    static let pulsePeakOpacity: Double = 0.55
+    /// The pulse's peak opacity over the label (M14-T62: brighter, with `plusLighter`).
+    static let pulsePeakOpacity: Double = 0.85
+    /// How far the pulse runs past the label's edge, as a share of the label's width and height on each side (M14-T62).
+    static let pulseOutset: CGFloat = 0.12
     /// Pops of one batch come this far apart (reading order).
     static let stagger: TimeInterval = 0.12
     /// Reduce Motion: the plain fade of the label or picture, and of the ghost.
@@ -169,6 +172,20 @@ struct BagPopInMachine: Equatable {
 
     private(set) var phase: Phase
     private(set) var key: String?
+
+    /// While the look is made (the grace and the ghost): the bag is drawn without its label and name and with the body
+    /// it was drawn with (M14-T62). The label and the body change only when the pop starts.
+    var isMaking: Bool {
+        phase == .waiting || phase == .ghost
+    }
+
+    /// The arrival is on its way: the label or the whole picture is fading and growing in.
+    var isPopping: Bool {
+        if case .popping = phase {
+            return true
+        }
+        return false
+    }
     /// Whether the bag is on screen. A look that arrives while it is not is shown finished, never popped.
     private(set) var visible: Bool
     /// The ghost has been on screen for its minimum time.

@@ -146,6 +146,9 @@ struct BagFigure: View {
     @State private var reveal: Double = 1
     /// The pulse of light is passing over the label now.
     @State private var pulsing = false
+    /// The stock art the bag was drawn with before its look came (M14-T62): it stays under the look's body until the
+    /// pop has faded the look in. Nil for a bag that starts with its look.
+    @State private var priorArt: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(
@@ -164,6 +167,7 @@ struct BagFigure: View {
         self.popIn = popIn
         let input = popIn.input(hasLook: choice.look != nil, lookHasLabel: choice.look?.label != nil, hasPhoto: photo != nil)
         _machine = State(initialValue: BagPopInMachine(input: input, key: popIn.key, ledger: BagPopInLedger.shared))
+        _priorArt = State(initialValue: choice.artName)
     }
 
     var body: some View {
@@ -173,7 +177,10 @@ struct BagFigure: View {
             .frame(width: layout.bagWidth, height: layout.bagHeight)
             .allowsHitTesting(false)
             .overlay(alignment: .topLeading) {
-                labels(composition)
+                // While the look is made the bag has no label and no name (M14-T62): the label comes with the pop.
+                if !machine.isMaking {
+                    labels(composition)
+                }
             }
             .overlay(alignment: .topLeading) {
                 ghostLayer
@@ -182,6 +189,11 @@ struct BagFigure: View {
                 pulseLayer(composition)
             }
             .frame(width: layout.bagWidth, height: layout.bagHeight)
+            .onChange(of: choice.artName) { _, newName in
+                if let newName {
+                    priorArt = newName
+                }
+            }
             .onChange(of: input) { _, newInput in
                 machine.receive(newInput, key: popIn.key, ledger: BagPopInLedger.shared)
             }
@@ -400,12 +412,24 @@ struct BagFigure: View {
         }
     }
 
+    /// The bag's body (M14-T62). While the look is made the stock art the bag was drawn with stays. The look's body fades
+    /// in over the pop, with the label, so the colour does not change in front of a label that is still growing. A bag
+    /// that is shown finished (no pop) changes at once, as it always did.
     @ViewBuilder
     private var picture: some View {
         switch choice {
         case .look(let look):
-            Image(decorative: look.bag, scale: 1)
-                .resizable()
+            ZStack {
+                if let priorArt, machine.phase != .shown {
+                    Image(decorative: priorArt)
+                        .resizable()
+                }
+                if !machine.isMaking || priorArt == nil {
+                    Image(decorative: look.bag, scale: 1)
+                        .resizable()
+                        .opacity(machine.isPopping ? reveal : 1)
+                }
+            }
         case .art(let name):
             Image(decorative: name)
                 .resizable()

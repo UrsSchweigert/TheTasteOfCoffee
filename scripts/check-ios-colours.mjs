@@ -111,7 +111,7 @@ function swiftFiles(dir) {
 // ---- The palette: named colour sets and their contrast (ADR 0032) ----
 
 export const ASSETS_DIR = join(APP_DIR, 'Assets.xcassets');
-export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'Cream', 'Espresso', 'Amber'];
+export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'Cream', 'Espresso', 'Amber', 'Busy'];
 export const APPEARANCES = ['light', 'dark'];
 /** Minimum WCAG 2.x contrast ratio for normal text and for controls the ADR lists. */
 export const MIN_CONTRAST = 4.5;
@@ -358,8 +358,20 @@ export const NON_TEXT_MIN_CONTRAST = 3;
 export function systemRedGraphics(sets) {
   return APPEARANCES.map((mode) => ({ label: `System red delete icon on Surface (${mode}), non-text lower bound`, ratio: contrastRatio(unit(SYSTEM_RED[mode]), sets.Surface[mode]) }));
 }
+/**
+ * `Busy` (M14-T62, owner 2026-12-11): the one accent for loading or waiting states only, never decoration. Used for the
+ * ghost outline and shimmer of a bag whose look is still made. A mid teal: a light teal cannot reach 3:1 on both the
+ * espresso fill and cream, so the lower bound is 3:1 on espresso and on cream (WCAG 1.4.11, non-text). Not checked on
+ * kraft (about 1.7:1 there): the ghost sits on a dark fill, which is the case that matters.
+ */
+export function busyGraphics(sets) {
+  return APPEARANCES.flatMap((mode) => [
+    { label: `Busy on Espresso (${mode}), non-text lower bound`, ratio: contrastRatio(sets.Busy[mode], sets.Espresso[mode]) },
+    { label: `Busy on Cream (${mode}), non-text lower bound`, ratio: contrastRatio(sets.Busy[mode], sets.Cream[mode]) },
+  ]);
+}
 export function graphicsProblems(sets) {
-  return systemRedGraphics(sets).filter(({ ratio }) => ratio < NON_TEXT_MIN_CONTRAST).map(({ label, ratio }) => `${label} is ${ratio.toFixed(2)}:1, below ${NON_TEXT_MIN_CONTRAST}:1`);
+  return [...systemRedGraphics(sets), ...busyGraphics(sets)].filter(({ ratio }) => ratio < NON_TEXT_MIN_CONTRAST).map(({ label, ratio }) => `${label} is ${ratio.toFixed(2)}:1, below ${NON_TEXT_MIN_CONTRAST}:1`);
 }
 
 /** Image pairings below 4.5:1, as printable lines. */
