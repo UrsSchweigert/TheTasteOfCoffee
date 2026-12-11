@@ -249,6 +249,8 @@ export class CupmarkApi extends Construct {
         USER_POOL_ID: props.userPool.userPoolId,
         // ADR 0046: the App Store environments the stage accepts (fixed per stage).
         APPLE_ENVIRONMENTS: STAGE_SETTINGS[stage].appleEnvironments,
+        // Owner 2026-12-11 (ADR 0072 addendum): dev only; prod sets nothing, so the default 200 applies.
+        ...(STAGE_SETTINGS[stage].pictureDailyCap === undefined ? {} : { PICTURE_DAILY_CAP: STAGE_SETTINGS[stage].pictureDailyCap }),
         ...(backend.subscriptionProducts === undefined ? {} : { SUBSCRIPTION_PRODUCTS: backend.subscriptionProducts }),
         ...(backend.placementDailyCap === undefined ? {} : { PLACEMENT_DAILY_CAP: backend.placementDailyCap }),
         ...(backend.feedbackDailyLimit === undefined ? {} : { FEEDBACK_DAILY_LIMIT: backend.feedbackDailyLimit }),

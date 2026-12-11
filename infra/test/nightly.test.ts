@@ -51,6 +51,8 @@ describe('the stage settings in infra/src/config.ts', () => {
     expect(STAGE_SETTINGS.prod.failureAlarms).toEqual({ enabled: false });
     expect(STAGE_SETTINGS.dev.nightlyScheduleEnabled).toBe(true);
     expect(STAGE_SETTINGS.prod.nightlyScheduleEnabled).toBe(false);
+    expect(STAGE_SETTINGS.dev.pictureDailyCap).toBe('1000');
+    expect(STAGE_SETTINGS.prod.pictureDailyCap).toBeUndefined();
   });
 
   it('are what the real app synthesises: no alarm and no topic by default, either stage', () => {

@@ -31,7 +31,7 @@ import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
 import { feedbackLimitFromEnv } from '../api/feedback.ts';
 import { placementCapFromEnv } from '../api/placement-events.ts';
-import { ENV, cursorSignerFromParameterStore, lookupCapFromEnv } from '../api/config.ts';
+import { ENV, cursorSignerFromParameterStore, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
 import { environmentsFromEnv, productsFromEnv } from '../api/subscription.ts';
@@ -83,6 +83,12 @@ export interface PictureOverrides {
   readonly makeTile?: PictureServiceOptions['makeTile'];
 }
 
+/** `dailyCap` only when PICTURE_DAILY_CAP is valid; otherwise the service default (200). */
+function pictureCapOption(value: string | undefined): { dailyCap?: number } {
+  const dailyCap = pictureCapFromEnv(value);
+  return dailyCap === undefined ? {} : { dailyCap };
+}
+
 function build(overrides: PictureOverrides): Api | undefined {
   const tableName = process.env[ENV.tableName] ?? '';
   if (tableName === '') return undefined;
@@ -97,6 +103,7 @@ function build(overrides: PictureOverrides): Api | undefined {
     switchOn: picturesSwitch({ parameterName: process.env[ENV.picturesSwitchParameter], client: ssm }),
     store: coffeeDbStore,
     storage: s3PictureStorage(s3, process.env[ENV.picturesBucket]),
+    ...pictureCapOption(process.env[ENV.pictureDailyCap]),
     fetch: overrides.fetch ?? createPictureFetcher(),
     ...(overrides.makeTile === undefined ? {} : { makeTile: overrides.makeTile }),
     // The picture copies of the "New today" build count against the job's own cap (M7-T100).
