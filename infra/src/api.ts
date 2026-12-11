@@ -380,6 +380,7 @@ export class CupmarkApi extends Construct {
         TABLE_NAME: data.table.tableName,
         PICTURES_BUCKET: data.picturesBucket.bucketName,
         PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
+        ...(STAGE_SETTINGS[stage].pictureDailyCap === undefined ? {} : { PICTURE_DAILY_CAP: STAGE_SETTINGS[stage].pictureDailyCap }),
       },
       statements: [
         new iam.PolicyStatement({
