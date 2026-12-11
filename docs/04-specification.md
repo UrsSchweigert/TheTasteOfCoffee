@@ -1,5 +1,7 @@
 # Specification
 
+The app's public name is Mokiva; Cupmark stays the project's internal name (ADR 0096). The Home title is the signature for the name, then Trial or Premium (nothing on the free tier).
+
 The app has four flows (scan, brew, rate, explore) and one rule: no control accepts typed text. The three exceptions are the feedback message (ADR 0043), the private notes (ADR 0044) and a person's own name and roaster for a bag (ADR 0058).
 
 ## Three words

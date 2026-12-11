@@ -12,7 +12,7 @@ Why the edges differ: the list is `.insetGrouped`, so the system adds its own si
 
 | # | Element (identifier) | Kind today | Outer left and right edge | Corner radius | Fill | Height | What is inconsistent |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | "Cupmark" plate (`shelf-title`) | heading | 16 pt, as wide as its text | 20 (a capsule at 40 pt) | espresso plate 0.75 | 40 | capsule shape, reads like a pill button |
+| 1 | Title plate: bean and signature, then the status word (`shelf-title`, M14-T51, M7-T129) | heading | 16 pt, as wide as its text | 20 (a capsule at 40 pt) | espresso plate 0.75 | 40 | capsule shape, reads like a pill button |
 | 2 | Gear (`shelf-settings`) | icon button | right edge 16 pt | circle | espresso plate, cream hairline | 40 (44 target) | fine |
 | 3 | Sync issues, bags to check (`shelf-sync-issues`, `shelf-pending-beans`) | navigation rows | system margin | system | `Surface`, no hairline | system row | system cell; grey system chevron or none |
 | 4 | Trial banner (`trial-banner`) | card | system margin | system | `Surface`, no hairline | by content | system cell |
@@ -79,7 +79,7 @@ State cards (searching, a note, the trial banner, the permission tile) are kind 
 
 | # | Today | Becomes | Change |
 | --- | --- | --- | --- |
-| 1 | "Cupmark" capsule plate | A (a heading plate, as wide as its text) | radius 20 to 16, so it is not a pill |
+| 1 | Title plate (bean and signature) | A (a heading plate, as wide as its text) | radius 20 to 16, so it is not a pill |
 | 2 | Gear | icon button, unchanged | none; its right edge is already on the column |
 | 3 | Sync issues, bags to check | B, with the count as the value | drawn by `HomeNavigationRow`, amber chevron |
 | 4 | Trial banner, offer slot, "shelf could not be read" note | D state card | column width, radius 16, hairline; inside unchanged |

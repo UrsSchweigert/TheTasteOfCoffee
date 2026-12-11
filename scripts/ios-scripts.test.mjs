@@ -2634,7 +2634,9 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(shelfCode, /\.contentMargins\(\.top, 0, for: \.scrollContent\)/);
   assert.match(shelfCode, /marbleRow\(horizontal: HomeColumn\.inset, top: HomeSceneLayout\.carouselTop\(rowAbove: hasRowAboveScene\), bottom: 0\)/);
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
-  assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 1, 'the name is drawn once, in the top row (M2-T123)');
+  // M14-T51: the name is no longer typed on Home; the signature (BrandSignatureView) draws it once, in the top row.
+  assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 0, 'no typed name in the top row (M14-T51)');
+  assert.equal((shelfCode.match(/BrandSignatureView\(height: 30, maximum: 40, relativeTo: \.title3\)/g) ?? []).length, 1, 'the signature is drawn once, in the top row (M14-T51)');
   assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*ThemeIcon\(\.brand\(\.appBean\), family: \.brand\)/, 'the logo and the name are at the left of the row');
   assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
   assert.match(shelfCode, /\.accessibilityAddTraits\(\.isHeader\)\s*\n\s*\.accessibilityIdentifier\(/);
@@ -2708,7 +2710,8 @@ test('the restyled screens use the shared blocks: no second copy of a style, no 
   }
   for (const file of ['Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift']) {
     assert.match(read(file), /\.marbleScreen\(\)/, `${file} is on the marble`);
-    assert.match(read(file), /ThemeBeanBadge\(\)/, `${file} has the bean glyph header`);
+    // The sign-in header is the handwritten name (M14-T51), checked below; onboarding keeps the bean badge.
+    assert.match(read(file), file === 'Auth/SignInView.swift' ? /BrandSignatureView\(height: 56/ : /ThemeBeanBadge\(\)/, `${file} has its glyph header`);
   }
   // The bean glyph and the pill icons are pictures: decorative, no touches.
   const blocks = read('Theme/ThemeBlocks.swift').split('\n');
@@ -2909,6 +2912,7 @@ const ART_SETS = {
   TitlePillDark: ['title-pill-dark.png', 700, 180],
   TitlePillAmber: ['title-pill-amber.png', 700, 180],
   BrandAppBean: ['icon-app-bean.png', 256, 256],
+  BrandSignature: ['brand-signature.png', 852, 324],
 };
 const ART_BUDGET_BYTES = 1.5 * 1024 * 1024;
 
@@ -2991,7 +2995,10 @@ test('the title screen art stays within 1.5 MB and no file name suggests embedde
   for (const name of Object.keys(ART_SETS)) {
     for (const file of readdirSync(join(catalogue, `${name}.imageset`))) {
       total += statSync(join(catalogue, `${name}.imageset`, file)).size;
-      assert.doesNotMatch(file, /text|label|logo|caption|word|font|typo|letter|brand|name/i, `${name}/${file}: file name suggests text in the picture`);
+      // BrandSignature is the owner-approved handwritten name itself (ADR 0096): its picture is the name, by design.
+      if (name !== 'BrandSignature') {
+        assert.doesNotMatch(file, /text|label|logo|caption|word|font|typo|letter|brand|name/i, `${name}/${file}: file name suggests text in the picture`);
+      }
     }
   }
   console.log(`title screen art: ${total} bytes (${(total / 1024).toFixed(0)} KB) of ${(ART_BUDGET_BYTES / 1024).toFixed(0)} KB`);
@@ -3314,7 +3321,8 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Icon\.bean/);
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Icon\.cupShot/);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Icon\.cupShot/);
-  assert.match(sources['Auth/SignInView.swift'], /ThemeBeanBadge\(\)/, 'sign in: the bean glyph header above the title');
+  assert.match(sources['Auth/SignInView.swift'], /BrandSignatureView\(height: 56, maximum: 84, relativeTo: \.largeTitle\)/, 'sign in: the handwritten name above the card (M14-T51)');
+  assert.doesNotMatch(sources['Auth/SignInView.swift'], /Text\(L10n\.appTitle\)/, 'sign in: the name is not typed (M14-T51)');
   assert.match(sources['Export/ExportScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.exportTitle/, 'export: a header with text on the first section (M2-T81)');
   // The pills of the deletion progress screen and the skip button of onboarding.
   assert.equal((sources['AccountDeletion/AccountDeletionScreen.swift'].match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 6);
@@ -3979,9 +3987,9 @@ test('the title screen is one column: rows use HomeColumn.inset or 0, plates and
 // ---- One icon view, seven families (M14-T42, docs/design/icon-system.md section 8) ----
 
 /** Where an `Icon*` or `Brand*` asset may be drawn: only the icon view and the file that names the assets. */
-const ICON_DRAWING_FILES = new Set(['Theme/ThemeIcon.swift', 'Theme/ThemeArt.swift']);
+const ICON_DRAWING_FILES = new Set(['Theme/ThemeIcon.swift', 'Theme/ThemeArt.swift', 'Theme/BrandSignature.swift']);
 /** The marks that are never recoloured, as the catalogue holds them. */
-const BRAND_MARKS = ['BrandAppBean', 'BrandCoffeeDBMarkWhite'];
+const BRAND_MARKS = ['BrandAppBean', 'BrandCoffeeDBMarkWhite', 'BrandSignature'];
 /** The files of the title screen and Settings, where an SF Symbol is drawn only as a chevron. */
 const SYSTEM_SYMBOL_FILES = [
   'Home/HomeColumn.swift', 'Home/HomeLinkRow.swift', 'Home/YourWeekSection.swift', 'Shelf/ShelfScreen.swift',

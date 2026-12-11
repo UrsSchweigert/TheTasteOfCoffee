@@ -7,6 +7,9 @@ import SwiftUI
 /// catalog with English and German, and that the catalog has no unused key.
 enum L10n {
     static var appTitle: LocalizedStringKey { "app.title" }
+    // The word after the app's name on Home (M7-T129): Trial or Premium; nothing on the free tier.
+    static var appStatusTrial: LocalizedStringKey { "app.status.trial" }
+    static var appStatusPremium: LocalizedStringKey { "app.status.premium" }
     // The offer preview of test builds (M2-T175; removed by M2-T176).
     static var previewPaid: LocalizedStringKey { "preview.paid" }
     static var previewFree: LocalizedStringKey { "preview.free" }
@@ -938,6 +941,8 @@ enum L10n {
     static var whatsNewR17Line2: LocalizedStringKey { "whats_new.r17.line2" }
     static var whatsNewR18Line1: LocalizedStringKey { "whats_new.r18.line1" }
     static var whatsNewR18Line2: LocalizedStringKey { "whats_new.r18.line2" }
+    static var whatsNewR19Line1: LocalizedStringKey { "whats_new.r19.line1" }
+    static var whatsNewR19Line2: LocalizedStringKey { "whats_new.r19.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }

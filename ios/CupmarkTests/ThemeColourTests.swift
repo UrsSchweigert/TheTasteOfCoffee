@@ -245,6 +245,11 @@ final class ThemeColourTests: XCTestCase {
             for image in marble {
                 XCTAssertGreaterThanOrEqual(Self.contrast(cream, mix(espresso, image, Theme.marblePlateOpacity)), Self.minimumContrast, "cream on the marble plate, also the section notes and index (M2-T79) (\(appearance))")
             }
+            // M14-T51: the white signature (`BrandSignature`, its own colours, never recoloured) on the same plate.
+            let white = pixel(255, 255, 255)
+            for image in marble {
+                XCTAssertGreaterThanOrEqual(Self.contrast(white, mix(espresso, image, Theme.marblePlateOpacity)), Self.minimumContrast, "white signature on the marble plate (\(appearance))")
+            }
             for image in darkPill {
                 XCTAssertGreaterThanOrEqual(Self.contrast(cream, image), Self.minimumContrast, "cream on the dark pill (\(appearance))")
             }

@@ -919,9 +919,20 @@ struct ShelfScreen: View {
         }
     }
 
+    /// The word after the name (M7-T129): Trial or Premium, from the entitlement the trial banner holds; nil on the
+    /// free tier and when the day is unknown. Read in the body, so it follows `ServerEntitlementProvider.didChangeNotification`.
+    private var titleStatus: AppTitleStatus? {
+        guard let today = API.CalendarDate.utcDay(of: Date()) else {
+            return nil
+        }
+        return AppTitleStatus(entitlement: trialBanner.entitlement.asOf(today))
+    }
+
     /// The top row (M2-T60), a reserved row of at least 44 pt in the top safe-area inset (M2-T64: the list and
-    /// the shelf start below it). Left (M2-T123): the logo and the word "Cupmark" on an espresso plate, one
-    /// heading for VoiceOver, which finds the screen's title first; it takes no touches. Right: Settings, a
+    /// the shelf start below it). Left (M2-T123, M14-T51, M7-T129): the bean, the handwritten signature for the
+    /// app's name and, after it, the status word (Trial or Premium; nothing on the free tier), on an espresso plate;
+    /// one heading for VoiceOver, which finds the screen's title first, labelled with the name and valued with the
+    /// word; it takes no touches. Right: Settings, a
     /// gear (M2-T59): a value link, the screen is made when it opens. Statistics is a row in Settings. The
     /// picture takes no touches; the link has the label and the 44-point target. Both plates are the one of
     /// the headers (the marble's veins would make cream hard to see): opaque with Reduce Transparency.
@@ -929,20 +940,28 @@ struct ShelfScreen: View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 ThemeIcon(.brand(.appBean), family: .brand)
-                Text(L10n.appTitle)
-                    .font(.title3.weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.6)
+                BrandSignatureView(height: 30, maximum: 40, relativeTo: .title3)
+                if let status = titleStatus {
+                    Text(status.label)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.cream)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        .transition(.opacity)
+                }
             }
             .padding(.horizontal, 12)
+            .padding(.vertical, 5)
             .frame(minHeight: 40)
+            .animation(systemReduceMotion ? nil : .easeInOut(duration: 0.2), value: titleStatus)
             .marblePlate(cornerRadius: HomeColumn.cornerRadius)
             // Takes no touches, except in a build that is not an App Store build, where a triple tap is the hidden
             // offer preview (M2-T175, removed by M2-T176).
             .allowsHitTesting(offerPreview?.isAvailable ?? false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(L10n.appTitle))
+            .accessibilityValue(titleStatus?.label ?? "")
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("shelf-title")
             .offerPreviewSwitch()

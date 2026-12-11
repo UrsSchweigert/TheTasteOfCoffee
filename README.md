@@ -9,7 +9,7 @@ A native iOS app where coffee drinkers scan a bag, tap through how they brewed i
 - **Platform:** serverless on AWS in Frankfurt: Cognito, API Gateway HTTP API, Lambda, DynamoDB, S3.
 - **Running cost:** roughly 1 to 5 USD a month up to 10,000 monthly active users.
 
-"Cupmark" is a working name.
+The public name is Mokiva. "Cupmark" stays the project's internal name (ADR 0096).
 
 ## Status
 

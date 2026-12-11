@@ -8,13 +8,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark verwendet die Kamera, um den Barcode auf einer Kaffeepackung zu lesen und das Etikett oder einen Brew zu fotografieren."
+            "value" : "Mokiva verwendet die Kamera, um den Barcode auf einer Kaffeepackung zu lesen und das Etikett oder einen Brew zu fotografieren."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark uses the camera to read the barcode on a coffee bag and to photograph its label or a brew."
+            "value" : "Mokiva uses the camera to read the barcode on a coffee bag and to photograph its label or a brew."
           }
         }
       }
@@ -26,13 +26,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark verwendet deinen Standort, solange die App geöffnet ist, um Röstereien und Cafés in deiner Nähe zu zeigen. Die Suche läuft mit Apple Karten; deine Position wird nicht gespeichert und nicht an Cupmark gesendet."
+            "value" : "Mokiva verwendet deinen Standort, solange die App geöffnet ist, um Röstereien und Cafés in deiner Nähe zu zeigen. Die Suche läuft mit Apple Karten; deine Position wird nicht gespeichert und nicht an Mokiva gesendet."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cupmark uses your location while the app is open to show roasters and coffee shops near you. The search runs with Apple Maps; your position is not saved and not sent to Cupmark."
+            "value" : "Mokiva uses your location while the app is open to show roasters and coffee shops near you. The search runs with Apple Maps; your position is not saved and not sent to Mokiva."
           }
         }
       }
