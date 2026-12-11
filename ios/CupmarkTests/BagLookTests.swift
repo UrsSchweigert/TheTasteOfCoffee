@@ -863,6 +863,82 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertEqual(paths.values.count, 2, "the coffee and its picture are held for the session")
     }
 
+    /// The owner's finding of 2026-12-11 (build 110): the coffee page showed its bag with the package's label, and the
+    /// shelf bag added from that page showed the stock bag with only its text. Cause: the page made its look from the
+    /// coffee's picture and kept it; the shelf made a second look of its own, through a second read of the picture from
+    /// the server. A failed second read (the server keeps a picture copy for 24 hours, a daily cap pauses reads) kept the
+    /// stock bag for the session. Now the bag takes the look the page made for that picture, and reads nothing.
+    func testABagAddedFromACoffeePageWearsThePackageThePageShowedWithoutReadingThePictureAgain() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        let picture = try BagLookFixtures.jpeg()
+        // The page: the coffee is held, and the bag's picture was read and made into a look for the page.
+        store.catalogueSession.hold(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: Self.pickedPictureID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+        let pageLooks = store.catalogueSession.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        await pageLooks.load(Self.pickedPictureID, read: { _ in picture })
+        pageLooks.flushPending()
+        XCTAssertNotNil(pageLooks.madeLook(imageID: Self.pickedPictureID), "the page has its package look")
+
+        // The shelf's own read of the picture fails: the server no longer holds that copy.
+        let paths = RequestLog()
+        let server = try StubServer { request in
+            paths.add(request.path)
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: client)
+
+        XCTAssertNotNil(library.look(of: entry.localID), "the bag wears the package the page showed")
+        XCTAssertNotNil(library.look(of: entry.localID)?.label, "with the photo label, as on the page")
+        XCTAssertTrue(paths.values.allSatisfy { !$0.contains("/catalogue_pictures/") }, "the picture is not read again")
+        XCTAssertNil(looks.record(of: entry.localID), "nothing is written to the device")
+        XCTAssertFalse(isKept(entry.localID))
+    }
+
+    /// A poor look on the page is not taken over: the bag makes its own look from the picture, as before.
+    func testAPoorLookOnThePageIsNotTakenOverByTheShelfBag() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        store.catalogueSession.hold(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: Self.pickedPictureID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+        // A picture whose package outline fails: the page's look is the fallback, which counts as poor.
+        let pageLooks = store.catalogueSession.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision(maskFails: true)))
+        let white = try BagLookFixtures.whiteBackgroundJpeg()
+        await pageLooks.load(Self.pickedPictureID, read: { _ in white })
+        pageLooks.flushPending()
+        XCTAssertNil(pageLooks.madeLook(imageID: Self.pickedPictureID), "a poor look is not carried over")
+
+        let paths = RequestLog()
+        let server = try StubServer { request in
+            paths.add(request.path)
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        await refresh(store.bagLookLibrary, entry.localID, client: client)
+
+        XCTAssertTrue(paths.values.contains { $0.contains("/catalogue_pictures/") }, "the shelf makes its own look from the picture")
+        XCTAssertNil(store.bagLookLibrary.look(of: entry.localID), "and it has none, as before")
+    }
+
     /// The coffee answered by the session (the page it was added from) is not read again; a coffee without a picture
     /// keeps the stock bag; a refused read (no access) is not asked again in this session; an own photo wins.
     func testACatalogueCoffeeBagWithoutAPictureOrAccessKeepsTheStockBagAndAnOwnPhotoWins() async throws {
