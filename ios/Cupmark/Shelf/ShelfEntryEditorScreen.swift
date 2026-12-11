@@ -362,6 +362,14 @@ struct ShelfEntryEditorScreen: View {
         paging?.screen ?? screenSize
     }
 
+    /// The whole picture of a catalogue bag whose look has no front (M7-T161); nil for any other bag.
+    private var graphicPhoto: CGImage? {
+        guard case .edit(let localID) = model.mode else {
+            return nil
+        }
+        return model.store.bagLookLibrary.photo(of: localID)
+    }
+
     /// What the top box draws (M2-T177); nil while adding.
     private var graphicChoice: BagGraphicChoice? {
         guard case .edit(let localID) = model.mode else {
@@ -473,7 +481,8 @@ struct ShelfEntryEditorScreen: View {
                         choice: graphic,
                         layout: BagPackagePhotoSize.layout(screen: wholeScreen),
                         title: model.titleSummary.title(vocabulary: vocabulary, language: language),
-                        score: bagScore
+                        score: bagScore,
+                        photo: graphicPhoto
                     )
                     .overlay(alignment: .bottomLeading) {
                         // UI tests only: which label the bag is drawn with.

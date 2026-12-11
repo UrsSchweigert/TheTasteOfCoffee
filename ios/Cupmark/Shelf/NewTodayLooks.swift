@@ -246,6 +246,15 @@ final class NewTodayLooks {
         }
     }
 
+    /// The whole picture the card or the page made for `imageID` in this session (M7-T161), shown or still waiting to be
+    /// shown; nil when none was made. The shelf's bag takes it over with no read.
+    func madePhoto(imageID: String) -> CGImage? {
+        if let pending = photosBatch.pendingChange(for: imageID) {
+            return pending
+        }
+        return photos[imageID]
+    }
+
     /// `report` is false where the picture or the work failed: the card is held back as before, but the server is not
     /// told the package is poor, since a failed read must not flip a coffee's flag (M7-T149).
     private func settle(_ imageID: String, good: Bool, report: Bool = true) {

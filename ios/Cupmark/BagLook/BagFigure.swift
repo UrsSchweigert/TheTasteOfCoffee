@@ -89,7 +89,7 @@ struct BagFigureComposition: Equatable {
     /// `hasText`: a name or a score is written on the bag. `hasPhoto`: the caller has the coffee's whole picture to
     /// put on a bag (M7-T111): alone where nothing is written, above the strip with the name where something is (a
     /// lower shelf of the title screen, M14-T49). A cut front always comes first. The title shelf and the bag screen
-    /// never give a picture, so they draw what they always drew.
+    /// give a picture only for a catalogue bag with a look that has no front (M7-T161), so the rest draw what they always drew.
     init(_ choice: BagGraphicChoice, hasText: Bool, hasPhoto: Bool = false) {
         switch choice {
         case .art(let name):
@@ -127,8 +127,9 @@ struct BagFigure: View {
     var title: String? = nil
     var score: String? = nil
     /// The coffee's whole picture (M7-T111), for a bag without texts whose look has no front or that has no look:
-    /// drawn where the label is. Only a "New today" card and the coffee page give one; the shelf and the bag screen
-    /// never do. Held in memory by the caller, never written anywhere (ADR 0072).
+    /// drawn where the label is. A "New today" card, the coffee page, and a catalogue bag on the shelf or its bag screen
+    /// (M7-T161, for a look with no front, a fallback or a poor look) give one. Held in memory by the caller, never
+    /// written anywhere (ADR 0072).
     var photo: CGImage? = nil
     /// The name on a bag (M2-T90): 12 pt, scaled with the text size; the cap is `HomeSceneLayout.bagNameLargestSize`.
     @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = HomeSceneLayout.bagNameBaseSize

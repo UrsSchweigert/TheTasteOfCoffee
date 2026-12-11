@@ -792,6 +792,8 @@ struct ShelfScreen: View {
                 burst: addedBag,
                 // The bags that look like their package (M2-T156), made once per photo and only drawn here.
                 lookOf: { [library = store.bagLookLibrary] id in library.look(of: id) },
+                // The whole picture of a catalogue bag whose look has no front (M7-T161).
+                photoOf: { [library = store.bagLookLibrary] id in library.photo(of: id) },
                 // First run (M14-T13): the tile is the one large invitation, "Add your first bag".
                 isInvitation: blocks.contains(.firstBagInvitation)
             )
