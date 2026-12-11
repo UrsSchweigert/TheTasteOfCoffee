@@ -23,9 +23,9 @@ final class NewTodayLooksTests: XCTestCase {
         NewTodayCard(id: FakeSyncBackend.id(900 + index), coffeeName: "Coffee", roasterName: "Roaster", imageID: image, artIndex: index)
     }
 
-    private func looks(_ vision: PackageVision = BagLookFixtures.vision()) -> NewTodayLooks {
+    private func looks(_ vision: PackageVision = BagLookFixtures.vision(), diagnostics: BagLookDiagnostics = BagLookDiagnostics()) -> NewTodayLooks {
         let clock = clock
-        return NewTodayLooks(maker: BagLookFixtures.maker(vision), now: { clock.now })
+        return NewTodayLooks(maker: BagLookFixtures.maker(vision), now: { clock.now }, diagnostics: diagnostics)
     }
 
     /// Makes the look of `imageID` and shows it at once: the app shows a group of looks after a short pause (M14-T56).
@@ -253,14 +253,16 @@ final class NewTodayLooksTests: XCTestCase {
         XCTAssertEqual(results, [])
     }
 
+    /// M7-T154: bytes that are no picture are work that could not run: not reported, not counted as poor.
     func testWorkThatCouldNotRunIsNotReportedAsPoor() async throws {
-        let looks = looks(BagLookFixtures.vision(maskFails: true))
+        let looks = looks()
         var results: [String] = []
         looks.onSettled = { id, good in results.append("\(id):\(good)") }
         let reader = Reader()
-        reader.answer = try BagLookFixtures.jpeg()
+        reader.answer = Data("no picture".utf8)
         await settle(looks, "failed", read: read(reader))
         XCTAssertEqual(results, [])
+        XCTAssertNil(looks.verdict("failed"))
     }
 
     func testAPackageTheMakerFindsNoLookInIsReportedAsPoor() async throws {
@@ -298,9 +300,9 @@ final class NewTodayLooksTests: XCTestCase {
     }
 
     func testWorkThatCouldNotRunIsTriedAgainAfterThePause() async throws {
-        let looks = looks(BagLookFixtures.vision(maskFails: true))
+        let looks = looks()
         let reader = Reader()
-        reader.answer = try BagLookFixtures.jpeg()
+        reader.answer = Data("no picture".utf8)
         let card = card(image: "pic")
         await settle(looks, card.imageID, read: read(reader))
         XCTAssertNotNil(looks.choice(for: card).artName)
@@ -309,6 +311,115 @@ final class NewTodayLooksTests: XCTestCase {
         clock.now = clock.now.addingTimeInterval(NewTodayLooks.retryPause + 1)
         await settle(looks, card.imageID, read: read(reader))
         XCTAssertEqual(reader.reads, 2, "not remembered as poor: the work never ran")
+    }
+
+    /// M7-T154 (owner 2026-12-11): a failed outline request is no outline. The picture gets the fallback look, drawn, and
+    /// counts as poor: reported poor, hidden from the Highlight, and remembered.
+    func testAFailedOutlineRequestGivesTheFallbackLookAndCountsPoor() async throws {
+        let diagnostics = BagLookDiagnostics()
+        let looks = looks(BagLookFixtures.vision(maskFails: true), diagnostics: diagnostics)
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.whiteBackgroundJpeg()
+        let card = card(image: "white", index: 0)
+        await settle(looks, card.imageID, read: read(reader))
+        XCTAssertEqual(looks.choice(for: card).look?.isFallback, true)
+        XCTAssertEqual(looks.verdict("white"), false)
+        XCTAssertEqual(results, ["white:false"])
+        XCTAssertTrue(looks.visible([card]).isEmpty)
+        XCTAssertEqual(diagnostics.fallbackLooks, 1)
+        XCTAssertEqual(diagnostics.couldNotRun, 0)
+        guard case .visionError? = diagnostics.lastStage else {
+            return XCTFail("the outline error is the last stage")
+        }
+        await settle(looks, card.imageID, read: read(reader))
+        XCTAssertEqual(reader.reads, 1)
+    }
+
+    /// M7-T154: three tries that could not run hide the card for the session, with no report to the server; a fourth
+    /// appearance asks nothing. The card is hidden on the Highlight and on the shelf alike.
+    func testThreeTriesThatCannotRunHideTheCardWithoutAReport() async {
+        let diagnostics = BagLookDiagnostics()
+        let looks = looks(diagnostics: diagnostics)
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = Data("no picture".utf8)
+        let card = card(image: "broken", index: 0)
+        for _ in 0..<3 {
+            await settle(looks, card.imageID, read: read(reader))
+            clock.now = clock.now.addingTimeInterval(NewTodayLooks.retryPause + 1)
+        }
+        XCTAssertEqual(reader.reads, 3)
+        XCTAssertEqual(diagnostics.couldNotRun, 3)
+        XCTAssertTrue(looks.visible([card]).isEmpty, "hidden on this phone for the session")
+        XCTAssertTrue(looks.isSettled(card.imageID))
+        XCTAssertNil(looks.verdict("broken"), "a failure says nothing about the package")
+        XCTAssertEqual(results, [], "not reported")
+        await settle(looks, card.imageID, read: read(reader))
+        XCTAssertEqual(reader.reads, 3, "given up for the session")
+    }
+
+    /// M7-T154 (owner 2026-12-11): a look is good only with a photo label. A colours-only look is drawn where it was,
+    /// but it is poor: reported poor, the Highlight card hidden.
+    func testAColoursOnlyLookIsDrawnButPoorAndHidden() async throws {
+        let looks = looks(BagLookFixtures.vision(words: []))
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        let card = card(image: "colours", index: 0)
+        await settle(looks, card.imageID, read: read(reader))
+        XCTAssertNotNil(looks.choice(for: card).look, "still drawn")
+        XCTAssertNil(looks.choice(for: card).look?.label)
+        XCTAssertEqual(looks.verdict("colours"), false)
+        XCTAssertEqual(results, ["colours:false"])
+        var candidate = card
+        candidate.lookUnchecked = true
+        XCTAssertTrue(looks.visible([candidate]).isEmpty)
+    }
+
+    /// M7-T154: an outline and a photo label make a good look: reported good, the Highlight card shown.
+    func testALookWithALabelIsGood() async throws {
+        let diagnostics = BagLookDiagnostics()
+        let looks = looks(diagnostics: diagnostics)
+        var results: [String] = []
+        looks.onSettled = { id, good in results.append("\(id):\(good)") }
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        var card = card(image: "good", index: 0)
+        card.lookUnchecked = true
+        await settle(looks, card.imageID, read: read(reader))
+        XCTAssertEqual(looks.verdict("good"), true)
+        XCTAssertEqual(results, ["good:true"])
+        XCTAssertEqual(looks.visible([card]).map(\.id), [card.id])
+        XCTAssertEqual(diagnostics.cleanLooks, 1)
+        XCTAssertEqual(diagnostics.picturesRead, 1)
+    }
+
+    /// M7-T154: the counters of the diagnostic row follow the pictures: reads, clean, poor and could-not-run, and the
+    /// last stage that went wrong.
+    func testTheCountersFollowThePictures() async throws {
+        let diagnostics = BagLookDiagnostics()
+        let looks = looks(diagnostics: diagnostics)
+        let plain = self.looks(BagLookFixtures.vision(maskRect: nil), diagnostics: diagnostics)
+        let reader = Reader()
+        reader.answer = try BagLookFixtures.jpeg()
+        await settle(looks, "clean", read: read(reader))
+        reader.answer = try BagLookFixtures.uniformJpeg()
+        await settle(plain, "uniform", read: read(reader))
+        reader.answer = Data("no picture".utf8)
+        await settle(looks, "broken", read: read(reader))
+        reader.answer = nil
+        await settle(looks, "missing", read: read(reader))
+        XCTAssertEqual(diagnostics.picturesRead, 3)
+        XCTAssertEqual(diagnostics.picturesNotRead, 1)
+        XCTAssertEqual(diagnostics.cleanLooks, 1)
+        XCTAssertEqual(diagnostics.poorLooks, 1)
+        XCTAssertEqual(diagnostics.fallbackLooks, 0)
+        XCTAssertEqual(diagnostics.couldNotRun, 1)
+        XCTAssertEqual(diagnostics.lastStage, .decode)
     }
 
     func testWithoutAReaderNothingIsAskedAndTheCardIsTheStockBag() async {

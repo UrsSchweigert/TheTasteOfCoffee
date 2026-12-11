@@ -84,11 +84,12 @@ final class HighlightBulkTest {
                 reporter.know(imageID: candidate.imageId, coffeeID: candidate.catalogueCoffeeId)
                 await looks.load(candidate.imageId, read: read)
                 looks.flushPending()
-                // Cancelled or still pending: not counted, so a later run tries it again.
-                guard looks.isSettled(candidate.imageId), ledger.markBulkTried(candidate.catalogueCoffeeId) else {
+                // Cancelled, still pending, or a picture or the work that failed (no verdict, M7-T149): not counted and not
+                // reported, so a later run tries it again.
+                guard looks.isSettled(candidate.imageId), let good = looks.verdict(candidate.imageId), ledger.markBulkTried(candidate.catalogueCoffeeId) else {
                     continue
                 }
-                reporter.report(coffeeID: candidate.catalogueCoffeeId, good: looks.verdict(candidate.imageId) == true)
+                reporter.report(coffeeID: candidate.catalogueCoffeeId, good: good)
                 done = ledger.bulkTried.count
             }
         }

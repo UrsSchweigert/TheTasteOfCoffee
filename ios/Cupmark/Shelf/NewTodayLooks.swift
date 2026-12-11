@@ -44,18 +44,25 @@ final class NewTodayLooks {
 
     @ObservationIgnored private let maker: BagLookMaker
     @ObservationIgnored private let now: () -> Date
+    @ObservationIgnored private let diagnostics: BagLookDiagnostics
     /// Pictures that give no look: drawn with the stock art, not worked on again. Observable, so a Highlight card whose
     /// look turned out poor leaves the shelf as it settles (M7-T149).
     private(set) var poor: Set<String> = []
+    /// Pictures whose work could not run `BagLookDiagnostics.couldNotRunLimit` times this session (M7-T154): hidden for the
+    /// session on this phone, not reported (a failure says nothing about the package). Observable, so the Highlight
+    /// drops the card.
+    private(set) var gaveUp: Set<String> = []
+    @ObservationIgnored private var couldNotRunCount: [String: Int] = [:]
     @ObservationIgnored private var retryAt: [String: Date] = [:]
     @ObservationIgnored private var loading: Set<String> = []
     /// The looks and photos made since the last publish: shown once for a group, not once per look (M14-T56).
     @ObservationIgnored private let looksBatch = LookBatch<String, BagLook>()
     @ObservationIgnored private let photosBatch = LookBatch<String, CGImage>()
 
-    init(maker: BagLookMaker, now: @escaping () -> Date = { Date() }) {
+    init(maker: BagLookMaker, now: @escaping () -> Date = { Date() }, diagnostics: BagLookDiagnostics = .shared) {
         self.maker = maker
         self.now = now
+        self.diagnostics = diagnostics
         looksBatch.onFlush = { [weak self] changes in
             self?.applyLooks(changes)
         }
@@ -115,7 +122,7 @@ final class NewTodayLooks {
             guard let imageID = card.imageID else {
                 return !card.lookUnchecked
             }
-            if poor.contains(imageID) {
+            if poor.contains(imageID) || gaveUp.contains(imageID) {
                 return false
             }
             guard card.lookUnchecked else {
@@ -133,21 +140,24 @@ final class NewTodayLooks {
         return looks[imageID] != nil || unusable.contains(imageID)
     }
 
-    /// What the maker said about the picture: true for a look, false for a poor one (the maker ran and found no
-    /// package or no colours), nil while it is pending or its picture or the work failed (M7-T149). Only a verdict
-    /// is reported to the server.
+    /// What the maker said about the picture: true for a good look (an outline and a photo label, M7-T154), false for a
+    /// poor one (no outline, no label, or colours only), nil while it is pending or its picture or the work failed
+    /// (M7-T149). Only a verdict is reported to the server.
     func verdict(_ imageID: String) -> Bool? {
-        // Poor first: a fallback look (M7-T152) is drawn, and is still a poor verdict.
+        // Poor first: a fallback look (M7-T152) and a colours-only look (M7-T154) are drawn, and are poor verdicts.
         if poor.contains(imageID) {
             return false
         }
-        return looks[imageID] != nil ? true : nil
+        guard let look = looks[imageID] else {
+            return nil
+        }
+        return look.label != nil
     }
 
     /// Makes the look of `imageID` unless it is there, known to be poor, being made, or failed less than
     /// `retryPause` ago. `read` gives the picture's bytes (the session's picture loader), nil when it cannot.
     func load(_ imageID: String?, read: ReadPicture?) async {
-        guard let imageID, let read, looks[imageID] == nil, looksBatch.pendingChange(for: imageID) == nil, !poor.contains(imageID), !loading.contains(imageID) else {
+        guard let imageID, let read, looks[imageID] == nil, looksBatch.pendingChange(for: imageID) == nil, !poor.contains(imageID), !gaveUp.contains(imageID), !loading.contains(imageID) else {
             return
         }
         if let wait = retryAt[imageID], now() < wait {
@@ -161,25 +171,35 @@ final class NewTodayLooks {
             // A load cancelled while the picture was read (the row went off screen, the bag's task restarted) is not a
             // failure: the next appearance asks at once (owner, 2026-12-10).
             if !Task.isCancelled {
+                diagnostics.pictureNotRead()
                 retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
                 // A picture that did not load says nothing about the package: not reported (M7-T149).
                 settle(imageID, good: false, report: false)
             }
             return
         }
+        diagnostics.pictureRead()
         let maker = maker
         // One look at a time for the whole app, off the main actor (M14-T56).
-        let made = await BagLookWorkGate.shared.run { () -> (hasRun: Bool, look: BagLook?, photo: CGImage?) in
-            guard let record = maker.make(from: data, source: "picture:\(imageID)") else {
-                return (false, nil, nil)
+        let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?, photo: CGImage?) in
+            let run = maker.run(from: data, source: "picture:\(imageID)")
+            guard let record = run.record else {
+                return (run, nil, nil)
             }
             let look = BagLook(record)
             // The whole picture is kept only where the bag has no front to show (M7-T111).
             let photo = look?.label == nil ? BagLookMaker.decode(data, maxPixelSize: NewTodayLooks.photoPixelSize) : nil
-            return (true, look, photo)
+            return (run, look, photo)
         }
-        guard made.hasRun else {
-            // The work could not run (a system request failed): tried again later.
+        diagnostics.made(made.run)
+        guard made.run.record != nil else {
+            // The work could not run (the picture does not decode, the art is missing): tried again later, and after
+            // `couldNotRunLimit` tries hidden for the session, so a card never sits raw forever (M7-T154).
+            let tries = (couldNotRunCount[imageID] ?? 0) + 1
+            couldNotRunCount[imageID] = tries
+            if tries >= BagLookDiagnostics.couldNotRunLimit {
+                gaveUp.insert(imageID)
+            }
             retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
             // Not a poor look: the maker never ran, so nothing is reported to the server (M7-T149).
             settle(imageID, good: false, report: false)
@@ -189,8 +209,9 @@ final class NewTodayLooks {
         photosBatch.set(imageID, made.photo)
         if let look = made.look {
             looksBatch.set(imageID, look)
-            if look.isFallback {
-                // The fallback look (M7-T152) is drawn, but it is a poor one: hidden from the Highlight and reported as poor.
+            // A good look has an outline and a photo label (M7-T154). The fallback (M7-T152) and a colours-only look are
+            // drawn, but are poor ones: hidden from the Highlight and reported as poor.
+            if look.isFallback || look.label == nil {
                 poor.insert(imageID)
                 settle(imageID, good: false)
             } else {

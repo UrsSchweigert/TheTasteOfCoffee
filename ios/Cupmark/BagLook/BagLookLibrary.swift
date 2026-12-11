@@ -35,6 +35,11 @@ final class BagLookLibrary {
     /// The source keys whose work could not run this time: not tried again until `retryFailed()`, so a save or a page
     /// of the shelf repeats no work.
     @ObservationIgnored private var failed: Set<String> = []
+    /// How many times the work could not run for each source key in this session (M7-T154). It survives `retryFailed()`:
+    /// after `BagLookDiagnostics.couldNotRunLimit` tries the key is given up for the session, the maker is not run for it
+    /// again, and the stock bag is kept until the next start.
+    @ObservationIgnored private var couldNotRunCount: [String: Int] = [:]
+    @ObservationIgnored private let diagnostics: BagLookDiagnostics
     /// The source keys whose picture did not load (M7-T108), with the time from which a refresh asks again: the
     /// pictures may be switched off on the server and come on later, with the app still open. One request per key and
     /// pause at most, so nothing loops.
@@ -49,11 +54,12 @@ final class BagLookLibrary {
     /// The looks made since the last publish: shown once for a group, at most every quarter second (M14-T56).
     @ObservationIgnored private let looksBatch = LookBatch<UUID, BagLook>()
 
-    init(store: AccountStore, files: BagLookStore?, maker: BagLookMaker, now: @escaping () -> Date = { Date() }) {
+    init(store: AccountStore, files: BagLookStore?, maker: BagLookMaker, now: @escaping () -> Date = { Date() }, diagnostics: BagLookDiagnostics = .shared) {
         self.store = store
         self.files = files
         self.maker = maker
         self.now = now
+        self.diagnostics = diagnostics
         looksBatch.onFlush = { [weak self] changes in
             self?.applyLooks(changes)
         }
@@ -92,6 +98,7 @@ final class BagLookLibrary {
     func retryFailed() {
         failed = []
         loadRetries = [:]
+        // The could-not-run count is not reset here: it lasts the session, as `NewTodayLooks.gaveUp` does (M7-T154).
     }
 
     func waitUntilIdle() async {
@@ -158,7 +165,7 @@ final class BagLookLibrary {
         }
         // Another photo than before: the old pictures would show the wrong package.
         forget(entry)
-        if failed.contains(key) {
+        if failed.contains(key) || gaveUp(key) {
             return
         }
         if let retryAt = loadRetries[key], now() < retryAt {
@@ -185,23 +192,28 @@ final class BagLookLibrary {
                 loadRetries[key] = nil
             } catch {
                 // Not for good: the picture may be there later (M7-T108). The next refresh after the pause asks again.
+                diagnostics.pictureNotRead()
                 loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
                 return
             }
         }
         guard let data else {
             // The own file could not be read: nothing was asked, tried again at the next refresh.
+            diagnostics.pictureNotRead()
             return
         }
+        diagnostics.pictureRead()
         let maker = maker
-        let made = await BagLookWorkGate.shared.run { () -> (BagLookRecord, BagLook?)? in
-            guard let record = maker.make(from: data, source: key) else {
-                return nil
+        let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?) in
+            let run = maker.run(from: data, source: key)
+            guard let record = run.record else {
+                return (run, nil)
             }
-            return (record, BagLook(record))
+            return (run, BagLook(record))
         }
-        guard let made else {
-            failed.insert(key)
+        diagnostics.made(made.run)
+        guard let record = made.run.record else {
+            noteCouldNotRun(key)
             return
         }
         // Written here, on the main actor, only while the bag and its photo are still the same: never after the bag
@@ -209,8 +221,25 @@ final class BagLookLibrary {
         guard !isStopped, isCurrent(key, of: entry) else {
             return
         }
-        files.write(made.0, for: entry)
-        publish(made.1, key: key, for: entry)
+        files.write(record, for: entry)
+        publish(made.look, key: key, for: entry)
+    }
+
+    /// The work for `key` could not run (M7-T154): tried again after the pause, and after `couldNotRunLimit` tries it is
+    /// given up for the session: `gaveUp` stops the maker for it, even after `retryFailed()`.
+    private func noteCouldNotRun(_ key: String) {
+        let tries = (couldNotRunCount[key] ?? 0) + 1
+        couldNotRunCount[key] = tries
+        if tries >= BagLookDiagnostics.couldNotRunLimit {
+            failed.insert(key)
+        } else {
+            loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
+        }
+    }
+
+    /// Whether the work for `key` could not run `couldNotRunLimit` times this session (M7-T154).
+    private func gaveUp(_ key: String) -> Bool {
+        (couldNotRunCount[key] ?? 0) >= BagLookDiagnostics.couldNotRunLimit
     }
 
     // MARK: - A bag of a catalogue coffee (M14-T52)
@@ -245,7 +274,7 @@ final class BagLookLibrary {
             return
         }
         forget(entry)
-        if failed.contains(key) {
+        if failed.contains(key) || gaveUp(key) {
             return
         }
         if let retryAt = loadRetries[key], now() < retryAt {
@@ -280,18 +309,27 @@ final class BagLookLibrary {
         guard let data = await session.pictures(reading: client).data(for: imageID) else {
             // Cancelled while the picture was read: no failure, the next refresh asks at once (owner, 2026-12-10).
             if !Task.isCancelled {
+                diagnostics.pictureNotRead()
                 loadRetries[key] = now().addingTimeInterval(BagLookLibrary.loadRetryPause)
             }
             return
         }
+        diagnostics.pictureRead()
         let maker = maker
-        let made = await BagLookWorkGate.shared.run { () -> (hasRun: Bool, look: BagLook?) in
-            guard let record = maker.make(from: data, source: key) else {
-                return (false, nil)
+        let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?) in
+            let run = maker.run(from: data, source: key)
+            guard let record = run.record else {
+                return (run, nil)
             }
-            return (true, BagLook(record))
+            return (run, BagLook(record))
         }
-        guard made.hasRun, let look = made.look else {
+        diagnostics.made(made.run)
+        guard made.run.record != nil else {
+            noteCouldNotRun(key)
+            return
+        }
+        guard let look = made.look else {
+            // A poor look (the empty record): the stock bag, until the next start or `retryFailed()`.
             failed.insert(key)
             return
         }

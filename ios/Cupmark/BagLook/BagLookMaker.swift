@@ -64,30 +64,47 @@ struct BagLookMaker: Sendable {
     /// The photo label's width over its height (`HomeSceneLayout`).
     var labelAspect: CGFloat
 
-    /// Nil when the work could not run (a request failed, no art): nothing is kept, and it is tried again later.
+    /// The record of `data`, nil when the work could not run (`run`). A picture that gives no look gives the empty record.
     func make(from data: Data, source: String) -> BagLookRecord? {
+        run(from: data, source: source).record
+    }
+
+    /// The same as `make`, with the stage that went wrong on the way (M7-T154). A failed outline request is no outline:
+    /// the picture gets the fallback look, with the stage `visionError`. Nil only for a failure that is not about the
+    /// picture (the picture does not decode) or the bag art (missing).
+    func run(from data: Data, source: String) -> BagLookRun {
         guard let image = BagLookMaker.decode(data, maxPixelSize: BagLookMaker.workingPixelSize) else {
-            return nil
+            return BagLookRun(record: nil, stage: .decode)
         }
         let mask: CGImage?
+        let problem: BagLookStage?
         do {
             mask = try vision.mask(image)
+            problem = nil
         } catch {
-            return nil
+            // Only the error's domain and code are logged, never the picture.
+            let failed = error as NSError
+            BagLookMaker.logger.info("A bag look found no outline: the request failed, domain \(failed.domain, privacy: .public), code \(failed.code, privacy: .public)")
+            mask = nil
+            problem = .visionError(code: failed.code)
         }
         let none = BagLookRecord(source: source)
         guard let mask, let shape = PackageShape(mask: mask) else {
-            return fallback(of: image, source: source, stage: "no outline", area: nil)
+            return fallback(of: image, source: source, stage: problem == nil ? "no outline" : "vision error", area: nil, problem: problem)
         }
         guard BagLookMaker.packageAreaRange.contains(shape.area) else {
-            return fallback(of: image, source: source, stage: "outline area", area: shape.area)
+            return fallback(of: image, source: source, stage: "outline area", area: shape.area, problem: problem)
         }
         let palette = PackageColours.palette(of: image, mask: mask)
         guard let main = palette.first?.colour, let accent = PackageColours.accent(of: palette) else {
-            return none
+            return BagLookRun(record: none, stage: problem)
         }
-        guard let bagData = bagData(main: main) else {
-            return nil
+        let bagData: Data
+        switch bagPicture(main: main) {
+        case .success(let data):
+            bagData = data
+        case .failure(let stage):
+            return BagLookMaker.bagFailure(stage, source: source)
         }
         var record = none
         record.bag = bagData
@@ -101,29 +118,45 @@ struct BagLookMaker: Sendable {
                 return BagLookMaker.encode(small, as: .jpeg)
             }
         }
-        return record
+        return BagLookRun(record: record, stage: problem)
     }
 
-    /// The shelf bag in the colour `main`, the art the colour calls for; nil when the art or a bitmap cannot be made.
-    private func bagData(main: PackageRGB) -> Data? {
-        guard let base = art(PackageColours.usesBlackArt(for: main)),
-              let bag = PackageColours.tinted(art: base, main: main),
+    /// The shelf bag in the colour `main`, the art the colour calls for. A missing art is `.art` (work that could not
+    /// run); a bag that cannot be tinted or encoded is `.pixels`, which depends on the picture's colour (M7-T154).
+    private func bagPicture(main: PackageRGB) -> Result<Data, BagLookStage> {
+        guard let base = art(PackageColours.usesBlackArt(for: main)) else {
+            return .failure(.art)
+        }
+        guard let bag = PackageColours.tinted(art: base, main: main),
               // HEIC keeps the see-through edge of the cut-out; PNG only where it cannot be written.
               let data = BagLookMaker.encode(bag, as: .heic) ?? BagLookMaker.encode(bag, as: .png) else {
-            return nil
+            return .failure(.pixels)
         }
-        return data
+        return .success(data)
+    }
+
+    /// The run of a bag that could not be made (M7-T154): no bag art is work that could not run (nil record); a bag that
+    /// cannot be tinted or encoded is the empty, poor look.
+    static func bagFailure(_ stage: BagLookStage, source: String) -> BagLookRun {
+        switch stage {
+        case .art:
+            return BagLookRun(record: nil, stage: .art)
+        default:
+            return BagLookRun(record: BagLookRecord(source: source), stage: stage)
+        }
     }
 
     /// The look of a picture whose package outline cannot be found (M7-T152, owner 2026-12-11): the whole picture is the
     /// label, on a bag in a colour taken from the picture. The colours are those of the cells away from the picture's
-    /// border colour; a uniform picture gives the empty record. Nil when the work could not run. Logs a fixed message
+    /// border colour; a uniform picture gives the empty record. A picture the cut or the bitmaps fail on gives the empty
+    /// record too, a poor one (M7-T154): only the bag art missing gives no record (could not run). Logs a fixed message
     /// with the failing stage and the package share, never the picture.
-    private func fallback(of image: CGImage, source: String, stage: String, area: Double?) -> BagLookRecord? {
+    private func fallback(of image: CGImage, source: String, stage: String, area: Double?, problem: BagLookStage?) -> BagLookRun {
         let side = PackageColours.sampleSide
         let share = area.map { String(Int(($0 * 100).rounded())) } ?? "none"
         guard let pixels = PixelImage(image, width: side, height: side) else {
-            return nil
+            BagLookMaker.logger.info("A bag look found no package: pixels failed, package share \(share, privacy: .public) percent")
+            return BagLookRun(record: BagLookRecord(source: source), stage: .pixels)
         }
         let border = BagLookMaker.borderColour(of: pixels)
         var far = [Bool](repeating: false, count: side * side)
@@ -140,12 +173,12 @@ struct BagLookMaker: Sendable {
         }
         guard Double(count) >= BagLookMaker.farShare * Double(side * side) else {
             BagLookMaker.logger.info("A bag look found no package: \(stage, privacy: .public), package share \(share, privacy: .public) percent, uniform picture")
-            return BagLookRecord(source: source)
+            return BagLookRun(record: BagLookRecord(source: source), stage: problem)
         }
         BagLookMaker.logger.info("A bag look used the whole picture: \(stage, privacy: .public), package share \(share, privacy: .public) percent")
         let palette = PackageColours.palette(of: image) { x, y in far[y * side + x] }
         guard let main = palette.first?.colour, let accent = PackageColours.accent(of: palette) else {
-            return BagLookRecord(source: source)
+            return BagLookRun(record: BagLookRecord(source: source), stage: problem)
         }
         let cells = CGFloat(side)
         let box = CGRect(
@@ -154,10 +187,20 @@ struct BagLookMaker: Sendable {
             width: CGFloat(most.x - least.x + 1) / cells,
             height: CGFloat(most.y - least.y + 1) / cells
         )
-        guard let bagData = bagData(main: main), let label = fallbackLabel(of: image, around: box) else {
-            return nil
+        let bagData: Data
+        switch bagPicture(main: main) {
+        case .success(let data):
+            bagData = data
+        case .failure(let stage):
+            return BagLookMaker.bagFailure(stage, source: source)
         }
-        return BagLookRecord(source: source, bag: bagData, label: label, accent: accent, fallback: true)
+        switch fallbackLabel(of: image, around: box) {
+        case .success(let label):
+            return BagLookRun(record: BagLookRecord(source: source, bag: bagData, label: label, accent: accent, fallback: true), stage: problem)
+        case .failure(let failure):
+            BagLookMaker.logger.info("A bag look could not cut the whole picture: \(String(describing: failure), privacy: .public)")
+            return BagLookRun(record: BagLookRecord(source: source), stage: failure)
+        }
     }
 
     /// The colour of the picture's border: the mean of its outer cells.
@@ -173,22 +216,30 @@ struct BagLookMaker: Sendable {
         return PackageRGB.mean(edge)
     }
 
-    /// The part of the picture at the label's shape around `box` (fractions), as the label picture (JPEG).
-    private func fallbackLabel(of image: CGImage, around box: CGRect) -> Data? {
+    /// The part of the picture at the label's shape around `box` (fractions), as the label picture (JPEG). A failure is
+    /// the stage that failed (M7-T154).
+    private func fallbackLabel(of image: CGImage, around box: CGRect) -> Result<Data, BagLookStage> {
         // The label's shape in fractions of the picture: width over height, given the picture's own proportions.
         let aspect = labelAspect * CGFloat(image.height) / CGFloat(image.width)
         let window = BagLookMaker.labelWindow(around: box, aspect: aspect)
+        return BagLookMaker.cutLabel(of: image, window: window, labelAspect: labelAspect)
+    }
+
+    /// The part of `image` in `window` (fractions), as the label picture (JPEG) at most `labelPixelSize` on its longest
+    /// side. A window that cannot be cut is `.crop`, a bitmap that cannot be made is `.pixels` (M7-T154).
+    static func cutLabel(of image: CGImage, window: CGRect, labelAspect: CGFloat) -> Result<Data, BagLookStage> {
         guard let cut = image.cropping(toFractions: window) else {
-            return nil
+            return .failure(.crop)
         }
         // At most `labelPixelSize` on the longest side, as the photo label.
         let maxWidth = CGFloat(BagLookMaker.labelPixelSize) * min(1, labelAspect)
         let width = max(1, Int(min(CGFloat(cut.width), maxWidth)))
         let height = max(1, Int((CGFloat(width) / labelAspect).rounded()))
-        guard let scaled = PixelImage(cut, width: width, height: height)?.cgImage else {
-            return nil
+        guard let scaled = PixelImage(cut, width: width, height: height)?.cgImage,
+              let data = BagLookMaker.encode(scaled, as: .jpeg) else {
+            return .failure(.pixels)
         }
-        return BagLookMaker.encode(scaled, as: .jpeg)
+        return .success(data)
     }
 
     /// The window of `aspect` (width over height, in fractions of the picture) that covers `box` as far as the picture

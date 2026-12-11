@@ -33,3 +33,7 @@ TestFlight and the review of the App Store build both carry a sandbox receipt, s
 ## Consequences
 
 A store change (schema 12); an older build opening a schema-12 store is not supported (the usual rule). The marks also give a place for future local-only items (`LocalOnlyTag`).
+
+## Addendum 2026-12-11 (M7-T154): the "Bag looks" row
+
+The Test data screen also shows one read-only row, "Bag looks" (identifier `test-data-looks`): counters of the bag looks since the app started (pictures read and not read, looks good, fallback, poor and could not run, and the last stage with a problem). It is in memory only, holds no picture, name or id, sends nothing and is local-only like the rest of the screen. It goes with the screen when M7-T145 removes it.

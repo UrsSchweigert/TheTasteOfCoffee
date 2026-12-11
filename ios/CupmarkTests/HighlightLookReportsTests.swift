@@ -176,9 +176,12 @@ final class HighlightLookReportsTests: XCTestCase {
         range.map { index in API.HighlightLookCandidate(catalogueCoffeeId: "c\(index)", imageId: "p\(index)") }
     }
 
-    private func bulk(_ ledger: HighlightDayLedger, sent: Sent, offered: [API.HighlightLookCandidate], read: @escaping NewTodayLooks.ReadPicture = { _ in Data([1, 2, 3]) }) -> HighlightBulkTest {
+    /// The default picture is a real photo with an outline and a label: a good look (M7-T154). A picture that is no
+    /// picture is work that could not run, and is not reported (M7-T149).
+    private func bulk(_ ledger: HighlightDayLedger, sent: Sent, offered: [API.HighlightLookCandidate], read: NewTodayLooks.ReadPicture? = nil) -> HighlightBulkTest {
         let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
-        return HighlightBulkTest(ledger: ledger, reporter: reporter(ledger, sent: sent), looks: looks, read: read, fetch: { offered })
+        let picture = try? BagLookFixtures.jpeg()
+        return HighlightBulkTest(ledger: ledger, reporter: reporter(ledger, sent: sent), looks: looks, read: read ?? { _ in picture }, fetch: { offered })
     }
 
     func testTheRowStopsAtOneHundredAndReportsEachCoffeeOnce() async {
