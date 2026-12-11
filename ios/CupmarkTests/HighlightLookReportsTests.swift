@@ -209,14 +209,15 @@ final class HighlightLookReportsTests: XCTestCase {
         XCTAssertEqual(test.phase, .finished(stopped: false))
     }
 
-    func testTheRowDoesNotUseTheDailyBudget() async {
+    func testTheRowDoesNotUseTheDailyBudget() async throws {
         let ledger = ledger()
         await bulk(ledger, sent: Sent(), offered: candidates(0..<30)).run()
         XCTAssertEqual(ledger.remainingBudget, 10)
         XCTAssertTrue(ledger.tried.isEmpty)
         // The idle test skips what the row tried and still has its ten.
         let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
-        let tester = HighlightIdleTester(ledger: ledger, reporter: reporter(ledger, sent: Sent()), looks: looks, read: { _ in Data([1]) }, isIdle: { true })
+        let photo = try BagLookFixtures.jpeg()
+        let tester = HighlightIdleTester(ledger: ledger, reporter: reporter(ledger, sent: Sent()), looks: looks, read: { _ in photo }, isIdle: { true })
         let done = await tester.run(candidates(0..<40))
         XCTAssertEqual(done.count, 10)
         XCTAssertTrue(Set(done).isDisjoint(with: ledger.bulkTried))
