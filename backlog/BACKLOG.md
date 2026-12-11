@@ -8980,6 +8980,21 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Adding makes three bags (one finished) with at least three rated brews each, scores varied on the scale, flavour notes and methods from the closed vocabulary, some brews in the last week, no photo; a catalogue coffee the account already has is used for a bag. Adding twice adds nothing. Removing deletes exactly what was added.
   - The rows are local-only: store schema 12 adds `LocalOnlyMark`; no outbox operation is ever made for a marked item or a brew of a marked bag (create, edit, rating, coffee change, delete); a delete removes the row at once. Documented in docs/04 and ADR 0091. Unit tests (gate, plan, add, twice, removing, local-only edits, a real bag still queues, migration 11 to 12) and a UI test.
 
+### M7-T146 Server, contract and admin: the Highlight of the day is prepared on the server per country from a vetted pool, and the phone only shows it
+- status: todo (added 2026-12-11, owner choice "v1" after the Highlight shelf went missing in build 103: the phone made bag looks one at a time with Vision text recognition and many CoffeeDB pictures gave no good look)
+- owner: contract-keeper first, then backend-engineer, infra-engineer, ios-engineer (never batched with other tasks: it changes the contract)
+- depends: M7-T137, ADR 0073, ADR 0093; the quick fix M14-T58 (Highlight comes back) is merged
+- cost: small and pay-per-use (one scheduled job a day, one small table or object per country); the owner chose it knowingly (2026-12-11)
+- why: today the phone picks the Highlight from the new-today list and tries to make a bag look from each picture; some pictures give no good look and the shelf is empty or plain. The server should only offer coffees that are known to make a good bag.
+- acceptance:
+  - Design first (ADR, short): the pool (coffees with a picture that gave a good look; marked by the operator on the admin page from the phone's look result, or by the operator's review card; no user data, no picture stored on our side, ADR 0072 stays true), the set of countries (the countries of the roasters the catalogue holds, plus a default list), the daily choice (a fixed rule, stable for the whole UTC day, no randomness the client can see), and the contract field. Any licence question (storing derived pictures) is NOT part of v1 and goes to `docs/design/privacy-lawyer-checklist.md` as a question only.
+  - Contract first (`contract-keeper`): the Highlight response carries the day's list per the country of the request (a country id from the vocabulary or the token's region; no free text); an older app keeps working.
+  - Backend: a daily scheduled job writes the day's list per country; the endpoint serves it directly (one read); an empty pool for a country falls back to the default list; entitlement rules of ADR 0093 unchanged; tests.
+  - Admin page: the operator marks a coffee "good bag" or "poor" (a flag per coffee id, never shown to users), with a list of the current pool; contract and tests.
+  - iOS: the Highlight shows the server's list without a client filter and without waiting for looks (the look is made after the card is shown, as for any bag); the filter and wait of M14-T57/T58 are removed or reduced to a safety net; the Home load gate keeps the group appearing once; unit and UI tests; the smoke set.
+  - Docs updated; `scripts/check-no-free-text.sh` passes; an ADR for the decision.
+- notes: v2 (the server draws the finished bag image) was NOT chosen; it needs image processing cost and a licence answer first.
+
 ### M7-T145 iOS: remove the Test data row before the public launch
 - status: todo (added 2026-12-10 from the review of M7-T144; the row's gate cannot tell App Review's sandbox receipt from TestFlight's, guideline 2.2 risk, ADR 0091)
 - owner: ios-engineer
