@@ -17778,6 +17778,86 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "The test needs a subscription or the trial." } }
       }
     },
+    "test_data.looks.title" : {
+      "comment" : "Row title of the test data screen: the counters of the bag looks since the app started.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Packungsbilder" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bag looks" } }
+      }
+    },
+    "test_data.looks.pictures %@ %@" : {
+      "comment" : "Counter line of the Bag looks row: pictures read, then pictures not read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ Bilder gelesen, %2$@ nicht gelesen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ pictures read, %2$@ not read" } }
+      }
+    },
+    "test_data.looks.made %@ %@ %@ %@" : {
+      "comment" : "Counter line of the Bag looks row: clean looks, fallback looks, poor looks, work that could not run.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ gut, %2$@ Ersatzbild, %3$@ schlecht, %4$@ nicht ausgeführt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ good, %2$@ fallback, %3$@ poor, %4$@ could not run" } }
+      }
+    },
+    "test_data.looks.last %@" : {
+      "comment" : "Line of the Bag looks row: the last stage that went wrong, named by the stage line below.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Letzte Stelle mit Problem: %1$@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Last stage with a problem: %1$@" } }
+      }
+    },
+    "test_data.looks.stage.none" : {
+      "comment" : "Stage name in the Bag looks row: no stage has gone wrong yet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "keine" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "none" } }
+      }
+    },
+    "test_data.looks.stage.decode" : {
+      "comment" : "Stage name in the Bag looks row: the picture's bytes do not decode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bild nicht lesbar" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "picture does not decode" } }
+      }
+    },
+    "test_data.looks.stage.vision %@" : {
+      "comment" : "Stage name in the Bag looks row: the package outline request failed; the code is the system's error code.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Umriss-Anfrage fehlgeschlagen, Code %1$@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "outline request failed, code %1$@" } }
+      }
+    },
+    "test_data.looks.stage.art" : {
+      "comment" : "Stage name in the Bag looks row: the bag art is missing or a bitmap of the bag cannot be made.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Packungsgrafik fehlt" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "bag art missing" } }
+      }
+    },
+    "test_data.looks.stage.pixels" : {
+      "comment" : "Stage name in the Bag looks row: a bitmap of the picture could not be made.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bildpunkte fehlgeschlagen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "pixels failed" } }
+      }
+    },
+    "test_data.looks.stage.crop" : {
+      "comment" : "Stage name in the Bag looks row: the whole picture could not be cut to the label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Zuschnitt fehlgeschlagen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "crop failed" } }
+      }
+    },
     "settings.whats_new" : {
       "comment" : "Row in the About group of Settings that opens \"What's new\" again.",
       "extractionState" : "manual",

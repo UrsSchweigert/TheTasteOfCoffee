@@ -8,6 +8,8 @@ struct TestDataScreen: View {
     @State private var model: TestDataModel
     @State private var isConfirmingRemoval = false
     @State private var lookTest: HighlightBulkTest?
+    /// The bag-look counters of this app run (M7-T154), read-only on this screen.
+    private let diagnostics = BagLookDiagnostics.shared
     @State private var isPaid = false
     @Environment(\.apiClient) private var apiClient
     @Environment(\.entitlementProvider) private var entitlementProvider
@@ -63,6 +65,7 @@ struct TestDataScreen: View {
             }
             .cardRow()
             lookTestSection
+            looksSection
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
@@ -140,6 +143,40 @@ struct TestDataScreen: View {
             }
         }
         .cardRow()
+    }
+
+    /// The "Bag looks" row (M7-T154): read-only counters of the bag looks since the app started, for the owner's phone.
+    /// Only fixed text and numbers; nothing is kept or sent.
+    @ViewBuilder
+    private var looksSection: some View {
+        let counts = diagnostics
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(L10n.testDataLooksTitle)
+                    .font(.headline)
+                Text(L10n.testDataLooksPictures(String(counts.picturesRead), String(counts.picturesNotRead)))
+                    .secondaryText()
+                Text(L10n.testDataLooksMade(String(counts.cleanLooks), String(counts.fallbackLooks), String(counts.poorLooks), String(counts.couldNotRun)))
+                    .secondaryText()
+                Text(L10n.testDataLooksLast(Self.stageName(counts.lastStage)))
+                    .secondaryText()
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("test-data-looks")
+        }
+        .cardRow()
+    }
+
+    /// The name of the last stage that went wrong (M7-T154), in the catalogue's words.
+    private static func stageName(_ stage: BagLookStage?) -> String {
+        switch stage {
+        case nil: return L10n.testDataLooksStageNone()
+        case .decode?: return L10n.testDataLooksStageDecode()
+        case .visionError(let code)?: return L10n.testDataLooksStageVision(String(code))
+        case .art?: return L10n.testDataLooksStageArt()
+        case .pixels?: return L10n.testDataLooksStagePixels()
+        case .crop?: return L10n.testDataLooksStageCrop()
+        }
     }
 
     private func finishLine(_ test: HighlightBulkTest, stopped: Bool) -> String {

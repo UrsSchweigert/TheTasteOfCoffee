@@ -878,6 +878,17 @@ enum L10n {
     static func testDataLookStopped(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.stopped \(done) \(total)", bundle: bundle) }
     /// "2 test bags, 9 brews"; the catalog value places the two numbers, both `%@`.
     static func testDataSummary(_ bags: String, _ brews: String, bundle: Bundle = .main) -> String { String(localized: "test_data.summary \(bags) \(brews)", bundle: bundle) }
+    /// The "Bag looks" row of the test data screen (M7-T154): the counters since the app started, in fixed text.
+    static var testDataLooksTitle: LocalizedStringKey { "test_data.looks.title" }
+    static func testDataLooksPictures(_ read: String, _ notRead: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.pictures \(read) \(notRead)", bundle: bundle) }
+    static func testDataLooksMade(_ good: String, _ fallback: String, _ poor: String, _ couldNotRun: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.made \(good) \(fallback) \(poor) \(couldNotRun)", bundle: bundle) }
+    static func testDataLooksLast(_ stage: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.last \(stage)", bundle: bundle) }
+    static func testDataLooksStageNone(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.none", bundle: bundle) }
+    static func testDataLooksStageDecode(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.decode", bundle: bundle) }
+    static func testDataLooksStageVision(_ code: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.vision \(code)", bundle: bundle) }
+    static func testDataLooksStageArt(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.art", bundle: bundle) }
+    static func testDataLooksStagePixels(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.pixels", bundle: bundle) }
+    static func testDataLooksStageCrop(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.crop", bundle: bundle) }
     // The lines of each release of `WhatsNew/WhatsNewNotes.json` (M14-T55); the screen reads them by the file's keys.
     static var whatsNewR1Line1: LocalizedStringKey { "whats_new.r1.line1" }
     static var whatsNewR1Line2: LocalizedStringKey { "whats_new.r1.line2" }

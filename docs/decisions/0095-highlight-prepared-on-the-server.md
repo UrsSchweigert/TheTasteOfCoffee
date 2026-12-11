@@ -67,3 +67,12 @@ Decided by the owner on 2026-12-11 (chosen from three options after the owner sa
 
 1. **The fallback.** When the bag-look maker finds no pack outline (no mask, or a mask outside 8 % to 95 % of the picture), it no longer gives nothing: it cuts the picture to the area that differs from its border colour and makes that the label on a bag coloured from those pixels. A uniform picture (under 2 % differs) still gives no look. Shelf bags and roaster-to-coffee bags draw the fallback; the cached look record is version 2, so earlier poor records are made again.
 2. **Still poor for the Highlight.** A fallback look counts as `poor` everywhere a quality is decided: the Highlight card is hidden on that phone (M7-T149), and the idle test, the Test data row and the shelf report `poor` to the server. Only a clean outline counts as `good`. So the pool and the prepared list stay picky, while every coffee with a picture still gets a decent bag on the shelf.
+
+## Addendum 2026-12-11 (M7-T154): what a good look is, and work that cannot run
+
+Decided by the owner on 2026-12-11 (after the phone report of build 107: a pack photo on white still showed the stock bag and its raw photo on the Highlight).
+
+1. **A good look needs a photo label.** A look counts as `good` for the Highlight, the idle test, the Test 100 row and the shelf report only when the pack's front was found (the look has a photo label). A look with colours only (the outline was found, but no front) is drawn where it is drawn today, and counts as `poor`: the card is hidden on that phone and reported `poor`. The fallback look (M7-T152) stays `poor` as before.
+2. **A failed outline request is no outline.** A request that throws gives the fallback look, as a missing outline does. Only a picture that does not decode, or a missing bag art, is work that could not run.
+3. **Work that cannot run is not poor.** It is never reported. After three tries for one picture on a phone in one session the Highlight card is hidden on that phone for the session (not reported); the shelf keeps the stock bag after three tries until the next start.
+4. **A counter for the owner.** The Test data screen shows, on the phone and in memory only, how many pictures were read and not read, how many looks were good, fallback, poor and could not run, and the last stage that went wrong. No picture, no name, nothing sent.
