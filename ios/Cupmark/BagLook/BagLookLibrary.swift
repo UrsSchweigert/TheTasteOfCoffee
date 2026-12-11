@@ -377,6 +377,9 @@ final class BagLookLibrary {
         }
         diagnostics.pictureRead()
         let maker = maker
+        #if DEBUG
+        await BagLookUITestPause.pause()
+        #endif
         let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?) in
             let run = maker.run(from: data, source: key)
             guard let record = run.record else {
@@ -544,6 +547,9 @@ final class BagLookLibrary {
         // The whole picture is kept where the bag has no front to show, or the look is a fallback or poor (M7-T161): the
         // stock bag then carries the whole picture, as a "New today" card and the coffee page do. Only the finished look
         // shows it, never a stand-in while the look is made (owner, 2026-12-11: a ghost outline with shimmer waits instead).
+        #if DEBUG
+        await BagLookUITestPause.pause()
+        #endif
         let made = await BagLookWorkGate.shared.run { () -> (run: BagLookRun, look: BagLook?, photo: CGImage?, photoData: Data?) in
             let run = maker.run(from: data, source: key)
             guard let record = run.record else {

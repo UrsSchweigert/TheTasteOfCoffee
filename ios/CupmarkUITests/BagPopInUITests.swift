@@ -9,6 +9,7 @@ final class BagPopInUITests: XCTestCase {
     /// The UI-test switch that draws the markers of the bag views (`BagFigureMarker.argument`, DEBUG only).
     private static let markers = "-CupmarkUITestBagMarkers"
     private static let ghostIdentifier = "home-bag-ghost"
+    private static let slowLook = "-CupmarkUITestSlowLook"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -32,6 +33,18 @@ final class BagPopInUITests: XCTestCase {
         app.activate()
         XCTAssertTrue(first.waitForExistence(timeout: 30), "the Home is not back after the return")
         XCTAssertTrue(waitForNoGhost(app, seconds: 3, timeout: 15), "a ghost came back after the app returned")
+    }
+
+    @MainActor
+    func testAGhostShowsWhileABagsLookIsStillMadeAndGoesAfterIt() throws {
+        // The looks are held for three seconds (`-CupmarkUITestSlowLook`, DEBUG only): the bags wear their ghost meanwhile.
+        let app = UITestKit.launch(
+            screen: "shelf",
+            extraArguments: BagPopInUITests.lookArguments + [BagPopInUITests.markers, BagPopInUITests.slowLook]
+        )
+        let ghost = app.descendants(matching: .any).matching(identifier: BagPopInUITests.ghostIdentifier).firstMatch
+        XCTAssertTrue(ghost.waitForExistence(timeout: 20), "no ghost while a look is still made")
+        XCTAssertTrue(waitForNoGhost(app, seconds: 2, timeout: 60), "the ghost stays after the look is made")
     }
 
     /// True when no ghost element is on the screen for `seconds` in a row, within `timeout`.

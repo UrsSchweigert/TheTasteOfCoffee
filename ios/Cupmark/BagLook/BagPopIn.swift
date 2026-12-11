@@ -175,6 +175,9 @@ struct BagPopInMachine: Equatable {
     private var ghostReady = false
     /// A look that arrived before the ghost's minimum time: it pops when the time is over.
     private var pending: BagPopInKind?
+    /// The work failed while the look was made (or while a ghost showed). After a failure a later `making` never brings
+    /// the ghost back; a bag first drawn as stock, that was never made to fail, can still start making (M14-T60).
+    private(set) var failed = false
 
     init(input: BagPopInInput, key: String?, ledger: BagPopInLedger, visible: Bool = true) {
         self.key = key
@@ -202,9 +205,14 @@ struct BagPopInMachine: Equatable {
             if phase == .waiting || phase == .ghost {
                 phase = .plain
                 pending = nil
+                failed = true
             }
         case .making:
-            break
+            // A bag first drawn as stock whose look is made now: the ghost shows as for any bag being made.
+            if phase == .plain && !failed {
+                phase = .waiting
+                ghostReady = false
+            }
         case .finished(let kind):
             switch phase {
             case .waiting:
@@ -269,8 +277,10 @@ struct BagPopInMachine: Equatable {
         visible = true
     }
 
+    /// Pops the look, unless its key was popped by another view of the same picture meanwhile: then it is shown at once,
+    /// so two ghosts of one picture pop only once (M14-T60).
     private mutating func startPop(_ kind: BagPopInKind, ledger: BagPopInLedger) {
-        guard let key else {
+        guard let key, !ledger.contains(key) else {
             show(ledger)
             return
         }
@@ -291,3 +301,18 @@ struct BagPopInMachine: Equatable {
         }
     }
 }
+
+#if DEBUG
+/// UI tests only (launch argument `-CupmarkUITestSlowLook`): a look is held for three seconds before it is made, so the
+/// ghost of a bag stays on the screen long enough for a UI test to see it (M14-T60). Nothing in a Release build.
+enum BagLookUITestPause {
+    static let argument = "-CupmarkUITestSlowLook"
+
+    static func pause() async {
+        guard ProcessInfo.processInfo.arguments.contains(argument) else {
+            return
+        }
+        try? await Task.sleep(for: .seconds(3))
+    }
+}
+#endif

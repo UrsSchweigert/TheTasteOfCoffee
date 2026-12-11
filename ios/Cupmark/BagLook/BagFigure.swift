@@ -299,7 +299,12 @@ struct BagFigure: View {
         }
         .frame(width: layout.bagWidth, height: layout.bagHeight)
         .allowsHitTesting(false)
-        .animation(.easeInOut(duration: BagPopInTiming.ghostFadeIn), value: machine.phase == .ghost)
+        .animation(
+            machine.phase == .ghost
+                ? .easeInOut(duration: BagPopInTiming.ghostFadeIn)
+                : .easeOut(duration: BagPopInTiming.ghostFadeOut),
+            value: machine.phase == .ghost
+        )
     }
 
     /// The pulse of light over the label while it passes (once per bag per session, `BagPopInMachine`).
@@ -343,7 +348,9 @@ struct BagFigure: View {
         let style = BagPopInStyle.arrival(kind: kind, reduceMotion: reduceMotion, pulseSwitchedOn: !BagBurst.isSkippedByLaunch)
         let delay = BagPopInBudget.shared.reserveStart(now: ProcessInfo.processInfo.systemUptime)
         var holdsPulse = false
+        // A cancelled arrival (the bag left the screen) never leaves its pulse or its place behind.
         defer {
+            pulsing = false
             if holdsPulse {
                 BagPopInBudget.shared.releasePulse()
             }

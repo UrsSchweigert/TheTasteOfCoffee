@@ -182,6 +182,65 @@ final class BagPopInTests: XCTestCase {
         XCTAssertTrue(ledger.contains("picture:c"))
     }
 
+    // MARK: - A stock bag that starts to be made, and two views of one picture
+
+    func testAStockBagWhoseLookIsMadeLaterGoesGhostThenPops() {
+        var machine = BagPopInMachine(input: .none, key: "picture:s", ledger: ledger)
+        XCTAssertEqual(machine.phase, .plain)
+        machine.receive(.making, key: "picture:s", ledger: ledger)
+        XCTAssertEqual(machine.phase, .waiting, "the look is made now: the ghost is due")
+        machine.graceElapsed()
+        XCTAssertEqual(machine.phase, .ghost)
+        machine.ghostShownLongEnough(ledger: ledger)
+        machine.receive(.finished(.label), key: "picture:s", ledger: ledger)
+        XCTAssertEqual(machine.phase, .popping(.label), "ghost, then the pop")
+    }
+
+    func testAFailureThenMakingAgainShowsNoGhost() {
+        var machine = BagPopInMachine(input: .making, key: "picture:f", ledger: ledger)
+        machine.graceElapsed()
+        XCTAssertEqual(machine.phase, .ghost)
+        machine.receive(.none, key: "picture:f", ledger: ledger)
+        XCTAssertEqual(machine.phase, .plain)
+        XCTAssertTrue(machine.failed)
+        machine.receive(.making, key: "picture:f", ledger: ledger)
+        XCTAssertEqual(machine.phase, .plain, "a failed bag never gets a ghost back")
+        machine.graceElapsed()
+        XCTAssertEqual(machine.phase, .plain)
+    }
+
+    func testAFailureInTheGraceThenMakingAgainShowsNoGhost() {
+        var machine = BagPopInMachine(input: .making, key: "picture:g", ledger: ledger)
+        machine.receive(.none, key: "picture:g", ledger: ledger)
+        machine.receive(.making, key: "picture:g", ledger: ledger)
+        XCTAssertEqual(machine.phase, .plain)
+    }
+
+    func testTwoGhostsOfOnePictureThatBothArriveTogetherPopOnlyOnce() {
+        var first = BagPopInMachine(input: .making, key: "picture:p", ledger: ledger)
+        var second = BagPopInMachine(input: .making, key: "picture:p", ledger: ledger)
+        first.graceElapsed()
+        second.graceElapsed()
+        first.ghostShownLongEnough(ledger: ledger)
+        second.ghostShownLongEnough(ledger: ledger)
+        first.receive(.finished(.label), key: "picture:p", ledger: ledger)
+        second.receive(.finished(.label), key: "picture:p", ledger: ledger)
+        XCTAssertEqual(first.phase, .popping(.label))
+        XCTAssertEqual(second.phase, .shown, "the second view of the picture is shown at once, no second pop")
+    }
+
+    func testAGhostWaitingForItsMinimumTimeDoesNotPopAfterAnotherViewPopped() {
+        var first = BagPopInMachine(input: .making, key: "picture:q", ledger: ledger)
+        var second = BagPopInMachine(input: .making, key: "picture:q", ledger: ledger)
+        first.graceElapsed()
+        second.graceElapsed()
+        first.ghostShownLongEnough(ledger: ledger)
+        first.receive(.finished(.label), key: "picture:q", ledger: ledger)
+        second.receive(.finished(.label), key: "picture:q", ledger: ledger)
+        second.ghostShownLongEnough(ledger: ledger)
+        XCTAssertEqual(second.phase, .shown, "the pending pop is checked against the ledger at its start")
+    }
+
     // MARK: - Reduce Motion
 
     func testReduceMotionIsAPlainFadeWithNoShimmerAndNoPulse() {
