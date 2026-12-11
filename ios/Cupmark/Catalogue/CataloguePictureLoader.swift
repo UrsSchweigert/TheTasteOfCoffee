@@ -12,7 +12,7 @@ enum CataloguePictureAnswer: Equatable, Sendable {
     case notFound
     /// 429: the per-user daily picture cap, with the optional `Retry-After` in whole seconds.
     case throttled(retryAfterSeconds: Int?)
-    /// 503, a body that is no picture, or no network: not now.
+    /// Any 5xx (the server cannot make the picture now, M7-T157), or a body that is no picture: not now, this picture only.
     case unavailable
 
     /// True for JPEG and WebP bytes, the two types the route lists.
@@ -64,10 +64,11 @@ final class NetworkConstraint: @unchecked Sendable {
 /// - Memory only: bytes and decoded images sit in `NSCache`s that the system may empty at any time; nothing is written to
 ///   disk, the store, the outbox or an export. A cached picture makes no request.
 /// - At most `maximumLoads` requests run at once; a row that goes off screen cancels its load, queued or running.
-/// - A 503 (a picture the server cannot make now) hides only that picture for 10 minutes, with no request; the others still load.
+/// - A 5xx (a picture the server cannot make now) hides only that picture for 10 minutes, with no request; the others still load.
 /// - A 404 is remembered for the session (the placeholder stays, no second request). A 429 pauses all loading for its
-///   `Retry-After` (a day when it says nothing, the cap is per day); a lost network (a thrown error) pauses it for 30
-///   seconds, doubling to 10 minutes while it keeps failing. A 503 never pauses loading.
+///   `Retry-After` (a day when it says nothing, the cap is per day); a lost network (a transport error, `APIError.transport`)
+///   pauses it for 30 seconds, doubling to 10 minutes while it keeps failing. Any other failure answer hides only its
+///   picture, as a 5xx does. A 5xx never pauses loading.
 ///   During a pause a call answers the placeholder without a request, so there is no retry storm and nothing loops: a row asks once each time it appears.
 /// - One request per `image_id` at a time: a second row (or the coffee page) asking for the same picture waits for the
 ///   running one, and the request is cancelled only when no one waits for it any more. A picture that arrived is cached
@@ -80,8 +81,8 @@ final class CataloguePictureLoader {
     static let maximumLoads = 3
     static let failurePause: TimeInterval = 30
     static let maximumFailurePause: TimeInterval = 10 * 60
-    /// A 503 is about one picture (for example too big to shrink, and such pictures come in clusters): that picture is
-    /// left alone for this long, and the others still load. No number of 503s pauses all loading.
+    /// A 5xx is about one picture (for example too big to shrink, and such pictures come in clusters): that picture is
+    /// left alone for this long, and the others still load. No number of 5xx answers pauses all loading (M7-T157).
     static let pictureRetryDelay: TimeInterval = 10 * 60
     static let defaultThrottlePause: TimeInterval = 24 * 60 * 60
     static let maximumThrottlePause: TimeInterval = 24 * 60 * 60
@@ -105,7 +106,7 @@ final class CataloguePictureLoader {
     private let bytes = NSCache<NSString, NSData>()
     private let images = NSCache<NSString, UIImage>()
     private var unknown: Set<String> = []
-    /// Pictures the server could not make (503, for example `image_too_big`) and until when they are not asked again.
+    /// Pictures the server could not make (a 5xx, for example `image_too_big`) and until when they are not asked again.
     private var failedUntil: [String: Date] = [:]
     private var pausedUntil: Date?
     private var failurePause: TimeInterval = CataloguePictureLoader.failurePause
@@ -130,7 +131,7 @@ final class CataloguePictureLoader {
         images.countLimit = 200
     }
 
-    /// True while loading is paused by a 429 or a lost network (a 503 never pauses).
+    /// True while loading is paused by a 429 or a lost network (a 5xx never pauses).
     var isPaused: Bool {
         if let pausedUntil, pausedUntil > now() {
             return true
@@ -154,7 +155,7 @@ final class CataloguePictureLoader {
     }
 
     /// The picture at most `maxPixelSize` pixels on its longer side, or nil for the placeholder (no id, an unknown id, a
-    /// pause, a 503 for this picture in the last 10 minutes, a failure, or this call cancelled).
+    /// pause, a 5xx for this picture in the last 10 minutes, a failure, or this call cancelled).
     func image(for imageID: String?, maxPixelSize: Int) async -> UIImage? {
         guard let imageID, let id = ResourceID(imageID), maxPixelSize > 0 else {
             return nil
@@ -261,8 +262,14 @@ final class CataloguePictureLoader {
         do {
             answer = try await reader.cataloguePicture(id)
         } catch {
-            if !(error is CancellationError) {
+            if error is CancellationError {
+                return nil
+            }
+            // Only a lost network pauses all loading; any other failure answer is about this picture (M7-T157).
+            if let apiError = error as? APIError, case .transport = apiError {
                 pauseAfterFailure()
+            } else {
+                hideFailedPicture(id.rawValue)
             }
             return nil
         }
@@ -277,11 +284,16 @@ final class CataloguePictureLoader {
             let wait = seconds.map { value in TimeInterval(value) } ?? CataloguePictureLoader.defaultThrottlePause
             pausedUntil = now().addingTimeInterval(min(wait, CataloguePictureLoader.maximumThrottlePause))
         case .unavailable:
-            let current = now()
-            failedUntil = failedUntil.filter { _, until in until > current }
-            failedUntil[id.rawValue] = current.addingTimeInterval(CataloguePictureLoader.pictureRetryDelay)
+            hideFailedPicture(id.rawValue)
         }
         return nil
+    }
+
+    /// Leaves one picture alone for `pictureRetryDelay`; no other picture or pause is affected.
+    private func hideFailedPicture(_ key: String) {
+        let current = now()
+        failedUntil = failedUntil.filter { _, until in until > current }
+        failedUntil[key] = current.addingTimeInterval(CataloguePictureLoader.pictureRetryDelay)
     }
 
     private func isFailed(_ key: String) -> Bool {

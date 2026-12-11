@@ -409,8 +409,8 @@ final class APIClientTests: XCTestCase {
         for route in try makeRoutes() {
             let statuses = route.endpoint.documentedErrorStatuses + [500, 502]
             for status in statuses {
-                // The picture route answers 404, 429 and 503 as values (M7-T94); its own test covers them.
-                if route.endpoint == .getCataloguePicture, [404, 429, 503].contains(status) {
+                // The picture route answers 404, 429 and any 5xx as values (M7-T94, M7-T157); its own test covers them.
+                if route.endpoint == .getCataloguePicture, [404, 429, 503].contains(status) || (500...599).contains(status) {
                     continue
                 }
                 let name = "\(route.endpoint.rawValue) \(status)"
@@ -826,6 +826,18 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(notAPicture, .unavailable)
         server.setHandler { _ in StubResponse(status: 400) }
         await assertThrows(.badRequest) { _ = try await client.cataloguePicture(imageID) }
+    }
+
+    /// M7-T157: every 5xx is this one picture (`.unavailable`), never a thrown error that would pause all pictures.
+    func testEveryServerErrorOfThePictureRouteIsOnePictureUnavailable() async throws {
+        let imageID = try id(9)
+        let server = try StubServer { _ in StubResponse(status: 500) }
+        let client = makeClient(server)
+        for status in [500, 502, 503, 504] {
+            server.setHandler { _ in StubResponse(status: status, body: Data("{\"message\":\"x\"}".utf8)) }
+            let answer = try await client.cataloguePicture(imageID)
+            XCTAssertEqual(answer, .unavailable, "\(status)")
+        }
     }
 
     func testOnlyThePictureRequestRefusesAConstrainedNetworkAndHasAnEightSecondTimeout() async throws {

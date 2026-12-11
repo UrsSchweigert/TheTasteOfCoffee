@@ -17906,6 +17906,22 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "crop failed" } }
       }
     },
+    "whats_new.r12.line1" : {
+      "comment" : "What's new, line 1 of release 12 (M7-T157): a picture that fails once no longer stops all pictures.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Bilder, die einmal fehlschlagen, stoppen nicht mehr alle Bilder." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pictures that fail once no longer stop all pictures." } }
+      }
+    },
+    "whats_new.r12.line2" : {
+      "comment" : "What's new, line 2 of release 12 (M7-T157): Test 100 coffees waits while pictures are paused, so it tests the coffees instead of skipping them.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Test 100 Kaffees wartet, bis eine Bildpause endet, und überspringt keine Kaffees mehr." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Test 100 coffees waits while pictures are paused, so it tests coffees instead of skipping them." } }
+      }
+    },
     "whats_new.r11.line1" : {
       "comment" : "What's new, line 1 of release 11 (M7-T155): the Test 100 coffees row has a Start over button and a line with the counts.",
       "extractionState" : "manual",

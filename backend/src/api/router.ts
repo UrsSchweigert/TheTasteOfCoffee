@@ -548,8 +548,15 @@ const catalogueRoutes: Route[] = [
     handle: async ({ event, user, params, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       try {
-        return await getCataloguePicture(deps.pictures, user, params.image_id ?? '', (deps.now ?? defaultNow)());
+        // A write that raced another (the picture counter, hot when several pictures load at once) is repeated, as the
+        // other writes are (`attempt`). It wrote nothing, so repeating is safe; still racing, the picture is 503 (one
+        // picture unavailable), never 500, which would read as a failed request.
+        return await attempt(
+          () => getCataloguePicture(deps.pictures, user, params.image_id ?? '', (deps.now ?? defaultNow)()),
+          deps.retryDelayMs ?? jitteredDelay
+        );
       } catch (error) {
+        if (error instanceof WriteConflictError) return { result: empty(503), error: 'WriteConflictError' };
         // Only a deleted account (401) or a table failure (500) reaches here; the copy's own failures are 503 inside.
         return outcomeOf(error);
       }
