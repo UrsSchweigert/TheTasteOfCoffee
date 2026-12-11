@@ -17966,8 +17966,8 @@
       "comment" : "What's new, line 2 of release 14 (M7-T161): when the server no longer has a picture, the app asks for the coffee again, once.",
       "extractionState" : "manual",
       "localizations" : {
-        "de" : { "stringUnit" : { "state" : "translated", "value" : "Ist ein Bild auf dem Server nicht mehr da, fragt die App den Kaffee einmal neu nach." } },
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "When the server no longer has a picture, the app asks for the coffee again, once." } }
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Ist ein Bild nicht mehr da, fragt die App den Kaffee einmal neu nach." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "When a picture is gone, the app asks for the coffee again, once." } }
       }
     },
     "whats_new.r10.line1" : {
