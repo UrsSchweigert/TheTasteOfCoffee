@@ -9046,7 +9046,8 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Three tries that could not run hide the card for the session without a report (`NewTodayLooksTests.testThreeTriesThatCannotRunHideTheCardWithoutAReport`), and the library keeps the stock bag after three (`BagLookTests.testAMakeThatCannotRunIsTriedAgainOnlyAfterARetryAndStopsAfterThree`).
   - A colours-only look is drawn and poor, hidden from the Highlight (`NewTodayLooksTests.testAColoursOnlyLookIsDrawnButPoorAndHidden`); a look with a label is good (`testALookWithALabelIsGood`).
   - The counters follow the pictures (`NewTodayLooksTests.testTheCountersFollowThePictures`).
-  - What's new: a release entry in English and German, the text says Home or Highlight, never "title screen", if the diff check asks for it.
+  - What's new release 10 (`whats_new.r10.line1`, `line2`, English and German in the String Catalog; the diff check asked for it).
+  - Side effect to check on a phone: `NewTodayLooks.visible` is also used by the New today section, so a colours-only card leaves that section too, as a poor card already did (M7-T149).
 
 ### M7-T152 iOS: a bag whose package outline is not found gets a fallback look (the whole picture as its label, in a colour from the picture), which still counts as poor for the Highlight
 - status: needs-mac-verification (added 2026-12-11, owner decision of the same day; branch `task/m7-t152-look-fallback`, ios-engineer; unit tests of the touched classes on the Mac, no UI run)
