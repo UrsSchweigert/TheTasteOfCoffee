@@ -379,7 +379,14 @@ private struct HomeShelfPlank: View {
         return Button {
             open(item)
         } label: {
-            BagFigure(choice: choice, layout: layout.bag, title: item.title, score: item.score, photo: photo)
+            BagFigure(
+                choice: choice,
+                layout: layout.bag,
+                title: item.title,
+                score: item.score,
+                photo: photo,
+                popIn: looks.popIn(imageID: item.imageID, read: read, marker: prefix)
+            )
                 .accessibilityHidden(true)
                 .contentShape(Rectangle())
         }

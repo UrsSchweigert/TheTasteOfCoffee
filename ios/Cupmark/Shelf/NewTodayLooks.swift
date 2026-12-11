@@ -113,6 +113,21 @@ final class NewTodayLooks {
         imageID.flatMap { id in photos[id] }
     }
 
+    /// The pop-in source of the bag of `imageID` (M14-T60): the picture's key, and making while the picture is read or
+    /// its look made. Nothing is making without a reader (no picture loader: the stock bag stays) or once settled.
+    func popIn(imageID: String?, read: ReadPicture?, marker: String? = nil) -> BagPopInSource {
+        guard let imageID else {
+            return BagPopInSource(key: nil, making: false, marker: marker)
+        }
+        let making = read != nil
+            && looks[imageID] == nil
+            && photos[imageID] == nil
+            && !unusable.contains(imageID)
+            && !poor.contains(imageID)
+            && !gaveUp.contains(imageID)
+        return BagPopInSource(key: "picture:\(imageID)", making: making, marker: marker)
+    }
+
     /// The cards the Highlight shows (M7-T146, M7-T149): every card at once, as any bag, except a card whose look settled
     /// as poor on this phone (it leaves the shelf, prepared or not). A candidate (`lookUnchecked`) is also left out once
     /// its look settled as unusable, or when it has no picture. A card whose look is still pending stays, and a card

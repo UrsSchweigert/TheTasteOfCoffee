@@ -18010,6 +18010,22 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "The bags you can see on Home get their look first." } }
       }
     },
+    "whats_new.r17.line1" : {
+      "comment" : "What's new, line 1 of release 17 (M14-T60): a bag's look pops in with a short glow once it is ready.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Das Aussehen einer Tüte erscheint jetzt mit einem kurzen Leuchten, sobald es fertig ist, statt sich von selbst zu ändern." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A bag's look now pops in with a short glow once it is ready, instead of changing on its own." } }
+      }
+    },
+    "whats_new.r17.line2" : {
+      "comment" : "What's new, line 2 of release 17 (M14-T60): while a bag's look is made, its place shows a soft outline.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Solange das Aussehen einer Tüte entsteht, zeigt seine Stelle auf der Tüte einen weichen Umriss." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "While a bag's look is being made, its place on the bag shows a soft outline." } }
+      }
+    },
     "whats_new.r10.line1" : {
       "comment" : "What's new, line 1 of release 10 (M7-T154): a Highlight card whose package photo gives no good bag is left out; an unreadable photo is tried again.",
       "extractionState" : "manual",

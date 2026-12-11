@@ -1,0 +1,57 @@
+import XCTest
+
+/// The bag pop-in on the Home (M14-T60): a bag whose look is finished shows no ghost, also after the app goes to the
+/// background and comes back. The ghost is a DEBUG-only element `<prefix>-ghost` (`BagPopInMarker`), present only while
+/// a bag shows its ghost outline; the bags' looks come from the same fixture as the look tests.
+final class BagPopInUITests: XCTestCase {
+    /// The fixture of the look tests: the bags have their own label photo and a package look.
+    private static let lookArguments = ["-CupmarkUITestLabelPhoto", "-CupmarkUITestPackageLook"]
+    /// The UI-test switch that draws the markers of the bag views (`BagFigureMarker.argument`, DEBUG only).
+    private static let markers = "-CupmarkUITestBagMarkers"
+    private static let ghostIdentifier = "home-bag-ghost"
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+
+    @MainActor
+    func testAFinishedLookShowsNoGhostAfterTheAppComesBack() throws {
+        let app = UITestKit.launch(
+            screen: "shelf",
+            extraArguments: BagPopInUITests.lookArguments + [BagPopInUITests.markers]
+        )
+        let first = app.descendants(matching: .any).matching(identifier: "home-bag-tile").firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 30), "the Home shows no bag")
+
+        // The looks settle: no ghost stays on the page for two seconds in a row.
+        XCTAssertTrue(waitForNoGhost(app, seconds: 2, timeout: 60), "a bag with a finished look still shows its ghost")
+
+        // The app goes to the background and comes back: the finished bags show no ghost again, and nothing is replayed.
+        XCUIDevice.shared.press(.home)
+        Thread.sleep(forTimeInterval: 1)
+        app.activate()
+        XCTAssertTrue(first.waitForExistence(timeout: 30), "the Home is not back after the return")
+        XCTAssertTrue(waitForNoGhost(app, seconds: 3, timeout: 15), "a ghost came back after the app returned")
+    }
+
+    /// True when no ghost element is on the screen for `seconds` in a row, within `timeout`.
+    @MainActor
+    private func waitForNoGhost(_ app: XCUIApplication, seconds: TimeInterval, timeout: TimeInterval) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        var clearSince: Date?
+        while Date() < deadline {
+            let ghosts = app.descendants(matching: .any).matching(identifier: BagPopInUITests.ghostIdentifier).count
+            if ghosts == 0 {
+                let since = clearSince ?? Date()
+                clearSince = since
+                if Date().timeIntervalSince(since) >= seconds {
+                    return true
+                }
+            } else {
+                clearSince = nil
+            }
+            Thread.sleep(forTimeInterval: 0.25)
+        }
+        return false
+    }
+}

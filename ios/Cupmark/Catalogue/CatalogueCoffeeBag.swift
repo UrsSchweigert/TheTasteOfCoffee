@@ -41,7 +41,12 @@ struct CatalogueCoffeeBag: View {
     }
 
     var body: some View {
-        BagFigure(choice: choice, layout: CatalogueCoffeeBag.layout(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize), photo: photo)
+        BagFigure(
+            choice: choice,
+            layout: CatalogueCoffeeBag.layout(isAccessibilitySize: dynamicTypeSize.isAccessibilitySize),
+            photo: photo,
+            popIn: looks?.popIn(imageID: imageID, read: pictureReader, marker: "catalogue-coffee-page-bag") ?? .still
+        )
             .padding(.vertical, 8)
             .accessibilityElement(children: .ignore)
             .accessibilityHidden(true)

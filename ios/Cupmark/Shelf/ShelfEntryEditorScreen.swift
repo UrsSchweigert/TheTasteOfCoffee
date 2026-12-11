@@ -370,6 +370,14 @@ struct ShelfEntryEditorScreen: View {
         return model.store.bagLookLibrary.photo(of: localID)
     }
 
+    /// The pop-in of the top box's bag (M14-T60); still while adding.
+    private var graphicPopIn: BagPopInSource {
+        guard case .edit(let localID) = model.mode else {
+            return .still
+        }
+        return model.store.bagLookLibrary.popIn(of: localID)
+    }
+
     /// What the top box draws (M2-T177); nil while adding.
     private var graphicChoice: BagGraphicChoice? {
         guard case .edit(let localID) = model.mode else {
@@ -482,7 +490,8 @@ struct ShelfEntryEditorScreen: View {
                         layout: BagPackagePhotoSize.layout(screen: wholeScreen),
                         title: model.titleSummary.title(vocabulary: vocabulary, language: language),
                         score: bagScore,
-                        photo: graphicPhoto
+                        photo: graphicPhoto,
+                        popIn: graphicPopIn
                     )
                     .overlay(alignment: .bottomLeading) {
                         // UI tests only: which label the bag is drawn with.

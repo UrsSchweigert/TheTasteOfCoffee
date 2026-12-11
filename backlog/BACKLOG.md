@@ -10031,7 +10031,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Owner's phone check (a `human` issue): the Highlight bags show their package and name after opening and returning to Home.
 
 ### M14-T60 iOS: a bag's label pops in when its look is ready (a ghost while it is made, a short pulse of light)
-- status: todo
+- status: needs-mac-verification (built 2026-12-11 on branch `task/m14-t60-bag-pop-in`; the unit tests of the pop-in, the library and the release note and the UI test `BagPopInUITests` run on the Mac, see the report; waits for the reviewer and the owner's phone check). Release note 17.
 - owner: ios-engineer
 - batch: none (own branch; it touches the bag view every screen draws)
 - depends: M14-T59 (cached bags: finished looks from a 24 h cache, shown at once)
@@ -10047,4 +10047,4 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - All timing numbers and the particle cap are constants in one place (`BagPopInTiming`).
   - Unit tests of the state machine: ghost to popped, once per bag per session, no replay after background and foreground, off-screen arrival, failure without a ghost coming back, the Reduce Motion path, and the particle cap and burst budget.
   - UI test: a bag with a finished look shows no ghost, also after background and foreground; `-CupmarkNoParticles` skips the burst; `SmallPhoneLayoutUITests` and the smoke set pass.
-  - Owner's phone check (a `human` issue): the ghost and the pop on the Home and a coffee page with an empty look cache; no replay after switching apps.
+  - Owner's phone check (a `human` issue): on the Home and on a coffee page with an empty look cache, a bag shows a soft outline while its look is made, then its label pops in with a short glow, once; the bag screen's big bag pops in the same way; no replay after switching apps or screens; with Reduce Motion only a plain fade, no shimmer and no glow; VoiceOver says nothing new.

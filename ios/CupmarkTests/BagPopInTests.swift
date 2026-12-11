@@ -1,0 +1,251 @@
+import XCTest
+@testable import Cupmark
+
+/// The bag pop-in state machine, its ledger, the pulse budget and the pacing (M14-T60). The machine is driven by the
+/// same events the view sends: the input, the grace, the ghost's minimum time, the end of the pop, leaving the screen.
+@MainActor
+final class BagPopInTests: XCTestCase {
+    private var ledger: BagPopInLedger!
+
+    override func setUp() {
+        super.setUp()
+        ledger = BagPopInLedger()
+    }
+
+    override func tearDown() {
+        ledger = nil
+        super.tearDown()
+    }
+
+    // MARK: - The first frame
+
+    func testAFinishedLookAtFirstFrameIsShownWithNoGhostAndNoPop() {
+        let machine = BagPopInMachine(input: .finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown)
+        XCTAssertTrue(ledger.contains("picture:a"), "a shown look is remembered for the session")
+    }
+
+    func testAKeyAlreadyPoppedShowsAtOnceWhileMakingAndNoGhostIsDrawn() {
+        ledger.insert("picture:a")
+        let machine = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown)
+    }
+
+    func testAMakingBagStartsWaitingAndAStockBagWithNoPictureIsPlain() {
+        XCTAssertEqual(BagPopInMachine(input: .making, key: "own:1", ledger: ledger).phase, .waiting)
+        XCTAssertEqual(BagPopInMachine(input: .none, key: nil, ledger: ledger).phase, .plain)
+    }
+
+    // MARK: - Ghost, then pop
+
+    func testTheGhostShowsAfterTheGraceAndThePopFollowsTheMinimumTime() {
+        var machine = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        machine.graceElapsed()
+        XCTAssertEqual(machine.phase, .ghost)
+
+        // The look arrives while the ghost has not been on screen for its minimum time: it waits for it.
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .ghost, "no flicker: the ghost stays its minimum time")
+        XCTAssertFalse(ledger.contains("picture:a"), "nothing is popped before it pops")
+
+        machine.ghostShownLongEnough(ledger: ledger)
+        XCTAssertEqual(machine.phase, .popping(.label))
+        XCTAssertTrue(ledger.contains("picture:a"), "the key is in the ledger from the start of the pop")
+
+        machine.popEnded()
+        XCTAssertEqual(machine.phase, .shown)
+    }
+
+    func testALookThatArrivesAfterTheMinimumTimePopsAtOnce() {
+        var machine = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        machine.graceElapsed()
+        machine.ghostShownLongEnough(ledger: ledger)
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .popping(.label))
+    }
+
+    func testALookThatArrivesWithinTheGraceIsShownWithNoGhost() {
+        var machine = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown)
+        machine.graceElapsed()
+        XCTAssertEqual(machine.phase, .shown, "a shown bag never goes back to a ghost")
+    }
+
+    func testAWholePictureArrivesAsAPictureWithoutThePulse() {
+        var machine = BagPopInMachine(input: .making, key: "picture:b", ledger: ledger)
+        machine.graceElapsed()
+        machine.ghostShownLongEnough(ledger: ledger)
+        machine.receive(.finished(.picture), key: "picture:b", ledger: ledger)
+        XCTAssertEqual(machine.phase, .popping(.picture))
+        XCTAssertFalse(BagPopInKind.picture.pulses)
+        XCTAssertTrue(BagPopInKind.label.pulses)
+    }
+
+    // MARK: - Once per bag per session
+
+    func testOncePerSessionASecondBagOfTheSameKeyIsShownAtOnce() {
+        var first = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        first.graceElapsed()
+        first.ghostShownLongEnough(ledger: ledger)
+        first.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        first.popEnded()
+
+        // Another view of the same picture (a Highlight card, the coffee page) comes later: no ghost, no pop.
+        let second = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        XCTAssertEqual(second.phase, .shown)
+    }
+
+    func testAPopCutShortIsNotReplayedWhenTheBagComesBack() {
+        var machine = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        machine.graceElapsed()
+        machine.ghostShownLongEnough(ledger: ledger)
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .popping(.label))
+
+        machine.leftScreen()
+        XCTAssertEqual(machine.phase, .shown, "a pop cut short ends at once, shown finished")
+        machine.arrivedOnScreen()
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown, "coming back never replays the pop")
+    }
+
+    func testBackgroundAndForegroundDoNotRestartAFinishedBagOrReloadIt() {
+        var machine = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        machine.graceElapsed()
+        machine.ghostShownLongEnough(ledger: ledger)
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        machine.popEnded()
+
+        // The app goes to the background: the bag leaves the screen and comes back.
+        machine.leftScreen()
+        machine.arrivedOnScreen()
+        machine.graceElapsed()
+        machine.ghostShownLongEnough(ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown)
+    }
+
+    // MARK: - Off screen
+
+    func testALookThatArrivesOffScreenIsShownFinishedAndNeverPopped() {
+        var machine = BagPopInMachine(input: .making, key: "picture:a", ledger: ledger)
+        machine.graceElapsed()
+        machine.leftScreen()
+        machine.receive(.finished(.label), key: "picture:a", ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown)
+        XCTAssertTrue(ledger.contains("picture:a"))
+
+        machine.arrivedOnScreen()
+        XCTAssertEqual(machine.phase, .shown, "the pop is never saved up for later")
+    }
+
+    // MARK: - Failure
+
+    func testAFailedBagGoesPlainAndTheGhostNeverComesBack() {
+        var machine = BagPopInMachine(input: .making, key: "own:1", ledger: ledger)
+        machine.graceElapsed()
+        XCTAssertEqual(machine.phase, .ghost)
+        machine.receive(.none, key: "own:1", ledger: ledger)
+        XCTAssertEqual(machine.phase, .plain)
+
+        machine.receive(.making, key: "own:1", ledger: ledger)
+        machine.graceElapsed()
+        XCTAssertEqual(machine.phase, .plain, "a retry that is still being made does not bring the ghost back")
+    }
+
+    func testAFailureInTheGraceIsPlainWithNoGhost() {
+        var machine = BagPopInMachine(input: .making, key: "own:1", ledger: ledger)
+        machine.receive(.none, key: "own:1", ledger: ledger)
+        XCTAssertEqual(machine.phase, .plain)
+    }
+
+    func testAPlainBagPopsWhenARetryFinishesWhileOnScreen() {
+        var machine = BagPopInMachine(input: .none, key: "own:1", ledger: ledger)
+        machine.receive(.finished(.label), key: "own:1", ledger: ledger)
+        XCTAssertEqual(machine.phase, .popping(.label))
+    }
+
+    func testAStockBagWithoutAKeyNeverPops() {
+        var machine = BagPopInMachine(input: .making, key: nil, ledger: ledger)
+        machine.graceElapsed()
+        machine.ghostShownLongEnough(ledger: ledger)
+        machine.receive(.finished(.label), key: nil, ledger: ledger)
+        XCTAssertEqual(machine.phase, .shown)
+    }
+
+    func testTheKeyFollowsTheLatestLookSoTheLaterPopUsesIt() {
+        var machine = BagPopInMachine(input: .making, key: nil, ledger: ledger)
+        machine.graceElapsed()
+        machine.ghostShownLongEnough(ledger: ledger)
+        machine.receive(.finished(.label), key: "picture:c", ledger: ledger)
+        XCTAssertEqual(machine.phase, .popping(.label))
+        XCTAssertTrue(ledger.contains("picture:c"))
+    }
+
+    // MARK: - Reduce Motion
+
+    func testReduceMotionIsAPlainFadeWithNoShimmerAndNoPulse() {
+        let arrival = BagPopInStyle.arrival(kind: .label, reduceMotion: true, pulseSwitchedOn: true)
+        XCTAssertFalse(arrival.spring)
+        XCTAssertFalse(arrival.shimmers)
+        XCTAssertFalse(arrival.pulses)
+        XCTAssertEqual(BagPopInTiming.reduceMotionFade, 0.25)
+    }
+
+    func testWithoutReduceMotionALabelSpringsShimmersAndPulses() {
+        let arrival = BagPopInStyle.arrival(kind: .label, reduceMotion: false, pulseSwitchedOn: true)
+        XCTAssertTrue(arrival.spring)
+        XCTAssertTrue(arrival.shimmers)
+        XCTAssertTrue(arrival.pulses)
+        XCTAssertFalse(BagPopInStyle.arrival(kind: .label, reduceMotion: false, pulseSwitchedOn: false).pulses, "the launch switch")
+        XCTAssertFalse(BagPopInStyle.arrival(kind: .picture, reduceMotion: false, pulseSwitchedOn: true).pulses)
+    }
+
+    // MARK: - The pulse budget and the pacing
+
+    func testAtMostTwoPulsesAreOnScreenAtATime() {
+        let budget = BagPopInBudget()
+        XCTAssertTrue(budget.acquirePulse())
+        XCTAssertTrue(budget.acquirePulse())
+        XCTAssertFalse(budget.acquirePulse(), "a third pop pops without its pulse")
+        XCTAssertEqual(budget.pulsesOnScreen, 2)
+        budget.releasePulse()
+        XCTAssertTrue(budget.acquirePulse())
+        XCTAssertEqual(BagPopInTiming.maxPulses, 2)
+    }
+
+    func testPopsOfOneBatchComeStaggeredInReadingOrder() {
+        let budget = BagPopInBudget()
+        XCTAssertEqual(budget.reserveStart(now: 0), 0, accuracy: 0.0001)
+        XCTAssertEqual(budget.reserveStart(now: 0), BagPopInTiming.stagger, accuracy: 0.0001)
+        XCTAssertEqual(budget.reserveStart(now: 0.05), 2 * BagPopInTiming.stagger - 0.05, accuracy: 0.0001)
+        XCTAssertEqual(budget.reserveStart(now: 10), 0, accuracy: 0.0001, "a pop long after the last starts at once")
+    }
+
+    // MARK: - The ledger and the input
+
+    func testTheLedgerKeepsKeysUntilItIsCleared() {
+        XCTAssertFalse(ledger.contains("picture:x"))
+        ledger.insert("picture:x")
+        XCTAssertTrue(ledger.contains("picture:x"))
+        ledger.clear()
+        XCTAssertFalse(ledger.contains("picture:x"))
+    }
+
+    func testTheInputOfABagFollowsItsLookAndPicture() {
+        let source = BagPopInSource(key: "picture:a", making: true)
+        XCTAssertEqual(source.input(hasLook: true, lookHasLabel: true, hasPhoto: false), .finished(.label))
+        XCTAssertEqual(source.input(hasLook: true, lookHasLabel: true, hasPhoto: true), .finished(.label), "a front beats the whole picture")
+        XCTAssertEqual(source.input(hasLook: true, lookHasLabel: false, hasPhoto: true), .finished(.picture))
+        XCTAssertEqual(source.input(hasLook: false, lookHasLabel: false, hasPhoto: true), .finished(.picture))
+        XCTAssertEqual(source.input(hasLook: false, lookHasLabel: false, hasPhoto: false), .making)
+        XCTAssertEqual(BagPopInSource.still.input(hasLook: false, lookHasLabel: false, hasPhoto: false), .none)
+    }
+
+    func testTheTimingNumbersAreTheDesignsOnes() {
+        XCTAssertEqual(BagPopInTiming.grace, 0.15)
+        XCTAssertEqual(BagPopInTiming.ghostMinimum, 0.4)
+        XCTAssertEqual(BagPopInTiming.pulseDuration, 0.7)
+        XCTAssertEqual(BagPopInTiming.stagger, 0.12)
+    }
+}
