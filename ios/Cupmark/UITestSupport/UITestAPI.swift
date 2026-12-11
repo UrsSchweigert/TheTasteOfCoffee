@@ -401,7 +401,9 @@ enum UITestCataloguePickMode: String, Sendable {
             let large = ProcessInfo.processInfo.arguments.contains(UITestFixtures.packageLookArgument)
                 || ProcessInfo.processInfo.arguments.contains(UITestFixtures.plainProductShotArgument)
             let picture = large ? UITestFixtures.packageJPEG() : UITestFixtures.catalogueImageJPEG()
-            return parts[1] == UITestFixtures.pickPictureID ? (200, picture) : (404, Data())
+            UITestPictureRequests.record(parts[1])
+            let known = parts[1] == UITestFixtures.pickPictureID || parts[1].hasPrefix(UITestFixtures.manyPictureIDPrefix)
+            return known ? (200, picture) : (404, Data())
         case ("POST", "beans", 1):
             return encoded(UITestFixtures.pickBean(), status: 201)
         default:
@@ -430,6 +432,27 @@ enum UITestCatalogueMode: String, Sendable {
             return nil
         }
         return UITestCatalogueMode(rawValue: arguments[index + 1])
+    }
+}
+/// The picture requests the stub got for the made-up coffees of a roaster's list (M7-T148), read by the UI test through
+/// `UITestPictureRequestMarker`. The stub answers on a background queue, so the count is locked.
+enum UITestPictureRequests {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var manyCountValue = 0
+
+    static func record(_ imageID: String) {
+        guard imageID.hasPrefix(UITestFixtures.manyPictureIDPrefix) else {
+            return
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        manyCountValue += 1
+    }
+
+    static var manyCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return manyCountValue
     }
 }
 #endif

@@ -187,9 +187,10 @@ struct CatalogueRoasterPageScreen: View {
         .padding(.bottom, creditURL != nil && !dynamicTypeSize.isAccessibilitySize ? CompactActionButtonStyle.hitInset : 0)
     }
 
-    /// One compact row (M7-T105): a 40 pt picture, the name, one small line of labels, then the two small capsule buttons
-    /// under the text, with "Data by coffeeDB" beside the name and labels (under the buttons at accessibility text
-    /// sizes). No card box; the list's thin dividers separate the rows.
+    /// One compact row (M7-T105): the name, one small line of labels, then the two small capsule buttons under the text,
+    /// with "Data by coffeeDB" beside the name and labels (under the buttons at accessibility text sizes). No picture here:
+    /// the list asks the server for no picture (M7-T148, owner 2026-12-11); the coffee's page loads its own when it opens.
+    /// No card box; the list's thin dividers separate the rows.
     private func coffeeRow(_ coffee: API.CatalogueCoffee) -> some View {
         let labels = CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language)
         let spoken = CatalogueBrowse.line([coffee.name] + labels)
@@ -211,16 +212,14 @@ struct CatalogueRoasterPageScreen: View {
                 }
             }
         )
-        return HStack(alignment: .top, spacing: 8) {
-            CataloguePictureView(imageID: coffee.imageId, loader: context.pictures, style: .tile)
-            VStack(alignment: .leading, spacing: 0) {
-                coffeeTexts(coffee, labels: labels, spoken: spoken, identifier: identifier, creditURL: creditURL)
-                buttons
-                if let url = creditURL, dynamicTypeSize.isAccessibilitySize {
-                    CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit")
-                }
+        return VStack(alignment: .leading, spacing: 0) {
+            coffeeTexts(coffee, labels: labels, spoken: spoken, identifier: identifier, creditURL: creditURL)
+            buttons
+            if let url = creditURL, dynamicTypeSize.isAccessibilitySize {
+                CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
     }
 }

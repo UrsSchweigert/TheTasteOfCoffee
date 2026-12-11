@@ -627,6 +627,20 @@ enum UITestFixtures {
     /// coffees instead of 12, the length of the list that froze the app in build 100.
     static let longRoasterArgument = "-CupmarkUITestLongRoaster"
 
+    /// Launch argument (M7-T148): a hidden marker on screen shows how many picture requests the stub got for the made-up
+    /// coffees of a roaster's list (`manyPictureID`), so a UI test can see that the list asks for none.
+    static let pictureRequestsArgument = "-CupmarkUITestPictureRequests"
+
+    /// The picture of an extra coffee of a `many` list (M7-T148): a distinct id, so the stub can count its requests.
+    static func manyPictureID(_ index: Int) -> String {
+        manyID("Q", index)
+    }
+
+    /// The prefix every `manyPictureID` shares.
+    static var manyPictureIDPrefix: String {
+        String(manyPictureID(0).prefix(24))
+    }
+
     /// The coffees of a roaster's list in a `many` launch: 12, or 300 with `longRoasterArgument` (the first is the pick's own).
     static func roasterCoffeeCount(longList: Bool) -> Int {
         longList ? 300 : 12
@@ -643,6 +657,7 @@ enum UITestFixtures {
                     available: true,
                     vocabularyVersion: Vocabulary.version,
                     prefillAttributes: pickPrefill(),
+                    imageId: manyPictureID(index),
                     coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000001\(String(format: "%02d", index))"
                 ))
             }

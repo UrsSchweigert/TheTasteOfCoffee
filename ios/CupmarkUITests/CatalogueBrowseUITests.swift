@@ -196,25 +196,38 @@ final class CatalogueBrowseUITests: XCTestCase {
         XCTAssertFalse(element("catalogue-coffee-page-process-explanation", in: app).exists, "a value without a text has none")
     }
 
-    /// The picture (M7-T94): the stub serves a small JPEG for the fixture `image_id`, the row shows it, and so does the
-    /// coffee page. The row's text and its two buttons stay as they were.
+    /// The picture budget (M7-T148, owner 2026-12-11; ADR 0072, 200 picture reads a day per account): the roaster's list
+    /// of 300 made-up coffees asks the stub for no picture, though its rows carry picture ids; the coffee's own page asks
+    /// for its picture once it opens and shows it on the bag. The stub counts the requests for the list's coffees
+    /// (`ui-test-list-picture-requests`, `-CupmarkUITestPictureRequests`).
     @MainActor
-    func testThePictureShowsOnTheRowAndOnTheCoffeePage() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok", "-CupmarkUITestBagMarkers"])
-        openRoasterPage(app)
-        let picture = element("catalogue-picture", in: app)
-        XCTAssertTrue(picture.waitForExistence(timeout: 20), "the picture on the coffee row")
-        XCTAssertFalse(element("catalogue-picture-placeholder", in: app).exists, "no placeholder once the picture is there")
-        XCTAssertTrue(element("catalogue-browse-coffee-\(pickCoffee)", in: app).label.hasPrefix("Cupmark Pick Lot, "), "the row's text is unchanged")
-        XCTAssertTrue(app.buttons["catalogue-browse-coffee-\(pickCoffee)-add"].exists, "Add to shelf is unchanged")
+    func testTheRoasterListAsksForNoPictureAndTheCoffeePageAsksForItsOwn() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "mixed", "-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLongRoaster", "-CupmarkUITestEntitlement", "subscribed", "-CupmarkUITestRankings", "many", "-CupmarkUITestBagMarkers", "-CupmarkUITestPictureRequests"])
+        let marker = element("ui-test-list-picture-requests", in: app)
+        XCTAssertTrue(marker.waitForExistence(timeout: 20), "the picture request counter is shown")
 
-        let learn = app.buttons["catalogue-browse-coffee-\(pickCoffee)-learn"]
-        XCTAssertTrue(learn.exists)
-        learn.tap()
+        // The nearby strip's CoffeeDB roaster opens its page with the long list.
+        let roaster = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND NOT (identifier ENDSWITH %@)", "nearby-roaster-", "-credit")).firstMatch
+        XCTAssertTrue(UITestKit.scrollUntilHittable(roaster, in: app, attempts: 25), "the roaster tile of the strip is on screen")
+        roaster.tap()
+        XCTAssertTrue(element("catalogue-browse-roaster", in: app).waitForExistence(timeout: 20), "the roaster's page opened")
+        let firstRow = app.buttons["catalogue-browse-coffee-01JD0000000000000000000C01-learn"]
+        XCTAssertTrue(firstRow.waitForExistence(timeout: 20), "the roaster's coffees are listed")
+        // Scroll through part of the list: rows far down ask for nothing either.
+        for _ in 0..<6 {
+            UITestKit.scrollDown(app)
+        }
+        // Give any picture request of the rows a moment to reach the stub, then read the count.
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(marker.label, "0", "the list asks for no picture")
+
+        // The coffee's own page asks for its picture when it opens.
+        firstRow.tap()
         XCTAssertTrue(element("catalogue-coffee-page-name", in: app).waitForExistence(timeout: 15), "the coffee page did not open")
-        // The coffee page shows the coffee as a bag with its picture on it (M7-T111), not a plain picture.
         let onTheBag = NSPredicate(format: "identifier IN %@", ["catalogue-coffee-page-bag-label-front", "catalogue-coffee-page-bag-label-picture"])
         XCTAssertTrue(app.descendants(matching: .any).matching(onTheBag).firstMatch.waitForExistence(timeout: 30), "the picture on the bag at the top of the coffee page")
+        let loaded = expectation(for: NSPredicate(format: "label == '1'"), evaluatedWith: marker, handler: nil)
+        wait(for: [loaded], timeout: 15)
         XCTAssertFalse(element("catalogue-page-picture", in: app).exists, "no plain picture beside the bag")
         XCTAssertTrue(UITestKit.coffeePageCreditShown(in: app), "Data by coffeeDB stays")
     }
