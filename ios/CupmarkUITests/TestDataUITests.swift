@@ -45,4 +45,35 @@ final class TestDataUITests: XCTestCase {
         XCTAssertEqual(result.label, "Test data removed.")
         XCTAssertFalse(remove.isEnabled)
     }
+
+    /// "Test 100 coffees" (M7-T147): disabled with a note for a free account, one tap for a paid one, which ends with a line.
+    @MainActor
+    func testTheCoffeeTestRowIsPaidOnlyAndEndsWithALine() throws {
+        let free = UITestKit.launch(screen: "settings", extraArguments: ["-CupmarkUITestEntitlement", "free"])
+        try openTestData(free)
+        let start = UITestKit.element("test-data-look-start", in: free)
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        XCTAssertEqual(start.label, "Test 100 coffees")
+        XCTAssertFalse(start.isEnabled)
+        XCTAssertTrue(UITestKit.element("test-data-look-paid", in: free).exists)
+        free.terminate()
+
+        let paid = UITestKit.launch(screen: "settings", extraArguments: ["-CupmarkUITestEntitlement", "subscribed"])
+        try openTestData(paid)
+        let paidStart = UITestKit.element("test-data-look-start", in: paid)
+        XCTAssertTrue(paidStart.waitForExistence(timeout: 10))
+        let enabled = NSPredicate(format: "isEnabled == true")
+        expectation(for: enabled, evaluatedWith: paidStart)
+        waitForExpectations(timeout: 10)
+        paidStart.tap()
+        XCTAssertTrue(UITestKit.element("test-data-look-result", in: paid).waitForExistence(timeout: 30), "no finish line")
+    }
+
+    @MainActor
+    private func openTestData(_ app: XCUIApplication) throws {
+        let row = UITestKit.element("settings-test-data", in: app)
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, attempts: 25), "the Test data row is not in reach")
+        row.tap()
+    }
 }

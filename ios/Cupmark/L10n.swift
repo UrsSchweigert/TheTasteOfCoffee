@@ -869,6 +869,13 @@ enum L10n {
     static var testDataAlreadyThere: LocalizedStringKey { "test_data.already_there" }
     static var testDataRemoved: LocalizedStringKey { "test_data.removed" }
     static var testDataFailed: LocalizedStringKey { "test_data.failed" }
+    static var testDataLookStart: LocalizedStringKey { "test_data.look.start" }
+    static var testDataLookStop: LocalizedStringKey { "test_data.look.stop" }
+    static func testDataLookNoneText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.none", bundle: bundle) }
+    static var testDataLookPaid: LocalizedStringKey { "test_data.look.paid" }
+    static func testDataLookProgress(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.progress \(done) \(total)", bundle: bundle) }
+    static func testDataLookFinished(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.finished \(done) \(total)", bundle: bundle) }
+    static func testDataLookStopped(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.stopped \(done) \(total)", bundle: bundle) }
     /// "2 test bags, 9 brews"; the catalog value places the two numbers, both `%@`.
     static func testDataSummary(_ bags: String, _ brews: String, bundle: Bundle = .main) -> String { String(localized: "test_data.summary \(bags) \(brews)", bundle: bundle) }
     // The lines of each release of `WhatsNew/WhatsNewNotes.json` (M14-T55); the screen reads them by the file's keys.

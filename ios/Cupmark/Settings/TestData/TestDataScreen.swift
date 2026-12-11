@@ -7,8 +7,14 @@ import SwiftUI
 struct TestDataScreen: View {
     @State private var model: TestDataModel
     @State private var isConfirmingRemoval = false
+    @State private var lookTest: HighlightBulkTest?
+    @State private var isPaid = false
+    @Environment(\.apiClient) private var apiClient
+    @Environment(\.entitlementProvider) private var entitlementProvider
+    private let store: AccountStore
 
     init(store: AccountStore) {
+        self.store = store
         _model = State(initialValue: TestDataModel(store: store))
     }
 
@@ -56,6 +62,7 @@ struct TestDataScreen: View {
                 }
             }
             .cardRow()
+            lookTestSection
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
@@ -75,6 +82,89 @@ struct TestDataScreen: View {
         .onAppear {
             model.reload()
         }
+        .task {
+            isPaid = await entitlementProvider?.current().canAddOrEditPaidContent() ?? false
+            if let apiClient, lookTest == nil {
+                lookTest = Self.makeLookTest(store: store, client: apiClient)
+            }
+        }
+        .onDisappear {
+            lookTest?.stop()
+        }
+    }
+
+    /// "Test 100 coffees" (M7-T147): paid accounts only, one tap, progress, a Stop button and a finish line.
+    @ViewBuilder
+    private var lookTestSection: some View {
+        Section {
+            if let lookTest, lookTest.isRunning {
+                Text(L10n.testDataLookProgress(String(lookTest.done), String(lookTest.total)))
+                    .accessibilityIdentifier("test-data-look-progress")
+                Button {
+                    lookTest.stop()
+                } label: {
+                    Label {
+                        Text(L10n.testDataLookStop)
+                    } icon: {
+                        ThemeIcon(.system("stop.circle"), family: .row)
+                    }
+                    .foregroundStyle(Theme.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+                }
+                .accessibilityIdentifier("test-data-look-stop")
+            } else {
+                Button {
+                    lookTest?.start()
+                } label: {
+                    Label {
+                        Text(L10n.testDataLookStart)
+                    } icon: {
+                        ThemeIcon(.system("checkmark.seal"), family: .row)
+                    }
+                    .foregroundStyle(isPaid ? Theme.textPrimary : Theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+                }
+                .disabled(!isPaid || lookTest == nil)
+                .accessibilityIdentifier("test-data-look-start")
+                if !isPaid {
+                    Text(L10n.testDataLookPaid)
+                        .secondaryText()
+                        .accessibilityIdentifier("test-data-look-paid")
+                }
+                if let lookTest, case .finished(let stopped) = lookTest.phase {
+                    Text(finishLine(lookTest, stopped: stopped))
+                        .accessibilityIdentifier("test-data-look-result")
+                }
+            }
+        }
+        .cardRow()
+    }
+
+    private func finishLine(_ test: HighlightBulkTest, stopped: Bool) -> String {
+        if stopped {
+            return L10n.testDataLookStopped(String(test.done), String(test.total))
+        }
+        if test.total == 0 || test.done == 0 {
+            return L10n.testDataLookNoneText()
+        }
+        return L10n.testDataLookFinished(String(test.done), String(test.total))
+    }
+
+    /// The test's parts: the session's pictures and looks, the report, and the day ledger (this phone only).
+    @MainActor
+    private static func makeLookTest(store: AccountStore, client: APIClient) -> HighlightBulkTest {
+        let ledger = HighlightDayLedger()
+        let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
+        let pictures = store.catalogueSession.pictures(reading: client)
+        return HighlightBulkTest(
+            ledger: ledger,
+            reporter: HighlightLookReporter(ledger: ledger, send: HighlightLookReporter.live(client: client)),
+            looks: looks,
+            read: { id in await pictures.data(for: id) },
+            fetch: { (try? await client.getCatalogueDaily())?.lookCandidates ?? [] }
+        )
     }
 
     private var resultLine: LocalizedStringKey? {

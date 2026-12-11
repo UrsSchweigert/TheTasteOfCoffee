@@ -17542,6 +17542,62 @@
         }
       }
     },
+    "test_data.look.start" : {
+      "comment" : "Button of the test data screen: tests the bag looks of up to 100 coffees of the Highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "100 Kaffees testen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Test 100 coffees" } }
+      }
+    },
+    "test_data.look.stop" : {
+      "comment" : "Button that stops the running test of coffees.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Stopp" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stop" } }
+      }
+    },
+    "test_data.look.progress %@ %@" : {
+      "comment" : "Progress of the coffee test: coffees tested, then coffees to test.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ von %2$@" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "%1$@ of %2$@" } }
+      }
+    },
+    "test_data.look.finished %@ %@" : {
+      "comment" : "Finish line of the coffee test: coffees tested, then coffees the server offered to test.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Fertig: %1$@ von %2$@ Kaffees getestet." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done: %1$@ of %2$@ coffees tested." } }
+      }
+    },
+    "test_data.look.stopped %@ %@" : {
+      "comment" : "Line after the coffee test was stopped: coffees tested, then coffees to test.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Gestoppt bei %1$@ von %2$@. Ein weiterer Tipp macht weiter." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Stopped at %1$@ of %2$@. Tap again to go on." } }
+      }
+    },
+    "test_data.look.none" : {
+      "comment" : "Finish line of the coffee test when there is no coffee left to test.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Keine Kaffees zum Testen übrig." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No coffees left to test." } }
+      }
+    },
+    "test_data.look.paid" : {
+      "comment" : "Note under the coffee test button for an account without the paid tier.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Der Test braucht ein Abo oder die Testphase." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "The test needs a subscription or the trial." } }
+      }
+    },
     "settings.whats_new" : {
       "comment" : "Row in the About group of Settings that opens \"What's new\" again.",
       "extractionState" : "manual",
