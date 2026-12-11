@@ -14,6 +14,10 @@ final class HighlightDayLedger: @unchecked Sendable {
     private static let bulkKey = "cupmark.highlight.bulk"
     /// The row tests at most this many coffees on a phone.
     static let bulkLimit = 100
+    /// The version of the rule that decides a look is good (M7-T154: a real photo label is needed). When the stored version
+    /// is older, the tried ids are cleared once so that every coffee is tested again under the new rule (M7-T155).
+    static let ruleVersion = 2
+    private static let ruleKey = "cupmark.highlight.rule"
 
     private let defaults: UserDefaults
     private let now: () -> Date
@@ -24,6 +28,31 @@ final class HighlightDayLedger: @unchecked Sendable {
         self.defaults = defaults
         self.now = now
         self.calendar = calendar
+        migrateRuleIfNeeded()
+    }
+
+    /// Clears the tried ids once when the stored rule version is older than `ruleVersion`, then stores the new version.
+    /// Reports already sent to the server are not touched.
+    private func migrateRuleIfNeeded() {
+        lock.lock()
+        defer {
+            lock.unlock()
+        }
+        guard defaults.integer(forKey: HighlightDayLedger.ruleKey) < HighlightDayLedger.ruleVersion else {
+            return
+        }
+        defaults.removeObject(forKey: HighlightDayLedger.bulkKey)
+        defaults.removeObject(forKey: HighlightDayLedger.triedKey)
+        defaults.set(HighlightDayLedger.ruleVersion, forKey: HighlightDayLedger.ruleKey)
+    }
+
+    /// "Start over" on the Test data row (M7-T155): forgets the coffees tried by the row and by today's idle tests, so
+    /// they can be tested again. The reports already sent stay.
+    func startOver() {
+        locked {
+            defaults.removeObject(forKey: HighlightDayLedger.bulkKey)
+            defaults.removeObject(forKey: HighlightDayLedger.triedKey)
+        }
     }
 
     /// The ids reported today.

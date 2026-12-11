@@ -131,6 +131,20 @@ struct TestDataScreen: View {
                 }
                 .disabled(!isPaid || lookTest == nil)
                 .accessibilityIdentifier("test-data-look-start")
+                Button {
+                    lookTest?.startOver()
+                } label: {
+                    Label {
+                        Text(L10n.testDataLookStartOver)
+                    } icon: {
+                        ThemeIcon(.art(.reset), family: .row)
+                    }
+                    .foregroundStyle(isPaid ? Theme.textPrimary : Theme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+                }
+                .disabled(!isPaid || lookTest == nil)
+                .accessibilityIdentifier("test-data-look-start-over")
                 if !isPaid {
                     Text(L10n.testDataLookPaid)
                         .secondaryText()
@@ -139,6 +153,11 @@ struct TestDataScreen: View {
                 if let lookTest, case .finished(let stopped) = lookTest.phase {
                     Text(finishLine(lookTest, stopped: stopped))
                         .accessibilityIdentifier("test-data-look-result")
+                    if let offered = lookTest.offered {
+                        Text(L10n.testDataLookCounts(String(offered), String(lookTest.alreadyTested), String(lookTest.newCount)))
+                            .secondaryText()
+                            .accessibilityIdentifier("test-data-look-counts")
+                    }
                 }
             }
         }
@@ -180,11 +199,14 @@ struct TestDataScreen: View {
     }
 
     private func finishLine(_ test: HighlightBulkTest, stopped: Bool) -> String {
+        if test.fetchFailed {
+            return L10n.testDataLookFailedText()
+        }
         if stopped {
             return L10n.testDataLookStopped(String(test.done), String(test.total))
         }
         if test.total == 0 || test.done == 0 {
-            return L10n.testDataLookNoneText()
+            return test.allOfferedAlreadyTested ? L10n.testDataLookAllTriedText() : L10n.testDataLookNoneText()
         }
         return L10n.testDataLookFinished(String(test.done), String(test.total))
     }

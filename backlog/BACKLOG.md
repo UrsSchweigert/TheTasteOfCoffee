@@ -9032,6 +9032,20 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - owner: ios-engineer
 - cause/fix: every row of a roaster's coffee list asked `GET /catalogue_pictures/{image_id}` (ADR 0072, 200 a day per account); the row now shows no picture (name and facts as before), and only the coffee's page loads its picture when it opens. The "Add to shelf" pick list is unchanged.
 
+### M7-T155 iOS: the Test 100 row forgets the coffees tested on this phone (rule version 2, "Start over", counts line)
+- status: needs-mac-verification (added 2026-12-11, owner's phone report: "No coffees left to test." after the server flags were wiped; branch `task/m7-t155-bulk-reset`, ios-engineer; unit tests of the touched areas on the Mac, no UI run)
+- owner: ios-engineer
+- decision: owner, 2026-12-11. The phone kept the coffees it had tested (`HighlightDayLedger.bulkTried` and the daily `tried` set), so after the server's flags were wiped the row still skipped them all.
+- fix: `HighlightDayLedger.ruleVersion` (2) in the existing `UserDefaults` storage (`cupmark.highlight.rule`). When the stored version is older, the ledger clears `bulkTried` and `tried` once and stores the version. `startOver()` clears both lists (not the reports already sent). The Test data row gets a second button "Start over" (de "Von vorn beginnen", `test-data-look-start-over`), 44pt target, only when not running. A run that found candidates and skipped all of them says "All offered coffees were already tested on this phone. Tap Start over to test them again."; a run with nothing offered keeps "No coffees left to test.".
+- counts: after each run the row shows "Server offered N coffees, M already tested on this phone, K new." (`test-data-look-counts`, numbers only). A failed fetch shows the failure text (`test_data.look.failed`) instead of the finish line. `HighlightBulkTest` publishes `offered`, `alreadyTested`, `newCount`, `fetchFailed`.
+- open: reports sent today for a coffee stay in the day's reported set, so a re-test on the same day does not send that coffee again. Owner decision if needed.
+- no contract change, no server change, no new UserDefaults file, the 100 limit unchanged.
+- acceptance:
+  - The rule version clears the tried ids once and then keeps them (`HighlightLookReportsTests.testTheRuleVersionClearsTheTriedIdsOnceAndThenKeepsThem`).
+  - Start over clears both lists and keeps the reports (`testStartOverClearsTheTriedIdsButNotTheReports`, `testStartOverResetsTheRowAndTheRowTestsAgain`).
+  - The message variants: all already tested, nothing offered, something left (`testNothingOfferedIsNotAllAlreadyTested`, `testSomethingLeftIsNotAllAlreadyTested`), the counts (`testTheCountsAreWhatTheServerOfferedAndWhatThePhoneSkipped`), a failed fetch (`testAFailedFetchIsReportedAsAFailureNotAsNoneOffered`).
+  - The 100 limit holds (`testTheRowStopsAtOneHundredAndReportsEachCoffeeOnce`).
+
 ### M7-T154 iOS: a bag look that cannot run is not a stock bag for good; a failed outline request is the fallback look; a good look needs a photo label; a "Bag looks" counter row on Test data
 - status: needs-mac-verification (added 2026-12-11, owner's phone report on build 107 and owner decision of the same day; branch `task/m7-t154-look-errors`, ios-engineer; unit tests of the touched areas on the Mac, no UI run)
 - owner: ios-engineer

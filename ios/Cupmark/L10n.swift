@@ -871,6 +871,10 @@ enum L10n {
     static var testDataFailed: LocalizedStringKey { "test_data.failed" }
     static var testDataLookStart: LocalizedStringKey { "test_data.look.start" }
     static var testDataLookStop: LocalizedStringKey { "test_data.look.stop" }
+    static var testDataLookStartOver: LocalizedStringKey { "test_data.look.start_over" }
+    static func testDataLookAllTriedText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.all_tried", bundle: bundle) }
+    static func testDataLookCounts(_ offered: String, _ alreadyTested: String, _ new: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.counts \(offered) \(alreadyTested) \(new)", bundle: bundle) }
+    static func testDataLookFailedText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.failed", bundle: bundle) }
     static func testDataLookNoneText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.none", bundle: bundle) }
     static var testDataLookPaid: LocalizedStringKey { "test_data.look.paid" }
     static func testDataLookProgress(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.progress \(done) \(total)", bundle: bundle) }

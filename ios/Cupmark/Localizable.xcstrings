@@ -17770,6 +17770,38 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "No coffees left to test." } }
       }
     },
+    "test_data.look.start_over" : {
+      "comment" : "Button of the test data screen: forgets the coffees tested on this phone so that they can be tested again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Von vorn beginnen" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Start over" } }
+      }
+    },
+    "test_data.look.all_tried" : {
+      "comment" : "Finish line of the coffee test when the server offered coffees and all of them were already tested on this phone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Alle angebotenen Kaffees wurden auf diesem Telefon schon getestet. Tippe auf Von vorn beginnen, um sie erneut zu testen." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All offered coffees were already tested on this phone. Tap Start over to test them again." } }
+      }
+    },
+    "test_data.look.counts %@ %@ %@" : {
+      "comment" : "Line after each run of the coffee test: coffees the server offered, how many this phone already tested, how many are new. Numbers only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Der Server hat %1$@ Kaffees angeboten, %2$@ davon hat dieses Telefon schon getestet, %3$@ sind neu." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Server offered %1$@ coffees, %2$@ already tested on this phone, %3$@ new." } }
+      }
+    },
+    "test_data.look.failed" : {
+      "comment" : "Line of the coffee test when the server could not be asked for the coffees to test.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Das hat nicht geklappt. Bitte versuche es noch einmal." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "That did not work. Please try again." } }
+      }
+    },
     "test_data.look.paid" : {
       "comment" : "Note under the coffee test button for an account without the paid tier.",
       "extractionState" : "manual",

@@ -268,4 +268,127 @@ final class HighlightLookReportsTests: XCTestCase {
         let model = NewTodayModel()
         XCTAssertTrue(model.lookCandidates.isEmpty)
     }
+
+    // MARK: - Rule version and "Start over" (M7-T155)
+
+    private static let ruleKey = "cupmark.highlight.rule"
+
+    /// A ledger on one suite, so that a second ledger sees what the first one wrote (an app launch).
+    private func ledgerOnSuite(_ name: String) -> HighlightDayLedger {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? calendar.timeZone
+        let clock = clock
+        return HighlightDayLedger(defaults: UserDefaults(suiteName: name) ?? .standard, now: { clock.now }, calendar: calendar)
+    }
+
+    func testTheRuleVersionClearsTheTriedIdsOnceAndThenKeepsThem() {
+        let name = "cupmark.tests.highlight.\(UUID().uuidString)"
+        suites.append(name)
+        let defaults = UserDefaults(suiteName: name) ?? .standard
+        let first = ledgerOnSuite(name)
+        XCTAssertTrue(first.markBulkTried("c1"))
+        XCTAssertTrue(first.markTried("c2"))
+        // An install from before the rule version: no version stored, the old ids are there.
+        defaults.removeObject(forKey: Self.ruleKey)
+        let migrated = ledgerOnSuite(name)
+        XCTAssertEqual(defaults.integer(forKey: Self.ruleKey), HighlightDayLedger.ruleVersion)
+        XCTAssertEqual(HighlightDayLedger.ruleVersion, 2)
+        XCTAssertTrue(migrated.bulkTried.isEmpty, "the old row ids are cleared")
+        XCTAssertTrue(migrated.tried.isEmpty, "the old daily ids are cleared")
+        XCTAssertTrue(migrated.markBulkTried("c1"))
+        XCTAssertTrue(migrated.markTried("c2"))
+        // The next launch at the same version clears nothing.
+        let later = ledgerOnSuite(name)
+        XCTAssertEqual(later.bulkTried, ["c1"])
+        XCTAssertEqual(later.tried, ["c2"])
+    }
+
+    func testStartOverClearsTheTriedIdsButNotTheReports() {
+        let ledger = ledger()
+        XCTAssertTrue(ledger.markBulkTried("c1"))
+        XCTAssertTrue(ledger.markTried("c2"))
+        XCTAssertTrue(ledger.markReported("c3"))
+        ledger.startOver()
+        XCTAssertTrue(ledger.bulkTried.isEmpty)
+        XCTAssertTrue(ledger.tried.isEmpty)
+        XCTAssertEqual(ledger.remainingBudget, HighlightDayLedger.dailyBudget)
+        XCTAssertTrue(ledger.markBulkTried("c1"), "a coffee can be tried again")
+        XCTAssertFalse(ledger.markReported("c3"), "a report already sent stays counted")
+    }
+
+    func testStartOverResetsTheRowAndTheRowTestsAgain() async {
+        let sent = Sent()
+        let ledger = ledger()
+        for index in 0..<5 {
+            XCTAssertTrue(ledger.markTried("c\(index)"))
+        }
+        let test = bulk(ledger, sent: sent, offered: candidates(0..<5))
+        await test.run()
+        XCTAssertTrue(test.allOfferedAlreadyTested)
+        XCTAssertEqual(test.done, 0)
+        XCTAssertEqual(test.total, 0)
+        XCTAssertTrue(sent.all.isEmpty)
+        test.startOver()
+        XCTAssertFalse(test.allOfferedAlreadyTested)
+        XCTAssertEqual(test.done, 0)
+        XCTAssertEqual(test.total, HighlightDayLedger.bulkLimit)
+        XCTAssertEqual(test.phase, .idle)
+        XCTAssertTrue(ledger.tried.isEmpty)
+        await test.run()
+        XCTAssertEqual(test.done, 5)
+        XCTAssertEqual(test.total, 5)
+        await waitForSent(sent, count: 5)
+        XCTAssertEqual(Set(sent.all).count, 5)
+    }
+
+    func testNothingOfferedIsNotAllAlreadyTested() async {
+        let test = bulk(ledger(), sent: Sent(), offered: [])
+        await test.run()
+        XCTAssertFalse(test.allOfferedAlreadyTested)
+        XCTAssertEqual(test.done, 0)
+        XCTAssertEqual(test.total, 0)
+    }
+
+    func testSomethingLeftIsNotAllAlreadyTested() async {
+        let ledger = ledger()
+        XCTAssertTrue(ledger.markBulkTried("c0"))
+        let test = bulk(ledger, sent: Sent(), offered: candidates(0..<3))
+        await test.run()
+        XCTAssertFalse(test.allOfferedAlreadyTested)
+        XCTAssertEqual(test.total, 3)
+    }
+
+    func testTheCountsAreWhatTheServerOfferedAndWhatThePhoneSkipped() async {
+        let ledger = ledger()
+        XCTAssertTrue(ledger.markBulkTried("c1"))
+        XCTAssertTrue(ledger.markTried("c2"))
+        let test = bulk(ledger, sent: Sent(), offered: candidates(0..<5))
+        XCTAssertNil(test.offered, "nothing is shown before a run")
+        await test.run()
+        XCTAssertEqual(test.offered, 5)
+        XCTAssertEqual(test.alreadyTested, 2)
+        XCTAssertEqual(test.newCount, 3)
+        XCTAssertFalse(test.fetchFailed)
+        XCTAssertFalse(test.allOfferedAlreadyTested)
+    }
+
+    func testAFailedFetchIsReportedAsAFailureNotAsNoneOffered() async {
+        let test = HighlightBulkTest(ledger: ledger(), reporter: reporter(ledger(), sent: Sent()), looks: NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision())), read: { _ in Data([1]) }, fetch: { nil })
+        await test.run()
+        XCTAssertTrue(test.fetchFailed)
+        XCTAssertNil(test.offered)
+        XCTAssertFalse(test.allOfferedAlreadyTested)
+        XCTAssertEqual(test.phase, .finished(stopped: false))
+    }
+
+    func testStartOverClearsTheCounts() async {
+        let test = bulk(ledger(), sent: Sent(), offered: candidates(0..<3))
+        await test.run()
+        XCTAssertEqual(test.offered, 3)
+        test.startOver()
+        XCTAssertNil(test.offered)
+        XCTAssertEqual(test.alreadyTested, 0)
+        XCTAssertEqual(test.newCount, 0)
+        XCTAssertFalse(test.fetchFailed)
+    }
 }
