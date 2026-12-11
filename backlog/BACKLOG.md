@@ -9060,7 +9060,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Phone check (owner, a build is needed): a catalogue coffee with a fallback look shows its picture on its shelf bag.
 
 ### M7-T163 Operator tool: move the Highlight flags from dev to prod (export and guarded import), and the prod pool before launch
-- status: done for the tool (built 2026-12-11, branch `task/m7-t163-seed-flags-prod`, no PR); the prod run is needs-owner (the owner's approval each time; the permission for the prod table is the owner's to apply)
+- status: done (the tool, built 2026-12-11, reviewed; 28 node tests); the prod run is needs-owner (the owner's approval each time; the permission for the prod table is the owner's to apply)
 - owner: lead (owner request 2026-12-11; ADR 0095 addendum M7-T163)
 - why: the good flags of the dev "Test 100 coffees" runs are the Highlight pool. The prod pool should hold about 30 good coffees before launch, so the first user always gets a checked list of three.
 - what: `scripts/highlight-pool-transfer.mjs`. `export --out <file>` reads the dev flag partition (read only) and writes the flag fields only (no user id, no device id, no text); refuses with no good flag. `import --file <file> --stage dev|prod` validates and dry-runs by default; `--apply` writes with a per-flag guard (only over no flag, or over a phones flag that is strictly older; an operator flag is never overwritten); prod also needs `--i-have-the-owners-approval`; only `cupmark-dev-main` and `cupmark-prod-main` are ever touched.

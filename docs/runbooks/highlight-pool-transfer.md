@@ -1,6 +1,6 @@
 # Runbook: moving the Highlight pool from dev to prod
 
-Owner runbook for the Highlight flags (ADR 0095, addendum M7-T163). The tool is `scripts/highlight-pool-transfer.mjs`. It moves only the flags (one per catalogue coffee: id, good or poor, source phones or operator, time, the CoffeeDB ids and the roaster slug the daily rule needs). No user id, no device id, no text.
+Owner runbook for the Highlight flags (ADR 0095, addendum M7-T163). The tool is `scripts/highlight-pool-transfer.mjs`. It moves only the flags (one per catalogue coffee: id, good or poor, source phones or operator, time, the CoffeeDB ids and the roaster slug the daily rule needs). No user id, no device id, no text. Poor flags are moved too: a poor flag keeps that coffee out of the pool on prod, as it does on dev.
 
 ## Why
 
