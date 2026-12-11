@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.28.1
+  version: 0.30.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -516,10 +516,25 @@ paths:
         section. 429 as for the pick flow (the caller's own limit; the build
         itself is not counted against any caller). No request body and no query
         parameter (Germany only; a country_id is a proposed later addition,
-        ADR 0073 point 1.8). Nothing about any user is read or returned. Show
+        ADR 0073 point 1.8). Paid since ADR 0093: 403 entitlement_required
+        before any lookup. Since 0.30.0 (ADR 0095 addendum) the answer also
+        carries look_candidates, coffees for the phone to test, and the
+        prepared list may be topped up with unflagged coffees marked
+        look_unchecked. Nothing about any user is read or returned. Show
         each coffee with its roaster and the per-record credit "Data by
         coffeeDB". Answers carry CoffeeDB text and are Cache-Control private,
         no-store.
+      parameters:
+        - name: country_id
+          in: query
+          required: false
+          description: >-
+            Since 0.29.0 (ADR 0095). The country the person's device region
+            maps to, from GET /roaster_countries. Absent, or a country with no
+            vetted coffee, gives the default list (Germany). Never a country
+            code.
+          schema:
+            $ref: '#/components/schemas/Id'
       responses:
         '200':
           description: The coffees of the day, possibly fewer than three or none.
@@ -531,10 +546,50 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
         '429':
           $ref: '#/components/responses/CatalogueTooManyRequests'
         '503':
           $ref: '#/components/responses/CoffeeDbUnavailable'
+
+  /catalogue_coffees/{catalogue_coffee_id}/look_result:
+    put:
+      operationId: putCatalogueCoffeeLookResult
+      summary: A phone reports whether the bag look of a coffee's picture worked (ADR 0095 addendum, paid).
+      description: >-
+        Since 0.30.0 (M7-T146, ADR 0095 addendum of 2026-12-11). After a phone
+        tried to make the bag look of the coffee's picture it reports one
+        closed fact: good or poor. Paid as the Highlight is (ADR 0093): a
+        caller who is not trial or subscribed gets 403 entitlement_required
+        before anything is read or written. The server keeps only the latest
+        result and its time per coffee, with no user id and no device id; one
+        report from one phone is enough, and the newest report wins. A coffee
+        the operator flagged by hand keeps the operator's flag (the report
+        is answered 204 and changes nothing). Idempotent. Per-account limit of
+        30 reports a day (UTC): more answer 429. 404 when the coffee is
+        unknown or no longer known to the server. No body in the answer.
+      parameters:
+        - $ref: '#/components/parameters/CatalogueCoffeeIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LookResultReport'
+      responses:
+        '204':
+          description: Recorded, or ignored because the operator's flag stands.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /catalogue_coffees/{catalogue_coffee_id}:
     get:
@@ -3046,6 +3101,43 @@ components:
           $ref: '#/components/schemas/CatalogueCoffee'
         roaster:
           $ref: '#/components/schemas/RoasterSummary'
+        look_unchecked:
+          description: >-
+            Since 0.30.0 (ADR 0095 addendum). True for a coffee the server
+            added to top the list up to three because the pool has fewer than
+            three good coffees: nobody has flagged it. The phone tries its look
+            and leaves it out when the look fails, reporting poor. Absent
+            means flagged good.
+          type: boolean
+
+    HighlightQuality:
+      x-api-enum: highlight_quality
+      description: Whether the coffee's picture makes a good bag (ADR 0095). A closed two-value id.
+      type: string
+      enum: [good, poor]
+
+    LookResultReport:
+      description: The request of PUT /catalogue_coffees/{catalogue_coffee_id}/look_result (ADR 0095 addendum).
+      type: object
+      additionalProperties: false
+      required: [result]
+      properties:
+        result:
+          $ref: '#/components/schemas/HighlightQuality'
+
+    HighlightLookCandidate:
+      description: >-
+        A coffee for the phone to test (since 0.30.0, ADR 0095 addendum): the
+        coffee id and the id of its picture, which the phone fetches with GET
+        /catalogue_pictures/{image_id}. Ids only, response only.
+      type: object
+      additionalProperties: false
+      required: [catalogue_coffee_id, image_id]
+      properties:
+        catalogue_coffee_id:
+          $ref: '#/components/schemas/Id'
+        image_id:
+          $ref: '#/components/schemas/Id'
 
     CatalogueDaily:
       description: >-
@@ -3066,6 +3158,26 @@ components:
           maxItems: 3
           items:
             $ref: '#/components/schemas/CatalogueDailyItem'
+        country_id:
+          description: >-
+            Since 0.29.0 (ADR 0095). The country the list was prepared for;
+            absent when the server serves no country list.
+          $ref: '#/components/schemas/Id'
+        is_default_list:
+          description: >-
+            Since 0.29.0 (ADR 0095). True when the default list was served
+            because the asked country has no vetted coffee, or none was asked.
+          type: boolean
+        look_candidates:
+          description: >-
+            Since 0.30.0 (ADR 0095 addendum). Up to 30 of today's new coffees of
+            the country that no phone or operator has flagged yet, for the
+            phone to test (it tries at most 10 random ones a day and reports
+            each). Absent or empty when there is none. Older apps ignore it.
+          type: array
+          maxItems: 30
+          items:
+            $ref: '#/components/schemas/HighlightLookCandidate'
 
     OpenFoodFactsProduct:
       description: >-

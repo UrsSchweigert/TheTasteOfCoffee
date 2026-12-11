@@ -385,6 +385,9 @@ enum UITestCataloguePickMode: String, Sendable {
                 return (404, Data())
             }
             return encoded(detail)
+        case ("PUT", "catalogue_coffees", 3) where parts[2] == "look_result":
+            // A phone's report of a look (M7-T146): recorded, nothing to answer.
+            return (204, Data())
         case ("GET", "catalogue_daily", 1):
             // The coffees of the day (M7-T102): three made-up coffees, the first being the pick flow's own.
             if let daily = UITestFixtures.catalogueDaily() {

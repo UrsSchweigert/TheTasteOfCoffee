@@ -76,6 +76,8 @@ export const PREFIX = {
   coffeeDbLookups: 'CDB_LOOKUPS#',
   /** The caller's picture copies made that UTC day (M7-T93), apart from the CoffeeDB lookups. */
   pictureDaily: 'PICTURE_DAILY#',
+  /** The caller's Highlight look reports sent that UTC day (M7-T146), a count only. */
+  lookReportDaily: 'LOOK_REPORT_DAILY#',
   /** The operator's shop visits, one item each in one partition (M11-T5; ADR 0088). */
   captureVisits: 'CAPTURE_VISITS',
   /** A visit's partition: its bags and their photos (M11-T5). */
@@ -233,6 +235,15 @@ export function coffeeDbLookupCounterKey(user: UserId, utcDay: string): Key {
  */
 export function pictureCounterKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.pictureDaily}${calendarDate(utcDay, 'picture day')}` };
+}
+
+/**
+ * `LOOK_REPORT_DAILY#<YYYY-MM-DD>`: the caller's look reports of that UTC day
+ * (M7-T146; ADR 0095 addendum): a count only, in the caller's partition so
+ * account deletion removes it; TTL. The flag a report sets holds no user.
+ */
+export function lookReportCounterKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.lookReportDaily}${calendarDate(utcDay, 'look report day')}` };
 }
 
 // ---- label photos (M1-T4d; ADR 0016) ----
@@ -685,6 +696,30 @@ export function coffeeDbHourBudgetKey(at: Date): Key {
  */
 export function coffeeDbDailyPickKey(countryCode: string, utcDay: string): Key {
   return { pk: `${PREFIX.coffeeDb}DAILY#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'daily day')}`, sk: 'PICK' };
+}
+
+/**
+ * `CDB#HIGHLIGHT` / `COFFEE#<catalogueCoffeeId>`: the operator's flag of one
+ * catalogue coffee for the Highlight of the day (M7-T146; ADR 0095): a closed
+ * good/poor id, the time it was set and the ids the daily job needs. All flags
+ * share one partition, so the pool is one query. No user id, no text.
+ */
+export function coffeeDbHighlightFlagKey(catalogueCoffeeId: string): Key {
+  return { pk: coffeeDbHighlightPoolPk(), sk: `COFFEE#${id(catalogueCoffeeId, 'catalogue coffee id')}` };
+}
+
+/** The partition of every Highlight flag (`CDB#HIGHLIGHT`). Not a full key: the store queries it. */
+export function coffeeDbHighlightPoolPk(): string {
+  return `${PREFIX.coffeeDb}HIGHLIGHT`;
+}
+
+/**
+ * `CDB#HIGHLIGHTLIST#<country>#<date>` / `LIST`: the list the daily job
+ * prepared for one country and one UTC day (ADR 0095 point 3): ids only, TTL
+ * the end of that day.
+ */
+export function coffeeDbHighlightListKey(countryCode: string, utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTLIST#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'highlight day')}`, sk: 'LIST' };
 }
 
 /** `CDB#DAILYPOOL#<date>` / `NEWEST#<offset>`: one cached source page of 200 of the newest offered lots, read for that day's pick (24 h). */

@@ -73,3 +73,7 @@ For the one letter to the lawyer (#37); added to the questions of M12-T2 and M8-
 
 - The imprint of the companion site gives the sole trader's name, postal address, an email address and the person responsible for the content (§ 18 para. 2 MStV), copied from the owner's existing site. It has no phone number, no VAT id and no consumer dispute sentence (VSBG / OS platform). Does the lawyer want any of these, and is an email address enough as the fast electronic contact?
 - The owner's main site says its server logs go to a log service and are deleted after 30 days; the companion site says it keeps no access logs. Check that both statements are true for the hosting each page really uses.
+
+## Server-drawn bag images (ADR 0095, 2026-12-11)
+
+- May our server draw a finished bag image from a CoffeeDB picture and store it (a derived work), if the Highlight later needs it? Not built; the Highlight of the day stores no derived picture.

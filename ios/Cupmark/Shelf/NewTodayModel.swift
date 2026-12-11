@@ -13,6 +13,9 @@ struct NewTodayCard: Identifiable, Equatable {
     let imageID: String?
     /// Which of the shelf's bag pictures the card wears (`HomeBagArt.names`), by its place in the section.
     let artIndex: Int
+    /// True for a coffee the server added to top the list up (M7-T146): nobody has flagged its picture good, so the phone
+    /// tries its look and leaves the card out when the look fails.
+    var lookUnchecked = false
 
     /// What VoiceOver reads: "<coffee>, <roaster>, new today".
     var spokenLabel: String {
@@ -76,6 +79,14 @@ final class NewTodayModel {
         !cards.isEmpty
     }
 
+    /// The coffees the phone may test in idle time (M7-T146); none past the held answer or from an older server.
+    var lookCandidates: [API.HighlightLookCandidate] {
+        guard let answer, isCurrent(answer) else {
+            return []
+        }
+        return answer.lookCandidates ?? []
+    }
+
     /// The pick of a card by its id, for the coffee page.
     func item(coffeeID: String) -> API.CatalogueDailyItem? {
         guard let answer, isCurrent(answer) else {
@@ -95,7 +106,8 @@ final class NewTodayModel {
                 coffeeName: item.coffee.name,
                 roasterName: item.roaster.name,
                 imageID: item.coffee.imageId,
-                artIndex: index
+                artIndex: index,
+                lookUnchecked: item.lookUnchecked ?? false
             )
         }
     }

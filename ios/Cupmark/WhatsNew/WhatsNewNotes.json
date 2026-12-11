@@ -21,7 +21,8 @@
     {
       "release": 4,
       "date": "2026-12-10",
-      "tasks": ["M14-T57"],
+      "tasks": ["M14-T57",
+      "M7-T146"],
       "lines": ["whats_new.r4.line1", "whats_new.r4.line2", "whats_new.r4.line3"]
     }
   ]

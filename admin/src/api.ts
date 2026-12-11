@@ -131,6 +131,66 @@ export function parseAuditPage(value: unknown): AuditPage | undefined {
   return { items, next_cursor: value.next_cursor };
 }
 
+// ---- Highlight pool (ADR 0095, contracts/admin.openapi.yaml 0.7.0 and 0.8.0) ----
+
+export type HighlightQuality = 'good' | 'poor';
+export type HighlightSource = 'operator' | 'phones';
+
+export interface HighlightItem {
+  readonly catalogue_coffee_id: string;
+  readonly quality: HighlightQuality;
+  readonly source: HighlightSource;
+  readonly set_at: string;
+  readonly country_id?: string;
+  readonly name?: string;
+}
+
+export interface HighlightPage {
+  readonly items: readonly HighlightItem[];
+  readonly next_cursor?: string;
+}
+
+export interface HighlightFilter {
+  readonly quality?: HighlightQuality;
+  readonly country_id?: string;
+}
+
+const QUALITIES: readonly string[] = ['good', 'poor'];
+const SOURCES: readonly string[] = ['operator', 'phones'];
+
+/** One flagged coffee. A missing source means operator (written before 0.8.0). */
+export function parseHighlightItem(value: unknown): HighlightItem | undefined {
+  if (!isObj(value)) return undefined;
+  const v = value;
+  if (typeof v.catalogue_coffee_id !== 'string' || !ULID.test(v.catalogue_coffee_id)) return undefined;
+  if (typeof v.quality !== 'string' || !QUALITIES.includes(v.quality)) return undefined;
+  if (v.source !== undefined && (typeof v.source !== 'string' || !SOURCES.includes(v.source))) return undefined;
+  if (!isTime(v.set_at)) return undefined;
+  if (v.country_id !== undefined && (typeof v.country_id !== 'string' || !ULID.test(v.country_id))) return undefined;
+  if (v.name !== undefined && (typeof v.name !== 'string' || v.name.length < 1 || v.name.length > 150)) return undefined;
+  return {
+    catalogue_coffee_id: v.catalogue_coffee_id,
+    quality: v.quality as HighlightQuality,
+    source: (v.source ?? 'operator') as HighlightSource,
+    set_at: v.set_at,
+    ...(typeof v.country_id === 'string' ? { country_id: v.country_id } : {}),
+    ...(typeof v.name === 'string' ? { name: v.name } : {}),
+  };
+}
+
+export function parseHighlightPage(value: unknown): HighlightPage | undefined {
+  if (!isObj(value) || !Array.isArray(value.items) || value.items.length > 100) return undefined;
+  const items: HighlightItem[] = [];
+  for (const raw of value.items as unknown[]) {
+    const item = parseHighlightItem(raw);
+    if (item === undefined) return undefined;
+    items.push(item);
+  }
+  if (value.next_cursor === undefined) return { items };
+  if (typeof value.next_cursor !== 'string' || !CURSOR.test(value.next_cursor)) return undefined;
+  return { items, next_cursor: value.next_cursor };
+}
+
 // ---- Capture writes (ADR 0088, contracts/admin.openapi.yaml 0.5.0) ----
 
 export type WriteResult<T> =
@@ -280,6 +340,19 @@ export class AdminApi {
     for (const [key, value] of Object.entries(filter)) if (typeof value === 'string' && value !== '') query[key] = value;
     if (cursor !== undefined) query.cursor = cursor;
     return this.get('/admin/audit', query, parseAuditPage);
+  }
+
+  public highlightPool(filter: HighlightFilter, cursor?: string): Promise<ReadResult<HighlightPage>> {
+    const query: Record<string, string> = {};
+    if (filter.quality !== undefined) query.quality = filter.quality;
+    if (filter.country_id !== undefined) query.country_id = filter.country_id;
+    if (cursor !== undefined) query.cursor = cursor;
+    return this.get('/admin/highlight_pool', query, parseHighlightPage);
+  }
+
+  /** The operator's override: the answer is the stored item, whose source is operator. */
+  public setHighlightQuality(coffeeId: string, quality: HighlightQuality): Promise<WriteResult<HighlightItem>> {
+    return this.send('PUT', `/admin/highlight_pool/${coffeeId}`, { quality }, parseHighlightItem);
   }
 
   private async send<T>(method: string, path: string, body: unknown, parse: (v: unknown) => T | undefined): Promise<WriteResult<T>> {
