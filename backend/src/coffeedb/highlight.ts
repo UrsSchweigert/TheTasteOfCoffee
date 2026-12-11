@@ -20,11 +20,26 @@
 // `replace` (M7-T151, dev only, decided by the handler) overwrites the day's
 // lists instead of keeping them: the manual run of the owner after a pool change.
 import type { DailyPickEntry, HighlightFlag, HighlightSource, HighlightStore } from '../repository/coffeedb-store.ts';
-import { GLOBAL_LIST_SCOPE, fnv1a } from './daily.ts';
 import { countryId, roasterId } from './ids.ts';
 
 /** Coffees in a list (ADR 0095 point 3, as the app shows today). */
 export const HIGHLIGHT_SIZE = 3;
+
+/**
+ * The scope of the global list (M7-T153): one list from the good coffees of all countries, the default of GET /catalogue_daily.
+ * Server-internal: never in a response. Its seed is `cupmark-highlight|global|<UTC date>|<coffee id>`.
+ */
+export const GLOBAL_LIST_SCOPE = 'global';
+
+/** FNV-1a, 32 bits, over the UTF-8 bytes of `text`. */
+export function fnv1a(text: string): number {
+  let hash = 0x811c9dc5;
+  for (const byte of Buffer.from(text, 'utf8')) {
+    hash ^= byte;
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash >>> 0;
+}
 
 /** The seed text of one coffee: the same scope (a country id, or `global` for all countries), date and coffee always give the same number. */
 export function highlightSeedText(country: string, date: string, catalogueCoffeeId: string): string {
@@ -38,13 +53,17 @@ const byCodeUnits = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 
  * country id of the contract). One coffee per roaster: the first of each by the
  * order above; then the first HIGHLIGHT_SIZE of those.
  */
-export function pickHighlights<T extends Pick<HighlightFlag, 'catalogueCoffeeId' | 'roasterSlug'>>(good: readonly T[], country: string, date: string): T[] {
-  const ordered = good
+export function highlightOrder<T extends Pick<HighlightFlag, 'catalogueCoffeeId'>>(good: readonly T[], country: string, date: string): T[] {
+  return good
     .map((flag) => ({ flag, hash: fnv1a(highlightSeedText(country, date, flag.catalogueCoffeeId)) }))
-    .sort((a, b) => a.hash - b.hash || byCodeUnits(a.flag.catalogueCoffeeId, b.flag.catalogueCoffeeId));
+    .sort((a, b) => a.hash - b.hash || byCodeUnits(a.flag.catalogueCoffeeId, b.flag.catalogueCoffeeId))
+    .map(({ flag }) => flag);
+}
+
+export function pickHighlights<T extends Pick<HighlightFlag, 'catalogueCoffeeId' | 'roasterSlug'>>(good: readonly T[], country: string, date: string): T[] {
   const roasters = new Set<string>();
   const chosen: T[] = [];
-  for (const { flag } of ordered) {
+  for (const flag of highlightOrder(good, country, date)) {
     if (chosen.length >= HIGHLIGHT_SIZE) break;
     if (roasters.has(flag.roasterSlug)) continue;
     roasters.add(flag.roasterSlug);
@@ -71,18 +90,21 @@ export interface HighlightJobLogLine {
   readonly cleared: number;
 }
 
+/** The part of the store the job uses (and the request path that builds a missing day, M7-T160). */
+export type HighlightJobStore = Pick<
+  HighlightStore,
+  | 'listHighlightFlags'
+  | 'readRoaster'
+  | 'setHighlightCountry'
+  | 'writePreparedList'
+  | 'replacePreparedList'
+  | 'readPreparedScopes'
+  | 'setPreparedScopes'
+  | 'deletePreparedList'
+>;
+
 export interface HighlightJobOptions {
-  readonly store: Pick<
-    HighlightStore,
-    | 'listHighlightFlags'
-    | 'readRoaster'
-    | 'setHighlightCountry'
-    | 'writePreparedList'
-    | 'replacePreparedList'
-    | 'readPreparedScopes'
-    | 'setPreparedScopes'
-    | 'deletePreparedList'
-  >;
+  readonly store: HighlightJobStore;
   readonly now: Date;
   /** Overwrite the day's lists (M7-T151). Only `true` replaces; the scheduled run leaves it out. */
   readonly replace?: boolean;
@@ -98,7 +120,7 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
   const flags = await store.listHighlightFlags();
   const good = flags.filter((flag) => flag.quality === 'good');
   // The scopes that had a list of the day before this run (M7-T153), read before anything is written.
-  const indexed = await store.readPreparedScopes(date);
+  const indexed = (await store.readPreparedScopes(date)) ?? [];
 
   // Each good coffee's country: its own, else the roaster's from the 24-hour cache (no source call).
   const byCountry = new Map<string, HighlightFlag[]>();
@@ -145,7 +167,10 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
     else existing += 1;
   }
   // The index last: after a failed write the next run reads the old index and clears again.
-  await store.setPreparedScopes(date, options.replace === true ? [...current] : [...indexed, ...current]);
+  // The index is written only when the day has a list or had one: a day with no good coffee stays unindexed (M7-T160), so a good
+  // flag set later that day is picked up by the next request or the phone's report.
+  const scopes = options.replace === true ? [...current] : [...indexed, ...current];
+  if (scopes.length > 0 || indexed.length > 0) await store.setPreparedScopes(date, scopes);
   const line: HighlightJobLogLine = {
     operation: 'highlight-daily',
     outcome: 'done',
@@ -160,6 +185,18 @@ export async function runHighlightJob(options: HighlightJobOptions): Promise<Hig
   };
   (options.log ?? ((entry) => { console.log(JSON.stringify(entry)); }))(line);
   return line;
+}
+
+/**
+ * Builds the day's lists from the good flags when the day has no global list yet (M7-T160; ADR 0095 addendum): the job's rule,
+ * write-once per scope, no CoffeeDB call. A day that has its global list is left alone. With no good coffee nothing is written and
+ * the next call reads the flags again. True when the job ran now.
+ */
+export async function buildDayListsIfMissing(store: HighlightJobStore & Pick<HighlightStore, 'readPreparedList'>, now: Date): Promise<boolean> {
+  const date = now.toISOString().slice(0, 10);
+  if ((await store.readPreparedList(GLOBAL_LIST_SCOPE, date)) !== undefined) return false;
+  await runHighlightJob({ store, now, log: () => undefined });
+  return true;
 }
 
 /** The ids a first flag needs, from the cache and the way back only (no source call); undefined when the server does not know the coffee. */

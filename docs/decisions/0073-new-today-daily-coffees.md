@@ -4,6 +4,7 @@
 - Status: accepted (lead, ADR 0014, on the planner's recommendation; the cost is a few CoffeeDB calls and one small DynamoDB item a day, no new resource). Production use waits for the lawyer (#37) and CoffeeDB's written reply (#242), as the lookup and the pictures do (ADR 0067, ADR 0072).
 - Decided by: owner (request of 2026-12-07: "reuse the shelf, pick 3 at random from Germany every day and create bags; clicking them leads to the coffee page"); lead (the design, ADR 0014).
 - 2026-12-10: [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md): "Highlight of the day" is paid; free people see a teaser card with no CoffeeDB data; the free slot may become a "Deal of the day" by a later owner decision.
+- Amended in part by [ADR 0095 addendum (2026-12-11, M7-T160)](0095-highlight-prepared-on-the-server.md): the first-request pick of this ADR is no longer served as checked cards; an empty day is built from the good flags instead.
 - Builds on: ADR 0067 (lookup behind a switch, 24-hour cache, budget), ADR 0070 (offered coffees only, Explore and the Nearby section on the title screen), ADR 0072 (pictures as `image_id`, the coffee page, "Add to shelf"). Amends ADR 0070 point 2.2 by one section (point 5).
 
 ## Context

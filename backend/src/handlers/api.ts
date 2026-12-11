@@ -150,7 +150,6 @@ function build(overrides: PictureOverrides): Api | undefined {
       source: lookup.daily,
       store: coffeeDbStore,
       dailyOn: dailySwitch({ parameterName: process.env[COFFEEDB_DAILY_SWITCH_PARAMETER_ENV], client: ssm }),
-      pictures,
     }),
     pictures,
     openFoodFacts: {

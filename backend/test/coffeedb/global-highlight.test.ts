@@ -215,9 +215,9 @@ describe('GET /catalogue_daily: the default list is global (M7-T153)', () => {
     await s.job();
     const fr = await s.get(`country_id=${countryId('fr')}`);
     expect(fr).toMatchObject({ country_id: countryId('fr'), is_default_list: false });
-    // The French list has one coffee; the rest of the three are unflagged candidates (look_unchecked), not the global list.
-    expect(fr.coffees.filter((c) => c.look_unchecked !== true).map((c) => c.coffee.catalogue_coffee_id)).toStrictEqual(await s.listOf('fr'));
-    expect(shownIds(fr)).not.toEqual(await s.listOf('global'));
+    // The French list's coffee comes first; the short list is then filled from the other good flags.
+    expect(shownIds(fr)[0]).toBe((await s.listOf('fr'))[0]);
+    expect(shownIds(fr).length).toBeGreaterThan(1);
   });
 
   it('a country with no good coffee falls back to the global list, not to Germany', async () => {
@@ -247,24 +247,43 @@ describe('a phone\'s report on a non-German coffee (M7-T153)', () => {
     expect((await s.store.readHighlightFlag(idOf(3)))?.countryCode).toBe('fr');
     const italian = await s.h.call('PUT', path(5), { sub: ALICE_SUB, json: { result: 'good' } });
     expect(italian.status).toBe(204);
-    await s.job();
+    // Today's lists were fixed at the first good report (write-once); the next day's job lists both coffees.
     expect(await s.listOf('fr')).toStrictEqual([idOf(3)]);
-    expect(await s.listOf('it')).toStrictEqual([idOf(5)]);
-    expect(await s.listOf('global')).toStrictEqual(pickHighlights((await s.store.listHighlightFlags()).filter((f) => f.quality === 'good'), GLOBAL_LIST_SCOPE, DATE).map((f) => f.catalogueCoffeeId));
+    await runHighlightJob({ store: s.store, now: new Date(NOW.getTime() + 24 * 3600 * 1000), log: () => undefined });
+    const tomorrow = '2026-12-08';
+    const listOf = async (scope: string) => ((await s.store.readPreparedList(scope, tomorrow)) ?? []).map((e) => e.catalogueCoffeeId);
+    expect(await listOf('fr')).toStrictEqual([idOf(3)]);
+    expect(await listOf('it')).toStrictEqual([idOf(5)]);
+    expect(await listOf('global')).toStrictEqual(pickHighlights((await s.store.listHighlightFlags()).filter((f) => f.quality === 'good'), GLOBAL_LIST_SCOPE, tomorrow).map((f) => f.catalogueCoffeeId));
+  });
+
+  it('a good report on a day with no list builds the day\'s lists at once, with no GET needed (M7-T160)', async () => {
+    const s = build(world());
+    expect(await s.store.readPreparedList(GLOBAL_LIST_SCOPE, DATE)).toBeUndefined();
+    // The coffee must be known to the server first (a listing or a read does that).
+    await s.get('look_limit=100');
+    const report = await s.h.call('PUT', path(2), { sub: ALICE_SUB, json: { result: 'good' } });
+    expect(report.status).toBe(204);
+    expect(await s.listOf('global')).toStrictEqual([idOf(2)]);
+    // A poor report builds nothing new and changes nothing.
+    const poor = await s.h.call('PUT', path(4), { sub: ALICE_SUB, json: { result: 'poor' } });
+    expect(poor.status).toBe(204);
+    expect(await s.listOf('global')).toStrictEqual([idOf(2)]);
   });
 });
 
-describe('the German pick of the day is unchanged (ADR 0073)', () => {
-  it('the first-request pick is the same with and without the French and Italian lots', async () => {
+describe('no German random pick of ADR 0073 any more (M7-T160)', () => {
+  it('with no good flag the answer has no checked coffee, whatever lots of France and Italy there are', async () => {
     const german = germanLots(12, 1, { picture: true });
     const mixed = [...german, { n: 90, country: 'FR', daysAgo: 0, picture: true }, { n: 91, country: 'IT', daysAgo: 0, picture: true }];
     const plain = build(german);
     const withOthers = build(mixed);
     const a = await plain.get();
     const b = await withOthers.get();
-    expect(shownIds(b)).toStrictEqual(shownIds(a));
-    expect(await withOthers.store.readDailyPick('de', DATE)).toStrictEqual(await plain.store.readDailyPick('de', DATE));
-    // The stored pick is still German only.
-    for (const entry of (await withOthers.store.readDailyPick('de', DATE)) ?? []) expect([...german.map((l) => idOf(l.n))]).toContain(entry.catalogueCoffeeId);
+    for (const body of [a, b]) {
+      expect(body.coffees.every((c) => c.look_unchecked === true)).toBe(true);
+    }
+    expect(await withOthers.store.readDailyPick('de', DATE)).toBeUndefined();
+    expect(await plain.store.readDailyPick('de', DATE)).toBeUndefined();
   });
 });

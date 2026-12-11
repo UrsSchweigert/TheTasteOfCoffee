@@ -11,12 +11,14 @@
 // 4. The flag with source `phones` is set (the latest result and its time per
 //    coffee). A flag the operator set stays as it is; the answer is 204 all the
 //    same. The flag holds no user id, no device id.
+// 5. A good result builds the day's lists when the day has no global list yet
+//    (M7-T160; write-once, no CoffeeDB call).
 // Writes that race another (WriteConflictError) are repeated by the router, three
 // tries in all; still racing, the answer is 503 (not 500) and nothing is counted.
 // The body was validated by the router (strict schema). Nothing is logged but
 // the operation, status and request id.
 import type { UserId } from '../auth/user-id.ts';
-import { highlightSourceOf } from '../coffeedb/highlight.ts';
+import { buildDayListsIfMissing, highlightSourceOf } from '../coffeedb/highlight.ts';
 import type { HighlightQuality, HighlightStore } from '../repository/coffeedb-store.ts';
 import { WriteConflictError } from '../repository/errors.ts';
 import type { PickFlowOutcome } from './catalogue-coffees.ts';
@@ -60,10 +62,14 @@ export async function putLookResult(
     if ((await retry(() => store.reserveLookReport(user, dailyCap))) === 'caller_cap') return { result: empty(429), error: 'LookReportCapReached' };
     counted = true;
     await retry(() => store.setHighlightQuality(catalogueCoffeeId, result, source, now, 'phones'));
-    return { result: empty(204) };
+    counted = false;
   } catch (error) {
     if (counted) await retry(() => store.releaseLookReport(user)).catch(() => undefined);
     if (error instanceof WriteConflictError) return { result: empty(503), error: error.name };
     throw error;
   }
+  // A good report on a day with no global list builds the day's lists now (M7-T160), so the list is there whether or
+  // not anyone opens Home. The report is already stored: a failure here is not the caller's (the next request builds it).
+  if (result === 'good') await buildDayListsIfMissing(store, now).catch(() => undefined);
+  return { result: empty(204) };
 }
