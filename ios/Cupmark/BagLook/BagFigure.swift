@@ -140,14 +140,15 @@ struct BagFigure: View {
 
     /// Where the bag is in its pop-in (M14-T60): the source of its look (the key, whether it is being made).
     let popIn: BagPopInSource
-    /// The pop-in's state: the ghost while the look is made, the arrival when it is ready, then shown.
+    /// The pop-in's state: the silhouette while the look is made, the reveal when it is ready, then shown.
     @State private var machine: BagPopInMachine
-    /// The arrival's progress: 0 hidden, 1 shown (a spring may pass 1). Set to 0 before a look can pop in.
+    /// The reveal's progress: 0 hidden, 1 shown (a spring may pass 1). Set to 0 while the look is made.
     @State private var reveal: Double = 1
-    /// The pulse of light is passing over the label now.
-    @State private var pulsing = false
-    /// The stock art the bag was drawn with before its look came (M14-T62): it stays under the look's body until the
-    /// pop has faded the look in. Nil for a bag that starts with its look.
+    /// The flash's progress: 0 before it, 1 when it has swelled and faded (M14-T63).
+    @State private var flash: Double = 0
+    /// The flash is passing now (only while one is free on screen, `BagPopInBudget`).
+    @State private var flashing = false
+    /// The stock art the bag was drawn with before its look came: the shape of the silhouette (M14-T63).
     @State private var priorArt: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -173,233 +174,193 @@ struct BagFigure: View {
     var body: some View {
         let composition = BagFigureComposition(choice, hasText: title != nil || score != nil, hasPhoto: photo != nil)
         let input = popIn.input(hasLook: choice.look != nil, lookHasLabel: choice.look?.label != nil, hasPhoto: photo != nil)
-        picture
-            .frame(width: layout.bagWidth, height: layout.bagHeight)
-            .allowsHitTesting(false)
-            .overlay(alignment: .topLeading) {
-                // While the look is made the bag has no label and no name (M14-T62): the label comes with the pop.
-                if !machine.isMaking {
-                    labels(composition)
-                }
-            }
-            .overlay(alignment: .topLeading) {
-                ghostLayer
-            }
-            .overlay(alignment: .topLeading) {
-                pulseLayer(composition)
-            }
-            .frame(width: layout.bagWidth, height: layout.bagHeight)
-            .onChange(of: choice.artName) { _, newName in
-                if let newName {
-                    priorArt = newName
-                }
-            }
-            .onChange(of: input) { _, newInput in
-                machine.receive(newInput, key: popIn.key, ledger: BagPopInLedger.shared)
-            }
-            .onChange(of: popIn.key) { _, newKey in
-                machine.receive(input, key: newKey, ledger: BagPopInLedger.shared)
-            }
-            .task(id: machine.phase) {
-                await runPhase(machine.phase)
-            }
-            .onAppear {
-                machine.arrivedOnScreen()
-            }
-            .onDisappear {
-                machine.leftScreen()
-            }
-    }
-
-    /// The labels of the bag, as its composition says. A look's label arrives with the pop-in (`revealed`); the
-    /// shelf's name and score are always drawn.
-    @ViewBuilder
-    private func labels(_ composition: BagFigureComposition) -> some View {
-        switch composition.label {
-        case .photo:
-            if let front = choice.look?.label {
-                revealed(.photo) {
-                    photoLabel(front: front)
-                }
-            }
-        case .front:
-            if let front = choice.look?.label {
-                revealed(.front) {
-                    frontLabel(front: front)
-                }
-            }
-        case .colour:
-            ZStack(alignment: .topLeading) {
-                if let look = choice.look {
-                    revealed(.colour) {
-                        colourLabel(accent: look.accent)
-                    }
-                }
-                plainLabel
-            }
-        case .bare:
-            if let look = choice.look, look.hasPrintedLabel {
-                revealed(.bare) {
-                    bareLabel(body: look.body)
-                }
-            }
-        case .picture:
-            revealed(.picture) {
-                ZStack(alignment: .topLeading) {
-                    // Under the picture a tinted bag's printed label takes the body's colour, as without one.
-                    if let look = choice.look, look.hasPrintedLabel {
-                        bareLabel(body: look.body)
-                    }
-                    if let photo {
-                        pictureLabel(photo)
-                    }
-                }
-            }
-        case .pictureStrip:
-            if let photo {
-                revealed(.pictureStrip) {
-                    pictureStripLabel(photo)
-                }
-            }
-        case .plain:
-            plainLabel
-        }
-    }
-
-    /// Wraps a look's label in the arrival: scaled from its start size and faded in, as the progress runs. Once shown
-    /// the progress is 1 and the label is drawn as it always was.
-    private func revealed<Content: View>(_ label: BagFigureComposition.Label, @ViewBuilder _ content: () -> Content) -> some View {
-        let frame = labelFrame(label)
-        let isWhole = label == .picture || label == .pictureStrip
-        let progress = machine.phase == .shown ? 1 : reveal
-        return content().modifier(
-            BagPopRevealEffect(
-                progress: progress,
-                startScale: isWhole ? BagPopInTiming.pictureStartScale : BagPopInTiming.labelStartScale,
-                anchor: UnitPoint(x: frame.midX / max(layout.bagWidth, 1), y: frame.midY / max(layout.bagHeight, 1)),
-                reduceMotion: reduceMotion
-            )
-        )
-    }
-
-    /// Where a label is drawn, in the bag's coordinates (the frames `labels` uses).
-    private func labelFrame(_ label: BagFigureComposition.Label) -> CGRect {
-        switch label {
-        case .photo, .pictureStrip:
-            return layout.photoLabelFrame
-        case .front:
-            return layout.frontLabelFrame
-        case .colour, .bare:
-            return layout.colourLabelFrame
-        case .picture:
-            return BagFigure.pictureFrame(for: choice, layout: layout)
-        case .plain:
-            return CGRect(origin: layout.labelOrigin, size: layout.labelSize)
-        }
-    }
-
-    /// The ghost on the label spot of the stock bag, while the look is made (`waiting` draws nothing yet).
-    private var ghostLayer: some View {
         ZStack(alignment: .topLeading) {
-            if machine.phase == .ghost {
-                BagGhostOutline(frame: CGRect(origin: layout.labelOrigin, size: layout.labelSize), reduceMotion: reduceMotion)
-                    .transition(.opacity)
-            }
+            subject(composition)
+            silhouetteLayer
+            flashLayer
             #if DEBUG
             BagPopInMarker(showsGhost: machine.phase == .ghost, prefix: popIn.marker)
             #endif
         }
         .frame(width: layout.bagWidth, height: layout.bagHeight)
         .allowsHitTesting(false)
-        .animation(
-            machine.phase == .ghost
-                ? .easeInOut(duration: BagPopInTiming.ghostFadeIn)
-                : .easeOut(duration: BagPopInTiming.ghostFadeOut),
-            value: machine.phase == .ghost
-        )
-    }
-
-    /// The pulse of light over the label while it passes (once per bag per session, `BagPopInMachine`).
-    private func pulseLayer(_ composition: BagFigureComposition) -> some View {
-        ZStack(alignment: .topLeading) {
-            if pulsing {
-                BagPulseGlow(frame: labelFrame(composition.label))
+        .onChange(of: choice.artName) { _, newName in
+            if let newName {
+                priorArt = newName
             }
         }
-        .frame(width: layout.bagWidth, height: layout.bagHeight)
-        .allowsHitTesting(false)
+        .onChange(of: input) { _, newInput in
+            machine.receive(newInput, key: popIn.key, ledger: BagPopInLedger.shared)
+        }
+        .onChange(of: popIn.key) { _, newKey in
+            machine.receive(input, key: newKey, ledger: BagPopInLedger.shared)
+        }
+        .task(id: machine.phase) {
+            await runPhase(machine.phase)
+        }
+        .onAppear {
+            machine.arrivedOnScreen()
+        }
+        .onDisappear {
+            machine.leftScreen()
+        }
     }
 
-    /// The machine's work for a phase: the grace before the ghost, the ghost's minimum time, the arrival and its pulse.
-    /// A task per phase, cancelled when the phase changes or the bag leaves the screen.
+    /// The bag and its labels as the look or the stock art draws them. Not drawn while the look is made: the silhouette
+    /// stands for the bag then, so no stock bag with a box shows (M14-T63). The reveal brings the bag and its label in as
+    /// one layer.
+    @ViewBuilder
+    private func subject(_ composition: BagFigureComposition) -> some View {
+        if !machine.isMaking {
+            ZStack(alignment: .topLeading) {
+                picture
+                labels(composition)
+            }
+            .frame(width: layout.bagWidth, height: layout.bagHeight)
+            .modifier(
+                BagPopRevealEffect(
+                    progress: machine.isRevealing ? reveal : 1,
+                    startScale: BagPopInTiming.revealStartScale,
+                    reduceMotion: reduceMotion
+                )
+            )
+        }
+    }
+
+    /// The labels of the bag, as its composition says. The shelf's name and score are always drawn; a look's label comes
+    /// with the reveal (the subject), never before.
+    @ViewBuilder
+    private func labels(_ composition: BagFigureComposition) -> some View {
+        switch composition.label {
+        case .photo:
+            if let front = choice.look?.label {
+                photoLabel(front: front)
+            }
+        case .front:
+            if let front = choice.look?.label {
+                frontLabel(front: front)
+            }
+        case .colour:
+            ZStack(alignment: .topLeading) {
+                if let look = choice.look {
+                    colourLabel(accent: look.accent)
+                }
+                plainLabel
+            }
+        case .bare:
+            if let look = choice.look, look.hasPrintedLabel {
+                bareLabel(body: look.body)
+            }
+        case .picture:
+            ZStack(alignment: .topLeading) {
+                // Under the picture a tinted bag's printed label takes the body's colour, as without one.
+                if let look = choice.look, look.hasPrintedLabel {
+                    bareLabel(body: look.body)
+                }
+                if let photo {
+                    pictureLabel(photo)
+                }
+            }
+        case .pictureStrip:
+            if let photo {
+                pictureStripLabel(photo)
+            }
+        case .plain:
+            plainLabel
+        }
+    }
+
+    /// The silhouette while the look is made and while it is revealed (it fades in the reveal). Its shape is the stock
+    /// art the bag was drawn with; a bag that started with its look takes the look's own bag picture.
+    @ViewBuilder
+    private var silhouetteLayer: some View {
+        if machine.showsSilhouette, let alpha = silhouetteAlpha {
+            BagSilhouetteLayer(
+                alpha: alpha,
+                width: layout.bagWidth,
+                height: layout.bagHeight,
+                glowing: machine.showsGlow,
+                animated: !reduceMotion,
+                opacity: machine.isRevealing ? min(max(1 - reveal, 0), 1) : 1
+            )
+        }
+    }
+
+    /// The flash of the reveal: one cream copy of the silhouette that swells once (M14-T63).
+    @ViewBuilder
+    private var flashLayer: some View {
+        if flashing, let alpha = silhouetteAlpha {
+            BagFlash(alpha: alpha, width: layout.bagWidth, height: layout.bagHeight, progress: flash)
+        }
+    }
+
+    /// The bag's shape: its stock art, else the look's own bag picture (the same outline). Nil only for a bag with neither.
+    private var silhouetteAlpha: Image? {
+        if let priorArt {
+            return Image(decorative: priorArt)
+        }
+        if let bag = choice.look?.bag {
+            return Image(decorative: bag, scale: 1)
+        }
+        return nil
+    }
+
+    /// The machine's work for a phase: the grace before the glow, the reveal and its flash, and the reset of the picture
+    /// the phase needs. A task per phase, cancelled when the phase changes or the bag leaves the screen.
     private func runPhase(_ phase: BagPopInMachine.Phase) async {
         switch phase {
         case .waiting:
+            reveal = 0
             guard await sleep(BagPopInTiming.grace) else {
                 return
             }
             machine.graceElapsed()
         case .ghost:
             reveal = 0
-            guard await sleep(BagPopInTiming.ghostMinimum) else {
-                return
-            }
-            machine.ghostShownLongEnough(ledger: BagPopInLedger.shared)
+        case .revealing:
+            await playReveal()
         case .plain:
             reveal = 0
         case .shown:
             reveal = 1
-        case .popping(let kind):
-            await arrive(kind)
         }
     }
 
-    /// The arrival of a look: after its place in the batch's stagger, the label springs in; a label then gets the pulse
-    /// if one is free, and the pop ends.
-    private func arrive(_ kind: BagPopInKind) async {
-        let style = BagPopInStyle.arrival(kind: kind, reduceMotion: reduceMotion, pulseSwitchedOn: !BagBurst.isSkippedByLaunch)
+    /// The reveal: after its place in the batch's stagger, the bag and its label come in as one layer and the silhouette
+    /// fades; one flash passes if one is free on screen. The reveal ends with the flash (or the fade, under Reduce Motion).
+    private func playReveal() async {
+        let style = BagPopInStyle.of(reduceMotion: reduceMotion, flashSwitchedOn: !BagBurst.isSkippedByLaunch)
         let delay = BagPopInBudget.shared.reserveStart(now: ProcessInfo.processInfo.systemUptime)
-        var holdsPulse = false
-        // A cancelled arrival (the bag left the screen) never leaves its pulse or its place behind.
+        var holdsFlash = false
+        // A cancelled reveal (the bag left the screen) never leaves its flash or its place behind.
         defer {
-            pulsing = false
-            if holdsPulse {
-                BagPopInBudget.shared.releasePulse()
+            flashing = false
+            flash = 0
+            if holdsFlash {
+                BagPopInBudget.shared.releaseFlash()
             }
         }
         guard await sleep(delay) else {
             return
         }
-        reveal = 0
         let motion: Animation = style.spring
-            ? .spring(duration: BagPopInTiming.popSpringDuration, bounce: BagPopInTiming.popSpringBounce)
+            ? .spring(duration: BagPopInTiming.revealSpringDuration, bounce: BagPopInTiming.revealSpringBounce)
             : .easeOut(duration: BagPopInTiming.reduceMotionFade)
         withAnimation(motion) {
             reveal = 1
         }
-        var pulsed = false
-        if style.pulses {
-            guard await sleep(BagPopInTiming.pulseStart) else {
-                return
-            }
-            if BagPopInBudget.shared.acquirePulse() {
-                holdsPulse = true
-                pulsed = true
-                pulsing = true
-                guard await sleep(BagPopInTiming.pulseDuration) else {
-                    return
-                }
-                pulsing = false
-                BagPopInBudget.shared.releasePulse()
-                holdsPulse = false
+        if style.flashes, BagPopInBudget.shared.acquireFlash() {
+            holdsFlash = true
+            flashing = true
+            withAnimation(.easeOut(duration: BagPopInTiming.flashDuration)) {
+                flash = 1
             }
         }
-        if !pulsed {
-            guard await sleep(BagPopInTiming.popEnd) else {
-                return
-            }
+        let length = reduceMotion ? BagPopInTiming.reduceMotionFade : BagPopInTiming.flashDuration
+        guard await sleep(length) else {
+            return
         }
-        machine.popEnded()
+        machine.revealEnded()
     }
 
     /// Sleeps `seconds`; false when the task was cancelled meanwhile.
@@ -412,24 +373,13 @@ struct BagFigure: View {
         }
     }
 
-    /// The bag's body (M14-T62). While the look is made the stock art the bag was drawn with stays. The look's body fades
-    /// in over the pop, with the label, so the colour does not change in front of a label that is still growing. A bag
-    /// that is shown finished (no pop) changes at once, as it always did.
+    /// The bag's picture: the look's bag, or the stock art. While the look is made the silhouette is drawn instead.
     @ViewBuilder
     private var picture: some View {
         switch choice {
         case .look(let look):
-            ZStack {
-                if let priorArt, machine.phase != .shown {
-                    Image(decorative: priorArt)
-                        .resizable()
-                }
-                if !machine.isMaking || priorArt == nil {
-                    Image(decorative: look.bag, scale: 1)
-                        .resizable()
-                        .opacity(machine.isPopping ? reveal : 1)
-                }
-            }
+            Image(decorative: look.bag, scale: 1)
+                .resizable()
         case .art(let name):
             Image(decorative: name)
                 .resizable()

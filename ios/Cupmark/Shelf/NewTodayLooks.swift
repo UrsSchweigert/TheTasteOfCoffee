@@ -55,42 +55,33 @@ final class NewTodayLooks {
     @ObservationIgnored private var couldNotRunCount: [String: Int] = [:]
     @ObservationIgnored private var retryAt: [String: Date] = [:]
     @ObservationIgnored private var loading: Set<String> = []
-    /// The looks and photos made since the last publish: shown once for a group, not once per look (M14-T56).
-    @ObservationIgnored private let looksBatch = LookBatch<String, BagLook>()
-    @ObservationIgnored private let photosBatch = LookBatch<String, CGImage>()
+    /// The looks and their pictures made since the last publish: shown once for a group, not once per look (M14-T56), and
+    /// the look and its picture always in the same group (M14-T63), so a card is ready for its pop-in only with both.
+    @ObservationIgnored private let madeBatch = LookBatch<String, BagMade>()
 
     init(maker: BagLookMaker, now: @escaping () -> Date = { Date() }, diagnostics: BagLookDiagnostics = .shared) {
         self.maker = maker
         self.now = now
         self.diagnostics = diagnostics
-        looksBatch.onFlush = { [weak self] changes in
-            self?.applyLooks(changes)
-        }
-        photosBatch.onFlush = { [weak self] changes in
-            self?.applyPhotos(changes)
+        madeBatch.onFlush = { [weak self] changes in
+            self?.applyMade(changes)
         }
     }
 
     /// Shows the looks made so far at once (the coalescing pause is not waited for).
     func flushPending() {
-        looksBatch.flush()
-        photosBatch.flush()
+        madeBatch.flush()
     }
 
-    private func applyLooks(_ changes: [String: BagLook?]) {
-        var next = looks
-        for (id, look) in changes {
-            next[id] = look
+    private func applyMade(_ changes: [String: BagMade?]) {
+        var nextLooks = looks
+        var nextPhotos = photos
+        for (id, made) in changes {
+            nextLooks[id] = made?.look
+            nextPhotos[id] = made?.photo
         }
-        looks = next
-    }
-
-    private func applyPhotos(_ changes: [String: CGImage?]) {
-        var next = photos
-        for (id, photo) in changes {
-            next[id] = photo
-        }
-        photos = next
+        looks = nextLooks
+        photos = nextPhotos
     }
 
     /// What the card draws: the look of its picture once made, else the stock art of its place in the section.
@@ -177,8 +168,8 @@ final class NewTodayLooks {
             return nil
         }
         let made: BagLook?
-        if let pending = looksBatch.pendingChange(for: imageID) {
-            made = pending
+        if let pending = madeBatch.pendingChange(for: imageID) {
+            made = pending?.look
         } else {
             made = looks[imageID]
         }
@@ -191,7 +182,7 @@ final class NewTodayLooks {
     /// Makes the look of `imageID` unless it is there, known to be poor, being made, or failed less than
     /// `retryPause` ago. `read` gives the picture's bytes (the session's picture loader), nil when it cannot.
     func load(_ imageID: String?, read: ReadPicture?) async {
-        guard let imageID, let read, looks[imageID] == nil, looksBatch.pendingChange(for: imageID) == nil, !poor.contains(imageID), !gaveUp.contains(imageID), !loading.contains(imageID) else {
+        guard let imageID, let read, looks[imageID] == nil, madeBatch.pendingChange(for: imageID) == nil, !poor.contains(imageID), !gaveUp.contains(imageID), !loading.contains(imageID) else {
             return
         }
         if let wait = retryAt[imageID], now() < wait {
@@ -244,9 +235,9 @@ final class NewTodayLooks {
             return
         }
         retryAt[imageID] = nil
-        photosBatch.set(imageID, made.photo)
+        // The look and its picture go out in one group (M14-T63).
+        madeBatch.set(imageID, BagMade(look: made.look, photo: made.photo))
         if let look = made.look {
-            looksBatch.set(imageID, look)
             // A good look has an outline and a photo label (M7-T154). The fallback (M7-T152) and a colours-only look are
             // drawn, but are poor ones: hidden from the Highlight and reported as poor.
             if look.isFallback || look.label == nil {
@@ -264,8 +255,8 @@ final class NewTodayLooks {
     /// The whole picture the card or the page made for `imageID` in this session (M7-T161), shown or still waiting to be
     /// shown; nil when none was made. The shelf's bag takes it over with no read.
     func madePhoto(imageID: String) -> CGImage? {
-        if let pending = photosBatch.pendingChange(for: imageID) {
-            return pending
+        if let pending = madeBatch.pendingChange(for: imageID) {
+            return pending?.photo
         }
         return photos[imageID]
     }
