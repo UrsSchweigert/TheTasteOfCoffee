@@ -3,6 +3,7 @@ import XCTest
 /// The word after the app's name on Home (M7-T129): Trial in the server's free month, Premium with a subscription,
 /// nothing on the free tier or after the subscription ended. The name is the heading's label; the word is its value.
 final class HomeTitleStatusUITests: XCTestCase {
+    @MainActor
     private func titleElement(entitlement: String) -> XCUIElement {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestEntitlement", entitlement])
         let title = app.descendants(matching: .any).matching(identifier: "shelf-title").firstMatch
@@ -11,24 +12,28 @@ final class HomeTitleStatusUITests: XCTestCase {
     }
 
     /// Waits until the heading's value is `value` (the cached entitlement arrives a moment after the first frame).
+    @MainActor
     private func waitForValue(_ value: String, of title: XCUIElement) -> Bool {
         let predicate = NSPredicate(format: "value == %@", value)
         let expectation = XCTNSPredicateExpectation(predicate: predicate, object: title)
         return XCTWaiter().wait(for: [expectation], timeout: 15) == .completed
     }
 
+    @MainActor
     func testTrialShowsTrialAfterTheName() throws {
         let title = titleElement(entitlement: "trial")
         XCTAssertEqual(title.label, "Mokiva")
         XCTAssertTrue(waitForValue("Trial", of: title), "the word of the free month, got \(String(describing: title.value))")
     }
 
+    @MainActor
     func testSubscribedShowsPremiumAfterTheName() throws {
         let title = titleElement(entitlement: "subscribed")
         XCTAssertEqual(title.label, "Mokiva")
         XCTAssertTrue(waitForValue("Premium", of: title), "the word of a subscription, got \(String(describing: title.value))")
     }
 
+    @MainActor
     func testTheFreeTierShowsTheNameAlone() throws {
         let title = titleElement(entitlement: "free")
         XCTAssertEqual(title.label, "Mokiva")
@@ -37,6 +42,7 @@ final class HomeTitleStatusUITests: XCTestCase {
         XCTAssertEqual(title.value as? String ?? "", "", "the free tier shows no word")
     }
 
+    @MainActor
     func testAnEndedSubscriptionShowsTheNameAlone() throws {
         let title = titleElement(entitlement: "expired")
         XCTAssertEqual(title.label, "Mokiva")
