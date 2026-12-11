@@ -120,6 +120,16 @@ Decided by the lead under ADR 0014 from the owner's build 110 screenshots (the c
 3. **Not changed.** A bag with an own photo or an Open Food Facts picture still uses its first source (`BagPackagePhotoSource`), as before.
 4. **Open.** If a bag still shows the stock bag after this build, the owner's copyable look log (Settings, Test data, M7-T155) names the stage that failed; the cause of a missing link to the coffee (`catalogueCoffeeID`) is not covered here.
 
+## Addendum 2026-12-11 (M7-T159): a look report that races a write is repeated, then 503
+
+Decided by the lead under ADR 0014 from the owner's "Test 100 coffees" run (5 of about 80 reports answered 500 with `WriteConflictError`; the app drops a failed report quietly). No contract change, no new resource.
+
+1. **Cause.** The daily report count is a transaction on the account's counter item with a condition check on the account's tombstone. The picture and lookup counters of the same account use the same tombstone check, so two of the account's counter writes at once cancel with `TransactionConflict`. The route had no retry, so that became 500.
+2. **Repeat.** The count and the flag write are each repeated by the router's `attempt` (three tries in all, a short random wait). Both wrote nothing when they raced, so repeating is safe. The flag write is idempotent.
+3. **Count only what took effect.** If the flag write fails after the count, the count is given back (a conditional decrement, never below zero). The cap therefore counts only reports that were recorded. The cap rule, newest-wins and the operator-flag rule are unchanged.
+4. **503.** Still racing after three tries: 503 (`WriteConflictError` in the log), nothing counted, nothing written. The app drops the report as before; a later report is accepted again.
+5. **Open.** A give-back that itself fails is swallowed, so the count can be one too high on that account for the day. It is rare (two writes must fail in a row) and it only makes the cap reached a little sooner. 503 is not yet listed in the contract for this route; add it with the next contract version.
+
 ## Addendum 2026-12-11 (M7-T160): no unchecked pick; the day is built from the good flags; the wipe rebuilds; a dead picture is read again; the shown list is live
 
 Decided by the lead under ADR 0014 on the dev logs and the owner's phone report (the Home Highlight showed nothing although the day had candidates), and amended after the owner's rule "there must always be Highlights" (review of 979efa53). Amends the first-request build of ADR 0073 and ADR 0095 point 3 ("the first-request build of ADR 0073 stays only as the fallback while the pool is empty"). No contract change, no infra change, no new resource.

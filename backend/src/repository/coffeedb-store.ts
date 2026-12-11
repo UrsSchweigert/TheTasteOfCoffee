@@ -785,6 +785,30 @@ export class CoffeeDbStore {
     }
   }
 
+  /**
+   * Gives back one look report of the UTC day that was counted but did not take effect (the flag write failed after the
+   * count, M7-T159). A plain conditional update: the count never goes below zero, and a missing counter is left as it is.
+   */
+  public async releaseLookReport(user: UserId): Promise<void> {
+    if (!UserId.is(user)) throw new InvalidValuesError('a UserId is required');
+    const day = utcOf(this.#now()).slice(0, 10);
+    try {
+      await this.#client.send(
+        new UpdateCommand({
+          TableName: this.#table,
+          Key: lookReportCounterKey(user, day),
+          UpdateExpression: 'ADD #count :minus_one',
+          ConditionExpression: '#count > :zero',
+          ExpressionAttributeNames: { '#count': 'reports' },
+          ExpressionAttributeValues: { ':minus_one': -1, ':zero': 0 },
+        }),
+      );
+    } catch (error) {
+      if (error instanceof ConditionalCheckFailedException) return;
+      throw error;
+    }
+  }
+
   // ---- "New today" (M7-T100; ADR 0073) ----
 
   /** One cached source page of 200 of the newest offered lots, for the pick of `date` (`offset` 0, 200 or 400). */
