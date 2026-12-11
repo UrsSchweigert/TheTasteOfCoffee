@@ -54,6 +54,12 @@
       "date": "2026-12-11",
       "tasks": ["M7-T152"],
       "lines": ["whats_new.r9.line1", "whats_new.r9.line2"]
+    },
+    {
+      "release": 10,
+      "date": "2026-12-11",
+      "tasks": ["M7-T154"],
+      "lines": ["whats_new.r10.line1", "whats_new.r10.line2"]
     }
   ]
 }

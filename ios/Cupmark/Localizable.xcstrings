@@ -17858,6 +17858,22 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "crop failed" } }
       }
     },
+    "whats_new.r10.line1" : {
+      "comment" : "What's new, line 1 of release 10 (M7-T154): a Highlight card whose package photo gives no good bag is left out; an unreadable photo is tried again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Eine Highlight-Karte, deren Packungsfoto keine gute Packung ergibt, bleibt weg; ein nicht lesbares Foto wird erneut versucht." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A Highlight card whose package photo gives no good bag is left out, and a photo that cannot be read is tried again." } }
+      }
+    },
+    "whats_new.r10.line2" : {
+      "comment" : "What's new, line 2 of release 10 (M7-T154): a package without a clear outline or without a front is still shown, but not on the Highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Eine Packung ohne klaren Umriss oder ohne Vorderseite wird weiter gezeigt, aber nicht im Highlight." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "A bag with no clear package outline, or no front on it, is still shown, but not on the Highlight." } }
+      }
+    },
     "settings.whats_new" : {
       "comment" : "Row in the About group of Settings that opens \"What's new\" again.",
       "extractionState" : "manual",
