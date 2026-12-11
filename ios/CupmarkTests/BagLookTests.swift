@@ -1,7 +1,17 @@
+import Observation
 import SwiftUI
 import UIKit
 import XCTest
 @testable import Cupmark
+
+/// Set once from an observation's `onChange` (M14-T64): a test checks that a view was told of a change.
+private final class ObservationFlag: @unchecked Sendable {
+    private(set) var isSet = false
+
+    func set() {
+        isSet = true
+    }
+}
 
 /// Made-up photos and a stand-in for the system's picture requests (M2-T156): the foreground mask may not work in a
 /// simulator, so every test gives the mask and the places of the words itself.
@@ -1110,6 +1120,62 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertTrue(paths.values.allSatisfy { !$0.contains("/catalogue_pictures/") }, "the picture is not read again")
         XCTAssertNil(looks.record(of: entry.localID), "nothing is written to the device")
         XCTAssertFalse(isKept(entry.localID))
+    }
+
+    /// M14-T64 (the ghost that stayed): a view that reads a bag while its change waits in the batch is told when the change
+    /// is published. Before the fix the read returned the waiting change and registered no dependency, so the flush redrew
+    /// nothing and the bag stayed the silhouette it was first drawn as.
+    func testAViewThatReadsABagWhileItsChangeWaitsIsToldWhenItIsPublished() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let library = store.bagLookLibrary
+        library.refresh([entry.localID], client: nil)
+        XCTAssertTrue(library.isMaking(entry.localID), "the bag's change waits in the batch")
+
+        let told = ObservationFlag()
+        withObservationTracking {
+            _ = library.look(of: entry.localID)
+            _ = library.photo(of: entry.localID)
+            _ = library.popIn(of: entry.localID)
+        } onChange: {
+            told.set()
+        }
+        await library.waitUntilIdle()
+
+        XCTAssertTrue(told.isSet, "the publish of the look reaches the view that drew the bag")
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertFalse(library.isMaking(entry.localID))
+    }
+
+    /// M14-T64: a bag whose picture the coffee page made a look for in this session is finished in its first frame: no
+    /// ghost, no look made for it and no read of the picture.
+    func testABagOfAPictureThePageMadeIsFinishedAtOnceWithNoGhost() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        let picture = try BagLookFixtures.jpeg()
+        store.catalogueSession.hold(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: Self.pickedPictureID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+        let pageLooks = store.catalogueSession.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        await pageLooks.load(Self.pickedPictureID, read: { _ in picture })
+        pageLooks.flushPending()
+        XCTAssertNotNil(pageLooks.madeLook(imageID: Self.pickedPictureID))
+
+        let library = store.bagLookLibrary
+        library.refresh([entry.localID], client: nil)
+
+        XCTAssertFalse(library.isMaking(entry.localID), "finished at once: no silhouette in the first frame")
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertEqual(library.popIn(of: entry.localID).key, "picture:\(Self.pickedPictureID)", "the page's key, so no second reveal")
+        await library.waitUntilIdle()
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertFalse(library.isMaking(entry.localID))
     }
 
     /// A poor look on the page is not taken over: the bag makes its own look from the picture, as before.

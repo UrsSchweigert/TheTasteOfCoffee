@@ -274,10 +274,22 @@ extension Theme {
     static let ghostGlowLowOpacity = 0.35
     static let ghostGlowHighOpacity = 0.85
     static let ghostGlowRestingOpacity = 0.6
+    /// The grain over the tint (M14-T64): `busy` at this strength, shown through the grain's own speckle, so the grain is
+    /// lighter than the tint where it lies.
+    static let ghostGrainOpacity = 0.25
+    /// The grain drifts sideways by this much, one way in `ghostGrainDriftDuration` (it goes back and forth). Not under
+    /// Reduce Motion.
+    static let ghostGrainDrift: CGFloat = 24
+    static let ghostGrainDriftDuration: TimeInterval = 4
 
     /// The dark teal tint over the silhouette's base.
     static var ghostTint: Color {
         busy.opacity(ghostTintOpacity)
+    }
+
+    /// The grain's colour; its speckle is the image's alpha (`Theme.Art.ghostGrain`).
+    static var ghostGrainColour: Color {
+        busy.opacity(ghostGrainOpacity)
     }
 
     /// The glow's colour; its opacity is the breathing (`ghostGlow...Opacity`).
@@ -292,6 +304,38 @@ struct GhostShimmerBand: View {
     var body: some View {
         Rectangle()
             .fill(LinearGradient(colors: [.clear, Theme.busy.opacity(Theme.ghostShimmerOpacity), .clear], startPoint: .leading, endPoint: .trailing))
+    }
+}
+
+/// The grain of a bag's silhouette while its look is made (M14-T64): a tile of speckles in `Theme.ghostGrainColour` over
+/// the tint, so the silhouette looks alive. It drifts sideways slowly and goes back and forth; with `drifts` false (Reduce
+/// Motion) it stays still. The tile is drawn one drift wider than the bag and centred, so it covers the bag at every
+/// point of the drift. Here, not in the bag view, because colours are named in the theme only. Decorative.
+struct GhostGrain: View {
+    let width: CGFloat
+    let height: CGFloat
+    /// The grain drifts (not under Reduce Motion).
+    let drifts: Bool
+    /// Where the drift is now: 0 at its start, `Theme.ghostGrainDrift` at its end.
+    @State private var drift: CGFloat = 0
+
+    var body: some View {
+        let extra = Theme.ghostGrainDrift
+        Image(decorative: Theme.Art.ghostGrain)
+            .resizable(resizingMode: .tile)
+            .renderingMode(.template)
+            .foregroundStyle(Theme.ghostGrainColour)
+            .frame(width: width + extra, height: height)
+            .offset(x: drift - extra / 2)
+            .allowsHitTesting(false)
+            .onAppear {
+                guard drifts else {
+                    return
+                }
+                withAnimation(.linear(duration: Theme.ghostGrainDriftDuration).repeatForever(autoreverses: true)) {
+                    drift = extra
+                }
+            }
     }
 }
 

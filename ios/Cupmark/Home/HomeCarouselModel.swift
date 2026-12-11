@@ -53,6 +53,9 @@ final class HomeCarouselModel {
     private var unanimatedPrimary: UUID?
     /// The tick when a bag was made primary (M14-T7; the carousel's haptic since M2-T123).
     private let haptics: any Haptics
+    /// The bag just added, whose tile the carousel goes to (M14-T64): kept until its tile is among the tiles, since the
+    /// shelf may update the tiles after the add announced the bag.
+    private var pendingBag: UUID?
 
     init(bagIDs: [UUID] = [], haptics: any Haptics = SystemHaptics()) {
         self.haptics = haptics
@@ -66,6 +69,7 @@ final class HomeCarouselModel {
     func update(bagIDs: [UUID]) {
         let updated = [HomeCarouselItem.scan] + bagIDs.map { HomeCarouselItem.bag($0) }
         guard updated != items else {
+            applyPendingBag()
             alignToPage()
             return
         }
@@ -81,7 +85,24 @@ final class HomeCarouselModel {
         if let selection, !updated.contains(selection) {
             self.selection = updated[min(previousIndex, updated.count - 1)]
         }
+        applyPendingBag()
         alignToPage()
+    }
+
+    /// Goes to the tile of a bag that was just added (M14-T64): the page that holds it, so the new bag is in view. When
+    /// its tile is not among the tiles yet, the selection moves with the next `update(bagIDs:)` that has it.
+    func select(bag id: UUID) {
+        pendingBag = id
+        applyPendingBag()
+    }
+
+    /// Selects the pending bag's tile once it is among the tiles.
+    private func applyPendingBag() {
+        guard let pendingBag, let index = items.firstIndex(of: .bag(pendingBag)) else {
+            return
+        }
+        self.pendingBag = nil
+        select(index: index)
     }
 
     /// True when `new` holds the same tiles as `old` in another order (M2-T87).

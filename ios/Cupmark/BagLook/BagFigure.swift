@@ -317,6 +317,12 @@ struct BagFigure: View {
             machine.graceElapsed()
         case .ghost:
             reveal = 0
+            // Never a ghost for good (M14-T64): after the limit the stock bag shows, unless the look came first. The task is
+            // cancelled when the phase changes or the bag leaves the screen, so a reveal or a return starts no timeout.
+            guard await sleep(BagPopInTiming.ghostLimit) else {
+                return
+            }
+            machine.ghostTimedOut()
         case .revealing:
             await playReveal()
         case .plain:

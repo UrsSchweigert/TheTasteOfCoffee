@@ -11,6 +11,10 @@ enum BagPopInTiming {
     static let grace: TimeInterval = 0.15
     /// The glow fades in over this time.
     static let glowFadeIn: TimeInterval = 0.2
+    /// The glow is shown this long at most (M14-T64). A look that is not ready by then gives up the silhouette for the
+    /// stock bag (`BagPopInMachine.ghostTimedOut`), so a bag is never a ghost for good; a look that comes later still
+    /// reveals once.
+    static let ghostLimit: TimeInterval = 15
     /// The glow breathes: one half cycle (dimmer to brighter) takes this long, repeating.
     static let glowBreath: TimeInterval = 1.6
     /// The glow's blur: how far it spreads past the silhouette's edge.
@@ -247,6 +251,16 @@ struct BagPopInMachine: Equatable {
     mutating func graceElapsed() {
         if phase == .waiting {
             phase = .ghost
+        }
+    }
+
+    /// The silhouette was drawn for `BagPopInTiming.ghostLimit` and the look is still not ready (M14-T64): the bag becomes
+    /// the stock bag, as after a failure (`failed`, so a later `making` does not bring the silhouette back). A look that
+    /// is ready later still reveals once (`receive`, from `plain`).
+    mutating func ghostTimedOut() {
+        if isMaking {
+            phase = .plain
+            failed = true
         }
     }
 

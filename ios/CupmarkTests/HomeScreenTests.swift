@@ -384,6 +384,31 @@ final class HomeCarouselModelTests: XCTestCase {
         // M2-T100's bags were 250 px on the 1200 px shelf; the bag is now a third wider.
         XCTAssertEqual(phone.bagWidth / (250 * phone.scale), 4.0 / 3.0, accuracy: 0.0001)
     }
+
+    /// M14-T64: the carousel goes to the tile of the bag just added, on its page.
+    func testSelectingAddedBagGoesToItsPage() {
+        let model = HomeCarouselModel(bagIDs: [first, second, third])
+        model.tilesPerPage = 3
+        let added = UUID()
+        model.update(bagIDs: [first, added, second, third])
+        model.select(bag: third)
+        XCTAssertEqual(model.selection, .bag(third))
+        XCTAssertEqual(model.selectedPage, 1, "the tile at index 4 is on the second page of three")
+    }
+
+    /// M14-T64: the bag's tile may come with the next update of the tiles; the selection moves then, once.
+    func testTheAddedBagIsSelectedWhenItsTileComesLater() {
+        let model = HomeCarouselModel(bagIDs: [first])
+        let added = UUID()
+        model.select(bag: added)
+        XCTAssertEqual(model.selection, .scan, "its tile is not there yet")
+        model.update(bagIDs: [added, first])
+        XCTAssertEqual(model.selection, .bag(added))
+        XCTAssertEqual(model.selectedIndex, 1, "the new bag stands first among the bags")
+        model.select(page: 0)
+        model.update(bagIDs: [added, first, second])
+        XCTAssertEqual(model.selection, .scan, "a later update does not move the selection again")
+    }
 }
 
 /// A clock the tests move.

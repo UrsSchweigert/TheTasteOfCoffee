@@ -197,8 +197,11 @@ struct HomeCarouselView: View {
         }
         .frame(height: layout.rowHeight(hasControls: model.isPaged))
         .onChange(of: burst) { _, added in
-            // VoiceOver reads the new bag's tile; the announcement follows from the shelf screen.
+            // The carousel goes to the bag just added, whichever add flow it came from (M14-T64); the slide follows the
+            // selection (`onChange(of: model.selectedPage)`). VoiceOver reads the new bag's tile; the announcement follows
+            // from the shelf screen.
             if let added {
+                model.select(bag: added.bagID)
                 focusedBag = added.bagID
             }
         }
