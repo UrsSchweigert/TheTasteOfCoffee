@@ -17802,6 +17802,22 @@
         "en" : { "stringUnit" : { "state" : "translated", "value" : "That did not work. Please try again." } }
       }
     },
+    "test_data.log.copy" : {
+      "comment" : "Button of the test data screen: copies the bag look log to the clipboard. Only the owner's own copy; nothing is sent.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Log kopieren" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy log" } }
+      }
+    },
+    "test_data.log.copied" : {
+      "comment" : "Confirmation under the Copy log button after the log was put on the clipboard.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Kopiert" } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copied" } }
+      }
+    },
     "test_data.look.paid" : {
       "comment" : "Note under the coffee test button for an account without the paid tier.",
       "extractionState" : "manual",
@@ -17888,6 +17904,22 @@
       "localizations" : {
         "de" : { "stringUnit" : { "state" : "translated", "value" : "Zuschnitt fehlgeschlagen" } },
         "en" : { "stringUnit" : { "state" : "translated", "value" : "crop failed" } }
+      }
+    },
+    "whats_new.r11.line1" : {
+      "comment" : "What's new, line 1 of release 11 (M7-T155): the Test 100 coffees row has a Start over button and a line with the counts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Test 100 Kaffees hat jetzt \"Von vorn beginnen\" und zeigt, wie viele Kaffees neu sind." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Test 100 coffees has a Start over button, and its line shows how many coffees are new." } }
+      }
+    },
+    "whats_new.r11.line2" : {
+      "comment" : "What's new, line 2 of release 11 (M7-T155): Test data has a Copy log button; the log stays on the phone unless the owner copies it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : { "stringUnit" : { "state" : "translated", "value" : "Die Testdaten haben \"Log kopieren\": Ein Protokoll der Bag-Looks geht auf die Zwischenablage. Es wird nichts gesendet." } },
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Test data has Copy log, which puts a look log on the clipboard. Nothing is sent." } }
       }
     },
     "whats_new.r10.line1" : {

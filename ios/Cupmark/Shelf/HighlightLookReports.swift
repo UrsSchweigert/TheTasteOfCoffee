@@ -146,6 +146,7 @@ final class HighlightLookReporter {
 
     func know(imageID: String, coffeeID: String) {
         coffeeByImage[imageID] = coffeeID
+        BagLookLog.shared.know(imageID: imageID, coffeeID: coffeeID)
     }
 
     /// The look of a picture settled: reported when the picture belongs to a known coffee.
@@ -157,16 +158,22 @@ final class HighlightLookReporter {
     }
 
     func report(coffeeID: String, good: Bool) {
-        guard let send, ledger.markReported(coffeeID) else {
+        guard let send else {
             return
         }
+        guard ledger.markReported(coffeeID) else {
+            BagLookLog.shared.reported(coffeeID: coffeeID, state: "no (reported today)")
+            return
+        }
+        BagLookLog.shared.reported(coffeeID: coffeeID, state: "yes")
         let result: API.HighlightQuality = good ? .good : .poor
         Task.detached(priority: .utility) {
             await send(coffeeID, result)
         }
     }
 
-    /// The live sender: errors are swallowed.
+    /// The live sender: errors are swallowed. The look log (M7-T155) records the status class of the answer, and the
+    /// class of a failure, never the server's text.
     static func live(client: APIClient?) -> Send? {
         guard let client else {
             return nil
@@ -175,7 +182,12 @@ final class HighlightLookReporter {
             guard let id = ResourceID(coffeeID) else {
                 return
             }
-            try? await client.putCatalogueCoffeeLookResult(id, result: result)
+            do {
+                try await client.putCatalogueCoffeeLookResult(id, result: result)
+                BagLookLog.shared.serverAnswered(coffeeID: coffeeID, status: "2xx")
+            } catch {
+                BagLookLog.shared.serverAnswered(coffeeID: coffeeID, status: BagLookLog.serverClass(of: error))
+            }
         }
     }
 }
@@ -195,6 +207,13 @@ struct HighlightIdleTester {
     /// the ids tried to completion.
     @discardableResult
     func run(_ candidates: [API.HighlightLookCandidate], shuffled: Bool = true) async -> [String] {
+        await BagLookSource.$current.withValue("idle") {
+            await testCandidates(candidates, shuffled: shuffled)
+        }
+    }
+
+    /// The looks of the candidates, named "idle" in the look log (M7-T155).
+    private func testCandidates(_ candidates: [API.HighlightLookCandidate], shuffled: Bool) async -> [String] {
         guard read != nil else {
             return []
         }

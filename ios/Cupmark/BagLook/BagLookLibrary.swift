@@ -212,6 +212,8 @@ final class BagLookLibrary {
             return (run, BagLook(record))
         }
         diagnostics.made(made.run)
+        // The owner's own bag is not a catalogue picture: the log names no id for it (M7-T155).
+        BagLookLog.shared.add(imageID: nil, run: made.run, gaveUp: made.run.record == nil && (couldNotRunCount[key] ?? 0) + 1 >= BagLookDiagnostics.couldNotRunLimit)
         guard let record = made.run.record else {
             noteCouldNotRun(key)
             return
@@ -324,6 +326,7 @@ final class BagLookLibrary {
             return (run, BagLook(record))
         }
         diagnostics.made(made.run)
+        BagLookLog.shared.add(imageID: imageID, run: made.run, gaveUp: made.run.record == nil && (couldNotRunCount[key] ?? 0) + 1 >= BagLookDiagnostics.couldNotRunLimit)
         guard made.run.record != nil else {
             noteCouldNotRun(key)
             return

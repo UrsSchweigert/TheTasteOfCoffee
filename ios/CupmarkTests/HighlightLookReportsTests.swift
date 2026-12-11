@@ -391,4 +391,115 @@ final class HighlightLookReportsTests: XCTestCase {
         XCTAssertEqual(test.newCount, 0)
         XCTAssertFalse(test.fetchFailed)
     }
+
+    // MARK: - The look log (M7-T155)
+
+    private func look(_ log: BagLookLog, imageID: String?, share: Int? = 62, run: BagLookRun? = nil, gaveUp: Bool = false) {
+        let made = run ?? BagLookRun(record: BagLookRecord(source: "s", bag: Data([1]), label: Data([2])), stage: nil, packageShare: share)
+        log.add(imageID: imageID, run: made, gaveUp: gaveUp, now: Date(timeIntervalSince1970: 0))
+    }
+
+    func testALookLineHasItsFixedFieldsInOrder() {
+        let log = BagLookLog()
+        log.know(imageID: "p1", coffeeID: "c1")
+        look(log, imageID: "p1", share: 62)
+        XCTAssertEqual(log.all.count, 1)
+        XCTAssertEqual(
+            BagLookLog.format(log.all[0]),
+            "00:00:00 shelf coffee=c1 image=p1 outcome=good package=62% far=- label=yes reported=- server=-"
+        )
+    }
+
+    func testTheLogKeepsAtMostThreeHundredLinesAndDropsTheOldest() {
+        let log = BagLookLog()
+        for index in 0..<(BagLookLog.capacity + 5) {
+            log.note("n\(index)", now: Date(timeIntervalSince1970: 0))
+        }
+        XCTAssertEqual(log.all.count, 300)
+        XCTAssertEqual(BagLookLog.format(log.all[0]), "00:00:00 n5")
+        XCTAssertEqual(BagLookLog.format(log.all[299]), "00:00:00 n304")
+    }
+
+    func testTheHeaderAndTheCopyTextHaveTheFixedLines() {
+        let log = BagLookLog()
+        log.note("daily fetch: offered 18, skipped 12, new 6, look_limit 100", now: Date(timeIntervalSince1970: 0))
+        let header = BagLookLogHeader(
+            appVersion: "1.2",
+            build: "107",
+            systemVersion: "26.1",
+            device: "iPhone17,3",
+            ruleVersion: 2,
+            row: BagLookLogHeader.rowText(offered: 18, alreadyTested: 12, newCount: 6, fetchFailed: false),
+            looks: "pictures read 3"
+        )
+        XCTAssertEqual(header.lines(entries: 1), [
+            "Cupmark look log",
+            "app 1.2 (107)",
+            "iOS 26.1",
+            "device iPhone17,3",
+            "rule version 2",
+            "row: offered 18, already tested 12, new 6",
+            "bag looks: pictures read 3",
+            "entries: 1 of 300",
+        ])
+        let text = log.text(header: header)
+        XCTAssertTrue(text.hasPrefix("Cupmark look log\n"))
+        XCTAssertTrue(text.contains("\n---\n00:00:00 daily fetch: offered 18, skipped 12, new 6, look_limit 100\n"))
+        XCTAssertTrue(text.hasSuffix("\n"))
+        XCTAssertEqual(BagLookLogHeader.rowText(offered: nil, alreadyTested: 0, newCount: 0, fetchFailed: false), "no run yet")
+        XCTAssertEqual(BagLookLogHeader.rowText(offered: nil, alreadyTested: 0, newCount: 0, fetchFailed: true), "fetch failed")
+    }
+
+    func testTheOutcomeWordsOfTheRuns() {
+        let bag = Data([1])
+        XCTAssertEqual(BagLookLog.outcome(of: BagLookRun(record: BagLookRecord(source: "s", bag: bag, label: Data([2])), stage: nil), gaveUp: false), "good")
+        XCTAssertEqual(BagLookLog.outcome(of: BagLookRun(record: BagLookRecord(source: "s", bag: bag, label: Data([2]), fallback: true), stage: nil), gaveUp: false), "fallback")
+        XCTAssertEqual(BagLookLog.outcome(of: BagLookRun(record: BagLookRecord(source: "s", bag: bag), stage: nil), gaveUp: false), "poor: colours only")
+        XCTAssertEqual(BagLookLog.outcome(of: BagLookRun(record: BagLookRecord(source: "s", bag: bag), stage: nil, frontRejection: "noText"), gaveUp: false), "poor: no front (noText)")
+        XCTAssertEqual(BagLookLog.outcome(of: BagLookRun(record: BagLookRecord(source: "s"), stage: nil), gaveUp: false), "poor: empty (uniform)")
+        XCTAssertEqual(BagLookLog.outcome(of: BagLookRun(record: BagLookRecord(source: "s"), stage: .pixels), gaveUp: false), "poor: empty (pixels)")
+        XCTAssertEqual(BagLookLog.outcome(of: BagLookRun(record: nil, stage: .art), gaveUp: false), "could not run: art")
+        XCTAssertEqual(BagLookLog.outcome(of: BagLookRun(record: nil, stage: .visionError(code: 3)), gaveUp: true), "gave up after 3")
+    }
+
+    func testTheServerAnswerIsOnlyAStatusClass() {
+        XCTAssertEqual(BagLookLog.serverClass(of: APIError.badRequest), "4xx")
+        XCTAssertEqual(BagLookLog.serverClass(of: APIError.serviceUnavailable), "5xx")
+        XCTAssertEqual(BagLookLog.serverClass(of: APIError.unexpectedStatus(302)), "3xx")
+        XCTAssertEqual(BagLookLog.serverClass(of: APIError.transport(.timedOut)), "failed")
+        XCTAssertEqual(BagLookLog.serverClass(of: RequestFailed()), "failed")
+        XCTAssertEqual(BagLookLog.errorClass(of: APIError.notFound), "notFound")
+    }
+
+    func testAReportAndItsServerAnswerNameTheNewestLookOfTheCoffee() {
+        let log = BagLookLog()
+        log.know(imageID: "p1", coffeeID: "c1")
+        look(log, imageID: "p1")
+        log.reported(coffeeID: "c1", state: "yes")
+        XCTAssertTrue(BagLookLog.format(log.all[0]).hasSuffix("reported=yes server=pending"))
+        log.serverAnswered(coffeeID: "c1", status: "2xx")
+        XCTAssertTrue(BagLookLog.format(log.all[0]).hasSuffix("reported=yes server=2xx"))
+        look(log, imageID: "p1")
+        log.reported(coffeeID: "c1", state: "no (reported today)")
+        XCTAssertTrue(BagLookLog.format(log.all[1]).hasSuffix("reported=no (reported today) server=-"))
+    }
+
+    /// The Test 100 row's run writes its fetch line and one look line per candidate: good, colours only, not read.
+    func testTheBulkRunWritesItsFetchAndItsLooks() async {
+        BagLookLog.shared.removeAll()
+        let picture = try? BagLookFixtures.jpeg()
+        let good = bulk(ledger(), sent: Sent(), offered: candidates(0..<2), read: { id in id == "p1" ? nil : picture })
+        await good.run()
+        let lines = BagLookLog.shared.all.map { BagLookLog.format($0) }
+        XCTAssertTrue(lines.contains { $0.hasSuffix("daily fetch: offered 2, skipped 0, new 2, look_limit 100") }, "the fetch line: \(lines)")
+        XCTAssertTrue(lines.contains { $0.contains(" bulk coffee=c0 image=p0 outcome=good package=") && $0.contains("label=yes reported=yes server=pending") }, "a good look: \(lines)")
+        XCTAssertTrue(lines.contains { $0.contains(" bulk coffee=- image=p1 outcome=picture not read") }, "a picture not read: \(lines)")
+        // Colours only: the front is not found (no words), so the look has a bag and no label.
+        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision(words: [])))
+        let colours = HighlightBulkTest(ledger: ledger(), reporter: reporter(ledger(), sent: Sent()), looks: looks, read: { _ in picture }, fetch: { [API.HighlightLookCandidate(catalogueCoffeeId: "c9", imageId: "p9")] })
+        await colours.run()
+        let after = BagLookLog.shared.all.map { BagLookLog.format($0) }
+        XCTAssertTrue(after.contains { $0.contains(" bulk coffee=c9 image=p9 outcome=poor: no front") && $0.contains("label=no") }, "colours only: \(after)")
+        BagLookLog.shared.removeAll()
+    }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Settings > Test data (M7-T144, owner request 2026-12-10). Only in a TestFlight, sandbox or Debug build
 /// (`TestDataGate`): "Add test bags and brews" fills the local store with a few bags and rated brews made from the
@@ -11,6 +12,8 @@ struct TestDataScreen: View {
     /// The bag-look counters of this app run (M7-T154), read-only on this screen.
     private let diagnostics = BagLookDiagnostics.shared
     @State private var isPaid = false
+    /// True after "Copy log" was tapped in this visit of the screen (M7-T155).
+    @State private var isLogCopied = false
     @Environment(\.apiClient) private var apiClient
     @Environment(\.entitlementProvider) private var entitlementProvider
     private let store: AccountStore
@@ -66,6 +69,7 @@ struct TestDataScreen: View {
             .cardRow()
             lookTestSection
             looksSection
+            copyLogSection
         }
         .listSectionSpacing(.compact)
         .marbleScreen()
@@ -182,6 +186,42 @@ struct TestDataScreen: View {
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("test-data-looks")
+        }
+        .cardRow()
+    }
+
+    /// "Copy log" (M7-T155, owner 2026-12-11): puts the look log on the clipboard, with a header of the app, the system,
+    /// the rule version, the row's counts and the Bag looks counters. This only writes the clipboard when the owner taps:
+    /// nothing is sent anywhere and nothing is stored. The log holds ids and numbers only, never a name or a picture.
+    @ViewBuilder
+    private var copyLogSection: some View {
+        Section {
+            Button {
+                let row = BagLookLogHeader.rowText(
+                    offered: lookTest?.offered,
+                    alreadyTested: lookTest?.alreadyTested ?? 0,
+                    newCount: lookTest?.newCount ?? 0,
+                    fetchFailed: lookTest?.fetchFailed ?? false
+                )
+                let header = BagLookLogHeader.current(row: row, diagnostics: diagnostics)
+                UIPasteboard.general.string = BagLookLog.shared.text(header: header)
+                isLogCopied = true
+            } label: {
+                Label {
+                    Text(L10n.testDataLogCopy)
+                } icon: {
+                    ThemeIcon(.art(.list), family: .row)
+                }
+                .foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .minimumTapTarget()
+            }
+            .accessibilityIdentifier("test-data-copy-log")
+            if isLogCopied {
+                Text(L10n.testDataLogCopied)
+                    .secondaryText()
+                    .accessibilityIdentifier("test-data-log-copied")
+            }
         }
         .cardRow()
     }

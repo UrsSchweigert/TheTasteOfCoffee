@@ -20,10 +20,14 @@ final class HighlightBulkTest {
     /// The live fetch of the row: `GET /catalogue_daily` with `look_limit=100` (M7-T150), and nothing else.
     static func liveFetch(client: APIClient) -> Fetch {
         {
-            guard let daily = try? await client.getCatalogueDaily(lookLimit: HighlightDayLedger.bulkLimit) else {
+            do {
+                let daily = try await client.getCatalogueDaily(lookLimit: HighlightDayLedger.bulkLimit)
+                return daily.lookCandidates ?? []
+            } catch {
+                // The error's class only (the look log, M7-T155): never the server's text.
+                BagLookLog.shared.note("daily fetch: failed, \(BagLookLog.errorClass(of: error)), look_limit \(HighlightDayLedger.bulkLimit)")
                 return nil
             }
-            return daily.lookCandidates ?? []
         }
     }
 
@@ -93,6 +97,13 @@ final class HighlightBulkTest {
 
     /// Runs to the end of the candidates, the limit or a stop. Returns when finished (tests await it).
     func run() async {
+        await BagLookSource.$current.withValue("bulk") {
+            await runRows()
+        }
+    }
+
+    /// The row's run, named "bulk" in the look log (M7-T155).
+    private func runRows() async {
         phase = .running
         done = ledger.bulkTried.count
         let fetched = await fetch()
@@ -105,6 +116,9 @@ final class HighlightBulkTest {
         offered = fetched == nil ? nil : candidates.count
         alreadyTested = candidates.count - pool.count
         newCount = pool.count
+        if fetched != nil {
+            BagLookLog.shared.note("daily fetch: offered \(candidates.count), skipped \(alreadyTested), new \(newCount), look_limit \(HighlightDayLedger.bulkLimit)")
+        }
         var stopped = false
         if read != nil {
             for candidate in pool {
