@@ -60,8 +60,8 @@ enum API {
         /// GET /roasters/{roaster_id}/coffees. The coffees one roaster offers, A to Z within each
         /// page (pick flow and browse, ADR 0053 point 7, ADR 0067, ADR 0070).
         case listRoasterCoffees = "listRoasterCoffees"
-        /// GET /catalogue_daily. Up to three new German coffees of the day, the same for everyone
-        /// (ADR 0073, "New today").
+        /// GET /catalogue_daily. Up to three new coffees of the day, the same for everyone (ADR
+        /// 0073, "New today"; ADR 0095).
         case getCatalogueDaily = "getCatalogueDaily"
         /// PUT /catalogue_coffees/{catalogue_coffee_id}/look_result. A phone reports whether the
         /// bag look of a coffee's picture worked (ADR 0095 addendum, paid).
@@ -1990,19 +1990,20 @@ enum API {
         var coffees: [API.CatalogueDailyItem]
 
         /// `country_id`. Since 0.29.0 (ADR 0095). The country the list was prepared for; absent
-        /// when the server serves no country list.
+        /// when the global list (all countries, M7-T153) or the first-request pick is served.
         var countryId: API.Id?
 
-        /// `is_default_list`. Since 0.29.0 (ADR 0095). True when the default list was served
-        /// because the asked country has no vetted coffee, or none was asked.
+        /// `is_default_list`. Since 0.29.0 (ADR 0095). True when the default list (the global list
+        /// of all countries, M7-T153) was served because the asked country has no vetted coffee, or
+        /// none was asked.
         var isDefaultList: Bool?
 
         /// `look_candidates`. Elements that fail to decode are left out and listed in
         /// `undecodableItems`. Since 0.30.0 (ADR 0095 addendum); since 0.31.0 (M7-T150) up to
-        /// look_limit of them, 100 at most. The coffees of the country with a picture that no phone
-        /// or operator has flagged yet, newest first (today's new ones, then older ones), for the
-        /// phone to test (it tries at most 10 random ones a day and reports each). Absent or empty
-        /// when there is none. Older apps ignore it.
+        /// look_limit of them, 100 at most. Since M7-T153 the coffees of all countries with a
+        /// picture that no phone or operator has flagged yet, newest first (today's new ones, then
+        /// older ones), for the phone to test (it tries at most 10 random ones a day and reports
+        /// each). Absent or empty when there is none. Older apps ignore it.
         var lookCandidates: [API.HighlightLookCandidate]?
 
         /// Elements of `coffees`, `look_candidates` that did not decode. Never encoded.
