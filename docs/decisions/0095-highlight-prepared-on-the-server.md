@@ -60,3 +60,10 @@ Decided by the lead under ADR 0014 for the owner's request (the owner invokes th
 1. **The event.** The job's Lambda (`cupmark-<stage>-highlight-daily`) accepts an optional invoke event of exactly `{"replace": true}`. It overwrites today's list of each country (the same item, by an unconditional put) and logs `replaced: <n>`.
 2. **Dev only.** The stage is read from the table name (`cupmark-<stage>-main`). On prod the event is ignored: the write-once run happens as usual and one log line `outcome: replace-ignored` is written. Any other payload (the scheduler's `{}`, an unknown shape, `replace: "true"`) is the scheduled run, write-once.
 3. **Nothing else changes.** Same rule, same ids, same TTL, same log fields and failure behaviour.
+
+## Addendum 2026-12-11 (M7-T152): a fallback bag look that still counts as poor
+
+Decided by the owner on 2026-12-11 (chosen from three options after the owner saw plain bags for coffees whose picture shows a pack on white or small on a dark square). No new resource, no contract change.
+
+1. **The fallback.** When the bag-look maker finds no pack outline (no mask, or a mask outside 8 % to 95 % of the picture), it no longer gives nothing: it cuts the picture to the area that differs from its border colour and makes that the label on a bag coloured from those pixels. A uniform picture (under 2 % differs) still gives no look. Shelf bags and roaster-to-coffee bags draw the fallback; the cached look record is version 2, so earlier poor records are made again.
+2. **Still poor for the Highlight.** A fallback look counts as `poor` everywhere a quality is decided: the Highlight card is hidden on that phone (M7-T149), and the idle test, the Test data row and the shelf report `poor` to the server. Only a clean outline counts as `good`. So the pool and the prepared list stay picky, while every coffee with a picture still gets a decent bag on the shelf.

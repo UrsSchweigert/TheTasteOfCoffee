@@ -88,7 +88,7 @@ final class HighlightBulkTest {
                 guard looks.isSettled(candidate.imageId), ledger.markBulkTried(candidate.catalogueCoffeeId) else {
                     continue
                 }
-                reporter.report(coffeeID: candidate.catalogueCoffeeId, good: looks.looks[candidate.imageId] != nil)
+                reporter.report(coffeeID: candidate.catalogueCoffeeId, good: looks.verdict(candidate.imageId) == true)
                 done = ledger.bulkTried.count
             }
         }

@@ -148,6 +148,18 @@ final class HighlightLookReportsTests: XCTestCase {
         XCTAssertEqual(sent.all, [])
     }
 
+    /// M7-T152 (review): the Test data row must not count a fallback look as good either.
+    func testTheRowReportsAFallbackLookAsPoor() async throws {
+        let sent = Sent()
+        let ledger = ledger()
+        let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision(maskRect: nil)))
+        let photo = try BagLookFixtures.whiteBackgroundJpeg()
+        let test = HighlightBulkTest(ledger: ledger, reporter: reporter(ledger, sent: sent), looks: looks, read: { _ in photo }, fetch: { [API.HighlightLookCandidate(catalogueCoffeeId: "fallback", imageId: "white")] })
+        await test.run()
+        await waitForSent(sent, count: 1)
+        XCTAssertEqual(sent.all, ["fallback:poor"])
+    }
+
     func testNothingIsTriedWhileTheHomeIsCovered() async {
         let ledger = ledger()
         let looks = NewTodayLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
