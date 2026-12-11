@@ -10029,3 +10029,22 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The Highlight shows only cards whose picture gives a good look: a poor or missing look is left out, all left out hides the section, and a look still out after the gate's time limit is not waited for (`NewTodayLooksTests.testTheHighlightKeepsOnlyTheCardsWhoseLookIsGood`, `testWhenNoLookIsGoodNothingQualifies`, `testASlowWaitEndsAtTheLimitAndDoesNotWaitForTheWork`). Design note `docs/design/home-shelf-boards.md`.
   - Unit tests of `NewTodayLooks` and `BagLookLibrary` stay green; the smoke set passes.
   - Owner's phone check (a `human` issue): the Highlight bags show their package and name after opening and returning to Home.
+
+### M14-T60 iOS: a bag's label pops in when its look is ready (a ghost while it is made, a short pulse of light)
+- status: todo
+- owner: ios-engineer
+- batch: none (own branch; it touches the bag view every screen draws)
+- depends: M14-T59 (cached bags: finished looks from a 24 h cache, shown at once)
+- implements: owner, 2026-12-11 ("instead of showing an incomplete bag and completing it later, an animation of where something should be and then popping it in, preferably with particle effects"). Design note `docs/design/bag-pop-in.md` (the places, the state machine, the timings, the particles, Reduce Motion, the budget, the owner's open questions).
+- notes: (renumbered from M14-T58 by the lead: that id was used by an old unmerged branch.) Owner decisions 2026-12-11: a pulse of light instead of particles (no bean burst, no particle cap: one pulse per bag, at most two pulses on screen), only the ghost while loading (no whole picture first), the bag screen's big bag pops in too; the acceptance lines below that name a bean burst or particles read as 'light pulse'. Pure SwiftUI (`Canvas`, `TimelineView`, springs), no new dependency, no asset, no new string, no new colour. The add-bag burst (M2-T101) stays.
+- acceptance:
+  - While a bag's look is really being made, its label spot shows a soft outline with a gentle shimmer (the ghost), never a bare incomplete bag; the ghost shows only after a 0.15 s grace and stays at least 0.4 s once visible (no flicker). A bag with no picture never shows a ghost.
+  - When the look is ready the label pops in with a small overshoot spring and a burst of coffee-bean particles (amber, cream, espresso of `Theme`); a fallback or poor look (the whole picture on the bag, M7-T161) pops in the same way without the burst.
+  - Once per bag per app session: the popped set is in memory only (`BagPopInLedger`), keyed by the look's source (`picture:<image id>` shared by the Highlight card, the coffee page and the shelf bag); a pop cut short is not replayed; background and foreground, screen switches and scrolling back never restart the animation or start a load; a look that arrives off screen is shown finished; a finished look (cache or this session) is drawn finished in its first frame; a load cancelled by backgrounding resumes without a failure (M14-T57).
+  - Reduce Motion: a still outline and a 0.25 s fade, no shimmer, no spring, no particles.
+  - VoiceOver announces nothing for the effect; the bag keeps its label; no frame changes.
+  - Performance: at most 16 particles per burst and at most 2 bursts at a time on screen; no animation for a bag off screen; the look work stays off the main actor and the `making` input is published in the `LookBatch` groups (no regression of M14-T56; `RoasterCoffeeOpenUITests` green); 60 fps on an iPhone 12-class device, checked with Instruments (Animation Hitches and SwiftUI templates) and written in the task's report.
+  - All timing numbers and the particle cap are constants in one place (`BagPopInTiming`).
+  - Unit tests of the state machine: ghost to popped, once per bag per session, no replay after background and foreground, off-screen arrival, failure without a ghost coming back, the Reduce Motion path, and the particle cap and burst budget.
+  - UI test: a bag with a finished look shows no ghost, also after background and foreground; `-CupmarkNoParticles` skips the burst; `SmallPhoneLayoutUITests` and the smoke set pass.
+  - Owner's phone check (a `human` issue): the ghost and the pop on the Home and a coffee page with an empty look cache; no replay after switching apps.
