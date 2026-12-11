@@ -3032,6 +3032,21 @@ test('0.31.0: GET /catalogue_daily takes look_limit, an integer from 1 to 100, d
   assert.equal(schemas(doc).CatalogueDaily.properties.coffees.maxItems, 3);
 });
 
+test('M7-T153: the default Highlight list is global (all countries), no field changed, version still 0.31.0', () => {
+  assert.equal(doc.info.version, '0.31.0');
+  const op = doc.paths['/catalogue_daily'].get;
+  // Only the two query parameters of 0.29.0 and 0.31.0; no new field, no new parameter.
+  const resolved = op.parameters.map((p) => (p.$ref === '#/components/parameters/LookLimitQuery' ? doc.components.parameters.LookLimitQuery : p));
+  assert.deepEqual(resolved.map((p) => [p.name, p.in, p.required]), [['country_id', 'query', false], ['look_limit', 'query', false]]);
+  const daily = schemas(doc).CatalogueDaily.properties;
+  assert.deepEqual(Object.keys(daily).sort(), ['coffees', 'country_id', 'date', 'is_default_list', 'look_candidates', 'next_change_at']);
+  // The text says the default is the global list and no longer Germany; the candidates are of all countries.
+  const text = JSON.stringify(op.description) + JSON.stringify(resolved[0].description) + JSON.stringify(daily.is_default_list.description) + JSON.stringify(daily.look_candidates.description);
+  assert.match(text, /global list of the good coffees\s+of all countries|global list of all countries/);
+  assert.doesNotMatch(text, /Germany by default|gives the default list \(Germany\)/);
+  assert.match(JSON.stringify(daily.look_candidates.description), /coffees of all\s+countries|of all countries/);
+});
+
 test('0.28.1: the version is pinned and RaterTotal starts at the minimum of 3', () => {
   assert.ok(['0.28.1', '0.29.0', '0.30.0', '0.31.0'].includes(doc.info.version), doc.info.version);
   assert.equal(schemas(doc).RaterTotal.minimum, 3);

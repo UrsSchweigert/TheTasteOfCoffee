@@ -25,14 +25,21 @@ import type { PictureService } from '../pictures/service.ts';
 import type { CoffeeDbStore, DailyPickEntry } from '../repository/coffeedb-store.ts';
 import type { DailyLot, DailySource, LookupCoffee, LookupRoaster } from './lookup.ts';
 
-/** Germany for now; the key and the seed carry the country (ADR 0073 point 1.8). */
+/** Germany for now; the key and the seed carry the country (ADR 0073 point 1.8). The pick of the day is German (unchanged). */
 export const DAILY_COUNTRY = 'de';
+/**
+ * The scope of the global Highlight list (M7-T153, ADR 0095 addendum): one list from the good coffees of all countries,
+ * served when no country_id is asked (and as the fallback of a country with no list). Server-internal: never in a response.
+ * Its hash seed is `cupmark-highlight|global|<UTC date>|<coffee id>`.
+ */
+export const GLOBAL_LIST_SCOPE = 'global';
 /** The pool: source pages of 200 at these offsets, newest first, stopping at GERMAN_LOT_TARGET German lots (ADR 0073 point 1.2). */
 export const POOL_OFFSETS = [0, 200, 400] as const;
 export const GERMAN_LOT_TARGET = 40;
 /**
- * The look candidates (ADR 0095 addendum; M7-T150): the same newest-first pages, read to their end (no German target), up to
- * CoffeeDB's list result limit of 1,000 (offsets 0 to 800). The pages are cached a day each, so at most five source calls a day in all.
+ * The look candidates (ADR 0095 addendum; M7-T150, M7-T153): the same newest-first pages, read to their end (no German target,
+ * and no country filter: all countries since M7-T153), up to CoffeeDB's list result limit of 1,000 (offsets 0 to 800). The pages
+ * are cached a day each, so at most five source calls a day in all.
  */
 export const CANDIDATE_POOL_OFFSETS = [0, 200, 400, 600, 800] as const;
 /** How many look candidates a response carries by default, and at most when the caller asks for more (`look_limit`, the contract's LookLimitQuery). */
@@ -187,17 +194,17 @@ export type DailyOutcome =
       readonly date: string;
       readonly nextChangeAt: Date;
       readonly items: readonly DailyItem[];
-      /** The country (code) the list was prepared for; undefined when the first-request build of ADR 0073 served it (no country list). */
+      /** The country (code) the list was prepared for; undefined when the global list (M7-T153) or the first-request build of ADR 0073 served it. */
       readonly countryCode: string | undefined;
-      /** True when the default list was served (no country asked, or the asked one has no prepared list; ADR 0095 point 2). */
+      /** True when the default list was served (no country asked, or the asked one has no prepared list; ADR 0095 point 2). The default is the global list (M7-T153). */
       readonly isDefaultList: boolean;
-      /** Up to the asked look limit (default LOOK_CANDIDATE_DEFAULT, at most LOOK_CANDIDATE_MAX) of the asked (else default) country's coffees with a picture and no flag, newest first. */
+      /** Up to the asked look limit (default LOOK_CANDIDATE_DEFAULT, at most LOOK_CANDIDATE_MAX) of the coffees of all countries with a picture and no flag, newest first. */
       readonly lookCandidates: readonly LookCandidate[];
     }
   /** Off, not set up, paused, or CoffeeDB cannot be asked and no pick exists (503). */
   | { readonly kind: 'unavailable' };
 
-/** What the caller asked for: the country code of the `country_id` the app sent, when it sent one our list knows (ADR 0095). */
+/** What the caller asked for: the country code of the `country_id` the app sent, when it sent one our list knows (ADR 0095). Nothing asked: the global list (M7-T153). */
 export interface DailyRequest {
   readonly countryCode?: string | undefined;
   /** How many look candidates to carry: 1 to LOOK_CANDIDATE_MAX, default LOOK_CANDIDATE_DEFAULT (the handler checks the query). */
@@ -262,17 +269,18 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   const monotonic = options.monotonicMs ?? (() => performance.now());
 
   /**
-   * The German, offered lots of the newest pages; undefined when the source cannot be asked (nothing is then stored). The pick reads
-   * up to GERMAN_LOT_TARGET lots of POOL_OFFSETS; the candidates read every page of CANDIDATE_POOL_OFFSETS.
+   * The offered lots of the newest pages; undefined when the source cannot be asked (nothing is then stored). The pick reads
+   * up to GERMAN_LOT_TARGET German lots of POOL_OFFSETS (`german` true); the candidates read every page of CANDIDATE_POOL_OFFSETS
+   * and keep every country (`german` false, M7-T153). The page calls are the same either way.
    */
-  async function readPool(date: string, code: string = country, offsets: readonly number[] = POOL_OFFSETS, target: number = GERMAN_LOT_TARGET): Promise<Pool | undefined> {
+  async function readPool(date: string, offsets: readonly number[] = POOL_OFFSETS, target: number = GERMAN_LOT_TARGET, german = true): Promise<Pool | undefined> {
     let slugs: ReadonlySet<string> | undefined;
-    if (germanSource === 'roaster_list' && code === DAILY_COUNTRY) {
+    if (german && germanSource === 'roaster_list' && country === DAILY_COUNTRY) {
       const listed = await source.germanRoasterSlugs();
       if (listed.kind !== 'ok') return undefined;
       slugs = listed.value;
     }
-    const isGerman = (lot: DailyLot): boolean => (slugs === undefined ? lot.roasterCountryCode === code : isGermanBySlugSet(lot, slugs));
+    const isGerman = (lot: DailyLot): boolean => (!german ? true : slugs === undefined ? lot.roasterCountryCode === country : isGermanBySlugSet(lot, slugs));
     const candidates = new Map<string, DailyLot>();
     let scanned = 0;
     for (const offset of offsets) {
@@ -287,13 +295,14 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   }
 
   /**
-   * Coffees of `code` with a picture and no flag, for the phones to test (ADR 0095 addendum; M7-T150). Newest release first, so
-   * today's new ones come first and the older ones fill up behind them, ties by our id: the same list for the same pages. At most
-   * `limit`. Never fails the request: a source or store problem gives none. The lots are seeded so a report finds the coffee.
+   * Coffees of all countries with a picture and no flag, for the phones to test (ADR 0095 addendum; M7-T150, M7-T153). Newest release
+   * first, so today's new ones come first and the older ones fill up behind them, ties by our id: the same list for the same pages.
+   * At most `limit`. Never fails the request: a source or store problem gives none. The lots are seeded (with their roaster's country)
+   * so a report finds the coffee and stores its country.
    */
-  async function readCandidates(date: string, code: string, limit: number): Promise<readonly DailyLot[]> {
+  async function readCandidates(date: string, limit: number): Promise<readonly DailyLot[]> {
     try {
-      const pool = await readPool(date, code, CANDIDATE_POOL_OFFSETS, Number.POSITIVE_INFINITY);
+      const pool = await readPool(date, CANDIDATE_POOL_OFFSETS, Number.POSITIVE_INFINITY, false);
       if (pool === undefined) return [];
       const flagged = new Set((await store.listHighlightFlags()).map((flag) => flag.catalogueCoffeeId));
       const unflagged = pool.candidates
@@ -328,7 +337,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       }
 
       let outcome = 'stored';
-      // The list prepared by the daily job (ADR 0095): the asked country's, else the default's; one read each.
+      // The list prepared by the daily job (ADR 0095; M7-T153): the asked country's, else the global list; one read each.
       let entries: readonly DailyPickEntry[] | undefined;
       let servedCode: string | undefined;
       let isDefaultList = true;
@@ -340,12 +349,9 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
           isDefaultList = false;
         }
       }
-      if (entries === undefined && asked !== country) {
-        entries = await store.readPreparedList(country, date);
-        if (entries !== undefined) servedCode = country;
-      }
+      entries ??= await store.readPreparedList(GLOBAL_LIST_SCOPE, date);
       if (entries !== undefined) outcome = 'prepared';
-      // Nothing prepared (the pool is empty, or the job has not run): today's first-request build.
+      // Nothing prepared (the pool is empty, or the job has not run): today's first-request build of the German pick (ADR 0073).
       entries ??= await store.readDailyPick(country, date);
       if (entries === undefined) {
         const pool = await readPool(date);
@@ -405,8 +411,8 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         }
         items.push({ coffee: coffee.value, roaster: roaster.value });
       }
-      // Candidates for the phones' look test; with fewer than three good coffees the list is topped up with unflagged ones.
-      const candidates = await readCandidates(date, asked ?? country, lookLimitOf(request?.lookLimit));
+      // Candidates for the phones' look test (all countries); with fewer than three good coffees the list is topped up with unflagged ones.
+      const candidates = await readCandidates(date, lookLimitOf(request?.lookLimit));
       for (const lot of candidates) {
         if (items.length >= PICK_SIZE) break;
         if (items.some((item) => item.coffee.catalogueCoffeeId === lot.catalogueCoffeeId)) continue;

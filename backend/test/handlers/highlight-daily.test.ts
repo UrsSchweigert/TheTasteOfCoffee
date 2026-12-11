@@ -54,10 +54,11 @@ describe('the scheduled run keeps the write-once rule', () => {
     for (let n = 1; n <= 4; n += 1) await s.flag(n);
     const log: object[] = [];
     const first = await runHighlightDaily({ event: {}, tableName: DEV, store: s.store, now: NOW, log: (line) => log.push(line) });
-    expect(first).toMatchObject({ written: 1, existing: 0, replaced: 0 });
+    // The country list and the global list (M7-T153) are both written once.
+    expect(first).toMatchObject({ countries: 1, global: 1, written: 2, existing: 0, replaced: 0 });
     const before = JSON.stringify([...s.table.items.entries()]);
     const again = await runHighlightDaily({ event: undefined, tableName: DEV, store: s.store, now: NOW, log: (line) => log.push(line) });
-    expect(again).toMatchObject({ written: 0, existing: 1, replaced: 0 });
+    expect(again).toMatchObject({ written: 0, existing: 2, replaced: 0 });
     expect(JSON.stringify([...s.table.items.entries()])).toBe(before);
     expect(log.some((line) => JSON.stringify(line).includes('replace-ignored'))).toBe(false);
   });
@@ -67,7 +68,7 @@ describe('the scheduled run keeps the write-once rule', () => {
     for (let n = 1; n <= 4; n += 1) await s.flag(n);
     expect(await s.store.writePreparedList('de', DATE, stale, NOW)).toBe('written');
     const line = await runHighlightDaily({ event: {}, tableName: DEV, store: s.store, now: NOW, log: () => undefined });
-    expect(line).toMatchObject({ written: 0, existing: 1 });
+    expect(line).toMatchObject({ written: 1, existing: 1 });
     expect(await s.store.readPreparedList('de', DATE)).toStrictEqual(stale);
   });
 });
@@ -80,10 +81,12 @@ describe('replace on dev overwrites today\'s lists', () => {
     await s.store.writePreparedList('fr', DATE, stale, NOW);
     const log: object[] = [];
     const line = await runHighlightDaily({ event: { replace: true }, tableName: DEV, store: s.store, now: NOW, log: (entry) => log.push(entry) });
-    expect(line).toMatchObject({ countries: 1, written: 0, existing: 0, replaced: 1 });
+    expect(line).toMatchObject({ countries: 1, global: 1, written: 0, existing: 0, replaced: 2 });
     expect(log).toStrictEqual([line]);
     const expected = pickHighlights(goodPool, countryId('de'), DATE).map((p) => p.catalogueCoffeeId);
     expect((await s.store.readPreparedList('de', DATE))?.map((e) => e.catalogueCoffeeId)).toStrictEqual(expected);
+    // The global list is replaced too, from the same good coffees (M7-T153).
+    expect((await s.store.readPreparedList('global', DATE))?.map((e) => e.catalogueCoffeeId)).toStrictEqual(pickHighlights(goodPool, 'global', DATE).map((p) => p.catalogueCoffeeId));
     expect(await s.store.readPreparedList('fr', DATE)).toStrictEqual(stale);
     expect(JSON.stringify(log)).not.toContain(uuidOf(1));
   });
@@ -93,7 +96,7 @@ describe('replace on dev overwrites today\'s lists', () => {
     for (let n = 1; n <= 4; n += 1) await s.flag(n);
     await runHighlightDaily({ event: {}, tableName: DEV, store: s.store, now: NOW, log: () => undefined });
     const line = await runHighlightDaily({ event: { replace: true }, tableName: DEV, store: s.store, now: NOW, log: () => undefined });
-    expect(line).toMatchObject({ written: 0, existing: 0, replaced: 1 });
+    expect(line).toMatchObject({ written: 0, existing: 0, replaced: 2 });
   });
 });
 
@@ -104,7 +107,7 @@ describe('replace on prod is ignored', () => {
     await s.store.writePreparedList('de', DATE, stale, NOW);
     const log: object[] = [];
     const line = await runHighlightDaily({ event: { replace: true }, tableName: PROD, store: s.store, now: NOW, log: (entry) => log.push(entry) });
-    expect(line).toMatchObject({ written: 0, existing: 1, replaced: 0 });
+    expect(line).toMatchObject({ written: 1, existing: 1, replaced: 0 });
     expect(log).toStrictEqual([{ operation: 'highlight-daily', outcome: 'replace-ignored', stage: 'prod' }, line]);
     expect(await s.store.readPreparedList('de', DATE)).toStrictEqual(stale);
   });
@@ -113,7 +116,7 @@ describe('replace on prod is ignored', () => {
     const s = setup();
     for (let n = 1; n <= 4; n += 1) await s.flag(n);
     const line = await runHighlightDaily({ event: { replace: true }, tableName: PROD, store: s.store, now: NOW, log: () => undefined });
-    expect(line).toMatchObject({ written: 1, existing: 0, replaced: 0 });
+    expect(line).toMatchObject({ written: 2, existing: 0, replaced: 0 });
   });
 
   it('a table name that is not a known stage gets no replace either', async () => {
@@ -134,7 +137,7 @@ describe('unknown payload shapes are ignored', () => {
       for (let n = 1; n <= 4; n += 1) await s.flag(n);
       await s.store.writePreparedList('de', DATE, stale, NOW);
       const line = await runHighlightDaily({ event, tableName: DEV, store: s.store, now: NOW, log: () => undefined });
-      expect(line, JSON.stringify(event)).toMatchObject({ written: 0, existing: 1, replaced: 0 });
+      expect(line, JSON.stringify(event)).toMatchObject({ written: 1, existing: 1, replaced: 0 });
       expect(await s.store.readPreparedList('de', DATE), JSON.stringify(event)).toStrictEqual(stale);
     }
   });

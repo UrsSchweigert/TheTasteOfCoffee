@@ -714,12 +714,28 @@ export function coffeeDbHighlightPoolPk(): string {
 }
 
 /**
- * `CDB#HIGHLIGHTLIST#<country>#<date>` / `LIST`: the list the daily job
- * prepared for one country and one UTC day (ADR 0095 point 3): ids only, TTL
+ * The scope of a prepared Highlight list: a lower-case country code, or `global` for the list of all
+ * countries (M7-T153, ADR 0095 addendum). Server-internal: never part of a response.
+ */
+export const HIGHLIGHT_SCOPE_PATTERN = /^(?:[a-z]{2}|global)$/;
+
+/**
+ * `CDB#HIGHLIGHTLIST#<country or global>#<date>` / `LIST`: the list the daily job
+ * prepared for one country (or all countries, `global`) and one UTC day (ADR 0095 point 3): ids only, TTL
  * the end of that day.
  */
-export function coffeeDbHighlightListKey(countryCode: string, utcDay: string): Key {
-  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTLIST#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'highlight day')}`, sk: 'LIST' };
+export function coffeeDbHighlightListKey(scope: string, utcDay: string): Key {
+  if (!HIGHLIGHT_SCOPE_PATTERN.test(scope)) throw new InvalidKeyError('invalid highlight scope');
+  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTLIST#${scope}#${calendarDate(utcDay, 'highlight day')}`, sk: 'LIST' };
+}
+
+/**
+ * `CDB#HIGHLIGHTDAY#<YYYY-MM-DD>` / `INDEX`: the scopes that have a prepared list of the day (M7-T153), so the dev replace can
+ * clear the lists of a scope that has no good coffee left. Ids only (scope codes), TTL the end of that day. Starts with
+ * `CDB#HIGHLIGHT`, like the flags and the lists, which is what the dev wipe's delete is allowed on (infra).
+ */
+export function coffeeDbHighlightDayKey(utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTDAY#${calendarDate(utcDay, 'highlight day')}`, sk: 'INDEX' };
 }
 
 /** `CDB#DAILYPOOL#<date>` / `NEWEST#<offset>`: one cached source page of 200 of the newest offered lots, read for that day's pick (24 h). */
