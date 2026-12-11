@@ -9054,6 +9054,19 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - XCTest: a shelf bag of a catalogue coffee wears the page's look with the picture read refused by the server (404), reads no picture, and writes nothing (`BagLookTests.testABagAddedFromACoffeePageWearsThePackageThePageShowedWithoutReadingThePictureAgain`); a poor page look is not taken over (`testAPoorLookOnThePageIsNotTakenOverByTheShelfBag`).
   - What's new release 13 (M7-T158) in `WhatsNewNotes.json`, en and de strings.
   - Phone check (owner, a build is needed): add a bag from a coffee page; the bag on Home has the same label photo as the page.
+### M7-T159 Backend: a look report whose write races another is repeated, and 503 (not 500) when it keeps racing
+- status: done (backend only, built 2026-12-11; branch `task/m7-t159-look-result-conflict`, no PR yet)
+- owner: backend-engineer (lead's investigation of the owner's "Test 100 coffees" run, 2026-12-11; ADR 0095 addendum M7-T159)
+- evidence: `PUT /catalogue_coffees/{id}/look_result` answered 500 (`WriteConflictError`) for 5 of about 80 reports, about one a second. The app drops a failed report quietly, so those flags were lost.
+- cause: the daily look-report count is a transaction on the account's counter item plus a condition check on the account's tombstone. The picture and lookup counters of the same account use the same tombstone check, so two of the account's writes at once cancel with `TransactionConflict`. The route had no retry, so the conflict became 500.
+- fix: the route repeats the count and the flag write (three tries in all, the router's `attempt`). The flag write is idempotent. If the flag write fails after the count, the count is given back (`releaseLookReport`, a conditional decrement never below zero), so only reports that took effect count against the cap. Still racing: 503 with `WriteConflictError` in the log. The cap rules, newest-wins and the operator-flag rule are unchanged.
+- contract: no change (503 is not listed for this route in `contracts/openapi.yaml`, as for the picture route in M7-T157); listing it is for the next contract version.
+- release note: none (no app code).
+- acceptance:
+  - Vitest: a raced count is repeated and recorded once; a raced flag write is repeated and counted once; a count that keeps racing is 503 after three tries with nothing counted or written; a flag write that keeps racing is 503 and gives its count back; a report after a race that stops is 204 and counted once.
+  - `npm test` and `npm run lint` in `backend/` pass; `scripts/check-no-free-text.sh` passes.
+- no infra change; no new resource.
+
 ### M7-T157 Pictures: a 5xx is one picture, not a pause; the Test 100 row waits for a pause; the picture route repeats a raced counter write, then 503
 - status: needs-mac-verification (iOS part; backend part tested on Linux with Vitest; branch `task/m7-t157-picture-500`, no PR yet)
 - owner: ios-engineer and backend-engineer (lead's investigation of the owner's phone log and CloudWatch, 2026-12-11; ADR 0095 addendum M7-T157)
