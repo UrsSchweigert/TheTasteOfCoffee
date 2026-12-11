@@ -18,30 +18,6 @@ import Observation
 ///   earliest `retryPause` later; a poor look is remembered and not made again. One load per picture at a time.
 /// - The coffee page (`CatalogueCoffeePageScreen`) draws its bag from the same looks, so the card and the page it
 ///   opens show the same bag and the picture is read once.
-/// Waits for background work at most `limit` (M14-T57): the Highlight decides which cards it shows when the work is done
-/// or the limit has passed, whichever comes first. The work itself goes on after the limit.
-enum HomeLookWait {
-    @MainActor
-    static func wait(for work: Task<Void, Never>, within limit: Duration) async {
-        let (stream, continuation) = AsyncStream<Void>.makeStream()
-        let watcher = Task {
-            await work.value
-            continuation.yield(())
-            continuation.finish()
-        }
-        let timer = Task {
-            try? await Task.sleep(for: limit)
-            continuation.yield(())
-            continuation.finish()
-        }
-        for await _ in stream {
-            break
-        }
-        watcher.cancel()
-        timer.cancel()
-    }
-}
-
 @MainActor
 @Observable
 final class NewTodayLooks {
@@ -56,6 +32,12 @@ final class NewTodayLooks {
     private(set) var looks: [String: BagLook] = [:]
     /// The whole pictures to put on a bag, by the picture's id: only where the look has no front or is poor.
     private(set) var photos: [String: CGImage] = [:]
+
+    /// Pictures whose look settled as unusable: the picture could not be read or gives no good look (M7-T146). A pending
+    /// picture is in no set. Observable, so a card of the Highlight that is only a candidate drops out when it settles.
+    private(set) var unusable: Set<String> = []
+    /// Called once when a look settles: the picture's id and whether the look is good (M7-T146, reports to the server).
+    @ObservationIgnored var onSettled: (@MainActor (String, Bool) -> Void)?
 
     @ObservationIgnored private let maker: BagLookMaker
     @ObservationIgnored private let now: () -> Date
@@ -120,18 +102,26 @@ final class NewTodayLooks {
         imageID.flatMap { id in photos[id] }
     }
 
-    /// Whether the picture gives a good bag look, made and not poor. The Highlight of the day shows only such cards
-    /// (owner, 2026-12-10): a card with no picture, a picture that did not load, or a poor look is left out.
-    func hasGoodLook(_ imageID: String?) -> Bool {
-        guard let imageID else {
-            return false
+    /// The cards the Highlight shows (M7-T146): every card at once, as any bag; a candidate (`lookUnchecked`) is left out
+    /// once its look settled as unusable, or when it has no picture. A card whose look is still pending stays.
+    func visible(_ cards: [NewTodayCard]) -> [NewTodayCard] {
+        cards.filter { card in
+            guard card.lookUnchecked else {
+                return true
+            }
+            guard let imageID = card.imageID else {
+                return false
+            }
+            return !unusable.contains(imageID)
         }
-        return looks[imageID] != nil
     }
 
-    /// The cards whose picture gives a good look, in their order.
-    func qualifying(_ cards: [NewTodayCard]) -> [NewTodayCard] {
-        cards.filter { card in hasGoodLook(card.imageID) }
+    /// Whether the look of the picture is settled: made, or unusable.
+    func isSettled(_ imageID: String?) -> Bool {
+        guard let imageID else {
+            return true
+        }
+        return looks[imageID] != nil || unusable.contains(imageID)
     }
 
     /// Makes the look of `imageID` unless it is there, known to be poor, being made, or failed less than
@@ -152,6 +142,7 @@ final class NewTodayLooks {
             // failure: the next appearance asks at once (owner, 2026-12-10).
             if !Task.isCancelled {
                 retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
+                settle(imageID, good: false)
             }
             return
         }
@@ -169,14 +160,26 @@ final class NewTodayLooks {
         guard made.hasRun else {
             // The work could not run (a system request failed): tried again later.
             retryAt[imageID] = now().addingTimeInterval(NewTodayLooks.retryPause)
+            settle(imageID, good: false)
             return
         }
         retryAt[imageID] = nil
         photosBatch.set(imageID, made.photo)
         if let look = made.look {
             looksBatch.set(imageID, look)
+            settle(imageID, good: true)
         } else {
             poor.insert(imageID)
+            settle(imageID, good: false)
         }
+    }
+
+    private func settle(_ imageID: String, good: Bool) {
+        if good {
+            unusable.remove(imageID)
+        } else {
+            unusable.insert(imageID)
+        }
+        onSettled?(imageID, good)
     }
 }
