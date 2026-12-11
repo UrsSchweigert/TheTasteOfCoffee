@@ -179,6 +179,8 @@ CloudFormation cannot put a SecureString into `ProviderDetails.private_key` (`{{
 
 ## API (`src/api.ts`, `src/routes.ts`)
 
+The daily CoffeeDB picture cap per account is the backend default 200; dev sets `PICTURE_DAILY_CAP=1000` through `STAGE_SETTINGS` for testing (ADR 0072 addendum, 2026-12-11), prod sets nothing.
+
 | Resource | Name | Key properties |
 | --- | --- | --- |
 | HTTP API | `cupmark-<stage>-api` | API Gateway v2 HTTP API, no CORS (native app). |
