@@ -229,6 +229,33 @@ describe('seedInGroups with a stop check (M7-T164)', () => {
 });
 
 describe('the seed skip of a lot already cached (M7-T164)', () => {
+  it('a coffee cached by coffee() (no coffee way back) is seeded again: the way back is written, not skipped', async () => {
+    const b = build(lotsOf());
+    const today = new Date(T0).toISOString().slice(0, 10);
+    const page = await b.source.newestOfferedLots(today, 0);
+    if (page.kind !== 'ok') throw new Error('page is not ok');
+    const lot = page.value.items.find((item) => item.offered && item.imageId !== undefined);
+    if (lot === undefined) throw new Error('no lot');
+    // coffee() caches the coffee, its roaster and its picture, but writes no coffee way back: the lot is cached and not seeded.
+    const read = await b.source.coffee({ catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug });
+    expect(read.kind).toBe('ok');
+    expect(await b.store.hasLiveCoffeeRef(lot.catalogueCoffeeId)).toBe(false);
+    const writtenRefs: unknown[][] = [];
+    const writeRefs = b.store.writeRefs.bind(b.store);
+    b.store.writeRefs = (refs, listedAt) => {
+      writtenRefs.push([...refs]);
+      return writeRefs(refs, listedAt);
+    };
+    expect(await b.source.seed([lot])).toHaveLength(1);
+    // One write of the refs, and it holds the coffee's own way back.
+    expect(writtenRefs).toHaveLength(1);
+    expect(writtenRefs[0]).toContainEqual(expect.objectContaining({ kind: 'coffee', catalogueCoffeeId: lot.catalogueCoffeeId }));
+    expect(await b.store.hasLiveCoffeeRef(lot.catalogueCoffeeId)).toBe(true);
+    // Now all three are there: a second seed writes nothing.
+    expect(await b.source.seed([lot])).toHaveLength(1);
+    expect(writtenRefs).toHaveLength(1);
+  });
+
   it('a second seed of the same lot writes nothing and still returns it as seeded', async () => {
     const b = build(lotsOf());
     const page = await b.source.newestOfferedLots(new Date(T0).toISOString().slice(0, 10), 0);

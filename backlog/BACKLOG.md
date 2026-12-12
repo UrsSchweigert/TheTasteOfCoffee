@@ -9097,7 +9097,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
 - cause: the look candidates read the newest-lots pages one after another and then seeded up to `look_limit` lots, one CoffeeDB lookup each; about 100 lots do not fit in 10 s.
 - acceptance:
   - `CANDIDATES_BUDGET_MS` (7000) measured from the start of the candidates call: no further page is read once spent (outcome `partial`, the pages read are kept), and no further seed group starts once spent (`seedInGroups` takes a stop check and reports `stopped`); the call answers 200 with the candidates it has.
-  - A lot already seeded (coffee cache live, picture live) is not written again (`CoffeeDbStore` reads in `seed`), so a repeated call makes progress.
+  - A lot already seeded (coffee cache live, picture live, coffee way back live) is not written again (`seed` in `lookup.ts`, `CoffeeDbStore.hasLiveCoffeeRef`), so a repeated call makes progress; a coffee cached without its way back is seeded again.
   - `coffeedb-candidates` line gains `budget_spent` (boolean); keys otherwise unchanged.
   - Vitest `backend/test/coffeedb/candidates-budget.test.ts` (11 tests, injected clock): not spent unchanged; spent while reading pages (no seed, partial); spent while seeding (one group, not an error); the pages read in a timed-out call are kept (the next call reads only the page not yet cached); a repeated call writes only the new lots and returns the first ones again; `seedInGroups` stop check; seed skip of a cached lot. Existing exact-key tests in `candidates-robust.test.ts` updated for `budget_spent`.
   - No contract change, no infra change, no deploy. `npm test`, `npm run lint` and `check-no-free-text.sh` pass.
