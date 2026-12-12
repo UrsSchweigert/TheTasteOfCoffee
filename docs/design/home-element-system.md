@@ -21,7 +21,7 @@ Why the edges differ: the list is `.insetGrouped`, so the system adds its own si
 | 7 | Brew Shot notes (`home-cup-shot-saved` and others) | note cards | system margin | 16 | `Surface`, accent hairline | by text | fine |
 | 8 | Section heads: "Your week", "Roasters near you", "Coffee shops", "Highlight of the day", "Community" | heading | system margin; text starts 16 pt inside | 22 (nearly a capsule at about 39 pt) | espresso plate 0.75, no hairline | about 39 | the widest thing on the page and pill-shaped, so it reads like a wide dark button |
 | 9 | "Your week" card (`home-your-week`) | navigation card | system margin + 16 (32 pt) | 16 | `Surface`, accent hairline | by content | 16 pt narrower on each side than its own head |
-| 10 | Nearby tiles (`nearby-tile`) | tile strip | first tile at 32 pt; the strip is cut at the system margin on both sides | 14 | photo, scrim | equal per strip | tiles vanish 16 pt before the screen's edge; gap 8 |
+| 10 | Nearby tiles (`nearby-tile`) | tile strip | first tile at 32 pt; the strip is cut at the system margin on both sides | 14 | photo at full colour, espresso plate 0.75 round the text and icon (M14-T65) | equal per strip | tiles vanish 16 pt before the screen's edge; gap 8 |
 | 11 | Nearby state cards (`nearby-searching`, permission tile) | cards | 32 pt | 16 | `Surface`, accent hairline | at least 44 | narrower than the head |
 | 12 | "More Artisans" with the globe (`home-explore-near`, `home-explore-browse`) | two navigation targets in one bar | system margin (as wide as the heads) | system (large on the owner's phone) | `Surface`, no hairline | about 49 | looks like a pill; no chevron; `.body` text; its own radius and height |
 | 13 | Highlight cards (`home-new-today-card`) | three tiles | 32 pt to 32 pt | 14 | `Surface`, accent hairline | about 177 | a third width (narrower than the head, same as the outlined rows); gap 10 |
@@ -65,7 +65,7 @@ Two variants, same plate, same edges, same chevron:
 
 **C. Action button** (the title pills, as today): `.titlePill(.amber)` for the main action, `.titlePill(.dark)` for others; capsule; at least `TitlePillMetrics.minimumHeight` (56 pt); column width, or two halves with a 12 pt gap. A pill does something now (starts a brew, opens the camera, asks for the position, tries again). **A pill never only opens a screen, and nothing else on this page is a capsule.**
 
-**D. Tile** (content cards). `Theme.surface` with the accent hairline, or the photo with its scrim; `HomeColumn.cornerRadius`; `HomeColumn.tileGap` between tiles; no chevron (a tile is its picture). Two layouts:
+**D. Tile** (content cards). `Theme.surface` with the accent hairline, or the photo with its plate (M14-T65: the photo at full colour, a plate only behind the text); `HomeColumn.cornerRadius`; `HomeColumn.tileGap` between tiles; no chevron (a tile is its picture). Two layouts:
 - *Tile row* (Highlight of the day): the tiles share the column exactly; the first tile's left edge and the last tile's right edge are the column's edges. Width of one of three: `(column width - 2 x tileGap) / 3`.
 - *Tile strip* (nearby roasters, coffee shops, community shelf): the scroll view is as wide as the screen, with a content margin of `HomeColumn.inset` on both sides. At rest the first tile starts on the column; scrolled, tiles run to the screen's edge on both sides and are not cut at the column. The last tile can be scrolled until its right edge is on the column. A tile that is cut by the screen's edge is the sign that the strip scrolls.
 

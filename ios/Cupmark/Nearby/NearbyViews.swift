@@ -455,6 +455,9 @@ struct NearbyCatalogueTile: View {
                 PlaceNoteButton(noted: noted, identifier: "nearby-roaster-\(row.id)-note", tint: Theme.cream, open: openNote)
             }
         }
+        // The plate round the name, the town and the credit and note row (M14-T65): 6 pt past the content into the tile's
+        // 10 pt side padding; its text rows are 44 pt high already, so no vertical reach and the tile keeps its height.
+        .nearbyPlate(horizontal: 6)
         .frame(width: width, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.top, 8)
@@ -515,8 +518,10 @@ struct NearbyTile: View {
                             .lineLimit(1)
                     }
                 }
-                Spacer(minLength: 0)
             }
+            // The plate hugs the icon and the text and reaches 6 pt past them into the tile's 10 pt padding (M14-T65), so
+            // the text and the tile keep their places and sizes; the photo shows round the plate.
+            .nearbyPlate(horizontal: 6, vertical: 6)
             .frame(width: width, alignment: .leading)
             .padding(10)
             // The natural height is measured here, before the tile is stretched to the tallest one.
@@ -542,8 +547,8 @@ struct NearbyTile: View {
     }
 }
 
-/// The background of a tile: the roast photo of the name (`NearbyRules.backgroundIndex`) filling the tile, under an
-/// espresso scrim that keeps the cream text above 4.5:1 on any photo (`Theme.nearbyScrimOpacity`,
+/// The background of a tile: the roast photo of the name (`NearbyRules.backgroundIndex`) filling the tile, at its own
+/// colour (M14-T65: no scrim). The text sits on its own plate (`nearbyPlate()`, `Theme.nearbyPlateOpacity`,
 /// `scripts/check-ios-colours.mjs`). The photo is sized by the tile, never the tile by the photo. With Reduce
 /// Transparency: a solid espresso plate, no photo. Decorative: no touches, hidden from VoiceOver.
 struct NearbyTileBackground: View {
@@ -561,9 +566,6 @@ struct NearbyTileBackground: View {
                         Image(decorative: Theme.Art.nearbyRoast(NearbyRules.backgroundIndex(forName: name)))
                             .resizable()
                             .scaledToFill()
-                    }
-                    .overlay {
-                        NearbyScrim()
                     }
                     .clipped()
             }
