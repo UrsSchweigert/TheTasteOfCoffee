@@ -206,6 +206,7 @@ export type DailyStore = Pick<
   | 'readPicture'
   | 'readRoaster'
   | 'writeRoaster'
+  | 'hasLiveCoffeeRef'
 >;
 
 /** The "New today" job's own source calls per UTC day (ADR 0073 point 3.6): not a caller's 100, and on top of the shared hourly budget. */
@@ -258,7 +259,7 @@ export interface DailySource {
   available(): Promise<boolean>;
   /** One source page of 200 of the newest offered lots (`offset` 0, 200 or 400); cached 24 h per day and page. */
   newestOfferedLots(date: string, offset: number): Promise<JobResult<LookupPage<DailyLot>>>;
-  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. Returns the lots it wrote (a lot whose page has run out is not written, and is not returned). */
+  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. Returns the lots it wrote (a lot whose page has run out is not written, and is not returned); a lot already cached and live is not written again and is returned (M7-T164). */
   seed(lots: readonly DailyLot[]): Promise<readonly DailyLot[]>;
   /** A picked coffee: from the 24-hour cache, else one `GET coffee-lot` by its UUID. not_found when CoffeeDB no longer has it. */
   coffee(entry: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string }): Promise<JobResult<LookupCoffee>>;
@@ -583,6 +584,19 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       // give its data a new 24 hours (CoffeeDB's terms). A lot whose page has run out is not seeded.
       for (const lot of lots) {
         if (lot.fetchedAt.getTime() + 24 * 60 * 60 * 1000 <= now()) continue;
+        // A lot seeded already (M7-T164): its coffee is cached and live, its picture record is live, and the coffee's own way back
+        // (`REF`) is live. A cache written by coffee() has no coffee way back, so that lot is seeded again (the way back is written).
+        // Nothing is written when all three are there, and the lot counts as seeded, so a repeated candidates call goes on past the
+        // lots of the last one within its time budget.
+        const stored = await dailyStore.readCoffee(lot.catalogueCoffeeId);
+        if (
+          stored.cache?.kind === 'ok' &&
+          (await pictureLive(dailyStore, imageIdOf(stored.cache.value))) &&
+          (await dailyStore.hasLiveCoffeeRef(lot.catalogueCoffeeId))
+        ) {
+          written.push(lot);
+          continue;
+        }
         const refs: CoffeeDbRef[] = [
           { kind: 'coffee', catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug, roasterCountryCode: lot.roasterCountryCode },
           { kind: 'roaster', roasterId: roasterId(lot.roasterSlug), slug: lot.roasterSlug },

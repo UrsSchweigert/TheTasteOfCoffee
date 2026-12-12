@@ -166,3 +166,12 @@ Decided by the lead under ADR 0014 from the owner's request "can I request anoth
 4. **Start over.** Resets the limit to 100 and forgets the tested coffees, as before. The newest hundred are offered again.
 5. **Not changed.** The day ledger rules (the daily budget of 10, the rule version 2, the reports once a coffee a day) and the counts line ("Server offered N, M already tested, K new").
 6. **Release.** What's new release 15 (M7-T162) tells the change in plain words. No new control takes typed text.
+
+## Addendum 2026-12-12 (M7-T164): the look candidates have a time budget
+
+Decided by the lead under ADR 0014 from the dev timeout of 2026-12-12: `GET /catalogue_daily?look_limit=100` (the owner's "Next 100") ran past the API function's 10 s and answered 500 (CloudWatch: timeout). The pages were read one after another and then up to 100 lots were seeded, one CoffeeDB lookup each where the cache had none. No contract change, no infra change, no new resource.
+
+1. **Budget.** `CANDIDATES_BUDGET_MS` is 7 s, measured from the start of the candidates call (`candidatesFor`) on the service's clock. No further candidate page is read once it is spent (the pages read so far are kept; outcome `partial`), and no further group of seeds starts (`seedInGroups` with a stop check). The call answers the candidates it has: 200, possibly fewer than asked, never a 500 for being slow. A call that spends the budget on pages has no seeds and no candidates; the next call reads the cached pages at once and goes on, so a cold pool costs one short call a day.
+2. **Progress.** A lot already seeded (its coffee cache live, its picture record live and its coffee's own way back live) is not written again; the seed returns it as seeded. A coffee cached by the coffee read has no coffee way back, so it is seeded again and gets one. A repeated call therefore spends its budget on the lots after the last call's, and "Next 100" makes progress.
+3. **Log.** `coffeedb-candidates` carries `budget_spent` (a boolean). No id, no text.
+4. **Not covered.** The budget does not cover the reads that come before (the pick's list) or after (the top-up of a short list) the candidates call; those are one source call each and are bounded by the source's own timeout. A request-wide deadline is a follow-up if the logs show it is needed.
