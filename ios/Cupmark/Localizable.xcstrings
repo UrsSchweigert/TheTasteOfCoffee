@@ -18166,6 +18166,42 @@
         }
       }
     },
+    "whats_new.r22.line1" : {
+      "comment" : "What's new, line 1 of release 22 (M14-T65): the roaster and coffee shop tiles on Home show their roasting photos in full colour again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf der Startseite zeigen die Kacheln der Röstereien und Cafés ihre Röstfotos wieder in voller Farbe."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Home, the roaster and coffee shop tiles show their roasting photos in full colour again."
+          }
+        }
+      }
+    },
+    "whats_new.r22.line2" : {
+      "comment" : "What's new, line 2 of release 22 (M14-T65): the name and the town sit on a dark plate, so they stay easy to read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name und Ort stehen auf einer dunklen Fläche und bleiben gut lesbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name and the town sit on a dark plate, so they stay easy to read."
+          }
+        }
+      }
+    },
     "whats_new.r10.line1" : {
       "comment" : "What's new, line 1 of release 10 (M7-T154): a Highlight card whose package photo gives no good bag is left out; an unreadable photo is tried again.",
       "extractionState" : "manual",
