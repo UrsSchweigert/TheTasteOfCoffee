@@ -23,7 +23,7 @@
 //    of the day, with no replacement. A cached coffee whose picture record has
 //    expired is read again (lookup.ts), so its picture id is live.
 // 5. Look candidates (M7-T150, M7-T156): the newest offered lots of every
-//    country with a picture and no flag. With fewer than three coffees listed
+//    country with a picture and no flag, within CANDIDATES_BUDGET_MS (M7-T164). With fewer than three coffees listed
 //    the list is topped up with candidates marked `look_unchecked`; the phone
 //    tests their look and reports it.
 //
@@ -51,6 +51,12 @@ export const CANDIDATE_POOL_OFFSETS = [0, 200, 400, 600, 800] as const;
  */
 export const LOOK_CANDIDATE_DEFAULT = 30;
 export const LOOK_CANDIDATE_MAX = 300;
+/**
+ * The time budget of one candidates call, in milliseconds, measured from its start (M7-T164). The API function times out at 10 s;
+ * a call that has spent this much stops reading further pages and starts no further group of seeds, and answers the candidates it
+ * has (fewer than asked, 200, never a 500 for being slow). The seeds already written stay, so the next call goes on from there.
+ */
+export const CANDIDATES_BUDGET_MS = 7000;
 /** How many other good flags are tried, at most, to fill a list whose coffees are dead (M7-T160). Cached dead coffees cost nothing; the job's cap bounds the rest. */
 export const FILL_ATTEMPTS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -130,7 +136,8 @@ export interface DailyLogLine {
 /**
  * How the look candidates were read (M7-T156): `ok` (every page up to the list's end or the limit was read), `partial` (a later
  * page could not be read: the lots of the earlier pages are used), `not_reachable` (no page could be read: the job's cap or budget,
- * a pause, or CoffeeDB), `unavailable` (lookups are off), `error` (an unexpected error; its name is logged).
+ * a pause, or CoffeeDB), `unavailable` (lookups are off), `error` (an unexpected error; its name is logged). `partial` is also the
+ * answer of a read the time budget stopped after some pages (M7-T164).
  */
 export type CandidateOutcome = 'ok' | 'partial' | 'not_reachable' | 'unavailable' | 'error';
 
@@ -150,6 +157,8 @@ export interface CandidatesLogLine {
   readonly error?: string;
   /** Wall time of the candidates' work in milliseconds (M7-T162 review): a number only. */
   readonly duration_ms: number;
+  /** True when the candidates' time budget (CANDIDATES_BUDGET_MS, M7-T164) stopped the page reads or the seeds: fewer than asked. */
+  readonly budget_spent: boolean;
 }
 
 /** The store of the service: the flags and the job's lists (which the request builds for a day that has none yet), and the lists' read. */
@@ -163,14 +172,13 @@ export interface DailyServiceOptions {
   readonly log?: (line: DailyLogLine) => void;
   /** The candidates' line (CandidatesLogLine); its own callback so the request's line stays the last one. Default: the console. */
   readonly logCandidates?: (line: CandidatesLogLine) => void;
+  /** A monotonic clock in milliseconds, for the candidates' budget and wall time (M7-T164); tests pass a fake. Default: performance.now. */
+  readonly clockMs?: () => number;
 }
 
 function defaultLog(line: DailyLogLine): void {
   console.log(JSON.stringify(line));
 }
-
-/** Whole milliseconds since `startedAt` (performance.now, M7-T162 review). */
-const elapsedMs = (startedAt: number): number => Math.round(performance.now() - startedAt);
 
 /** How many candidate lots are seeded at once (M7-T162 review): 300 lots take about 20 rounds of writes, not 300 in a row. */
 export const SEED_GROUP_SIZE = 16;
@@ -178,18 +186,25 @@ export const SEED_GROUP_SIZE = 16;
 /**
  * Seeds the lots in their order, in groups of `groupSize` written together, until `limit` lots are written (M7-T162 review).
  * A lot whose seed throws or writes nothing is left out; the others still count, and the order of the written lots is the
- * order of `lots`. Returns the first error's name (never its message) when one was met.
+ * order of `lots`. Returns the first error's name (never its message) when one was met. `shouldStop` is asked before each group
+ * (M7-T164): when it says yes while lots and the limit still ask for more, no further group starts and `stopped` is true.
  */
 export async function seedInGroups<T>(
   lots: readonly T[],
   limit: number,
   seedOne: (lot: T) => Promise<boolean>,
   groupSize: number = SEED_GROUP_SIZE,
-): Promise<{ readonly written: readonly T[]; readonly error?: string }> {
+  shouldStop: () => boolean = () => false,
+): Promise<{ readonly written: readonly T[]; readonly stopped: boolean; readonly error?: string }> {
   const written: T[] = [];
   let error: string | undefined;
+  let stopped = false;
   let next = 0;
   while (written.length < limit && next < lots.length) {
+    if (shouldStop()) {
+      stopped = true;
+      break;
+    }
     const group = lots.slice(next, next + Math.max(1, Math.min(groupSize, limit - written.length)));
     next += group.length;
     const outcomes = await Promise.all(
@@ -206,7 +221,7 @@ export async function seedInGroups<T>(
       else if (outcome.wrote) written.push(outcome.lot);
     }
   }
-  return error === undefined ? { written } : { written, error };
+  return error === undefined ? { written, stopped } : { written, stopped, error };
 }
 
 function defaultLogCandidates(line: CandidatesLogLine): void {
@@ -230,6 +245,9 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   const { source, store } = options;
   const log = options.log ?? defaultLog;
   const logCandidates = options.logCandidates ?? defaultLogCandidates;
+  const clock = options.clockMs ?? (() => performance.now());
+  /** Whole milliseconds since `startedAt` on the service's clock (M7-T162 review, M7-T164). */
+  const elapsedMs = (startedAt: number): number => Math.round(clock() - startedAt);
   const unavailable: DailyOutcome = { kind: 'unavailable' };
 
   /**
@@ -237,12 +255,22 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
    * M7-T150, M7-T153, M7-T156). A page that cannot be read ends the read, and the lots of the pages read before it are kept: a
    * refused page 800 (the job's cap of calls spent) must not empty a list of 600 lots. Never throws.
    */
-  async function readCandidatePages(date: string): Promise<{ readonly lots: readonly DailyLot[]; readonly pagesRead: number; readonly outcome: CandidateOutcome; readonly error?: string }> {
+  async function readCandidatePages(
+    date: string,
+    spent: () => boolean,
+  ): Promise<{ readonly lots: readonly DailyLot[]; readonly pagesRead: number; readonly outcome: CandidateOutcome; readonly budgetSpent: boolean; readonly error?: string }> {
     const lots = new Map<string, DailyLot>();
     let pagesRead = 0;
     let outcome: CandidateOutcome = 'ok';
+    let budgetSpent = false;
     let error: string | undefined;
     for (const offset of CANDIDATE_POOL_OFFSETS) {
+      // The time budget (M7-T164) is asked before each page: a spent budget keeps the pages read so far (partial).
+      if (spent()) {
+        budgetSpent = true;
+        outcome = pagesRead > 0 ? 'partial' : 'not_reachable';
+        break;
+      }
       let page: JobResult<LookupPage<DailyLot>>;
       try {
         page = await source.newestOfferedLots(date, offset);
@@ -260,7 +288,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       for (const lot of page.value.items) if (lot.offered) lots.set(lot.catalogueCoffeeId, lot);
       if (!page.value.hasMore || page.value.items.length === 0) break;
     }
-    return { lots: [...lots.values()], pagesRead, outcome, ...(error === undefined ? {} : { error }) };
+    return { lots: [...lots.values()], pagesRead, outcome, budgetSpent, ...(error === undefined ? {} : { error }) };
   }
 
   /**
@@ -270,21 +298,24 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
    * logged). Never throws. The one log line of the candidates is returned, counts and names only.
    */
   async function candidatesFor(date: string, limit: number): Promise<{ readonly lots: readonly DailyLot[]; readonly line: CandidatesLogLine }> {
-    const startedAt = performance.now();
-    const read = await readCandidatePages(date);
+    const startedAt = clock();
+    // One budget for the whole call (M7-T164): the pages and the seeds stop starting once it is spent.
+    const spent = (): boolean => clock() - startedAt >= CANDIDATES_BUDGET_MS;
+    const read = await readCandidatePages(date, spent);
     const base = { operation: 'coffeedb-candidates' as const, pages_read: read.pagesRead, lots: read.lots.length };
     let flagged: ReadonlySet<string>;
     try {
       flagged = new Set((await store.listHighlightFlags()).map((flag) => flag.catalogueCoffeeId));
     } catch (caught) {
-      return { lots: [], line: { ...base, outcome: 'error', unflagged: 0, returned: 0, error: nameOf(caught), duration_ms: elapsedMs(startedAt) } };
+      return { lots: [], line: { ...base, outcome: 'error', unflagged: 0, returned: 0, error: nameOf(caught), duration_ms: elapsedMs(startedAt), budget_spent: read.budgetSpent } };
     }
     const unflagged = read.lots
       .filter((lot) => lot.imageId !== undefined && !flagged.has(lot.catalogueCoffeeId))
       .sort((a, b) => releasedDesc(a, b) || byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId));
     // Only a lot the source wrote is a candidate: a lot the cache could not take (its page has run out) is left out.
-    // The lots are seeded in groups (M7-T162 review), each lot on its own: one failure does not drop the others.
-    const seeded = await seedInGroups(unflagged, limit, async (lot) => (await source.seed([lot])).length === 1);
+    // The lots are seeded in groups (M7-T162 review), each lot on its own: one failure does not drop the others. No group starts
+    // once the budget is spent (M7-T164); the lots written so far are the answer.
+    const seeded = await seedInGroups(unflagged, limit, async (lot) => (await source.seed([lot])).length === 1, SEED_GROUP_SIZE, spent);
     const chosen = seeded.written;
     const error = read.error ?? seeded.error;
     const line: CandidatesLogLine = {
@@ -294,6 +325,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       returned: chosen.length,
       ...(error === undefined ? {} : { error }),
       duration_ms: elapsedMs(startedAt),
+      budget_spent: read.budgetSpent || seeded.stopped,
     };
     return { lots: chosen, line };
   }

@@ -9091,6 +9091,18 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Owner step (needs-owner): the export on dev, the review of the file, then the prod import with `--apply --i-have-the-owners-approval` once the permission is in place and the owner has decided.
   - After the prod import: the admin page shows the prod good count; prod caps stay at their defaults (10 and 30).
 
+### M7-T164 Backend: the look candidates have a time budget (7 s); a repeated call goes on past the last one
+- status: in-review (2026-12-12, branch `task/m7-t164-candidates-budget`, pushed, no PR, no deploy; ADR 0095 addendum M7-T164)
+- owner: backend-engineer (the owner's dev log of 2026-12-12: "daily fetch: failed, server(status: 500), look_limit 100"; CloudWatch `REPORT ... Status: timeout` at 10 s)
+- cause: the look candidates read the newest-lots pages one after another and then seeded up to `look_limit` lots, one CoffeeDB lookup each; about 100 lots do not fit in 10 s.
+- acceptance:
+  - `CANDIDATES_BUDGET_MS` (7000) measured from the start of the candidates call: no further page is read once spent (outcome `partial`, the pages read are kept), and no further seed group starts once spent (`seedInGroups` takes a stop check and reports `stopped`); the call answers 200 with the candidates it has.
+  - A lot already seeded (coffee cache live, picture live) is not written again (`CoffeeDbStore` reads in `seed`), so a repeated call makes progress.
+  - `coffeedb-candidates` line gains `budget_spent` (boolean); keys otherwise unchanged.
+  - Vitest `backend/test/coffeedb/candidates-budget.test.ts` (11 tests, injected clock): not spent unchanged; spent while reading pages (no seed, partial); spent while seeding (one group, not an error); the pages read in a timed-out call are kept (the next call reads only the page not yet cached); a repeated call writes only the new lots and returns the first ones again; `seedInGroups` stop check; seed skip of a cached lot. Existing exact-key tests in `candidates-robust.test.ts` updated for `budget_spent`.
+  - No contract change, no infra change, no deploy. `npm test`, `npm run lint` and `check-no-free-text.sh` pass.
+- open (not done here): a cold pool whose pages alone take the 7 s gives a call with no candidates (accepted; the next call goes on); the pick and the top-up around the candidates call are outside the budget (a request-wide deadline is a follow-up).
+
 ### M7-T158 iOS: a shelf bag wears the look its coffee page made (no second read of the picture)
 - status: needs-mac-verification (added 2026-12-11, owner's build 110 screenshots: the coffee page's bag had the package's label, the shelf bag added from that page had the stock bag with only its text; branch `task/m7-t158-shelf-bag-photo`, no PR)
 - owner: ios-engineer (lead's investigation, ADR 0095 addendum M7-T158)
