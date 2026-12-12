@@ -574,6 +574,12 @@ export class CoffeeDbStore {
     };
   }
 
+  /** True when the coffee's own way back (its live `REF` to the source) is there and not expired (M7-T164: the seed's skip). */
+  public async hasLiveCoffeeRef(catalogueCoffeeId: string): Promise<boolean> {
+    const live = coffeeRefItem.safeParse(await this.#get(coffeeDbCoffeeRefKey(catalogueCoffeeId)));
+    return live.success && this.#fresh(live.data.expires_at);
+  }
+
   /**
    * Writes the cached coffee. With `neverShorten` (M7-T160: the job's seed of picked lots) the item is written only when it does not
    * outlive this one: a write with an older fetch time never shortens a live item.
