@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The brew drawer (M14-T69, ADR 0032 addendum 2026-12-13): the Add Brew form slides up as a wooden drawer. Its sheet has
-/// a background of dark roast wood (`Theme.Art.drawerWood`) in a wooden frame. The sheet's detent leaves a band at the very
+/// a background of light maple wood (M14-T79) (`Theme.Art.drawerWood`) in a wooden frame. The sheet's detent leaves a band at the very
 /// top, transparent, through which the title screen shows. Colours, gradients and art names of the drawer live here only.
 extension Theme {
     enum Drawer {
@@ -13,17 +13,18 @@ extension Theme {
         static let frameWidth: CGFloat = 14
         /// How much the frame is darkened over the wood, so the frame reads as a second piece of wood.
         static let frameShade: Double = 0.35
-        /// The hairline where the panel meets the frame: cream at a low strength, a highlight and not text.
-        static let edgeHighlight: Double = 0.16
+        /// The hairline where the panel meets the frame: espresso at a low strength, a shadow line and not text. On the
+        /// light wood a cream highlight would not show.
+        static let edgeHighlight: Double = 0.30
     }
 }
 
-/// The background of the brew drawer's sheet: the dark roast wood, its frame and the edge highlight. Decorative: the
+/// The background of the brew drawer's sheet: the light maple wood, its frame and the edge line. Decorative: the
 /// form on it has the text, on the plates of the theme. The picture is opaque, so Reduce Transparency changes nothing here.
 struct DrawerWoodBackground: View {
     var body: some View {
         ZStack {
-            // The panel: the dark roast wood, filling the drawer.
+            // The panel: the light maple wood, filling the drawer.
             Image(decorative: Theme.Art.drawerWood)
                 .resizable()
                 .scaledToFill()
@@ -39,7 +40,7 @@ struct DrawerWoodBackground: View {
             // The hairline where the panel meets the frame.
             RoundedRectangle(cornerRadius: Theme.Drawer.cornerRadius, style: .continuous)
                 .inset(by: Theme.Drawer.frameWidth)
-                .strokeBorder(Theme.cream.opacity(Theme.Drawer.edgeHighlight), lineWidth: 1)
+                .strokeBorder(Theme.espresso.opacity(Theme.Drawer.edgeHighlight), lineWidth: 1)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()

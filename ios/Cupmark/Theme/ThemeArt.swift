@@ -63,7 +63,7 @@ extension Theme {
     enum Art {
         /// Dark brown veined marble, the page background (portrait, JPEG).
         static let marble = "TitleMarble"
-        /// Dark roast wood (1024x1024, JPEG), the background and frame of the brew drawer (M14-T69). Seamless: it
+        /// Light maple wood (1024x1024, JPEG; dark roast oak before M14-T79), the background and frame of the brew drawer (M14-T69). Seamless: it
         /// tiles without a seam (made with `scripts/art` tooling, ADR 0032 addendum 2026-12-13).
         static let drawerWood = "DrawerWood"
         /// The top surface of the shelf board.

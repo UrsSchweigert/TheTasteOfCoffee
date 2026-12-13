@@ -176,10 +176,10 @@ export const IMAGES = {
   pillAmber: { darkest: [201, 124, 45], lightest: [252, 212, 99] },
   bagLabel: { darkest: [213, 196, 153], lightest: [244, 231, 199] },
   bagArt: { lightest: [251, 244, 218] },
-  // The brew drawer's dark roast wood (M14-T69, ADR 0032 addendum 2026-12-13): the whole picture `DrawerWood`
-  // (1024x1024), measured with numpy over every pixel (darkest and lightest by luminance). Text on it sits on the espresso
-  // note plate (`marblePlate`), never on the bare wood.
-  drawerWood: { darkest: [4, 0, 0], lightest: [68, 51, 42] },
+  // The brew drawer's light maple wood (M14-T69, replaced by M14-T79, ADR 0032 addendum 2026-12-13): the whole picture
+  // `DrawerWood` (1024x1024), measured with numpy over every pixel of the saved JPEG (darkest and lightest by luminance).
+  // Text on it sits on the espresso note plate (`marblePlate`); dark text on the bare wood is checked on its darkest pixel.
+  drawerWood: { darkest: [222, 188, 143], lightest: [247, 235, 197] },
 };
 /** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
 export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
@@ -254,10 +254,11 @@ export function imagePairings(sets, opacities = readOpacities()) {
     for (const [name, pixel] of [['bag art', IMAGES.bagArt.lightest], ['marble', IMAGES.marble.lightest]]) {
       out.push({ label: `Cream default-bag star on its marble plate, lightest ${name} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], unit(pixel), opacities.marblePlateOpacity)) });
     }
-    // The brew drawer (M14-T69): cream text on the espresso note plate over the dark roast wood (the worst pixel is the
-    // lightest), and cream on the bare wood, which the drawer never writes on (checked for any text that might).
+    // The brew drawer (M14-T69, light wood since M14-T79): cream text on the espresso note plate over the wood (the worst pixel
+    // is the lightest), and espresso on the bare wood (the worst pixel is the darkest), which the drawer never writes on
+    // (checked for any text that might).
     out.push({ label: `Cream on the espresso note plate over the drawer wood, lightest pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], unit(IMAGES.drawerWood.lightest), opacities.marblePlateOpacity)) });
-    out.push({ label: `Cream on the bare drawer wood, lightest pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], unit(IMAGES.drawerWood.lightest)) });
+    out.push({ label: `Espresso on the bare drawer wood, darkest pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.drawerWood.darkest)) });
     // coffeeDB's white logo mark sits on the opaque espresso tile of a More Artisans row (M7-T140).
     out.push({ label: `White coffeeDB mark on its espresso tile (${mode})`, ratio: contrastRatio([1, 1, 1], sets.Espresso[mode]) });
     out.push({ label: `Cream on the opaque plate and the title bar (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });

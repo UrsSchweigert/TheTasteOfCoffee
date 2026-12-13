@@ -10309,6 +10309,17 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Design note: ADR 0032 addendum 2026-12-13 and `docs/design/home-element-system.md` addendum (the drawer).
   - Release note 22.
 
+### M14-T79 iOS: the drawer's wood is light, not dark
+- status: needs-mac-verification (branch `task/m14-t79-light-wood`). No What's new line.
+- owner: ios-engineer
+- depends: M14-T69 (the brew drawer, done)
+- implements: the owner's request of 2026-12-13, "the dark wood for the drawer is too dark. let's try a light wood."
+- notes: `DrawerWood` is a new light maple tile (three candidates with `fal-ai/flux/dev`, about 0.09 USD, made seamless with `scripts/art/drawer/seamless.py`; `scripts/art/README.md`). The wood's extreme pixels and the pairings in `scripts/check-ios-colours.mjs` follow: cream on the espresso note plate over the lightest pixel, espresso on the bare wood's darkest pixel (the count stays 78). The hairline between panel and frame is espresso at low strength (cream did not show on light wood). ADR 0032 has a dated note.
+- acceptance:
+  - The drawer shows light wood in a readable wooden frame in both appearances (screenshots in the scratchpad: `BrewDrawerUITests`, attachment `brew-drawer-open`).
+  - Contrast at 4.5:1 or more in both appearances and with Reduce Transparency: `scripts/check-ios-colours.mjs`, `scripts/ios-colours.test.mjs`; `DrawerThemeTests.testTheDrawerWoodIsLight` keeps the picture and the hard-coded extremes in step.
+  - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes.
+
 ### M14-T78 iOS: Highlight of the day always shows something: the kept list first, one shared load, retries, a calm placeholder
 - status: needs-mac-verification (branch `task/m14-t78-highlights-robust`). Release note 25 (23 and 24 are the shelf and brew batches).
 - owner: ios-engineer
