@@ -193,6 +193,7 @@ export function httpsWebsiteOf(value: string | undefined): string | undefined {
   const text = value.trim();
   if (Array.from(text).length > SUMMARY_WEBSITE_MAX) return undefined;
   if (!/^https:\/\//i.test(text)) return undefined;
+  if (/[\s\u0000-\u001f\u007f]/.test(text)) return undefined; // the URL parser would silently strip tabs and newlines
   let url: URL;
   try {
     url = new URL(text);
