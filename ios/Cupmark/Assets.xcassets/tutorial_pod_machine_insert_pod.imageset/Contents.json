@@ -1,12 +1,12 @@
 {
-  "images" : [
+  "images": [
     {
-      "filename" : "tutorial_pod_machine_insert_pod.jpg",
-      "idiom" : "universal"
+      "filename": "tutorial_pod_machine_insert_pod.heic",
+      "idiom": "universal"
     }
   ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
+  "info": {
+    "author": "xcode",
+    "version": 1
   }
 }

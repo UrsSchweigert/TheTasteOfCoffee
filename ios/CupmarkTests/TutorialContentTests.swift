@@ -62,16 +62,37 @@ final class TutorialContentTests: XCTestCase {
         XCTAssertEqual(content.step(at: 1)?.safety, true)
         XCTAssertNil(content.step(at: 3))
         XCTAssertEqual(content.picture(forStepAt: 0), "tutorial_x_second", "the hero is the first card's picture")
-        XCTAssertNil(content.picture(forStepAt: 1), "a step without a photo has no picture")
-        XCTAssertNil(content.picture(forStepAt: 2))
-        XCTAssertNil(content.picture(forStepAt: 9))
+        XCTAssertNil(content.picture(forStepAt: 1, exists: { _ in false }), "a step without an asset has no picture")
+        XCTAssertNil(content.picture(forStepAt: 2, exists: { _ in false }))
+        XCTAssertEqual(content.picture(forStepAt: 1, exists: { _ in true }), "tutorial_x_second", "a later card shows its own step's picture")
+        XCTAssertEqual(content.picture(forStepAt: 2, exists: { $0 == "tutorial_x_third" }), "tutorial_x_third")
+        XCTAssertNil(content.picture(forStepAt: 9, exists: { _ in true }))
+    }
+
+    /// Every step of every shipped tutorial has its picture in the bundle (M10-T82, ADR 0092 addendum).
+    func testEveryStepOfEveryTutorialHasAPictureInTheBundle() {
+        var count = 0
+        for (method, steps) in TutorialCatalogue.steps {
+            for step in steps {
+                count += 1
+                XCTAssertNotNil(UIImage(named: step.picture), "\(method)/\(step.id): no asset \(step.picture)")
+            }
+        }
+        XCTAssertEqual(count, 97)
+        for method in Vocabulary.Method.allCases {
+            guard let content = TutorialContent(methodID: method.rawValue) else { continue }
+            for index in 0..<content.stepCount {
+                XCTAssertNotNil(content.picture(forStepAt: index), "\(method.rawValue) card \(index) shows no picture")
+            }
+        }
     }
 
     func testAMethodWithoutAHeroHasNoPictureAtAll() throws {
         let steps = [TutorialStepSpec(id: "only", textKey: "tutorial.x.only", picture: "tutorial_x_only", safety: false)]
         let content = try XCTUnwrap(TutorialContent(methodID: "x", catalogue: ["x": steps], heroes: [:]))
         XCTAssertNil(content.heroPicture)
-        XCTAssertNil(content.picture(forStepAt: 0))
+        XCTAssertNil(content.picture(forStepAt: 0, exists: { _ in false }))
+        XCTAssertEqual(content.picture(forStepAt: 0, exists: { _ in true }), "tutorial_x_only")
     }
 
     func testThePositionStartsOnTheFirstCardAndStaysInsideTheSteps() {
