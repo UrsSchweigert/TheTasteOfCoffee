@@ -1189,7 +1189,7 @@ describe('httpsWebsiteOf (M14-T77)', () => {
     expect(httpsWebsiteOf(edge)).toBe(edge);
     expect(httpsWebsiteOf(`${edge}a`)).toBeUndefined();
     expect(httpsWebsiteOf(' https://x.example ')).toBe('https://x.example');
-    for (const bad of [undefined, '', ' ', 'http://x.example', 'javascript:alert(1)', 'https://u:p@x.example', 'https://u@x.example', 'https://', 'x.example', 'ftp://x.example']) {
+    for (const bad of [undefined, '', ' ', 'http://x.example', 'javascript:alert(1)', 'https://u:p@x.example', 'https://u@x.example', 'https://', 'x.example', 'ftp://x.example', 'https://a.example/x\ty', 'https://a.example/x y', 'https://a.example/\nx']) {
       expect(httpsWebsiteOf(bad)).toBeUndefined();
     }
   });
