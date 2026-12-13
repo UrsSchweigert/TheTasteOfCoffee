@@ -1,62 +1,16 @@
 // The admin tutorial photo routes (M10-T16; ADR 0092 point 5): the upload target, `complete` (check, strip, store under
 // tutorial/, set in the draft), unlinking, the operator's read of a draft or published photo, who may call.
 import { describe, expect, it } from 'vitest';
-import { createAdminReadApi } from '../../src/admin/read-api.ts';
-import type { ApiResult } from '../../src/api/http.ts';
-import { s3AdminPhotoStore } from '../../src/images/admin-photo-store.ts';
-import { s3TutorialPhotoStore } from '../../src/images/tutorial-photo-store.ts';
-import { AdminRepository } from '../../src/repository/admin-repository.ts';
-import { hasUploadedTutorialPhoto } from '../../src/repository/tutorial-photo-read.ts';
 import { seedOf } from '../../src/tutorials/reference.ts';
 import { COM, DHT, DQT, EOI, SOI, APP1_EXIF, APP1_XMP, sof, sos } from '../images/jpeg-fixtures.ts';
 import { jpegWithMetadata, minimalJpeg } from '../images/jpeg-fixtures.ts';
-import { VersionedBucket } from '../s3-fakes.ts';
-import { fakePresign, PHOTO_BUCKET } from './capture-support.ts';
-import { adminEvent, NOW } from './support.ts';
-import { APP_CLAIMS, OPERATOR_CLAIMS, OPERATOR_CLIENT, TABLE, tutorialWorld } from './tutorial-support.ts';
-import type { TutorialWorld } from './tutorial-support.ts';
+import { PHOTO_BUCKET } from './capture-support.ts';
+import { APP_CLAIMS, OPERATOR_CLAIMS, photoWorld, tutorialWorld } from './tutorial-support.ts';
+import type { PhotoWorld, TutorialWorld } from './tutorial-support.ts';
 
 const STEP = seedOf('v60').find((step) => !step.safety)?.stepId ?? '';
 const OTHER_STEP = seedOf('v60').filter((step) => !step.safety)[1]?.stepId ?? '';
 const FORBIDDEN = ['GPSLatitude', 'CAM-SECRET', 'XMP-AUTHOR', 'COMMENT-SECRET', 'Exif', 'ICC_PROFILE'];
-
-interface PhotoWorld extends TutorialWorld {
-  readonly bucket: VersionedBucket;
-  /** Asks for a target and returns the photo id (the answer must be 201). */
-  target(method: string, body?: Record<string, unknown>): Promise<string>;
-  /** Puts a raw upload where the presigned POST would put it. */
-  upload(photoId: string, bytes: Uint8Array): void;
-  /** The operator's read route over the same table and bucket. */
-  read(path: string, ...claims: [] | [Record<string, string | number | boolean | string[]> | undefined]): Promise<ApiResult>;
-}
-
-function photoWorld(options: { maxBytes?: number } = {}): PhotoWorld {
-  const bucket = new VersionedBucket(PHOTO_BUCKET);
-  const photos = s3TutorialPhotoStore(bucket.client, PHOTO_BUCKET, { presign: fakePresign, ...(options.maxBytes === undefined ? {} : { maxBytes: options.maxBytes }) });
-  if (photos === undefined) throw new Error('the test bucket name is not valid');
-  const w = tutorialWorld({ photos });
-  const reader = createAdminReadApi({
-    store: new AdminRepository({ client: w.table.client, tableName: TABLE, now: () => NOW }),
-    operatorClientId: OPERATOR_CLIENT,
-    curated: { listMakers: () => Promise.reject(new Error('unused')), listEntries: () => Promise.reject(new Error('unused')), listContributions: () => Promise.reject(new Error('unused')), findPhoto: () => Promise.resolve(undefined), listUnverifiedBeans: () => Promise.reject(new Error('unused')) },
-    photos: s3AdminPhotoStore(bucket.client, PHOTO_BUCKET),
-    tutorials: { hasUploadedPhoto: (photoId) => hasUploadedTutorialPhoto(w.table.client, TABLE, photoId) },
-    now: () => NOW,
-  });
-  return Object.assign(w, {
-    bucket,
-    target: async (method: string, body: Record<string, unknown> = {}) => {
-      w.advance(1000);
-      const result = await w.call('POST', `/admin/tutorials/${method}/photos`, { body });
-      if (result.statusCode !== 201) throw new Error(`target: ${String(result.statusCode)}`);
-      return String(w.json(result).photo_id);
-    },
-    upload: (photoId: string, bytes: Uint8Array) => {
-      bucket.put(`uploads/operator/${photoId}.jpg`, Buffer.from(bytes).toString('latin1'));
-    },
-    read: (path: string, ...claims: [] | [Record<string, string | number | boolean | string[]> | undefined]) => reader(adminEvent(path, '', claims.length === 0 ? OPERATOR_CLAIMS : claims[0])),
-  });
-}
 
 const auditItems = (w: TutorialWorld) => [...w.table.items.values()].filter((item) => String(item.pk).startsWith('AUDIT#'));
 const tutorialObjects = (w: PhotoWorld) => [...w.bucket.objects].filter(([key]) => key.startsWith('tutorial/')).flatMap(([key, versions]) => versions.map((version) => ({ key, body: version.body ?? '' })));

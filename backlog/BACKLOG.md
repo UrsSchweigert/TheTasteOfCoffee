@@ -6855,7 +6855,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests: a GPS fixture shows no metadata in any stored version, a non-JPEG, an oversize or a missing object is refused, a second photo for a step replaces the first only in the draft, the operator token is needed, an app token fails, no app route serves `tutorial/` except M10-T17's published-only route.
 
 ### M10-T17 Backend: the app picture route for tutorials
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: backend-tutorials
 - depends: M10-T13, M10-T16

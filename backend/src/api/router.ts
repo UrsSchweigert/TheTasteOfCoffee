@@ -134,7 +134,7 @@ import { putLookResult } from './look-result.ts';
 import { requirePaid } from './paid.ts';
 import type { LookResultStore } from './look-result.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
-import { getTutorials } from './tutorials.ts';
+import { getTutorialPicture, getTutorials } from './tutorials.ts';
 import type { TutorialsDependencies } from './tutorials.ts';
 import { getCataloguePicture } from './catalogue-pictures.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
@@ -552,6 +552,17 @@ const catalogueRoutes: Route[] = [
     handle: async ({ event, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       return getTutorials(deps.tutorials, event);
+    },
+  },
+  {
+    method: 'GET',
+    segments: ['', 'tutorial_pictures', '{picture_id}'],
+    // PictureIdPath: the contract's `Id`.
+    parameters: { picture_id: IdSchema },
+    operation: 'getTutorialPicture',
+    handle: async ({ event, params, deps }) => {
+      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      return getTutorialPicture(deps.tutorials, params.picture_id ?? '');
     },
   },
   {

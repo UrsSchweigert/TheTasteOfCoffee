@@ -25,6 +25,8 @@ describe('the tutorial store', () => {
 
   it('only the tutorial photo store and the operator\'s photo reader know the tutorial/ prefix; no app route reads it except the published-only picture route', () => {
     only(/\btutorialPhotoKey\b|\bTUTORIAL_PREFIX\b|['"`]tutorial\//, ['images/admin-photo-store.ts', 'images/tutorial-photo-store.ts']);
+    // The picture route's code (api/tutorials.ts) and its function handler are the only app-side users of the reader.
+    only(/\bTutorialPictureReader\b|\bgetTutorialPhoto\b|\bs3TutorialPictureReader\b/, ['api/tutorials.ts', 'handlers/tutorials-read.ts', 'images/tutorial-photo-store.ts']);
     for (const name of ['api/router.ts', 'handlers/api.ts', 'handlers/pictures.ts', 'api/catalogue-images.ts', 'api/catalogue-pictures.ts', 'handlers/admin-read.ts', 'handlers/admin-write.ts', 'handlers/admin-capture.ts']) {
       expect(code(join(SRC, name)), name).not.toMatch(/tutorial-photo-store|TutorialPhotoStore|TutorialPictureReader|getTutorialPhoto/);
     }

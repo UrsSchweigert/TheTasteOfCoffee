@@ -1,5 +1,6 @@
 // GET /tutorials (M10-T15; ADR 0092 points 7 and 9; contracts/openapi.yaml 0.34.0, getTutorials): the published brew tutorials,
-// texts and picture ids, the same for every signed-in user.
+// texts and picture ids, the same for every signed-in user. GET /tutorial_pictures/{picture_id} (M10-T17, getTutorialPicture): the
+// stripped JPEG of a picture that a published revision references, and nothing else (see getTutorialPicture below).
 //
 // - Behind the token like every route, but nothing here reads who the caller is: the token only limits the rate (at the
 //   gateway). There is no user field in the request or the answer, nothing is stored per person and nothing is written.
@@ -11,9 +12,11 @@
 //   value is 304 with no body. Only published items are read: a draft is never read, so none can be returned.
 // - Answers are `Cache-Control: private`. One log line per request (the router's): operation, status, request id, the error
 //   class name on failure. Never a text, a picture id or a header.
-import { TutorialETagSchema, TutorialsSchema } from '../generated/contract.ts';
+import { IdSchema, TutorialETagSchema, TutorialsSchema } from '../generated/contract.ts';
+import type { TutorialPictureReader } from '../images/tutorial-photo-store.ts';
 import type { TutorialReadStore } from '../repository/tutorial-store.ts';
 import { TUTORIAL_CONTRACT_VERSION, TUTORIAL_METHODS } from '../tutorials/reference.ts';
+import { CATALOGUE_IMAGE_HEADERS } from './catalogue-images.ts';
 import { empty } from './http.ts';
 import type { ApiEvent, ApiResult } from './http.ts';
 
@@ -21,6 +24,8 @@ export interface TutorialsDependencies {
   readonly store: TutorialReadStore;
   /** The switch. Off unless exactly `on` (src/coffeedb/switch.ts, tutorialsSwitch). */
   readonly enabled: () => Promise<boolean>;
+  /** The stripped pictures under `tutorial/` in the photo bucket. Absent (no usable PHOTO_BUCKET): the picture route is 404. */
+  readonly pictures?: TutorialPictureReader | undefined;
 }
 
 export interface TutorialsOutcome {
@@ -75,7 +80,41 @@ export async function getTutorials(deps: TutorialsDependencies | undefined, even
   );
 }
 
+// ---- GET /tutorial_pictures/{picture_id} (M10-T17; ADR 0092 points 7 and 8) ----
+
+function looksLikeJpeg(bytes: Uint8Array): boolean {
+  return bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+}
+
+/**
+ * The stripped JPEG of a tutorial picture, only for a picture id that a published revision references (the reverse pointer
+ * written at publish): a draft-only, a replaced-and-never-published, an unknown or a malformed id is 404, so a draft never shows
+ * and the route cannot be used to probe the bucket. The id is checked against the contract's `Id` before anything is read, the
+ * pointer is read before the bucket, and the one object read is `tutorial/<id>.jpg`.
+ *
+ * A picture that a later revision no longer references keeps its pointer and keeps answering: the id names one picture forever
+ * and the objects are never deleted (ADR 0092 point 5), so the answer can be cached without end like `/catalogue_images`.
+ *
+ * 404 as well while the tutorials switch is off (the take-down path: nothing is served), and without a usable PHOTO_BUCKET. The
+ * headers are those of `/catalogue_images`: `private` because the request carries a token, `immutable` because an id names one
+ * picture. Nothing about the caller is read or stored.
+ */
+export async function getTutorialPicture(deps: TutorialsDependencies | undefined, pictureId: string): Promise<TutorialsOutcome> {
+  if (!IdSchema.safeParse(pictureId).success) return { result: empty(400) };
+  if (deps === undefined) return { result: empty(404), error: 'TutorialsNotConfigured' };
+  const { pictures } = deps;
+  if (pictures === undefined) return { result: empty(404), error: 'PhotoBucketNotConfigured' };
+  if (!(await deps.enabled())) return { result: empty(404) };
+  if (!(await deps.store.isPublishedPicture(pictureId))) return { result: empty(404) };
+  const bytes = await pictures.getTutorialPhoto(pictureId);
+  if (bytes === undefined) return { result: empty(404), error: 'TutorialPictureMissing' };
+  if (!looksLikeJpeg(bytes)) return { result: empty(500), error: 'TutorialPictureNotJpeg' };
+  return { result: { statusCode: 200, headers: { ...CATALOGUE_IMAGE_HEADERS }, body: Buffer.from(bytes).toString('base64'), isBase64Encoded: true } };
+}
+
 // ---- the tutorials function (M10-T18 deploys it): the two app routes of the tutorials, nothing else ----
+
+const PICTURE_PATH = /^\/tutorial_pictures\/([^/]+)$/;
 
 export interface TutorialsReadDependencies {
   readonly tutorials: TutorialsDependencies | undefined;
@@ -83,7 +122,7 @@ export interface TutorialsReadDependencies {
 }
 
 /**
- * The handler of the small read-only tutorials function (ADR 0092 point 8). It serves GET /tutorials and nothing else, reads
+ * The handler of the small read-only tutorials function (ADR 0092 point 8). It serves GET /tutorials and GET /tutorial_pictures/{id}, reads
  * no caller identity (the token only limits the rate at the gateway) and never throws: every failure is a status.
  */
 export function createTutorialsReadApi(deps: TutorialsReadDependencies): (event: ApiEvent) => Promise<ApiResult> {
@@ -103,9 +142,14 @@ export function createTutorialsReadApi(deps: TutorialsReadDependencies): (event:
         if (event.rawQueryString !== '' || (event.body !== undefined && event.body !== '')) return done('getTutorials', { result: empty(400) });
         return done('getTutorials', await getTutorials(deps.tutorials, event));
       }
+      const picture = method === 'GET' ? PICTURE_PATH.exec(event.rawPath)?.[1] : undefined;
+      if (picture !== undefined) {
+        if (event.rawQueryString !== '' || (event.body !== undefined && event.body !== '')) return done('getTutorialPicture', { result: empty(400) });
+        return done('getTutorialPicture', await getTutorialPicture(deps.tutorials, picture));
+      }
       return done('unknown', { result: empty(404) });
     } catch (error) {
-      return done(method === 'GET' && event.rawPath === '/tutorials' ? 'getTutorials' : 'unknown', { result: empty(500), error: error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error' });
+      return done(method === 'GET' && event.rawPath === '/tutorials' ? 'getTutorials' : method === 'GET' && PICTURE_PATH.test(event.rawPath) ? 'getTutorialPicture' : 'unknown', { result: empty(500), error: error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error' });
     }
   };
 }

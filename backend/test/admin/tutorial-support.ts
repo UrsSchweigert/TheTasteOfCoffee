@@ -1,14 +1,21 @@
 // Shared set-up of the admin tutorial tests (M10-T14, M10-T16): the real router, the real TutorialStore on the in-memory
 // table that evaluates conditions, and events of an operator or of someone who is not one. Nothing reaches AWS.
 import type { APIGatewayProxyEventV2WithJWTAuthorizer } from 'aws-lambda';
+import { createAdminReadApi } from '../../src/admin/read-api.ts';
 import { createAdminTutorialApi } from '../../src/admin/tutorial-api.ts';
 import type { AdminTutorialDependencies } from '../../src/admin/tutorial-api.ts';
 import type { ApiResult } from '../../src/api/http.ts';
 import type { LogEntry } from '../../src/api/router.ts';
+import { s3AdminPhotoStore } from '../../src/images/admin-photo-store.ts';
+import { s3TutorialPhotoStore } from '../../src/images/tutorial-photo-store.ts';
+import { AdminRepository } from '../../src/repository/admin-repository.ts';
+import { hasUploadedTutorialPhoto } from '../../src/repository/tutorial-photo-read.ts';
 import { TutorialStore } from '../../src/repository/tutorial-store.ts';
 import { seedOf } from '../../src/tutorials/reference.ts';
 import { CuratedTable } from '../repository/curated-table.ts';
-import { adminEvent, ALICE, APP_CLIENT, OPERATOR_CLAIMS, OPERATOR_CLIENT, TABLE } from './support.ts';
+import { VersionedBucket } from '../s3-fakes.ts';
+import { fakePresign, PHOTO_BUCKET } from './capture-support.ts';
+import { adminEvent, ALICE, APP_CLIENT, NOW, OPERATOR_CLAIMS, OPERATOR_CLIENT, TABLE } from './support.ts';
 
 export { ALICE, APP_CLIENT, OPERATOR_CLAIMS, OPERATOR_CLIENT, TABLE };
 export const APP_CLAIMS = { sub: ALICE, token_use: 'access', client_id: APP_CLIENT } as const;
@@ -71,3 +78,42 @@ export function tutorialWorld(options: Partial<AdminTutorialDependencies> = {}):
   };
   return w;
 }
+
+export interface PhotoWorld extends TutorialWorld {
+  readonly bucket: VersionedBucket;
+  /** Asks for a target and returns the photo id (the answer must be 201). */
+  target(method: string, body?: Record<string, unknown>): Promise<string>;
+  /** Puts a raw upload where the presigned POST would put it. */
+  upload(photoId: string, bytes: Uint8Array): void;
+  /** The operator's read route over the same table and bucket. */
+  read(path: string, ...claims: [] | [Record<string, string | number | boolean | string[]> | undefined]): Promise<ApiResult>;
+}
+
+export function photoWorld(options: { maxBytes?: number } = {}): PhotoWorld {
+  const bucket = new VersionedBucket(PHOTO_BUCKET);
+  const photos = s3TutorialPhotoStore(bucket.client, PHOTO_BUCKET, { presign: fakePresign, ...(options.maxBytes === undefined ? {} : { maxBytes: options.maxBytes }) });
+  if (photos === undefined) throw new Error('the test bucket name is not valid');
+  const w = tutorialWorld({ photos });
+  const reader = createAdminReadApi({
+    store: new AdminRepository({ client: w.table.client, tableName: TABLE, now: () => NOW }),
+    operatorClientId: OPERATOR_CLIENT,
+    curated: { listMakers: () => Promise.reject(new Error('unused')), listEntries: () => Promise.reject(new Error('unused')), listContributions: () => Promise.reject(new Error('unused')), findPhoto: () => Promise.resolve(undefined), listUnverifiedBeans: () => Promise.reject(new Error('unused')) },
+    photos: s3AdminPhotoStore(bucket.client, PHOTO_BUCKET),
+    tutorials: { hasUploadedPhoto: (photoId) => hasUploadedTutorialPhoto(w.table.client, TABLE, photoId) },
+    now: () => NOW,
+  });
+  return Object.assign(w, {
+    bucket,
+    target: async (method: string, body: Record<string, unknown> = {}) => {
+      w.advance(1000);
+      const result = await w.call('POST', `/admin/tutorials/${method}/photos`, { body });
+      if (result.statusCode !== 201) throw new Error(`target: ${String(result.statusCode)}`);
+      return String(w.json(result).photo_id);
+    },
+    upload: (photoId: string, bytes: Uint8Array) => {
+      bucket.put(`uploads/operator/${photoId}.jpg`, Buffer.from(bytes).toString('latin1'));
+    },
+    read: (path: string, ...claims: [] | [Record<string, string | number | boolean | string[]> | undefined]) => reader(adminEvent(path, '', claims.length === 0 ? OPERATOR_CLAIMS : claims[0])),
+  });
+}
+
