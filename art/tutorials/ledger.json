@@ -1,4 +1,13 @@
 {
   "note": "Every real run of scripts/art/tutorials/make-tutorial-pictures.mjs is appended here by the script: date, mode, calls, failed, counted cost in USD. The cap of the milestone is checked against the sum. Commit it with the pictures.",
-  "runs": []
+  "runs": [
+    {
+      "date": "2026-12-12",
+      "mode": "heroes",
+      "cap_usd": 1,
+      "calls": 13,
+      "failed": 0,
+      "cost_usd": 0.325
+    }
+  ]
 }

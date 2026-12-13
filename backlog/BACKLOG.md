@@ -6731,7 +6731,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - `scripts/art/README.md` and `art/tutorials/README.md` (rights statement) updated.
 
 ### M10-T4 Pictures: the first sample for the owner, then the 13 heroes
-- status: blocked (needs the owner's look at the sample; the budget cap is no longer open: 15 USD confirmed in ADR 0084, and only 13 pictures are rendered, about 1 USD with repeats, ADR 0092 point 11)
+- status: done (2026-12-13: the owner looked at the 13 finished heroes in the app and said they look good; the licence terms of the picture model are still an open owner item, see `art/tutorials/README.md`). Earlier text: the budget cap is no longer open: 15 USD confirmed in ADR 0084, and only 13 pictures are rendered, about 1 USD with repeats, ADR 0092 point 11)
 - owner: human
 - depends: M10-T2, M10-T3
 - needs: human. Look at the sample contact sheet (three heroes, for example one basic, one filter and one machine method) and say whether the style is right. Then the lead runs the 13 heroes under the cap (ADR 0054 does not apply; this is the art tool, not AWS) and the owner looks at the full contact sheet; pictures that are wrong (a wrong gadget) are made again. No cap question is left.
@@ -6739,7 +6739,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - A GitHub issue with the label `human` holds the check and the contact sheets. The 13 finished pictures are committed with their prompts and seeds; the cost of the run is written in `art/tutorials/README.md`.
 
 ### M10-T5 iOS: the tutorial screen
-- status: todo (not started 2026-12-10: it depends on M10-T4, which is blocked on the owner's budget cap and sample check, and M10-T4 on M10-T2 and M10-T3, still todo; T6 to T8 follow T5)
+- status: needs-mac-verification (built 2026-12-12 in batch ios-tutorials; unit tests and the UI test are written, the Mac run is pending; ADR 0082 as amended by ADR 0092)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T4, M10-T1
@@ -6748,7 +6748,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - A generic tutorial screen driven by the reference file and the method id: step card with the text and, only where a step has one, the picture, swipe or Next, progress dots, a Close button; the picture is decorative for VoiceOver (the step text is read); Dynamic Type: the picture shrinks, the text wraps and scrolls; Reduce Motion respected; strings en and de through the catalogue (the shipped fallback). A step with no photo draws no picture and keeps no empty space; the method's hero picture (shipped asset, M10-T4) shows on the first card only (ADR 0092 point 7). The screen reads its content through one small model (`TutorialContent`: step id, text en and de, optional photo reference, optional hero reference) built here from the shipped file only; the server content joins it in M10-T22. Pure model tests (step order, first and last step, a method without a tutorial gives none, a step without a photo has no picture, the hero only on the first card).
 
 ### M10-T6 iOS: the "How to brew" entry in the brew form
-- status: todo
+- status: needs-mac-verification (built 2026-12-12 in batch ios-tutorials; the How to brew button and its UI test are written; tap counts in the PR; the Mac run is pending)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T5
@@ -6758,7 +6758,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - UI test: choose a method, open the tutorial, go to the last step, close; the brew can still be saved. Existing brew UI tests pass unchanged.
 
 ### M10-T7 iOS: the tutorials for all methods
-- status: todo (re-scoped 2026-12-10, ADR 0092: 13 shipped hero pictures, no per-step pictures in the app)
+- status: needs-mac-verification (built 2026-12-12 in batch ios-tutorials: the 13 hero pictures, 487,725 bytes at 800 px; the generated data and the catalogue entries; the Mac run is pending)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T6, M9-T6
@@ -6767,7 +6767,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - The texts and reference entries of every method of vocabulary v7 are in the app as the shipped fallback (catalogue entries generated from `tutorial-texts.v1.json`), including the machine methods, and the hero picture of every method is in the asset catalogue; a test fails if a method id has no tutorial or no hero, or a hero name points to a missing asset. The app size effect is measured (about 1 MB expected) and written in the PR; the colour, accessibility and string audits pass.
 
 ### M10-T8 iOS: audits and docs for the tutorials batch
-- status: todo
+- status: needs-mac-verification (built 2026-12-12 in batch ios-tutorials: docs/04 brew log updated, art README filled in; the Mac run of the smoke set is pending)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T7
@@ -10169,7 +10169,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - batch: ios-nearby-1
 - depends: M14-T70, ADR 0097 (the owner's decision of 2026-12-13: typing for the filter only)
 - implements: the owner asked for the Apple Maps attribution where the CoffeeDB credit stands, a sort by name and by distance, and a search field to filter the list.
-- notes: (1) the attribution "Apple Maps" moved out of the subtitle into the trailing edge of the row, where a CoffeeDB row has "Data by coffeeDB"; a tap opens the place in Apple Maps (`NearbyAppleCredit`). (2) The sort is a segmented control under the distance switch: "By distance" (default) or "By name" (`NearMeSort`, `NearMeListOptions.arrange`). (3) The filter is the one typed control of the nearby screens (ADR 0097): a short single line of up to 40 characters, used only to pick the rows on the screen by name and town (`NearMeListOptions.matches`), never stored, never restored, never sent, logged or exported, cleared when the screen closes. It lives in `ios/Cupmark/Nearby/NearMeSearchField.swift`, the one file of that folder allowed a TextField (`scripts/check-no-free-text.sh`, tests in `scripts/check-no-free-text.test.mjs`). (4) When the filter keeps nothing, the line "No roaster matches this filter." shows; the unrecognised group is filtered too. (5) VoiceOver: the field, the clear button (44 pt), the sort control and the attribution each have a label and a hint. (6) Cafés (owner, 2026-12-13): the list also shows coffee houses with the cup icon (`PlaceMarkKind.coffeeHouse`, spoken kind "Café"), filtered out by default by the switch "Cafés" beside the filter field (`near-me-cafes`; it shares the field's row so the list keeps its room, and drops under the field at large text sizes). The café search (`MKLocalPointsOfInterestRequest`, `cafe` category, already in `MapKitNearbySearch`) runs only once the switch is turned on, once per radius per opening (`RoastersNearMeModel.setIncludesCafes`); cafés are mixed in as Apple entries, so the sort, the typed filter and the distance apply to them, and a café that the roaster search found too stays once. The switch is kept for the screen only, like the sort. Release note 26.
+- notes: (1) the attribution "Apple Maps" moved out of the subtitle into the trailing edge of the row, where a CoffeeDB row has "Data by coffeeDB"; a tap opens the place in Apple Maps (`NearbyAppleCredit`). (2) The sort is a segmented control under the distance switch: "By distance" (default) or "By name" (`NearMeSort`, `NearMeListOptions.arrange`). (3) The filter is the one typed control of the nearby screens (ADR 0097): a short single line of up to 40 characters, used only to pick the rows on the screen by name and town (`NearMeListOptions.matches`), never stored, never restored, never sent, logged or exported, cleared when the screen closes. It lives in `ios/Cupmark/Nearby/NearMeSearchField.swift`, the one file of that folder allowed a TextField (`scripts/check-no-free-text.sh`, tests in `scripts/check-no-free-text.test.mjs`). (4) When the filter keeps nothing, the line "No roaster matches this filter." shows; the unrecognised group is filtered too. (5) VoiceOver: the field, the clear button (44 pt), the sort control and the attribution each have a label and a hint. (6) Cafés (owner, 2026-12-13): the list also shows coffee houses with the cup icon (`PlaceMarkKind.coffeeHouse`, spoken kind "Café"), filtered out by default by the switch "Cafés" beside the filter field (`near-me-cafes`; it shares the field's row so the list keeps its room, and drops under the field at large text sizes). The café search (`MKLocalPointsOfInterestRequest`, `cafe` category, already in `MapKitNearbySearch`) runs only once the switch is turned on, once per radius per opening (`RoastersNearMeModel.setIncludesCafes`; changed by M14-T80: one search per opening, a failed one is not kept); cafés are mixed in as Apple entries, so the sort, the typed filter and the distance apply to them, and a café that the roaster search found too stays once. The switch is kept for the screen only, like the sort. Release note 26.
 - acceptance:
   - sorting: by distance (default, nearest first) and by name (A to Z, folded): `NearMeListOptionsTests`.
   - the filter: matches name and town, case and diacritics folded, empty matches all, clipped to 40 characters: `NearMeListOptionsTests`.
@@ -10334,6 +10334,19 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Each try is logged on `os.Logger` category `HomeLoad` (outcome word, try number, duration; no id, no text).
   - Unit tests (`NewTodayTests`: the kept list first, the retry schedule with an injected clock, the failure state, the shared load) and UI tests (`NewTodayUITests`: the first load fails and the second succeeds; the kept list on a warm start; the calm line; `HomeLoadUITests`: the skeleton).
   - Release note 25 in English and German; `scripts/check-whats-new.mjs` passes; `scripts/check-no-free-text.sh` passes.
+
+### M14-T80 iOS: the "Cafés" switch on "Roasters near you" changes the list (bug of TestFlight build 127)
+- status: needs-mac-verification (branch `task/m14-t80-cafes-switch`; unit and UI tests run on a Mac simulator, see acceptance; the real-phone check is the owner's).
+- owner: ios-engineer
+- depends: M14-T72 (the switch, batch ios-nearby-1)
+- implements: the owner's report on build 127 (main at fe7188f0): turning "Cafés" on did not change the list, although there are cafés nearby.
+- cause: (1) the café search asked Apple's points-of-interest request (`MKLocalPointsOfInterestRequest`) for a radius of 50 or 100 km, while Apple documents a maximum of 2,000 m (`MKLocalPointsOfInterestRequest.maxRadius`, read on the Mac: 2000.0). The iOS 27.2 simulator answers such a request anyway (about 50 cafés, all within 500 m, in Zurich and Berlin), so the simulator and the stubbed UI tests could not show the fault; the owner's phone runs iOS 26.7. (2) Whatever made the request fail there (the out-of-range radius, a network error, or Apple's rate limit: on the Mac the 51st natural-language search within a minute was refused with `loadingThrottled`, and "Roasters near you" makes 4 or 8 phrase searches plus up to 20 town lookups on top of the title screen's), the failure was swallowed (`try?`) and the nil answer was kept for the whole opening, so every later switch reused it and the list never changed, with no word on screen. (3) A second, smaller fault: an older arranging (the run's own, after the towns were placed) could finish after the switch's arranging and put back a list without the cafés.
+- fix: the café request is asked at most at Apple's maximum (`MapKitNearbySearch.pointsOfInterestRadius`); one café search per opening serves both distances (Apple answers with the nearest cafés only); a failed café search is kept in the model as a failure, is not cached, and the next switch on asks again; a calm line under the switch says "Cafés could not be loaded. Try again." or "No cafés found in this distance." (English and German, `near.cafes.failed`, `near.cafes.none`); only the newest arranging writes the list (`showGeneration`); `os.Logger` (subsystem Cupmark, category NearMe) logs the café search's start, its counts and its failure as one word (no names, no positions).
+- acceptance:
+  - A failed café search is shown and tried again on the next switch; on, off, on keeps an answered search; none found says so; one search serves both distances; the request radius never exceeds 2 km: `NearMeCafesTests`.
+  - UI: `RoastersNearMeUITests.testAFailedCafeSearchSaysSoAndTheNextSwitchListsTheCafes` (`-CupmarkUITestNearby cafes-flaky`: the first café search fails, the next answers) and `testNoCafeNearbySaysSo`.
+  - Strings in the catalogue in English and German (du style); Theme colours only; `scripts/check-no-free-text.sh` passes.
+  - Not verified on a real phone: whether iOS 26.7 refuses the 50 km request (the likely cause); the owner checks on the next build that the switch lists cafés.
 
 ### M14-T61 Explore a trophy and achievement system for engagement and learning (research and design, no code)
 - status: todo (added 2026-12-11, owner request: "explore a trophy and achievement system to motivate engagement and learning around the app and coffee")
