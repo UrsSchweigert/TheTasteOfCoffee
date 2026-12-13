@@ -14885,6 +14885,42 @@
         }
       }
     },
+    "home.new_today.waiting" : {
+      "comment" : "Calm placeholder in the Highlight of the day place when every try failed and no list is kept; the list replaces it when a try succeeds (M14-T78).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlights erscheinen gleich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlights will appear shortly"
+          }
+        }
+      }
+    },
+    "home.new_today.loading" : {
+      "comment" : "VoiceOver label of the loading skeleton in the Highlight of the day place (M14-T78).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlights werden geladen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading highlights"
+          }
+        }
+      }
+    },
     "home.explore.browse" : {
       "comment" : "Row of the Explore section: browse the roasters CoffeeDB lists, read-only (M7-T85, M7-T86).",
       "extractionState" : "manual",
@@ -18988,6 +19024,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Choosing another bag now shows the labelled bags, as on the shelf."
+          }
+        }
+      }
+    },
+    "whats_new.r25.line1" : {
+      "comment" : "What's new, line 1 of release 25 (M14-T78): the Highlight shows the last list at once.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Highlight des Tages zeigt sofort die letzte Liste, während eine neue lädt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Highlight of the day now shows the last list right away, while a new one loads."
+          }
+        }
+      }
+    },
+    "whats_new.r25.line2" : {
+      "comment" : "What's new, line 2 of release 25 (M14-T78): a failed load is tried again and never leaves the place empty.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlägt das Laden fehl, versucht die App es erneut, und du siehst einen ruhigen Hinweis statt einer leeren Stelle."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If loading fails, it tries again, and you see a calm note instead of an empty space."
           }
         }
       }

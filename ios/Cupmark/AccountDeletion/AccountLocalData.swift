@@ -107,6 +107,7 @@ struct AccountLocalData: Sendable {
         if let catalogueBagLooks {
             try? FileManager.default.removeItem(at: catalogueBagLooks)
         }
+        HighlightKeeper.standard?.remove()
         exports.removeAll()
         forgetEntitlement()
         forgetPlacementEvents()

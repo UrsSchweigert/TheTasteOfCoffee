@@ -178,7 +178,7 @@ final class UITestStubURLProtocol: URLProtocol {
         let method = request.httpMethod ?? "GET"
         let path = url.path(percentEncoded: true)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        let answer = UITestAPI.answer(method: method, path: path, query: query)
+        let answer = UITestFixtures.failsDaily(path: path) ? (status: 503, body: Data()) : UITestAPI.answer(method: method, path: path, query: query)
         guard let response = HTTPURLResponse(
             url: url,
             statusCode: answer.status,

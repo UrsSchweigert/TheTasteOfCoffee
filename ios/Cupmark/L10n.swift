@@ -451,6 +451,8 @@ enum L10n {
     // The New today section of the title screen (M7-T102).
     static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
     static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
+    static var homeNewTodayWaiting: LocalizedStringKey { "home.new_today.waiting" }
+    static var homeNewTodayLoading: LocalizedStringKey { "home.new_today.loading" }
     static var homeShelfSpoken: LocalizedStringKey { "home.shelf.spoken" }
     static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
     // The roaster row and "Community" on the title screen (M7-T85, M7-T124).
@@ -963,6 +965,8 @@ enum L10n {
     static var whatsNewR24Line1: LocalizedStringKey { "whats_new.r24.line1" }
     static var whatsNewR24Line2: LocalizedStringKey { "whats_new.r24.line2" }
     static var whatsNewR24Line3: LocalizedStringKey { "whats_new.r24.line3" }
+    static var whatsNewR25Line1: LocalizedStringKey { "whats_new.r25.line1" }
+    static var whatsNewR25Line2: LocalizedStringKey { "whats_new.r25.line2" }
     static var whatsNewR26Line1: LocalizedStringKey { "whats_new.r26.line1" }
     static var whatsNewR26Line2: LocalizedStringKey { "whats_new.r26.line2" }
     static var whatsNewR26Line3: LocalizedStringKey { "whats_new.r26.line3" }

@@ -105,13 +105,57 @@ final class NewTodayUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "home-new-today-card").count, 3, "the cards stay: the day's answer is held")
     }
 
-    /// With the lookup off the server answers 503: no header and no card, and the rest of the screen is as it was.
+    /// With the lookup off the server answers 503: after the tries the place shows the calm line (M14-T78), never nothing,
+    /// no card, and the rest of the screen is as it was.
     @MainActor
-    func testTheSectionIsGoneWhileTheLookupIsOff() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "off"])
+    func testACalmLineStandsInPlaceWhileTheLookupIsOff() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "off", "-CupmarkUITestFastHighlightRetries"])
         let community = app.buttons["home-explore-community"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(community, in: app), "Community is shown")
-        XCTAssertFalse(element("home-new-today-header", in: app).waitForExistence(timeout: 3), "no Highlight of the day header")
+        XCTAssertTrue(element("home-new-today-header", in: app).waitForExistence(timeout: 10), "the head stays")
+        let waiting = element("home-new-today-waiting", in: app)
+        XCTAssertTrue(waiting.waitForExistence(timeout: 15), "the calm line after the tries")
+        XCTAssertEqual(waiting.label, "Highlights will appear shortly")
         XCTAssertEqual(app.buttons.matching(identifier: "home-new-today-card").count, 0)
+    }
+
+    /// The first load fails and the second succeeds (M14-T78): the calm place is replaced by the three bags, and Community
+    /// below does not move.
+    @MainActor
+    func testARetryReplacesThePlaceholderWithTheBagsWithoutAJump() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: [
+            "-CupmarkUITestCataloguePick", "ok", "-CupmarkUITestDailyFailFirst", "1", "-CupmarkUITestFastHighlightRetries",
+        ])
+        let header = element("home-new-today-header", in: app)
+        XCTAssertTrue(header.waitForExistence(timeout: 30), "the head is there from the start")
+        let community = element("home-community-header", in: app)
+        XCTAssertTrue(UITestKit.scrollToMiddle(community, in: app), "Community")
+        let before = community.frame
+        let cards = app.buttons.matching(identifier: "home-new-today-card")
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 20), "the second try's bags did not replace the placeholder")
+        XCTAssertEqual(cards.count, 3)
+        XCTAssertFalse(element("home-new-today-skeleton", in: app).exists)
+        XCTAssertFalse(element("home-new-today-waiting", in: app).exists)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(community.frame.minY, before.minY, accuracy: 0.5, "Community moved when the bags came")
+    }
+
+    /// A warm start (M14-T78): the list of the last start is shown although every request now fails.
+    @MainActor
+    func testTheKeptListShowsAtOnceOnTheNextStartEvenWhenTheServerFails() throws {
+        let first = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "ok", "-CupmarkUITestHighlightKeeper", "fresh"])
+        XCTAssertTrue(first.buttons.matching(identifier: "home-new-today-card").firstMatch.waitForExistence(timeout: 30), "the first start shows the bags")
+        first.terminate()
+
+        let second = UITestKit.launch(screen: "shelf", extraArguments: [
+            "-CupmarkUITestCataloguePick", "ok", "-CupmarkUITestDailyFailFirst", "99", "-CupmarkUITestHighlightKeeper", "keep",
+            "-CupmarkUITestFastHighlightRetries",
+        ])
+        let cards = second.buttons.matching(identifier: "home-new-today-card")
+        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 30), "the kept list did not show")
+        // Past every try (about a second): still there, and no calm line.
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertEqual(cards.count, 3)
+        XCTAssertFalse(element("home-new-today-waiting", in: second).exists)
     }
 }
