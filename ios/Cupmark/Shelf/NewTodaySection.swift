@@ -112,6 +112,8 @@ struct HighlightPlaceholderBoard: View {
                 Text(L10n.homeNewTodayWaiting)
                     .font(.subheadline)
                     .multilineTextAlignment(.center)
+                    .lineLimit(3)
+                    .minimumScaleFactor(0.7)
                     .foregroundStyle(Theme.textSecondary)
                     .frame(maxWidth: .infinity)
                     .frame(height: layout.bagHeight)
