@@ -10244,6 +10244,21 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Design note: ADR 0032 addendum 2026-12-13 and `docs/design/home-element-system.md` addendum (the drawer).
   - Release note 22.
 
+### M14-T78 iOS: Highlight of the day always shows something: the kept list first, one shared load, retries, a calm placeholder
+- status: needs-mac-verification (branch `task/m14-t78-highlights-robust`). Release note 25 (23 and 24 are the shelf and brew batches).
+- owner: ios-engineer
+- depends: M7-T165 (the server answers within its budget, done), M14-T48 (the load gate, done), M14-T49 (the shelf boards, done)
+- implements: the owner's report of 2026-12-13, "still no highlights on cold start and on warm start"; ADR 0095 addendum 2026-12-13 (M14-T78).
+- cause (read in the code): (1) the answer was held in memory only, so every cold start began with nothing; (2) a failed read set `lastRead` and was not tried again for 60 s (`retryInterval`), so a failure at launch (the first request of a day takes about 6 s on the server, the app gave up at 8 s) left the section empty for the whole session unless the app went to the background and back after a minute; (3) the two start loads (`.task` and the scene becoming active) raced: the second call found `isReading` and returned at once with no cards, and the title screen reported the Highlight as empty (collapsed) to the load gate while the first request was still under way; (4) every failure collapsed the section with no word, so a warm start after a failure showed nothing and sent no request.
+- acceptance:
+  - The last good list (coffees only, no look candidates) is kept in a file in the Caches folder (`HighlightKeeper`), at most 24 hours; any start shows it at once and fetches behind it; the new list replaces it.
+  - One shared load: a call while a load runs waits for it and sends no request; a cancelled caller does not cancel the load.
+  - A failed request (also an empty list) is tried again after 2, 5 and 15 seconds; one request is cancelled at 12 seconds.
+  - Never hidden silently: skeleton while loading, a calm line "Highlights will appear shortly" (English and German, du style) when all tries failed and nothing is kept; a later success replaces it with no jump (same height as the board).
+  - Each try is logged on `os.Logger` category `HomeLoad` (outcome word, try number, duration; no id, no text).
+  - Unit tests (`NewTodayTests`: the kept list first, the retry schedule with an injected clock, the failure state, the shared load) and UI tests (`NewTodayUITests`: the first load fails and the second succeeds; the kept list on a warm start; the calm line; `HomeLoadUITests`: the skeleton).
+  - Release note 25 in English and German; `scripts/check-whats-new.mjs` passes; `scripts/check-no-free-text.sh` passes.
+
 ### M14-T61 Explore a trophy and achievement system for engagement and learning (research and design, no code)
 - status: todo (added 2026-12-11, owner request: "explore a trophy and achievement system to motivate engagement and learning around the app and coffee")
 - owner: planner first (scope and questions), then an Opus design agent for the note; contract-keeper, ios-engineer and backend-engineer only after the owner has chosen a direction (a later task builds it)
