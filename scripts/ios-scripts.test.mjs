@@ -2762,7 +2762,8 @@ test('layout rules at accessibility text sizes: the summary card stacks and wrap
   // M2-T130: one size for the whole row, never a caption shrinking on its own.
   assert.match(header, /\.font\(\.system\(size: captionSize, weight: \.semibold\)\)/, 'every caption has the row\'s size');
   assert.match(header, /\.environment\(\\\.bagCaptionSize, size\)/, 'the row sets it');
-  assert.doesNotMatch(header, /minimumScaleFactor/, 'no caption shrinks by itself');
+  // The name of the bag shrinks to two lines (M14-T75); the captions of the action row never shrink by themselves.
+  assert.doesNotMatch(header.slice(header.indexOf('struct BagActionTile')), /minimumScaleFactor/, 'no caption shrinks by itself');
   // M2-T140: the rating's scores are rows of beans; each bean is a 44-point target and the row keeps that width.
   const rating = read('Rating/RatingScreen.swift');
   assert.match(rating, /RatingBeanRow\(/);

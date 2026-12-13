@@ -18202,6 +18202,42 @@
         }
       }
     },
+    "whats_new.r23.line1" : {
+      "comment" : "What's new, line 1 of release 23 (M14-T74): a bag set as the first one on its screen moves to the first place on the title screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzt du eine Tüte an die erste Stelle, rutscht sie auf „Start“ dorthin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a bag as the first one, and Home slides it into the first place."
+          }
+        }
+      }
+    },
+    "whats_new.r23.line2" : {
+      "comment" : "What's new, line 2 of release 23 (M14-T75, M14-T76): long bag names wrap to two lines and shrink to fit; the title screen shows grey placeholders while it loads.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Tütennamen passen in zwei Zeilen, und „Start“ zeigt beim Laden graue Platzhalter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long bag names fit on two lines, and Home shows grey placeholders while it loads."
+          }
+        }
+      }
+    },
     "whats_new.r10.line1" : {
       "comment" : "What's new, line 1 of release 10 (M7-T154): a Highlight card whose package photo gives no good bag is left out; an unreadable photo is tried again.",
       "extractionState" : "manual",

@@ -42,6 +42,32 @@ final class BagTypeScaleTests: XCTestCase {
         }
     }
 
+    /// M14-T75: a long bag name takes two lines at most and shrinks to fit them; the floor keeps it readable, and the
+    /// name's size still follows Dynamic Type (the floor is a share of it, not a size).
+    func testALongNameIsTwoLinesAndShrinksToAFloorBeforeItIsCut() {
+        XCTAssertEqual(BagTypeScale.nameLineLimit, 2)
+        XCTAssertGreaterThan(BagTypeScale.nameMinimumScale, 0.5)
+        XCTAssertLessThan(BagTypeScale.nameMinimumScale, 1)
+    }
+
+    /// M14-T75: the bag screen's name and the photo viewer's title both use the two-line rule, in the source.
+    func testTheBagNameAndTheViewerTitleUseTheTwoLineRule() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("Cupmark")
+        for file in ["Shelf/BagHeader.swift", "BrewPhoto/BrewPhotoViewerScreen.swift"] {
+            let source: String
+            do {
+                source = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+            } catch {
+                throw XCTSkip("the sources are not readable from the test: \(error)")
+            }
+            XCTAssertTrue(source.contains(".lineLimit(BagTypeScale.nameLineLimit)"), file)
+            XCTAssertTrue(source.contains(".minimumScaleFactor(BagTypeScale.nameMinimumScale)"), file)
+        }
+    }
+
     func testTheOrderHoldsAtEveryContentSizeAndTheSizesGrow() {
         let categories: [UIContentSizeCategory] = [
             .extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
