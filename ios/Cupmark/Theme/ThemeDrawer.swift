@@ -60,3 +60,20 @@ extension View {
             .toolbarColorScheme(.dark, for: .navigationBar)
     }
 }
+
+extension ToolbarContent {
+    /// A bar button on the drawer's dark bar without the light glass pill that iOS 26 puts behind it: caramel on that
+    /// pill cannot be read while the list is scrolled to the top. Before iOS 26 there is no pill, nothing changes.
+    @ToolbarContentBuilder
+    func drawerBarButton() -> some ToolbarContent {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}

@@ -10384,3 +10384,10 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The note says in plain words what is free and what is paid per option, and lists the lawyer-checklist items if any.
   - The planner then splits the chosen option into small tasks in this file (a later step, after the owner's decision); this task ends with the note and the owner's choice recorded in an ADR.
   - `scripts/check-no-free-text.sh` passes; no code changes.
+
+### M14-T84 Add Brew: the Cancel and Save buttons are unreadable at the top (owner, 2026-12-13)
+- status: needs-mac-verification
+- owner: ios-engineer
+- depends: M14-T69
+- implements: on iOS 26 the two bar buttons of the brew drawer sit on a light glass pill over the dark espresso bar; caramel text on it cannot be read while the list is scrolled to the top (the owner's phone, build 129). Fix: `drawerBarButton()` hides the pill on iOS 26 (guarded by `#if compiler(>=6.2)` because the CI Xcode 16.4 has no such API). What's new release 31.
+- acceptance: the buttons read well at the top and scrolled (owner's phone); the brew UI tests pass.
