@@ -129,8 +129,14 @@ struct HomeCarouselView: View {
     /// The bag that was just added (M2-T101): a particle burst from its place, or with Reduce Motion a fading
     /// outline; VoiceOver focus moves to its tile. Nil when there is none or the launch switched it off.
     var burst: BagBurst? = nil
-    /// The bags that look like their package (M2-T156); a bag without a look is drawn as always.
-    var looks: [UUID: BagLook] = [:]
+    /// The look of a bag that looks like its package (M2-T156), by the bag's id; nil draws the bag as always. A closure,
+    /// not the dictionary: the carousel reads only the looks it draws, so a new look does not re-render the whole Home
+    /// (M14-T56).
+    var lookOf: (UUID) -> BagLook? = { _ in nil }
+    /// The whole picture of a catalogue bag with no front or a poor look (M7-T161), by the bag's id; nil draws as always.
+    var photoOf: (UUID) -> CGImage? = { _ in nil }
+    /// The pop-in of a bag's look, by the bag's id (M14-T60); still draws as always.
+    var popInOf: (UUID) -> BagPopInSource = { _ in .still }
     /// The first-run home screen (M14-T13): the scan tile is one large invitation, "Add your first bag", as wide as
     /// a page of bags. The same button, action and identifier (`shelf-scan`).
     var isInvitation = false
@@ -191,8 +197,11 @@ struct HomeCarouselView: View {
         }
         .frame(height: layout.rowHeight(hasControls: model.isPaged))
         .onChange(of: burst) { _, added in
-            // VoiceOver reads the new bag's tile; the announcement follows from the shelf screen.
+            // The carousel goes to the bag just added, whichever add flow it came from (M14-T64); the slide follows the
+            // selection (`onChange(of: model.selectedPage)`). VoiceOver reads the new bag's tile; the announcement follows
+            // from the shelf screen.
             if let added {
+                model.select(bag: added.bagID)
                 focusedBag = added.bagID
             }
         }
@@ -215,6 +224,11 @@ struct HomeCarouselView: View {
             state.jump(to: model.selectedPage)
             pageSlide = state
             dragClock.isHorizontal = nil
+            // A lazy list may build this row after the bag was added, when `burst` changed before the row existed (M14-T64):
+            // the page of the added bag is selected here too. Once selected, a second call changes nothing.
+            if let burst {
+                model.select(bag: burst.bagID)
+            }
         }
         // A cancelled drag has no `onEnded`: the row springs back. After a normal end there is nothing left to do.
         .onChange(of: isTouching) { _, touching in
@@ -532,7 +546,9 @@ struct HomeCarouselView: View {
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .offset(x: direction * CGFloat(slide.offsetPage) * layout.pageStride(perPage: perPage) + slide.dragOffset)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
-        .clipped()
+        // Clipped to the row's width (the paging) and a little above and below it, so the glow of a bag while its look is
+        // made is not cut at the row's edge (M14-T63).
+        .clipShape(BagGlowReachClip())
         .contentShape(Rectangle())
     }
 
@@ -571,7 +587,7 @@ struct HomeCarouselView: View {
             Button {
                 tap { onOpen(id) }
             } label: {
-                bagFace(title: title, score: score, art: HomeBagArt.name(for: id), look: looks[id])
+                bagFace(title: title, score: score, art: HomeBagArt.name(for: id), look: lookOf(id), photo: photoOf(id), popIn: popInOf(id))
                     .overlay(alignment: .topTrailing) {
                         if isDefault {
                             defaultMark
@@ -699,8 +715,8 @@ struct HomeCarouselView: View {
 
     /// The bag's picture with its name and score on the label: the one bag view of the app (`BagFigure`, M7-T108),
     /// so the bag screen draws the same bag. All pictures are decorative.
-    private func bagFace(title: String, score: String?, art: String, look: BagLook?) -> some View {
-        BagFigure(choice: BagGraphicChoice.choose(look: look, art: art), layout: layout, title: title, score: score)
+    private func bagFace(title: String, score: String?, art: String, look: BagLook?, photo: CGImage?, popIn: BagPopInSource) -> some View {
+        BagFigure(choice: BagGraphicChoice.choose(look: look, art: art), layout: layout, title: title, score: score, photo: photo, popIn: popIn)
             .contentShape(Rectangle())
     }
 

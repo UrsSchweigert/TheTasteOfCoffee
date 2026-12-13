@@ -122,32 +122,36 @@ struct CatalogueRoasterPageScreen: View {
 
     private var header: some View {
         Section {
-            HStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 CatalogueSourceMark()
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: roaster.name)
-                        .font(.headline)
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let place = CatalogueBrowse.place(city: roaster.city, countryCode: country.countryCode, locale: context.locale) {
-                        Text(verbatim: place)
-                            .font(.footnote)
-                            .secondaryText()
+                // The credit stands right behind the name (M14-T73): on the name's line when it fits, and wraps under it
+                // at large text sizes. The name and the town are one VoiceOver element of their own; the credit is a link.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: roaster.name)
+                            .font(.headline)
+                            .foregroundStyle(Theme.textPrimary)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
+                        if let place = CatalogueBrowse.place(city: roaster.city, countryCode: country.countryCode, locale: context.locale) {
+                            Text(verbatim: place)
+                                .font(.footnote)
+                                .secondaryText()
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: spokenRoaster))
+                    .accessibilityIdentifier("catalogue-browse-roaster")
+                    if let url = CatalogueRecord.creditURL(roaster.coffeedbUrl) {
+                        CatalogueCompactCredit(url: url, hint: L10n.catalogueRoasterCreditHint, identifier: "catalogue-browse-roaster-credit", isInline: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 44)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: spokenRoaster))
-            .accessibilityIdentifier("catalogue-browse-roaster")
-            if let url = CatalogueRecord.creditURL(roaster.coffeedbUrl) {
-                CataloguePickCredit(url: url, hint: L10n.catalogueRoasterCreditHint, identifier: "catalogue-browse-roaster-credit")
-            }
         }
         .surfaceRow()
     }
@@ -187,9 +191,10 @@ struct CatalogueRoasterPageScreen: View {
         .padding(.bottom, creditURL != nil && !dynamicTypeSize.isAccessibilitySize ? CompactActionButtonStyle.hitInset : 0)
     }
 
-    /// One compact row (M7-T105): a 40 pt picture, the name, one small line of labels, then the two small capsule buttons
-    /// under the text, with "Data by coffeeDB" beside the name and labels (under the buttons at accessibility text
-    /// sizes). No card box; the list's thin dividers separate the rows.
+    /// One compact row (M7-T105): the name, one small line of labels, then the two small capsule buttons under the text,
+    /// with "Data by coffeeDB" beside the name and labels (under the buttons at accessibility text sizes). No picture here:
+    /// the list asks the server for no picture (M7-T148, owner 2026-12-11); the coffee's page loads its own when it opens.
+    /// No card box; the list's thin dividers separate the rows.
     private func coffeeRow(_ coffee: API.CatalogueCoffee) -> some View {
         let labels = CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: context.vocabulary, language: context.language)
         let spoken = CatalogueBrowse.line([coffee.name] + labels)
@@ -211,16 +216,14 @@ struct CatalogueRoasterPageScreen: View {
                 }
             }
         )
-        return HStack(alignment: .top, spacing: 8) {
-            CataloguePictureView(imageID: coffee.imageId, loader: context.pictures, style: .tile)
-            VStack(alignment: .leading, spacing: 0) {
-                coffeeTexts(coffee, labels: labels, spoken: spoken, identifier: identifier, creditURL: creditURL)
-                buttons
-                if let url = creditURL, dynamicTypeSize.isAccessibilitySize {
-                    CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit")
-                }
+        return VStack(alignment: .leading, spacing: 0) {
+            coffeeTexts(coffee, labels: labels, spoken: spoken, identifier: identifier, creditURL: creditURL)
+            buttons
+            if let url = creditURL, dynamicTypeSize.isAccessibilitySize {
+                CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "\(identifier)-credit")
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
     }
 }

@@ -89,6 +89,7 @@ export const ADMIN_PACK_READING_SOURCE = 'pack_reading';
 export const ADMIN_CATALOGUE_TEXT = [
   { schema: 'AdminBrand', property: 'brand', source: 'open_food_facts', operations: ['adminListBrands'] },
   { schema: 'AdminRoaster', property: 'name', source: 'coffeedb', operations: ['adminListBrands', 'adminListRoasters'] },
+  { schema: 'AdminHighlightPoolItem', property: 'name', source: 'coffeedb', operations: ['adminListHighlightPool', 'adminSetHighlightQuality'] },
   { schema: 'AdminRoaster', property: 'city', source: 'coffeedb', operations: ['adminListBrands', 'adminListRoasters'] },
   // Since admin 0.4.0 (ADR 0069 point 5): the review queue of unverified beans shows the cached
   // Open Food Facts name and brand apart from any entry.
@@ -138,6 +139,8 @@ export const ADMIN_ENUMS = {
   cost_unit: ['eurocent'],
   run_state: ['queued', 'running', 'finished', 'stopped', 'failed'],
   proposal_state: ['pending', 'confirmed', 'rejected'],
+  highlight_quality: ['good', 'poor'],
+  highlight_quality_source: ['operator', 'phones'],
   proposal_attribute: ['process', 'roast_level', 'origin', 'species', 'variety'],
 };
 
@@ -157,6 +160,7 @@ export const ADMIN_OWN_RECORD_WRITES = {
   adminCompleteCapturePhoto: { method: 'post', route: '/admin/captures/{capture_id}/photos/{photo_id}/complete', body: false, reason: 'finishes the photo the target was issued for; repeating it changes nothing' },
   adminSetCaptureEan: { method: 'put', route: '/admin/captures/{capture_id}/ean', body: true, reason: 'sets one field of the bag record itself (ADR 0088 addendum 3); not audited separately' },
   adminDeleteCapturePhoto: { method: 'delete', route: '/admin/captures/{capture_id}/photos/{photo_id}', body: false, reason: 'deletes one photo of the operator\'s own capture; not audited separately' },
+  adminSetHighlightQuality: { method: 'put', route: '/admin/highlight_pool/{coffee_id}', body: true, reason: 'sets one flag of one catalogue coffee (ADR 0095); reversible, changes no other record, not audited separately' },
   adminDeleteCapture: { method: 'delete', route: '/admin/captures/{capture_id}', body: false, reason: 'deletes the operator\'s own bag and its photos; audited as capture_deleted' },
 };
 

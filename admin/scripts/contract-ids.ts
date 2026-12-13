@@ -9,13 +9,20 @@ import { fileURLToPath } from 'node:url';
 const DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const IDS_FILE = join(DIR, 'src', 'contract-ids.json');
 const SPEC = join(DIR, '..', 'contracts', 'admin.openapi.yaml');
-const NAMES = ['angle', 'photo_state', 'capture_state', 'barcode_source', 'distance_band'] as const;
+const NAMES = ['angle', 'photo_state', 'capture_state', 'barcode_source', 'distance_band', 'highlight_quality', 'highlight_quality_source'] as const;
 
 export function extractIds(spec: string = readFileSync(SPEC, 'utf8')): Record<string, string[]> {
   const out: Record<string, string[]> = {};
   for (const name of NAMES) {
     const at = spec.indexOf(`x-admin-enum: ${name}\n`);
     if (at < 0) throw new Error(`no x-admin-enum ${name} in the contract`);
+    // Two forms: a block list after the marker, or an inline `enum: [a, b]` in the schema before it.
+    const schemaStart = [...spec.slice(0, at).matchAll(/\n {4}\w+:\n/g)].at(-1)?.index ?? 0;
+    const inline = /enum: \[([^\]]+)\]/.exec(spec.slice(schemaStart, at));
+    if (inline?.[1] !== undefined) {
+      out[name] = inline[1].split(',').map((id) => id.trim());
+      continue;
+    }
     const block = spec.slice(at).split('enum:\n')[1] ?? '';
     const ids: string[] = [];
     for (const line of block.split('\n')) {

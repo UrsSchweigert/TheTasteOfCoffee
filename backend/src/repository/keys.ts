@@ -76,6 +76,8 @@ export const PREFIX = {
   coffeeDbLookups: 'CDB_LOOKUPS#',
   /** The caller's picture copies made that UTC day (M7-T93), apart from the CoffeeDB lookups. */
   pictureDaily: 'PICTURE_DAILY#',
+  /** The caller's Highlight look reports sent that UTC day (M7-T146), a count only. */
+  lookReportDaily: 'LOOK_REPORT_DAILY#',
   /** The operator's shop visits, one item each in one partition (M11-T5; ADR 0088). */
   captureVisits: 'CAPTURE_VISITS',
   /** A visit's partition: its bags and their photos (M11-T5). */
@@ -233,6 +235,15 @@ export function coffeeDbLookupCounterKey(user: UserId, utcDay: string): Key {
  */
 export function pictureCounterKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.pictureDaily}${calendarDate(utcDay, 'picture day')}` };
+}
+
+/**
+ * `LOOK_REPORT_DAILY#<YYYY-MM-DD>`: the caller's look reports of that UTC day
+ * (M7-T146; ADR 0095 addendum): a count only, in the caller's partition so
+ * account deletion removes it; TTL. The flag a report sets holds no user.
+ */
+export function lookReportCounterKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.lookReportDaily}${calendarDate(utcDay, 'look report day')}` };
 }
 
 // ---- label photos (M1-T4d; ADR 0016) ----
@@ -687,9 +698,57 @@ export function coffeeDbDailyPickKey(countryCode: string, utcDay: string): Key {
   return { pk: `${PREFIX.coffeeDb}DAILY#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'daily day')}`, sk: 'PICK' };
 }
 
+/**
+ * `CDB#HIGHLIGHT` / `COFFEE#<catalogueCoffeeId>`: the operator's flag of one
+ * catalogue coffee for the Highlight of the day (M7-T146; ADR 0095): a closed
+ * good/poor id, the time it was set and the ids the daily job needs. All flags
+ * share one partition, so the pool is one query. No user id, no text.
+ */
+export function coffeeDbHighlightFlagKey(catalogueCoffeeId: string): Key {
+  return { pk: coffeeDbHighlightPoolPk(), sk: `COFFEE#${id(catalogueCoffeeId, 'catalogue coffee id')}` };
+}
+
+/** The partition of every Highlight flag (`CDB#HIGHLIGHT`). Not a full key: the store queries it. */
+export function coffeeDbHighlightPoolPk(): string {
+  return `${PREFIX.coffeeDb}HIGHLIGHT`;
+}
+
+/**
+ * The scope of a prepared Highlight list: a lower-case country code, or `global` for the list of all
+ * countries (M7-T153, ADR 0095 addendum). Server-internal: never part of a response.
+ */
+export const HIGHLIGHT_SCOPE_PATTERN = /^(?:[a-z]{2}|global)$/;
+
+/**
+ * `CDB#HIGHLIGHTLIST#<country or global>#<date>` / `LIST`: the list the daily job
+ * prepared for one country (or all countries, `global`) and one UTC day (ADR 0095 point 3): ids only, TTL
+ * the end of that day.
+ */
+export function coffeeDbHighlightListKey(scope: string, utcDay: string): Key {
+  if (!HIGHLIGHT_SCOPE_PATTERN.test(scope)) throw new InvalidKeyError('invalid highlight scope');
+  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTLIST#${scope}#${calendarDate(utcDay, 'highlight day')}`, sk: 'LIST' };
+}
+
+/**
+ * `CDB#HIGHLIGHTDAY#<YYYY-MM-DD>` / `INDEX`: the scopes that have a prepared list of the day (M7-T153), so the dev replace can
+ * clear the lists of a scope that has no good coffee left. Ids only (scope codes), TTL the end of that day. Starts with
+ * `CDB#HIGHLIGHT`, like the flags and the lists, which is what the dev wipe's delete is allowed on (infra).
+ */
+export function coffeeDbHighlightDayKey(utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTDAY#${calendarDate(utcDay, 'highlight day')}`, sk: 'INDEX' };
+}
+
 /** `CDB#DAILYPOOL#<date>` / `NEWEST#<offset>`: one cached source page of 200 of the newest offered lots, read for that day's pick (24 h). */
 export function coffeeDbDailyPoolKey(utcDay: string, offset: number): Key {
   return { pk: `${PREFIX.coffeeDb}DAILYPOOL#${calendarDate(utcDay, 'daily day')}`, sk: `NEWEST#${pagePart(offset)}` };
+}
+
+/**
+ * `CDB#DAILYLOOK#<date>` / `CANDIDATES`: the look candidates of one UTC day, computed once and kept for a short time by the daily
+ * service (M7-T165; ADR 0095 addendum): our ids and a picture's id only, TTL the end of that day.
+ */
+export function coffeeDbDailyLookKey(utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}DAILYLOOK#${calendarDate(utcDay, 'daily day')}`, sk: 'CANDIDATES' };
 }
 
 /** `CDB#LIMIT` / `DAILYJOB#<date>`: the source calls and picture copies the "New today" job made that UTC day (its own cap, not a user's). */

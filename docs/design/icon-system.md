@@ -2,6 +2,8 @@
 
 **Status (2026-12-09):** M14-T42 is built (`ios/Cupmark/Theme/ThemeIcon.swift`, `Theme.Icon`, `Theme.Brand`, the asset renames and intents, `Amber`, the checks of section 8), waiting for the owner's phone check. Decided on the way and not in the text below: the rating bean is `ThemeRatingBean` in the same file (a data mark, not an eighth family); `control` takes its size (`pill`, `tile`, `compact`); the source family keeps the roaster drum on the nearby strip's coffeeDB tiles and on the roaster page header, and the bean for an Apple Maps place, until the lead confirms that the licence note of `ios/README.md` covers those two places (`CatalogueRowSource.markCoversStripTilesAndPageHeader`, one value); the scan tiles use the row family's 24 pt icon.
 
+**M14-T43 part 1 (2026-12-10):** the set is drawn (`art/icons/`, 29 SVGs; 30 since M14-T53 added `IconCoffeeHouse`) and the preview sheet is `docs/design/icon-set-preview.html` (PNG beside it), waiting for the owner's approval in M14-T44. Format chosen: plain SVG; the Bold Text gap is named on the sheet.
+
 Design review of the app's iconography, written for the owner's feedback of 2026-12-09, given with a phone screenshot of the title screen (375 pt wide, German): "the iconography is not uniform in color/tint style etc."
 
 This document is the spec for M14-T42 (one icon view, one tint per family, no new art) and M14-T43 (one drawing style: the owner chose option A on 2026-12-09, our own set redrawn; section 6). It changes how icons are tinted, sized and drawn. It does not change what a control does, any identifier, any accessibility label, any string, the store, sync or the contract. The look stays: marble, espresso plates, `Surface` cards, cream and caramel. M14-T40 (`home-element-system.md`) already decides the layout of the title screen's rows. This document decides only the icons in those rows.
@@ -39,6 +41,8 @@ Sources read: every Swift file that draws an `Image`, `ThemeGlyph`, `ThemeRowIco
 6. **Contrast is not checked for the icons drawn in their own colour.** `scripts/check-ios-colours.mjs` pins the template icons on `Surface` and the amber and cream glyphs on espresso discs. It does not pin the cream cup (12.8:1 dark, **1.2:1 light**) or the amber bean (6.7:1 dark, **2.3:1 light**) on the `Surface` rows of the title screen. The app is always dark (ADR 0040). The light values are a fallback, but the checks keep both appearances so that a light mode needs no new art. These two pairings would fail that rule.
 
 ### Inventory
+
+**History (before M14-T43):** the state below, with single-scale 256 px PNGs, is the audit of 2026-12-09; since M14-T43 every `Icon*` is an SVG template (see section 2 "Format").
 
 "Template" means the call site draws it with `.renderingMode(.template)`. "Original" means the PNG's own colours show. Sizes are points at the default text size. Every art file is a single-scale 256 x 256 PNG with no rendering intent, except where noted.
 
@@ -118,6 +122,7 @@ Chevrons stay system symbols: `chevron.right`, `.body.weight(.semibold)`, `Theme
 | a bag, your bags, a coffee | `IconBean` (template) | unchanged |
 | a roaster: a place Apple Maps found (no catalogue record) | `IconRoasterMark` in a source tile | the amber bean on the nearby tile |
 | a coffeeDB record | `LogoCoffeeDBMarkWhite` in a source tile | the roaster drum on the nearby strip and the roaster page header (see "decided by the lead" below) |
+| a coffee house (coffee bar) Apple Maps found | `IconCoffeeHouse` in a source tile (M14-T53, owner 2026-12-10: "a cup shall be a coffee house" and "I want an extra icon": a plain cup with a handle, a saucer and two curls of steam, no lens, so `IconCupShot` keeps its one meaning, the Brew Shot) | the amber bean on the nearby coffee shop tile |
 | More Artisans (roasters) | `IconRoasterMark` (row family), the same meaning: a roaster | `IconSeal` |
 | verified | `IconSeal` | unchanged |
 | reset the timer | `IconReset` | unchanged |
@@ -140,7 +145,7 @@ Chevrons stay system symbols: `chevron.right`, `.body.weight(.semibold)`, `Theme
 
   The kept file is drawn in one flat colour; its colour does not matter, because the intent is template.
 - **Filled twins** take SF's suffix: `IconStarFill` beside `IconStar`. A fill is used only for the selected or "on" state of a pair, and for the rating bean.
-- **Format (option A, owner 2026-12-09).** Today every `Icon*` is a single-scale 256 px PNG: soft, not vector, one per colour. After M14-T43 every `Icon*` set holds one **SVG** drawing with `"preserves-vector-representation": true` and `"template-rendering-intent": "template"` in `Contents.json`, single scale (`"scale"` absent). The asset catalogue has accepted SVG with preserved vector data since Xcode 12 and iOS 13; the app's minimum is iOS 17 (`IPHONEOS_DEPLOYMENT_TARGET = 17.0`) and the Mac has Xcode 27.2, so no PDF fallback is needed. One colour: every path filled or stroked with one colour (black), no gradients, no opacity, no embedded raster, no text, strokes outlined to fills in the exported file (the asset catalogue renders SVG fills reliably; outlining removes the dependence on stroke rendering). A plain vector image does not follow Bold Text; if the design agent can export the same drawing as a custom symbol (`.symbolset`, SF Symbols template, Regular weight) it may choose that format instead, for all icons or none, decided at the preview stage and stated on the sheet.
+- **Format (option A, owner 2026-12-09).** Before M14-T43 every `Icon*` was a single-scale 256 px PNG (history): soft, not vector, one per colour. After M14-T43 every `Icon*` set holds one **SVG** drawing with `"preserves-vector-representation": true` and `"template-rendering-intent": "template"` in `Contents.json`, single scale (`"scale"` absent). The asset catalogue has accepted SVG with preserved vector data since Xcode 12 and iOS 13; the app's minimum is iOS 17 (`IPHONEOS_DEPLOYMENT_TARGET = 17.0`) and the Mac has Xcode 27.2, so no PDF fallback is needed. One colour: every path filled or stroked with one colour (black), no gradients, no opacity, no embedded raster, no text, strokes outlined to fills in the exported file (the asset catalogue renders SVG fills reliably; outlining removes the dependence on stroke rendering). A plain vector image does not follow Bold Text; if the design agent can export the same drawing as a custom symbol (`.symbolset`, SF Symbols template, Regular weight) it may choose that format instead, for all icons or none, decided at the preview stage and stated on the sheet.
 - **Grid (option A).** 24 pt artboard (`viewBox="0 0 24 24"`), 2 pt clear on every side (drawing area 20 pt), stroke 1.5 pt with round caps and round joins, corners radius 1.5 pt where a corner is drawn, one optical size (a circle fills the 20 pt area, a square 18 pt, a tall or wide shape is centred on the same visual weight, checked by eye against `chevron.right` and `globe` on the sheet). Outline style throughout; a fill only for the "on" twin of a pair (`IconStarFill`, `IconBookmarkFill`), the media glyphs play and stop, and the rating bean. No interior detail under 1.5 pt (the hole in today's `IconHand` and the seal's ribbon edge are below it). The existing PNGs are only a reference for what each icon means, never traced.
 - **Brand marks are never redrawn.** `BrandAppBean` and `BrandCoffeeDBMarkWhite` keep their files and their own colours.
 - **Typed names.** `Theme.Icon` is an enum of the `Icon*` assets. A raw `"Icon..."` string appears only in `ThemeArt.swift`.
@@ -157,7 +162,8 @@ Chevrons stay system symbols: `chevron.right`, `.body.weight(.semibold)`, `Theme
 | Seal, "More Artisans" | caramel, 24 pt | roaster drum, row family (one meaning per icon) |
 | Globe | SF at `.title3`, caramel | SF through `ThemeIcon(.system("globe"), family: .row)`: same slot as the row icon, caramel |
 | Group, "Rankings" | caramel, 24 pt | unchanged (row family) |
-| "Cupmark" bean | the app icon | brand family, renamed `BrandAppBean`; unchanged look |
+| "Cupmark" bean | the app icon | brand family, renamed `BrandAppBean`; unchanged look; on the title plate (bean and signature) |
+| Handwritten name, title plate and sign-in header | white signature, 30 to 40 pt on Home, 56 to 84 pt at sign-in | brand family `BrandSignature` (M14-T51, ADR 0096): the picture as it is, never recoloured, only `BrandSignatureView` draws it |
 | Nearby tile badge | amber bean on espresso, 28 + 4 | source tile, 42 pt: roaster drum for Apple Maps places, coffeeDB mark for coffeeDB records |
 | Roaster page header mark | drum on 20 + 6 badge | source tile, 42 pt, coffeeDB mark (the page is a coffeeDB record) |
 | Trial banner hourglass | inherits; capsule at `Accent` 20 % | inline family in the line's `TextPrimary` (unchanged look, made explicit) |
@@ -295,7 +301,7 @@ Recorded in the addendum of ADR 0032 of 2026-12-09:
 Decided by the owner on 2026-12-09: option A of section 6 (our own set, redrawn in one style, preview approved before assets are replaced).
 
 Two points need a fact checked or are the owner's to veto at the phone check:
-1. Using the coffeeDB mark on the nearby strip and the roaster page header. M7-T140 already bundles and shows it on rows. Its licence note in `ios/README.md` must cover these places too; if it does not, the drum stays there and Apple places get the bean as today.
+1. Using the coffeeDB mark on the nearby strip and the roaster page header. M7-T140 already bundles and shows it on rows. Its licence note in `ios/README.md` must cover these places too; if it does not, the drum stays there and Apple places get the bean as today. Settled by M14-T53 (owner, 2026-12-10: "please use three different icons. Apple and CoffeeDB roasters: you have the icon"): the switch is on, a coffeeDB roaster wears coffeeDB's mark on the rows, the strip and its page header, an Apple Maps roaster the drum and a coffee house its own plain cup (`IconCoffeeHouse`, the 30th drawing of `art/icons/`), all through one view (`PlaceSourceMark`, `Catalogue/CatalogueSourceMark.swift`) in the same source tile. The licence note in `ios/README.md` covers the strip tile and the roaster page header, so `markCoversStripTilesAndPageHeader = true` stays: confirmed by the lead 2026-12-10, reviewer agrees.
 2. The delete icons stay system red. The `ErrorText` recommendation is written down, not applied.
 
 ## 8. How it is checked (M14-T42)

@@ -180,6 +180,8 @@ export const API_ENUMS = {
   subscription_source: ['apple_transaction'],
   subscription_environment: ['sandbox', 'production'],
   community_status: ['ok', 'overall_only', 'not_enough_ratings', 'not_available'],
+  // Whether a phone's bag look worked (ADR 0095 addendum).
+  highlight_quality: ['good', 'poor'],
   // How a roaster reached a bean (ADR 0053 points 2 and 6): the operator's
   // confirmed brand link, or the catalogue coffee the bean was created from.
   roaster_link_source: ['operator', 'catalogue'],

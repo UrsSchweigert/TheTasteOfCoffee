@@ -27,6 +27,8 @@ final class RetiredWordsTests: XCTestCase {
         Retired(pattern: #"roasters near me"#, why: "the longer list is \"More Artisans\", the strip \"Roasters near you\""),
         Retired(pattern: #"artisan roasters"#, why: "the longer list is \"More Artisans\""),
         Retired(pattern: #"roasters nearby"#, why: "the strip is \"Roasters near you\""),
+        // M7-T129 (ADR 0096): the public name is Mokiva; the old working name is shown nowhere.
+        Retired(pattern: #"cupmark"#, why: "the app is called Mokiva"),
     ]
 
     private static let german: [Retired] = [
@@ -43,6 +45,8 @@ final class RetiredWordsTests: XCTestCase {
         Retired(pattern: #"^Mehr$"#, why: "das Packungsmenü ist entfallen"),
         Retired(pattern: #"röstereien in meiner nähe"#, why: "die längere Liste heißt „Weitere Artisan Röstereien“"),
         Retired(pattern: #"(?<!weitere )artisan röstereien"#, why: "die längere Liste heißt „Weitere Artisan Röstereien“"),
+        // M7-T129 (ADR 0096): die Öffentlichkeit sieht nur noch „Mokiva“.
+        Retired(pattern: #"cupmark"#, why: "die App heißt Mokiva"),
     ]
 
     /// The words that replaced them, by key: the action has one name wherever it stands.
@@ -135,6 +139,23 @@ final class RetiredWordsTests: XCTestCase {
             }
         }
         XCTAssertEqual(found, [], "retired variants in L10n.swift:\n" + found.joined(separator: "\n"))
+    }
+
+    /// M7-T129 (ADR 0096): the name a person sees is Mokiva. The Info.plist texts (the camera and location prompts and
+    /// the name under the icon) are in the project's build settings and in `InfoPlist.xcstrings`; neither may say the
+    /// old name. The bundle id and the Xcode names keep it, by design, and are not read here.
+    func testNoOldNameInTheInfoPlistTexts() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("ios")
+        let project = try String(contentsOf: root.appendingPathComponent("Cupmark.xcodeproj/project.pbxproj"), encoding: .utf8)
+        let infoPlist = try String(contentsOf: root.appendingPathComponent("Cupmark/InfoPlist.xcstrings"), encoding: .utf8)
+        let keyLines = project.components(separatedBy: "\n").filter { $0.contains("INFOPLIST_KEY_") }
+        XCTAssertFalse(keyLines.isEmpty, "the app's INFOPLIST_KEY_ lines were not found")
+        let found = (keyLines + [infoPlist]).filter { $0.range(of: "cupmark", options: .caseInsensitive) != nil }
+        XCTAssertEqual(found.count, 0, "the old name in the Info.plist texts:\n" + found.joined(separator: "\n"))
     }
 
     /// The test itself: each list finds its own examples, and leaves the words that stay.

@@ -1,0 +1,40 @@
+{
+  "note": "Every real run of scripts/art/tutorials/make-tutorial-pictures.mjs is appended here by the script: date, mode, calls, failed, counted cost in USD. The cap of the milestone is checked against the sum. Commit it with the pictures.",
+  "runs": [
+    {
+      "date": "2026-12-12",
+      "mode": "heroes",
+      "cap_usd": 1,
+      "calls": 13,
+      "failed": 0,
+      "cost_usd": 0.325
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "steps (first set, 97 pictures, seedream edit, retries counted)",
+      "cap_usd": 15,
+      "calls": 116,
+      "failed": 0,
+      "cost_usd": 3.48,
+      "note": "cost from the manifests of the run"
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "steps (redo, 39 pictures incl. 4 new heroes, seedream edit)",
+      "cap_usd": 15,
+      "calls": 43,
+      "failed": 0,
+      "cost_usd": 1.29,
+      "note": "cost from the manifests of the run"
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "new heroes (21 candidates, flux/dev)",
+      "cap_usd": 15,
+      "calls": 21,
+      "failed": 0,
+      "cost_usd": 0.525,
+      "note": "cost from the manifests of the run"
+    }
+  ]
+}

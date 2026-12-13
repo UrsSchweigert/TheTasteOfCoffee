@@ -328,6 +328,10 @@ extension AccountStore {
         guard resource.sendsUpdates, item.syncState != .pendingDelete else {
             return
         }
+        // A local-only item (M7-T144) is never sent: its edits stay on the device.
+        if try isLocalOnly(item) {
+            return
+        }
         let operations = try outboxOperations(for: item.localID)
         if operations.contains(where: { operation in operation.parked }) {
             return

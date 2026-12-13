@@ -6,6 +6,7 @@ import type { AuthDeps } from './auth.ts';
 import { loadConfig } from './config.ts';
 import { clear, el } from './dom.ts';
 import { showAudit } from './views/audit.ts';
+import { showHighlight } from './views/highlight.ts';
 import { showHealth } from './views/health.ts';
 import { createCaptureView } from './views/capture.ts';
 import type { CaptureView, PositionSource } from './views/capture.ts';
@@ -45,10 +46,11 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit' | 'capture';
+type ViewName = 'health' | 'audit' | 'highlight' | 'capture';
 const VIEWS: readonly { readonly name: ViewName; readonly title: () => string }[] = [
   { name: 'health', title: () => 'Health' },
   { name: 'audit', title: () => 'Audit' },
+  { name: 'highlight', title: () => 'Highlight pool' },
   { name: 'capture', title: () => t('menu') },
 ];
 
@@ -144,6 +146,7 @@ export async function startApp(deps: AppDeps): Promise<void> {
     clear(content);
     if (name === 'health') void showHealth(api, content).then((outcome) => outcome === 'unauthorized' && expired());
     else if (name === 'capture') openCapture(content);
+    else if (name === 'highlight') showHighlight(api, content, expired);
     else showAudit(api, content, expired);
   };
   for (const view of VIEWS) {

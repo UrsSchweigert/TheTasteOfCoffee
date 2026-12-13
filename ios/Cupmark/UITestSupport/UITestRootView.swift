@@ -18,6 +18,11 @@ struct UITestRootView: View {
         Group {
             if let harness {
                 harness.root
+                    .overlay(alignment: .topLeading) {
+                        if ProcessInfo.processInfo.arguments.contains(UITestFixtures.pictureRequestsArgument) {
+                            UITestPictureRequestMarker()
+                        }
+                    }
             } else {
                 ProgressView()
                     .accessibilityLabel(Text(L10n.shelfLoading))
@@ -42,6 +47,22 @@ struct UITestRootView: View {
             if harness == nil {
                 harness = UITestHarness(launch: launch, vocabulary: vocabulary)
             }
+        }
+    }
+}
+
+/// The hidden marker that shows the stub's count of picture requests for a roaster's made-up coffees (M7-T148). It is one
+/// point and refreshes while it is on screen, so the UI test reads the current count from its label.
+struct UITestPictureRequestMarker: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+            let count = String(UITestPictureRequests.manyCount)
+            Text(verbatim: count)
+                .font(.caption2)
+                .frame(width: 1, height: 1)
+                .clipped()
+                .accessibilityLabel(Text(verbatim: count))
+                .accessibilityIdentifier("ui-test-list-picture-requests")
         }
     }
 }

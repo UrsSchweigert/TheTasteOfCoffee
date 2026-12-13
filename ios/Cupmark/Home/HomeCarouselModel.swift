@@ -22,9 +22,8 @@ struct HomeCarouselDot: Equatable, Identifiable, Sendable {
 /// The state of the shelf carousel: its tiles in pages, the selected one, and what the arrows, the page
 /// dots and VoiceOver's adjustable action do. Pure state, no UI, so it is tested without a view.
 ///
-/// The selection is the tile the user last scrolled to; "Add Brew" brews on the selected bag, or
-/// on the default bag (the first bag of the scene, M2-T78) while the scan tile is selected
-/// (`brewTargetBagID`).
+/// The selection is the tile the user last scrolled to; "Add Brew" brews on the primary bag, the first
+/// bag of the scene (M2-T78, M14-T66), whatever tile is selected (`brewTargetBagID`).
 @MainActor
 @Observable
 final class HomeCarouselModel {
@@ -53,6 +52,9 @@ final class HomeCarouselModel {
     private var unanimatedPrimary: UUID?
     /// The tick when a bag was made primary (M14-T7; the carousel's haptic since M2-T123).
     private let haptics: any Haptics
+    /// The bag just added, whose tile the carousel goes to (M14-T64): kept until its tile is among the tiles, since the
+    /// shelf may update the tiles after the add announced the bag.
+    private var pendingBag: UUID?
 
     init(bagIDs: [UUID] = [], haptics: any Haptics = SystemHaptics()) {
         self.haptics = haptics
@@ -66,6 +68,7 @@ final class HomeCarouselModel {
     func update(bagIDs: [UUID]) {
         let updated = [HomeCarouselItem.scan] + bagIDs.map { HomeCarouselItem.bag($0) }
         guard updated != items else {
+            applyPendingBag()
             alignToPage()
             return
         }
@@ -81,7 +84,37 @@ final class HomeCarouselModel {
         if let selection, !updated.contains(selection) {
             self.selection = updated[min(previousIndex, updated.count - 1)]
         }
+        applyPendingBag()
         alignToPage()
+    }
+
+    /// Goes to the tile of a bag that was just added (M14-T64): the page that holds it, so the new bag is in view. When
+    /// its tile is not among the tiles yet, the selection moves with the next `update(bagIDs:)` that has it.
+    func select(bag id: UUID) {
+        pendingBag = id
+        applyPendingBag()
+    }
+
+    /// A bag was made primary on its own screen (M14-T74), while the Home screen was away and kept its order. The next
+    /// `update(bagIDs:)` moves the carousel to the bag: its tile slides into the first place, or from another page the
+    /// page slides there (as `makePrimary`, so the two motions do not cross).
+    func showPrimary(_ id: UUID) {
+        unanimatedPrimary = selectedPage == 0 ? nil : id
+        pendingBag = id
+    }
+
+    /// True when `bagID` stood somewhere else before and is the first bag now (M14-T74): the bag was made primary.
+    static func isMoved(bagID: UUID, before: [UUID], after: [UUID]) -> Bool {
+        after.first == bagID && before.first != bagID && before.contains(bagID)
+    }
+
+    /// Selects the pending bag's tile once it is among the tiles.
+    private func applyPendingBag() {
+        guard let pendingBag, let index = items.firstIndex(of: .bag(pendingBag)) else {
+            return
+        }
+        self.pendingBag = nil
+        select(index: index)
     }
 
     /// True when `new` holds the same tiles as `old` in another order (M2-T87).
@@ -115,16 +148,27 @@ final class HomeCarouselModel {
     /// The page the selected tile is on, 0 for the first page.
     var selectedPage: Int { selectedIndex / tilesPerPage }
 
+    /// The bags on the selected page, in order (M14-T59): their looks are made first, as they are on screen.
+    var selectedPageBagIDs: [UUID] {
+        let start = selectedPage * tilesPerPage
+        guard start < items.count else {
+            return []
+        }
+        return items[start..<min(start + tilesPerPage, items.count)].compactMap { item -> UUID? in
+            if case .bag(let id) = item {
+                return id
+            }
+            return nil
+        }
+    }
+
     var canGoPrevious: Bool { selectedPage > 0 }
     var canGoNext: Bool { selectedPage < pageCount - 1 }
 
-    /// The bag "Add Brew" is for: the selected bag, else the default bag (the first bag of the
-    /// scene, M2-T78), nil without bags. A selected page starts with its first tile: the scan
-    /// tile on the first page (the default bag), else a bag.
+    /// The bag "Add Brew" is for: always the primary bag, the first bag of the shelf (M14-T66, owner's phone
+    /// check 2026-12-12: the bag the carousel was scrolled to used to win, which is not what the owner set), nil
+    /// without bags. The selection moves the carousel only; it does not change the bag Add Brew uses.
     var brewTargetBagID: UUID? {
-        if let selection, case .bag(let id) = selection {
-            return id
-        }
         for item in items {
             if case .bag(let id) = item {
                 return id

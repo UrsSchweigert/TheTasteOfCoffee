@@ -24,7 +24,8 @@ import SwiftData
 // like the brew photo it is not synced, so the sync rules above do not apply to it. Version 9
 // (M2-T128, ADR 0058) adds `OwnBagText`; version 10 (M7-T26, ADR 0067) the catalogue coffee of a
 // bean (`catalogueCoffeeID`, `catalogueCoffeeName`, `catalogueCoffeeURL`); version 11 (M9-T4,
-// ADR 0071) the two machine wheels of brews and recipes (`machineStrengthID`, `machineAmountID`).
+// ADR 0071) the two machine wheels of brews and recipes (`machineStrengthID`, `machineAmountID`); version 12
+// (M7-T144, ADR 0091) adds `LocalOnlyMark`, a flag on an item that never goes to the server.
 //
 // `OutboxOperation` (M2-T16, ADR 0025) joined version 1 before any release: no store with
 // the shorter model list exists outside development, so no migration stage is needed.
@@ -1968,6 +1969,19 @@ enum CupmarkSchemaV11: VersionedSchema {
     }
 }
 
+/// Version 12 of the local schema (M7-T144): version 11's models, unchanged, and `LocalOnlyMark`, the flag of an item that
+/// stays on the device and is never queued for the server (the test data of a TestFlight build). The mark names its item
+/// by the item's `localID`, not by a relationship, so no model of version 11 changes its hash, and a store written by
+/// version 11 migrates with one lightweight stage that only adds the new entity. The model and its rules are in
+/// `Store/LocalOnlyMarkModel.swift`.
+enum CupmarkSchemaV12: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(12, 0, 0) }
+
+    static var models: [any PersistentModel.Type] {
+        CupmarkSchemaV11.models + [LocalOnlyMark.self]
+    }
+}
+
 /// Migrations between local schema versions. A new version adds its schema to `schemas` and
 /// a `MigrationStage` here.
 enum CupmarkMigrationPlan: SchemaMigrationPlan {
@@ -1975,7 +1989,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
         [
             CupmarkSchemaV1.self, CupmarkSchemaV2.self, CupmarkSchemaV3.self, CupmarkSchemaV4.self, CupmarkSchemaV5.self,
             CupmarkSchemaV6.self, CupmarkSchemaV7.self, CupmarkSchemaV8.self, CupmarkSchemaV9.self, CupmarkSchemaV10.self,
-            CupmarkSchemaV11.self,
+            CupmarkSchemaV11.self, CupmarkSchemaV12.self,
         ]
     }
 
@@ -1989,7 +2003,8 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
     /// (`OwnBagText`) and changes none: lightweight. Version 9 to 10 adds three optional attributes
     /// to one entity (`StoredBean.catalogueCoffeeID`, `catalogueCoffeeName`, `catalogueCoffeeURL`,
     /// nil): lightweight. Version 10 to 11 adds two optional attributes to two entities
-    /// (`machineStrengthID` and `machineAmountID` of `StoredBrew` and `StoredRecipe`, nil): lightweight.
+    /// (`machineStrengthID` and `machineAmountID` of `StoredBrew` and `StoredRecipe`, nil): lightweight. Version 11 to 12
+    /// adds an entity (`LocalOnlyMark`) and changes none: lightweight.
     static var stages: [MigrationStage] {
         [
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV1.self, toVersion: CupmarkSchemaV2.self),
@@ -2002,6 +2017,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV8.self, toVersion: CupmarkSchemaV9.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV9.self, toVersion: CupmarkSchemaV10.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV10.self, toVersion: CupmarkSchemaV11.self),
+            MigrationStage.lightweight(fromVersion: CupmarkSchemaV11.self, toVersion: CupmarkSchemaV12.self),
         ]
     }
 }
@@ -2018,7 +2034,8 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
 // Version 10 (M7-T26) changes `StoredBean` and lists `StoredShelfEntry` and `StoredBrew` again for
 // their relationships, so those three aliases move to it. Version 11 (M9-T4) changes `StoredBrew`
 // and `StoredRecipe` (the machine wheels) and lists `StoredBean` and `StoredShelfEntry` again for
-// their relationships, so those four aliases move to it.
+// their relationships, so those four aliases move to it. Version 12 (M7-T144) changes none of them and adds the
+// local-only mark, so only that alias is new.
 typealias StoredBean = CupmarkSchemaV11.StoredBean
 typealias StoredShelfEntry = CupmarkSchemaV11.StoredShelfEntry
 typealias StoredBrew = CupmarkSchemaV11.StoredBrew
@@ -2029,3 +2046,4 @@ typealias QueuedLabelPhoto = CupmarkSchemaV2.QueuedLabelPhoto
 typealias StoredBrewPhoto = CupmarkSchemaV4.StoredBrewPhoto
 typealias PrivateNote = CupmarkSchemaV8.PrivateNote
 typealias OwnBagText = CupmarkSchemaV9.OwnBagText
+typealias LocalOnlyMark = CupmarkSchemaV12.LocalOnlyMark

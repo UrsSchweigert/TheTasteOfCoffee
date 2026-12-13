@@ -20,6 +20,8 @@ const PINNED: Readonly<Record<string, string>> = {
   AdminUserPoolFA1C6C1C: 'AWS::Cognito::UserPool',
   // The admin page's files (M4-T39): retained like every bucket.
   AdminSiteBucket28677DC5: 'AWS::S3::Bucket',
+  // The companion site's files (M18-T2).
+  SiteBucket978D4AEB: 'AWS::S3::Bucket',
 };
 
 describe.each(STAGES)('stage %s', (stage) => {

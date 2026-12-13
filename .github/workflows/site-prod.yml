@@ -1,0 +1,89 @@
+# Publishes the companion site (site/) to prod (backlog M18-T8, ADR 0094 point 6).
+#
+# Only by hand (workflow_dispatch) from main, in the GitHub environment `prod`, whose required
+# reviewer is the owner: every run waits for the owner's approval. The job assumes
+# CupmarkGitHubDeploy (its inline policy UploadCupmarkSiteFiles may list the site buckets and put
+# and delete their objects, nothing else), runs scripts/deploy/site-sync.sh prod, and then the
+# smoke check scripts/smoke/site.sh against the apex and the `www` name.
+#
+# The domain comes from the environment secret SITE_DOMAIN only (a secret, so GitHub masks it in
+# the log); it is never written in this repository. The infrastructure itself (bucket,
+# distribution, names, certificate) is deployed by deploy.yml (stage prod), not here.
+#
+# allow_drafts (default false): the owner's explicit override (2026-12-10). Without it the sync
+# refuses while a page still has an open item (class="todo") or a draft marker (class="draft");
+# with it the sync prints each such page with its number of markers as a warning and publishes.
+#
+# Strict file in scripts/check-workflows.mjs: actions pinned to a commit SHA with a version
+# comment, no token scopes at the top level, checkout without persisted credentials. The one job
+# grants id-token: write (configure-aws-credentials needs the GitHub OIDC token) and declares the
+# literal environment prod, one of the two `sub` values CupmarkGitHubDeploy trusts (ADR 0018).
+# No npm install: the scripts need only bash, the AWS CLI and curl of the runner image.
+name: Site prod
+on:
+  workflow_dispatch:
+    inputs:
+      allow_drafts:
+        description: Publish even though pages still have open items or draft markers (prints them as a warning)
+        type: boolean
+        default: false
+        required: false
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  upload-prod:
+    name: upload prod site
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: prod
+    # One upload at a time; a running upload is never cancelled.
+    concurrency:
+      group: site-prod
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      # Before any credentials: the address must be set and look like an apex domain.
+      - name: Check the site address
+        env:
+          SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SITE_DOMAIN:-}" ]; then
+            echo "::error title=No site address::Set the secret SITE_DOMAIN in the GitHub environment prod (infra/README.md, Companion site)."
+            exit 1
+          fi
+          echo "::add-mask::$SITE_DOMAIN"
+          if [[ ! "$SITE_DOMAIN" =~ ^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$ || "$SITE_DOMAIN" == www.* ]]; then
+            echo "::error title=Bad site address::SITE_DOMAIN must be the lower-case apex domain, without scheme, www. or path."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: eu-central-1
+          role-session-name: cupmark-site-prod
+      - name: Upload site/ to the prod site bucket
+        env:
+          ALLOW_DRAFTS: ${{ inputs.allow_drafts }}
+        run: |
+          set -euo pipefail
+          if [ "$ALLOW_DRAFTS" = "true" ]; then
+            scripts/deploy/site-sync.sh prod --allow-drafts
+          else
+            scripts/deploy/site-sync.sh prod
+          fi
+      - name: Smoke check the apex and www
+        env:
+          SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}
+        run: |
+          set -euo pipefail
+          scripts/smoke/site.sh "https://$SITE_DOMAIN"
+          scripts/smoke/site.sh "https://www.$SITE_DOMAIN"

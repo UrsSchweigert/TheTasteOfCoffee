@@ -1,0 +1,142 @@
+// The Highlight pool (GET /admin/highlight_pool, PUT /admin/highlight_pool/{coffee_id}, ADR 0095):
+// one card per flagged coffee, filtered with buttons (quality) and a select (country ids taken
+// from the answers), paged with the server's cursor. Good and Poor set the operator's override.
+import type { AdminApi, HighlightFilter, HighlightItem, HighlightQuality } from '../api.ts';
+import { el } from '../dom.ts';
+import { formatTime, label } from '../labels.ts';
+import { problemText } from './health.ts';
+
+const QUALITY_FILTERS: readonly { readonly value: HighlightQuality | undefined; readonly name: string }[] = [
+  { value: undefined, name: 'All' },
+  { value: 'good', name: 'Good' },
+  { value: 'poor', name: 'Poor' },
+];
+
+type SetQuality = (coffeeId: string, quality: HighlightQuality) => void;
+
+export function renderHighlight(item: HighlightItem, onSet: SetQuality): HTMLElement {
+  const facts = el('dl', { class: 'facts' });
+  const add = (name: string, value: string): void => {
+    facts.append(el('div', { class: 'fact' }, el('dt', {}, name), el('dd', {}, value)));
+  };
+  add('Country', item.country_id ?? 'Unknown');
+  add('Quality', label(item.quality));
+  add('Source', label(item.source));
+  add('Set', formatTime(item.set_at));
+  const good = el('button', { type: 'button', class: 'button', 'aria-pressed': String(item.quality === 'good') }, 'Good');
+  const poor = el('button', { type: 'button', class: 'button', 'aria-pressed': String(item.quality === 'poor') }, 'Poor');
+  good.addEventListener('click', () => onSet(item.catalogue_coffee_id, 'good'));
+  poor.addEventListener('click', () => onSet(item.catalogue_coffee_id, 'poor'));
+  return el(
+    'li',
+    { 'data-coffee': item.catalogue_coffee_id },
+    el(
+      'article',
+      { class: 'card', 'data-quality': item.quality },
+      el('h3', {}, item.name ?? item.catalogue_coffee_id),
+      facts,
+      el('div', { class: 'shot-actions' }, good, poor),
+    ),
+  );
+}
+
+export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: () => void): void {
+  let quality: HighlightQuality | undefined;
+  let countryId: string | undefined;
+  let cursor: string | undefined;
+  let load = 0;
+  const countries = new Set<string>();
+  const list = el('ul', { class: 'cards' });
+  const status = el('p', { class: 'note', role: 'status' });
+  const more = el('button', { type: 'button', class: 'button', hidden: '' }, 'Load more');
+  const qualityRow = el('div', { class: 'kinds', role: 'group', 'aria-label': 'Quality' });
+  const countrySelect = el('select', { name: 'country_id', 'aria-label': 'Country' }, el('option', { value: '' }, 'Country: any'));
+  const controls = el('form', { class: 'filters', 'aria-label': 'Filters' }, qualityRow, countrySelect);
+  const qualityButtons: [HighlightQuality | undefined, HTMLButtonElement][] = [];
+
+  const syncCountries = (): void => {
+    const chosen = countrySelect.value;
+    countrySelect.replaceChildren(el('option', { value: '' }, 'Country: any'));
+    for (const id of [...countries].sort()) countrySelect.append(el('option', { value: id }, id));
+    countrySelect.value = chosen;
+  };
+
+  const applyFilter = (next: { readonly quality: HighlightQuality | undefined; readonly countryId: string | undefined }): void => {
+    quality = next.quality;
+    countryId = next.countryId;
+    for (const [value, button] of qualityButtons) button.setAttribute('aria-pressed', String(value === quality));
+    cursor = undefined;
+    void fetchPage(false);
+  };
+
+  const setQuality: SetQuality = (coffeeId, quality) => {
+    const mine = ++load;
+    for (const button of list.querySelectorAll('button')) button.disabled = true;
+    status.setAttribute('role', 'status');
+    status.textContent = 'Saving';
+    void api.setHighlightQuality(coffeeId, quality).then((result) => {
+      if (mine !== load) return;
+      if (result.kind === 'unauthorized') {
+        onUnauthorized();
+        return;
+      }
+      if (result.kind !== 'ok') {
+        status.setAttribute('role', 'alert');
+        status.textContent = result.kind === 'forbidden' ? problemText(result) : 'The flag could not be saved. Try again.';
+        for (const button of list.querySelectorAll('button')) button.disabled = false;
+        return;
+      }
+      list.querySelector(`li[data-coffee="${coffeeId}"]`)?.replaceWith(renderHighlight(result.value, setQuality));
+      status.setAttribute('role', 'status');
+      status.textContent = 'Saved';
+    });
+  };
+
+  const fetchPage = async (append: boolean): Promise<void> => {
+    const mine = ++load;
+    status.setAttribute('role', 'status');
+    status.textContent = 'Loading';
+    more.hidden = true;
+    const filter: HighlightFilter = {
+      ...(quality === undefined ? {} : { quality }),
+      ...(countryId === undefined ? {} : { country_id: countryId }),
+    };
+    const result = await api.highlightPool(filter, append ? cursor : undefined);
+    if (mine !== load) return;
+    if (result.kind === 'unauthorized') {
+      onUnauthorized();
+      return;
+    }
+    if (result.kind !== 'ok') {
+      status.setAttribute('role', 'alert');
+      status.textContent = problemText(result);
+      return;
+    }
+    if (!append) list.replaceChildren();
+    for (const item of result.value.items) {
+      if (item.country_id !== undefined) countries.add(item.country_id);
+      list.append(renderHighlight(item, setQuality));
+    }
+    syncCountries();
+    cursor = result.value.next_cursor;
+    more.hidden = cursor === undefined;
+    status.textContent = list.children.length === 0 ? 'No coffees match.' : '';
+  };
+
+  for (const { value, name } of QUALITY_FILTERS) {
+    const button = el('button', { type: 'button', class: 'button' }, name);
+    qualityButtons.push([value, button]);
+    button.addEventListener('click', () => applyFilter({ quality: value, countryId }));
+    qualityRow.append(button);
+  }
+  countrySelect.addEventListener('change', () => {
+    applyFilter({ quality, countryId: countrySelect.value === '' ? undefined : countrySelect.value });
+  });
+  controls.addEventListener('submit', (event) => {
+    event.preventDefault();
+  });
+  more.addEventListener('click', () => void fetchPage(true));
+
+  into.replaceChildren(el('h2', {}, 'Highlight pool'), controls, list, status, more);
+  void fetchPage(false);
+}

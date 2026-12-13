@@ -1,0 +1,18 @@
+{
+  "note": "The hero step of each method: the one step whose picture the AI renders as a placeholder (owner, 2026-12-10); the owner photographs the other steps later. A method not listed uses its first step.",
+  "heroes": {
+    "fully_automatic": "start_brew",
+    "pod_machine": "insert_pod",
+    "espresso": "pull_shot",
+    "moka_pot": "watch_flow",
+    "batch_filter": "wait_for_brew",
+    "cold_brew": "steep",
+    "v60": "pour_slowly",
+    "french_press": "press_down",
+    "aeropress": "press_gently",
+    "chemex": "pour_slowly",
+    "kalita": "pour_in_rounds",
+    "cezve": "watch_foam",
+    "siphon": "draw_down"
+  }
+}

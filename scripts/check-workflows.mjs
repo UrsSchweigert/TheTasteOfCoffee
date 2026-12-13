@@ -35,7 +35,9 @@
 // - `cdk deploy` never uses `--all` and names exactly one stack, `<env>/core` (or
 //   `cupmark-<env>-core`), where <env> is the job's literal environment;
 // - `scripts/deploy/*.sh <stage>` and `scripts/smoke/*.sh <stage>` name the job's
-//   literal environment, so a job in `dev` can never deploy or test prod.
+//   literal environment, so a job in `dev` can never deploy or test prod. The one smoke
+//   script that takes an address instead of a stage (URL_SCRIPTS: scripts/smoke/site.sh,
+//   M18-T4) must be given a quoted https:// address, and only in a job with an environment.
 //
 // Needs Node 22 and `npm ci` in contracts/ (for the `yaml` package).
 // Usage: node scripts/check-workflows.mjs [workflow-dir]
@@ -74,7 +76,16 @@ export const STRICT_FILES = new Map([
   // M2-T93: opens, updates and closes the one "ios-newest failed" issue with the run's GITHUB_TOKEN
   // (gh CLI, no checkout, no third-party action). ci.yml may not grant job permissions, so it lives here.
   ['ios-newest-report.yml', { jobWrites: { report: ['issues'] } }],
+  // M18-T8: the prod upload of the companion site assumes the deploy role through GitHub OIDC,
+  // in the `prod` environment (the owner approves each run).
+  ['site-prod.yml', { jobWrites: { 'upload-prod': ['id-token'] } }],
 ]);
+
+/**
+ * Stage-directory scripts whose argument is an https address, not a stage (M18-T4: the
+ * companion site's smoke check reads no AWS credentials and checks a public address).
+ */
+export const URL_SCRIPTS = ['scripts/smoke/site.sh'];
 
 function loadYaml() {
   const contractsPkg = join(root, 'contracts', 'package.json');
@@ -170,6 +181,12 @@ function checkStageCommands(run, env, where, findings) {
     }
   }
   for (const m of run.matchAll(STAGE_SCRIPT)) {
+    if (URL_SCRIPTS.some((u) => m[0] === u || m[0].startsWith(`${u} `) || m[0].startsWith(`${u}\t`))) {
+      if (env === undefined || m[1] === undefined || !/^"https:\/\/[^"\s]+"$/.test(m[1])) {
+        findings.push(`${where}: ${m[0]} must be given a quoted https:// address, in a job with the environment dev or prod`);
+      }
+      continue;
+    }
     if (m[1] === undefined || m[1] !== env) {
       findings.push(`${where}: ${m[0]} must name the job's environment (${env ?? 'none'})`);
     }

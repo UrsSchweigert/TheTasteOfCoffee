@@ -184,6 +184,9 @@ final class APIClientTests: XCTestCase {
             Route(endpoint: .getCatalogueDaily, method: "GET", path: "/catalogue_daily", query: [:], requestBody: nil, response: try encoded(daily)) { client in
                 _ = try await client.getCatalogueDaily()
             },
+            Route(endpoint: .putCatalogueCoffeeLookResult, method: "PUT", path: "/catalogue_coffees/\(b)/look_result", query: [:], requestBody: try encoded(API.LookResultReport(result: .poor)), response: Data()) { client in
+                try await client.putCatalogueCoffeeLookResult(beanID, result: .poor)
+            },
             Route(endpoint: .getCatalogueCoffee, method: "GET", path: "/catalogue_coffees/\(b)", query: [:], requestBody: nil, response: try encoded(API.CatalogueCoffeeDetail(catalogueCoffeeId: b, name: "Example coffee", available: true, vocabularyVersion: Vocabulary.version, prefillAttributes: attributes, coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"))) { client in
                 _ = try await client.getCatalogueCoffee(beanID)
             },
@@ -365,6 +368,7 @@ final class APIClientTests: XCTestCase {
             case .listRankings: allowedQuery = ["cursor", "limit", "origin", "process", "roast_level", "method", "price_band"]
             case .getBeanTopRecipes: allowedQuery = ["method"]
             case .listRoasters: allowedQuery = ["country_id", "cursor", "limit"]
+            case .getCatalogueDaily: allowedQuery = ["country_id", "look_limit"]
             default: allowedQuery = ["cursor", "limit"]
             }
             XCTAssertTrue(Set(query(of: request).keys).isSubset(of: allowedQuery), name)
@@ -405,8 +409,8 @@ final class APIClientTests: XCTestCase {
         for route in try makeRoutes() {
             let statuses = route.endpoint.documentedErrorStatuses + [500, 502]
             for status in statuses {
-                // The picture route answers 404, 429 and 503 as values (M7-T94); its own test covers them.
-                if route.endpoint == .getCataloguePicture, [404, 429, 503].contains(status) {
+                // The picture route answers 404, 429 and any 5xx as values (M7-T94, M7-T157); its own test covers them.
+                if route.endpoint == .getCataloguePicture, [404, 429, 503].contains(status) || (500...599).contains(status) {
                     continue
                 }
                 let name = "\(route.endpoint.rawValue) \(status)"
@@ -617,6 +621,26 @@ final class APIClientTests: XCTestCase {
         return try JSONSerialization.data(withJSONObject: page)
     }
 
+    func testOnlyTheTestRowAsksForLookCandidatesAndNormalCallersSendNoLookLimit() async throws {
+        let daily = API.CatalogueDaily(date: try XCTUnwrap(API.CalendarDate(year: 2026, month: 12, day: 7)), nextChangeAt: try XCTUnwrap(API.Timestamp(millisecondsSince1970: 1_796_688_000_000)), coffees: [])
+        let body = try encoded(daily)
+        let server = try StubServer { _ in StubResponse(status: 200, body: body) }
+        let client = makeClient(server)
+        let suite = "cupmark.tests.lookfetch.\(UUID().uuidString)"
+        defer {
+            UserDefaults().removePersistentDomain(forName: suite)
+        }
+        let ledger = HighlightDayLedger(defaults: UserDefaults(suiteName: suite) ?? .standard)
+
+        _ = await HighlightBulkTest.liveFetch(client: client, ledger: ledger)()
+        ledger.raiseBulkLimit()
+        _ = await HighlightBulkTest.liveFetch(client: client, ledger: ledger)()
+        _ = try await client.getCatalogueDaily()
+
+        XCTAssertEqual(server.requests.map(query(of:)), [["look_limit": "100"], ["look_limit": "200"], [:]], "the row asks for its limit (100, then 200 after Next 100); every other caller sends none (the server default is 30)")
+        XCTAssertEqual(Set(server.requests.map(\.path)), ["/catalogue_daily"])
+    }
+
     func testAllBrewsFollowsTheCursorWithLimit100OverThreePages() async throws {
         let pages: [String: Data] = [
             "": try brewPage(ids: [1, 2], next: "page2"),
@@ -809,6 +833,18 @@ final class APIClientTests: XCTestCase {
         XCTAssertEqual(notAPicture, .unavailable)
         server.setHandler { _ in StubResponse(status: 400) }
         await assertThrows(.badRequest) { _ = try await client.cataloguePicture(imageID) }
+    }
+
+    /// M7-T157: every 5xx is this one picture (`.unavailable`), never a thrown error that would pause all pictures.
+    func testEveryServerErrorOfThePictureRouteIsOnePictureUnavailable() async throws {
+        let imageID = try id(9)
+        let server = try StubServer { _ in StubResponse(status: 500) }
+        let client = makeClient(server)
+        for status in [500, 502, 503, 504] {
+            server.setHandler { _ in StubResponse(status: status, body: Data("{\"message\":\"x\"}".utf8)) }
+            let answer = try await client.cataloguePicture(imageID)
+            XCTAssertEqual(answer, .unavailable, "\(status)")
+        }
     }
 
     func testOnlyThePictureRequestRefusesAConstrainedNetworkAndHasAnEightSecondTimeout() async throws {

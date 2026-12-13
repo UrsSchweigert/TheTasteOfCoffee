@@ -52,6 +52,9 @@ enum UITestFixtures {
     static let rankingsArgument = "-CupmarkUITestRankings"
     /// A ranked bean the catalogue cannot read (its `GET /beans/<id>` answers 503): Explore shows a plain title for it.
     static let unreadBeanID = "01JD00000000000000000000B9"
+    /// Three more ranked beans of the `many` ranking (M14-T54), so the community shelf has a second page: each answers as
+    /// the described bean under its own id.
+    static let moreRankedBeanIDs = ["01JD00000000000000000000BA", "01JD00000000000000000000BB", "01JD00000000000000000000BC"]
 
     /// Launch argument (M2-T125, M2-T129): on the describe screen a made-up label photo is attached; on the `shelf`
     /// launch the first bag has its own label photo on the device and the catalogue bean has an Open Food Facts picture
@@ -73,6 +76,48 @@ enum UITestFixtures {
     /// Launch argument (M7-T111), with the pick flow's argument: the picture work finds no package in a picture (a
     /// plain product shot), so the look is poor and a "New today" card is the stock bag with the whole picture on it.
     static let plainProductShotArgument = "-CupmarkUITestPlainProductShot"
+
+    /// Launch argument (M14-T48), followed by a number of seconds: `GET /catalogue_daily` answers that much later, so a
+    /// test sees "Highlight of the day" come after the loading gate's time limit.
+    static let slowDailyArgument = "-CupmarkUITestSlowDaily"
+
+    /// Launch argument (M14-T78), followed by a number: the first that many `GET /catalogue_daily` requests of the launch
+    /// fail with 503, the next ones are answered as the pick mode says, so a test sees the retry replace the placeholder.
+    static let dailyFailFirstArgument = "-CupmarkUITestDailyFailFirst"
+
+    private static let dailyRequests = DailyRequestCounter()
+
+    /// Whether this `GET /catalogue_daily` request is one of the first that `dailyFailFirstArgument` fails.
+    static func failsDaily(path: String) -> Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard path == "/catalogue_daily", let index = arguments.firstIndex(of: dailyFailFirstArgument), index + 1 < arguments.endIndex,
+              let count = Int(arguments[index + 1]) else {
+            return false
+        }
+        return dailyRequests.next() <= count
+    }
+
+    private final class DailyRequestCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+
+        func next() -> Int {
+            lock.lock()
+            defer { lock.unlock() }
+            count += 1
+            return count
+        }
+    }
+
+    /// How long the stub waits before it answers `path`: the seconds of `slowDailyArgument` for the day's coffees,
+    /// nothing for every other request.
+    static func answerDelay(path: String) -> TimeInterval {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard path == "/catalogue_daily", let index = arguments.firstIndex(of: slowDailyArgument), index + 1 < arguments.endIndex else {
+            return 0
+        }
+        return TimeInterval(arguments[index + 1]) ?? 0
+    }
 
     /// A made-up package on a white table: a blue bag with a red band. No text: the stand-in for Vision says where
     /// words would be.
@@ -195,6 +240,12 @@ enum UITestFixtures {
     static let ownBagNameArgument = "-CupmarkUITestOwnBagName"
     /// The own name of the first bag with `ownBagNameArgument`.
     static let ownBagName = "Morning bag"
+    /// Launch argument (M14-T75): the first fixture bag has a long own name, `longBagName`, which must fit in two lines
+    /// on the bag screen.
+    static let longBagNameArgument = "-CupmarkUITestLongBagName"
+    /// The own name of the first bag with `longBagNameArgument`: as long as an own name may be (`BagTextRules.maxCharacters`,
+    /// 40 characters), so it needs two lines at the title size.
+    static let longBagName = "Ethiopia Yirgacheffe Washed Natural Lot"
 
     /// Launch argument (M14-T13): the `shelf` launch starts with a store that holds the profile and nothing else (no
     /// bag, no brew), the home screen of a person who has just finished onboarding. Off by default.
@@ -266,9 +317,10 @@ enum UITestFixtures {
         try store.addShelfEntry(entry, bean: catalogue, syncState: .synced)
         // With `ownBagNameArgument` (M14-T3) the first bag has the person's own name (ADR 0058: on the device only),
         // so the Add Brew pill names it. Off by default: other tests read the catalogue's name.
-        if ProcessInfo.processInfo.arguments.contains(ownBagNameArgument) {
+        if ProcessInfo.processInfo.arguments.contains(ownBagNameArgument) || ProcessInfo.processInfo.arguments.contains(longBagNameArgument) {
+            let name = ProcessInfo.processInfo.arguments.contains(longBagNameArgument) ? longBagName : ownBagName
             try store.write {
-                try store.stageOwnTexts(name: ownBagName, maker: nil, ofShelfEntry: entry.localID)
+                try store.stageOwnTexts(name: name, maker: nil, ofShelfEntry: entry.localID)
             }
         }
         // The first bag's own label photo (M2-T129), as the add flow keeps it.
@@ -573,7 +625,7 @@ enum UITestFixtures {
     /// A roaster in Frankfurt (Oder), about 80 km from Berlin: shown with 100 km, not with 50 km (M7-T105).
     static let nearMeFrankfurtRoasterID = "01JD00000000000000000000RB"
     static let nearMeFrankfurtRoasterName = "Cupmark Frankfurt Roastery"
-    static let nearMePotsdamRoasterName = "Cupmark Potsdam Roastery"
+    static let nearMePotsdamRoasterName = "Mokiva Potsdam Roastery"
     static let nearMeUnplacedRoasterName = "Cupmark Unplaced Roastery"
     static let nearMeCitylessRoasterName = "Cupmark Cityless Roastery"
 
@@ -606,17 +658,41 @@ enum UITestFixtures {
         API.BeanAttributes(process: Vocabulary.Process.allCases.last, roastLevel: Vocabulary.RoastLevel.allCases.first, origin: Vocabulary.Origin.allCases.first)
     }
 
+    /// Launch argument (M14-T56), used with `-CupmarkUITestCataloguePick many`: a roaster's list holds 300 made-up
+    /// coffees instead of 12, the length of the list that froze the app in build 100.
+    static let longRoasterArgument = "-CupmarkUITestLongRoaster"
+
+    /// Launch argument (M7-T148): a hidden marker on screen shows how many picture requests the stub got for the made-up
+    /// coffees of a roaster's list (`manyPictureID`), so a UI test can see that the list asks for none.
+    static let pictureRequestsArgument = "-CupmarkUITestPictureRequests"
+
+    /// The picture of an extra coffee of a `many` list (M7-T148): a distinct id, so the stub can count its requests.
+    static func manyPictureID(_ index: Int) -> String {
+        manyID("Q", index)
+    }
+
+    /// The prefix every `manyPictureID` shares.
+    static var manyPictureIDPrefix: String {
+        String(manyPictureID(0).prefix(24))
+    }
+
+    /// The coffees of a roaster's list in a `many` launch: 12, or 300 with `longRoasterArgument` (the first is the pick's own).
+    static func roasterCoffeeCount(longList: Bool) -> Int {
+        longList ? 300 : 12
+    }
+
     /// The offered coffees of the first roaster: since contract 0.24.0 a list holds offered coffees only.
     static func pickCoffees(many: Bool = false) -> API.CatalogueCoffeePage {
         var extra: [API.CatalogueCoffee] = []
         if many {
-            for index in 1..<12 {
+            for index in 1..<roasterCoffeeCount(longList: ProcessInfo.processInfo.arguments.contains(longRoasterArgument)) {
                 extra.append(API.CatalogueCoffee(
                     catalogueCoffeeId: manyID("C", index),
                     name: "Cupmark Lot \(index)",
                     available: true,
                     vocabularyVersion: Vocabulary.version,
                     prefillAttributes: pickPrefill(),
+                    imageId: manyPictureID(index),
                     coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000001\(String(format: "%02d", index))"
                 ))
             }

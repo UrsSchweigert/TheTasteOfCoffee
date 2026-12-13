@@ -389,10 +389,10 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Cupmark;
+				INFOPLIST_KEY_CFBundleDisplayName = Mokiva;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Cupmark uses the camera to read the barcode on a coffee bag and to photograph its label or a brew.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Cupmark uses your location while the app is open to show roasters and coffee shops near you. The search runs with Apple Maps; your position is not saved and not sent to Cupmark.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mokiva uses the camera to read the barcode on a coffee bag and to photograph its label or a brew.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Mokiva uses your location while the app is open to show roasters and coffee shops near you. The search runs with Apple Maps; your position is not saved and not sent to Mokiva.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -424,10 +424,10 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Config/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Cupmark;
+				INFOPLIST_KEY_CFBundleDisplayName = Mokiva;
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
-				INFOPLIST_KEY_NSCameraUsageDescription = "Cupmark uses the camera to read the barcode on a coffee bag and to photograph its label or a brew.";
-				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Cupmark uses your location while the app is open to show roasters and coffee shops near you. The search runs with Apple Maps; your position is not saved and not sent to Cupmark.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Mokiva uses the camera to read the barcode on a coffee bag and to photograph its label or a brew.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Mokiva uses your location while the app is open to show roasters and coffee shops near you. The search runs with Apple Maps; your position is not saved and not sent to Mokiva.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

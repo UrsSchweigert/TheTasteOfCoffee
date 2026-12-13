@@ -60,7 +60,7 @@ final class ThemeColourTests: XCTestCase {
         let colors: [Entry]
     }
 
-    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "SwipeActionDestructive", "ErrorText", "AverageMarker", "Cream", "Espresso", "Amber"]
+    static let names = ["AccentColor", "OnAccent", "FormBackground", "ListBackground", "Surface", "TextPrimary", "TextSecondary", "SwipeAction", "SwipeActionSecondary", "SwipeActionDestructive", "ErrorText", "AverageMarker", "Cream", "Espresso", "Amber", "Busy"]
 
     /// Every pairing of ADR 0032, point 2: foreground, background.
     static let pairings: [(foreground: String, background: String)] = [
@@ -245,6 +245,11 @@ final class ThemeColourTests: XCTestCase {
             for image in marble {
                 XCTAssertGreaterThanOrEqual(Self.contrast(cream, mix(espresso, image, Theme.marblePlateOpacity)), Self.minimumContrast, "cream on the marble plate, also the section notes and index (M2-T79) (\(appearance))")
             }
+            // M14-T51: the white signature (`BrandSignature`, its own colours, never recoloured) on the same plate.
+            let white = pixel(255, 255, 255)
+            for image in marble {
+                XCTAssertGreaterThanOrEqual(Self.contrast(white, mix(espresso, image, Theme.marblePlateOpacity)), Self.minimumContrast, "white signature on the marble plate (\(appearance))")
+            }
             for image in darkPill {
                 XCTAssertGreaterThanOrEqual(Self.contrast(cream, image), Self.minimumContrast, "cream on the dark pill (\(appearance))")
             }
@@ -365,5 +370,18 @@ final class ThemeColourTests: XCTestCase {
         let espresso = try XCTUnwrap(sets["Espresso"]?[.light])
         let before = RGB(red: 166.0 / 255, green: 68.0 / 255, blue: 3.0 / 255)
         XCTAssertLessThan(Self.contrast(espresso, before), Self.minimumContrast)
+    }
+
+    /// `Busy` (M14-T62): the loading and waiting accent, a non-text graphic (WCAG 1.4.11, 3:1). Checked on espresso and on
+    /// cream, the two grounds of a bag's ghost. Kraft is not checked (see `scripts/check-ios-colours.mjs`).
+    func testBusyOnEspressoAndCreamMeetTheNonTextLowerBound() throws {
+        let sets = try Self.loadAll()
+        for appearance in Appearance.allCases {
+            let busy = try XCTUnwrap(sets["Busy"]?[appearance])
+            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            let cream = try XCTUnwrap(sets["Cream"]?[appearance])
+            XCTAssertGreaterThanOrEqual(Self.contrast(busy, espresso), 3, "busy on espresso (\(appearance))")
+            XCTAssertGreaterThanOrEqual(Self.contrast(busy, cream), 3, "busy on cream (\(appearance))")
+        }
     }
 }

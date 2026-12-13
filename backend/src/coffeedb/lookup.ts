@@ -183,6 +183,7 @@ export type LookupStore = Pick<
   | 'readCoffee'
   | 'writeCoffee'
   | 'writeRefs'
+  | 'readPicture'
   | 'reserve'
   | 'pauseUntil'
   | 'claimCountriesBuild'
@@ -202,14 +203,27 @@ export type DailyStore = Pick<
   | 'readCoffee'
   | 'writeCoffee'
   | 'writeRefs'
+  | 'readPicture'
   | 'readRoaster'
   | 'writeRoaster'
-  | 'readRoasterPage'
-  | 'writeRoasterPage'
+  | 'hasLiveCoffeeRef'
 >;
 
 /** The "New today" job's own source calls per UTC day (ADR 0073 point 3.6): not a caller's 100, and on top of the shared hourly budget. */
 export const DAILY_JOB_CALL_CAP = 10;
+/** The env name of the job's cap (M7-T156, ADR 0095 addendum): dev only sets it (40); unset or invalid is DAILY_JOB_CALL_CAP. */
+export const DAILY_JOB_CALL_CAP_ENV = 'DAILY_JOB_CALL_CAP';
+/** The largest cap accepted: the shared hourly budget (DEFAULT_LIMITS.hourlyBudget), above which a cap means nothing. */
+export const MAX_DAILY_JOB_CALL_CAP = 800;
+
+/** DAILY_JOB_CALL_CAP: a plain decimal 1..MAX_DAILY_JOB_CALL_CAP; missing or invalid is undefined (the default of 10 applies). */
+export function dailyJobCallCapFromEnv(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  const trimmed = value.trim();
+  if (!/^[1-9][0-9]{0,2}$/.test(trimmed)) return undefined;
+  const cap = Number(trimmed);
+  return cap <= MAX_DAILY_JOB_CALL_CAP ? cap : undefined;
+}
 
 export type JobResult<T> =
   | { readonly kind: 'ok'; readonly value: T }
@@ -245,10 +259,8 @@ export interface DailySource {
   available(): Promise<boolean>;
   /** One source page of 200 of the newest offered lots (`offset` 0, 200 or 400); cached 24 h per day and page. */
   newestOfferedLots(date: string, offset: number): Promise<JobResult<LookupPage<DailyLot>>>;
-  /** The slugs of the German roasters, from the cached roaster list (the fallback of ADR 0073: the pool's German filter when a lot does not carry its roaster's country). */
-  germanRoasterSlugs(): Promise<JobResult<ReadonlySet<string>>>;
-  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. */
-  seed(lots: readonly DailyLot[]): Promise<void>;
+  /** Writes the picked coffees' ways back and 24-hour cache items from the lots that were just read, so showing them costs no call. Returns the lots it wrote (a lot whose page has run out is not written, and is not returned); a lot already cached and live is not written again and is returned (M7-T164). */
+  seed(lots: readonly DailyLot[]): Promise<readonly DailyLot[]>;
   /** A picked coffee: from the 24-hour cache, else one `GET coffee-lot` by its UUID. not_found when CoffeeDB no longer has it. */
   coffee(entry: { readonly catalogueCoffeeId: string; readonly coffeeId: string; readonly roasterSlug: string }): Promise<JobResult<LookupCoffee>>;
   /** The roaster of a picked coffee: from the cache, else one `GET roaster` by its slug. */
@@ -289,6 +301,8 @@ export interface CoffeeDbLookupOptions {
   readonly timeoutMs?: number;
   /** The store of the "New today" job (M7-T100); without it that job answers not_available. */
   readonly daily?: DailyStore;
+  /** The job's cap of source calls a day (DAILY_JOB_CALL_CAP, M7-T156); absent: DAILY_JOB_CALL_CAP (10). */
+  readonly dailyJobCallCap?: number;
 }
 
 type Fetched<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' } | { readonly kind: 'not_reachable' } | { readonly kind: 'caller_cap' };
@@ -346,6 +360,20 @@ function coffeeOf(coffee: CoffeeDbCoffee): LookupCoffee {
     source: { coffeeId: coffee.id, roasterSlug: slug },
   };
 }
+
+/** The picture id of a coffee's address, if it has one (as coffeeOf maps it). */
+const imageIdOf = (coffee: CoffeeDbCoffee): string | undefined => (coffee.imageUrl === undefined ? undefined : pictureId(coffee.imageUrl));
+
+/**
+ * Whether a coffee's picture can still be fetched: it has none, or its record of the 24-hour cache is live (M7-T160). A record that is
+ * missing or expired makes the picture id of the cached coffee dead (GET /catalogue_pictures answers unknown).
+ */
+async function pictureLive(store: Pick<CoffeeDbStore, 'readPicture'>, imageId: string | undefined): Promise<boolean> {
+  return imageId === undefined || (await store.readPicture(imageId)) !== undefined;
+}
+
+/** The coffee without its picture: the answer of a cached coffee whose picture cannot be read again now (M7-T160). */
+const withoutPicture = (coffee: CoffeeDbCoffee): CoffeeDbCoffee => ({ ...coffee, imageUrl: undefined });
 
 /** The way back of every picture the coffees name (M7-T93): written with the records, whatever the pictures switch says. */
 function pictureRefsOf(coffees: readonly CoffeeDbCoffee[]): CoffeeDbRef[] {
@@ -493,12 +521,14 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
   // ---- "New today" (M7-T100): the job's calls, counted against the job's cap and the shared hour, never a caller ----
 
   const dailyStore = options.daily;
+  /** The job's cap of source calls a day (ADR 0073 point 3.6; M7-T156 makes it configurable: dev 40, prod 10). */
+  const jobCap = options.dailyJobCallCap ?? DAILY_JOB_CALL_CAP;
 
   /** One source call for the job: reserved first (a raced counter is "busy"), never throws for CoffeeDB. */
   async function jobFetch<T>(store: DailyStore, name: SourceCall, run: (source: CoffeeDbClient) => Promise<CoffeeDbResult<T>>): Promise<Exclude<Fetched<T>, { readonly kind: 'caller_cap' }>> {
     let reservation: JobReservation;
     try {
-      reservation = await store.reserveJob(1, limits, DAILY_JOB_CALL_CAP);
+      reservation = await store.reserveJob(1, limits, jobCap);
     } catch (error) {
       if (error instanceof WriteConflictError) return NOT_REACHABLE;
       throw error;
@@ -547,61 +577,52 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       return { kind: 'ok', value: lotsOf(fetched.value, fetchedAt) };
     },
 
-    async germanRoasterSlugs() {
-      if (dailyStore === undefined || !(await available())) return NOT_AVAILABLE;
-      const slugs = new Set<string>();
-      for (let offset = 0; offset + SOURCE_PAGE <= MAX_LIST_POSITION; offset += SOURCE_PAGE) {
-        let page: CachedPage<CoffeeDbRoaster>;
-        const cached = await dailyStore.readRoasterPage('de', offset);
-        if (cached?.kind === 'ok') {
-          page = cached.value;
-        } else if (cached?.kind === 'not_found') {
-          break;
-        } else {
-          const fetchedAt = new Date(now());
-          const fetched = await jobFetch(dailyStore, 'roasters', (source) => source.roastersOfCountry('de', { offset, limit: SOURCE_PAGE }));
-          if (fetched.kind === 'not_found') break;
-          if (fetched.kind !== 'ok') return NOT_REACHABLE;
-          await dailyStore.writeRefs(
-            fetched.value.items.map((roaster): CoffeeDbRef => ({ kind: 'roaster', roasterId: roasterId(roaster.slug), slug: roaster.slug })),
-            fetchedAt,
-          );
-          await dailyStore.writeRoasterPage('de', offset, { kind: 'ok', value: fetched.value }, fetchedAt);
-          page = fetched.value;
-        }
-        for (const roaster of page.items) slugs.add(roaster.slug);
-        if (!page.hasMore || page.items.length < SOURCE_PAGE) break;
-      }
-      return { kind: 'ok', value: slugs };
-    },
-
     async seed(lots) {
-      if (dailyStore === undefined || lots.length === 0) return;
+      if (dailyStore === undefined || lots.length === 0) return [];
+      const written: DailyLot[] = [];
       // Each lot is seeded with the fetch time of the page it came from, never with now: a page cached hours ago must not
       // give its data a new 24 hours (CoffeeDB's terms). A lot whose page has run out is not seeded.
       for (const lot of lots) {
         if (lot.fetchedAt.getTime() + 24 * 60 * 60 * 1000 <= now()) continue;
+        // A lot seeded already (M7-T164): its coffee is cached and live, its picture record is live, and the coffee's own way back
+        // (`REF`) is live. A cache written by coffee() has no coffee way back, so that lot is seeded again (the way back is written).
+        // Nothing is written when all three are there, and the lot counts as seeded, so a repeated candidates call goes on past the
+        // lots of the last one within its time budget.
+        const stored = await dailyStore.readCoffee(lot.catalogueCoffeeId);
+        if (
+          stored.cache?.kind === 'ok' &&
+          (await pictureLive(dailyStore, imageIdOf(stored.cache.value))) &&
+          (await dailyStore.hasLiveCoffeeRef(lot.catalogueCoffeeId))
+        ) {
+          written.push(lot);
+          continue;
+        }
         const refs: CoffeeDbRef[] = [
-          { kind: 'coffee', catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug },
+          { kind: 'coffee', catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug, roasterCountryCode: lot.roasterCountryCode },
           { kind: 'roaster', roasterId: roasterId(lot.roasterSlug), slug: lot.roasterSlug },
           ...pictureRefsOf([lot.source.coffee]),
         ];
         await dailyStore.writeRefs(refs, lot.fetchedAt);
-        await dailyStore.writeCoffee(lot.catalogueCoffeeId, { kind: 'ok', value: lot.source.coffee }, lot.fetchedAt);
+        await dailyStore.writeCoffee(lot.catalogueCoffeeId, { kind: 'ok', value: lot.source.coffee }, lot.fetchedAt, { neverShorten: true });
+        written.push(lot);
       }
+      return written;
     },
 
     async coffee(entry) {
       if (dailyStore === undefined || !(await available())) return NOT_AVAILABLE;
       const stored = await dailyStore.readCoffee(entry.catalogueCoffeeId);
-      if (stored.cache !== undefined) return jobFromCache(stored.cache, coffeeOf);
+      const cached = stored.cache;
+      // A cached coffee whose picture record has expired is read again (M7-T160); when that cannot be done it is served without its picture.
+      const pictureGone = cached?.kind === 'ok' && !(await pictureLive(dailyStore, imageIdOf(cached.value)));
+      if (cached !== undefined && !pictureGone) return jobFromCache(cached, coffeeOf);
       const fetchedAt = new Date(now());
       const fetched = await jobFetch(dailyStore, 'coffee', (source) => source.coffee(entry.coffeeId));
       if (fetched.kind === 'not_found') {
         await dailyStore.writeCoffee(entry.catalogueCoffeeId, NOT_FOUND, fetchedAt);
         return NOT_FOUND;
       }
-      if (fetched.kind !== 'ok') return fetched;
+      if (fetched.kind !== 'ok') return cached === undefined ? fetched : jobFromCache(cached, (c) => coffeeOf(withoutPicture(c)));
       const coffee = { ...fetched.value, roasterSlug: fetched.value.roasterSlug ?? entry.roasterSlug };
       if (catalogueCoffeeId(coffee.id) !== entry.catalogueCoffeeId) return NOT_FOUND;
       const slug = coffee.roasterSlug;
@@ -717,16 +738,18 @@ export function createCoffeeDbLookup(options: CoffeeDbLookupOptions): CoffeeDbLo
       const known = stored.source;
       // A live item that was written without the description is read once more, when the way back is still there.
       const incomplete = description && cached?.kind === 'ok' && cached.value.description === undefined && known !== undefined;
-      if (cached !== undefined && !incomplete) return fromCache(cached, answerOf);
-      if (known === undefined) return NOT_FOUND;
+      // A cached coffee whose picture record is missing or expired is read again too (M7-T160), so its picture id is live again.
+      const pictureGone = cached?.kind === 'ok' && !(await pictureLive(store, imageIdOf(cached.value)));
+      if (cached !== undefined && !incomplete && !pictureGone) return fromCache(cached, answerOf);
+      if (known === undefined) return pictureGone ? fromCache(cached, (c) => answerOf(withoutPicture(c))) : NOT_FOUND;
       const fetchedAt = new Date(now());
       const fetched = await fetchOne(user, 'coffee', (source) => source.coffee(known.coffeeId, { description }));
       if (fetched.kind === 'not_found') {
         await store.writeCoffee(id, NOT_FOUND, fetchedAt);
         return NOT_FOUND;
       }
-      // The coffee itself is at hand: a limit or an unreachable source costs only the description.
-      if (fetched.kind !== 'ok') return cached === undefined ? fetched : fromCache(cached, coffeeOf);
+      // The coffee itself is at hand: a limit or an unreachable source costs only the description (and a picture that cannot be read again).
+      if (fetched.kind !== 'ok') return cached === undefined ? fetched : fromCache(cached, (c) => coffeeOf(pictureGone ? withoutPicture(c) : c));
       const coffee = { ...fetched.value, roasterSlug: fetched.value.roasterSlug ?? known.roasterSlug };
       // The coffee's answer names its roaster: the way back to it lets the roaster be read next (M7-T13). Written before the coffee is cached.
       const slug = coffee.roasterSlug;
@@ -771,6 +794,7 @@ export interface CoffeeDbLookupEnvironment {
  * descriptions switch; missing means no descriptions.
  */
 export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, string | undefined>>, deps: CoffeeDbLookupEnvironment): CoffeeDbLookupWithDaily {
+  const dailyJobCallCap = dailyJobCallCapFromEnv(env[DAILY_JOB_CALL_CAP_ENV]);
   return createCoffeeDbLookup({
     store: deps.store,
     ...(deps.daily === undefined ? {} : { daily: deps.daily }),
@@ -778,5 +802,6 @@ export function coffeeDbLookupFromEnvironment(env: Readonly<Record<string, strin
     descriptionsOn: descriptionsSwitch({ parameterName: env[DESCRIPTIONS_SWITCH_PARAMETER_ENV], client: deps.ssm }),
     apiKey: coffeeDbKeyFromParameterStore(env[COFFEEDB_KEY_PARAMETER_ENV], deps.ssm),
     ...(deps.fetch === undefined ? {} : { fetch: deps.fetch }),
+    ...(dailyJobCallCap === undefined ? {} : { dailyJobCallCap }),
   });
 }

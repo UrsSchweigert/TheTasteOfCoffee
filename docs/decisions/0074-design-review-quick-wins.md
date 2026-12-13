@@ -92,3 +92,9 @@ No cost: no backend, no cloud resource, no store schema, no contract change.
 - ADR 0045: "Addendum 2026-12-07 (ADR 0074 e)".
 - ADR 0039 is not edited: M2-T124 carries the note for (d).
 - Backlog: notes on M2-T123, M2-T124 and M2-T172.
+
+## Addendum 2026-12-13 (ADR 0074 a, M14-T66): Add Brew always uses the primary bag
+
+- Owner's phone check, 2026-12-12: the bag the carousel was scrolled to won over the primary one. Owner's decision, 2026-12-13: "Add Brew" always brews on the primary bag, the first bag of the shelf (the one "Set as primary" makes first). Scrolling the carousel moves the tiles only.
+- This supersedes the rule "the bag the carousel is on, else the primary bag" in (a) above and the M2-T70 rule in ADR 0041. The pill's second line and its VoiceOver label name the same bag. The repeat-brew path keeps its four taps.
+- Backlog: M14-T66 (batch ios-brew-1).

@@ -83,3 +83,24 @@ Decided by the lead (ADR 0014; no cloud cost), on the owner's feedback of 2026-1
    - `Brand*` sets keep their own colours: the app bean, and coffeeDB's mark, unchanged from the supplied file.
 5. **One meaning per icon, one icon per meaning** (table in the design doc).
 6. **The drawing style: our own set, redrawn (owner, 2026-12-09, option A of the design doc; not SF Symbols for system concepts).** Every `Icon*` drawing is redrawn on one grid: 24 pt artboard, 1.5 pt stroke, round caps and joins, one optical size, outline style. Each is one-colour SVG in its image set, with preserved vector data and the template intent (supported since iOS 13; the app's minimum is iOS 17). The PNGs go. The SF Symbols stay only where the design doc keeps them. The owner approves a contact sheet (`docs/design/icon-set-preview.html`) before any asset is replaced. Brand marks (`Brand*`: the app bean, coffeeDB's mark) are never redrawn. The delete icons keep the system red (owner, M2-T80) until the owner says otherwise.
+
+## Amendment (owner, 2026-12-11, M14-T62): `Busy`, the one teal for loading or waiting
+
+- A colour set `Busy` (`#008287`, the same in both appearances) is added to the palette. Its only meaning is **loading or
+  waiting**: the ghost outline and shimmer of a bag whose look is still being made (`docs/design/bag-pop-in.md`).
+- It is never decoration. A new use needs an owner decision, and a second accent is not added to the palette.
+- Contrast: a non-text graphic, 3:1 lower bound (WCAG 1.4.11), checked on espresso and on cream in both appearances
+  (`scripts/check-ios-colours.mjs`, `busyGraphics`; `ThemeColourTests`). It is not checked on kraft (about 1.7:1): a
+  light teal cannot reach 3:1 on espresso and on cream at once, so the ghost is drawn over a dark fill.
+- Other spinners and loading indicators keep their colours for now; moving them to `Busy` is a follow-up.
+
+## Addendum 2026-12-13 (M14-T69): the brew drawer, dark roast wood
+
+- The Add Brew form is a wooden drawer that slides up (`Theme/ThemeDrawer.swift`). Its background is the dark roast wood `DrawerWood` (Assets `DrawerWood.imageset`, 1024x1024, a seamless oak tile made with fal.ai `fal-ai/flux/dev`: three candidates at 0.03 USD each at the list price, about 0.09 USD in all; the chosen one is cross-faded at its edges so that it tiles without a seam), in a frame of the same wood darkened with `Theme.espresso` (`Theme.Drawer.frameShade`), with a cream hairline where the panel meets the frame.
+- The sheet's detent is 90 % of the screen; the band above it is transparent and the title screen shows through it. Reduce Transparency changes nothing in the drawer: its picture and plates are opaque, as before.
+- Text on the wood sits on the espresso note plate of `marblePlate` (Espresso at `marblePlateOpacity` over the wood). Cream on it, at the wood's lightest pixel, and cream on the bare wood are both checked at 4.5:1 or more in both appearances (`scripts/check-ios-colours.mjs`, `IMAGES.drawerWood` and the two pairings in `imagePairings`). The drawer's navigation bar is solid espresso with light text.
+- The rating after the save keeps its sheet; the number and countdown sheets on top keep the marble. No colour or art name outside `Theme`.
+
+### Note 2026-12-13 (M14-T79): the dark wood was replaced by a light wood at the owner's request
+
+The owner found the dark roast wood of the drawer too dark ("let's try a light wood"). `DrawerWood` is now a light birch plank tile, chosen by the owner (fal.ai `fal-ai/flux/dev`, three candidates, birch, maple and ash, about 0.09 USD; maple and ash were the alternatives; one plank is cut out, repeated three times and joined sideways so the plank joints repeat evenly; `scripts/art/README.md`). Everything above about the dark wood is superseded where it names the wood's colour. The cream text still sits on the espresso note plate (cream on that plate over the lightest pixel is 6.37:1), the bare wood carries no text and is checked with espresso text on its darkest pixel (5.27:1 at the plank joint, the darkest pixel), both appearances; the frame is still the wood darkened with `Theme.espresso`, and the hairline between panel and frame is now espresso at low strength instead of cream, since a cream line does not show on light wood. The drawer's navigation bar stays solid espresso.

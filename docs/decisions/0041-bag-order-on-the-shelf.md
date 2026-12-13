@@ -71,3 +71,7 @@ The owner wants to order the bags in the shelf scene so that the first bag is th
 
 - Owner, 2026-12-04 (issue #310): the slide started only after the gesture ended and felt slow. Costs nothing.
 - It supersedes "with the same animation as the arrows" and the 40-point rule above: a drag that starts clearly horizontal moves the row with the finger, the neighbouring page coming in beside it. On release the page turns from 30 % of its width or on a quick flick, quicker than an arrow's slide; else the row springs back. At the first and last page it gives and springs back. With Reduce Motion the row does not follow and the page changes at once on release. The arrows, dots, VoiceOver action and the tap menu are unchanged.
+
+## Addendum 2026-12-13 (M14-T66): Add Brew uses the primary bag, not the scrolled-to one
+
+- The bullet "a bag the user scrolled to stays the one Add Brew uses (M2-T70's rule)" is superseded: Add Brew always uses the primary bag (the first bag of the shelf), whichever page or tile the carousel shows. See ADR 0074 a, addendum 2026-12-13. The default bag and "Set as primary" are unchanged.

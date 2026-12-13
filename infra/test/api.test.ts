@@ -17,6 +17,7 @@ import {
   cursorKeyParameter,
 } from '../src/api.ts';
 import { ADMIN_READ_ROUTES } from '../src/admin.ts';
+import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
 import { backendBundle } from '../src/functions.ts';
@@ -323,6 +324,7 @@ describe.each(STAGES)('stage %s', (stage) => {
                 Sid: 'Table',
                 Effect: 'Allow',
                 Action: [
+                  'dynamodb:BatchGetItem',
                   'dynamodb:BatchWriteItem',
                   'dynamodb:ConditionCheckItem',
                   'dynamodb:DeleteItem',
@@ -511,7 +513,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     }
   });
 
-  it('gives no role any delete action except the Apple provider sync and account deletion', () => {
+  it('gives no role any delete action except the Apple provider sync, account deletion and the dev wipe of the Highlight', () => {
     const expected: Record<string, string[]> = {
       [`cupmark-${stage}-api`]: ['cognito-idp:AdminDeleteUser', 'dynamodb:DeleteItem', 's3:DeleteObject', 's3:DeleteObjectVersion'],
       [`cupmark-${stage}-apple-idp`]: ['cognito-idp:DeleteIdentityProvider'],
@@ -520,6 +522,10 @@ describe.each(STAGES)('stage %s', (stage) => {
       [`cupmark-${stage}-export-scheduler`]: [],
       [`cupmark-${stage}-nightly-aggregates`]: ['dynamodb:DeleteItem'],
       [`cupmark-${stage}-nightly-scheduler`]: [],
+      // The dev wipe of the phones' good flags (M7-T153): DeleteItem on dev only.
+      [`cupmark-${stage}-highlight-daily`]: stage === 'dev' ? ['dynamodb:DeleteItem'] : [],
+      [`cupmark-${stage}-highlight-scheduler`]: [],
+      [`cupmark-${stage}-admin-highlight`]: [],
     };
     for (const [, r] of resources(template, 'AWS::IAM::Role')) {
       const deletes = statementsOf(r).flatMap(actionsOf).filter((a) => /delete/i.test(a));
@@ -545,6 +551,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         DELETION_LOG_BUCKET: { Ref: deletionLogBucketId },
         USER_POOL_ID: { Ref: poolId },
         APPLE_ENVIRONMENTS: stage === 'prod' ? 'Sandbox,Production' : 'Sandbox',
+        ...(stage === 'prod' ? {} : { PICTURE_DAILY_CAP: '1000', LOOK_REPORT_DAILY_CAP: '1000', DAILY_JOB_CALL_CAP: '40' }),
         // The owner's App Store products (M4-T30), committed in cdk.json.
         SUBSCRIPTION_PRODUCTS: 'cupmpark_explore_yearly=explore_annual,cupmpark_explore_monthly=explore_monthly',
         NODE_OPTIONS: '--enable-source-maps',
@@ -727,37 +734,38 @@ describe.each(STAGES)('stage %s', (stage) => {
       for (const r of Object.values(template.toJSON().Resources as Record<string, { Type: string }>)) counts[r.Type] = (counts[r.Type] ?? 0) + 1;
       expect(counts).toEqual({
         'AWS::DynamoDB::Table': 1,
-        'AWS::S3::Bucket': 5,
-        'AWS::S3::BucketPolicy': 5,
+        'AWS::S3::Bucket': 6,
+        'AWS::S3::BucketPolicy': 6,
         // The admin page's hosting (M4-T39).
-        'AWS::CloudFront::Distribution': 1,
-        'AWS::CloudFront::OriginAccessControl': 1,
-        'AWS::CloudFront::ResponseHeadersPolicy': 1,
+        // ... and the companion site's (M18-T2): a second distribution, origin access control and headers policy.
+        'AWS::CloudFront::Distribution': 2,
+        'AWS::CloudFront::OriginAccessControl': 2,
+        'AWS::CloudFront::ResponseHeadersPolicy': 2,
         // Plus the admins' pool, group, client, API, function and logs (M4-T38, admin.test.ts).
         'AWS::Cognito::UserPool': 2,
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 8,
-        'AWS::IAM::Role': 10,
-        'AWS::Lambda::Function': 8,
+        'AWS::Logs::LogGroup': 10,
+        'AWS::IAM::Role': 13,
+        'AWS::Lambda::Function': 10,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         // The pick-flow routes use the existing API integration; the capture function adds one (M11-T10).
-        'AWS::ApiGatewayV2::Integration': 5,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
+        'AWS::ApiGatewayV2::Integration': 6,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
-        'AWS::Scheduler::Schedule': 2,
-        'AWS::Lambda::EventInvokeConfig': 1,
+        'AWS::Scheduler::Schedule': 3,
+        'AWS::Lambda::EventInvokeConfig': 2,
         // The capture analysis queue, its dead-letter queue, their TLS-only policies and the worker's queue source (M11-T19).
         'AWS::SQS::Queue': 2,
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(40);
+      expect(API_ROUTES).toHaveLength(41);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

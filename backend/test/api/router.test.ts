@@ -79,13 +79,14 @@ describe('routes', () => {
       '/roasters/{roaster_id}/coffees',
       '/catalogue_coffees/{catalogue_coffee_id}',
       '/catalogue_daily',
+      '/catalogue_coffees/{catalogue_coffee_id}/look_result',
     ]) {
       for (const [method, operation] of Object.entries(contract.paths[path] ?? {})) {
         expected.push(`${method.toUpperCase()} ${path} ${operation.operationId}`);
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(39);
+    expect(served).toHaveLength(40);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),

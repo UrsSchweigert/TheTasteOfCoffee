@@ -15,34 +15,44 @@ struct NearbySection: View {
     let lookup: ExploreSectionModel
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
+    /// The search is not in yet (M14-T48): each strip keeps an empty place of a strip's height, with no spinner.
+    var isHeld = false
+    /// The roaster row is local; it appears with the title screen's group even when the strips are late.
+    var lookupRevealed = true
+    /// The height a strip of tiles is held at: a tile with a two-line name and its town, at the text size.
+    @ScaledMetric(relativeTo: .footnote) private var heldStripHeight: CGFloat = 76
 
     var body: some View {
         switch model.section {
         case .hidden:
-            RoasterLookupRow(model: lookup)
+            lookupRow
         case .needsPermission(let authorization):
             Section {
                 NearbyPermissionTile(authorization: authorization, request: { model.requestAuthorization() })
                     .homeRow(above: .block)
             }
-            RoasterLookupRow(model: lookup)
+            lookupRow
+        case .strips where isHeld:
+            heldStrip(title: L10n.nearbyRoastersHeader, radius: roasterRadius, identifier: "nearby-roasters-header")
+            lookupRow
+            heldStrip(title: L10n.nearbyCoffeeShopsHeader, radius: coffeeShopRadius, identifier: "nearby-coffee-shops-header")
         case .strips:
             if model.showsRoasters {
                 strip(
                     kind: .roaster,
                     title: L10n.nearbyRoastersHeader,
-                    radius: VocabularyLabels.label(for: model.settings.roasterRadius, in: vocabulary, language: language),
+                    radius: roasterRadius,
                     identifier: "nearby-roasters-header",
                     content: model.roasters,
                     entries: model.roasterEntries
                 )
             }
-            RoasterLookupRow(model: lookup)
+            lookupRow
             if model.showsCoffeeShops {
                 strip(
                     kind: .coffeeShop,
                     title: L10n.nearbyCoffeeShopsHeader,
-                    radius: VocabularyLabels.label(for: model.settings.coffeeShopRadius, in: vocabulary, language: language),
+                    radius: coffeeShopRadius,
                     identifier: "nearby-coffee-shops-header",
                     content: model.coffeeShops,
                     entries: []
@@ -51,16 +61,45 @@ struct NearbySection: View {
         }
     }
 
+    private var roasterRadius: String {
+        VocabularyLabels.label(for: model.settings.roasterRadius, in: vocabulary, language: language)
+    }
+
+    private var coffeeShopRadius: String {
+        VocabularyLabels.label(for: model.settings.coffeeShopRadius, in: vocabulary, language: language)
+    }
+
+    private var lookupRow: some View {
+        RoasterLookupRow(model: lookup)
+            .environment(\.homeRevealed, lookupRevealed)
+    }
+
+    private func head(title: LocalizedStringKey, radius: String, identifier: String) -> some View {
+        HomeSectionHead(title: title, identifier: identifier) {
+            Text(verbatim: radius)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.cream)
+                .lineLimit(1)
+                .fixedSize()
+        }
+    }
+
+    /// A strip whose search is not in yet (M14-T48): the head's and a strip's room, empty; nothing to read or touch.
+    private func heldStrip(title: LocalizedStringKey, radius: String, identifier: String) -> some View {
+        Section {
+            head(title: title, radius: radius, identifier: "\(identifier)-held")
+                .hidden()
+                .accessibilityHidden(true)
+                .homeRow(above: .block)
+            HomePlaceholder(height: heldStripHeight)
+                .homeRow(above: .item, horizontal: 0)
+        }
+    }
+
     private func strip(kind: NearbyKind, title: LocalizedStringKey, radius: String, identifier: String, content: NearbyStripContent, entries: [NearbyRoasterEntry]) -> some View {
         Section {
-            HomeSectionHead(title: title, identifier: identifier) {
-                Text(verbatim: radius)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.cream)
-                    .lineLimit(1)
-                    .fixedSize()
-            }
-            .homeRow(above: .block)
+            head(title: title, radius: radius, identifier: identifier)
+                .homeRow(above: .block)
             NearbyStrip(kind: kind, content: content, entries: entries, retry: { model.screenAppeared() })
                 .homeColumnMarker(identifier.replacingOccurrences(of: "-header", with: "-strip"))
                 .homeRow(above: .item, horizontal: 0)
@@ -354,7 +393,7 @@ struct PlaceNoteButton: View {
     }
 }
 
-/// A CoffeeDB roaster as a tile of the strip (M7-T122): the roaster mark, name and town on the same photo and scrim as an
+/// A CoffeeDB roaster as a tile of the strip (M7-T122): the roaster mark, name and town on the same full-colour photo as an
 /// Apple tile, and "Data by coffeeDB" linked to the record, its own target. A tap on the rest opens the roaster's page.
 struct NearbyCatalogueTile: View {
     let row: NearMeRow
@@ -374,17 +413,19 @@ struct NearbyCatalogueTile: View {
                 open()
             } label: {
                 HStack(spacing: 8) {
-                    CatalogueSourceMark()
+                    CatalogueSourceMark(tileShare: ThemeIcon.nearbyTileShare)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: row.roaster.name)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.cream)
+                            .nearbyTextShadow()
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         if let city = row.city {
                             Text(verbatim: city)
                                 .font(.caption2)
                                 .foregroundStyle(Theme.cream)
+                                .nearbyTextShadow()
                                 .lineLimit(1)
                         }
                     }
@@ -406,6 +447,7 @@ struct NearbyCatalogueTile: View {
                             .font(.caption2)
                             .underline()
                             .foregroundStyle(Theme.cream)
+                            .nearbyTextShadow()
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
@@ -414,6 +456,7 @@ struct NearbyCatalogueTile: View {
                     .accessibilityIdentifier("nearby-roaster-\(row.id)-credit")
                 }
                 PlaceNoteButton(noted: noted, identifier: "nearby-roaster-\(row.id)-note", tint: Theme.cream, open: openNote)
+                    .nearbyTextShadow()
             }
         }
         .frame(width: width, alignment: .leading)
@@ -442,7 +485,7 @@ struct NearbyCatalogueTile: View {
 }
 
 /// One place as a card (M2-T89): the source tile (the bean), the name and the city, on one of 50 roast photos chosen from the name,
-/// under an espresso scrim; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
+/// as cream text under a soft shadow on the full-colour photo; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
 /// reads them. The strings are untrusted map text, shown verbatim.
 struct NearbyTile: View {
     let place: NearbyPlace
@@ -462,21 +505,22 @@ struct NearbyTile: View {
         } label: {
             HStack(spacing: 8) {
                 // One source tile, opaque espresso whatever the photo is (M14-T42).
-                NearbyPlaceMark()
+                NearbyPlaceMark(kind: place.kind)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: place.name)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.cream)
+                        .nearbyTextShadow()
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     if !place.city.isEmpty {
                         Text(verbatim: place.city)
                             .font(.caption2)
                             .foregroundStyle(Theme.cream)
+                            .nearbyTextShadow()
                             .lineLimit(1)
                     }
                 }
-                Spacer(minLength: 0)
             }
             .frame(width: width, alignment: .leading)
             .padding(10)
@@ -503,34 +547,24 @@ struct NearbyTile: View {
     }
 }
 
-/// The background of a tile: the roast photo of the name (`NearbyRules.backgroundIndex`) filling the tile, under an
-/// espresso scrim that keeps the cream text above 4.5:1 on any photo (`Theme.nearbyScrimOpacity`,
-/// `scripts/check-ios-colours.mjs`). The photo is sized by the tile, never the tile by the photo. With Reduce
-/// Transparency: a solid espresso plate, no photo. Decorative: no touches, hidden from VoiceOver.
+/// The background of a tile: the roast photo of the name (`NearbyRules.backgroundIndex`) filling the tile, at its own
+/// colour, always (M14-T65: no scrim, no plate, and no Reduce Transparency special case). The cream text carries a soft
+/// shadow (`nearbyTextShadow()`, the lead's choice of 2026-12-12); `scripts/check-ios-colours.mjs` does not measure text
+/// over a photo. The photo is sized by the tile, never the tile by the photo. Decorative: no touches, hidden from VoiceOver.
 struct NearbyTileBackground: View {
     let name: String
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        Group {
-            if reduceTransparency {
-                Theme.espresso
-            } else {
-                // Sized by the clear colour (the tile); the scaled-to-fill photo overflows it and is clipped.
-                Color.clear
-                    .overlay {
-                        Image(decorative: Theme.Art.nearbyRoast(NearbyRules.backgroundIndex(forName: name)))
-                            .resizable()
-                            .scaledToFill()
-                    }
-                    .overlay {
-                        NearbyScrim()
-                    }
-                    .clipped()
+        // Sized by the clear colour (the tile); the scaled-to-fill photo overflows it and is clipped.
+        Color.clear
+            .overlay {
+                Image(decorative: Theme.Art.nearbyRoast(NearbyRules.backgroundIndex(forName: name)))
+                    .resizable()
+                    .scaledToFill()
             }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

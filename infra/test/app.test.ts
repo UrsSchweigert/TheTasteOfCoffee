@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { REGION, STAGES } from '../src/config.ts';
 import { ALLOWED_RESOURCE_TYPES, DENIED_RESOURCE_TYPES, checkApp, formatViolations } from '../src/guards.ts';
 import { ADMIN_READ_ROUTES } from '../src/admin.ts';
+import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { API_ROUTES } from '../src/routes.ts';
 import { FAKE_ACCOUNT, INFRA_DIR, readCdkJson, testApp } from './helpers.ts';
@@ -76,12 +77,13 @@ describe('the Cupmark app', () => {
       expect(counts).toEqual({
         'AWS::DynamoDB::Table': 1,
         // photos, backups, the deletion log (ADR 0017) and the picture copies (ADR 0072).
-        'AWS::S3::Bucket': 5,
-        'AWS::S3::BucketPolicy': 5,
+        'AWS::S3::Bucket': 6,
+        'AWS::S3::BucketPolicy': 6,
         // The admin page's hosting (M4-T39).
-        'AWS::CloudFront::Distribution': 1,
-        'AWS::CloudFront::OriginAccessControl': 1,
-        'AWS::CloudFront::ResponseHeadersPolicy': 1,
+        // ... and the companion site's (M18-T2): a second distribution, origin access control and headers policy.
+        'AWS::CloudFront::Distribution': 2,
+        'AWS::CloudFront::OriginAccessControl': 2,
+        'AWS::CloudFront::ResponseHeadersPolicy': 2,
         // The app's pool and the admins' pool (M4-T38), each with a domain and a client.
         'AWS::Cognito::UserPool': 2,
         'AWS::Cognito::UserPoolDomain': 2,
@@ -91,25 +93,25 @@ describe('the Cupmark app', () => {
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
-        'AWS::ApiGatewayV2::Integration': 5,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
+        'AWS::ApiGatewayV2::Integration': 6,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
         // One invoke permission per route, scoped to that route's path.
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
         // api, health, the nightly aggregates (M3-T9), the deploy-time apple-idp (ADR 0015) and the admin read (M4-T38).
         // ... and the operator shop capture (M11-T10).
-        'AWS::Lambda::Function': 8,
+        'AWS::Lambda::Function': 10,
         // The nightly function's async retries are off (M3-T9).
-        'AWS::Lambda::EventInvokeConfig': 1,
+        'AWS::Lambda::EventInvokeConfig': 2,
         // The capture analysis queue, its dead-letter queue, their TLS-only policies and the worker's queue source (M11-T19).
         'AWS::SQS::Queue': 2,
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
-        'AWS::IAM::Role': 10,
+        'AWS::IAM::Role': 13,
         // M3-T11 and M3-T9: one jobs group, the weekly export schedule (no Lambda) and the nightly one.
         'AWS::Scheduler::ScheduleGroup': 1,
-        'AWS::Scheduler::Schedule': 2,
+        'AWS::Scheduler::Schedule': 3,
         // Four function logs and the admin read's (M4-T38).
-        'AWS::Logs::LogGroup': 8,
+        'AWS::Logs::LogGroup': 10,
         'Custom::CupmarkAppleIdentityProvider': 1,
       });
       expect(Object.keys(template).sort()).toEqual(['Description', 'Outputs', 'Parameters', 'Resources', 'Rules']);

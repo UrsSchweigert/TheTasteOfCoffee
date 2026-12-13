@@ -37,7 +37,8 @@ describe.each(STAGES)('stage %s', (stage) => {
   const all = Object.entries(t.Resources);
   const ofType = (type: string): [string, Resource][] => all.filter(([, r]) => r.Type === type);
   const only = (type: string): [string, Resource] => {
-    const hit = ofType(type);
+    // The companion site (M18-T2) has its own CloudFront resources; this file is about the admin page.
+    const hit = ofType(type).filter(([id]) => !id.startsWith('Site'));
     expect(hit, type).toHaveLength(1);
     const first = hit[0];
     if (first === undefined) throw new Error('missing');
@@ -228,9 +229,13 @@ describe.each(STAGES)('stage %s', (stage) => {
   describe('the whole stack', () => {
     it('adds exactly one distribution, one origin access control and one response headers policy; no WAF, certificate, Route 53 or CloudFront function', () => {
       const types = all.map(([, r]) => r.Type);
+      // Two of each since M18-T2: the admin page's and the companion site's (site.test.ts).
       expect(types.filter((x) => x.startsWith('AWS::CloudFront')).sort()).toEqual([
         'AWS::CloudFront::Distribution',
+        'AWS::CloudFront::Distribution',
         'AWS::CloudFront::OriginAccessControl',
+        'AWS::CloudFront::OriginAccessControl',
+        'AWS::CloudFront::ResponseHeadersPolicy',
         'AWS::CloudFront::ResponseHeadersPolicy',
       ]);
       for (const prefix of ['AWS::WAF', 'AWS::Route53', 'AWS::CertificateManager', 'AWS::KMS', 'AWS::SecretsManager', 'AWS::EC2', 'AWS::RDS']) {

@@ -2,7 +2,8 @@ import XCTest
 
 /// The title screen in one column (M14-T40, `docs/design/home-element-system.md`): every head, row and the Add Brew
 /// pill start 16 points from the window's left edge and end 16 points from its right edge; the heads are equally
-/// high, and so are the rows with a one-line title; the three Highlight cards fill the column; the strips start on
+/// high, and so are the rows with a one-line title; the Highlight's and the community's shelves (M14-T49) start on the
+/// column and fill it where their bags fit; the strips start on
 /// the column at rest and run past it, to the window's edge, when scrolled. At the standard text size, at the
 /// largest accessibility size (rows, heads and cards at column width, stacked) and in German. The size of the phone
 /// is the simulator's: on the smallest phone (375 points) the same checks run against the narrower column.
@@ -14,7 +15,10 @@ final class HomeColumnUITests: XCTestCase {
         "home-community-header", "home-collection-header",
     ].map { "\($0)-plate" }
     private static let rows = ["home-your-week", "home-explore-community", "shelf-photo-gallery", "shelf-all-bags"].map { "\($0)-plate" }
-    private static let others = ["home-explore-near", "home-explore-browse", "home-explore-near-plate", "home-explore-browse-plate", "home-pills-plate", "home-new-today-card", "home-community-bag"]
+    private static let others = [
+        "home-explore-near", "home-explore-browse", "home-explore-near-plate", "home-explore-browse-plate", "home-pills-plate",
+        "home-new-today-shelf-plate", "home-community-shelf-plate",
+    ]
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -123,31 +127,24 @@ final class HomeColumnUITests: XCTestCase {
                 XCTAssertGreaterThanOrEqual(height, 44, "\(context): a row is at least 44 pt high")
                 XCTAssertEqual(height, short[0], accuracy: Self.tolerance, "\(context): the one-line rows are equally high")
             }
-            if window.width >= 390 {
-                XCTAssertEqual(community, short[0], accuracy: Self.tolerance, "\(context): the community row is as high")
+            // The long title may take a second line even on a wide phone (the nightly run of 2026-12-10 saw 62 pt on a
+            // 402 pt phone), so the community row is never lower than the short rows and is not taller than two lines.
+            XCTAssertGreaterThanOrEqual(community, short[0] - Self.tolerance, "\(context): the community row is not lower")
+            XCTAssertLessThanOrEqual(community, short[0] * 2, "\(context): the community row takes at most two lines")
+        }
+
+        // The Highlight's and the community's shelves (M14-T49): at rest the board starts on the column; where its bags
+        // fit (the standard size: three Highlight bags, two community bags of this launch) it ends on the column too;
+        // at the accessibility sizes the bags are larger and the board runs on past the column (it scrolls).
+        for shelf in ["home-new-today-shelf-plate", "home-community-shelf-plate"] {
+            let boards = frames[shelf] ?? []
+            XCTAssertFalse(boards.isEmpty, "\(context): \(shelf)")
+            XCTAssertEqual(boards.map(\.minX).min() ?? 0, left, accuracy: Self.tolerance, "\(context): \(shelf) starts on the column")
+            if large {
+                XCTAssertGreaterThanOrEqual(boards.map(\.maxX).max() ?? 0, right - Self.tolerance, "\(context): \(shelf) reaches the column's end")
             } else {
-                XCTAssertGreaterThanOrEqual(community, short[0] - Self.tolerance, "\(context): the community row is not lower")
+                XCTAssertEqual(boards.map(\.maxX).max() ?? 0, right, accuracy: Self.tolerance, "\(context): \(shelf) ends on the column")
             }
-        }
-
-        // The Highlight cards share the column exactly (stacked, each is as wide as the column).
-        let cards = frames["home-new-today-card"] ?? []
-        XCTAssertFalse(cards.isEmpty, "\(context): the Highlight cards")
-        if large {
-            cards.forEach { onColumn($0, "home-new-today-card") }
-        } else {
-            XCTAssertEqual(cards.map(\.minX).min() ?? 0, left, accuracy: Self.tolerance, "\(context): the first card starts on the column")
-            XCTAssertEqual(cards.map(\.maxX).max() ?? 0, right, accuracy: Self.tolerance, "\(context): the last card ends on the column")
-        }
-
-        // The community shelf starts on the column at rest (stacked at accessibility sizes: on the column).
-        let bags = frames["home-community-bag"] ?? []
-        XCTAssertFalse(bags.isEmpty, "\(context): the community shelf")
-        if large {
-            bags.forEach { onColumn($0, "home-community-bag") }
-        } else {
-            // At rest the shelf's first tile is the leftmost one seen.
-            XCTAssertEqual(bags.map(\.minX).min() ?? 0, left, accuracy: Self.tolerance, "\(context): the first community tile starts on the column")
         }
 
         // The nearby strip: starts on the column at rest, runs to the window's edge when scrolled.

@@ -10,6 +10,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES, loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import { loadOpenApi } from '../contracts/lib/openapi.mjs';
+import { checkFolder, checkSvg, pathBounds } from '../art/icons/check-icons.mjs';
+import { ORDER as ICON_ORDER } from '../art/icons/src/icons.mjs';
 import {
   GENERATED_FILE,
   PROJECT_FILE,
@@ -52,6 +54,7 @@ import {
   checkInfoPlistCatalog,
   checkKeys,
   keysInL10n,
+  keysInTutorialData,
   lexSwift,
   literalBindings,
   literalUiStrings,
@@ -500,7 +503,7 @@ test('the app vocabulary is pinned to v7: the types, the bundled folder and --ch
   assert.match(source, /static let version = 7\n/);
   assert.match(source, /static let scale = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 0\.5\)/);
   assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v7\/\./);
-  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.28\.1/);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.32\.0/);
   const project = readFileSync(PROJECT_FILE, 'utf8');
   assert.deepEqual(checkProject(project, APP_VOCABULARY_VERSION), []);
   // A folder reference to another version disagrees with the pin.
@@ -997,12 +1000,12 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
     'Bean', 'BeanAttributes', 'BeanCatalogueCoffee', 'BeanCreate', 'BeanCurated', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'CatalogueCoffee', 'CatalogueCoffeeDetail', 'CatalogueCoffeePage', 'CatalogueDaily', 'CatalogueDailyItem', 'Community',
     'CommunityCriteria', 'CommunityIntensities', 'Consent', 'Contribution', 'ContributionInput', 'ContributionPage', 'ContributorConsent', 'ContributorStatus', 'CriterionStats',
     'CuratedCoffeePage', 'CuratedMaker', 'CuratedMakerPage',
-    'Entitlement', 'FeedbackRequest', 'GrindRange', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'MethodOverall', 'OpenFoodFactsProduct',
+    'Entitlement', 'FeedbackRequest', 'GrindRange', 'HighlightLookCandidate', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'LookResultReport', 'MethodOverall', 'OpenFoodFactsProduct',
     'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Roaster', 'RoasterCountry', 'RoasterCountryList', 'RoasterPage', 'RoasterSummary', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
-  assert.deepEqual(api.apiEnums.map((e) => e.name), ['ContributionState', 'RoasterLinkSource', 'PickListStatus', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['ContributionState', 'RoasterLinkSource', 'PickListStatus', 'HighlightQuality', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');
@@ -1302,20 +1305,23 @@ test('the committed InfoPlist.xcstrings is run through the same check by main (a
 test('every L10n key resolves to a non-empty translation in en and de, and L10n and the catalogue list the same keys', () => {
   const catalog = JSON.parse(readFileSync(new URL('../ios/Cupmark/Localizable.xcstrings', import.meta.url), 'utf8'));
   const source = readFileSync(new URL('../ios/Cupmark/L10n.swift', import.meta.url), 'utf8');
+  // The 97 tutorial step texts are read from the generated data file (M10-T7), not from L10n.swift.
+  const tutorialKeys = keysInTutorialData(readFileSync(new URL('../ios/Cupmark/Generated/Tutorials.swift', import.meta.url), 'utf8'));
+  assert.equal(tutorialKeys.length, 97, 'the tutorial keys of the generated file');
   const keys = keysInL10n(source);
   assert.ok(keys.length > 300, `only ${keys.length} keys found; did the L10n pattern stop matching?`);
   // As many keys as members: a member the pattern cannot read would escape every check below.
   const members = source.match(/^\s*static (?:var|func) /gm) ?? [];
   assert.equal(keys.length, members.length, 'a member of L10n.swift is not a key the checker reads');
-  for (const key of keys) {
+  for (const key of [...keys, ...tutorialKeys]) {
     for (const lang of ['en', 'de']) {
       const value = catalog.strings[key]?.localizations?.[lang]?.stringUnit?.value;
       assert.equal(typeof value, 'string', `${key} has no ${lang} value`);
       assert.notEqual(value.trim(), '', `${key} is empty in ${lang}`);
     }
   }
-  assert.deepEqual(checkKeys(keys, Object.keys(catalog.strings)), []);
-  assert.deepEqual([...new Set(keys)].sort(), Object.keys(catalog.strings).sort());
+  assert.deepEqual(checkKeys([...keys, ...tutorialKeys], Object.keys(catalog.strings)), []);
+  assert.deepEqual([...new Set([...keys, ...tutorialKeys])].sort(), Object.keys(catalog.strings).sort());
 });
 
 test('keysInL10n reads a key looked up in a given bundle (the ratio)', () => {
@@ -2479,6 +2485,10 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     // M7-T136: the version the "What's new" screen was last shown for, on this phone only (reason CA92.1), and its UI-test throwaway suite.
     join('WhatsNew', 'WhatsNew.swift'),
     join('UITestSupport', 'UITestWhatsNew.swift'),
+    // M7-T146: the day's ledger of the Highlight look tests and reports (coffee ids tried, the count, the local day), on this phone only (reason CA92.1).
+    join('Shelf', 'HighlightLookReports.swift'),
+    // M7-T146: the Home screen starts the day's Highlight look tests with the same ledger (reason CA92.1).
+    join('Shelf', 'ShelfScreen.swift'),
     // M9-T5: the throwaway suite of Settings > Brewing methods of the UI tests (test support).
     join('UITestSupport', 'UITestBrewMethods.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
@@ -2628,7 +2638,9 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(shelfCode, /\.contentMargins\(\.top, 0, for: \.scrollContent\)/);
   assert.match(shelfCode, /marbleRow\(horizontal: HomeColumn\.inset, top: HomeSceneLayout\.carouselTop\(rowAbove: hasRowAboveScene\), bottom: 0\)/);
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
-  assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 1, 'the name is drawn once, in the top row (M2-T123)');
+  // M14-T51: the name is no longer typed on Home; the signature (BrandSignatureView) draws it once, in the top row.
+  assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 0, 'no typed name in the top row (M14-T51)');
+  assert.equal((shelfCode.match(/BrandSignatureView\(height: 30, maximum: 40, relativeTo: \.title3\)/g) ?? []).length, 1, 'the signature is drawn once, in the top row (M14-T51)');
   assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*ThemeIcon\(\.brand\(\.appBean\), family: \.brand\)/, 'the logo and the name are at the left of the row');
   assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
   assert.match(shelfCode, /\.accessibilityAddTraits\(\.isHeader\)\s*\n\s*\.accessibilityIdentifier\(/);
@@ -2702,7 +2714,8 @@ test('the restyled screens use the shared blocks: no second copy of a style, no 
   }
   for (const file of ['Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift']) {
     assert.match(read(file), /\.marbleScreen\(\)/, `${file} is on the marble`);
-    assert.match(read(file), /ThemeBeanBadge\(\)/, `${file} has the bean glyph header`);
+    // The sign-in header is the handwritten name (M14-T51), checked below; onboarding keeps the bean badge.
+    assert.match(read(file), file === 'Auth/SignInView.swift' ? /BrandSignatureView\(height: 56/ : /ThemeBeanBadge\(\)/, `${file} has its glyph header`);
   }
   // The bean glyph and the pill icons are pictures: decorative, no touches.
   const blocks = read('Theme/ThemeBlocks.swift').split('\n');
@@ -2727,7 +2740,8 @@ test('the bag screen, brew form, rating and brew list use the shared blocks and 
   assert.doesNotMatch(form, /header:|ThemeBeanFormHeader|ThemeFormHeader|ThemeSectionHeader/, 'the brew form has no section headers (M2-T119)');
   assert.match(form, /startSection\s+methodSection[\s\S]*amountsSection[\s\S]*grindSection[\s\S]*waterSection[\s\S]*timerSection[\s\S]*milkSection\s*\}\s*recipeSection\s+savePillSection/, 'the order of a brew (M2-T119)');
   assert.match(form, /\.buttonStyle\(\.titlePill\(\.amber\)\)/, 'Save is a pill');
-  assert.match(form, /\.marbleScreen\(\)/);
+  // The brew form is the drawer, the wood of its sheet, not the marble (M14-T69, ADR 0032 addendum 2026-12-13).
+  assert.match(form, /\.drawerScreen\(\)/);
   assert.match(read('Rating/RatingScreen.swift'), /rating-header-score/, 'the score header card');
   assert.match(read('Rating/RatingScreen.swift'), /\.marbleScreen\(\)/);
   const list = read('Brew/BrewListScreen.swift');
@@ -2753,7 +2767,8 @@ test('layout rules at accessibility text sizes: the summary card stacks and wrap
   // M2-T130: one size for the whole row, never a caption shrinking on its own.
   assert.match(header, /\.font\(\.system\(size: captionSize, weight: \.semibold\)\)/, 'every caption has the row\'s size');
   assert.match(header, /\.environment\(\\\.bagCaptionSize, size\)/, 'the row sets it');
-  assert.doesNotMatch(header, /minimumScaleFactor/, 'no caption shrinks by itself');
+  // The name of the bag shrinks to two lines (M14-T75); the captions of the action row never shrink by themselves.
+  assert.doesNotMatch(header.slice(header.indexOf('struct BagActionTile')), /minimumScaleFactor/, 'no caption shrinks by itself');
   // M2-T140: the rating's scores are rows of beans; each bean is a 44-point target and the row keeps that width.
   const rating = read('Rating/RatingScreen.swift');
   assert.match(rating, /RatingBeanRow\(/);
@@ -2902,36 +2917,8 @@ const ART_SETS = {
   TitleBagShadow: ['title-bag-shadow.png', 340, 70],
   TitlePillDark: ['title-pill-dark.png', 700, 180],
   TitlePillAmber: ['title-pill-amber.png', 700, 180],
-  IconSettings: ['icon-settings.png', 256, 256],
-  IconStatistics: ['icon-statistics.png', 256, 256],
-  IconScan: ['icon-scan.png', 256, 256],
-  IconBean: ['icon-bean-amber.png', 256, 256],
   BrandAppBean: ['icon-app-bean.png', 256, 256],
-  IconGallery: ['icon-gallery.png', 256, 256],
-  IconCupShot: ['icon-cup-shot.png', 256, 256],
-  IconAddBrew: ['icon-add-brew.png', 256, 256],
-  // M2-T80: the function icons, drawn as templates (`ThemeGlyph`).
-  IconShare: ['icon-share.png', 256, 256],
-  IconSignOut: ['icon-sign-out.png', 256, 256],
-  IconDeleteAccount: ['icon-delete-account.png', 256, 256],
-  IconWarning: ['icon-warning.png', 256, 256],
-  IconLock: ['icon-lock.png', 256, 256],
-  IconGroup: ['icon-group.png', 256, 256],
-  IconPlay: ['icon-play.png', 256, 256],
-  IconStop: ['icon-stop.png', 256, 256],
-  IconReset: ['icon-reset.png', 256, 256],
-  IconList: ['icon-list.png', 256, 256],
-  IconStar: ['icon-star.png', 256, 256],
-  IconStarFill: ['icon-star-fill.png', 256, 256],
-  IconBookmarkFill: ['icon-bookmark-fill.png', 256, 256],
-  IconTrash: ['icon-trash.png', 256, 256],
-  IconCloudIssue: ['icon-cloud-issue.png', 256, 256],
-  IconCloudSlash: ['icon-cloud-slash.png', 256, 256],
-  IconClock: ['icon-clock.png', 256, 256],
-  IconSeal: ['icon-seal.png', 256, 256],
-  IconHourglass: ['icon-hourglass.png', 256, 256],
-  IconHand: ['icon-hand.png', 256, 256],
-  IconClear: ['icon-clear.png', 256, 256],
+  BrandSignature: ['brand-signature.png', 852, 324],
 };
 const ART_BUDGET_BYTES = 1.5 * 1024 * 1024;
 
@@ -2979,11 +2966,11 @@ test('every title screen art image set has its Contents.json, its file and the e
   assert.equal(new Set(bags).size, 1);
   // The Swift names list matches this list (ThemeArt.swift, checked by ThemeArtTests on a Mac).
   const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
-  // M14-T42: the `Icon*` and `Brand*` names are the cases of `Theme.Icon` and `Theme.Brand`; the roaster mark (24 px, three
-  // scales) and the coffeeDB file (3x only) are not 256 px single images and are checked on their own.
+  // M14-T43: the `Icon*` sets are SVG templates (checked by "every Icon image set holds one SVG"); the coffeeDB file
+  // (3x only) is not a 256 px single image and is checked on its own.
   const swiftNames = [...swift.matchAll(/(?:static let \w+|case \w+) = "((?:Title|Icon|Brand)\w+)"/g)]
     .map((m) => m[1])
-    .filter((name) => !['IconRoasterMark', 'BrandCoffeeDBMarkWhite'].includes(name))
+    .filter((name) => !name.startsWith('Icon') && name !== 'BrandCoffeeDBMarkWhite')
     .sort();
   assert.deepEqual(swiftNames, Object.keys(ART_SETS).sort());
   // M2-T59 replaced the multiplied cream marble and the crema texture.
@@ -3014,7 +3001,10 @@ test('the title screen art stays within 1.5 MB and no file name suggests embedde
   for (const name of Object.keys(ART_SETS)) {
     for (const file of readdirSync(join(catalogue, `${name}.imageset`))) {
       total += statSync(join(catalogue, `${name}.imageset`, file)).size;
-      assert.doesNotMatch(file, /text|label|logo|caption|word|font|typo|letter|brand|name/i, `${name}/${file}: file name suggests text in the picture`);
+      // BrandSignature is the owner-approved handwritten name itself (ADR 0096): its picture is the name, by design.
+      if (name !== 'BrandSignature') {
+        assert.doesNotMatch(file, /text|label|logo|caption|word|font|typo|letter|brand|name/i, `${name}/${file}: file name suggests text in the picture`);
+      }
     }
   }
   console.log(`title screen art: ${total} bytes (${(total / 1024).toFixed(0)} KB) of ${(ART_BUDGET_BYTES / 1024).toFixed(0)} KB`);
@@ -3043,9 +3033,12 @@ test('the art README states the rights and the open licence check, and scripts/a
   }
   assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /NODE_USE_ENV_PROXY=1/);
   assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /sync_mode/);
-  for (const file of files) {
+  // recursive: scripts/art/tutorials/ (M10-T3) holds the tutorial picture script, its prompts and fixtures
+  const allFiles = readdirSync(directory, { recursive: true }).filter((f) => statSync(join(directory, f)).isFile());
+  for (const file of allFiles) {
     const text = readFileSync(join(directory, file), 'utf8');
-    assert.doesNotMatch(text, /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
+    // picture names (tutorial_<method>_<step>, M10-T3) are long snake_case words, not tokens
+    assert.doesNotMatch(text.replace(/tutorial_[a-z0-9_]+/g, ''), /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
     assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, `${file}: a key-like id`);
     assert.doesNotMatch(text, /authorization['"]?\s*[:=]\s*['"`]?[A-Za-z0-9_-]{8,}/i, `${file}: an Authorization header with a value`);
     assert.doesNotMatch(text, /\/tmp\/|\/home\//, `${file}: an absolute path`);
@@ -3072,14 +3065,17 @@ const MARBLE_EXEMPT = {
 };
 
 const MARBLE_PLAIN_MODIFIERS = /\.(formBackground|listBackground|screenBackground)\(\)/;
-// Only a real call counts as the marble; a ThemeMessageCard fallback inside a screen does not.
-const MARBLE_CALL = /\.(marbleScreen|marbleBackground)\(\)/;
+// Only a real call counts as the marble; a ThemeMessageCard fallback inside a screen does not. `drawerScreen()` is the
+// brew drawer's background (M14-T69, ADR 0032 addendum 2026-12-13): the wood of the drawer's sheet, in place of the marble.
+const MARBLE_CALL = /\.(marbleScreen|marbleBackground|drawerScreen)\(\)/;
 // A file that looks like a screen: a body with a navigation stack, a link or a navigation title.
 const SCREEN_FILE_MARKERS = /NavigationStack|NavigationLink|\.navigationTitle\(/;
 const DECLARATION_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|public|internal|final)\s+)*(?:struct|enum|extension|class|protocol) \w+)/m;
 
 // Every screen view (file -> struct names) that must call marbleScreen() or marbleBackground() itself.
 const SCREEN_STRUCTS = {
+  // M10-T5: the tutorial sheet of the brew form, on the marble as the form is.
+  'Tutorials/TutorialScreen.swift': ['TutorialScreen'],
   // M2-T139: the UI-test screen of the bean rating control, on the marble as the rating will be.
   'UITestSupport/UITestBeanRatingScreen.swift': ['UITestBeanRatingScreen'],
   // M2-T124: the welcome sheet over the title screen.
@@ -3095,6 +3091,8 @@ const SCREEN_STRUCTS = {
   'BeanEntry/BeanEntryScreen.swift': ['BeanEntryScreen'],
   'BeanEntry/PickListViews.swift': ['IndexedPickList'],
   'Brew/BrewBagChoiceScreen.swift': ['BrewBagChoiceScreen'],
+  // M14-T68: the wheel of the countdown's target, a sheet over the brew drawer on the marble, as the number sheet is.
+  'Brew/BrewCountdownSheet.swift': ['BrewCountdownSheet'],
   'Brew/BrewFormScreen.swift': ['BrewFormScreen'],
   'Brew/BrewListScreen.swift': ['BrewListScreen'],
   'Brew/RecipeDetail.swift': ['RecipeDetailScreen'],
@@ -3131,6 +3129,7 @@ const SCREEN_STRUCTS = {
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
   // M9-T5: Settings > Brewing methods.
   'Settings/BrewMethodsScreen.swift': ['BrewMethodsScreen'],
+  'Settings/TestData/TestDataScreen.swift': ['TestDataScreen'],
   'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen'],
   'Shelf/ShelfScreen.swift': ['ShelfScreen'],
   'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],
@@ -3333,7 +3332,8 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Icon\.bean/);
   assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Icon\.cupShot/);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Icon\.cupShot/);
-  assert.match(sources['Auth/SignInView.swift'], /ThemeBeanBadge\(\)/, 'sign in: the bean glyph header above the title');
+  assert.match(sources['Auth/SignInView.swift'], /BrandSignatureView\(height: 56, maximum: 84, relativeTo: \.largeTitle\)/, 'sign in: the handwritten name above the card (M14-T51)');
+  assert.doesNotMatch(sources['Auth/SignInView.swift'], /Text\(L10n\.appTitle\)/, 'sign in: the name is not typed (M14-T51)');
   assert.match(sources['Export/ExportScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.exportTitle/, 'export: a header with text on the first section (M2-T81)');
   // The pills of the deletion progress screen and the skip button of onboarding.
   assert.equal((sources['AccountDeletion/AccountDeletionScreen.swift'].match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 6);
@@ -3500,7 +3500,8 @@ test('the bag screen sets the bag as primary through the move path of the scene 
   assert.match(carousel, /\.updating\(\$isTouching\)/, 'a cancelled drag is noticed (M2-T143)');
   assert.match(carousel, /guard !reduceMotion else \{\s*return\s*\}[\s\S]*HomeShelfSwipe\.followed\(/, 'with Reduce Motion the row does not follow the finger');
   assert.doesNotMatch(carousel, /ScrollView|scrollPosition|scrollTargetBehavior/, 'no scroll view (M2-T85)');
-  assert.match(carousel, /\.clipped\(\)/, 'the tiles are a row clipped to the scene');
+  // M14-T63: the row is clipped to the scene's width, and a little above and below it for the bags' glow (BagGlowReachClip).
+  assert.match(carousel, /\.clipShape\(BagGlowReachClip\(\)\)/, 'the tiles are a row clipped to the scene (and its glow reach)');
   assert.match(carousel, /\.accessibilityHidden\(!isActive\)/, 'tiles of another page are hidden from VoiceOver');
   assert.match(carousel, /\.opacity\(isBuilt \? 1 : 0\)\s*\.allowsHitTesting\(isActive\)/, 'at rest tiles of another page are invisible and take no touch (M2-T107)');
   assert.match(carousel, /if isBuilt \{\s*tile\(item\)/, 'only the pages of the slide are built (M2-T131)');
@@ -3533,7 +3534,7 @@ test('the function icons replace the SF Symbols the gap lists named, each icon i
   const all = Object.entries(sources).filter(([rel]) => !rel.startsWith('Theme/ThemeArt'));
   const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
   const functionIcons = [...swift.matchAll(/^\s+case (\w+) = "Icon\w+"$/gm)].map((m) => m[1]);
-  assert.equal(functionIcons.length, 29);
+  assert.equal(functionIcons.length, 30);
   for (const icon of functionIcons) {
     assert.ok(all.some(([, source]) => new RegExp(`(Theme\\.Icon\\.|\\.art\\(\\.|icon: \\.)${icon}\\b`).test(stripSwiftComments(source))), `${icon} is not used by any screen`);
   }
@@ -3998,9 +3999,9 @@ test('the title screen is one column: rows use HomeColumn.inset or 0, plates and
 // ---- One icon view, seven families (M14-T42, docs/design/icon-system.md section 8) ----
 
 /** Where an `Icon*` or `Brand*` asset may be drawn: only the icon view and the file that names the assets. */
-const ICON_DRAWING_FILES = new Set(['Theme/ThemeIcon.swift', 'Theme/ThemeArt.swift']);
+const ICON_DRAWING_FILES = new Set(['Theme/ThemeIcon.swift', 'Theme/ThemeArt.swift', 'Theme/BrandSignature.swift']);
 /** The marks that are never recoloured, as the catalogue holds them. */
-const BRAND_MARKS = ['BrandAppBean', 'BrandCoffeeDBMarkWhite'];
+const BRAND_MARKS = ['BrandAppBean', 'BrandCoffeeDBMarkWhite', 'BrandSignature'];
 /** The files of the title screen and Settings, where an SF Symbol is drawn only as a chevron. */
 const SYSTEM_SYMBOL_FILES = [
   'Home/HomeColumn.swift', 'Home/HomeLinkRow.swift', 'Home/YourWeekSection.swift', 'Shelf/ShelfScreen.swift',
@@ -4073,11 +4074,18 @@ function iconStylingProblems(sources) {
 }
 
 /** (c) and (d) over a list of `{ name, contents }` image sets: the intent of each and the names. */
-function iconAssetProblems(sets, brandMarks = BRAND_MARKS) {
+function iconAssetProblems(sets, brandMarks = BRAND_MARKS, filesOf = undefined) {
   const problems = [];
   for (const { name, contents } of sets) {
     const intent = contents?.properties?.['template-rendering-intent'];
     if (name.startsWith('Icon') && intent !== 'template') problems.push(`${name}: an Icon* set is a template, its intent is ${intent}`);
+    if (name.startsWith('Icon') && contents?.properties?.['preserves-vector-representation'] !== true) problems.push(`${name}: an Icon* set preserves its vector representation`);
+    if (name.startsWith('Icon')) {
+      const images = contents?.images ?? [];
+      const files = filesOf?.[name];
+      if (images.length !== 1 || images[0].scale !== undefined || images[0].filename !== `${name}.svg`) problems.push(`${name}: an Icon* set names one single-scale ${name}.svg`);
+      if (files && JSON.stringify([...files].sort()) !== JSON.stringify(['Contents.json', `${name}.svg`])) problems.push(`${name}: an Icon* set holds exactly its .svg and Contents.json, found ${[...files].sort().join(', ')}`);
+    }
     if (name.startsWith('Brand') && intent !== 'original') problems.push(`${name}: a Brand* set is never recoloured, its intent is ${intent}`);
     if (/^Icon.*(Amber|Cream|Dark|White)/.test(name)) problems.push(`${name}: a colour or an appearance in an image set name`);
   }
@@ -4106,7 +4114,7 @@ function iconAssetSets() {
   const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
   return readdirSync(catalogue)
     .filter((entry) => /^(Icon|Brand)\w*\.imageset$/.test(entry))
-    .map((entry) => ({ name: entry.replace(/\.imageset$/, ''), contents: JSON.parse(readFileSync(join(catalogue, entry, 'Contents.json'), 'utf8')) }));
+    .map((entry) => ({ name: entry.replace(/\.imageset$/, ''), contents: JSON.parse(readFileSync(join(catalogue, entry, 'Contents.json'), 'utf8')), files: readdirSync(join(catalogue, entry)) }));
 }
 
 test('no Swift file outside ThemeIcon and ThemeArt draws an Icon or Brand asset itself (M14-T42 a)', () => {
@@ -4140,13 +4148,26 @@ test('no ThemeIcon expression carries its own foregroundStyle or frame (M14-T42 
 test('every Icon image set is a template, every Brand set is original, and no set name carries a colour (M14-T42 c, d)', () => {
   const sets = iconAssetSets();
   assert.ok(sets.filter((set) => set.name.startsWith('Icon')).length >= 29, 'the Icon* sets are read');
-  assert.deepEqual(iconAssetProblems(sets), []);
+  const filesOf = Object.fromEntries(sets.map((set) => [set.name, set.files]));
+  assert.deepEqual(iconAssetProblems(sets, BRAND_MARKS, filesOf), []);
   // The test's brand list is the Brand* sets of the catalogue.
   assert.deepEqual(sets.filter((set) => set.name.startsWith('Brand')).map((set) => set.name).sort(), [...BRAND_MARKS].sort());
   // Shown failing on fixtures.
   const template = { properties: { 'template-rendering-intent': 'template' } };
   const original = { properties: { 'template-rendering-intent': 'original' } };
   const brands = BRAND_MARKS.map((mark) => ({ name: mark, contents: original }));
+  // M14-T43: an Icon* set holds exactly one single-scale SVG named like the set, with both properties; never a PNG.
+  const svgSet = (name) => ({ images: [{ filename: `${name}.svg`, idiom: 'universal' }], properties: { 'preserves-vector-representation': true, 'template-rendering-intent': 'template' } });
+  assert.deepEqual(iconAssetProblems([{ name: 'IconBean', contents: svgSet('IconBean') }, ...brands], BRAND_MARKS, { IconBean: ['Contents.json', 'IconBean.svg'] }), []);
+  const badSets = {
+    'a PNG left beside the SVG': [{ name: 'IconBean', contents: svgSet('IconBean') }, { IconBean: ['Contents.json', 'IconBean.svg', 'icon-bean-amber.png'] }, /exactly its \.svg/],
+    'a PNG instead of the SVG': [{ name: 'IconBean', contents: { ...svgSet('IconBean'), images: [{ filename: 'icon-bean-amber.png', idiom: 'universal' }] } }, { IconBean: ['Contents.json', 'icon-bean-amber.png'] }, /one single-scale IconBean\.svg/],
+    'a scale on the image': [{ name: 'IconBean', contents: { ...svgSet('IconBean'), images: [{ filename: 'IconBean.svg', idiom: 'universal', scale: '2x' }] } }, { IconBean: ['Contents.json', 'IconBean.svg'] }, /single-scale/],
+    'vector data not preserved': [{ name: 'IconBean', contents: { ...svgSet('IconBean'), properties: { 'template-rendering-intent': 'template' } } }, { IconBean: ['Contents.json', 'IconBean.svg'] }, /preserves its vector/],
+  };
+  for (const [what, [set, files, pattern]] of Object.entries(badSets)) {
+    assert.ok(iconAssetProblems([set, ...brands], BRAND_MARKS, files).some((p) => pattern.test(p)), what);
+  }
   assert.ok(iconAssetProblems([{ name: 'IconBean', contents: {} }, ...brands]).some((p) => p.startsWith('IconBean: an Icon* set is a template')));
   assert.ok(iconAssetProblems([{ name: 'BrandAppBean', contents: template }, { name: 'BrandCoffeeDBMarkWhite', contents: original }]).some((p) => p.startsWith('BrandAppBean: a Brand* set is never recoloured')));
   for (const name of ['IconBeanAmber', 'IconStatisticsCream', 'IconScanDark', 'IconLogoWhite']) {
@@ -4154,6 +4175,20 @@ test('every Icon image set is a template, every Brand set is original, and no se
   }
   assert.ok(iconAssetProblems([{ name: 'BrandAppBean', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the catalogue');
   assert.ok(iconAssetProblems([...brands, { name: 'BrandNew', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the test');
+});
+
+test('the Theme.Icon cases are the Icon image sets, and each set holds the approved SVG byte for byte (M14-T43)', () => {
+  const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
+  const cases = [...swift.matchAll(/case \w+ = "(Icon\w+)"/g)].map((m) => m[1]).sort();
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  const sets = iconAssetSets().filter((set) => set.name.startsWith('Icon')).map((set) => set.name).sort();
+  assert.ok(cases.length >= 29);
+  assert.deepEqual(cases, sets, 'Theme.Icon cases and Icon*.imageset names');
+  for (const name of sets) {
+    const inSet = readFileSync(join(catalogue, `${name}.imageset`, `${name}.svg`));
+    const drawn = readFileSync(join(repoRoot, 'art/icons/svg', `${name}.svg`));
+    assert.ok(inSet.equals(drawn), `${name}: the SVG in the set differs from art/icons/svg`);
+  }
 });
 
 test('the title screen and Settings draw an SF Symbol only as a chevron (M14-T42 e)', () => {
@@ -4167,4 +4202,62 @@ test('the title screen and Settings draw an SF Symbol only as a chevron (M14-T42
     'Brew/BrewFormScreen.swift': 'Image(systemName: "arrow.clockwise")',
   };
   assert.deepEqual(systemSymbolProblems(bad).map((p) => p.split(':')[0]), ['Home/HomeColumn.swift', 'Settings/SettingsScreen.swift']);
+});
+
+test('the icon drawings of art/icons/svg follow the grid rules (M14-T43 part 1)', () => {
+  const dir = join(repoRoot, 'art', 'icons', 'svg');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.svg')).sort();
+  assert.ok(files.length >= 29, `${files.length} icons`);
+  assert.deepEqual(files.map((f) => f.replace(/\.svg$/, '')), [...ICON_ORDER].sort(), 'one SVG per drawing');
+  const iconSets = readdirSync(join(repoRoot, 'ios', 'Cupmark', 'Assets.xcassets')).filter((n) => /^Icon.*\.imageset$/.test(n)).map((n) => n.replace('.imageset', ''));
+  for (const name of iconSets) assert.ok(files.includes(`${name}.svg`), `${name} has a drawing`);
+  for (const f of files) assert.deepEqual(checkSvg(readFileSync(join(dir, f), 'utf8')), [], f);
+  assert.deepEqual(checkFolder(dir), []);
+  const run = spawnSync(process.execPath, [join(repoRoot, 'art', 'icons', 'check-icons.mjs')], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test('every icon stays inside the 2 pt clear space, round caps included (M14-T43)', () => {
+  const dir = join(repoRoot, 'art', 'icons', 'svg');
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.svg'))) {
+    const d = /<path\b[^>]*\bd="([^"]+)"/.exec(readFileSync(join(dir, f), 'utf8'))[1];
+    const b = pathBounds(d);
+    for (const v of [b.minX, b.minY]) assert.ok(v >= 2 - 0.002, `${f} starts at ${v}`);
+    for (const v of [b.maxX, b.maxY]) assert.ok(v <= 22 + 0.002, `${f} ends at ${v}`);
+  }
+  // The bounds are measured, not guessed: a capsule from x 2.75 to 12 with a 0.75 cap spans 2 to 12.75.
+  const b = pathBounds('M2.75 11.25L12 11.25A0.75 0.75 0 0 1 12 12.75L2.75 12.75A0.75 0.75 0 0 1 2.75 11.25Z');
+  assert.ok(Math.abs(b.minX - 2) < 0.01 && Math.abs(b.maxX - 12.75) < 0.01 && Math.abs(b.minY - 11.25) < 0.01);
+  const tmp = mkdtempSync(join(tmpdir(), 'icons-'));
+  try {
+    writeFileSync(join(tmp, 'IconBad.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M0.22 5L5 5L5 6L0.22 6Z"/></svg>');
+    const bad = spawnSync(process.execPath, [join(repoRoot, 'art', 'icons', 'check-icons.mjs'), tmp], { encoding: 'utf8' });
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /IconBad\.svg: leaves the 2 pt clear space/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('the SVG check fails on a wrong viewBox, a second colour, an image, text, a gradient, opacity and a stroke', () => {
+  const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M3 3L5 3L5 5Z"/></svg>';
+  assert.deepEqual(checkSvg(ok), []);
+  const bad = {
+    'viewBox is not': ok.replace('0 0 24 24', '0 0 32 32'),
+    'more than one colour': ok.replace('</svg>', '<path fill="#f00" d="M3 3L5 3L5 5Z"/></svg>'),
+    'contains <image>': ok.replace('</svg>', '<image href="a.png"/></svg>'),
+    'contains <text>': ok.replace('</svg>', '<text>a</text></svg>'),
+    'gradient': ok.replace('</svg>', '<linearGradient id="g"/></svg>'),
+    'opacity': ok.replace('fill="#000"', 'fill="#000" opacity="0.5"'),
+    'contains a stroke': ok.replace('fill="#000"', 'fill="#000" stroke="#000"'),
+  };
+  for (const [needle, text] of Object.entries(bad)) assert.ok(checkSvg(text).some((p) => p.includes(needle)), needle);
+});
+
+test('the icon preview sheet shows every new icon and states the format', () => {
+  const html = readFileSync(join(repoRoot, 'docs', 'design', 'icon-set-preview.html'), 'utf8');
+  for (const name of ICON_ORDER) assert.ok(html.includes(`<symbol id="${name}"`), `${name} on the sheet`);
+  assert.match(html, /Format chosen: plain SVG/);
+  assert.match(html, /Bold Text/);
+  assert.ok(!/<image\b/.test(html) && !/https?:\/\/(?!www\.w3\.org)/.test(html), 'self-contained');
 });

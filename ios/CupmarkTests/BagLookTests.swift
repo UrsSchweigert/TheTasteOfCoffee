@@ -1,7 +1,17 @@
+import Observation
 import SwiftUI
 import UIKit
 import XCTest
 @testable import Cupmark
+
+/// Set once from an observation's `onChange` (M14-T64): a test checks that a view was told of a change.
+private final class ObservationFlag: @unchecked Sendable {
+    private(set) var isSet = false
+
+    func set() {
+        isSet = true
+    }
+}
 
 /// Made-up photos and a stand-in for the system's picture requests (M2-T156): the foreground mask may not work in a
 /// simulator, so every test gives the mask and the places of the words itself.
@@ -57,6 +67,26 @@ enum BagLookFixtures {
         return try XCTUnwrap(BagLookMaker.encode(picture, as: .jpeg))
     }
 
+    /// A package on a white photo (M7-T152): the maker finds no outline for it, so the fallback look.
+    static func whiteBackgroundJpeg() throws -> Data {
+        try jpeg()
+    }
+
+    /// A small package on a dark square (M7-T152): no outline for it, so the fallback look; its colours are the package's.
+    static func darkSquareJpeg() throws -> Data {
+        let picture = try XCTUnwrap(image(
+            rect: CGRect(x: 0.3, y: 0.3, width: 0.25, height: 0.3),
+            background: PackageRGB(r: 0.05, g: 0.05, b: 0.05)
+        ))
+        return try XCTUnwrap(BagLookMaker.encode(picture, as: .jpeg))
+    }
+
+    /// One colour everywhere, no package in it (M7-T152): no look at all.
+    static func uniformJpeg() throws -> Data {
+        let picture = try XCTUnwrap(image(rect: .zero, background: PackageRGB(r: 0.5, g: 0.5, b: 0.5)))
+        return try XCTUnwrap(BagLookMaker.encode(picture, as: .jpeg))
+    }
+
     static func vision(
         maskRect: CGRect? = BagLookFixtures.package,
         words: [CGRect] = BagLookFixtures.words,
@@ -94,6 +124,11 @@ enum BagLookFixtures {
 }
 
 /// How often something was asked, from any thread.
+/// The clock of the library tests (M7-T154): moved by the test, read by the library's pauses.
+private final class LibraryClock: @unchecked Sendable {
+    var now = Date(timeIntervalSince1970: 1_796_600_000)
+}
+
 private final class Counter: @unchecked Sendable {
     private let lock = NSLock()
     private var count = 0
@@ -108,6 +143,24 @@ private final class Counter: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         count += 1
+    }
+}
+
+/// The paths a stub was asked for, from any thread.
+private final class RequestLog: @unchecked Sendable {
+    private let lock = NSLock()
+    private var paths: [String] = []
+
+    var values: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return paths
+    }
+
+    func add(_ path: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        paths.append(path)
     }
 }
 
@@ -346,21 +399,122 @@ final class BagLookPictureTests: XCTestCase {
         XCTAssertNil(record.backdrop)
     }
 
-    func testNoPackageGivesNoLookAndThatIsKept() throws {
+    /// M7-T152 (owner 2026-12-11): no outline (no mask, or one outside the package's range) gives the fallback look: the
+    /// whole picture is the label, on a bag in a colour taken from the picture, marked as a fallback.
+    func testAPictureWithoutAnOutlineGivesTheFallbackLook() throws {
         for vision in [
             BagLookFixtures.vision(maskRect: nil),
             BagLookFixtures.vision(maskRect: CGRect(x: 0.45, y: 0.45, width: 0.1, height: 0.1)),
             BagLookFixtures.vision(maskRect: CGRect(x: 0, y: 0, width: 1, height: 1))
         ] {
-            let record = try XCTUnwrap(BagLookFixtures.maker(vision).make(from: try BagLookFixtures.jpeg(), source: "a"))
+            let record = try XCTUnwrap(BagLookFixtures.maker(vision).make(from: try BagLookFixtures.whiteBackgroundJpeg(), source: "a"))
+            XCTAssertEqual(record.fallback, true)
+            XCTAssertNotNil(record.bag)
+            let look = try XCTUnwrap(BagLook(record))
+            XCTAssertTrue(look.isFallback)
+            XCTAssertNotNil(look.label)
+            XCTAssertGreaterThan(look.body.b, look.body.r, "the bag takes the package's blue")
+        }
+    }
+
+    func testADarkSquareWithASmallPackageGivesTheFallbackLookInThePackagesColour() throws {
+        let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision(maskRect: nil)).make(from: try BagLookFixtures.darkSquareJpeg(), source: "a"))
+        let look = try XCTUnwrap(BagLook(record))
+        XCTAssertTrue(look.isFallback)
+        XCTAssertGreaterThan(look.body.b, look.body.r, "the dark square is not the bag's colour")
+        let label = try XCTUnwrap(look.label)
+        XCTAssertEqual(CGFloat(label.width) / CGFloat(label.height), HomeSceneLayout.photoLabelAspect, accuracy: 0.05)
+        XCTAssertLessThanOrEqual(max(label.width, label.height), BagLookMaker.labelPixelSize)
+    }
+
+    func testAPackageWithAnOutlineIsNotAFallback() throws {
+        let record = try XCTUnwrap(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: try BagLookFixtures.jpeg(), source: "a"))
+        XCTAssertNil(record.fallback)
+        XCTAssertEqual(BagLook(record)?.isFallback, false)
+    }
+
+    /// A uniform picture has no package in it: no look at all, and that is kept.
+    func testAUniformPictureGivesNoLookAndThatIsKept() throws {
+        for vision in [
+            BagLookFixtures.vision(maskRect: nil),
+            BagLookFixtures.vision(maskRect: CGRect(x: 0, y: 0, width: 1, height: 1))
+        ] {
+            let record = try XCTUnwrap(BagLookFixtures.maker(vision).make(from: try BagLookFixtures.uniformJpeg(), source: "a"))
             XCTAssertEqual(record, BagLookRecord(source: "a"))
             XCTAssertNil(BagLook(record))
         }
     }
 
-    func testAFailedMaskRequestOrUnreadableBytesKeepNothing() throws {
-        XCTAssertNil(BagLookFixtures.maker(BagLookFixtures.vision(maskFails: true)).make(from: try BagLookFixtures.jpeg(), source: "a"))
+    func testTheFallbackColoursAreThoseAwayFromTheBorder() throws {
+        let picture = try XCTUnwrap(BagLookFixtures.image(
+            rect: CGRect(x: 0.3, y: 0.3, width: 0.25, height: 0.3),
+            background: PackageRGB(r: 0.05, g: 0.05, b: 0.05)
+        ))
+        let side = PackageColours.sampleSide
+        let pixels = try XCTUnwrap(PixelImage(picture, width: side, height: side))
+        let border = BagLookMaker.borderColour(of: pixels)
+        XCTAssertLessThan(border.luma, 0.1)
+        let palette = PackageColours.palette(of: picture) { x, y in
+            pixels.colour(x, y).0.distance(border) > BagLookMaker.farDistance
+        }
+        let main = try XCTUnwrap(palette.first?.colour)
+        XCTAssertGreaterThan(main.b, main.r)
+    }
+
+    func testTheFallbackWindowHasTheLabelsShapeCoversThePackageAndStaysInThePicture() {
+        let wide = CGRect(x: 0.1, y: 0.2, width: 0.8, height: 0.2)
+        let window = BagLookMaker.labelWindow(around: wide, aspect: 1.5)
+        XCTAssertEqual(window.width / window.height, 1.5, accuracy: 0.0001)
+        XCTAssertTrue(window.contains(wide))
+        // A package taller than the label's shape, at the top corner: the window is kept in the picture.
+        let corner = BagLookMaker.labelWindow(around: CGRect(x: 0, y: 0, width: 0.05, height: 0.3), aspect: 0.5)
+        XCTAssertEqual(corner.width / corner.height, 0.5, accuracy: 0.0001)
+        XCTAssertTrue(CGRect(x: 0, y: 0, width: 1, height: 1).contains(corner))
+        // Wider than the picture allows: the whole height, centred.
+        let tall = BagLookMaker.labelWindow(around: CGRect(x: 0, y: 0, width: 1, height: 0.5), aspect: 0.5)
+        XCTAssertEqual(tall.height, 1, accuracy: 0.0001)
+        XCTAssertEqual(tall.midX, 0.5, accuracy: 0.0001)
+    }
+
+    /// M7-T154 (owner 2026-12-11): a failed outline request is no outline: the whole picture is the fallback look, and the
+    /// stage says why. It is not "could not run".
+    func testAFailedOutlineRequestGivesTheFallbackLook() throws {
+        let run = BagLookFixtures.maker(BagLookFixtures.vision(maskFails: true)).run(from: try BagLookFixtures.whiteBackgroundJpeg(), source: "a")
+        guard case .visionError? = run.stage else {
+            return XCTFail("the stage is the outline error")
+        }
+        let record = try XCTUnwrap(run.record, "a look, not nil")
+        XCTAssertEqual(record.fallback, true)
+        XCTAssertEqual(BagLookDiagnostics.kind(of: record), .fallback)
+        XCTAssertNotNil(record.label)
+    }
+
+    /// M7-T154: bytes that are no picture are the work that could not run: nothing is made, and the stage is decode.
+    func testUnreadableBytesCouldNotRun() {
+        let run = BagLookFixtures.maker(BagLookFixtures.vision()).run(from: Data("no picture".utf8), source: "a")
+        XCTAssertNil(run.record)
+        XCTAssertEqual(run.stage, .decode)
         XCTAssertNil(BagLookFixtures.maker(BagLookFixtures.vision()).make(from: Data("no picture".utf8), source: "a"))
+    }
+
+    /// M7-T154 (owner 2026-12-11): a missing bag art is work that could not run (no record); it is not a poor picture.
+    func testAMissingBagArtIsWorkThatCouldNotRun() throws {
+        let maker = BagLookMaker(vision: BagLookFixtures.vision(), art: { _ in nil }, labelAspect: HomeSceneLayout.photoLabelAspect)
+        let run = maker.run(from: try BagLookFixtures.jpeg(), source: "a")
+        XCTAssertNil(run.record)
+        XCTAssertEqual(run.stage, .art)
+    }
+
+    /// M7-T154: a window the picture cannot be cut to is the crop stage, not a missing look.
+    func testAWindowThatCannotBeCutIsTheCropStage() throws {
+        let image = try XCTUnwrap(BagLookFixtures.art())
+        guard case .failure(let stage) = BagLookMaker.cutLabel(of: image, window: .zero, labelAspect: HomeSceneLayout.photoLabelAspect) else {
+            return XCTFail("an empty window cannot be cut")
+        }
+        XCTAssertEqual(stage, .crop)
+        guard case .success = BagLookMaker.cutLabel(of: image, window: CGRect(x: 0, y: 0, width: 1, height: 1), labelAspect: HomeSceneLayout.photoLabelAspect) else {
+            return XCTFail("the whole picture can be cut")
+        }
     }
 
     // MARK: - On the shelf
@@ -434,10 +588,10 @@ final class BagLookLibraryTests: XCTestCase {
         super.tearDown()
     }
 
-    private func makeStore(maskFails: Bool = false) throws -> AccountStore {
+    private func makeStore(maskFails: Bool = false, maskRect: CGRect? = BagLookFixtures.package) throws -> AccountStore {
         let store = try AccountStore.inMemory(bagLabelPhotos: bags, bagLooks: looks)
         let counter = masks
-        store.packageVision = BagLookFixtures.vision(maskFails: maskFails, onMask: { counter.add() })
+        store.packageVision = BagLookFixtures.vision(maskRect: maskRect, maskFails: maskFails, onMask: { counter.add() })
         return store
     }
 
@@ -481,6 +635,18 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertEqual(masks.value, 1)
     }
 
+    /// M7-T152: a bag whose photo gives no outline wears the fallback look on the shelf, kept as one.
+    func testAFallbackLookIsShownOnTheShelfAndKept() async throws {
+        let store = try makeStore(maskRect: nil)
+        let entry = try bagWithOwnPhoto(in: store)
+        let library = store.bagLookLibrary
+        await refresh(library, entry.localID)
+        let look = try XCTUnwrap(library.look(of: entry.localID))
+        XCTAssertTrue(look.isFallback)
+        XCTAssertNotNil(look.label)
+        XCTAssertEqual(looks.record(of: entry.localID)?.fallback, true)
+    }
+
     func testAnotherPhotoUnderTheSameNameIsWorkedOnAgain() async throws {
         let store = try makeStore()
         let entry = try bagWithOwnPhoto(in: store)
@@ -505,14 +671,64 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertNil(store.bagLookLibrary.look(of: entry.localID))
     }
 
-    func testAFailedRequestKeepsNothingAndTheBagLooksAsAlways() async throws {
-        let store = try makeStore(maskFails: true)
+    /// A bag whose own photo file is no picture any more (M7-T154): the store only takes pictures, so the file is
+    /// overwritten after it was written.
+    private func bagWithBrokenPhoto(in store: AccountStore) throws -> StoredShelfEntry {
         let entry = try bagWithOwnPhoto(in: store)
+        try Data("no picture".utf8).write(to: bags.url(of: entry.localID))
+        return entry
+    }
+
+    func testAPictureThatIsNoPictureKeepsNothingAndTheBagLooksAsAlways() async throws {
+        let store = try makeStore()
+        // Bytes that are no picture: the work could not run (M7-T154: a failed outline request is the fallback instead).
+        let entry = try bagWithBrokenPhoto(in: store)
 
         await refresh(store.bagLookLibrary, entry.localID)
 
         XCTAssertNil(store.bagLookLibrary.look(of: entry.localID))
         XCTAssertFalse(isKept(entry.localID))
+    }
+
+    /// M7-T154 (owner 2026-12-11, review): a bag whose look could not run is tried again only after the pause, and after
+    /// three tries it is given up for the session: a `retryFailed()` (a foreground) does not start the maker again.
+    func testAMakeThatCannotRunIsTriedAgainOnlyAfterThePauseAndStopsAfterThree() async throws {
+        let store = try makeStore()
+        let entry = try bagWithBrokenPhoto(in: store)
+        let diagnostics = BagLookDiagnostics()
+        let clock = LibraryClock()
+        let library = BagLookLibrary(
+            store: store,
+            files: looks,
+            maker: .app(vision: store.packageVision),
+            now: { clock.now },
+            diagnostics: diagnostics
+        )
+        let pause = BagLookLibrary.loadRetryPause + 1
+
+        await refresh(library, entry.localID)
+        XCTAssertEqual(diagnostics.couldNotRun, 1)
+        await refresh(library, entry.localID)
+        XCTAssertEqual(diagnostics.couldNotRun, 1, "held back by the pause")
+
+        clock.now = clock.now.addingTimeInterval(pause)
+        await refresh(library, entry.localID)
+        XCTAssertEqual(diagnostics.couldNotRun, 2, "tried again after the pause")
+
+        library.retryFailed()
+        clock.now = clock.now.addingTimeInterval(pause)
+        await refresh(library, entry.localID)
+        XCTAssertEqual(diagnostics.couldNotRun, 3, "the retry between does not reset the count")
+        XCTAssertNil(library.look(of: entry.localID), "the stock bag")
+
+        // Given up for the session: no further maker run, after a retry, after the pause, or without either.
+        library.retryFailed()
+        clock.now = clock.now.addingTimeInterval(pause)
+        await refresh(library, entry.localID)
+        await refresh(library, entry.localID)
+        XCTAssertEqual(diagnostics.couldNotRun, 3, "given up: the maker does not run again")
+        XCTAssertEqual(diagnostics.lastStage, .decode)
+        XCTAssertNil(library.look(of: entry.localID))
     }
 
     func testRemovingTheBagRemovesItsPictures() async throws {
@@ -575,6 +791,459 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertNotNil(store.bagLookLibrary.look(of: entry.localID))
         XCTAssertTrue(looks.record(of: entry.localID)?.source.hasPrefix("catalogue:") == true)
         XCTAssertEqual(requests.value, 1)
+    }
+
+    // MARK: - A bag added from a roaster's list (M14-T52)
+
+    // MARK: - M7-T161: the whole picture on a shelf bag of a catalogue coffee
+
+    private static let freshPictureID = "01JD0000000000000000000PC2"
+
+    private func holdPickedCoffee(in store: AccountStore, imageID: String?) {
+        store.catalogueSession.hold(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: imageID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+    }
+
+    private func pictureClient(_ server: StubServer) -> APIClient {
+        APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+    }
+
+    /// A fallback look (no package outline, M7-T152) has no front to show on the shelf: the stock bag carries the whole
+    /// picture, in memory only, as a "New today" card does. Owner's build 111 case: the shelf bag showed no picture.
+    func testAFallbackLookOnTheShelfDrawsTheWholePictureOnTheStockBag() async throws {
+        let store = try makeStore(maskRect: nil)
+        let entry = try bagOfCatalogueCoffee(in: store)
+        holdPickedCoffee(in: store, imageID: Self.pickedPictureID)
+        let picture = try BagLookFixtures.darkSquareJpeg()
+        let paths = RequestLog()
+        let server = try StubServer { request in
+            paths.add(request.path)
+            if request.path.hasSuffix("/catalogue_pictures/\(Self.pickedPictureID)") {
+                return StubResponse(status: 200, body: picture)
+            }
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: pictureClient(server))
+
+        XCTAssertNil(library.look(of: entry.localID), "the fallback look is not drawn on the shelf bag")
+        XCTAssertNotNil(library.photo(of: entry.localID), "the whole picture is on the stock bag")
+        XCTAssertNil(looks.record(of: entry.localID), "nothing is written to the device")
+        XCTAssertFalse(isKept(entry.localID))
+    }
+
+    /// A poor look (no look at all, the picture gives only colours) still shows the picture on the stock bag.
+    func testAPoorLookOnTheShelfStillShowsThePicture() async throws {
+        let store = try makeStore(maskFails: true)
+        let entry = try bagOfCatalogueCoffee(in: store)
+        holdPickedCoffee(in: store, imageID: Self.pickedPictureID)
+        let picture = try BagLookFixtures.uniformJpeg()
+        let server = try StubServer { request in
+            if request.path.hasSuffix("/catalogue_pictures/\(Self.pickedPictureID)") {
+                return StubResponse(status: 200, body: picture)
+            }
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: pictureClient(server))
+        await refresh(library, entry.localID, client: pictureClient(server))
+
+        XCTAssertNil(library.look(of: entry.localID), "the stock bag")
+        XCTAssertNotNil(library.photo(of: entry.localID), "with the whole picture")
+    }
+
+    /// A good look keeps its own front: no whole picture is held for it.
+    func testAGoodLookOnTheShelfKeepsItsFrontAndNoWholePicture() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        holdPickedCoffee(in: store, imageID: Self.pickedPictureID)
+        let picture = try BagLookFixtures.jpeg()
+        let server = try StubServer { request in
+            if request.path.hasSuffix("/catalogue_pictures/\(Self.pickedPictureID)") {
+                return StubResponse(status: 200, body: picture)
+            }
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: pictureClient(server))
+
+        XCTAssertNotNil(library.look(of: entry.localID)?.label, "the package's front")
+        XCTAssertNil(library.photo(of: entry.localID))
+    }
+
+    /// The page made the whole picture for this picture (a poor look): the shelf bag takes it over with no read.
+    func testAShelfBagTakesOverTheWholePictureThePageMadeWithoutReadingItAgain() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        holdPickedCoffee(in: store, imageID: Self.pickedPictureID)
+        let pageLooks = store.catalogueSession.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision(maskFails: true)))
+        await pageLooks.load(Self.pickedPictureID, read: { _ in try? BagLookFixtures.uniformJpeg() })
+        pageLooks.flushPending()
+        XCTAssertNotNil(pageLooks.madePhoto(imageID: Self.pickedPictureID), "the page has the whole picture")
+
+        let paths = RequestLog()
+        let server = try StubServer { request in
+            paths.add(request.path)
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: pictureClient(server))
+
+        XCTAssertNotNil(library.photo(of: entry.localID), "the bag shows the page's whole picture")
+        XCTAssertTrue(paths.values.allSatisfy { !$0.contains("/catalogue_pictures/") }, "the picture is not read again")
+    }
+
+    /// A 404 for the held picture id: the coffee is read once more for a fresh id, and that picture is asked once more.
+    func testA404ForThePictureReadsTheCoffeeOnceAndRetriesThePictureOnce() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        holdPickedCoffee(in: store, imageID: Self.pickedPictureID)
+        let picture = try BagLookFixtures.jpeg()
+        let coffeeReads = Counter()
+        let pictureReads = RequestLog()
+        let freshDetail = try coffeeDetail(imageID: Self.freshPictureID)
+        let server = try StubServer { request in
+            if request.path.hasSuffix("/catalogue_coffees/\(Self.pickedCoffeeID)") {
+                coffeeReads.add()
+                return StubResponse(status: 200, body: freshDetail)
+            }
+            if request.path.hasSuffix("/catalogue_pictures/\(Self.pickedPictureID)") {
+                pictureReads.add(request.path)
+                return StubResponse(status: 404)
+            }
+            if request.path.hasSuffix("/catalogue_pictures/\(Self.freshPictureID)") {
+                pictureReads.add(request.path)
+                return StubResponse(status: 200, body: picture)
+            }
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: pictureClient(server))
+        await refresh(library, entry.localID, client: pictureClient(server))
+
+        XCTAssertEqual(coffeeReads.value, 1, "the coffee is read once more")
+        XCTAssertEqual(pictureReads.values.filter { $0.hasSuffix(Self.pickedPictureID) }.count, 1, "the old id is asked once")
+        XCTAssertEqual(pictureReads.values.filter { $0.hasSuffix(Self.freshPictureID) }.count, 1, "the fresh id is asked once")
+        XCTAssertNotNil(library.look(of: entry.localID)?.label, "the bag wears the package of the fresh picture")
+    }
+
+    /// Still 404 after the fresh read: the stock bag, and no loop: the coffee is not read again in this session.
+    func testAPictureThatIsStillNotFoundAfterTheRereadShowsTheStockBagWithoutALoop() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        holdPickedCoffee(in: store, imageID: Self.pickedPictureID)
+        let coffeeReads = Counter()
+        let pictureReads = RequestLog()
+        let freshDetail = try coffeeDetail(imageID: Self.freshPictureID)
+        let server = try StubServer { request in
+            if request.path.hasSuffix("/catalogue_coffees/\(Self.pickedCoffeeID)") {
+                coffeeReads.add()
+                return StubResponse(status: 200, body: freshDetail)
+            }
+            pictureReads.add(request.path)
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: pictureClient(server))
+        library.retryFailed()
+        await refresh(library, entry.localID, client: pictureClient(server))
+        library.retryFailed()
+        await refresh(library, entry.localID, client: pictureClient(server))
+
+        XCTAssertNil(library.look(of: entry.localID), "the stock bag")
+        XCTAssertNil(library.photo(of: entry.localID))
+        XCTAssertEqual(coffeeReads.value, 1, "the coffee is read once in this session")
+        XCTAssertEqual(pictureReads.values.count, 2, "each id is asked once, and the known 404 is not asked again")
+    }
+
+    /// A refusal of the re-read (no access any more) is treated like a refused first read: the session does not ask again.
+    func testARefusedRereadIsNotAskedAgainInThisSession() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        holdPickedCoffee(in: store, imageID: Self.pickedPictureID)
+        let coffeeReads = Counter()
+        let pictureReads = RequestLog()
+        let server = try StubServer { request in
+            if request.path.hasSuffix("/catalogue_coffees/\(Self.pickedCoffeeID)") {
+                coffeeReads.add()
+                return StubResponse(status: 403)
+            }
+            pictureReads.add(request.path)
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: pictureClient(server))
+        await refresh(library, entry.localID, client: pictureClient(server))
+
+        XCTAssertNil(library.look(of: entry.localID), "the stock bag")
+        XCTAssertEqual(coffeeReads.value, 1, "the re-read is asked once")
+        XCTAssertEqual(pictureReads.values.count, 1, "the picture is asked once")
+    }
+
+    private static let pickedCoffeeID = "01JD0000000000000000000CF1"
+    private static let pickedPictureID = "01JD0000000000000000000PC1"
+
+    /// A synced bag of a CoffeeDB coffee as the roaster's list adds it (M7-T27): the bean keeps the coffee's id, name and
+    /// credit link, and no picture of any kind.
+    private func bagOfCatalogueCoffee(in store: AccountStore) throws -> StoredShelfEntry {
+        var api = try StoreFixtures.bean()
+        api.barcode = nil
+        api.openFoodFacts = nil
+        api.openFoodFactsMatch = false
+        api.catalogueCoffee = API.BeanCatalogueCoffee(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        )
+        let bean = StoredBean(api)
+        try store.addBean(bean, syncState: .synced)
+        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        return entry
+    }
+
+    private func coffeeDetail(imageID: String?) throws -> Data {
+        try JSONEncoder().encode(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: imageID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+    }
+
+    /// The owner's finding of 2026-12-10: "When adding a specialty roaster to the shelf, the label graphic is not added."
+    /// Cause: the look was made only from an own photo or an Open Food Facts picture; a bag of a CoffeeDB coffee has
+    /// neither, so it kept the stock bag although its card and page wore the coffee's package. Now its look is made from
+    /// the coffee's picture, read through our API, and held in memory only: nothing is written to the look cache.
+    func testABagAddedFromARoastersListWearsItsCoffeesPictureInMemoryOnly() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        XCTAssertTrue(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store).isEmpty, "no own or Open Food Facts picture")
+        let picture = try BagLookFixtures.jpeg()
+        let detail = try coffeeDetail(imageID: Self.pickedPictureID)
+        let paths = RequestLog()
+        let server = try StubServer { request in
+            paths.add(request.path)
+            if request.path.hasSuffix("/catalogue_coffees/\(Self.pickedCoffeeID)") {
+                return StubResponse(status: 200, body: detail)
+            }
+            if request.path.hasSuffix("/catalogue_pictures/\(Self.pickedPictureID)") {
+                return StubResponse(status: 200, body: picture)
+            }
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        let operations = try store.outboxOperations().count
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: client)
+        await refresh(library, entry.localID, client: client)
+
+        XCTAssertNotNil(library.look(of: entry.localID), "the bag wears its coffee's package")
+        XCTAssertFalse(isKept(entry.localID), "nothing of a CoffeeDB picture is written to the device")
+        XCTAssertNil(looks.record(of: entry.localID))
+        XCTAssertEqual(paths.values.filter { $0.contains("/catalogue_coffees/") }.count, 1, "the coffee is read once")
+        XCTAssertEqual(paths.values.filter { $0.contains("/catalogue_pictures/") }.count, 1, "the picture is read once")
+        XCTAssertEqual(try store.outboxOperations().count, operations, "nothing is queued to be sent")
+        XCTAssertNil(try store.shelfEntry(localID: entry.localID)?.bean?.openFoodFactsImageID, "the store keeps no picture id")
+
+        // A new start (a new library, the session's answers still held) makes it again from memory, with no request.
+        let again = BagLookLibrary(store: store, files: looks, maker: .app(vision: store.packageVision))
+        await refresh(again, entry.localID, client: client)
+        XCTAssertNotNil(again.look(of: entry.localID))
+        XCTAssertEqual(paths.values.count, 2, "the coffee and its picture are held for the session")
+    }
+
+    /// The owner's finding of 2026-12-11 (build 110): the coffee page showed its bag with the package's label, and the
+    /// shelf bag added from that page showed the stock bag with only its text. Cause: the page made its look from the
+    /// coffee's picture and kept it; the shelf made a second look of its own, through a second read of the picture from
+    /// the server. A failed second read (the server keeps a picture copy for 24 hours, a daily cap pauses reads) kept the
+    /// stock bag for the session. Now the bag takes the look the page made for that picture, and reads nothing.
+    func testABagAddedFromACoffeePageWearsThePackageThePageShowedWithoutReadingThePictureAgain() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        let picture = try BagLookFixtures.jpeg()
+        // The page: the coffee is held, and the bag's picture was read and made into a look for the page.
+        store.catalogueSession.hold(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: Self.pickedPictureID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+        let pageLooks = store.catalogueSession.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        await pageLooks.load(Self.pickedPictureID, read: { _ in picture })
+        pageLooks.flushPending()
+        XCTAssertNotNil(pageLooks.madeLook(imageID: Self.pickedPictureID), "the page has its package look")
+
+        // The shelf's own read of the picture fails: the server no longer holds that copy.
+        let paths = RequestLog()
+        let server = try StubServer { request in
+            paths.add(request.path)
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: client)
+
+        XCTAssertNotNil(library.look(of: entry.localID), "the bag wears the package the page showed")
+        XCTAssertNotNil(library.look(of: entry.localID)?.label, "with the photo label, as on the page")
+        XCTAssertTrue(paths.values.allSatisfy { !$0.contains("/catalogue_pictures/") }, "the picture is not read again")
+        XCTAssertNil(looks.record(of: entry.localID), "nothing is written to the device")
+        XCTAssertFalse(isKept(entry.localID))
+    }
+
+    /// M14-T64 (the ghost that stayed): a view that reads a bag while its change waits in the batch is told when the change
+    /// is published. Before the fix the read returned the waiting change and registered no dependency, so the flush redrew
+    /// nothing and the bag stayed the silhouette it was first drawn as.
+    func testAViewThatReadsABagWhileItsChangeWaitsIsToldWhenItIsPublished() async throws {
+        let store = try makeStore()
+        let entry = try bagWithOwnPhoto(in: store)
+        let library = store.bagLookLibrary
+        library.refresh([entry.localID], client: nil)
+        XCTAssertTrue(library.isMaking(entry.localID), "the bag's change waits in the batch")
+
+        let told = ObservationFlag()
+        withObservationTracking {
+            _ = library.look(of: entry.localID)
+            _ = library.photo(of: entry.localID)
+            _ = library.popIn(of: entry.localID)
+        } onChange: {
+            told.set()
+        }
+        await library.waitUntilIdle()
+
+        XCTAssertTrue(told.isSet, "the publish of the look reaches the view that drew the bag")
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertFalse(library.isMaking(entry.localID))
+    }
+
+    /// M14-T64: a bag whose picture the coffee page made a look for in this session is finished in its first frame: no
+    /// ghost, no look made for it and no read of the picture.
+    func testABagOfAPictureThePageMadeIsFinishedAtOnceWithNoGhost() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        let picture = try BagLookFixtures.jpeg()
+        store.catalogueSession.hold(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: Self.pickedPictureID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+        let pageLooks = store.catalogueSession.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision()))
+        await pageLooks.load(Self.pickedPictureID, read: { _ in picture })
+        pageLooks.flushPending()
+        XCTAssertNotNil(pageLooks.madeLook(imageID: Self.pickedPictureID))
+
+        let library = store.bagLookLibrary
+        library.refresh([entry.localID], client: nil)
+
+        XCTAssertFalse(library.isMaking(entry.localID), "finished at once: no silhouette in the first frame")
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertEqual(library.popIn(of: entry.localID).key, "picture:\(Self.pickedPictureID)", "the page's key, so no second reveal")
+        await library.waitUntilIdle()
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertFalse(library.isMaking(entry.localID))
+    }
+
+    /// A poor look on the page is not taken over: the bag makes its own look from the picture, as before.
+    func testAPoorLookOnThePageIsNotTakenOverByTheShelfBag() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        store.catalogueSession.hold(API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: Self.pickedCoffeeID,
+            name: "Picked Lot",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            imageId: Self.pickedPictureID,
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
+        ))
+        // A picture whose package outline fails: the page's look is the fallback, which counts as poor.
+        let pageLooks = store.catalogueSession.cardLooks(maker: BagLookFixtures.maker(BagLookFixtures.vision(maskFails: true)))
+        let white = try BagLookFixtures.whiteBackgroundJpeg()
+        await pageLooks.load(Self.pickedPictureID, read: { _ in white })
+        pageLooks.flushPending()
+        XCTAssertNil(pageLooks.madeLook(imageID: Self.pickedPictureID), "a poor look is not carried over")
+
+        let paths = RequestLog()
+        let server = try StubServer { request in
+            paths.add(request.path)
+            return StubResponse(status: 404)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        await refresh(store.bagLookLibrary, entry.localID, client: client)
+
+        XCTAssertTrue(paths.values.contains { $0.contains("/catalogue_pictures/") }, "the shelf makes its own look from the picture")
+        XCTAssertNil(store.bagLookLibrary.look(of: entry.localID), "and it has none, as before")
+    }
+
+    /// The coffee answered by the session (the page it was added from) is not read again; a coffee without a picture
+    /// keeps the stock bag; a refused read (no access) is not asked again in this session; an own photo wins.
+    func testACatalogueCoffeeBagWithoutAPictureOrAccessKeepsTheStockBagAndAnOwnPhotoWins() async throws {
+        let store = try makeStore()
+        let entry = try bagOfCatalogueCoffee(in: store)
+        let requests = Counter()
+        let server = try StubServer { _ in
+            requests.add()
+            return StubResponse(status: 403)
+        }
+        servers.append(server)
+        let client = APIClient(baseURL: server.baseURL, tokenProvider: FakeTokenProvider(), session: server.makeSession(), imageCache: nil)
+        let library = store.bagLookLibrary
+
+        await refresh(library, entry.localID, client: client)
+        await refresh(library, entry.localID, client: client)
+        XCTAssertNil(library.look(of: entry.localID), "no access: the stock bag")
+        XCTAssertEqual(requests.value, 1, "a refusal is not asked again in this session")
+
+        // The session holds the coffee without a picture (the page read it): no request, the stock bag.
+        let other = try makeStore()
+        let plain = try bagOfCatalogueCoffee(in: other)
+        other.catalogueSession.hold(try JSONDecoder().decode(API.CatalogueCoffeeDetail.self, from: try coffeeDetail(imageID: nil)))
+        await refresh(other.bagLookLibrary, plain.localID, client: client)
+        XCTAssertNil(other.bagLookLibrary.look(of: plain.localID))
+        XCTAssertEqual(requests.value, 1, "the held answer is used")
+
+        // An own photo of the bag wins, and its look is kept as always.
+        try bags.write(labelPhoto: try BagLookFixtures.jpeg(), for: entry.localID)
+        library.photoChanged(of: entry.localID)
+        await refresh(library, entry.localID, client: client)
+        XCTAssertNotNil(library.look(of: entry.localID))
+        XCTAssertTrue(looks.record(of: entry.localID)?.source.hasPrefix("own:") == true)
     }
 
     func testACataloguePictureThatFailsIsAskedAgainOnlyAfterARetry() async throws {
@@ -646,20 +1315,6 @@ final class BagLookLibraryTests: XCTestCase {
         clock.now = clock.now.addingTimeInterval(10 * BagLookLibrary.loadRetryPause)
         await refresh(library, entry.localID, client: client)
         XCTAssertEqual(requests.value, 2)
-    }
-
-    func testAMakeThatCannotRunIsTriedAgainOnlyAfterARetry() async throws {
-        let store = try makeStore(maskFails: true)
-        let entry = try bagWithOwnPhoto(in: store)
-        let library = store.bagLookLibrary
-
-        await refresh(library, entry.localID)
-        await refresh(library, entry.localID)
-        XCTAssertEqual(masks.value, 1)
-
-        library.retryFailed()
-        await refresh(library, entry.localID)
-        XCTAssertEqual(masks.value, 2)
     }
 
     /// Starts making the look of `entry`, runs `meanwhile` while the picture work is held at its first request, then

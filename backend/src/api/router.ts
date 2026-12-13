@@ -70,7 +70,7 @@ import type { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { cognitoUsernameFromEvent, userIdFromEvent } from '../auth/user-id.ts';
 import { computeEntitlement } from '../entitlement/entitlement.ts';
-import { IdSchema, ProfileInputSchema } from '../generated/contract.ts';
+import { IdSchema, LookResultReportSchema, ProfileInputSchema } from '../generated/contract.ts';
 import type { Bean, ProfileInput } from '../generated/contract.ts';
 import type { AuditProcess } from '../generated/audit.ts';
 import { payloadDecision } from '../audit/subscription.ts';
@@ -129,6 +129,10 @@ import {
 } from './catalogue-coffees.ts';
 import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
 import { getCatalogueDaily } from './catalogue-daily.ts';
+import { LOOK_CANDIDATE_DEFAULT, LOOK_CANDIDATE_MAX } from '../coffeedb/daily.ts';
+import { putLookResult } from './look-result.ts';
+import { requirePaid } from './paid.ts';
+import type { LookResultStore } from './look-result.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
 import { getCataloguePicture } from './catalogue-pictures.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
@@ -140,6 +144,9 @@ import { empty, hasNoBody, json, parseBody, parseJsonBody, parseLimit, parseQuer
 import type { ApiEvent, ApiResult } from './http.ts';
 import { brewResource, recipeResource, shelfResource } from './resources.ts';
 import type { ApiStore, Resource } from './resources.ts';
+
+/** The contract's LookLimitQuery (M7-T150): the look candidates of GET /catalogue_daily. */
+const LOOK_LIMIT_QUERY = { minimum: 1, maximum: LOOK_CANDIDATE_MAX, default: LOOK_CANDIDATE_DEFAULT } as const;
 
 export interface LogEntry {
   readonly operation: string;
@@ -169,6 +176,10 @@ export interface ApiDependencies {
   readonly coffeeDb?: CoffeeDbDependencies;
   /** "New today" (M7-T100): GET /catalogue_daily. Absent: the route answers 503, as with the feature off. */
   readonly daily?: DailyService;
+  /** The Highlight flags and the account's daily report count (M7-T146): PUT .../look_result. Absent: the route answers 404 after the entitlement check. */
+  readonly lookReports?: LookResultStore;
+  /** The look reports per account and UTC day (LOOK_REPORT_DAILY_CAP, M7-T156). Absent: the contract's 30. */
+  readonly lookReportDailyCap?: number;
   /** The catalogue image store in the photo bucket; absent without a usable PHOTO_BUCKET (no copies, GET is 404). */
   readonly catalogueImages?: CatalogueImageStore;
   /** The picture service of CoffeeDB coffees (M7-T93): the switch, the way back, the bucket and the fetch. Absent: pictures are off (the route is 404). */
@@ -537,8 +548,15 @@ const catalogueRoutes: Route[] = [
     handle: async ({ event, user, params, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       try {
-        return await getCataloguePicture(deps.pictures, user, params.image_id ?? '', (deps.now ?? defaultNow)());
+        // A write that raced another (the picture counter, hot when several pictures load at once) is repeated, as the
+        // other writes are (`attempt`). It wrote nothing, so repeating is safe; still racing, the picture is 503 (one
+        // picture unavailable), never 500, which would read as a failed request.
+        return await attempt(
+          () => getCataloguePicture(deps.pictures, user, params.image_id ?? '', (deps.now ?? defaultNow)()),
+          deps.retryDelayMs ?? jitteredDelay
+        );
       } catch (error) {
+        if (error instanceof WriteConflictError) return { result: empty(503), error: 'WriteConflictError' };
         // Only a deleted account (401) or a table failure (500) reaches here; the copy's own failures are 503 inside.
         return outcomeOf(error);
       }
@@ -599,9 +617,40 @@ const pickFlowRoutes: Route[] = [
     segments: ['', 'catalogue_daily'],
     parameters: {},
     operation: 'getCatalogueDaily',
-    handle: async ({ event, deps }) => {
-      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
-      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, (deps.now ?? defaultNow)()));
+    handle: async ({ event, user, deps }) => {
+      const query = parseQuery(event, ['country_id', 'look_limit']);
+      const rawCountry = query?.get('country_id');
+      const country = rawCountry === undefined ? undefined : IdSchema.safeParse(rawCountry);
+      // look_limit: 1 to 300, default 30 (M7-T150, M7-T162: the contract's LookLimitQuery); anything else is 400.
+      const lookLimit = query === undefined ? undefined : parseLimit(query.get('look_limit'), LOOK_LIMIT_QUERY);
+      if (query === undefined || country?.success === false || lookLimit === undefined || !hasNoBody(event)) return BAD_REQUEST;
+      const now = (deps.now ?? defaultNow)();
+      // Paid since ADR 0093: the check comes before any lookup.
+      const denied = await requirePaid(deps.store, user, now);
+      if (denied !== undefined) return denied;
+      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, now, country?.data, lookLimit));
+    },
+  },
+  {
+    method: 'PUT',
+    segments: ['', 'catalogue_coffees', '{catalogue_coffee_id}', 'look_result'],
+    parameters: { catalogue_coffee_id: IdSchema },
+    operation: 'putCatalogueCoffeeLookResult',
+    handle: async ({ event, user, params, deps }) => {
+      const body = noQuery(event) ? parseJsonBody(event, LookResultReportSchema) : undefined;
+      if (body === undefined) return BAD_REQUEST;
+      return pickFlowOutcome(() =>
+        putLookResult(
+          deps.store,
+          deps.lookReports,
+          user,
+          params.catalogue_coffee_id ?? '',
+          body.result,
+          (deps.now ?? defaultNow)(),
+          deps.lookReportDailyCap,
+          (call) => attempt(call, deps.retryDelayMs ?? jitteredDelay),
+        ),
+      );
     },
   },
   {

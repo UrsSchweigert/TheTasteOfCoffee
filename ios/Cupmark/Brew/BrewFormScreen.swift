@@ -44,6 +44,8 @@ struct BrewFormScreen: View {
     /// rating in its place instead (M2-T20).
     let dismissesOnSave: Bool
     @State private var numberSheet: BrewNumberSheetRoute?
+    /// The method whose tutorial is open (M10-T6). Opening it saves and sends nothing.
+    @State private var tutorialMethod: Vocabulary.Method?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -119,7 +121,16 @@ struct BrewFormScreen: View {
         }
         .listSectionSpacing(.compact)
         .bagTypeHierarchy()
-        .marbleScreen()
+        // The drawer (M14-T69): the wood of the sheet shows through the form; the rows keep their cards.
+        .drawerScreen()
+        .sheet(item: $tutorialMethod) { method in
+            if let content = TutorialContent(methodID: method.rawValue) {
+                TutorialScreen(
+                    content: content,
+                    methodName: VocabularyLabels.label(for: method, in: vocabulary, language: language)
+                )
+            }
+        }
         .sheet(item: $numberSheet) { route in
             BrewNumberSheet(
                 field: route.field,
@@ -141,6 +152,7 @@ struct BrewFormScreen: View {
                 .tint(Theme.accent)
                 .accessibilityIdentifier("brew-cancel")
             }
+            .drawerBarButton()
             ToolbarItem(placement: .confirmationAction) {
                 Button {
                     save()
@@ -151,6 +163,7 @@ struct BrewFormScreen: View {
                 .disabled(!model.canSave)
                 .accessibilityIdentifier("brew-save")
             }
+            .drawerBarButton()
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
             // A pull may have removed the entry or changed its roast date meanwhile.
@@ -228,6 +241,18 @@ struct BrewFormScreen: View {
                 Text(L10n.brewMethod)
             }
             .accessibilityIdentifier("brew-method")
+            // The tutorial of the chosen method (M10-T6): hidden for a method without one; it follows the method.
+            if let method = model.method, TutorialContent(methodID: method.rawValue) != nil {
+                Button {
+                    tutorialMethod = method
+                } label: {
+                    Text(L10n.howToButton)
+                        .frame(minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityHint(Text(L10n.howToHint))
+                .accessibilityIdentifier("brew-how-to")
+            }
         } footer: {
             Text(L10n.brewMethodFooter)
                 .sectionNotePlate()
@@ -534,13 +559,7 @@ struct BrewStepperRow: View {
                     if !dynamicTypeSize.isAccessibilitySize {
                         Spacer(minLength: 0)
                     }
-                    if let valueText {
-                        Text(verbatim: valueText)
-                            .monospacedDigit()
-                    } else {
-                        Text(L10n.lookupPickNotSet)
-                            .secondaryText()
-                    }
+                    valueView
                 }
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -571,6 +590,30 @@ struct BrewStepperRow: View {
                 .buttonStyle(.borderless)
                 .accessibilityLabel(Text(clearLabel))
             }
+        }
+    }
+
+    /// The value as a pill (M14-T46, `BrewValuePill`); plain text where the row opens no sheet.
+    @ViewBuilder
+    private var valueView: some View {
+        if onChoose != nil {
+            BrewValuePill {
+                valueContent
+            }
+        } else {
+            valueContent
+        }
+    }
+
+    @ViewBuilder
+    private var valueContent: some View {
+        if let valueText {
+            Text(verbatim: valueText)
+                .monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
+        } else {
+            Text(L10n.lookupPickNotSet)
+                .secondaryText()
         }
     }
 

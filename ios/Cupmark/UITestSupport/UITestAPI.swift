@@ -131,6 +131,13 @@ enum UITestAPI {
             if path == "/beans/\(UITestFixtures.describedBeanID)", let body = try? JSONEncoder().encode(UITestFixtures.describedBean()) {
                 return (200, body)
             }
+            if mode == .many, let id = UITestFixtures.moreRankedBeanIDs.first(where: { path == "/beans/\($0)" }) {
+                var bean = UITestFixtures.describedBean()
+                bean.beanId = id
+                if let body = try? JSONEncoder().encode(bean) {
+                    return (200, body)
+                }
+            }
         }
         if method == "GET", path == "/catalogue_images/\(UITestFixtures.catalogueImageID)", UITestFixtures.hasPackagePhotos {
             // The catalogue bean's Open Food Facts picture (M2-T129): a JPEG, as the server copies it.
@@ -171,7 +178,7 @@ final class UITestStubURLProtocol: URLProtocol {
         let method = request.httpMethod ?? "GET"
         let path = url.path(percentEncoded: true)
         let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-        let answer = UITestAPI.answer(method: method, path: path, query: query)
+        let answer = UITestFixtures.failsDaily(path: path) ? (status: 503, body: Data()) : UITestAPI.answer(method: method, path: path, query: query)
         guard let response = HTTPURLResponse(
             url: url,
             statusCode: answer.status,
@@ -181,8 +188,20 @@ final class UITestStubURLProtocol: URLProtocol {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
             return
         }
+        let delay = UITestFixtures.answerDelay(path: path)
+        guard delay > 0 else {
+            deliver(response, body: answer.body)
+            return
+        }
+        // A slow server (M14-T48): the answer comes later; other requests are not held up.
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in
+            deliver(response, body: answer.body)
+        }
+    }
+
+    private func deliver(_ response: HTTPURLResponse, body: Data) {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: answer.body)
+        client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
     }
 
@@ -259,6 +278,8 @@ enum UITestCommunityMode: String, Sendable {
 enum UITestRankingsMode: String, Sendable {
     /// Status `ok`: the two fixture beans and one bean the catalogue cannot read, best first.
     case ok
+    /// Status `ok` with five beans that can all be read (M14-T54): the community shelf's four and a second page.
+    case many
     /// Status `ok` with no item: nothing ranks yet.
     case empty
     /// Status `not_available`: the ranking is too old.
@@ -281,6 +302,14 @@ enum UITestRankingsMode: String, Sendable {
                 API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9),
                 API.RankingItem(beanId: UITestFixtures.unreadBeanID, overall: 3.6),
             ])
+        case .many:
+            let more = UITestFixtures.moreRankedBeanIDs.enumerated().map { index, id in
+                API.RankingItem(beanId: id, overall: 3.5 - Double(index) * 0.2)
+            }
+            page = API.RankingPage(status: .ok, items: [
+                API.RankingItem(beanId: UITestFixtures.catalogueBeanID, overall: 4.2),
+                API.RankingItem(beanId: UITestFixtures.describedBeanID, overall: 3.9),
+            ] + more)
         case .empty:
             page = API.RankingPage(status: .ok, items: [])
         case .notAvailable:
@@ -356,6 +385,9 @@ enum UITestCataloguePickMode: String, Sendable {
                 return (404, Data())
             }
             return encoded(detail)
+        case ("PUT", "catalogue_coffees", 3) where parts[2] == "look_result":
+            // A phone's report of a look (M7-T146): recorded, nothing to answer.
+            return (204, Data())
         case ("GET", "catalogue_daily", 1):
             // The coffees of the day (M7-T102): three made-up coffees, the first being the pick flow's own.
             if let daily = UITestFixtures.catalogueDaily() {
@@ -369,7 +401,9 @@ enum UITestCataloguePickMode: String, Sendable {
             let large = ProcessInfo.processInfo.arguments.contains(UITestFixtures.packageLookArgument)
                 || ProcessInfo.processInfo.arguments.contains(UITestFixtures.plainProductShotArgument)
             let picture = large ? UITestFixtures.packageJPEG() : UITestFixtures.catalogueImageJPEG()
-            return parts[1] == UITestFixtures.pickPictureID ? (200, picture) : (404, Data())
+            UITestPictureRequests.record(parts[1])
+            let known = parts[1] == UITestFixtures.pickPictureID || parts[1].hasPrefix(UITestFixtures.manyPictureIDPrefix)
+            return known ? (200, picture) : (404, Data())
         case ("POST", "beans", 1):
             return encoded(UITestFixtures.pickBean(), status: 201)
         default:
@@ -398,6 +432,27 @@ enum UITestCatalogueMode: String, Sendable {
             return nil
         }
         return UITestCatalogueMode(rawValue: arguments[index + 1])
+    }
+}
+/// The picture requests the stub got for the made-up coffees of a roaster's list (M7-T148), read by the UI test through
+/// `UITestPictureRequestMarker`. The stub answers on a background queue, so the count is locked.
+enum UITestPictureRequests {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var manyCountValue = 0
+
+    static func record(_ imageID: String) {
+        guard imageID.hasPrefix(UITestFixtures.manyPictureIDPrefix) else {
+            return
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        manyCountValue += 1
+    }
+
+    static var manyCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return manyCountValue
     }
 }
 #endif

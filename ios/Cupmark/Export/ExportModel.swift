@@ -32,7 +32,7 @@ struct ExportOutbox {
 /// 1. tries to send the outbox (`ExportOutbox.drain`); changes that are still waiting are not
 ///    on the server, so the screen says they are not in the file;
 /// 2. calls `GET /export`;
-/// 3. writes the bytes unchanged to a temporary `cupmark-export-<YYYY-MM-DD>.csv`
+/// 3. writes the bytes unchanged to a temporary `mokiva-export-<YYYY-MM-DD>.csv`
 ///    (`ExportFileStore`) and offers it, which the screen does with `ShareLink`;
 /// 4. deletes the file when the user is done (`discardFile()`, also when the screen goes away,
 ///    and the next `export()` clears whatever an earlier run left).

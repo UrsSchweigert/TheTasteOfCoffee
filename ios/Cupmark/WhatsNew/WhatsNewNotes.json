@@ -1,0 +1,191 @@
+{
+  "releases": [
+    {
+      "release": 1,
+      "date": "2026-12-09",
+      "tasks": ["M7-T136"],
+      "lines": ["whats_new.r1.line1", "whats_new.r1.line2", "whats_new.r1.line3", "whats_new.r1.line4"]
+    },
+    {
+      "release": 2,
+      "date": "2026-12-10",
+      "tasks": ["M7-T143", "M14-T46", "M14-T48", "M14-T49", "M14-T52", "M14-T53", "M14-T54", "M14-T55"],
+      "lines": ["whats_new.r2.line1", "whats_new.r2.line2", "whats_new.r2.line3", "whats_new.r2.line4"]
+    },
+    {
+      "release": 3,
+      "date": "2026-12-10",
+      "tasks": ["M14-T56"],
+      "lines": ["whats_new.r3.line1", "whats_new.r3.line2"]
+    },
+    {
+      "release": 4,
+      "date": "2026-12-10",
+      "tasks": ["M14-T57",
+      "M7-T146"],
+      "lines": ["whats_new.r4.line1", "whats_new.r4.line2", "whats_new.r4.line3"]
+    },
+    {
+      "release": 5,
+      "date": "2026-12-11",
+      "tasks": ["M7-T148"],
+      "lines": ["whats_new.r5.line1", "whats_new.r5.line2"]
+    },
+    {
+      "release": 6,
+      "date": "2026-12-11",
+      "tasks": ["M7-T147"],
+      "lines": ["whats_new.r6.line1", "whats_new.r6.line2"]
+    },
+    {
+      "release": 7,
+      "date": "2026-12-11",
+      "tasks": ["M7-T149"],
+      "lines": ["whats_new.r7.line1", "whats_new.r7.line2"]
+    },
+    {
+      "release": 8,
+      "date": "2026-12-11",
+      "tasks": ["M7-T150"],
+      "lines": ["whats_new.r8.line1", "whats_new.r8.line2"]
+    },
+    {
+      "release": 9,
+      "date": "2026-12-11",
+      "tasks": ["M7-T152"],
+      "lines": ["whats_new.r9.line1", "whats_new.r9.line2"]
+    },
+    {
+      "release": 10,
+      "date": "2026-12-11",
+      "tasks": ["M7-T154"],
+      "lines": ["whats_new.r10.line1", "whats_new.r10.line2"]
+    },
+    {
+      "release": 11,
+      "date": "2026-12-11",
+      "tasks": ["M7-T155"],
+      "lines": ["whats_new.r11.line1", "whats_new.r11.line2"]
+    },
+    {
+      "release": 12,
+      "date": "2026-12-11",
+      "tasks": ["M7-T157"],
+      "lines": ["whats_new.r12.line1", "whats_new.r12.line2"]
+    },
+    {
+      "release": 13,
+      "date": "2026-12-11",
+      "tasks": ["M7-T158"],
+      "lines": ["whats_new.r13.line1", "whats_new.r13.line2"]
+    },
+    {
+      "release": 14,
+      "date": "2026-12-11",
+      "tasks": ["M7-T161"],
+      "lines": ["whats_new.r14.line1", "whats_new.r14.line2"]
+    },
+    {
+      "release": 15,
+      "date": "2026-12-11",
+      "tasks": ["M7-T162"],
+      "lines": ["whats_new.r15.line1", "whats_new.r15.line2"]
+    },
+    {
+      "release": 16,
+      "date": "2026-12-11",
+      "tasks": ["M14-T59"],
+      "lines": ["whats_new.r16.line1", "whats_new.r16.line2"]
+    },
+    {
+      "release": 17,
+      "date": "2026-12-11",
+      "tasks": ["M14-T60"],
+      "lines": ["whats_new.r17.line1", "whats_new.r17.line2"]
+    },
+    {
+      "release": 18,
+      "date": "2026-12-11",
+      "tasks": ["M14-T62"],
+      "lines": ["whats_new.r18.line1", "whats_new.r18.line2"]
+    },
+    {
+      "release": 19,
+      "date": "2026-12-11",
+      "tasks": ["M7-T129", "M14-T51"],
+      "lines": ["whats_new.r19.line1", "whats_new.r19.line2"]
+    },
+    {
+      "release": 20,
+      "date": "2026-12-11",
+      "tasks": ["M14-T63"],
+      "lines": ["whats_new.r20.line1", "whats_new.r20.line2"]
+    },
+    {
+      "release": 21,
+      "date": "2026-12-11",
+      "tasks": ["M14-T64"],
+      "lines": ["whats_new.r21.line1", "whats_new.r21.line2"]
+    },
+    {
+      "release": 22,
+      "date": "2026-12-12",
+      "tasks": ["M14-T65"],
+      "lines": ["whats_new.r22.line1", "whats_new.r22.line2"]
+    },
+    {
+      "release": 23,
+      "date": "2026-12-13",
+      "tasks": ["M14-T74", "M14-T75", "M14-T76"],
+      "lines": ["whats_new.r23.line1", "whats_new.r23.line2"]
+    },
+    {
+      "release": 24,
+      "date": "2026-12-13",
+      "tasks": ["M14-T66", "M14-T67", "M14-T68", "M14-T69"],
+      "lines": ["whats_new.r24.line1", "whats_new.r24.line2", "whats_new.r24.line3"]
+    },
+    {
+      "release": 25,
+      "date": "2026-12-13",
+      "tasks": ["M14-T78"],
+      "lines": ["whats_new.r25.line1", "whats_new.r25.line2"]
+    },
+    {
+      "release": 26,
+      "date": "2026-12-13",
+      "tasks": ["M14-T70", "M14-T71", "M14-T72", "M14-T73"],
+      "lines": ["whats_new.r26.line1", "whats_new.r26.line2", "whats_new.r26.line3"]
+    },
+    {
+      "release": 27,
+      "date": "2026-12-13",
+      "tasks": ["M10-T5", "M10-T6", "M10-T7", "M10-T8"],
+      "lines": ["whats_new.r27.line1", "whats_new.r27.line2"]
+    },
+    {
+      "release": 28,
+      "date": "2026-12-13",
+      "tasks": ["M14-T80"],
+      "lines": ["whats_new.r28.line1", "whats_new.r28.line2"]
+    },
+    {
+      "release": 29,
+      "date": "2026-12-13",
+      "tasks": ["M14-T79"],
+      "lines": ["whats_new.r29.line1", "whats_new.r29.line2"]
+    },
+    {
+      "release": 30,
+      "date": "2026-12-13",
+      "tasks": ["M10-T82"],
+      "lines": ["whats_new.r30.line1", "whats_new.r30.line2"]
+    },
+    {
+      "release": 31,
+      "date": "2026-12-13",
+      "tasks": ["M14-T84"],
+      "lines": ["whats_new.r31.line1", "whats_new.r31.line2"]
+    }
+  ]
+}

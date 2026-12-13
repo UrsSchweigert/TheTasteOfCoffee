@@ -38,6 +38,8 @@ struct ShelfEntryEditorScreen: View {
     private let isEmbedded: Bool
     /// The neighbouring bags and how to turn to them (M2-T144); nil where the screen shows one bag only.
     private let paging: BagPaging?
+    /// Told before a bag is made primary (M14-T74), so the Home screen keeps its order until it is shown again.
+    private let onMakingPrimary: @MainActor (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.apiClient) private var apiClient
     @Environment(\.locale) private var locale
@@ -81,6 +83,7 @@ struct ShelfEntryEditorScreen: View {
         language: VocabularyLanguage,
         isEmbedded: Bool = false,
         paging: BagPaging? = nil,
+        onMakingPrimary: @escaping @MainActor (UUID) -> Void = { _ in },
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
         _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store))
@@ -94,6 +97,7 @@ struct ShelfEntryEditorScreen: View {
         self.onFinished = onFinished
         self.isEmbedded = isEmbedded
         self.paging = paging
+        self.onMakingPrimary = onMakingPrimary
     }
 
     var body: some View {
@@ -362,6 +366,22 @@ struct ShelfEntryEditorScreen: View {
         paging?.screen ?? screenSize
     }
 
+    /// The whole picture of a catalogue bag whose look has no front (M7-T161); nil for any other bag.
+    private var graphicPhoto: CGImage? {
+        guard case .edit(let localID) = model.mode else {
+            return nil
+        }
+        return model.store.bagLookLibrary.photo(of: localID)
+    }
+
+    /// The pop-in of the top box's bag (M14-T60); still while adding.
+    private var graphicPopIn: BagPopInSource {
+        guard case .edit(let localID) = model.mode else {
+            return .still
+        }
+        return model.store.bagLookLibrary.popIn(of: localID)
+    }
+
     /// What the top box draws (M2-T177); nil while adding.
     private var graphicChoice: BagGraphicChoice? {
         guard case .edit(let localID) = model.mode else {
@@ -473,7 +493,9 @@ struct ShelfEntryEditorScreen: View {
                         choice: graphic,
                         layout: BagPackagePhotoSize.layout(screen: wholeScreen),
                         title: model.titleSummary.title(vocabulary: vocabulary, language: language),
-                        score: bagScore
+                        score: bagScore,
+                        photo: graphicPhoto,
+                        popIn: graphicPopIn
                     )
                     .overlay(alignment: .bottomLeading) {
                         // UI tests only: which label the bag is drawn with.
@@ -515,6 +537,10 @@ struct ShelfEntryEditorScreen: View {
             Button {
                 guard swipeClock.allowsTap else {
                     return
+                }
+                // The Home keeps its order until this screen is closed, so its tile can move there (M14-T74).
+                if case .edit(let entryID) = model.mode {
+                    onMakingPrimary(entryID)
                 }
                 if model.makePrimary() == .moved {
                     // The button turns into the label: say so, so VoiceOver's focus does not drop silently.

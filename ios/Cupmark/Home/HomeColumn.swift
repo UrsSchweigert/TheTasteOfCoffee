@@ -175,8 +175,11 @@ enum HomeGap {
 extension View {
     /// A list row of the title screen at the column's inset with the gap above it and none below it, so the distance
     /// between two rows is exactly one token (the list adds no section spacing and no row spacing of its own).
+    /// A row of a held section stays invisible until its group is revealed (`homeRevealed`, M14-T48); every other row
+    /// is drawn at once.
     func homeRow(above gap: HomeGap, horizontal: CGFloat = HomeColumn.inset) -> some View {
-        marbleRow(horizontal: horizontal, top: gap.points, bottom: 0)
+        homeRevealed()
+            .marbleRow(horizontal: horizontal, top: gap.points, bottom: 0)
     }
 
     /// The plate of a row, a card or a tile of the title screen: `Surface` with the accent hairline, at the column's radius.

@@ -226,6 +226,34 @@ final class CataloguePictureLoaderTests: XCTestCase {
         XCTAssertNotNil(later)
     }
 
+    /// M7-T157: a failure the reader throws that is not a lost network hides only its picture; nothing pauses.
+    func testAServerErrorThrownByTheReaderHidesOnlyThatPicture() async {
+        final class Flaky: CataloguePictureReading, @unchecked Sendable {
+            private let lock = NSLock()
+            private var calls = 0
+            private let picture: Data
+            init(picture: Data) {
+                self.picture = picture
+            }
+            func cataloguePicture(_ imageID: ResourceID) async throws -> CataloguePictureAnswer {
+                let first = lock.withLock { () -> Bool in
+                    calls += 1
+                    return calls == 1
+                }
+                if first {
+                    throw APIError.server(status: 500)
+                }
+                return .image(picture)
+            }
+        }
+        let loader = CataloguePictureLoader(reader: Flaky(picture: jpeg()))
+        let failed = await loader.image(for: imageID(1400), maxPixelSize: 100)
+        XCTAssertNil(failed)
+        XCTAssertFalse(loader.isPaused, "a server error is not a lost network")
+        let other = await loader.image(for: imageID(1401), maxPixelSize: 100)
+        XCTAssertNotNil(other, "the other pictures still load at once")
+    }
+
     func testATransportFailureIsThePlaceholderWithABackoff() async {
         struct Down: CataloguePictureReading {
             func cataloguePicture(_ imageID: ResourceID) async throws -> CataloguePictureAnswer {

@@ -757,6 +757,41 @@ final class StoreMigrationTests: XCTestCase {
         XCTAssertEqual(try reopened.outboxOperations().map { operation in "\(operation.actionRaw) \(operation.resourceRaw)" }, ["create brew", "update recipe"])
     }
 
+    /// Version 11 to 12 (M7-T144, ADR 0091) adds the local-only mark and changes no other model: a store written with
+    /// version 11 opens with the current schema, keeps its items and its outbox, has no mark, and a mark given then stays.
+    func testAVersion11StoreOpensWithVersion12AndNoItemIsLocalOnly() throws {
+        let folder = directory
+        let account = AccountID(subject: AuthFixtures.subject)
+        let beanID = UUID()
+        let entryID = UUID()
+        try writeOldStore(Schema(versionedSchema: CupmarkSchemaV11.self), account: account) { context in
+            let bean = CupmarkSchemaV11.StoredBean(localID: beanID, serverID: StoreFixtures.beanID, barcode: "4006381333931")
+            bean.syncStateRaw = SyncState.synced.rawValue
+            context.insert(bean)
+            let entry = CupmarkSchemaV11.StoredShelfEntry(localID: entryID, purchaseDate: try StoreFixtures.day("2026-11-20"))
+            context.insert(entry)
+            entry.bean = bean
+            context.insert(CupmarkSchemaV1.OutboxOperation(sequence: 1, resourceRaw: "shelf_entry", actionRaw: "create", localID: entryID))
+        }
+
+        do {
+            let store = try AccountStore.open(for: account, in: folder)
+
+            XCTAssertEqual(try store.bean(localID: beanID)?.serverID, StoreFixtures.beanID)
+            XCTAssertEqual(try store.shelfEntry(localID: entryID)?.bean?.localID, beanID)
+            XCTAssertEqual(try store.outboxOperations().map(\.sequence), [1])
+            XCTAssertNil(try store.localOnlyMark(for: entryID), "nothing that was there is local-only")
+            XCTAssertFalse(try store.hasTestData())
+
+            try store.addTestData()
+        }
+
+        let reopened = try AccountStore.open(for: account, in: folder)
+        XCTAssertTrue(try reopened.hasTestData())
+        XCTAssertEqual(try reopened.outboxOperations().map(\.sequence), [1], "the test data queued nothing")
+        XCTAssertNil(try reopened.localOnlyMark(for: entryID))
+    }
+
     func testAVersion2StoreOpensAgainWithItsQueuedPhotos() throws {
         let folder = directory
         let account = AccountID(subject: AuthFixtures.subject)

@@ -121,8 +121,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(fn?.Properties.Tags).toEqual(expect.arrayContaining([{ Key: 'project', Value: 'cupmark' }]));
     });
 
-    it('gets the table, the bucket and the switch name, and nothing else', () => {
-      expect(Object.keys((fn?.Properties.Environment.Variables ?? {}) as Json).sort()).toEqual(['NODE_OPTIONS', 'PICTURES_BUCKET', 'PICTURES_SWITCH_PARAMETER', 'TABLE_NAME']);
+    it('gets the table, the bucket, the switch name and (dev only) the daily cap, and nothing else', () => {
+      expect(Object.keys((fn?.Properties.Environment.Variables ?? {}) as Json).sort()).toEqual(['NODE_OPTIONS', 'PICTURES_BUCKET', 'PICTURES_SWITCH_PARAMETER', ...(stage === 'dev' ? ['PICTURE_DAILY_CAP'] : []), 'TABLE_NAME']);
     });
 
     it('may only read the way back, count the cap, read the switch and read and write the copies: no put, no delete, no query, no other parameter or bucket', () => {

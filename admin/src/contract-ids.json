@@ -26,5 +26,13 @@
     "under_50m",
     "under_100m",
     "under_250m"
+  ],
+  "highlight_quality": [
+    "good",
+    "poor"
+  ],
+  "highlight_quality_source": [
+    "operator",
+    "phones"
   ]
 }

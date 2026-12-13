@@ -244,7 +244,7 @@ describe('(b) region', () => {
 describe('(c) names', () => {
   it('fails on a bucket name without the cupmark-<stage>- prefix', () => {
     const violations = violationsAfter((stack) => {
-      new s3.Bucket(stack, 'Site', { bucketName: 'derschweigert-site' });
+      new s3.Bucket(stack, 'ForeignBucket', { bucketName: 'derschweigert-site' });
     });
     expectViolation(violations, 'name', /BucketName "derschweigert-site" must start with cupmark-dev-/);
   });

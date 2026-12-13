@@ -1,5 +1,7 @@
 # Project brief
 
+The app's public name is Mokiva; Cupmark stays the project's internal name (ADR 0096).
+
 Build an iOS app that turns private coffee logging into a comparable, anonymous data set, and sell access to the aggregates as a subscription.
 
 ## Problem

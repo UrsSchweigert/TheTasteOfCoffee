@@ -10,6 +10,7 @@ extension Theme {
         case bean = "IconBean"
         case clear = "IconClear"
         case clock = "IconClock"
+        case coffeeHouse = "IconCoffeeHouse"
         case cloudIssue = "IconCloudIssue"
         case cloudSlash = "IconCloudSlash"
         case cupShot = "IconCupShot"
@@ -42,9 +43,13 @@ extension Theme {
         case appBean = "BrandAppBean"
         /// The coffeeDB mark as supplied (white, 3x only; `ios/README.md` has the licence note).
         case coffeeDBMarkWhite = "BrandCoffeeDBMarkWhite"
+        /// The handwritten signature that stands for the app's name where it is a title (M14-T51; drawn only by
+        /// `BrandSignatureView`). White strokes on transparent, 852 by 324 px, the picture as it is.
+        case signature = "BrandSignature"
 
-        /// The pixel size of each file: the app bean 256 square; the coffeeDB mark is checked by `ThemeArtTests` only to load.
-        static let sizes: [(name: String, width: Int, height: Int)] = [(appBean.rawValue, 256, 256)]
+        /// The pixel size of each file: the app bean 256 square, the signature 852 by 324; the coffeeDB mark is checked by
+        /// `ThemeArtTests` only to load.
+        static let sizes: [(name: String, width: Int, height: Int)] = [(appBean.rawValue, 256, 256), (signature.rawValue, 852, 324)]
     }
 
     /// The names of the title-screen art in `Assets.xcassets` (M2-T58, M2-T59). Pictures, not
@@ -58,6 +63,9 @@ extension Theme {
     enum Art {
         /// Dark brown veined marble, the page background (portrait, JPEG).
         static let marble = "TitleMarble"
+        /// Light birch wood (1024x1024, JPEG; dark roast oak before M14-T79), the background and frame of the brew drawer (M14-T69). Seamless: it
+        /// tiles without a seam (made with `scripts/art` tooling, ADR 0032 addendum 2026-12-13).
+        static let drawerWood = "DrawerWood"
         /// The top surface of the shelf board.
         static let shelfBack = "TitleShelfBack"
         /// The front edge of the board; it overlaps the back layer and hides the bags' feet.
@@ -71,6 +79,9 @@ extension Theme {
         static let pillDark = "TitlePillDark"
         /// The bright amber pill (Add Brew); dark espresso text.
         static let pillAmber = "TitlePillAmber"
+        /// The grain of a bag's silhouette while its look is made (M14-T64): a 128 px tile of white speckles, the noise in
+        /// its alpha, drawn as a template in `Theme.busy` (`GhostGrain`, `Theme.swift`). Generated once with a fixed seed.
+        static let ghostGrain = "GhostGrain"
 
         /// Every name with the pixel size of its image (`scripts/art/README.md`).
         private static let titleSizes: [(name: String, width: Int, height: Int)] = [
@@ -78,7 +89,8 @@ extension Theme {
             (shelfBack, 1200, 60), (shelfFront, 1200, 50),
             (bagKraft, 250, 340), (bagBlack, 250, 340), (bagCream, 250, 340),
             (bagShadow, 340, 70),
-            (pillDark, 700, 180), (pillAmber, 700, 180)
+            (pillDark, 700, 180), (pillAmber, 700, 180),
+            (ghostGrain, 128, 128)
         ]
 
         /// The roast photos behind the nearby tiles (M2-T89): `NearbyRoast01` to `NearbyRoast50`, close-ups of the roasting
@@ -93,10 +105,10 @@ extension Theme {
             return String(format: "NearbyRoast%02d", wrapped + 1)
         }
 
-        /// Every name with the pixel size of its image: the title screen set, the 256 px `Icon*` templates (M14-T42: one
-        /// drawing per concept) and the brand marks.
-        static let sizes: [(name: String, width: Int, height: Int)] =
-            titleSizes + Theme.Icon.allCases.filter { $0 != .roasterMark }.map { (name: $0.rawValue, width: 256, height: 256) } + Theme.Brand.sizes
+        /// Every name with the pixel size of its image: the title screen set and the brand marks. The `Icon*` sets are
+        /// vector templates (M14-T43, `art/icons/`) and have no pixel size; `ThemeArtTests` checks that each loads as a
+        /// template image.
+        static let sizes: [(name: String, width: Int, height: Int)] = titleSizes + Theme.Brand.sizes
 
         /// The standing line of the shelf scene, in pixels of the 1200 px wide shelf
         /// (docs/design/title-screen-look.md).

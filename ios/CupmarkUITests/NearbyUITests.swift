@@ -192,7 +192,7 @@ final class NearbyUITests: XCTestCase {
         info.tap()
         let text = UITestKit.element("info-nearby-permission-text", in: app)
         XCTAssertTrue(text.waitForExistence(timeout: 10), "the explanation did not open")
-        XCTAssertTrue(text.label.contains("your position is not saved and not sent to Cupmark"), "not the long explanation: \(text.label)")
+        XCTAssertTrue(text.label.contains("your position is not saved and not sent to Mokiva"), "not the long explanation: \(text.label)")
         app.buttons["info-nearby-permission-close"].tap()
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "the icon asks nothing")
 

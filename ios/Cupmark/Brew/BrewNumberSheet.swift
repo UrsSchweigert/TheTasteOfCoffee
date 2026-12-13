@@ -11,7 +11,7 @@ struct BrewNumberSheetRoute: Identifiable, Equatable {
     }
 }
 
-/// A small sheet to set a number of the brew form (M14-T15): chips of values that the published recipes of the method
+/// A tall sheet (M14-T46: the large detent, so the value, the chips and the wheel are in view together) to set a number of the brew form (M14-T15): chips of values that the published recipes of the method
 /// use (for example 15, 18 and 20 g), and a wheel over the steps of the field's range. A chip or the wheel sets the
 /// value at once; "Done" closes the sheet. The stepper of the row stays for fine changes. Nothing is typed.
 struct BrewNumberSheet: View {
@@ -22,6 +22,7 @@ struct BrewNumberSheet: View {
     @State private var selection: Double
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(field: BrewNumberField, title: LocalizedStringKey, start: Double, chips: [Double], onChange: @escaping @MainActor (Double) -> Void) {
         self.field = field
@@ -42,10 +43,19 @@ struct BrewNumberSheet: View {
                         .monospacedDigit()
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("brew-number-value")
-                    if !chips.isEmpty {
-                        chipGrid
+                    // At the accessibility text sizes the chips take a lot of height; the wheel then comes first, so it is
+                    // in view without a drag (M14-T46).
+                    if dynamicTypeSize.isAccessibilitySize {
+                        wheelView
+                        if !chips.isEmpty {
+                            chipGrid
+                        }
+                    } else {
+                        if !chips.isEmpty {
+                            chipGrid
+                        }
+                        wheelView
                     }
-                    wheelView
                 }
                 .padding()
             }
@@ -65,7 +75,8 @@ struct BrewNumberSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
     }
 
     private var chipGrid: some View {

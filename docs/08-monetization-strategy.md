@@ -13,6 +13,9 @@ This section is the current plan. The rest of the document is the research of 20
 | Retailer offers (ads) | A chain or merchant | Direction decided (ADR 0059); not built |
 | Local roaster shelf, affiliate links | Roasters, shops | Wanted (ADR 0039 era, section 3); not built |
 | Roaster insight report | Roasters | Proposed, later (section 3) |
+| Curated deals through Awin (Tchibo and other coffee sellers) for free users | Shops, by commission | Decided 2026-12-10 (owner, ADR 0093); built dark, waits for Awin's acceptance and the lawyer |
+
+**CoffeeDB is paid (owner, 2026-12-10, ADR 0093).** Everything that reads CoffeeDB (browse, the pick flow from CoffeeDB, the coffee page, "Highlight of the day", CoffeeDB roasters near you) needs the subscription; free users get Apple Maps and locked teasers, and keep saved coffees by name. The CoffeeDB Pro plan (EUR 19 a month plus VAT, not yet buyable) is a fixed third-party fee the owner pays; about 7 monthly subscribers cover it (estimate).
 
 Not pursued: ad networks, paid ranking positions, selling individual ratings or the data set.
 

@@ -68,6 +68,9 @@ final class AccountStore {
     var packageVision = PackageVision.live
     /// Made at the first use (`bagLookLibrary`).
     var lookLibrary: BagLookLibrary?
+    /// The kept looks of CoffeeDB pictures (M14-T59), nil unless the app sets one (`SyncHost`): tests keep none, the App
+    /// Store build has the switch off.
+    var catalogueBagLooks: CatalogueBagLookCache?
     /// CoffeeDB text held for the session only, never in the store (M7-T26, ADR 0067): the roaster
     /// of a bean and the pick lists. It ends with this store.
     let catalogueSession = CatalogueSession()
@@ -89,7 +92,7 @@ final class AccountStore {
     // MARK: - Containers
 
     /// The schema of the current version.
-    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV11.self) }
+    static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV12.self) }
 
     /// The store of `account`: its own file in `directory` (`StoreLocation`). No other
     /// account's file is ever opened. CloudKit is off: data leaves the device only through
@@ -260,6 +263,7 @@ final class AccountStore {
                 throw LocalStoreError.beanHasShelfEntries
             }
             try removeOutboxOperations(for: bean.localID)
+            try removeLocalOnlyMark(ofRemoved: bean.localID)
             context.delete(bean)
             try save()
             return
@@ -275,6 +279,10 @@ final class AccountStore {
         var decision = item.syncState.localDelete
         if decision == .removeNow, try createMayHaveReachedServer(item.localID) {
             decision = .markPendingDelete
+        }
+        // A local-only item (M7-T144) was never sent and never will be: it goes at once, whatever its state says.
+        if try isLocalOnly(item) {
+            decision = .removeNow
         }
         // A brew's photos (M2-T42, ADR 0033) go with the user's delete in both cases: they are
         // on the device only, so nothing waits for the server's answer. Their files go after
@@ -293,6 +301,7 @@ final class AccountStore {
         switch decision {
         case .removeNow:
             try removeOutboxOperations(for: item.localID)
+            try removeLocalOnlyMark(ofRemoved: item.localID)
             context.delete(item)
             if let orphanedScan {
                 try dropPendingBean(orphanedScan)
@@ -315,7 +324,7 @@ final class AccountStore {
     /// Queues the create of an item made on the device. A brew whose rating is not on the scale
     /// of its `vocabularyVersion` throws instead (`checkRatingScale`, M2-T137).
     private func enqueueCreate<Model: SyncTracked>(of item: Model) throws {
-        if item.syncState == .pendingCreate {
+        if item.syncState == .pendingCreate, try !isLocalOnly(item) {
             if let brew = item as? StoredBrew {
                 try brew.checkRatingScale()
             }

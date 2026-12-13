@@ -4,6 +4,7 @@
 - Date: 2026-12-09
 - Decided by: lead (ADR 0014), task M12-T17, on the owner's request of 2026-12-07 and the research report sections D and E (report decision 4: which new features are paid); the owner may change any point
 - Note: the backlog says "ADR 0078 at planning time"; 0078 is the coach, so this is 0083.
+- 2026-12-10: [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md) is one knowing exception to point (c), by the owner's decision: the CoffeeDB paths (free in dev only, off in prod) become paid; saved coffees keep their name.
 
 ## Context
 At launch the community numbers are empty (ADR 0079: shown from 3 distinct raters) and the paid tier (3.99 EUR a month or 29.99 EUR a year, ADR 0077) is mostly community features. A subscriber in the first weeks would pay for nothing visible. The 30-day trial (ADR 0039, 0046) has to show value from the person's own brews. Docs/03 and docs/08 keep "own statistics, export and sync" free.

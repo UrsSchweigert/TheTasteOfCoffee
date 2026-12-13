@@ -3,8 +3,9 @@
 # - The iOS sources must not contain a control that accepts typed text, except
 #   TextEditor/TextField in the two files listed in allowed_text_files (ADR 0043,
 #   0044) and a TextField (no TextEditor) in the one file of the bag-name input
-#   directory (ADR 0058). CHECK_NO_FREE_TEXT_ROOT overrides the repo root (used by
-#   the test).
+#   directory (ADR 0058), and a TextField (no TextEditor) in the one file of the
+#   nearby filter, ios/Cupmark/Nearby/NearMeSearchField.swift (ADR 0097). CHECK_NO_FREE_TEXT_ROOT
+#   overrides the repo root (used by the test).
 # - contracts/openapi.yaml must not contain a string without enum, pattern
 #   or format (plus the other API lint rules, see contracts/README.md).
 #   This needs Node 22 and `npm ci` in contracts/.
@@ -33,6 +34,9 @@ allowed_text_files=(
 # The one-line name of a bag, kept on the device only (ADR 0058): the one input
 # file of ios/Cupmark/BagName/, and only a TextField there.
 one_line_file="ios/Cupmark/BagName/BagNameField.swift"
+# The filter of "Roasters near you" (ADR 0097): a typed string that only filters the list on the phone, kept nowhere.
+# The one input file of ios/Cupmark/Nearby/ (no other file there may hold a text field), and only a TextField there.
+nearby_filter_file="ios/Cupmark/Nearby/NearMeSearchField.swift"
 
 # ---- iOS sources ----
 if [ ! -d "$ios_dir" ]; then
@@ -51,13 +55,13 @@ else
     for allowed in "${allowed_text_files[@]}"; do
       if [ "$rel" = "$allowed" ]; then use="$allowed_pattern"; fi
     done
-    if [ "$rel" = "$one_line_file" ]; then use="$one_line_pattern"; fi
+    if [ "$rel" = "$one_line_file" ] || [ "$rel" = "$nearby_filter_file" ]; then use="$one_line_pattern"; fi
     if found=$(grep -nE "$use" "$file"); then
       matches+="$(printf '%s\n' "$found" | sed "s|^|$rel:|")"$'\n'
     fi
   done < <(find "$ios_dir" -type f -name '*.swift' -print0 | sort -z)
   if [ -n "$matches" ]; then
-    echo "check-no-free-text: FAILED. Typed-text controls are not allowed (only TextEditor/TextField in: ${allowed_text_files[*]}; only TextField in: $one_line_file):"
+    echo "check-no-free-text: FAILED. Typed-text controls are not allowed (only TextEditor/TextField in: ${allowed_text_files[*]}; only TextField in: $one_line_file and $nearby_filter_file):"
     printf '%s' "$matches"
     failed=1
   else

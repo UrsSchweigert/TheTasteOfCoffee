@@ -191,11 +191,15 @@ final class APITypesTests: XCTestCase {
             coffeedbUrl: coffeeUrl
         )
         let coffeePage = API.CatalogueCoffeePage(items: [coffee], nextCursor: "page_7")
-        let dailyItem = API.CatalogueDailyItem(coffee: coffee, roaster: roasterSummary)
+        let candidate = API.HighlightLookCandidate(catalogueCoffeeId: id(1), imageId: id(2))
+        let dailyItem = API.CatalogueDailyItem(coffee: coffee, roaster: roasterSummary, lookUnchecked: true)
         let daily = API.CatalogueDaily(
             date: try day("2026-12-08"),
             nextChangeAt: try timestamp("2026-12-09T00:00:00.000Z"),
-            coffees: [dailyItem]
+            coffees: [dailyItem],
+            countryId: id(3),
+            isDefaultList: false,
+            lookCandidates: [candidate]
         )
         let coffeeDetail = API.CatalogueCoffeeDetail(
             catalogueCoffeeId: id(9),
@@ -390,6 +394,8 @@ final class APITypesTests: XCTestCase {
         all.append(coffee)
         all.append(coffeePage)
         all.append(dailyItem)
+        all.append(candidate)
+        all.append(API.LookResultReport(result: .good))
         all.append(daily)
         all.append(coffeeDetail)
         all.append(curated)
@@ -484,7 +490,7 @@ final class APITypesTests: XCTestCase {
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
             API.CatalogueCoffee.self, API.CatalogueCoffeePage.self, API.CatalogueCoffeeDetail.self,
-            API.CatalogueDailyItem.self, API.CatalogueDaily.self,
+            API.CatalogueDailyItem.self, API.CatalogueDaily.self, API.HighlightLookCandidate.self, API.LookResultReport.self,
             API.BeanCurated.self, API.CuratedMaker.self, API.CuratedMakerPage.self, API.CuratedCoffeePage.self,
             API.ContributorStatus.self, API.ContributorConsent.self,
             API.ContributionInput.self, API.Contribution.self, API.ContributionPage.self,

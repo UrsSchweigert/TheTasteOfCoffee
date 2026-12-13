@@ -17,6 +17,14 @@ import {
 import type { StageName } from './config.ts';
 import { CupmarkGitHubOidcStack, githubOidcImportMode, githubOidcProviderMode } from './github-oidc.ts';
 import { CupmarkStage } from './stage.ts';
+import {
+  SITE_CERTIFICATE_ARN_CONTEXT_KEY,
+  SITE_CUSTOM_DOMAIN_STAGE,
+  SITE_DOMAIN_CONTEXT_KEY,
+  isApexDomain,
+  isSiteCertificateArn,
+} from './site.ts';
+import type { SiteCustomDomain } from './site.ts';
 import type { BackendSettings, OpenFoodFactsSettings } from './api.ts';
 
 export interface BuildAppOptions {
@@ -157,6 +165,43 @@ export function checkDeployMode(app: App, settings: OpenFoodFactsSettings): Stag
   return value;
 }
 
+/**
+ * The prod site's names and certificate (M18-T7, ADR 0094 addendum 2), from the contexts
+ * `cupmark:siteDomain` and `cupmark:siteCertificateArn`. Neither: undefined (the default domain
+ * only). Otherwise the synth fails unless both are given, the synth is for `-c stage=prod` only,
+ * the domain is a lower-case apex and the ARN is an ACM certificate in us-east-1 of the prod
+ * account. The values are never echoed in an error: they are kept out of the repo and the logs.
+ */
+export function siteCustomDomain(
+  app: App,
+  stages: readonly StageName[],
+  env: Readonly<Record<string, string | undefined>>,
+): SiteCustomDomain | undefined {
+  const domainName = contextString(app, SITE_DOMAIN_CONTEXT_KEY);
+  const certificateArn = contextString(app, SITE_CERTIFICATE_ARN_CONTEXT_KEY);
+  if (domainName === undefined && certificateArn === undefined) return undefined;
+  const both = `-c ${SITE_DOMAIN_CONTEXT_KEY} and -c ${SITE_CERTIFICATE_ARN_CONTEXT_KEY}`;
+  if (domainName === undefined || certificateArn === undefined) {
+    throw new Error(`The site's domain needs both ${both} (the prod environment secrets SITE_DOMAIN and SITE_CERTIFICATE_ARN), or neither`);
+  }
+  if (stages.length !== 1 || stages[0] !== SITE_CUSTOM_DOMAIN_STAGE) {
+    throw new Error(`${both} are for -c ${STAGE_CONTEXT_KEY}=${SITE_CUSTOM_DOMAIN_STAGE} only; dev never gets a domain`);
+  }
+  if (!isApexDomain(domainName)) {
+    throw new Error(`Context "${SITE_DOMAIN_CONTEXT_KEY}" must be a lower-case apex domain (no scheme, no www., no dot at the end)`);
+  }
+  const account = stageAccount(app, SITE_CUSTOM_DOMAIN_STAGE, env);
+  if (account === undefined) {
+    throw new Error(`Context "${SITE_CERTIFICATE_ARN_CONTEXT_KEY}" needs the ${SITE_CUSTOM_DOMAIN_STAGE} account (-c ${accountContextKey(SITE_CUSTOM_DOMAIN_STAGE)}=<account id>)`);
+  }
+  if (!isSiteCertificateArn(certificateArn, account)) {
+    throw new Error(
+      `Context "${SITE_CERTIFICATE_ARN_CONTEXT_KEY}" must be arn:aws:acm:us-east-1:<the ${SITE_CUSTOM_DOMAIN_STAGE} account>:certificate/<uuid>`,
+    );
+  }
+  return { domainName, certificateArn };
+}
+
 export function buildApp(options: BuildAppOptions = {}): CupmarkApp {
   // analyticsReporting false: no AWS::CDK::Metadata resource (library usage telemetry).
   const app = new App({ analyticsReporting: false, ...options.appProps });
@@ -164,8 +209,17 @@ export function buildApp(options: BuildAppOptions = {}): CupmarkApp {
   const openFoodFacts = openFoodFactsSettings(app);
   checkDeployMode(app, openFoodFacts);
   const backend = backendSettings(app);
-  const stages = selectedStages(app).map(
-    (stage) => new CupmarkStage(app, { stage, account: stageAccount(app, stage, env), openFoodFacts, backend }),
+  const selected = selectedStages(app);
+  const site = siteCustomDomain(app, selected, env);
+  const stages = selected.map(
+    (stage) =>
+      new CupmarkStage(app, {
+        stage,
+        account: stageAccount(app, stage, env),
+        openFoodFacts,
+        backend,
+        siteCustomDomain: stage === SITE_CUSTOM_DOMAIN_STAGE ? site : undefined,
+      }),
   );
   const githubOidc =
     app.node.tryGetContext(STAGE_CONTEXT_KEY) === undefined

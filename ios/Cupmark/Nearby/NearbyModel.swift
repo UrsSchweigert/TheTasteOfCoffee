@@ -13,6 +13,8 @@ final class NearbyModel {
     /// The tiles of the roaster strip: Apple Maps places and CoffeeDB roasters, mixed (M7-T122). `roasters` is the
     /// state of Apple's search alone.
     private(set) var roasterEntries: [NearbyRoasterEntry] = []
+    /// A search is running (M14-T48): Apple's searches, or the CoffeeDB read beside them, have not answered yet.
+    private(set) var isSearching = false
 
     /// The CoffeeDB side of the roaster strip; nil without an API client. Set by the title screen before it appears.
     @ObservationIgnored var catalogue: NearbyRoasterDirectory?
@@ -23,6 +25,8 @@ final class NearbyModel {
     var showsCoffeeShops: Bool { section == .strips && coffeeShops.isShown }
     /// Whether the nearby section shows anything: not when both strips are empty (M2-T89).
     var showsStrips: Bool { showsRoasters || showsCoffeeShops }
+    /// Whether what the section shows is final for now (M14-T48): no search is running, or there are no strips.
+    var isSettled: Bool { section != .strips || !isSearching }
 
     let settings: NearbySettingsModel
     @ObservationIgnored private let makeLocation: @MainActor () -> NearbyLocationProviding
@@ -39,6 +43,18 @@ final class NearbyModel {
     @ObservationIgnored private var applePool: [NearbyPlace] = []
     /// CoffeeDB's answer for the last search.
     @ObservationIgnored private var directoryRead: (read: NearbyDirectoryRead, position: NearbyCoordinate, radius: Int, resolved: [String: NearbyCoordinate])?
+    /// Where the CoffeeDB read of the running search is (M14-T48).
+    @ObservationIgnored private var catalogueState = CatalogueState.none
+    /// Apple's searches of the running search have answered.
+    @ObservationIgnored private var appleAnswered = false
+
+    private enum CatalogueState {
+        /// No CoffeeDB side (no client), or not asked yet.
+        case none
+        case pending
+        case read
+        case failed
+    }
     /// What the strips on screen were searched with, to search again only when it changed or got old.
     @ObservationIgnored private var searched: (roaster: Vocabulary.RoasterRadius, shop: Vocabulary.CoffeeShopRadius, at: Date)?
 
@@ -93,6 +109,7 @@ final class NearbyModel {
         task = nil
         catalogueTask?.cancel()
         catalogueTask = nil
+        isSearching = false
     }
 
     private func update() {
@@ -118,12 +135,23 @@ final class NearbyModel {
         catalogueTask?.cancel()
         applePool = []
         directoryRead = nil
-        roasterEntries = []
+        // The same choices searched again because the last search got old (M14-T48): the strips keep what they show
+        // until the new answer is in, so the screen does not fall back to "searching" and jump. Other choices, or a
+        // strip that failed, start from "searching" as before.
+        let keepsShown = searched.map { last in
+            last.roaster == settings.roasterRadius && last.shop == settings.coffeeShopRadius
+        } ?? false
         let roasterRadius = settings.roasterRadius
         let shopRadius = settings.coffeeShopRadius
         searched = (roasterRadius, shopRadius, now())
-        roasters = .searching
-        coffeeShops = .searching
+        isSearching = true
+        appleAnswered = false
+        catalogueState = .none
+        if !keepsShown || NearbyModel.isFailed(roasters) || NearbyModel.isFailed(coffeeShops) {
+            roasterEntries = []
+            roasters = .searching
+            coffeeShops = .searching
+        }
         let location = self.location
         let searcher = searcher
         task = Task { [weak self] in
@@ -157,12 +185,21 @@ final class NearbyModel {
     /// CoffeeDB, beside Apple's search: whatever goes wrong (off, offline, 429, 503) leaves the strip as Apple has it.
     private func readCatalogue(around position: NearbyCoordinate, radiusMeters: Int) {
         guard let catalogue else { return }
+        catalogueState = .pending
         catalogueTask = Task { [weak self] in
-            guard let read = try? await catalogue.read(around: position, radiusMeters: Double(radiusMeters)), !Task.isCancelled else {
+            guard let read = try? await catalogue.read(around: position, radiusMeters: Double(radiusMeters)) else {
+                if !Task.isCancelled {
+                    self?.catalogueFailed()
+                }
+                return
+            }
+            guard !Task.isCancelled else {
                 return
             }
             self?.directoryRead = (read, position, radiusMeters, [:])
             await self?.mix()
+            self?.catalogueState = .read
+            self?.updateSearching()
             let resolved = await catalogue.resolveTowns(reads: read.reads, table: read.table, ownCountryCode: read.ownCountryCode)
             guard !resolved.isEmpty, !Task.isCancelled else { return }
             self?.directoryRead = (read, position, radiusMeters, resolved)
@@ -205,16 +242,45 @@ final class NearbyModel {
     private func finish(roasters: NearbyStripContent, coffeeShops: NearbyStripContent, applePool: [NearbyPlace] = []) {
         self.applePool = applePool
         if case .places(let places) = roasters {
-            // At once, with the CoffeeDB tiles added by `mix()`; without them these are the strip.
-            if directoryRead == nil {
+            // At once, with the CoffeeDB tiles added by `mix()`; without them these are the strip. While a refresh's
+            // CoffeeDB read is still out, the mixed tiles on screen stay until `mix()` replaces them (M14-T48).
+            if directoryRead == nil, catalogueState != .pending || roasterEntries.isEmpty {
                 roasterEntries = places.map(NearbyRoasterEntry.apple)
             }
+        } else if directoryRead == nil, catalogueState != .pending {
+            roasterEntries = []
         }
         self.roasters = roasters
         self.coffeeShops = coffeeShops
+        appleAnswered = true
+        updateSearching()
         // A failed search is tried again the next time the screen appears.
         if case .failed = roasters { searched = nil }
         if case .failed = coffeeShops { searched = nil }
+    }
+
+    /// The CoffeeDB read failed (off, offline, 429, 503): the strip is Apple's alone.
+    private func catalogueFailed() {
+        catalogueState = .failed
+        if directoryRead == nil, appleAnswered {
+            if case .places(let places) = roasters {
+                roasterEntries = places.map(NearbyRoasterEntry.apple)
+            } else {
+                roasterEntries = []
+            }
+        }
+        updateSearching()
+    }
+
+    private func updateSearching() {
+        isSearching = !appleAnswered || catalogueState == .pending
+    }
+
+    private static func isFailed(_ content: NearbyStripContent) -> Bool {
+        if case .failed = content {
+            return true
+        }
+        return false
     }
 
     private nonisolated static func run(

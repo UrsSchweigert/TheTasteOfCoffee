@@ -55,6 +55,8 @@ final class APIClient: Sendable {
     /// The `limit` range of `GET /roasters` alone: pages of up to 200, one CoffeeDB source page (contract 0.24.0, ADR 0070
     /// point 3.4). Every other list keeps `limitRange`.
     static let roasterLimitRange = 1...200
+    /// The `look_limit` range of `GET /catalogue_daily` (contract 0.32.0, M7-T162; 1 to 100 before). Only the Test data row asks.
+    static let lookLimitRange = 1...300
     /// `allPages` gives up with `invalidResponse` after this many pages, 100,000 items at
     /// `pageLimit`, so a faulty server cannot keep it paging.
     static let maxPages = 1_000
@@ -149,9 +151,12 @@ final class APIClient: Sendable {
             return .notFound
         case 429:
             return .throttled(retryAfterSeconds: response.retryAfterSeconds)
-        case 503:
+        case 500...599:
+            // Any 5xx is this one picture only (M7-T157): the server could not make it now (a write that kept racing, a
+            // fetch that failed). It never pauses the other pictures.
             return .unavailable
         default:
+            // Any other status is an answer too (for example 400 or 401): the loader shows the placeholder for this picture.
             throw APIError(status: response.status)
         }
     }
@@ -250,10 +255,29 @@ final class APIClient: Sendable {
         return try decode(API.CatalogueCoffeePage.self, from: data)
     }
 
-    /// `GET /catalogue_daily` (M7-T102, ADR 0073): up to three coffees of the day. No query, no body.
-    func getCatalogueDaily() async throws -> API.CatalogueDaily {
-        let data = try await send(.getCatalogueDaily)
+    /// `GET /catalogue_daily` (M7-T102, ADR 0073): up to three coffees of the day. No body.
+    /// `countryID` is the optional `country_id` query (since 0.29.0); the app sends none where it has no country signal.
+    /// `lookLimit` is the optional `look_limit` query (since 0.31.0, M7-T150; 1 to 300 since 0.32.0, M7-T162): only the Test
+    /// data row asks for it (100, then up to 300 with "Next 100"); every other caller sends none and gets the default of 30.
+    func getCatalogueDaily(countryID: ResourceID? = nil, lookLimit: Int? = nil) async throws -> API.CatalogueDaily {
+        var query: [URLQueryItem] = []
+        if let countryID {
+            query.append(URLQueryItem(name: "country_id", value: countryID.rawValue))
+        }
+        if let lookLimit {
+            guard Self.lookLimitRange.contains(lookLimit) else {
+                throw APIError.invalidRequest
+            }
+            query.append(URLQueryItem(name: "look_limit", value: String(lookLimit)))
+        }
+        let data = try await send(.getCatalogueDaily, query: query)
         return try decode(API.CatalogueDaily.self, from: data)
+    }
+
+    /// `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` (M7-T146, ADR 0095 addendum, paid): one closed fact, good or
+    /// poor. Answers 204; 403, 404 and 429 throw the `APIError` of the status.
+    func putCatalogueCoffeeLookResult(_ catalogueCoffeeID: ResourceID, result: API.HighlightQuality) async throws {
+        _ = try await send(.putCatalogueCoffeeLookResult, path: ["catalogue_coffee_id": catalogueCoffeeID], body: encode(API.LookResultReport(result: result)))
     }
 
     /// `GET /catalogue_coffees/{catalogue_coffee_id}`. `beanId` is set when a bean exists.

@@ -43,5 +43,32 @@ struct BrewSheet: View {
                 )
             }
         }
+        // The brew form is a drawer that slides up (M14-T69). The rating after the save keeps the sheet it always had.
+        .modifier(BrewDrawerPresentation(isDrawer: isDrawer))
+    }
+
+    /// Whether the sheet shows the brew form as the drawer (the form before the save).
+    private var isDrawer: Bool {
+        if case .brewing = flow.phase {
+            return true
+        }
+        return false
+    }
+}
+
+/// The drawer's sheet (M14-T69): a detent that leaves a transparent band at the top, and the light birch wood in a frame as
+/// the sheet's background. Applied only while the brew form shows; the rating sheet keeps the system's presentation.
+private struct BrewDrawerPresentation: ViewModifier {
+    let isDrawer: Bool
+
+    func body(content: Content) -> some View {
+        if isDrawer {
+            content
+                .presentationDetents([.fraction(Theme.Drawer.detentFraction), .large])
+                .presentationBackground { DrawerWoodBackground() }
+                .presentationCornerRadius(Theme.Drawer.cornerRadius)
+        } else {
+            content
+        }
     }
 }

@@ -20,6 +20,8 @@ enum UITestNearbyMode: String, CaseIterable, Sendable {
     case uneven
     /// Location allowed; the searches fail (offline).
     case error
+    /// Location allowed; as `places`, but the first café search fails (offline) and every later one answers (M14-T80).
+    case cafesFlaky = "cafes-flaky"
     /// Location refused: the permission tile.
     case denied
     /// Location not asked yet and the app has not asked: the permission tile, and no prompt until its button is
@@ -71,6 +73,32 @@ final class FakeNearbyLocation: NearbyLocationProviding {
     }
 }
 
+/// The fixture, except that the first café search of "Roasters near you" fails (offline) and every later one answers
+/// (M14-T80): the cafés switch shows its failure line and the next switch on lists the cafés. That screen asks for cafés
+/// farther than the home strip's largest distance (2 km), so the home strip's own café search does not use up the failure.
+final class FlakyCafeSearch: NearbyPlaceSearching, @unchecked Sendable {
+    private let lock = NSLock()
+    private var cafeSearches = 0
+    private let answers: FakeNearbySearch
+
+    init(answers: FakeNearbySearch = .fixture) {
+        self.answers = answers
+    }
+
+    func search(kind: NearbyKind, around: NearbyCoordinate, radiusMeters: Int) async throws -> [NearbyPlace] {
+        if kind == .coffeeShop, radiusMeters > 2000 {
+            let first = lock.withLock { () -> Bool in
+                cafeSearches += 1
+                return cafeSearches == 1
+            }
+            if first {
+                throw NearbySearchError.failure(.offline)
+            }
+        }
+        return try await answers.search(kind: kind, around: around, radiusMeters: radiusMeters)
+    }
+}
+
 /// A fixed search (`NearbyPlaceSearching`): the same answer to every call of a kind, or an error.
 struct FakeNearbySearch: NearbyPlaceSearching {
     var places: [NearbyKind: [NearbyPlace]]
@@ -87,7 +115,8 @@ struct FakeNearbySearch: NearbyPlaceSearching {
     /// (the default radius is 50 km) and 150 / 700 / 400 for the coffee shops (default 1 km).
     static let fixture = FakeNearbySearch(places: [
         .roaster: [
-            place(.roaster, "Fixture Roastery B", 20_000),
+            // Carries a website (M14-T71): the list shows its link row, the one a UI test taps.
+            place(.roaster, "Fixture Roastery B", 20_000, website: URL(string: "https://roastery.example/fixture")),
             place(.roaster, "Fixture Roastery A", 1_200),
             place(.roaster, "Fixture Roastery C", 8_000),
         ],
@@ -103,7 +132,7 @@ struct FakeNearbySearch: NearbyPlaceSearching {
         .roaster: [
             place(.roaster, "Fixture Roastery A", 1_200),
             NearbyPlace(
-                id: "mixed-potsdam", kind: .roaster, name: "Cupmark Potsdam Kaffeer\u{00F6}sterei GmbH", address: "Fixture Street 2", city: "Potsdam",
+                id: "mixed-potsdam", kind: .roaster, name: "Mokiva Potsdam Kaffeer\u{00F6}sterei GmbH", address: "Fixture Street 2", city: "Potsdam",
                 coordinate: NearbyCoordinate(latitude: 52.40, longitude: 13.06), distanceMeters: 27_000, mapItemIdentifier: "FIXTUREMixedPotsdam"
             ),
         ],
@@ -141,7 +170,7 @@ struct FakeNearbySearch: NearbyPlaceSearching {
         ],
     ], error: nil)
 
-    fileprivate static func place(_ kind: NearbyKind, _ name: String, _ distance: Double, city: String = "Fixture City") -> NearbyPlace {
+    fileprivate static func place(_ kind: NearbyKind, _ name: String, _ distance: Double, city: String = "Fixture City", website: URL? = nil) -> NearbyPlace {
         NearbyPlace(
             id: name,
             kind: kind,
@@ -151,7 +180,8 @@ struct FakeNearbySearch: NearbyPlaceSearching {
             coordinate: NearbyCoordinate(latitude: 52.52, longitude: 13.405),
             distanceMeters: distance,
             // A raw `MKMapItem.Identifier`-shaped value, so the tile opens its sheet with the note row (M4-T20).
-            mapItemIdentifier: "FIXTURE" + name.filter { character in character.isLetter || character.isNumber }
+            mapItemIdentifier: "FIXTURE" + name.filter { character in character.isLetter || character.isNumber },
+            website: website
         )
     }
 }
@@ -163,6 +193,13 @@ extension NearbyServices {
         let settings = NearbySettingsModel(settings: UITestFixtures.nearbySettings(shown: mode != nil))
         let search: FakeNearbySearch
         let authorization: NearbyAuthorization
+        if mode == .cafesFlaky {
+            return NearbyServices(
+                settings: settings,
+                makeLocation: { FakeNearbyLocation(authorization: .allowed, grantsOnRequest: true) },
+                search: FlakyCafeSearch()
+            )
+        }
         switch mode {
         case .places, .none:
             search = .fixture
@@ -184,6 +221,10 @@ extension NearbyServices {
             authorization = .allowed
         case .error:
             search = FakeNearbySearch(places: [:], error: .failure(.offline))
+            authorization = .allowed
+        case .cafesFlaky:
+            // Returned above with its own search.
+            search = .fixture
             authorization = .allowed
         case .denied:
             search = .fixture

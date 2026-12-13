@@ -111,7 +111,7 @@ function swiftFiles(dir) {
 // ---- The palette: named colour sets and their contrast (ADR 0032) ----
 
 export const ASSETS_DIR = join(APP_DIR, 'Assets.xcassets');
-export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'Cream', 'Espresso', 'Amber'];
+export const COLOUR_NAMES = ['AccentColor', 'OnAccent', 'FormBackground', 'ListBackground', 'Surface', 'TextPrimary', 'TextSecondary', 'SwipeAction', 'SwipeActionSecondary', 'SwipeActionDestructive', 'ErrorText', 'AverageMarker', 'Cream', 'Espresso', 'Amber', 'Busy'];
 export const APPEARANCES = ['light', 'dark'];
 /** Minimum WCAG 2.x contrast ratio for normal text and for controls the ADR lists. */
 export const MIN_CONTRAST = 4.5;
@@ -176,11 +176,15 @@ export const IMAGES = {
   pillAmber: { darkest: [201, 124, 45], lightest: [252, 212, 99] },
   bagLabel: { darkest: [213, 196, 153], lightest: [244, 231, 199] },
   bagArt: { lightest: [251, 244, 218] },
+  // The brew drawer's light birch wood (M14-T69, replaced by M14-T79, ADR 0032 addendum 2026-12-13): the whole picture
+  // `DrawerWood` (1024x1024), measured with numpy over every pixel of the saved JPEG (darkest and lightest by luminance).
+  // Text on it sits on the espresso note plate (`marblePlate`); dark text on the bare wood is checked on its darkest pixel.
+  drawerWood: { darkest: [163, 140, 106], lightest: [254, 235, 202] },
 };
 /** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
 export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
 /** The opacities `Theme.swift` declares, by constant name. */
-export const OPACITY_NAMES = ['marblePlateOpacity', 'nearbyScrimOpacity', 'bagBackdropDimOpacity', 'seeThroughCardOpacity'];
+export const OPACITY_NAMES = ['marblePlateOpacity', 'bagBackdropDimOpacity', 'seeThroughCardOpacity'];
 /**
  * What the bag screen really draws behind its plates (M2-T177, M2-T196): a blurred picture of the bag as the
  * shelf draws it (the stock art or the look made from the person's photo, so any colour), under a layer of
@@ -213,6 +217,9 @@ export function imagePairings(sets, opacities = readOpacities()) {
       // Cream text on the espresso plate over the marble (headers, page dots), and with Reduce
       // Transparency (an opaque plate).
       out.push({ label: `Cream on the marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
+      // The white signature (M14-T51, `BrandSignature`, never recoloured) on the same plate: its own colours are white,
+      // a graphic kept at the 4.5:1 of the text pairings as the margin (`ThemeColourTests`).
+      out.push({ label: `White signature on the marble plate, ${pixel} marble pixel (${mode})`, ratio: contrastRatio([1, 1, 1], mix(sets.Espresso[mode], marble, opacities.marblePlateOpacity)) });
       // The footers, notes and plain headers (sectionNotePlate, M2-T79) and the A to Z index are this same plate.
       // The gear at the top right (M2-T60) is the cream icon on the same plate, in a circle, over the marble.
       // The cream cup shot picture in the gallery link of the photo section header (the header of the old photo grid, M2-T86; the grid is gone, M14-T38) sits on the same marble plate: this pairing covers it.
@@ -247,6 +254,11 @@ export function imagePairings(sets, opacities = readOpacities()) {
     for (const [name, pixel] of [['bag art', IMAGES.bagArt.lightest], ['marble', IMAGES.marble.lightest]]) {
       out.push({ label: `Cream default-bag star on its marble plate, lightest ${name} pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], unit(pixel), opacities.marblePlateOpacity)) });
     }
+    // The brew drawer (M14-T69, light wood since M14-T79): cream text on the espresso note plate over the wood (the worst pixel
+    // is the lightest), and espresso on the bare wood (the worst pixel is the darkest), which the drawer never writes on
+    // (checked for any text that might).
+    out.push({ label: `Cream on the espresso note plate over the drawer wood, lightest pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], unit(IMAGES.drawerWood.lightest), opacities.marblePlateOpacity)) });
+    out.push({ label: `Espresso on the bare drawer wood, darkest pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.drawerWood.darkest)) });
     // coffeeDB's white logo mark sits on the opaque espresso tile of a More Artisans row (M7-T140).
     out.push({ label: `White coffeeDB mark on its espresso tile (${mode})`, ratio: contrastRatio([1, 1, 1], sets.Espresso[mode]) });
     out.push({ label: `Cream on the opaque plate and the title bar (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
@@ -269,10 +281,9 @@ export function imagePairings(sets, opacities = readOpacities()) {
         ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], sets[background][mode], opacities.marblePlateOpacity)),
       });
     }
-    // The nearby tile (M2-T89): cream name and city on the espresso scrim over a photo. The photo is not measured; the
-    // worst case is a pure white pixel under the scrim's weakest end, so any photo passes. The amber bean beside the text
-    // sits in the source tile of opaque espresso (cream or white on it, `ICON_FAMILIES`).
-    out.push({ label: `Cream on the nearby tile scrim over a white pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], [1, 1, 1], opacities.nearbyScrimOpacity)) });
+    // The nearby tiles (M2-T89, M14-T65): the roast photo keeps its colour with no scrim and no plate. The cream text sits
+    // on the photo under a soft shadow (`nearbyTextShadow()`, the lead's choice of 2026-12-12). Text over a photo cannot be
+    // computed from the pixels here, so no pairing is listed for it; the legibility is judged on the device.
   }
   return out;
 }
@@ -358,8 +369,20 @@ export const NON_TEXT_MIN_CONTRAST = 3;
 export function systemRedGraphics(sets) {
   return APPEARANCES.map((mode) => ({ label: `System red delete icon on Surface (${mode}), non-text lower bound`, ratio: contrastRatio(unit(SYSTEM_RED[mode]), sets.Surface[mode]) }));
 }
+/**
+ * `Busy` (M14-T62, owner 2026-12-11): the one accent for loading or waiting states only, never decoration. Used for the
+ * ghost outline and shimmer of a bag whose look is still made. A mid teal: a light teal cannot reach 3:1 on both the
+ * espresso fill and cream, so the lower bound is 3:1 on espresso and on cream (WCAG 1.4.11, non-text). Not checked on
+ * kraft (about 1.7:1 there): the ghost sits on a dark fill, which is the case that matters.
+ */
+export function busyGraphics(sets) {
+  return APPEARANCES.flatMap((mode) => [
+    { label: `Busy on Espresso (${mode}), non-text lower bound`, ratio: contrastRatio(sets.Busy[mode], sets.Espresso[mode]) },
+    { label: `Busy on Cream (${mode}), non-text lower bound`, ratio: contrastRatio(sets.Busy[mode], sets.Cream[mode]) },
+  ]);
+}
 export function graphicsProblems(sets) {
-  return systemRedGraphics(sets).filter(({ ratio }) => ratio < NON_TEXT_MIN_CONTRAST).map(({ label, ratio }) => `${label} is ${ratio.toFixed(2)}:1, below ${NON_TEXT_MIN_CONTRAST}:1`);
+  return [...systemRedGraphics(sets), ...busyGraphics(sets)].filter(({ ratio }) => ratio < NON_TEXT_MIN_CONTRAST).map(({ label, ratio }) => `${label} is ${ratio.toFixed(2)}:1, below ${NON_TEXT_MIN_CONTRAST}:1`);
 }
 
 /** Image pairings below 4.5:1, as printable lines. */

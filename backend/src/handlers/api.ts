@@ -31,7 +31,7 @@ import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
 import { feedbackLimitFromEnv } from '../api/feedback.ts';
 import { placementCapFromEnv } from '../api/placement-events.ts';
-import { ENV, cursorSignerFromParameterStore, lookupCapFromEnv } from '../api/config.ts';
+import { ENV, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
 import { environmentsFromEnv, productsFromEnv } from '../api/subscription.ts';
@@ -83,6 +83,18 @@ export interface PictureOverrides {
   readonly makeTile?: PictureServiceOptions['makeTile'];
 }
 
+/** `dailyCap` only when PICTURE_DAILY_CAP is valid; otherwise the service default (200). */
+function pictureCapOption(value: string | undefined): { dailyCap?: number } {
+  const dailyCap = pictureCapFromEnv(value);
+  return dailyCap === undefined ? {} : { dailyCap };
+}
+
+/** `lookReportDailyCap` only when LOOK_REPORT_DAILY_CAP is valid; otherwise the route's default (30). */
+function lookReportCapOption(value: string | undefined): { lookReportDailyCap?: number } {
+  const lookReportDailyCap = lookReportCapFromEnv(value);
+  return lookReportDailyCap === undefined ? {} : { lookReportDailyCap };
+}
+
 function build(overrides: PictureOverrides): Api | undefined {
   const tableName = process.env[ENV.tableName] ?? '';
   if (tableName === '') return undefined;
@@ -97,6 +109,7 @@ function build(overrides: PictureOverrides): Api | undefined {
     switchOn: picturesSwitch({ parameterName: process.env[ENV.picturesSwitchParameter], client: ssm }),
     store: coffeeDbStore,
     storage: s3PictureStorage(s3, process.env[ENV.picturesBucket]),
+    ...pictureCapOption(process.env[ENV.pictureDailyCap]),
     fetch: overrides.fetch ?? createPictureFetcher(),
     ...(overrides.makeTile === undefined ? {} : { makeTile: overrides.makeTile }),
     // The picture copies of the "New today" build count against the job's own cap (M7-T100).
@@ -130,12 +143,13 @@ function build(overrides: PictureOverrides): Api | undefined {
     },
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], ssm),
     coffeeDb: { lookup, kept: coffeeDbStore, picturesOn: () => pictures.enabled() },
+    lookReports: coffeeDbStore,
+    ...lookReportCapOption(process.env[ENV.lookReportDailyCap]),
     // "New today" (M7-T100; ADR 0073): on only with its own switch and the lookup switch.
     daily: createDailyService({
       source: lookup.daily,
       store: coffeeDbStore,
       dailyOn: dailySwitch({ parameterName: process.env[COFFEEDB_DAILY_SWITCH_PARAMETER_ENV], client: ssm }),
-      pictures,
     }),
     pictures,
     openFoodFacts: {

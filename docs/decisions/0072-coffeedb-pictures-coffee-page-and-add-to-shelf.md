@@ -3,6 +3,7 @@
 - Date: 2026-12-07
 - Status: accepted (lead, ADR 0014, on the planner's recommendation; no cloud cost). Production use waits for the lawyer (#37) and CoffeeDB's written reply (#242), as the lookup itself does (ADR 0067). Owner points are under "For the owner". None blocks the dev work.
 - Decided by: owner (the requests below, 2026-12-07); lead (the design, ADR 0014).
+- 2026-12-10: [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md): the coffee page, "Add to shelf" and `GET /catalogue_pictures/{image_id}` need paid access; the picture function checks the entitlement too.
 - Amends: ADR 0067 (the addendum of 2026-12-05 "Coffees picked from CoffeeDB have no picture for now", and "No image is copied or re-hosted" stays true) and ADR 0070 point 2.3 (the roaster page is no longer one tap target per coffee and is no longer without a way to save).
 
 ## Context
@@ -244,3 +245,28 @@ No owner cost decision is needed.
 - **Owner decision (2026-12-09).** A CoffeeDB picture is accepted at any realistic size; only a user's uploaded photos are size-limited (they are resized on the phone; their limits are not touched). The owner approved `sharp`, unmodified, as a prebuilt binary, for the CoffeeDB picture function only (CLAUDE.md asks for the owner for a non-permissive dependency).
 - **What changed (ADR 0090).** `GET /catalogue_pictures/{image_id}` moves to its own function (`cupmark-<stage>-pictures`, arm64, 1024 MB, 20 s), which fetches up to 50 MiB within 8 s and makes the tile with sharp (libvips shrink-on-load) for pictures up to 200 million pixels. The API function stays at 256 MB (a plain raise would have cost every API request four times as much per millisecond; docs/06 assumes 256 MB). The pure-JavaScript maker and its memory guard stay in the API function and the nightly job for the "New today" warm-up, and as the fallback of ADR 0090. Everything else of option A2 (the switch, the 24-hour rule, the cap, the SSRF guard, the tile of 320 pixels and about 30 KB, the stripping) is unchanged; the contract is unchanged.
 - **Expected effect.** `image_too_big` only above 200 megapixels (practically never); what remains are `fetch_too_large` (over 50 MiB), `fetch_timeout`, `image_decode` and `image_not_image`. Measured after the dev deploy.
+
+## Addendum (2026-12-11): dev picture cap
+
+- **Owner decision.** The daily per-account CoffeeDB picture cap is 1000 on the dev stage, for testing; prod stays at the default 200. Set per stage as `PICTURE_DAILY_CAP` on the API function (`STAGE_SETTINGS.dev.pictureDailyCap`); prod sets no such variable. An invalid value falls back to 200.
+
+## Addendum 2026-12-11 (M7-T161): the shelf bag shows the whole picture, and a 404 re-reads the coffee once
+
+Lead, under ADR 0014, on the owner's build 111 report (a catalogue coffee with a fallback look showed no picture on the shelf). No change to what is stored: nothing of a picture is written to the device or the store, and no field is added to the API.
+
+1. **The shelf bag of a catalogue coffee** draws the whole picture on the stock bag when its look has no front, is a fallback look or is poor (no look at all, or colours only), as the coffee page and the "New today" cards already do. A good look keeps its front. The whole picture is held in memory by the bag library (`BagLookLibrary.photo(of:)`), ends with the store and is never written.
+2. **The page's whole picture is taken over** by the shelf bag, as its good look already was (M7-T158), so the picture is not read a second time.
+3. **A 404 for a held picture id** (the server's copy expired, the id is gone): the held coffee answer is dropped and the coffee is read once more for a fresh id, and that picture is asked once more. At most once per coffee per session. Still 404 is the stock bag; a later app start asks again.
+4. **Limits unchanged**: 24 hours for a held coffee answer, the picture copy lives at most 24 hours on the server, paid access as ADR 0093.
+
+
+## Addendum 2026-12-11 (M14-T59): the look of a CoffeeDB picture kept on the phone for 24 hours
+
+- Decided by: owner (2026-12-11, "cached bags": the shelf took about 10 s to show 10 CoffeeDB bags, because the phone made each bag's look one at a time). Built by the lead under ADR 0014.
+- **The exception to point 4.** The memory-only rule of ADR 0072 (no CoffeeDB picture or look on the device's disk) gets one exception: the finished look of a CoffeeDB picture (`BagLookRecord`: colours, outline numbers, the cut label as a small image, the fallback flag) and, where the look has no front, the whole picture decoded small (JPEG, at most 320 pixels on its longest side). Nothing else of the picture is kept.
+- **Where and how long.** One entry per CoffeeDB coffee (named by a hash of the coffee id, with the picture id inside), in `Caches/CatalogueBagLooks`. Used for at most 24 hours from when it was made (the same limit as the server's copy and CoffeeDB's way-back reference); an older entry is deleted on the next read. The folder keeps to 30 MB, oldest first. Excluded from backup (folder and files), complete file protection. The system may purge the folder at any time; a miss makes the look again.
+- **Never in** the store, the outbox, a sync, an export, a log line or an API call. Deleted on sign-out, on account deletion (the account's caches) and by a fresh install.
+- **Switch.** `CatalogueBagLookCache.live` is on for Debug and TestFlight builds (a sandbox receipt, as the Test data gate, ADR 0091) and off for the App Store build, until the lawyer answers the question in `docs/design/privacy-lawyer-checklist.md` (section "Kept bag looks on the phone"). Switching on for the App Store build is a decision of its own (owner rule of 2026-12-10: build and test as if ok; prod stays gated).
+- **Read order.** A bag of a CoffeeDB coffee reads the kept entry before any network read: a valid entry is shown at once, with no picture request and no look work.
+- **Not changed.** Open Food Facts bags and own photos keep their paths (`BagLookStore`, in Application Support); no picture of CoffeeDB is copied to the server or to our bucket; ADR 0067 and 0093 apply as before.
+- **Key deviation, recorded.** The kept entry is named by the coffee id and holds the picture id it was made from. A shelf bag cannot know its picture id without a read, so the cache is read by coffee. A coffee whose picture changed within 24 hours keeps the old look until the entry expires (the server's own copy of the old picture id expires on the same clock).

@@ -15,6 +15,7 @@ import type { PictureFetchResult } from '../../src/pictures/fetcher.ts';
 import { createPictureService } from '../../src/pictures/service.ts';
 import type { PictureCopy, PictureStorage } from '../../src/pictures/store.ts';
 import { CoffeeDbStore } from '../../src/repository/coffeedb-store.ts';
+import { WriteConflictError } from '../../src/repository/errors.ts';
 import { COFFEE_ID, FAKE_KEY, OTHER_COFFEE_ID, ROASTER_SLUG, coffeeRecord, roasterRecord } from '../coffeedb/fixtures.ts';
 import { contains } from '../images/jpeg-fixtures.ts';
 import { busyPixels, jpegOf, withCameraMetadata } from '../pictures/picture-fixtures.ts';
@@ -58,6 +59,7 @@ class Bucket implements PictureStorage {
 interface Rig {
   readonly h: ReturnType<typeof harness>;
   readonly table: ConditionTable;
+  readonly coffeeStore: CoffeeDbStore;
   readonly clock: { now: number };
   readonly bucket: Bucket;
   readonly pictureFetches: string[];
@@ -65,7 +67,7 @@ interface Rig {
   readonly state: { pictures: boolean; coffeeRecords: Record<string, unknown>[]; pictureAnswer: PictureFetchResult };
 }
 
-function rig(options: { dailyCap?: number } = {}): Rig {
+function rig(options: { dailyCap?: number; retryDelayMs?: (retry: number) => number } = {}): Rig {
   const table = new ConditionTable();
   const clock = { now: T0 };
   const coffeeDbCalls: URL[] = [];
@@ -115,8 +117,9 @@ function rig(options: { dailyCap?: number } = {}): Rig {
     coffeeDb: { lookup, kept: coffeeStore, picturesOn: () => pictures.enabled() },
     pictures,
     now: () => new Date(clock.now),
+    retryDelayMs: options.retryDelayMs ?? (() => 0),
   });
-  return { h, table, clock, bucket, pictureFetches, coffeeDbCalls, state };
+  return { h, table, clock, bucket, pictureFetches, coffeeDbCalls, state, coffeeStore };
 }
 
 async function coffees(r: Rig): Promise<CatalogueCoffee[]> {
@@ -308,6 +311,37 @@ describe('GET /catalogue_pictures/{image_id}', () => {
     expect(r.table.get(`USER#${ALICE_SUB}`, 'PICTURE_DAILY#2026-12-07')?.pictures).toBe(1);
     expect(r.table.get(`USER#${ALICE_SUB}`, 'CDB_LOOKUPS#2026-12-07')?.lookups).toBeGreaterThan(0);
     expect(r.h.logs.at(-3)).toMatchObject({ status: 429, error: 'PictureCapReached' });
+  });
+
+  it('repeats a picture counter write that raced another, and serves the picture', async () => {
+    const r = rig();
+    await coffees(r);
+    const original = r.coffeeStore.reservePicture.bind(r.coffeeStore);
+    let conflicts = 2;
+    r.coffeeStore.reservePicture = (...args: Parameters<CoffeeDbStore['reservePicture']>) =>
+      conflicts-- > 0 ? Promise.reject(new WriteConflictError('raced')) : original(...args);
+    const response = await r.h.call('GET', `/catalogue_pictures/${IMAGE_ID}`);
+    expect(response.status).toBe(200);
+    expect(r.pictureFetches).toEqual([ADDRESS]);
+    expect(r.table.get(`USER#${ALICE_SUB}`, 'PICTURE_DAILY#2026-12-07')?.pictures).toBe(1);
+  });
+
+  it('answers 503, never 500, when the picture counter write keeps racing, and counts nothing', async () => {
+    const delays: number[] = [];
+    const r = rig({ retryDelayMs: (retry) => (delays.push(retry), 0) });
+    await coffees(r);
+    let calls = 0;
+    r.coffeeStore.reservePicture = (() => {
+      calls += 1;
+      return Promise.reject(new WriteConflictError('raced'));
+    });
+    const response = await r.h.call('GET', `/catalogue_pictures/${IMAGE_ID}`);
+    expect(response.status).toBe(503);
+    expect(response.result.body).toBeUndefined();
+    expect(calls).toBe(3);
+    expect(delays).toEqual([1, 2]);
+    expect(r.pictureFetches).toEqual([]);
+    expect(r.h.logs.at(-1)).toMatchObject({ operation: 'getCataloguePicture', status: 503, error: 'WriteConflictError' });
   });
 
   it('picture fetches never use the CoffeeDB budget or lookups', async () => {

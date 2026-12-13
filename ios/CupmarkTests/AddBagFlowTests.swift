@@ -78,6 +78,22 @@ final class AddBagFlowTests: XCTestCase {
         XCTAssertLessThanOrEqual(BagBurst.duration, 2)
     }
 
+    /// M14-T64: the order is scroll, then burst. The Home screen scrolls the shelf into view `scrollDelay` after the save
+    /// and the scroll takes `scrollDuration`; the particles start only after both, so they never fly off the bag's page.
+    func testTheBurstStartsOnlyAfterTheShelfHasScrolledIntoView() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        let burst = BagBurst.starting(for: UUID(), now: now)
+        let scrollIsOver = BagBurst.scrollDelay + BagBurst.scrollDuration
+        XCTAssertGreaterThanOrEqual(burst.start.timeIntervalSince(now), scrollIsOver)
+        XCTAssertEqual(burst.start.timeIntervalSince(now), BagBurst.afterScroll, accuracy: 0.0001)
+    }
+
+    /// M14-T64: the effect's state is dropped only after the burst is over (with a tail), never before.
+    func testTheEffectStateIsDroppedOnlyAfterTheBurstIsOver() {
+        XCTAssertEqual(BagBurst.endsAfterSave, BagBurst.afterScroll + BagBurst.duration + 0.5, accuracy: 0.0001)
+        XCTAssertGreaterThanOrEqual(BagBurst.endsAfterSave - BagBurst.afterScroll - BagBurst.duration, 0.5 - 0.0001)
+    }
+
     func testTheParticlesAreManyBeansAndSparklesThrownUp() {
         let particles = BagBurstParticle.make(count: 72)
         XCTAssertEqual(particles.count, 72)

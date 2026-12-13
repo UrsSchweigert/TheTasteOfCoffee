@@ -13,16 +13,26 @@ struct BagBurst: Equatable, Sendable {
     /// The highlight that replaces the particles with Reduce Motion, in seconds.
     static let highlightDuration: TimeInterval = 1.2
     /// Launch argument that skips the effect, so UI tests stay stable (not UI-test-only text, like the
-    /// carousel's `-CupmarkTilesPerPage`).
+    /// carousel's `-CupmarkTilesPerPage`). Since M14-T60 it also switches off the light pulse of a bag's pop-in
+    /// (`BagPopInStyle`): one switch for both, so the UI tests keep their screens still.
     static let skipArgument = "-CupmarkNoParticles"
 
     static var isSkippedByLaunch: Bool {
         ProcessInfo.processInfo.arguments.contains(skipArgument)
     }
 
-    /// The burst for a bag saved now, starting after the flow's close animation.
+    /// After the save, the Home screen waits this long for the add flow to close, then scrolls the shelf into view
+    /// (M14-T64, `ShelfScreen`). The scroll takes `scrollDuration` (none under Reduce Motion).
+    static let scrollDelay: TimeInterval = 0.7
+    static let scrollDuration: TimeInterval = 0.35
+    /// The burst starts once the scroll is over, so the new bag is on screen when its particles fly (M14-T64).
+    static let afterScroll: TimeInterval = scrollDelay + scrollDuration + 0.1
+    /// When the effect's state is dropped, counted from the save: once the burst is over, with a tail of 0.5 s (M14-T64).
+    static let endsAfterSave: TimeInterval = afterScroll + duration + 0.5
+
+    /// The burst for a bag saved now, starting once the shelf is in view (`afterScroll`).
     static func starting(for bagID: UUID, now: Date = Date()) -> BagBurst {
-        BagBurst(bagID: bagID, start: now.addingTimeInterval(0.4))
+        BagBurst(bagID: bagID, start: now.addingTimeInterval(afterScroll))
     }
 }
 
