@@ -110,7 +110,8 @@ final class RoastersNearMeUITests: XCTestCase {
         let berlin = app.buttons["nearby-roaster-\(berlinRoaster)"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(berlin, in: app, attempts: 25), "the CoffeeDB tile")
         XCTAssertGreaterThan(markPixels(in: berlin, white: true), 15, "the coffeeDB roaster's tile has coffeeDB's mark")
-        XCTAssertEqual(markPixels(in: berlin, white: false), 0, "not the drum")
+        // No pixel count for "not the drum" on the coffeeDB tile: since M14-T65 the photo is in full colour behind the
+        // tile, and its pale pixels reach the drum's cream range (348 on this tile, against 694 for the drum itself).
         let roaster = app.buttons.matching(identifier: "nearby-tile").matching(NSPredicate(format: "label BEGINSWITH %@", "Fixture Roastery")).firstMatch
         XCTAssertTrue(roaster.exists, "an Apple Maps roaster")
         XCTAssertGreaterThan(markPixels(in: roaster, white: false, leading: 10), 15, "the Apple Maps roaster has the drum")

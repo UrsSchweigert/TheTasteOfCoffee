@@ -58,11 +58,15 @@ struct ThemeIcon: View {
     /// A destructive row (delete account, remove other accounts): the system red, the documented exception of M2-T80,
     /// until the owner decides otherwise. Only the row family takes it.
     var isDestructive = false
+    /// A source tile at this share of its usual size (M14-T65): the nearby tiles draw their mark smaller
+    /// (`nearbyTileShare`). The mark keeps its clear space, because the whole tile scales.
+    var tileShare: CGFloat = 1
 
-    init(_ source: Source, family: Family, isDestructive: Bool = false) {
+    init(_ source: Source, family: Family, isDestructive: Bool = false, tileShare: CGFloat = 1) {
         self.source = source
         self.family = family
         self.isDestructive = isDestructive
+        self.tileShare = tileShare
     }
 
     var body: some View {
@@ -78,7 +82,7 @@ struct ThemeIcon: View {
         case .hero:
             ScaledIcon(source: source, spec: Self.heroSpec, tint: Self.tint(for: family))
         case .source(let origin):
-            SourceTile(source: source, origin: origin)
+            SourceTile(source: source, origin: origin, share: tileShare)
         case .brand:
             BrandMark(source: source)
         }
@@ -139,6 +143,9 @@ struct ThemeIcon: View {
     static let heroSpec = Spec(base: 40, style: .largeTitle, cap: 72)
     /// The source tile at the default text size (`CatalogueRowSource.tileSide`) and the largest factor it grows by.
     static let sourceSpec = Spec(base: CatalogueRowSource.tileSide, style: .footnote, cap: CatalogueRowSource.tileSide * 1.6)
+    /// The source tile of a nearby tile's mark, as a share of its usual size (M14-T65: the logo on the
+    /// photo tiles is about 70 % of the tile it had). The tile of a row or a page header is unchanged.
+    static let nearbyTileShare: CGFloat = 0.7
     /// The glyph of an Apple Maps (or other cream) source tile, as a share of the tile.
     static let sourceGlyphShare: CGFloat = 0.55
     /// The app's bean in the title row: 24 pt scaled with `.title3` up to 40.
@@ -257,10 +264,11 @@ private struct RowIcon: View {
 private struct SourceTile: View {
     let source: ThemeIcon.Source
     let origin: CatalogueRowSource
+    let share: CGFloat
     @ScaledMetric(relativeTo: .footnote) private var scale: CGFloat = 1
 
     var body: some View {
-        let factor = min(scale, ThemeIcon.sourceSpec.cap / ThemeIcon.sourceSpec.base)
+        let factor = min(scale, ThemeIcon.sourceSpec.cap / ThemeIcon.sourceSpec.base) * share
         let tile = ThemeIcon.sourceSpec.base * factor
         ZStack {
             switch origin {

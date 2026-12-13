@@ -393,7 +393,7 @@ struct PlaceNoteButton: View {
     }
 }
 
-/// A CoffeeDB roaster as a tile of the strip (M7-T122): the roaster mark, name and town on the same photo and scrim as an
+/// A CoffeeDB roaster as a tile of the strip (M7-T122): the roaster mark, name and town on the same full-colour photo as an
 /// Apple tile, and "Data by coffeeDB" linked to the record, its own target. A tap on the rest opens the roaster's page.
 struct NearbyCatalogueTile: View {
     let row: NearMeRow
@@ -413,17 +413,19 @@ struct NearbyCatalogueTile: View {
                 open()
             } label: {
                 HStack(spacing: 8) {
-                    CatalogueSourceMark()
+                    CatalogueSourceMark(tileShare: ThemeIcon.nearbyTileShare)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: row.roaster.name)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.cream)
+                            .nearbyTextShadow()
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         if let city = row.city {
                             Text(verbatim: city)
                                 .font(.caption2)
                                 .foregroundStyle(Theme.cream)
+                                .nearbyTextShadow()
                                 .lineLimit(1)
                         }
                     }
@@ -445,6 +447,7 @@ struct NearbyCatalogueTile: View {
                             .font(.caption2)
                             .underline()
                             .foregroundStyle(Theme.cream)
+                            .nearbyTextShadow()
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
@@ -453,6 +456,7 @@ struct NearbyCatalogueTile: View {
                     .accessibilityIdentifier("nearby-roaster-\(row.id)-credit")
                 }
                 PlaceNoteButton(noted: noted, identifier: "nearby-roaster-\(row.id)-note", tint: Theme.cream, open: openNote)
+                    .nearbyTextShadow()
             }
         }
         .frame(width: width, alignment: .leading)
@@ -481,7 +485,7 @@ struct NearbyCatalogueTile: View {
 }
 
 /// One place as a card (M2-T89): the source tile (the bean), the name and the city, on one of 50 roast photos chosen from the name,
-/// under an espresso scrim; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
+/// as cream text under a soft shadow on the full-colour photo; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
 /// reads them. The strings are untrusted map text, shown verbatim.
 struct NearbyTile: View {
     let place: NearbyPlace
@@ -506,16 +510,17 @@ struct NearbyTile: View {
                     Text(verbatim: place.name)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.cream)
+                        .nearbyTextShadow()
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     if !place.city.isEmpty {
                         Text(verbatim: place.city)
                             .font(.caption2)
                             .foregroundStyle(Theme.cream)
+                            .nearbyTextShadow()
                             .lineLimit(1)
                     }
                 }
-                Spacer(minLength: 0)
             }
             .frame(width: width, alignment: .leading)
             .padding(10)
@@ -542,34 +547,24 @@ struct NearbyTile: View {
     }
 }
 
-/// The background of a tile: the roast photo of the name (`NearbyRules.backgroundIndex`) filling the tile, under an
-/// espresso scrim that keeps the cream text above 4.5:1 on any photo (`Theme.nearbyScrimOpacity`,
-/// `scripts/check-ios-colours.mjs`). The photo is sized by the tile, never the tile by the photo. With Reduce
-/// Transparency: a solid espresso plate, no photo. Decorative: no touches, hidden from VoiceOver.
+/// The background of a tile: the roast photo of the name (`NearbyRules.backgroundIndex`) filling the tile, at its own
+/// colour, always (M14-T65: no scrim, no plate, and no Reduce Transparency special case). The cream text carries a soft
+/// shadow (`nearbyTextShadow()`, the lead's choice of 2026-12-12); `scripts/check-ios-colours.mjs` does not measure text
+/// over a photo. The photo is sized by the tile, never the tile by the photo. Decorative: no touches, hidden from VoiceOver.
 struct NearbyTileBackground: View {
     let name: String
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        Group {
-            if reduceTransparency {
-                Theme.espresso
-            } else {
-                // Sized by the clear colour (the tile); the scaled-to-fill photo overflows it and is clipped.
-                Color.clear
-                    .overlay {
-                        Image(decorative: Theme.Art.nearbyRoast(NearbyRules.backgroundIndex(forName: name)))
-                            .resizable()
-                            .scaledToFill()
-                    }
-                    .overlay {
-                        NearbyScrim()
-                    }
-                    .clipped()
+        // Sized by the clear colour (the tile); the scaled-to-fill photo overflows it and is clipped.
+        Color.clear
+            .overlay {
+                Image(decorative: Theme.Art.nearbyRoast(NearbyRules.backgroundIndex(forName: name)))
+                    .resizable()
+                    .scaledToFill()
             }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
