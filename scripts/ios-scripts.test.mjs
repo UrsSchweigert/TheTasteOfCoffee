@@ -54,6 +54,7 @@ import {
   checkInfoPlistCatalog,
   checkKeys,
   keysInL10n,
+  keysInTutorialData,
   lexSwift,
   literalBindings,
   literalUiStrings,
@@ -1304,20 +1305,23 @@ test('the committed InfoPlist.xcstrings is run through the same check by main (a
 test('every L10n key resolves to a non-empty translation in en and de, and L10n and the catalogue list the same keys', () => {
   const catalog = JSON.parse(readFileSync(new URL('../ios/Cupmark/Localizable.xcstrings', import.meta.url), 'utf8'));
   const source = readFileSync(new URL('../ios/Cupmark/L10n.swift', import.meta.url), 'utf8');
+  // The 97 tutorial step texts are read from the generated data file (M10-T7), not from L10n.swift.
+  const tutorialKeys = keysInTutorialData(readFileSync(new URL('../ios/Cupmark/Generated/Tutorials.swift', import.meta.url), 'utf8'));
+  assert.equal(tutorialKeys.length, 97, 'the tutorial keys of the generated file');
   const keys = keysInL10n(source);
   assert.ok(keys.length > 300, `only ${keys.length} keys found; did the L10n pattern stop matching?`);
   // As many keys as members: a member the pattern cannot read would escape every check below.
   const members = source.match(/^\s*static (?:var|func) /gm) ?? [];
   assert.equal(keys.length, members.length, 'a member of L10n.swift is not a key the checker reads');
-  for (const key of keys) {
+  for (const key of [...keys, ...tutorialKeys]) {
     for (const lang of ['en', 'de']) {
       const value = catalog.strings[key]?.localizations?.[lang]?.stringUnit?.value;
       assert.equal(typeof value, 'string', `${key} has no ${lang} value`);
       assert.notEqual(value.trim(), '', `${key} is empty in ${lang}`);
     }
   }
-  assert.deepEqual(checkKeys(keys, Object.keys(catalog.strings)), []);
-  assert.deepEqual([...new Set(keys)].sort(), Object.keys(catalog.strings).sort());
+  assert.deepEqual(checkKeys([...keys, ...tutorialKeys], Object.keys(catalog.strings)), []);
+  assert.deepEqual([...new Set([...keys, ...tutorialKeys])].sort(), Object.keys(catalog.strings).sort());
 });
 
 test('keysInL10n reads a key looked up in a given bundle (the ratio)', () => {
@@ -3067,6 +3071,8 @@ const DECLARATION_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|p
 
 // Every screen view (file -> struct names) that must call marbleScreen() or marbleBackground() itself.
 const SCREEN_STRUCTS = {
+  // M10-T5: the tutorial sheet of the brew form, on the marble as the form is.
+  'Tutorials/TutorialScreen.swift': ['TutorialScreen'],
   // M2-T139: the UI-test screen of the bean rating control, on the marble as the rating will be.
   'UITestSupport/UITestBeanRatingScreen.swift': ['UITestBeanRatingScreen'],
   // M2-T124: the welcome sheet over the title screen.

@@ -44,6 +44,8 @@ struct BrewFormScreen: View {
     /// rating in its place instead (M2-T20).
     let dismissesOnSave: Bool
     @State private var numberSheet: BrewNumberSheetRoute?
+    /// The method whose tutorial is open (M10-T6). Opening it saves and sends nothing.
+    @State private var tutorialMethod: Vocabulary.Method?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -120,6 +122,14 @@ struct BrewFormScreen: View {
         .listSectionSpacing(.compact)
         .bagTypeHierarchy()
         .marbleScreen()
+        .sheet(item: $tutorialMethod) { method in
+            if let content = TutorialContent(methodID: method.rawValue) {
+                TutorialScreen(
+                    content: content,
+                    methodName: VocabularyLabels.label(for: method, in: vocabulary, language: language)
+                )
+            }
+        }
         .sheet(item: $numberSheet) { route in
             BrewNumberSheet(
                 field: route.field,
@@ -228,6 +238,18 @@ struct BrewFormScreen: View {
                 Text(L10n.brewMethod)
             }
             .accessibilityIdentifier("brew-method")
+            // The tutorial of the chosen method (M10-T6): hidden for a method without one; it follows the method.
+            if let method = model.method, TutorialContent(methodID: method.rawValue) != nil {
+                Button {
+                    tutorialMethod = method
+                } label: {
+                    Text(L10n.howToButton)
+                        .frame(minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityHint(Text(L10n.howToHint))
+                .accessibilityIdentifier("brew-how-to")
+            }
         } footer: {
             Text(L10n.brewMethodFooter)
                 .sectionNotePlate()
