@@ -64,6 +64,54 @@
       "calls": 6,
       "failed": 0,
       "cost_usd": 0.18
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "hero-redo",
+      "cap_usd": 3,
+      "calls": 12,
+      "failed": 0,
+      "cost_usd": 0.3
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "hero-redo",
+      "cap_usd": 3,
+      "calls": 6,
+      "failed": 0,
+      "cost_usd": 0.15
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "hero-redo",
+      "cap_usd": 3,
+      "calls": 3,
+      "failed": 0,
+      "cost_usd": 0.075
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "step-redo",
+      "cap_usd": 3,
+      "calls": 35,
+      "failed": 0,
+      "cost_usd": 1.05
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "step-redo",
+      "cap_usd": 3,
+      "calls": 6,
+      "failed": 0,
+      "cost_usd": 0.18
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "step-redo",
+      "cap_usd": 3,
+      "calls": 2,
+      "failed": 0,
+      "cost_usd": 0.06
     }
   ]
 }

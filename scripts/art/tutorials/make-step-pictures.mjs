@@ -18,7 +18,8 @@ const repo = path.resolve(here, '../../..');
 export const MODEL = 'fal-ai/bytedance/seedream/v4/edit';
 export const PRICE_USD = 0.03; // fal pricing API and model page, 2026-12-13: 0.03 USD per image
 export const LEDGER = path.join(repo, 'art/tutorials/ledger.json');
-const MODE = 'step-all';
+let MODE = 'step-all'; // --redo: 'step-redo' (redo of the weak pictures, 2026-12-13)
+const REDO_MODES = ['hero-redo', 'step-redo'];
 
 const tutorials = JSON.parse(readFileSync(path.join(repo, 'contracts/reference/tutorials.v1.json'), 'utf8')).tutorials;
 const prompts = JSON.parse(readFileSync(path.join(here, 'prompts.v1.json'), 'utf8')).pictures;
@@ -49,9 +50,18 @@ const NAMES = {
 };
 
 // Extra sentences added to a step after the first look at the first pass found a fault (the hero's look bled into the step, a hand or a flame appeared).
+// Redo (2026-12-13): the four methods whose first hero showed another method get a new hero (--hero-dir <dir>, one <method>/pick.jpg each).
+export const NEW_OBJECTS = {
+  espresso: 'a cream espresso machine with a grey group head, a portafilter with a black handle locked into it and a white espresso cup on a saucer under it, on a brown background',
+  aeropress: 'an aeropress: a tall slim clear plastic cylinder with a flange on top and a black plunger, standing on a cream mug on a saucer, with dark coffee inside, on a caramel brown background',
+  cezve: 'a small orange-copper cezve (ibrik) with a wide round bottom, a narrow neck and one long wooden handle, standing on a small dark round stand, with a tiny white cup beside it, on a brown background with a lighter brown table',
+  siphon: 'a glass siphon: a round glass lower flask on a black stand with a small flame under it and a glass upper bowl with a handle joined to it by a straight tube, with rising steam, on a brown background',
+};
+// Skin-coloured hands kept appearing; the model has no negative prompt (checked in the fal schema 2026-12-13), so the text says it twice.
+export const NO_HANDS = ' ABSOLUTELY NO human body parts anywhere: no hand, no finger, no arm, no skin-coloured shape, no thumb; nothing is held by anyone, every object stands on a surface or floats by itself.';
+
 export const NOTES = {
   'pod_machine/fill_water': 'No arm and no hand anywhere: the water jug floats by itself, tilted, pouring into the open tank on top of the machine.',
-  'fully_automatic/fill_water': 'No arm and no hand anywhere: the water jug floats by itself, tilted, pouring into the water tank on the back of the machine.',
   'cezve/add_water': 'The cezve has no foam yet and no flame. Just a cezve with water in it.',
   'cezve/add_coffee': 'The cezve has no foam yet and no flame. Just coffee powder on the water.',
   'cezve/stir': 'The cezve has no foam yet and no flame.',
@@ -60,17 +70,30 @@ export const NOTES = {
   'moka_pot/add_funnel': 'Same camera distance as the reference: show the whole pot small in the middle, not a close-up.',
   'moka_pot/level_grounds': 'Same camera distance as the reference: show the whole pot small in the middle, not a close-up. No arm, no hand, no finger anywhere; a flat tool and a small brush float over the coffee by themselves.',
   'espresso/clean_up': 'It is an espresso portafilter with a black handle on a knock box, not a moka pot, and no flame or fire.',
+  'fully_automatic/fill_water': 'The water jug stands upright on top of the open water tank lid, tipped only slightly, with a clear stream of water falling into the tank. Nobody holds it.',
+  'chemex/heat_water': 'The gooseneck kettle stands upright and level on the small round tray beside the carafe, steam from its spout. It is not tilted and not pouring.',
+  'chemex/fold_filter': 'The kettle stands upright and level on the tray at the side. The paper filter is folded into a cone above the carafe.',
+  'chemex/rinse_filter': 'The gooseneck kettle stands upright on the tray right beside the carafe, its spout reaching over the top of the filter, a thin stream of water falling straight down into the filter. No thin lines.',
+  'chemex/add_coffee': 'The kettle stands upright and level on the tray at the side, not pouring. A scoop of coffee grounds goes into the filter in the carafe.',
+  'chemex/bloom': 'The gooseneck kettle stands upright on the tray right beside the carafe, its spout reaching over the top of the filter, a thin stream of water falling straight down onto the coffee. The kettle is level, not tilted.',
+  'chemex/pour_slowly': 'The kettle pours a thin stream of water straight down into the filter in the carafe, its spout just above the filter, its body upright above the tray.',
+  'cold_brew/add_water': 'The glass jug of water stands upright on the shelf next to the jar, and a clear stream of water falls from its spout into the open jar. Nobody holds it.',
+  'v60/serve': 'The glass server tilts over a small white cup standing on the copper tray, a thin stream of coffee falling into the cup. The dripper is gone from the scene. Same camera distance as the reference, the objects centred and not tiny.',
+  'kalita/serve': 'The glass server is tilted a little over a small white cup with a thin stream of coffee falling into the cup. The flat-bottom dripper stands aside.',
   'chemex/serve': 'No hand: the carafe stands on the tray with a wooden collar around its neck, the filter lifted out above it.',
   'kalita/heat_water': 'Only a kettle with steam on a small burner and one small thermometer; the kettle is upright and not pouring.',
   'kalita/serve': 'The server is tilted pouring coffee into a cup, and the dripper stands aside.',
-  'siphon/fill_lower': 'It is a siphon: a round glass lower bulb on a small stand with an upper glass chamber above it; the kettle pours hot water in.',
+  'siphon/fill_lower': 'No hand and no arm and no handle held: the kettle stands on the table at the right side of the siphon, upright and closed, with steam; it does not pour. The lower bulb is being filled; show water in it and the upper chamber not yet on. It is a siphon: a round glass lower bulb on a small stand with an upper glass chamber above it; the kettle pours hot water in.',
   'siphon/set_upper': 'It is a siphon: a round glass lower bulb on a small stand with water in it; the upper glass chamber with its filter hangs just above it, tilted slightly, being set on top.',
   'siphon/serve': 'The upper glass chamber is lifted off and stands aside; a cup stands next to the round glass lower bulb on its stand, with coffee being poured from the bulb into the cup. No cloth on top.',
-  'aeropress/clean_up': 'Same camera distance as the reference: the cap and the chamber lie beside a small bin that receives the used coffee puck; no tap, no stove.',
+  'aeropress/clean_up': 'Same camera distance as the reference: the mug with the chamber and the plunger stands next to a small plain cream bin, and the used coffee puck sits in the bin. There is no tap, no faucet, no pipe, no water and no stove anywhere.',
   'v60/heat_water': 'Same camera distance as the reference: the kettle is small in the middle, on a small heater on the copper tray, no big kitchen stove.',
   'v60/serve': 'Same camera distance as the reference: the objects are small in the middle.',
 };
-const heroFile = (m) => path.join(repo, `ios/Cupmark/Assets.xcassets/tutorial_${m}_${heroes[m]}.imageset/tutorial_${m}_${heroes[m]}.jpg`);
+let HERO_DIR = null; // --hero-dir: a new hero for a method (pick.jpg) replaces the app hero
+const newHero = (m) => (HERO_DIR && existsSync(path.join(HERO_DIR, m, 'pick.jpg')) ? path.join(HERO_DIR, m, 'pick.jpg') : null);
+const objectsOf = (m) => (newHero(m) && NEW_OBJECTS[m]) || OBJECTS[m];
+const heroFile = (m) => newHero(m) ?? path.join(repo, `ios/Cupmark/Assets.xcassets/tutorial_${m}_${heroes[m]}.imageset/tutorial_${m}_${heroes[m]}.jpg`);
 export const stepText = (m, s) => prompts[`tutorial_${m}_${s}`].prompt;
 
 export function buildPrompt(m, step, hasPrev) {
@@ -79,7 +102,7 @@ export function buildPrompt(m, step, hasPrev) {
     : 'The reference picture sets the style, colours and objects.';
   const same = ' Keep the background colour exactly the same as the reference.';
   const safety = step.safety ? ' This step is about a hot or dangerous part: show it clearly, with steam, flame or hot water well visible and kept clear of everything else.' : '';
-  return `${refs} Draw one new picture of one step of making ${NAMES[m]}. Same illustration style, same background colour, same palette and same size and camera distance as the reference.${same} The objects keep their look from the reference: ${OBJECTS[m]}. One object group centred with generous margin. No person, no hands, no face, no brand, no logo, no text, no letters, no numbers.${safety} ${NOTES[`${m}/${step.id}`] ? NOTES[`${m}/${step.id}`] + ' ' : ''}Show only this step: ${stepText(m, step.id)}`;
+  return `${refs} Draw one new picture of one step of making ${NAMES[m]}. Same illustration style, same background colour, same palette and same size and camera distance as the reference.${same} The objects keep their look from the reference: ${objectsOf(m)}. One object group centred with generous margin. No person, no hands, no face, no brand, no logo, no text, no letters, no numbers.${NO_HANDS}${safety} ${NOTES[`${m}/${step.id}`] ? NOTES[`${m}/${step.id}`] + ' ' : ''}Show only this step: ${stepText(m, step.id)}`;
 }
 
 const usd = (n) => n.toFixed(3);
@@ -91,27 +114,30 @@ const sh = (cmd, args) => execFileSync(cmd, args, { stdio: 'pipe' });
 function loadState(work) { const f = path.join(work, 'state.json'); return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; }
 function saveState(work, st) { writeFileSync(path.join(work, 'state.json'), JSON.stringify(st, null, 2) + '\n'); }
 
-async function finalize(work, outDir) {
+async function finalize(work, outDir, redo = false) {
   const st = loadState(work);
   const manifest = [];
   for (const m of METHODS) {
     mkdirSync(path.join(outDir, m), { recursive: true });
     for (const s of tutorials[m]) {
       const e = st[m]?.[s.id];
-      if (!e) continue;
+      if (!e || (redo && e.seed === null && !newHero(m))) continue; // redo: only new pictures, and the new heroes
       const dst = path.join(outDir, m, `${s.id}.jpg`);
       sh('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '78', '-Z', '1280', e.file, '--out', dst]);
-      manifest.push({ method: m, step: s.id, seed: e.seed, endpoint: e.seed === null ? 'hero picture (flux, M10-T4)' : MODEL, prompt_hash: e.prompt_hash, cost_usd: Number(e.cost_usd.toFixed(3)), attempts: e.attempts });
+      manifest.push({ method: m, step: s.id, seed: e.seed, endpoint: e.seed === null ? (newHero(m) ? 'new hero picture (flux/dev, redo)' : 'hero picture (flux, M10-T4)') : MODEL, prompt_hash: e.prompt_hash, cost_usd: Number(e.cost_usd.toFixed(3)), attempts: e.attempts });
     }
   }
-  writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify({ model: MODEL, price_per_image_usd: PRICE_USD, pictures: manifest }, null, 2) + '\n');
+  writeFileSync(redo ? path.join(outDir, '..', 'manifest-new.json') : path.join(outDir, 'manifest.json'), JSON.stringify({ model: MODEL, price_per_image_usd: PRICE_USD, pictures: manifest }, null, 2) + '\n');
   console.log(`finalized ${manifest.length} pictures to ${outDir}`);
 }
 
 export async function main(argv) {
   const arg = (n, d) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : d; };
   const run = argv.includes('--run');
-  const cap = Number(arg('--cap', '8'));
+  const redo = argv.includes('--redo');
+  if (redo) MODE = 'step-redo';
+  HERO_DIR = arg('--hero-dir', null);
+  const cap = Number(arg('--cap', redo ? '3' : '8'));
   const work = arg('--work', null);
   const round = Number(arg('--round', '0'));
   const methods = (arg('--methods', null)?.split(',')) ?? METHODS;
@@ -119,12 +145,12 @@ export async function main(argv) {
   const heroOnly = argv.includes('--hero-only'); // for a re-roll: use only the hero as reference, no previous step (stops a drift of the background)
   if (!work) { console.log('error: --work needed'); return 2; }
   mkdirSync(work, { recursive: true });
-  if (arg('--finalize', null)) { await finalize(work, arg('--finalize')); return 0; }
+  if (arg('--finalize', null)) { await finalize(work, arg('--finalize'), redo); return 0; }
 
   const jobs = []; // [method, step]
   for (const m of methods) for (const s of tutorials[m]) if (s.id !== heroes[m] && (!only || only.includes(`${m}/${s.id}`))) jobs.push([m, s]);
   const ledger = existsSync(LEDGER) ? JSON.parse(readFileSync(LEDGER, 'utf8')) : { runs: [] };
-  const spentBefore = ledger.runs.filter((r) => r.mode === MODE).reduce((a, r) => a + r.cost_usd, 0);
+  const spentBefore = ledger.runs.filter((r) => (redo ? REDO_MODES.includes(r.mode) : r.mode === MODE)).reduce((a, r) => a + r.cost_usd, 0);
   console.log(`${run ? 'RUN' : 'DRY RUN'}: ${jobs.length} pictures, round ${round}, ${MODEL}, ${usd(jobs.length * PRICE_USD)} USD, spent so far ${usd(spentBefore)}, cap ${usd(cap)}`);
   if (!run) return 0;
   if (!process.env.FAL_KEY) { console.log('error: FAL_KEY missing'); return 2; }
