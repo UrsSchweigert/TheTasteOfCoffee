@@ -391,10 +391,26 @@ struct RoastersNearMeScreen: View {
         .denseRowInsets()
     }
 
+    /// The roaster's website as a link row under a CoffeeDB row (M14-T77): only https with a host
+    /// (`CatalogueRecord.websiteURL`); the server's text is untrusted and opened only on a tap.
+    @ViewBuilder
+    private func websiteRow(_ row: NearMeRow) -> some View {
+        if let url = CatalogueRecord.websiteURL(row.roaster.website) {
+            NearbyWebsiteLink(url: url, identifier: "near-me-roaster-website-\(row.id)")
+        }
+    }
+
     private func withinRow(_ row: NearMeRow) -> some View {
         let city = row.city ?? ""
         let meters = row.distanceMeters ?? 0
-        return CataloguePickRecordRow(
+        return VStack(alignment: .leading, spacing: 0) {
+            withinRecord(row, city: city, meters: meters)
+            websiteRow(row)
+        }
+    }
+
+    private func withinRecord(_ row: NearMeRow, city: String, meters: Double) -> some View {
+        CataloguePickRecordRow(
             title: row.roaster.name,
             subtitle: NearMeRules.line(city: city, meters: meters, locale: locale),
             spokenLabel: NearMeRules.spokenLabel(name: row.roaster.name, city: city, meters: meters, locale: locale),
@@ -409,6 +425,14 @@ struct RoastersNearMeScreen: View {
     }
 
     private func unrecognisedRow(_ row: NearMeRow) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            unrecognisedRecord(row)
+            websiteRow(row)
+        }
+        .denseRowInsets()
+    }
+
+    private func unrecognisedRecord(_ row: NearMeRow) -> some View {
         CataloguePickRecordRow(
             title: row.roaster.name,
             subtitle: row.city,
@@ -421,6 +445,5 @@ struct RoastersNearMeScreen: View {
         ) {
             selected = row
         }
-        .denseRowInsets()
     }
 }

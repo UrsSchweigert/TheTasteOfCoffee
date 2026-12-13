@@ -98,6 +98,20 @@ final class CatalogueRecordTests: XCTestCase {
         XCTAssertNil(shown.websiteHost)
     }
 
+    /// M14-T77: the website on a roaster summary (the nearby list) is shown only when it is https with a host.
+    func testASummaryWebsiteIsShownOnlyWhenHttpsWithAHost() {
+        func shown(_ website: String?) -> URL? {
+            let summary = API.RoasterSummary(roasterId: "01JD00000000000000000000R5", name: "Made-up Roasters", website: website, coffeedbUrl: "https://coffeedb.pro/roasters/made-up")
+            return CatalogueRecord.websiteURL(summary.website)
+        }
+        XCTAssertEqual(shown("https://made-up-roasters.example/shop")?.host(), "made-up-roasters.example")
+        XCTAssertNil(shown("http://made-up-roasters.example"))
+        XCTAssertNil(shown("javascript:alert(1)"))
+        XCTAssertNil(shown("https://"))
+        XCTAssertNil(shown("https:///path"))
+        XCTAssertNil(shown(nil))
+    }
+
     func testOnlyHttpsLinksAreKeptAndCreditsOnlyOnCoffeeDB() {
         XCTAssertNil(CatalogueRecord.websiteURL("http://made-up-roasters.example"))
         XCTAssertNil(CatalogueRecord.websiteURL("javascript:alert(1)"))

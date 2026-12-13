@@ -10200,13 +10200,14 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - all strings in the String Catalog in English and German; no colour literal outside `Theme.swift`.
 
 ### M14-T77 Website of a CoffeeDB roaster on the nearby list (follow-up of M14-T71): contract, backend and app
-- status: todo
+- status: needs-mac-verification (backend part done 2026-12-13 on branch `task/m14-t77-roaster-website`: `GET /roasters` fills `website` from the stored record, https only, tests in `backend/test/api/catalogue-coffees.test.ts`; app part built 2026-12-13, release note 32 (renumber at merge if taken))
 - owner: contract-keeper (contract first), then backend-engineer, then ios-engineer
 - batch: none yet (contract change, so on its own; ADR 0070 addendum on the roaster summary)
 - depends: M14-T71 (the app side for Apple places is done)
 - implements: the owner's request that a CoffeeDB roaster on "Roasters near you" links to its website, as an Apple Maps place does. Today `API.RoasterSummary` (the `GET /roasters` list item) has no `website` field, and there is no per-roaster read, so the list cannot show it.
-- scope: (1) contract: add an optional `website` (https URL pattern, `x-free-text-from: coffeedb`, the same rule as `Roaster.website`) to the `RoasterSummary` schema in `contracts/openapi.yaml`, a minor version bump; (2) backend: the list read fills `website` from the CoffeeDB record it already stores, no new request to CoffeeDB; (3) app: the CoffeeDB row of `RoastersNearMeScreen` shows `NearbyWebsiteLink` when the summary has an https website (the link view exists from M14-T71), and `CatalogueRecord.websiteURL` is the rule.
+- scope: (1) contract: add an optional `website` (`x-free-text-from: coffeedb`; no pattern, the free-text lint forbids it, so https is checked in the backend and again in the app by `CatalogueRecord.websiteURL`) to the `RoasterSummary` schema in `contracts/openapi.yaml`, a minor version bump; (2) backend: the list read fills `website` from the CoffeeDB record it already stores, no new request to CoffeeDB; (3) app: the CoffeeDB row of `RoastersNearMeScreen` shows `NearbyWebsiteLink` when the summary has an https website (the link view exists from M14-T71), and `CatalogueRecord.websiteURL` is the rule.
 - acceptance: the contract lint passes; the backend test returns `website` only when https; the app test shows the link row only for https and the UI test `RoastersNearMeUITests` covers one CoffeeDB row with a website; no new request is sent by the app; the free-text check passes (the website is an untrusted server text, shown read-only, opened only on a tap).
+- app note (2026-12-13): the link also shows on the "unrecognised" CoffeeDB rows (same data, same https rule); no UI test covers that row; check on the phone that the note button on a row with a link sits right (reviewer's nit).
 - notes: the website is not part of the nearby search's privacy story (it is CoffeeDB data, like the name); no affiliate tag is added.
 
 ### M14-T74 iOS: a bag set as primary on its own screen moves to the first place on the title screen

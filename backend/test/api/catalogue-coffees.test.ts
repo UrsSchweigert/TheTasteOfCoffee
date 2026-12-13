@@ -4,6 +4,7 @@
 // condition table, and the in-memory bean store. No test reaches CoffeeDB or
 // AWS; every record is made up (test/coffeedb/fixtures.ts).
 import { describe, expect, it } from 'vitest';
+import { httpsWebsiteOf } from '../../src/api/catalogue-coffees.ts';
 import type { Fetch } from '../../src/coffeedb/client.ts';
 import { catalogueCoffeeId, countryId, roasterId } from '../../src/coffeedb/ids.ts';
 import { DEFAULT_LIMITS, createCoffeeDbLookup } from '../../src/coffeedb/lookup.ts';
@@ -271,8 +272,8 @@ describe('GET /roasters (M7-T22)', () => {
     expect(first.result.headers).toEqual(PRIVATE);
     const body = RoasterPageSchema.parse(first.body);
     expect(body.items).toStrictEqual([
-      { roaster_id: ROASTER, name: 'Example Roasters', city: 'Exampletown', coffeedb_url: `https://coffeedb.pro/roasters/${ROASTER_SLUG}` },
-      { roaster_id: roasterId(OTHER_ROASTER_SLUG), name: 'Other Roasters', coffeedb_url: `https://coffeedb.pro/roasters/${OTHER_ROASTER_SLUG}` },
+      { roaster_id: ROASTER, name: 'Example Roasters', city: 'Exampletown', website: 'https://roaster.example', coffeedb_url: `https://coffeedb.pro/roasters/${ROASTER_SLUG}` },
+      { roaster_id: roasterId(OTHER_ROASTER_SLUG), name: 'Other Roasters', website: 'https://roaster.example', coffeedb_url: `https://coffeedb.pro/roasters/${OTHER_ROASTER_SLUG}` },
     ]);
     expect(s.calls).toHaveLength(1);
     expect(s.calls[0]?.searchParams.get('country')).toBe('de');
@@ -283,6 +284,40 @@ describe('GET /roasters (M7-T22)', () => {
     expect(body.next_cursor).toBeUndefined();
     expectNoSourceIds(first);
     expectNoTextInLogs(s);
+  });
+
+  it('fills website from the stored record, https only, with no extra request (M14-T77)', async () => {
+    const long = `https://${'a'.repeat(200)}.example`;
+    const cases: [string | null, string | undefined][] = [
+      ['https://roaster.example/shop', 'https://roaster.example/shop'],
+      ['  https://padded.example  ', 'https://padded.example'],
+      ['http://roaster.example', undefined],
+      ['javascript:alert(1)', undefined],
+      ['https://user:pw@roaster.example', undefined],
+      ['https://user@roaster.example', undefined],
+      ['https://', undefined],
+      ['', undefined],
+      ['   ', undefined],
+      [long, undefined],
+      [null, undefined],
+    ];
+    const s = setup();
+    const normal = source();
+    s.state.respond = (url) => {
+      if (url.pathname.replace('/api/v1', '') === '/roasters' && url.searchParams.get('limit') !== '1') {
+        return page(cases.map(([website], n) => roasterRecord({ slug: `roaster-${pad(n)}`, name: `Roaster ${pad(n)}`, website })));
+      }
+      return normal(url);
+    };
+    const response = await s.h.call('GET', '/roasters', { query: `country_id=${DE}` });
+    expect(response.status).toBe(200);
+    const body = RoasterPageSchema.parse(response.body);
+    expect(body.items.map((item) => item.website)).toEqual(cases.map(([, expected]) => expected));
+    for (const item of body.items) {
+      if (item.website === undefined) expect('website' in item).toBe(false);
+    }
+    expect(s.calls).toHaveLength(1);
+    expect(JSON.stringify(s.lookupLogs)).not.toContain('roaster.example');
   });
 
   it('a smaller limit gives a signed cursor to the rest, which is cut from the cached source page', async () => {
@@ -1144,5 +1179,18 @@ describe('only offered coffees, pages filled (M7-T81)', () => {
     const created = await createFromCoffee(s, ALICE_SUB, catalogueCoffeeId(SOLD_OUT_COFFEE_ID));
     expect(created.status).toBe(201);
     expect(BeanSchema.parse(created.body).catalogue_coffee?.name).toBe('Sold Out Lot');
+  });
+});
+
+describe('httpsWebsiteOf (M14-T77)', () => {
+  it('keeps 200 characters, drops 201, and drops anything but https with a host and no userinfo', () => {
+    const edge = `https://${'a'.repeat(192)}`;
+    expect(edge).toHaveLength(200);
+    expect(httpsWebsiteOf(edge)).toBe(edge);
+    expect(httpsWebsiteOf(`${edge}a`)).toBeUndefined();
+    expect(httpsWebsiteOf(' https://x.example ')).toBe('https://x.example');
+    for (const bad of [undefined, '', ' ', 'http://x.example', 'javascript:alert(1)', 'https://u:p@x.example', 'https://u@x.example', 'https://', 'x.example', 'ftp://x.example', 'https://a.example/x\ty', 'https://a.example/x y', 'https://a.example/\nx']) {
+      expect(httpsWebsiteOf(bad)).toBeUndefined();
+    }
   });
 });

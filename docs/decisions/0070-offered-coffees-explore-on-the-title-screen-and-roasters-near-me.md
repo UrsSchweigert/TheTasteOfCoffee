@@ -184,3 +184,12 @@ Owner request of 2026-12-08 (quoted in the backlog). Confirmed by the owner: "Mo
 7. Replaces point 2.2 and 2.4: the Explore section goes. "More Artisans" and the globe sit under the roaster strip. "Rankings and community numbers" gets its own home-screen section, "Community" (owner, 2026-12-08).
 8. The position still never reaches our server. The privacy pages and the lawyer checklist are updated (M7-T125). CoffeeDB's terms, as recorded, say nothing about mixing sources; the question goes to #242.
 
+
+## Addendum (2026-12-13, M14-T77): the website of a CoffeeDB roaster on the roaster summary
+
+Owner request: a CoffeeDB roaster on "Roasters near you" links to its website, as an Apple Maps place does.
+
+1. `RoasterSummary` (the `GET /roasters` list item) gets an optional `website` (contract 0.33.0). It is the website of the CoffeeDB record the server already stores for the list; there is no new request to CoffeeDB, and no per-roaster read is added.
+2. The server includes it only if the value, trimmed, is at most 200 characters (a longer one is dropped, not cut) and is an https URL with a host and no user name or password. Anything else (http, `javascript:`, userinfo, empty, too long) leaves the field out. The value is never logged.
+3. The contract has no `pattern` on the field: the free-text lint (`scripts/check-no-free-text.sh`) forbids `pattern` together with `x-free-text-from`. The https rule is the server's, with the same check in the app before the link is shown.
+4. The field is untrusted CoffeeDB text, response only, shown read-only; the app opens it in Safari only on a tap and loads nothing from it. No affiliate tag.

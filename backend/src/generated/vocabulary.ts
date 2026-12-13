@@ -3356,6 +3356,7 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "name": {},
       "city": {},
+      "website": {},
       "coffeedb_url": {
         "ref": "CoffeeDbUrl"
       }

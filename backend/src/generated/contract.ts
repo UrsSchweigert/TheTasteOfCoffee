@@ -568,6 +568,7 @@ export const RoasterSummarySchema = z.strictObject({
   roaster_id: IdSchema,
   name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 120, { error: 'Too long' }),
   city: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 100, { error: 'Too long' }).optional(),
+  website: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 200, { error: 'Too long' }).optional(),
   coffeedb_url: CoffeeDbUrlSchema,
 });
 export type RoasterSummary = z.infer<typeof RoasterSummarySchema>;
