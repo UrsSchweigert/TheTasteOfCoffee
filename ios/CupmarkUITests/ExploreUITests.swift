@@ -196,8 +196,11 @@ final class ExploreUITests: XCTestCase {
     func testTheTitleScreenRowOpensExplore() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", rankingsArgument, "ok"])
         let row = app.buttons["home-explore-community"]
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "no Explore row on the title screen")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "the Explore row is out of reach")
+        // The row is in the Community section, below the Highlight, which keeps its place (a placeholder or a calm line)
+        // while it loads (M14-T78): on a 874 pt window the row starts below the window, where the list does not build it.
+        // Wait for the section's header, then scroll the row into reach.
+        XCTAssertTrue(UITestKit.element("home-community-header", in: app).waitForExistence(timeout: 30), "no Community section on the title screen")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "no Explore row on the title screen")
         row.tap()
         XCTAssertTrue(rankRows(app).firstMatch.waitForExistence(timeout: 15), "Explore did not open")
     }
