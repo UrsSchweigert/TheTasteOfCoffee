@@ -56,8 +56,11 @@ final class TutorialUITests: XCTestCase {
             openTheTutorialOfEspresso(in: app)
             // Card 1 shows the hero; the audit runs on card 2 as well, which shows its own step picture (M10-T82).
             try audit(app, size: size)
-            XCTAssertTrue(waitForNextToBeHittable(in: app), "no Next on step 1")
-            app.buttons["tutorial-next"].tap()
+            // At the accessibility sizes the buttons scroll with the card, so Next may need a scroll first.
+            let next = app.buttons["tutorial-next"]
+            XCTAssertTrue(next.waitForExistence(timeout: 10), "no Next on step 1 at \(size)")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app), "Next is not in reach on step 1 at \(size)")
+            next.tap()
             XCTAssertTrue(waitForStepCount("Step 2 of 7", in: app), "the tutorial did not reach step 2")
             try audit(app, size: size)
             app.terminate()
