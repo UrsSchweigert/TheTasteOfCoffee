@@ -324,6 +324,9 @@ final class APIClientTests: XCTestCase {
         .createContribution,
         .deleteContribution,
         .createContributionPhotoUpload,
+        // Contract 0.34.0 (M10-T12): the tutorials read, used by the app from M10-T22 on.
+        .getTutorials,
+        .getTutorialPicture,
     ]
 
     func testEveryRouteIsCoveredOnce() throws {
