@@ -22,6 +22,11 @@ final class FinishedBagsUITests: XCTestCase {
         while app.navigationBars.count > 0, !app.buttons["shelf-scan"].exists {
             app.navigationBars.buttons.firstMatch.tap()
         }
+        // The title screen comes back where it was left: scrolled down to "All bags" at the end of its list. Since the
+        // Highlight keeps its place while it loads (M14-T78) the list is longer than a window, so the scene with
+        // `shelf-scan` is above the window and the list no longer builds it: scroll back to the top first.
+        XCTAssertTrue(UITestKit.element("shelf-title", in: app).waitForExistence(timeout: 10), "the title screen")
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 10), "the title screen")
     }
 

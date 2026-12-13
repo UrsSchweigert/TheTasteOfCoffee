@@ -10356,6 +10356,22 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Strings in the catalogue in English and German (du style); Theme colours only; `scripts/check-no-free-text.sh` passes.
   - Not verified on a real phone: whether iOS 26.7 refuses the 50 km request (the likely cause); the owner checks on the next build that the switch lists cafés.
 
+### M14-T83 UI tests: the five failures of the full UI run on main fe7188f0 (2026-12-13)
+- status: done (test-only change; run on a Mac simulator 2026-12-13, see acceptance)
+- owner: ios-engineer
+- depends: M14-T69 (the drawer), M14-T78 (the Highlight's placeholder)
+- implements: the lead's full UI run on fe7188f0 failed 5 of 298 tests. All five passed in the nightly run on ce9b2331, and all five failed again one by one on a fresh build of main 9cb325f4 (not flaky).
+- cause: no app regression. The tests did not follow two intended layout changes from today's merges.
+  - (1) `BrewNumberSheetUITests.testTheSheetShowsTheWheelWithoutADrag`: the brew form is a drawer with a 0.9 detent since M14-T69, so it opens about 90 pt lower. The dose row started at 0.707 of the window, just below the test's band (0.15 to 0.7). The test's loop only swiped up, so the swipes carried the row past the band and above the window, where the list no longer builds it ("no element brew-dose").
+  - (2), (3) `BrewShotUITests` (one and three recent brews): since M14-T78 the Highlight keeps its place with a placeholder or the calm line while its request fails. The `shelf` fixture answers `GET /catalogue_daily` with 503; before, the section collapsed. So the title screen is about 225 pt longer. Back from the gallery the list stays scrolled to the gallery link, and the Brew Shot pill sat under the status bar. XCTest counted it as hittable, but the tap went to the status bar (the list scrolled to the top, as the run's video shows), and neither the camera nor the choice opened.
+  - (4) `ExploreUITests.testTheTitleScreenRowOpensExplore`: for the same reason the Community row starts below the window and the list does not build it. The test waited for it without scrolling.
+  - (5) `FinishedBagsUITests.testAFinishedBagLeavesTheSceneAndIsListedUnderFinishedAndCanBePutBack`: back from "All bags" the title screen is still scrolled to its end, and the scene with `shelf-scan` is above the window and not built.
+- fix (tests only): (1) the dose row is brought into the band from either direction (slow drags near it, a drag back down when it went past). Only its middle counts, as before (at the largest text the stepper does not report hittable). (2), (3) the pill helper goes to the top of the list first (`scrollToTop` until `shelf-scan`) and wants the pill between 0.15 and 0.85 of the window. (4) wait for the Community header, then scroll the row into reach. (5) `backToTitleScreen` waits for the title, then scrolls to the top until `shelf-scan`. What each test guards is unchanged.
+- acceptance:
+  - The five tests fail on a fresh build of main 9cb325f4 and pass with the fix (each alone, own simulator, iPhone 18 Pro, iOS 27.2).
+  - Their whole classes pass: `BrewNumberSheetUITests` 4 of 4, `BrewShotUITests` 2 of 2, `ExploreUITests` 7 of 7, `FinishedBagsUITests` 2 of 2.
+  - `check-ios-colours`, `check-ios-strings`, `check-whats-new` and `check-no-free-text` pass; `node --test scripts/ios-scripts.test.mjs scripts/check-whats-new.test.mjs scripts/ios-colours.test.mjs` passes 193 of 193. No app change, so no What's new line.
+
 ### M14-T61 Explore a trophy and achievement system for engagement and learning (research and design, no code)
 - status: todo (added 2026-12-11, owner request: "explore a trophy and achievement system to motivate engagement and learning around the app and coffee")
 - owner: planner first (scope and questions), then an Opus design agent for the note; contract-keeper, ios-engineer and backend-engineer only after the owner has chosen a direction (a later task builds it)

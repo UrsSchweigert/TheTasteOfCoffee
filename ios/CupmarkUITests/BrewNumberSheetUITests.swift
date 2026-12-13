@@ -75,15 +75,33 @@ final class BrewNumberSheetUITests: XCTestCase {
         let extra = largest ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : []
         let app = try openEspressoForm(extraArguments: extra)
         let stepper = app.steppers["brew-dose"]
-        // At the largest text the list builds only the rows near the window: swipe until the row is there.
+        // At the largest text the list builds only the rows near the window: swipe until the row is there, then bring its
+        // middle into the band and tap its label side. The brew form is a drawer since M14-T69 (detent 0.9): it opens about
+        // 90 pt lower, so the row starts just below the band, and a run of swipes up only carried it past the band and above
+        // the window, where the list no longer builds it. A row above the band is scrolled back down; a slow drag near the
+        // band. Only the middle counts, not `isHittable` (at the largest text the stepper does not report hittable).
         _ = stepper.waitForExistence(timeout: 5)
-        // Then bring its middle into the window and tap its label side.
         let height = app.windows.firstMatch.frame.height
-        for _ in 0..<25 where !(stepper.exists && (0.15...0.7).contains(stepper.frame.midY / height)) {
-            if !UITestKit.swipeUpIfPossible(app) {
+        let band: ClosedRange<CGFloat> = 0.15...0.7
+        for _ in 0..<25 {
+            guard stepper.exists else {
+                if !UITestKit.swipeUpIfPossible(app) {
+                    break
+                }
+                continue
+            }
+            let position = stepper.frame.midY / height
+            if band.contains(position) {
                 break
             }
+            let near = position > -0.3 && position < 1.3
+            if position > band.upperBound {
+                UITestKit.scrollUp(app, velocity: near ? .slow : .default)
+            } else {
+                UITestKit.scrollDown(app, velocity: near ? .slow : .default, leading: true)
+            }
         }
+        XCTAssertTrue(stepper.exists && band.contains(stepper.frame.midY / height), "the dose row did not come into the window (largest text: \(largest))")
         stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
         let value = app.staticTexts["brew-number-value"]
         XCTAssertTrue(value.waitForExistence(timeout: 10), "the number sheet did not open")
