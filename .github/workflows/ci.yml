@@ -79,6 +79,12 @@ jobs:
             contracts/lib/openapi.mjs
             scripts/generate-ios-vocabulary.mjs
             scripts/generate-ios-api.mjs
+            scripts/generate-ios-tutorials.mjs
+            scripts/art/tutorials/heroes.v1.json
+            contracts/lib/tutorials.mjs
+            contracts/reference/recipes.v1.json
+            contracts/reference/tutorials.v1.json
+            contracts/reference/tutorial-texts.v1.json
             scripts/check-ios-strings.mjs
             scripts/check-ios-accessibility.mjs
             scripts/check-ios-colours.mjs

@@ -256,6 +256,15 @@ enum L10n {
     static var brewSave: LocalizedStringKey { "brew.save" }
     static var brewMethod: LocalizedStringKey { "brew.method" }
     static var brewMethodChoose: LocalizedStringKey { "brew.method.choose" }
+    /// The tutorial of the chosen method (M10-T5, M10-T6, ADR 0082 as amended by ADR 0092): the button of the brew form,
+    /// its hint, the screen's title and buttons, and the step counter ("Step 2 of 7"; both numbers in the device locale).
+    static var howToButton: LocalizedStringKey { "howto.button" }
+    static var howToHint: LocalizedStringKey { "howto.hint" }
+    static var howToTitle: LocalizedStringKey { "howto.title" }
+    static var howToClose: LocalizedStringKey { "howto.close" }
+    static var howToNext: LocalizedStringKey { "howto.next" }
+    static var howToBack: LocalizedStringKey { "howto.back" }
+    static func howToStepOf(_ step: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "howto.step_of \(step) \(total)", bundle: bundle) }
     static var brewMethodFooter: LocalizedStringKey { "brew.method.footer" }
     static var brewDose: LocalizedStringKey { "brew.dose" }
     static var brewDoseClear: LocalizedStringKey { "brew.dose.clear" }
@@ -970,6 +979,8 @@ enum L10n {
     static var whatsNewR26Line1: LocalizedStringKey { "whats_new.r26.line1" }
     static var whatsNewR26Line2: LocalizedStringKey { "whats_new.r26.line2" }
     static var whatsNewR26Line3: LocalizedStringKey { "whats_new.r26.line3" }
+    static var whatsNewR27Line1: LocalizedStringKey { "whats_new.r27.line1" }
+    static var whatsNewR27Line2: LocalizedStringKey { "whats_new.r27.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }

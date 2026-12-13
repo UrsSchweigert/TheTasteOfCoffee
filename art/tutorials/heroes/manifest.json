@@ -1,0 +1,153 @@
+{
+  "mode": "heroes",
+  "cap_usd": 1,
+  "spent_before_usd": 0,
+  "spent_usd": 0.325,
+  "stopped_at_cap": false,
+  "failed": [],
+  "pictures": [
+    {
+      "name": "tutorial_fully_automatic_start_brew",
+      "method": "fully_automatic",
+      "step": "start_brew",
+      "asset": "tutorial_fully_automatic_start_brew",
+      "model": "fal-ai/flux/dev",
+      "seed": 15006,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a coffee machine with one lit start button, a stream of coffee falling from the spout into a cup, curls of steam rising.",
+      "file": "tutorial_fully_automatic_start_brew.jpg"
+    },
+    {
+      "name": "tutorial_pod_machine_insert_pod",
+      "method": "pod_machine",
+      "step": "insert_pod",
+      "asset": "tutorial_pod_machine_insert_pod",
+      "model": "fal-ai/flux/dev",
+      "seed": 15011,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a small capsule coffee machine with open lid, a new capsule being dropped into the holder, an arrow pointing down.",
+      "file": "tutorial_pod_machine_insert_pod.jpg"
+    },
+    {
+      "name": "tutorial_espresso_pull_shot",
+      "method": "espresso",
+      "step": "pull_shot",
+      "asset": "tutorial_espresso_pull_shot",
+      "model": "fal-ai/flux/dev",
+      "seed": 15021,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. an espresso cup on a small scale under a portafilter, a thin dark stream of espresso with a crema top falling into the cup.",
+      "file": "tutorial_espresso_pull_shot.jpg"
+    },
+    {
+      "name": "tutorial_moka_pot_watch_flow",
+      "method": "moka_pot",
+      "step": "watch_flow",
+      "asset": "tutorial_moka_pot_watch_flow",
+      "model": "fal-ai/flux/dev",
+      "seed": 15028,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a moka pot with open lid and pale foamy coffee bubbling up the centre column, wisps of steam, the burner turned low.",
+      "file": "tutorial_moka_pot_watch_flow.jpg"
+    },
+    {
+      "name": "tutorial_batch_filter_wait_for_brew",
+      "method": "batch_filter",
+      "step": "wait_for_brew",
+      "asset": "tutorial_batch_filter_wait_for_brew",
+      "model": "fal-ai/flux/dev",
+      "seed": 15035,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a drip coffee machine with coffee dripping steadily from the basket into a glass jug on the warming plate.",
+      "file": "tutorial_batch_filter_wait_for_brew.jpg"
+    },
+    {
+      "name": "tutorial_cold_brew_steep",
+      "method": "cold_brew",
+      "step": "steep",
+      "asset": "tutorial_cold_brew_steep",
+      "model": "fal-ai/flux/dev",
+      "seed": 15042,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a closed glass jar sitting on a refrigerator shelf with a small clock face without numbers beside it, a crescent moon in the corner.",
+      "file": "tutorial_cold_brew_steep.jpg"
+    },
+    {
+      "name": "tutorial_v60_pour_slowly",
+      "method": "v60",
+      "step": "pour_slowly",
+      "asset": "tutorial_v60_pour_slowly",
+      "model": "fal-ai/flux/dev",
+      "seed": 15050,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a gooseneck kettle pouring a thin stream in small circles onto the coffee in a conical dripper, a spiral arrow above.",
+      "file": "tutorial_v60_pour_slowly.jpg"
+    },
+    {
+      "name": "tutorial_french_press_press_down",
+      "method": "french_press",
+      "step": "press_down",
+      "asset": "tutorial_french_press_press_down",
+      "model": "fal-ai/flux/dev",
+      "seed": 15059,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a french press with the plunger being pushed slowly down, a downward arrow above the knob.",
+      "file": "tutorial_french_press_press_down.jpg"
+    },
+    {
+      "name": "tutorial_aeropress_press_gently",
+      "method": "aeropress",
+      "step": "press_gently",
+      "asset": "tutorial_aeropress_press_gently",
+      "model": "fal-ai/flux/dev",
+      "seed": 15067,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. the plunger being pressed slowly into the aeropress chamber on a mug, a downward arrow, dark coffee dripping into the mug.",
+      "file": "tutorial_aeropress_press_gently.jpg"
+    },
+    {
+      "name": "tutorial_chemex_pour_slowly",
+      "method": "chemex",
+      "step": "pour_slowly",
+      "asset": "tutorial_chemex_pour_slowly",
+      "model": "fal-ai/flux/dev",
+      "seed": 15074,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a gooseneck kettle pouring in slow circles into a chemex, a spiral arrow, coffee gathering in the carafe.",
+      "file": "tutorial_chemex_pour_slowly.jpg"
+    },
+    {
+      "name": "tutorial_kalita_pour_in_rounds",
+      "method": "kalita",
+      "step": "pour_in_rounds",
+      "asset": "tutorial_kalita_pour_in_rounds",
+      "model": "fal-ai/flux/dev",
+      "seed": 15080,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a gooseneck kettle pouring slow circles into a flat-bottom dripper, three small ring marks showing the rounds.",
+      "file": "tutorial_kalita_pour_in_rounds.jpg"
+    },
+    {
+      "name": "tutorial_cezve_watch_foam",
+      "method": "cezve",
+      "step": "watch_foam",
+      "asset": "tutorial_cezve_watch_foam",
+      "model": "fal-ai/flux/dev",
+      "seed": 15087,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a copper cezve with a dome of brown foam rising to the neck, lifted slightly off the flame, small splash drops.",
+      "file": "tutorial_cezve_watch_foam.jpg"
+    },
+    {
+      "name": "tutorial_siphon_draw_down",
+      "method": "siphon",
+      "step": "draw_down",
+      "asset": "tutorial_siphon_draw_down",
+      "model": "fal-ai/flux/dev",
+      "seed": 15096,
+      "cost": 0.025,
+      "prompt": "Flat illustrated vector picture in the style of a modern app illustration: simple rounded shapes, soft gentle flat shading, a warm palette of cream, caramel amber and copper on a plain dark espresso brown background, one object group centred with generous margin, one clear action. No person, no hands, no fingers, no brand, no logo, no text, no letters, no numbers, no labels. a siphon with the burner switched off, coffee flowing back down from the upper chamber into the lower bulb.",
+      "file": "tutorial_siphon_draw_down.jpg"
+    }
+  ]
+}

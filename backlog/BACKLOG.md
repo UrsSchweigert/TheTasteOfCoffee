@@ -6739,7 +6739,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - A GitHub issue with the label `human` holds the check and the contact sheets. The 13 finished pictures are committed with their prompts and seeds; the cost of the run is written in `art/tutorials/README.md`.
 
 ### M10-T5 iOS: the tutorial screen
-- status: todo (not started 2026-12-10: it depends on M10-T4, which is blocked on the owner's budget cap and sample check, and M10-T4 on M10-T2 and M10-T3, still todo; T6 to T8 follow T5)
+- status: needs-mac-verification (built 2026-12-12 in batch ios-tutorials; unit tests and the UI test are written, the Mac run is pending; ADR 0082 as amended by ADR 0092)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T4, M10-T1
@@ -6748,7 +6748,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - A generic tutorial screen driven by the reference file and the method id: step card with the text and, only where a step has one, the picture, swipe or Next, progress dots, a Close button; the picture is decorative for VoiceOver (the step text is read); Dynamic Type: the picture shrinks, the text wraps and scrolls; Reduce Motion respected; strings en and de through the catalogue (the shipped fallback). A step with no photo draws no picture and keeps no empty space; the method's hero picture (shipped asset, M10-T4) shows on the first card only (ADR 0092 point 7). The screen reads its content through one small model (`TutorialContent`: step id, text en and de, optional photo reference, optional hero reference) built here from the shipped file only; the server content joins it in M10-T22. Pure model tests (step order, first and last step, a method without a tutorial gives none, a step without a photo has no picture, the hero only on the first card).
 
 ### M10-T6 iOS: the "How to brew" entry in the brew form
-- status: todo
+- status: needs-mac-verification (built 2026-12-12 in batch ios-tutorials; the How to brew button and its UI test are written; tap counts in the PR; the Mac run is pending)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T5
@@ -6758,7 +6758,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - UI test: choose a method, open the tutorial, go to the last step, close; the brew can still be saved. Existing brew UI tests pass unchanged.
 
 ### M10-T7 iOS: the tutorials for all methods
-- status: todo (re-scoped 2026-12-10, ADR 0092: 13 shipped hero pictures, no per-step pictures in the app)
+- status: needs-mac-verification (built 2026-12-12 in batch ios-tutorials: the 13 hero pictures, 487,725 bytes at 800 px; the generated data and the catalogue entries; the Mac run is pending)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T6, M9-T6
@@ -6767,7 +6767,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - The texts and reference entries of every method of vocabulary v7 are in the app as the shipped fallback (catalogue entries generated from `tutorial-texts.v1.json`), including the machine methods, and the hero picture of every method is in the asset catalogue; a test fails if a method id has no tutorial or no hero, or a hero name points to a missing asset. The app size effect is measured (about 1 MB expected) and written in the PR; the colour, accessibility and string audits pass.
 
 ### M10-T8 iOS: audits and docs for the tutorials batch
-- status: todo
+- status: needs-mac-verification (built 2026-12-12 in batch ios-tutorials: docs/04 brew log updated, art README filled in; the Mac run of the smoke set is pending)
 - owner: ios-engineer
 - batch: ios-tutorials
 - depends: M10-T7

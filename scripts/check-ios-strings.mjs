@@ -35,6 +35,8 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = join(root, 'ios', 'Cupmark');
 export const CATALOG_FILE = join(appDir, 'Localizable.xcstrings');
 export const KEYS_FILE = join(appDir, 'L10n.swift');
+/** The generated tutorial data: its step-text keys count as used (M10-T7). */
+export const TUTORIAL_DATA_FILE = join(appDir, 'Generated', 'Tutorials.swift');
 export const INFOPLIST_CATALOG_FILE = join(appDir, 'InfoPlist.xcstrings');
 /** The explanations of origins, varieties and processes (M7-T114): keys are built from vocabulary ids, so they are not in L10n.swift; the app's unit tests check them against the vocabulary. */
 export const EXPLANATIONS_CATALOG_FILE = join(appDir, 'AttributeExplanations.xcstrings');
@@ -111,6 +113,15 @@ export function keysInL10n(source) {
     keys.push(match[1].replace(/\\\(Text\([A-Za-z_][A-Za-z0-9_]*\)\)/g, '%@'));
   }
   return keys;
+}
+
+/**
+ * The step-text keys of the generated tutorial data (M10-T7): `textKey: "tutorial.<method>.<step>"` in
+ * ios/Cupmark/Generated/Tutorials.swift, written by scripts/generate-ios-tutorials.mjs from the reference files. They are
+ * not written in L10n.swift (there are 97 of them), so the checker reads them from the generated file instead.
+ */
+export function keysInTutorialData(source) {
+  return [...source.matchAll(/textKey:\s*"([^"\\]+)"/g)].map((match) => match[1]);
 }
 
 /**
@@ -485,7 +496,7 @@ function main() {
   }
   problems.push(...checkCatalog(catalog).map((p) => `Localizable.xcstrings: ${p}`));
   const catalogKeys = Object.keys(catalog.strings ?? {});
-  problems.push(...checkKeys(keysInL10n(readFileSync(KEYS_FILE, 'utf8')), catalogKeys));
+  problems.push(...checkKeys([...keysInL10n(readFileSync(KEYS_FILE, 'utf8')), ...keysInTutorialData(readFileSync(TUTORIAL_DATA_FILE, 'utf8'))], catalogKeys));
   let infoPlistCatalog;
   try {
     infoPlistCatalog = JSON.parse(readFileSync(INFOPLIST_CATALOG_FILE, 'utf8'));
