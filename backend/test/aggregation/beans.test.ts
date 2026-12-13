@@ -1,6 +1,6 @@
 // The nightly rebuild and the community reads in beans (M2-T134, ADR 0057):
 // golden numbers for ratings of the 1 to 10 scale (v5) and of the beans scale
-// (v6), the items written before this change, the 5-rater threshold across both
+// (v6), the items written before this change, the rater minimum across both
 // versions, rankings and the top group, and that no stored brew is written.
 import { describe, expect, it } from 'vitest';
 import { MIN_RATERS, SCORE_UNITS_PER_BEAN, TOP_MIN_METHOD_RATERS } from '../../src/aggregation/config.ts';
@@ -102,12 +102,12 @@ describe('golden numbers on the 1 to 5 scale', () => {
   });
 });
 
-describe('the 5-rater threshold counts users of both versions together', () => {
-  it('4 raters give nothing, 5 give numbers', async () => {
-    expect(MIN_RATERS).toBe(5);
-    expect(await served([...v5(8, 8), ...v6(4, 4)])).toBe('not_enough_raters');
-    expect(await served([...v5(8, 8), ...v6(4, 4, 4)])).toEqual([40, 0]);
-    expect(await served([...v5(8, 8, 8, 8), ...v6(4)])).toEqual([40, 0]);
+describe('the rater minimum counts users of both versions together', () => {
+  it('2 raters give nothing, 3 and 4 give numbers', async () => {
+    expect(MIN_RATERS).toBe(3);
+    expect(await served([...v5(8), ...v6(4)])).toBe('not_enough_raters');
+    expect(await served([...v5(8, 8), ...v6(4)])).toEqual([40, 0]);
+    expect(await served([...v5(8), ...v6(4, 4, 4)])).toEqual([40, 0]);
   });
 });
 
@@ -127,9 +127,9 @@ describe('an item written before the sums were in quarter beans', () => {
     expect(await repo.readAggregate(BEAN, 'v60')).toEqual({ kind: 'not_available' });
   });
 
-  it('below 5 raters it is "not enough raters", as every item is', async () => {
+  it('below the minimum it is "not enough raters", as every item is', async () => {
     const table = new FakeTable();
-    table.put(unmarked(4));
+    table.put(unmarked(MIN_RATERS - 1));
     expect(await repoOf(table).readAggregate(BEAN)).toEqual({ kind: 'not_enough_raters' });
   });
 

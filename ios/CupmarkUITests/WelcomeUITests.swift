@@ -1,10 +1,10 @@
 import XCTest
 
 /// The welcome (M2-T124) over the title screen: what it says for the first month running, over and subscribed, "View
-/// plans" to the paywall, "Watch how it works" while there is a video, "Do not show again" kept for the next start,
-/// and the video row of Settings. The launch keeps the choice in a throwaway suite (`-CupmarkUITestWelcome`), emptied
-/// with `-CupmarkUITestWelcomeReset`; without the argument the welcome never appears, as in every other UI test. Run on
-/// the small phone too. Nothing is typed.
+/// plans" to the paywall, "Watch how it works" while there is a video, that it shows once and opens from its row in
+/// Settings afterwards (M14-T10), and the video row of Settings. The launch keeps "seen" in a throwaway suite
+/// (`-CupmarkUITestWelcome`), emptied with `-CupmarkUITestWelcomeReset`; without the argument the welcome never
+/// appears, as in every other UI test. Run on the small phone too. Nothing is typed.
 final class WelcomeUITests: XCTestCase {
     private let welcome = "-CupmarkUITestWelcome"
     private let reset = "-CupmarkUITestWelcomeReset"
@@ -25,18 +25,11 @@ final class WelcomeUITests: XCTestCase {
         UITestKit.element("welcome-first-month", in: app)
     }
 
-    /// Taps the switch itself (its right end), as a person does.
-    @MainActor
-    private func flip(_ toggle: XCUIElement, in app: XCUIApplication) {
-        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app), "the switch is out of reach")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
-    }
-
     @MainActor
     func testTheTrialWelcomeOffersThePlansTheVideoAndClosesToTheTitleScreen() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, reset, video, entitlement, "trial", "-CupmarkUITestTrialDaysLeft", "20"])
         XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "the welcome did not appear")
-        XCTAssertTrue(app.navigationBars["Welcome to Cupmark"].exists)
+        XCTAssertTrue(app.navigationBars["Welcome to Mokiva"].exists)
         let month = firstMonth(in: app)
         XCTAssertTrue(month.label.contains("Your first month is running"), month.label)
         XCTAssertTrue(app.staticTexts["After the first month, two ways to go on"].exists)
@@ -54,35 +47,59 @@ final class WelcomeUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the video link")
         XCTAssertTrue(link.label.contains("Watch how it works"), link.label)
 
-        let toggle = app.switches["welcome-do-not-show"]
-        XCTAssertTrue(toggle.exists)
-        XCTAssertEqual(toggle.label, "Do not show again")
-        XCTAssertEqual(toggle.value as? String, "0", "unticked at first")
+        // No switch (M14-T10): the welcome shows once.
+        XCTAssertFalse(app.switches["welcome-do-not-show"].exists, "no Do not show again")
+        XCTAssertEqual(app.switches.count, 0, "no switch on the welcome")
 
         app.buttons["welcome-close"].tap()
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 10), "the title screen")
         XCTAssertFalse(screen(in: app).exists)
     }
 
-    /// Unticked it comes again at the next start; ticked it does not.
+    /// It shows once (M14-T10): the second launch has no welcome and needs no tap to close one; the row in the
+    /// subscription group of Settings opens the same sheet with the same content.
     @MainActor
-    func testDoNotShowAgainIsKeptForTheNextStart() throws {
+    func testTheWelcomeShowsOnceAndOpensFromSettings() throws {
         var app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, reset, entitlement, "trial"])
         XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "the first start")
-        app.buttons["welcome-close"].tap()
-        app.terminate()
-
-        app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, entitlement, "trial"])
-        XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "unticked: again at the next start")
-        let toggle = app.switches["welcome-do-not-show"]
-        flip(toggle, in: app)
-        XCTAssertEqual(toggle.value as? String, "1", "ticked")
+        XCTAssertTrue(firstMonth(in: app).label.contains("Your first month"), firstMonth(in: app).label)
         app.buttons["welcome-close"].tap()
         app.terminate()
 
         app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, entitlement, "trial"])
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
-        XCTAssertFalse(screen(in: app).waitForExistence(timeout: 5), "ticked: not at the next start")
+        XCTAssertFalse(screen(in: app).waitForExistence(timeout: 5), "the second launch has no welcome")
+
+        // 0 taps to reach the home screen; the welcome is in Settings.
+        app.buttons["shelf-settings"].tap()
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 15), "Settings")
+        let row = app.buttons["settings-welcome"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "the welcome's row")
+        XCTAssertEqual(row.label, "What is free and what a subscription adds")
+        XCTAssertGreaterThanOrEqual(row.frame.height, 44)
+        // In the subscription group: under the subscription's state.
+        let state = UITestKit.element("settings-subscription-state", in: app)
+        if state.exists {
+            XCTAssertLessThan(state.frame.minY, row.frame.minY, "the row belongs to the subscription group")
+        }
+        row.tap()
+        XCTAssertTrue(screen(in: app).waitForExistence(timeout: 10), "the welcome opens from Settings")
+        XCTAssertTrue(app.navigationBars["Welcome to Mokiva"].exists)
+        let month = firstMonth(in: app)
+        let shows = NSPredicate(format: "label CONTAINS %@", "Your first month is running")
+        _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shows, object: month)], timeout: 10)
+        XCTAssertTrue(month.label.contains("Your first month is running"), "the same content: \(month.label)")
+        XCTAssertTrue(app.staticTexts["Subscription, monthly or yearly"].exists)
+        XCTAssertTrue(app.buttons["welcome-view-plans"].exists)
+        app.buttons["welcome-close"].tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "back in Settings")
+        XCTAssertFalse(screen(in: app).exists)
+
+        // Still not at the next start.
+        app.terminate()
+        app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, entitlement, "trial"])
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
+        XCTAssertFalse(screen(in: app).waitForExistence(timeout: 5), "opening it from Settings does not bring it back")
     }
 
     /// After the first month and when subscribed the first month is never said to run, and the video link is hidden
@@ -97,7 +114,7 @@ final class WelcomeUITests: XCTestCase {
             _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shows, object: month)], timeout: 10)
             XCTAssertTrue(month.label.contains(title), "\(state): \(month.label)")
             XCTAssertFalse(month.label.contains("is running"), "\(state): \(month.label)")
-            XCTAssertTrue(app.staticTexts["Two ways to use Cupmark"].exists, state)
+            XCTAssertTrue(app.staticTexts["Two ways to use Mokiva"].exists, state)
             XCTAssertEqual(app.buttons["welcome-view-plans"].exists, state != "subscribed", "\(state): View plans")
             XCTAssertFalse(UITestKit.element("welcome-video", in: app).exists, "\(state): no video, no link")
             app.terminate()
@@ -115,7 +132,7 @@ final class WelcomeUITests: XCTestCase {
     @MainActor
     func testSettingsHasTheVideoRowOnlyWhileThereIsAVideo() throws {
         var app = UITestKit.launch(screen: "settings", extraArguments: [video])
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings")
         let row = UITestKit.element("settings-explainer-video", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app, attempts: 25), "the video row")
         XCTAssertTrue(row.label.contains("Watch how it works"), row.label)
@@ -123,7 +140,7 @@ final class WelcomeUITests: XCTestCase {
         app.terminate()
 
         app = UITestKit.launch(screen: "settings")
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings")
         let sources = UITestKit.element("settings-sources", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(sources, in: app, attempts: 25), "the row below it")
         XCTAssertFalse(UITestKit.element("settings-explainer-video", in: app).exists, "no video, no row")
@@ -141,12 +158,12 @@ final class WelcomeUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(screen(in: app).waitForExistence(timeout: 30), "the welcome")
         let window = app.windows.firstMatch.frame
-        for control in [app.buttons["welcome-view-plans"], UITestKit.element("welcome-video", in: app), app.switches["welcome-do-not-show"]] {
+        for control in [app.buttons["welcome-view-plans"], UITestKit.element("welcome-video", in: app)] {
             XCTAssertTrue(UITestKit.scrollUntilHittable(control, in: app, attempts: 25), "out of reach: \(control.identifier)")
             XCTAssertGreaterThanOrEqual(control.frame.minX, window.minX, control.identifier)
             XCTAssertLessThanOrEqual(control.frame.maxX, window.maxX, control.identifier)
             XCTAssertGreaterThanOrEqual(control.frame.height, 44, control.identifier)
         }
-        XCTAssertEqual(app.switches["welcome-do-not-show"].label, "Nicht mehr anzeigen")
+        XCTAssertEqual(app.switches.count, 0, "no switch")
     }
 }

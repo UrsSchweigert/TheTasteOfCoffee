@@ -1,7 +1,7 @@
 // The CoffeeDB switch (M7-T74), with a fake SSM client and a fake clock.
 import type { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { describe, expect, it } from 'vitest';
-import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, COFFEEDB_SWITCH_PARAMETER_ENV, PICTURES_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, coffeeDbSwitch, dailySwitch, picturesSwitch } from '../../src/coffeedb/switch.ts';
+import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, DESCRIPTIONS_SWITCH_PARAMETER_ENV, descriptionsSwitch, COFFEEDB_SWITCH_PARAMETER_ENV, PICTURES_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, coffeeDbSwitch, dailySwitch, picturesSwitch } from '../../src/coffeedb/switch.ts';
 
 const NAME = '/cupmark/dev/coffeedb-enabled';
 
@@ -141,6 +141,41 @@ describe('pictures switch (M7-T93)', () => {
     now = SWITCH_REFRESH_MS;
     expect(await reader()).toBe(true);
     expect(stub.sent).toHaveLength(2);
+  });
+});
+
+describe('descriptions switch (M7-T116)', () => {
+  const DESCRIPTIONS = '/cupmark/dev/descriptions-enabled';
+
+  it('is named by DESCRIPTIONS_SWITCH_PARAMETER and is on only for exactly "on"', async () => {
+    expect(DESCRIPTIONS_SWITCH_PARAMETER_ENV).toBe('DESCRIPTIONS_SWITCH_PARAMETER');
+    const stub = ssm(() => value('on'));
+    expect(await descriptionsSwitch({ parameterName: DESCRIPTIONS, client: stub.client })()).toBe(true);
+    expect(stub.sent).toEqual([{ Name: DESCRIPTIONS }]);
+    for (const text of ['off', 'ON', ' on', 'true', '']) {
+      expect(await descriptionsSwitch({ parameterName: DESCRIPTIONS, client: ssm(() => value(text)).client })()).toBe(false);
+    }
+    expect(await descriptionsSwitch({ parameterName: DESCRIPTIONS, client: ssm(() => Promise.reject(new Error('ParameterNotFound'))).client })()).toBe(false);
+  });
+
+  it('is off without a name and reads only its own parameter', async () => {
+    const stub = ssm(() => value('on'));
+    for (const name of [undefined, '/cupmark/dev/pictures-enabled', '/cupmark/dev/coffeedb-enabled', '/other/dev/descriptions-enabled', '/cupmark/test/descriptions-enabled', `${DESCRIPTIONS}/x`]) {
+      expect(await descriptionsSwitch({ parameterName: name, client: stub.client })()).toBe(false);
+    }
+    expect(stub.sent).toEqual([]);
+  });
+
+  it('is at most a minute old', async () => {
+    let now = 0;
+    let current = 'on';
+    const reader = descriptionsSwitch({ parameterName: DESCRIPTIONS, client: ssm(() => value(current)).client, now: () => now });
+    expect(await reader()).toBe(true);
+    current = 'off';
+    now = SWITCH_REFRESH_MS - 1;
+    expect(await reader()).toBe(true);
+    now = SWITCH_REFRESH_MS;
+    expect(await reader()).toBe(false);
   });
 });
 

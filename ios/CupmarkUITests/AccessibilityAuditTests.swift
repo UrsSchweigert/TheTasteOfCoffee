@@ -72,6 +72,10 @@ class AccessibilityUITestCase: XCTestCase {
         if size != .standard {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", size.rawValue]
         }
+        // The audits look at all eight rows of a rating (M14-T18 folds seven of them when the bag has a rating).
+        if screen.rawValue.hasPrefix("rating") {
+            app.launchArguments.append(UITestKit.ratingRowsOpenArgument)
+        }
         app.launch()
         return app
     }
@@ -370,10 +374,10 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     /// The launch of Explore's audit (M4-T25).
     @MainActor
     func testExploreAppears() throws {
-        appears(.explore) { app in app.descendants(matching: .any)["explore-five-raters"] }
+        appears(.explore) { app in app.descendants(matching: .any)["explore-min-raters"] }
     }
 
-    // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsARowInSettings
+    // The settings and statistics smoke checks moved into HomeScreenUITests.testTheGearOpensSettingsAndStatisticsIsNotARowInSettings
     // (M2-T76): that test opens both screens through the app's own navigation, and it runs on every pull request.
     // The launch-argument screens .settings and .statistics are still audited (AccessibilityAuditTests) and still
     // launched by StatisticsMethodPickerUITests (statistics). The recipes smoke test stays: its only longer test
@@ -386,20 +390,23 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testBackFromARatingShowsTheBrewList() throws {
         let app = launch(.shelf, size: .standard)
-        // "Your bags" starts collapsed (M2-T82).
+        // The shelf's smoke check (it was testShelfAppears, M2-T63): the scan tile is there. It is on the title screen,
+        // so this comes before "All bags" (M14-T20) opens the full list, which has no scan tile.
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "shelf did not appear")
+        // The bag cards are on "All bags" (M14-T20).
         XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
         let rows = app.buttons.matching(identifier: "shelf-entry-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf did not appear")
-        // The shelf's smoke check (it was testShelfAppears, M2-T63): the scan tile is there.
-        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 15), "shelf did not appear")
         // The fixture's first bag has the brews; try each bag until one lists a brew.
         var opened = false
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 1), in: app), "a bag card did not come into view")
         for index in 0..<rows.count {
             XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
             rows.element(boundBy: index).tap()
+            XCTAssertTrue(app.buttons["shelf-entry-brew"].waitForExistence(timeout: 10), "the shelf entry did not open")
+            // The link is in "Information", below the criteria diagram of a rated bag (M2-T198).
             let brews = app.buttons["shelf-entry-brews"]
-            XCTAssertTrue(brews.waitForExistence(timeout: 10), "the shelf entry did not open")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(brews, in: app), "the bag has no link to its brews")
             brews.tap()
             if app.buttons["brew-list-row"].firstMatch.waitForExistence(timeout: 5) {
                 opened = true
@@ -577,7 +584,9 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         XCTAssertTrue(stepper.waitForExistence(timeout: 15), "the dose stepper is not on the screen")
         // SwiftUI composes the stepper's label from its title and its value, so it starts with the title.
         XCTAssertTrue(stepper.label.hasPrefix("Dose"), "the stepper's label is \(stepper.label)")
-        XCTAssertEqual(stepper.value as? String, "Not set")
+        // The blank form opens with the method's reference dose (M14-T36); until then it read "Not set" here.
+        let opened = try XCTUnwrap(stepper.value as? String)
+        XCTAssertTrue(opened.hasSuffix(" g"), "the dose is not read with its unit on opening: \(opened)")
         // On iOS 18.6 the stepper element's centre (its title and value) does not hit-test to the
         // stepper, so the element itself is never hittable; the button that is tapped is.
         let byIdentifier = app.buttons["brew-dose-Increment"]
@@ -587,14 +596,18 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
             tapPlus = { byIdentifier.tap() }
         } else {
             // The plus without its button: the stepper's children are the minus, then the plus (or one control with
-            // both, minus leading). The last child, counted once, at its trailing quarter is the plus either way.
+            // both, minus leading). The last child's trailing quarter is the plus either way. Its frame is read once and
+            // the place on the screen is tapped: the element query is resolved again at every use, and the tree can
+            // gain its two buttons after the first tap, so that the same query then named the minus (issue #449).
             let children = stepper.children(matching: .any)
             let count = children.count
             XCTAssertGreaterThan(count, 0, "the dose stepper has no control")
-            let plus = children.element(boundBy: count - 1)
+            let frame = children.element(boundBy: count - 1).frame
             let window = app.windows.firstMatch.frame
-            XCTAssertTrue(window.insetBy(dx: 0, dy: 120).contains(plus.frame), "the dose stepper's plus is not in reach: \(plus.frame)")
-            tapPlus = { plus.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)).tap() }
+            XCTAssertTrue(window.insetBy(dx: 0, dy: 120).contains(frame), "the dose stepper's plus is not in reach: \(frame)")
+            let place = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: frame.minX + frame.width * 0.75, dy: frame.midY))
+            tapPlus = { place.tap() }
         }
         try tapPlus()
         let value = try XCTUnwrap(stepper.value as? String)

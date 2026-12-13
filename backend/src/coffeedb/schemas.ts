@@ -10,8 +10,12 @@
 //   archived, and the four values the mappings turn into prefill attributes
 //   (origin country, variety, process, roast level).
 //
-// Nothing of prices, tasting notes or descriptions is read (tasting notes are
-// not part of prefill_attributes). The one picture field read is a coffee's
+// Nothing of prices or tasting notes is read (tasting notes are not part of
+// prefill_attributes). A coffee's `description` (M7-T116; ADR 0076) is read by
+// one call only, the one-coffee read behind GET /catalogue_coffees/{id} while
+// the descriptions switch is on: it is cleaned to plain text (description.ts),
+// lives in the 24-hour cache only and is never logged. No list asks for it. The
+// one picture field read is a coffee's
 // `image_url` (M7-T93; ADR 0072 option A2): it is kept only when it passes
 // `parseImageUrl`, lives in the 24-hour cache only, and never reaches the app
 // or a log line; the app gets our own `image_id` of it (ids.ts, `picture`).
@@ -32,6 +36,7 @@
 // slug or the coffee's id, which are therefore held to the contract's pattern.
 import { z } from 'zod';
 import { NAME_MAX_CODE_POINTS, cleanText } from '../openfoodfacts/text.ts';
+import { cleanDescription } from './description.ts';
 
 /** maxLength of Roaster.name, city and website in contracts/openapi.yaml. */
 export const ROASTER_NAME_MAX_CODE_POINTS = 120;
@@ -89,6 +94,12 @@ export interface CoffeeDbCoffee {
   readonly roastLevel: string | undefined;
   /** The source's picture address, checked by parseImageUrl; undefined when there is none or it is not usable. Never part of a response or a log. */
   readonly imageUrl: string | undefined;
+  /**
+   * The roaster's description as plain text (description.ts), `null` when it
+   * was asked for and there is none, absent when it was not asked for. Only the
+   * one-coffee read asks. Never logged.
+   */
+  readonly description?: string | null;
 }
 
 const text = z.string().nullish();
@@ -212,6 +223,13 @@ export function parseCoffee(value: unknown): CoffeeDbCoffee | undefined {
     roastLevel: referenceId(record.roast_level),
     imageUrl: parseImageUrl(record.image_url),
   };
+}
+
+/** The one-coffee read that asked for the description too (M7-T116). A description that is no text is "none", never a reason to refuse the coffee. */
+export function parseCoffeeWithDescription(value: unknown): CoffeeDbCoffee | undefined {
+  const coffee = parseCoffee(value);
+  if (coffee === undefined) return undefined;
+  return { ...coffee, description: cleanDescription((value as { readonly description?: unknown }).description) ?? null };
 }
 
 // ---- the newest offered lots, for "New today" (M7-T100; ADR 0073 point 1.2) ----

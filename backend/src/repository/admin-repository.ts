@@ -147,7 +147,7 @@ const FeedbackStored = z.object({
   gsi1sk: z.string(),
 });
 
-const AUDIT_FIELDS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id'] as const;
+const AUDIT_FIELDS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id', 'shop_kind', 'chain_id'] as const;
 
 const ACCOUNT_KINDS = [
   ['shelf_entries', PREFIX.shelf],

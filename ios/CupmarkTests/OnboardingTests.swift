@@ -182,6 +182,22 @@ final class OnboardingTests: XCTestCase {
 
     // MARK: - The false default
 
+    /// M14-T21: two screens, so two taps lead through, and the choice is stored at the second.
+    func testThereAreTwoScreensAndTheSecondStoresTheChoice() throws {
+        XCTAssertEqual(OnboardingPage.allCases, [.intro, .consent])
+        let store = try AccountStore.inMemory()
+        let model = OnboardingModel(store: store)
+        XCTAssertEqual(model.stepCount, 2)
+
+        model.next()
+        XCTAssertEqual(model.page, .consent)
+        XCTAssertFalse(model.finished)
+        model.next()
+
+        XCTAssertTrue(model.finished)
+        XCTAssertEqual(try store.profile()?.contributeToAggregates, false)
+    }
+
     func testNotAgreeingIsTheDefault() throws {
         let store = try AccountStore.inMemory()
         let model = OnboardingModel(store: store)

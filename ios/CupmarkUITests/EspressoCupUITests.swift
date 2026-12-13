@@ -35,7 +35,8 @@ final class EspressoCupUITests: XCTestCase {
         screenshot.name = "brew-form-espresso"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        pick("V60", in: app)
-        XCTAssertTrue(waterLabel(app, startsWith: "Water"), "V60: \(app.steppers["brew-water"].label)")
+        // A basic method: the advanced ones are offered only when switched on in Settings (M9-T5).
+        pick("Moka pot", in: app)
+        XCTAssertTrue(waterLabel(app, startsWith: "Water"), "moka pot: \(app.steppers["brew-water"].label)")
     }
 }

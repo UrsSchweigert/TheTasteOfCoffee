@@ -58,9 +58,9 @@ describe('the nightly rebuild of machine brews, stored and read', () => {
     expect(JSON.stringify([...table.items.entries()].sort())).toBe(snapshot);
   });
 
-  it('the top item of 20 users serves the most chosen steps through the read path: 5 raters of a wheel serve it, 4 do not', async () => {
-    // Users 1 to 6 score 5 (the top group of six); 1 to 5 chose a strength, only 1 to 4 an amount.
-    const table = seed(20, (n) => ({ ...(n <= 5 ? { machine_strength: n <= 3 ? 'strong' : 'extra_strong' } : {}), ...(n <= 4 ? { machine_amount: 'long' } : {}) }), (n) => (n <= 6 ? 5 : 2));
+  it('the top item of 20 users serves the most chosen steps through the read path: 5 raters of a wheel serve it, 2 do not', async () => {
+    // Users 1 to 6 score 5 (the top group of six); 1 to 5 chose a strength, only 1 and 2 an amount.
+    const table = seed(20, (n) => ({ ...(n <= 5 ? { machine_strength: n <= 3 ? 'strong' : 'extra_strong' } : {}), ...(n <= 2 ? { machine_amount: 'long' } : {}) }), (n) => (n <= 6 ? 5 : 2));
     const repo = repoOf(table);
     await runNight(repo);
     const top = aggregateTopKey(BEAN, 'pod_machine');

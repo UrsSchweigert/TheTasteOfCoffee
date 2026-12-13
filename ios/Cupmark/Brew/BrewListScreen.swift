@@ -146,7 +146,8 @@ struct BrewListScreen: View {
     }
 }
 
-/// One brew in the list: the time it was brewed, the method, rated or not, and a sync issue.
+/// One brew in the list: the time it was brewed, the method (for a machine brew with the names of its
+/// wheel steps, M9-T7), rated or not, and a sync issue.
 struct BrewListRowView: View {
     let row: BrewListRow
     let vocabulary: VocabularyStore
@@ -161,10 +162,15 @@ struct BrewListRowView: View {
                 Text(verbatim: VocabularyLabels.label(for: method, in: vocabulary, language: language))
                     .font(.subheadline)
             }
+            if let steps = row.machineSteps {
+                Text(verbatim: steps.text(in: vocabulary, language: language))
+                    .font(.subheadline)
+                    .secondaryText()
+            }
             Label {
                 Text(row.isRated ? L10n.brewListRated : L10n.brewListNotRated)
             } icon: {
-                ThemeGlyph(row.isRated ? Theme.Art.iconStarFill : Theme.Art.iconStar, side: 18, relativeTo: .subheadline)
+                ThemeGlyph(row.isRated ? Theme.Icon.starFill : Theme.Icon.star, relativeTo: .subheadline)
                     .accessibilityHidden(true)
             }
             .font(.subheadline)
@@ -176,7 +182,7 @@ struct BrewListRowView: View {
                 Label {
                     Text(L10n.brewListIsRecipe)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconBookmarkFill, side: 18, relativeTo: .subheadline)
+                    ThemeGlyph(Theme.Icon.bookmarkFill, relativeTo: .subheadline)
                         .accessibilityHidden(true)
                 }
                 .font(.subheadline)
@@ -186,7 +192,7 @@ struct BrewListRowView: View {
                 Label {
                     Text(L10n.shelfRowIssue)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconCloudIssue, side: 16, relativeTo: .footnote)
+                    ThemeGlyph(Theme.Icon.cloudIssue, relativeTo: .footnote)
                         .foregroundStyle(Theme.errorText)
                         .accessibilityHidden(true)
                 }

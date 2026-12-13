@@ -122,6 +122,10 @@ extension AccountStore {
     /// yet becomes the change (it is sent with the values of then); a parked operation stops the queueing, as for
     /// every edit (ADR 0025).
     private func enqueueCoffeeChange(of entry: StoredShelfEntry) throws {
+        // A local-only bag (M7-T144) is never sent.
+        if try isLocalOnly(entry) {
+            return
+        }
         let operations = try outboxOperations(for: entry.localID)
         if operations.contains(where: { operation in operation.parked }) {
             return

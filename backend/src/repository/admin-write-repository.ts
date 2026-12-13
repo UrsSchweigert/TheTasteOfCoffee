@@ -24,8 +24,22 @@
 // an argument that the route took from the validated token; nothing here reads
 // an identity from anywhere else.
 //
-// Not written here: brand links, curated entries, contributors and contribution
-// rejections of the same contract (M7, M8), and the verify of a bean (M4-T41).
+// Curated writes (M8-T10; ADR 0069): a maker, an entry draft, a publication and the
+// rejection of a submission. Their plans (the items of the transaction, each
+// conditional on the state it read, and a fingerprint of that state) are built by
+// repository/curated-store.ts; the confirmation holds the fingerprint, an apply that
+// finds another state is refused, and the plan's items, the spent confirmation and the
+// audit record are one transaction. A decided submission's photos are deleted from S3
+// after it, every version; with photos to delete and no photo store configured the
+// write fails closed (500, nothing written).
+//
+// Confirming a `suggest_verify` proposal (M4-T41) verifies the bean: one transaction holds the spent
+// confirmation, the closing marker of the proposal, the bean item rewritten as verified (conditional on
+// it still being unverified and unchanged since the dry run) and the audit record `verify`. The operator
+// attributes stay as they are, as Repository.verifyBean leaves them when it is given none; the bean
+// leaves the review queue.
+//
+// Not written here: brand links and contributors of the same contract (M7, M8-T12).
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
@@ -35,11 +49,16 @@ import { NO_RULE_VERSION } from '../audit/writer.ts';
 import { AuditRecordSchema as NewAuditRecordSchema } from '../audit/writer.ts';
 import type { AuditRecord as NewAuditRecord } from '../audit/writer.ts';
 import { AuditRecordSchema, BeanStateSchema, IdSchema, PlacementIdSchema, PlacementKindSchema, PlacementSchema, RegionIdSchema, SettingIdSchema, ThresholdValueSchema } from '../generated/admin.ts';
-import type { BeanStateChange, Effect, OverrideConfirmed, Placement, PlacementEdit, ThresholdChange } from '../generated/admin.ts';
+import type { BeanStateChange, ContributionRejection, CuratedEntryEdit, CuratedMakerEdit, CuratedPublication, Effect, OverrideConfirmed, Placement, PlacementEdit, ThresholdChange } from '../generated/admin.ts';
 import { AUDIT_REASONS } from '../generated/audit.ts';
 import type { AuditDecision, AuditReason, AuditSetting } from '../generated/audit.ts';
 import { newUlid, ulidTime } from '../ids/ulid.ts';
+import type { AdminPhotoReader, ContributionPhotoDeleter, CuratedPictureWriter } from '../images/admin-photo-store.ts';
+import { jpegDimensions, stripJpeg } from '../images/jpeg.ts';
+import { MAX_CATALOGUE_IMAGE_BYTES } from '../images/limits.ts';
 import { auditItemsOf } from './audit-repository.ts';
+import { CuratedStore } from './curated-store.ts';
+import type { Plan } from './curated-store.ts';
 import { CorruptItemError, InvalidValuesError } from './errors.ts';
 import { adminClosedKey, adminConfirmationKey, auditLogKey, beanMetaKey, moderatedBeanKey, placementRegistryKey, thresholdKey } from './keys.ts';
 
@@ -54,7 +73,7 @@ type Item = Record<string, unknown>;
 type BeanState = z.infer<typeof BeanStateSchema>;
 
 /** The actions a confirmation can be bound to; one per write route. */
-export type AdminAction = 'bean_state' | 'threshold' | 'placement' | 'proposal' | 'override';
+export type AdminAction = 'bean_state' | 'threshold' | 'placement' | 'proposal' | 'override' | 'curated_maker' | 'curated_entry' | 'curated_publication' | 'contribution_rejection';
 
 /** What a confirmation is bound to besides the operator: the action and a hash of the body without the confirmation id. */
 export interface Binding {
@@ -65,10 +84,13 @@ export interface Binding {
 export type DryRunResult =
   | { readonly kind: 'ok'; readonly confirmationId: string; readonly expiresAt: string; readonly effect: Effect }
   | { readonly kind: 'not_found' }
-  | { readonly kind: 'invalid' };
+  | { readonly kind: 'invalid' }
+  /** The stored state says no (a stale revision, a barcode another bean has, a catalogue-coffee bean, a decided submission): 409. */
+  | { readonly kind: 'refused' };
 
 export type ApplyResult =
-  | { readonly kind: 'ok'; readonly auditId: string }
+  /** `createdId`: the bean or maker the write made. `photosLeft`: photos of a decided submission whose S3 deletion failed after the write. */
+  | { readonly kind: 'ok'; readonly auditId: string; readonly createdId?: string; readonly photosLeft?: number }
   | { readonly kind: 'not_found' }
   | { readonly kind: 'invalid' }
   /** The confirmation is unknown, spent, expired, another operator's, another action's or another body's, or the state moved since the dry run. */
@@ -97,6 +119,14 @@ export interface AdminWriteStore {
   applyProposal(operator: string, decision: ProposalDecisionBody, confirmationId: string, binding: Binding): Promise<ApplyResult>;
   dryRunOverride(operator: string, override: OverrideBody, binding: Binding): Promise<DryRunResult>;
   applyOverride(operator: string, override: OverrideConfirmed | (OverrideBody & { confirmation_id?: string }), confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunCuratedMaker(operator: string, edit: CuratedMakerEdit, binding: Binding): Promise<DryRunResult>;
+  applyCuratedMaker(operator: string, edit: CuratedMakerEdit, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunCuratedEntry(operator: string, edit: CuratedEntryEdit, binding: Binding): Promise<DryRunResult>;
+  applyCuratedEntry(operator: string, edit: CuratedEntryEdit, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunCuratedPublication(operator: string, change: CuratedPublication, binding: Binding): Promise<DryRunResult>;
+  applyCuratedPublication(operator: string, change: CuratedPublication, confirmationId: string, binding: Binding): Promise<ApplyResult>;
+  dryRunContributionRejection(operator: string, rejection: ContributionRejection, binding: Binding): Promise<DryRunResult>;
+  applyContributionRejection(operator: string, rejection: ContributionRejection, confirmationId: string, binding: Binding): Promise<ApplyResult>;
 }
 
 export interface AdminWriteRepositoryOptions {
@@ -104,6 +134,18 @@ export interface AdminWriteRepositoryOptions {
   readonly tableName: string;
   /** Clock, for tests. */
   readonly now?: () => Date;
+  /** Deletes a decided submission's photos in S3 (M8-T10). Absent: a write that has photos to delete is not made. */
+  readonly photos?: ContributionPhotoDeleter | undefined;
+  /** Reads a contributor's photo and writes the promoted copy under `catalogue/` (M8-T11). Absent: a save that sets a picture is not made (500). */
+  readonly pictures?: (AdminPhotoReader & CuratedPictureWriter) | undefined;
+}
+
+/** The longest edge of a curated picture, in pixels: one stored size (ADR 0069 point 6; no resizer, so a larger photo is refused). */
+export const MAX_CURATED_PICTURE_EDGE = 1600;
+
+/** A write that must delete photos was asked for, and no photo store is configured: nothing was written (the route answers 500). */
+export class PhotoStoreUnavailableError extends Error {
+  public override readonly name = 'PhotoStoreUnavailableError';
 }
 
 const ConfirmationItem = z.object({
@@ -115,10 +157,13 @@ const ConfirmationItem = z.object({
 });
 
 const ModerationGuard = z.strictObject({ from: BeanStateSchema });
+/** The versions of the stored state a curated plan was built from (curated-store.ts): the apply is refused if they moved. */
+const PlanGuard = z.strictObject({ fingerprint: z.string() });
 const ThresholdGuard = z.strictObject({ from: ThresholdValueSchema, stored: z.boolean() });
 /** `revision` is null when the registry item does not exist, 0 when it exists without a revision. */
 const PlacementGuard = z.strictObject({ revision: z.number().int().min(0).nullable() });
-const ProposalGuard = z.strictObject({ from: BeanStateSchema.optional() });
+/** `from`: the bean's moderation state (hide or block). `read`: the version of the bean item a verify was planned from (`updatedAt`, empty when it has none). */
+const ProposalGuard = z.strictObject({ from: BeanStateSchema.optional(), read: z.string().optional() });
 
 const ModeratedItem = z.object({ state: z.enum(['hidden', 'blocked']) });
 const RegistryItem = z.object({
@@ -126,7 +171,7 @@ const RegistryItem = z.object({
   placements: z.array(z.strictObject({ placementId: PlacementIdSchema, kind: PlacementKindSchema, regionId: RegionIdSchema.optional(), active: z.boolean() })).optional(),
 });
 
-const AUDIT_FIELDS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id'] as const;
+const AUDIT_FIELDS = ['audit_id', 'at', 'actor', 'process_id', 'subject_kind', 'subject_id', 'mode', 'decision_id', 'reason_id', 'version', 'counts', 'overrides', 'operator_id', 'shop_kind', 'chain_id'] as const;
 /** Decisions of a brand link: they change only through the brand route (ADR 0051), never here. */
 const BRAND_LINK_DECISIONS: ReadonlySet<string> = new Set(['suggest_roaster_link', 'link_roaster', 'unlink_roaster']);
 /** The state a confirmed proposal of each decision puts the bean in. Any other decision is not confirmed here. */
@@ -162,12 +207,18 @@ export class AdminWriteRepository implements AdminWriteStore {
   readonly #client: DynamoDBDocumentClient;
   readonly #table: string;
   readonly #now: () => Date;
+  readonly #curated: CuratedStore;
+  readonly #photos: ContributionPhotoDeleter | undefined;
+  readonly #pictures: (AdminPhotoReader & CuratedPictureWriter) | undefined;
 
   public constructor(options: AdminWriteRepositoryOptions) {
     if (options.tableName === '') throw new InvalidValuesError('a table name is required');
     this.#client = options.client;
     this.#table = options.tableName;
     this.#now = options.now ?? ((): Date => new Date());
+    this.#curated = new CuratedStore({ client: options.client, tableName: options.tableName, now: this.#now });
+    this.#photos = options.photos;
+    this.#pictures = options.pictures;
   }
 
   // ---- the confirmation ----
@@ -462,18 +513,21 @@ export class AdminWriteRepository implements AdminWriteStore {
   }
 
   /** What confirming or rejecting the proposal would do, or undefined (with the reason) when it is not an open, decidable proposal. */
-  async #plan(decision: ProposalDecisionBody): Promise<{ kind: 'ok'; record: z.infer<typeof AuditRecordSchema>; target: BeanState | undefined } | { kind: 'not_found' } | { kind: 'invalid' } | { kind: 'closed' }> {
+  async #plan(decision: ProposalDecisionBody): Promise<{ kind: 'ok'; record: z.infer<typeof AuditRecordSchema>; target: BeanState | undefined; verify: boolean } | { kind: 'not_found' } | { kind: 'invalid' } | { kind: 'closed' }> {
     if (!IdSchema.safeParse(decision.proposal_id).success) return { kind: 'invalid' };
     const record = await this.#record(decision.proposal_id);
     if (record === undefined) return { kind: 'not_found' };
     if (record.mode !== 'proposed' || record.actor === 'operator') return { kind: 'invalid' };
     if (decision.confirm) {
-      // A brand link is applied only by the brand route (ADR 0051); a verify is not written here (M4-T41).
+      // A brand link is applied only by the brand route (ADR 0051). A verify verifies the bean (M4-T41).
+      if (record.decision_id === 'suggest_verify' && record.subject_kind === 'bean') {
+        return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target: undefined, verify: true };
+      }
       const target = PROPOSAL_TARGET[record.decision_id];
       if (BRAND_LINK_DECISIONS.has(record.decision_id) || target === undefined || record.subject_kind !== 'bean') return { kind: 'invalid' };
-      return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target };
+      return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target, verify: false };
     }
-    return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target: undefined };
+    return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target: undefined, verify: false };
   }
 
   public async dryRunProposal(operator: string, decision: ProposalDecisionBody, binding: Binding): Promise<DryRunResult> {
@@ -483,7 +537,14 @@ export class AdminWriteRepository implements AdminWriteStore {
     if (plan.kind === 'closed') return { kind: 'invalid' };
     if (plan.kind !== 'ok') return plan;
     // No confirmation for a record the write could not describe (a subject id that does not fit its kind).
-    if (this.#audit(operator, { decision: plan.target === undefined ? 'reject_proposal' : 'confirm_proposal', subject: { kind: plan.record.subject_kind, id: plan.record.subject_id }, reason: decision.reason_id, overrides: plan.record.audit_id }) === undefined) return { kind: 'invalid' };
+    if (this.#audit(operator, { decision: plan.verify ? 'verify' : plan.target === undefined ? 'reject_proposal' : 'confirm_proposal', subject: { kind: plan.record.subject_kind, id: plan.record.subject_id }, reason: decision.reason_id, overrides: plan.record.audit_id }) === undefined) return { kind: 'invalid' };
+    if (plan.verify) {
+      const bean = await this.#unverifiedBean(plan.record.subject_id);
+      if (bean === undefined) return { kind: 'not_found' };
+      // A bean that is verified (or rejected) already has nothing to verify.
+      if (bean.status !== 'unverified') return { kind: 'invalid' };
+      return this.#issue(operator, binding, { read: bean.read }, { items_affected: 2 });
+    }
     if (plan.target === undefined) return this.#issue(operator, binding, {}, { items_affected: 1 });
     if (!(await this.#beanExists(plan.record.subject_id))) return { kind: 'not_found' };
     const from = await this.#moderation(plan.record.subject_id);
@@ -503,7 +564,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     const { record } = plan;
     const confirmed = plan.target !== undefined;
     const written = this.#audit(operator, {
-      decision: confirmed ? 'confirm_proposal' : 'reject_proposal',
+      decision: plan.verify ? 'verify' : confirmed ? 'confirm_proposal' : 'reject_proposal',
       subject: { kind: record.subject_kind, id: record.subject_id },
       reason: decision.reason_id,
       overrides: record.audit_id,
@@ -523,8 +584,34 @@ export class AdminWriteRepository implements AdminWriteStore {
         items.push(...this.#moderate(record.subject_id, from, to, written.audit_id, written.at));
       }
     }
+    if (plan.verify) {
+      const bean = await this.#unverifiedBean(record.subject_id);
+      if (bean === undefined) return { kind: 'not_found' };
+      // The bean moved since the dry run, or was verified meanwhile: the confirmation is stale.
+      if (bean.status !== 'unverified' || bean.read !== guard.data.read) return { kind: 'refused' };
+      // The sparse queue attributes go: the bean leaves the review queue.
+      const rest = Object.fromEntries(Object.entries(bean.item).filter(([name]) => name !== 'gsi1pk' && name !== 'gsi1sk'));
+      items.push({
+        Put: {
+          TableName: this.#table,
+          Item: { ...rest, status: 'verified', updatedAt: written.at },
+          ConditionExpression: bean.read === '' ? '#status = :unverified AND attribute_not_exists(updatedAt)' : '#status = :unverified AND updatedAt = :read',
+          ExpressionAttributeNames: { '#status': 'status' },
+          ExpressionAttributeValues: bean.read === '' ? { ':unverified': 'unverified' } : { ':unverified': 'unverified', ':read': bean.read },
+        },
+      });
+    }
     items.push(...this.#auditPuts(written));
     return (await this.#commit(items)) ? { kind: 'ok', auditId: written.audit_id } : { kind: 'refused' };
+  }
+
+  /** The bean item as stored, its status and its version (`updatedAt`, empty when it has none); undefined when there is no such bean. */
+  async #unverifiedBean(beanId: string): Promise<{ item: Item; status: string; read: string } | undefined> {
+    const result = await this.#client.send(new GetCommand({ TableName: this.#table, Key: beanMetaKey(beanId), ConsistentRead: true }));
+    const item = result.Item;
+    if (item === undefined) return undefined;
+    if (typeof item.status !== 'string') throw new CorruptItemError('stored bean is invalid');
+    return { item, status: item.status, read: typeof item.updatedAt === 'string' ? item.updatedAt : '' };
   }
 
   async #overridable(override: OverrideBody): Promise<{ kind: 'ok'; record: z.infer<typeof AuditRecordSchema> } | { kind: 'not_found' } | { kind: 'invalid' } | { kind: 'closed' }> {
@@ -561,5 +648,134 @@ export class AdminWriteRepository implements AdminWriteStore {
     if (written === undefined) return { kind: 'invalid' };
     const done = await this.#commit([this.#spend(operator, binding, confirmationId), this.#close(record.audit_id, written.audit_id, await this.#expiryOf(record.audit_id)), ...this.#auditPuts(written)]);
     return done ? { kind: 'ok', auditId: written.audit_id } : { kind: 'refused' };
+  }
+  // ---- curated makers, entries, publications and rejections (M8-T10; ADR 0069) ----
+
+  /** The dry run of a plan: its effect and a confirmation that holds its fingerprint. */
+  async #dryPlan(operator: string, binding: Binding, plan: Plan): Promise<DryRunResult> {
+    if (plan.kind !== 'ok') return plan;
+    return this.#issue(operator, binding, { fingerprint: plan.fingerprint }, plan.effect);
+  }
+
+  /**
+   * The write of a plan. What no confirmation could make valid is answered first (400, 404, 409 from the stored state); then the
+   * confirmation must hold exactly the state the plan was built from. One transaction: the spent confirmation, the plan's items
+   * (each conditional on what it read) and the audit record. A decided submission's photos are deleted after it.
+   */
+  async #applyPlan(operator: string, binding: Binding, confirmationId: string, plan: Plan, reason: string): Promise<ApplyResult> {
+    if (plan.kind !== 'ok') return plan;
+    const guard = PlanGuard.safeParse(await this.#guardOf(operator, binding, confirmationId));
+    if (!guard.success || guard.data.fingerprint !== plan.fingerprint) return { kind: 'refused' };
+    if (!isKnownReason(reason)) return { kind: 'invalid' };
+    const record = this.#audit(operator, { decision: plan.audit.decision, subject: plan.audit.subject, reason });
+    if (record === undefined) return { kind: 'invalid' };
+    // Fail closed: a write that must delete photos is not made when nothing could delete them.
+    const photos = this.#photos;
+    if (plan.deletePhotoIds.length > 0 && photos === undefined) throw new PhotoStoreUnavailableError('no photo store to delete the decided photos with');
+    // The picture is copied before the entry names it; a failed copy writes nothing. A copy whose write then loses a race stays
+    // unreferenced under its own new id (the API role cannot delete in `catalogue/`; it is never served as anyone's picture).
+    if (plan.pictureCopy !== undefined) {
+      const pictures = this.#pictures;
+      if (pictures === undefined) throw new PhotoStoreUnavailableError('no photo store to copy the picture with');
+      await pictures.putCuratedPicture(plan.pictureCopy.imageId, plan.pictureCopy.jpeg);
+    }
+    const done = await this.#commit([this.#spend(operator, binding, confirmationId), ...plan.items, ...this.#auditPuts(record)]);
+    if (!done) return { kind: 'refused' };
+    let left = 0;
+    for (const photoId of plan.deletePhotoIds) {
+      try {
+        await photos?.deleteContributionPhoto(photoId);
+      } catch {
+        // The decision stands; the object is left to the bucket's 180-day lifecycle rule and the route logs the count.
+        left += 1;
+      }
+    }
+    return { kind: 'ok', auditId: record.audit_id, ...(plan.createdId === undefined ? {} : { createdId: plan.createdId }), ...(left === 0 ? {} : { photosLeft: left }) };
+  }
+
+  async #makerPlan(edit: CuratedMakerEdit): Promise<Plan> {
+    return this.#curated.planMakerSave({ makerId: edit.maker_id, name: edit.name });
+  }
+
+  public async dryRunCuratedMaker(operator: string, edit: CuratedMakerEdit, binding: Binding): Promise<DryRunResult> {
+    return this.#dryPlan(operator, binding, await this.#makerPlan(edit));
+  }
+
+  public async applyCuratedMaker(operator: string, edit: CuratedMakerEdit, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    return this.#applyPlan(operator, binding, confirmationId, await this.#makerPlan(edit), 'owner_decision');
+  }
+
+  async #entryPlan(edit: CuratedEntryEdit): Promise<Plan> {
+    const photoId = edit.picture_photo_id;
+    // The picture is chosen in the save that accepts its submission (ADR 0069 point 6): a photo without contribution_id is 400.
+    if (photoId !== undefined && edit.contribution_id === undefined) return { kind: 'invalid' };
+    if (photoId !== undefined && edit.contribution_id !== undefined) {
+      // A submission decided meanwhile is 409 (its photos are gone, so this must come before the 404 of a photo that is not found).
+      const submission = await this.#curated.getContribution(edit.contribution_id);
+      if (submission === undefined) return { kind: 'not_found' };
+      if (submission.state !== 'pending') return { kind: 'refused' };
+    }
+    // Only a photo of a submission still stored is promoted: a label photo (ADR 0016), a curated picture and any other id are 404.
+    if (photoId !== undefined && (await this.#curated.findPhoto(photoId))?.kind !== 'contribution') return { kind: 'not_found' };
+    const imageId = photoId === undefined ? undefined : this.#curated.mintImageId();
+    const plan = await this.#curated.planEntrySave({
+      beanId: edit.bean_id,
+      barcode: edit.barcode,
+      makerId: edit.maker_id,
+      name: edit.name,
+      vocabularyVersion: edit.vocabulary_version,
+      attributes: edit.attributes,
+      removePicture: edit.remove_picture,
+      imageId,
+      contributionId: edit.contribution_id,
+      promotedPhotoId: photoId,
+      expectedRevision: edit.expected_revision,
+    });
+    if (plan.kind !== 'ok' || photoId === undefined || imageId === undefined) return plan;
+    const pictures = this.#pictures;
+    if (pictures === undefined) throw new PhotoStoreUnavailableError('no photo store to promote the picture with');
+    const read = await pictures.read('contribution', photoId);
+    if (read.kind === 'missing') return { kind: 'not_found' };
+    // Over the admin read limit, or not a JPEG of the accepted kind, or too big for the one stored size: 409.
+    if (read.kind === 'too_large') return { kind: 'refused' };
+    const jpeg = stripJpeg(read.bytes);
+    const size = jpeg === undefined ? undefined : jpegDimensions(jpeg);
+    if (jpeg === undefined || size === undefined || jpeg.byteLength > MAX_CATALOGUE_IMAGE_BYTES) return { kind: 'refused' };
+    if (Math.max(size.width, size.height) > MAX_CURATED_PICTURE_EDGE) return { kind: 'refused' };
+    return { ...plan, fingerprint: `${plan.fingerprint}|picture:${photoId}`, pictureCopy: { sourcePhotoId: photoId, imageId, jpeg } };
+  }
+
+  public async dryRunCuratedEntry(operator: string, edit: CuratedEntryEdit, binding: Binding): Promise<DryRunResult> {
+    return this.#dryPlan(operator, binding, await this.#entryPlan(edit));
+  }
+
+  public async applyCuratedEntry(operator: string, edit: CuratedEntryEdit, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    return this.#applyPlan(operator, binding, confirmationId, await this.#entryPlan(edit), 'owner_decision');
+  }
+
+  async #publicationPlan(change: CuratedPublication): Promise<Plan> {
+    if (!isKnownReason(change.reason_id)) return { kind: 'invalid' };
+    return this.#curated.planPublication({ beanId: change.bean_id, publish: change.publish, expectedRevision: change.expected_revision });
+  }
+
+  public async dryRunCuratedPublication(operator: string, change: CuratedPublication, binding: Binding): Promise<DryRunResult> {
+    return this.#dryPlan(operator, binding, await this.#publicationPlan(change));
+  }
+
+  public async applyCuratedPublication(operator: string, change: CuratedPublication, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    return this.#applyPlan(operator, binding, confirmationId, await this.#publicationPlan(change), change.reason_id);
+  }
+
+  async #rejectionPlan(rejection: ContributionRejection): Promise<Plan> {
+    if (!isKnownReason(rejection.reason_id)) return { kind: 'invalid' };
+    return this.#curated.planRejection(rejection.contribution_id);
+  }
+
+  public async dryRunContributionRejection(operator: string, rejection: ContributionRejection, binding: Binding): Promise<DryRunResult> {
+    return this.#dryPlan(operator, binding, await this.#rejectionPlan(rejection));
+  }
+
+  public async applyContributionRejection(operator: string, rejection: ContributionRejection, confirmationId: string, binding: Binding): Promise<ApplyResult> {
+    return this.#applyPlan(operator, binding, confirmationId, await this.#rejectionPlan(rejection), rejection.reason_id);
   }
 }

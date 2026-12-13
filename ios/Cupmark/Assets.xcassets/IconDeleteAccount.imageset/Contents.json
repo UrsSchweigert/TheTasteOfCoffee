@@ -1,12 +1,16 @@
 {
-  "images" : [
+  "images": [
     {
-      "filename" : "icon-delete-account.png",
-      "idiom" : "universal"
+      "filename": "IconDeleteAccount.svg",
+      "idiom": "universal"
     }
   ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "preserves-vector-representation": true,
+    "template-rendering-intent": "template"
   }
 }

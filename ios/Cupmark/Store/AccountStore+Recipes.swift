@@ -83,35 +83,49 @@ extension AccountStore {
 
     // MARK: - Writes
 
-    /// Keeps `parameters` as a recipe and queues `POST /recipes`, in one save. A recipe with
-    /// the same parameters already on the device is returned instead, and nothing is written,
-    /// so saving the same brew twice keeps one recipe.
+    /// Keeps `parameters`, the values of a brew or recipe stored with vocabulary `version` (the
+    /// bundled one for values made now), as a recipe and queues `POST /recipes`, in one save. A
+    /// recipe with the same parameters already on the device is returned instead, and nothing is
+    /// written, so saving the same brew twice keeps one recipe.
     @discardableResult
-    func saveRecipe(_ parameters: API.BrewParameters, createdAt: Date = Date.now) throws -> StoredRecipe {
-        // A recipe is stored at the bundled version, so it never keeps a field its method does
-        // not allow (a brew of vocabulary 1 or 2 may have one, and so may a brew saved at
-        // version 3 before the form applied the rules), which the server would refuse.
-        let parameters = parameters.conformingToMethodRules()
-        if let existing = try recipe(matching: parameters) {
+    func saveRecipe(
+        _ parameters: API.BrewParameters,
+        storedWith version: Int = Vocabulary.version,
+        createdAt: Date = Date.now,
+        appVersion: Int = Vocabulary.version
+    ) throws -> StoredRecipe {
+        // The recipe is the copy of those values (`BrewVersionRules.copy`): it never keeps a field
+        // its method does not allow under the version it is stored with (a brew of vocabulary 1 or
+        // 2 may have one, and so may a brew saved at version 3 before the form applied the rules),
+        // which the server would refuse; and it keeps the version of an old brew whose values the
+        // bundled rules no longer allow (a fully automatic brew in grams, M9-T4).
+        let copy = BrewVersionRules.copy(parameters, storedWith: version, appVersion: appVersion)
+        if let existing = try recipe(matching: copy.parameters) {
             return existing
         }
         return try write {
-            let recipe = try stageNewRecipe(parameters, createdAt: createdAt)
+            let recipe = try stageNewRecipe(copy.parameters, storedWith: copy.version, createdAt: createdAt, appVersion: appVersion)
             try save()
             return recipe
         }
     }
 
     /// Replaces every parameter of `recipe` with `parameters` (`PUT /recipes/{recipe_id}`
-    /// replaces the whole item), at the bundled vocabulary version, and queues the update in
+    /// replaces the whole item), at the bundled vocabulary version (or the older one the values
+    /// need, `BrewVersionRules.copy`; `version` is the one they were stored with), and queues the update in
     /// one save; a create or update that was not sent yet carries it instead. Writes nothing
     /// and says so when the parameters are already the recipe's (`unchanged`) or another
     /// recipe's (`alreadyRecipe`). Throws `RecipeWriteError` for a removed recipe and one
     /// stored with a newer vocabulary.
     @discardableResult
-    func replaceRecipe(_ recipe: StoredRecipe, with parameters: API.BrewParameters) throws -> RecipeReplacement {
+    func replaceRecipe(
+        _ recipe: StoredRecipe,
+        with parameters: API.BrewParameters,
+        storedWith version: Int = Vocabulary.version,
+        appVersion: Int = Vocabulary.version
+    ) throws -> RecipeReplacement {
         try write {
-            let result = try stageRecipeReplacement(recipe, with: parameters)
+            let result = try stageRecipeReplacement(recipe, with: parameters, storedWith: version, appVersion: appVersion)
             if result == .replaced {
                 try save()
             }
@@ -130,12 +144,18 @@ extension AccountStore {
     /// Inserts a recipe with `parameters` and queues its create, without saving, so the brew
     /// form saves it in the same save as the brew. Returns the recipe with the same parameters
     /// instead, if the device has one, and stages nothing.
-    func stageNewRecipe(_ parameters: API.BrewParameters, createdAt: Date = Date.now) throws -> StoredRecipe {
-        let parameters = parameters.conformingToMethodRules()
+    func stageNewRecipe(
+        _ parameters: API.BrewParameters,
+        storedWith version: Int = Vocabulary.version,
+        createdAt: Date = Date.now,
+        appVersion: Int = Vocabulary.version
+    ) throws -> StoredRecipe {
+        let copy = BrewVersionRules.copy(parameters, storedWith: version, appVersion: appVersion)
+        let parameters = copy.parameters
         if let existing = try recipe(matching: parameters) {
             return existing
         }
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters))
+        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: copy.version, parameters: parameters))
         recipe.createdAt = createdAt
         recipe.syncState = .pendingCreate
         context.insert(recipe)
@@ -145,12 +165,18 @@ extension AccountStore {
 
     /// Changes `recipe` to `parameters` and queues the update, without saving. Changes nothing
     /// when the parameters are already the recipe's or another recipe's.
-    func stageRecipeReplacement(_ recipe: StoredRecipe, with parameters: API.BrewParameters) throws -> RecipeReplacement {
-        let parameters = parameters.conformingToMethodRules()
+    func stageRecipeReplacement(
+        _ recipe: StoredRecipe,
+        with parameters: API.BrewParameters,
+        storedWith version: Int = Vocabulary.version,
+        appVersion: Int = Vocabulary.version
+    ) throws -> RecipeReplacement {
+        let copy = BrewVersionRules.copy(parameters, storedWith: version, appVersion: appVersion)
+        let parameters = copy.parameters
         guard recipe.syncState != .pendingDelete else {
             throw RecipeWriteError.notFound
         }
-        guard recipe.isReplaceable else {
+        guard recipe.vocabularyVersion <= appVersion else {
             throw RecipeWriteError.newerVocabulary
         }
         if (try? recipe.apiParameters()) == parameters {
@@ -160,7 +186,7 @@ extension AccountStore {
             return .alreadyRecipe(other.localID)
         }
         recipe.setParameters(parameters)
-        recipe.vocabularyVersion = Vocabulary.version
+        recipe.vocabularyVersion = copy.version
         recipe.syncState = recipe.syncState.afterLocalEdit
         try enqueueEdit(of: recipe)
         return .replaced

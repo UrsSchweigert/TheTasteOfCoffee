@@ -394,9 +394,13 @@ final class ExploreModelTests: XCTestCase {
         XCTAssertEqual(numbers(BeanPageState.state(from: giveToGet, entitlement: free))?.isOverallOnly, true)
     }
 
-    func testFourRatersShowNoNumberAndFiveDo() {
-        XCTAssertEqual(BeanPageState.state(from: fullBody(raters: 4), entitlement: subscribed), .notEnoughRatings)
-        XCTAssertNotNil(numbers(BeanPageState.state(from: fullBody(raters: 5), entitlement: subscribed)))
+    func testTwoRatersShowNoNumberAndThreeAndFourDo() {
+        XCTAssertEqual(BeanPageState.state(from: fullBody(raters: 2), entitlement: subscribed), .notEnoughRatings)
+        XCTAssertNotNil(numbers(BeanPageState.state(from: fullBody(raters: 3), entitlement: subscribed)))
+        XCTAssertNotNil(numbers(BeanPageState.state(from: fullBody(raters: 4), entitlement: subscribed)))
+        // Give-to-get overall only: the same threshold.
+        XCTAssertEqual(BeanPageState.state(from: API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: 2), entitlement: free), .notEnoughRatings)
+        XCTAssertEqual(numbers(BeanPageState.state(from: API.Community(status: .overallOnly, verified: true, overall: 3.7, raters: 3), entitlement: free))?.isOverallOnly, true)
         XCTAssertEqual(BeanPageState.state(from: API.Community(status: .notEnoughRatings), entitlement: subscribed), .notEnoughRatings)
         XCTAssertEqual(BeanPageState.state(from: API.Community(status: .notAvailable), entitlement: subscribed), .notAvailable)
     }

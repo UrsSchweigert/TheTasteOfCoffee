@@ -314,12 +314,13 @@ describe('references under a race (ADR 0012)', () => {
 
   const usable = {
     Key: { pk: `BEAN#${ID}`, sk: 'META' },
-    ConditionExpression: 'attribute_exists(pk) AND #status <> :rejected',
+    // M8-T8: a bean with only a curated draft ('draft') takes no new shelf entry either.
+    ConditionExpression: 'attribute_exists(pk) AND #status <> :rejected AND #status <> :draft',
     ExpressionAttributeNames: { '#status': 'status' },
-    ExpressionAttributeValues: { ':rejected': 'rejected' },
+    ExpressionAttributeValues: { ':rejected': 'rejected', ':draft': 'draft' },
   };
 
-  it('a new shelf entry and a replace check, in the same transaction, that the bean exists and is not rejected (M1-T11)', async () => {
+  it('a new shelf entry and a replace check, in the same transaction, that the bean exists and is not rejected or a curated draft (M1-T11, M8-T8)', async () => {
     const { repo, sent } = stub(() => ({}));
     await repo.createShelfEntry(ALICE, shelfValues);
     await repo.replaceShelfEntry(ALICE, ID, shelfValues);

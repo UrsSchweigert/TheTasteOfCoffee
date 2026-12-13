@@ -1,6 +1,6 @@
 // The top item (ADR 0047, M4-T13) in the repository: the write rules of the
 // rebuild (changed-only, stamp refresh, deletion, idempotence) and the read
-// with its minimum of 5 raters per part, its age limit and its ranges.
+// with its minimum of 3 raters per part, its age limit and its ranges.
 import { describe, expect, it } from 'vitest';
 import { MAX_AGE_DAYS } from '../../src/aggregation/config.ts';
 import { HISTOGRAM_PARAMETERS } from '../../src/generated/aggregation.ts';
@@ -42,24 +42,24 @@ function withTop(item: TopItem, now?: () => Date): { repo: AggregateRepository; 
 /** The filter set of the ratio file (v60): 0-60, 60-80, ..., 250-3001. */
 const R = Object.fromEntries(HISTOGRAM_PARAMETERS.ratio.sets.find((s) => s.id === 'filter')?.buckets.map((b) => [b.from, b.id]) ?? []) as Record<number, string>;
 
-describe('readTopRecipes: the minimum of 5 raters', () => {
+describe('readTopRecipes: the minimum of 3 raters', () => {
   const ratio = { ratio: counts({ [R[140] ?? '']: 5, [R[150] ?? '']: 10, [R[160] ?? '']: 5 }) };
 
-  it('4 raters of the group give nothing, even though the item holds counts', async () => {
-    const { repo } = withTop(topItem({ raters: 4, over: { histograms: ratio, raters_by_part: { histograms: { ratio: 5 } } } }));
+  it('2 raters of the group give nothing, even though the item holds counts', async () => {
+    const { repo } = withTop(topItem({ raters: 2, over: { histograms: ratio, raters_by_part: { histograms: { ratio: 5 } } } }));
     const read = await repo.readTopRecipes(BEAN, 'v60');
     expect(read).toEqual({ kind: 'not_enough_raters' });
     expect(JSON.stringify(read)).toBe('{"kind":"not_enough_raters"}');
   });
 
-  it('5 raters of the group and 5 of the part give the range', async () => {
-    const { repo } = withTop(topItem({ raters: 5, over: { histograms: ratio, raters_by_part: { histograms: { ratio: 5 } } } }));
+  it.each([3, 4])('%i raters of the group and of the part give the range', async (raters) => {
+    const { repo } = withTop(topItem({ raters, over: { histograms: ratio, raters_by_part: { histograms: { ratio: raters } } } }));
     expect(await repo.readTopRecipes(BEAN, 'v60')).toEqual({ kind: 'served', ranges: { ratio: { low: 140, high: 160 } } });
   });
 
-  it('a part with 4 raters is withheld and the others stay; a part with 5 is served', async () => {
+  it('a part with 2 raters is withheld and the others stay; a part with 3 is served', async () => {
     const temp = { water_temp_c: counts({ water_temp_c_hot_from_92: 8 }) };
-    const { repo } = withTop(topItem({ raters: 9, over: { histograms: { ...ratio, ...temp }, raters_by_part: { histograms: { ratio: 4, water_temp_c: 5 } } } }));
+    const { repo } = withTop(topItem({ raters: 9, over: { histograms: { ...ratio, ...temp }, raters_by_part: { histograms: { ratio: 2, water_temp_c: 3 } } } }));
     const read = await repo.readTopRecipes(BEAN, 'v60');
     expect(read).toEqual({ kind: 'served', ranges: { water_temp_c: { low: 92, high: 94 } } });
   });
@@ -70,7 +70,7 @@ describe('readTopRecipes: the minimum of 5 raters', () => {
   });
 
   it('every part withheld is "not enough raters", with no number', async () => {
-    const { repo } = withTop(topItem({ raters: 30, over: { histograms: ratio, raters_by_part: { histograms: { ratio: 4 } } } }));
+    const { repo } = withTop(topItem({ raters: 30, over: { histograms: ratio, raters_by_part: { histograms: { ratio: 2 } } } }));
     expect(await repo.readTopRecipes(BEAN, 'v60')).toEqual({ kind: 'not_enough_raters' });
   });
 
@@ -203,8 +203,8 @@ describe('readTopRecipes: age and corrupt items', () => {
     expect(await repo.readTopRecipes(BEAN, 'v60')).toEqual({ kind: 'not_available' });
   });
 
-  it('a stale item below 5 raters is "not enough raters": the threshold comes first', async () => {
-    const { repo } = withTop(topItem({ runDay: RUN_DAY, raters: 4 }), at('2026-12-31'));
+  it('a stale item below 3 raters is "not enough raters": the threshold comes first', async () => {
+    const { repo } = withTop(topItem({ runDay: RUN_DAY, raters: 2 }), at('2026-12-31'));
     expect(await repo.readTopRecipes(BEAN, 'v60')).toEqual({ kind: 'not_enough_raters' });
   });
 
@@ -373,20 +373,20 @@ describe('readTopRecipes: the wheel steps of a machine method (M9-T3, ADR 0071 p
     expect(await repoOf(new FakeTable()).readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'not_enough_raters' });
   });
 
-  it('4 raters of the group give nothing, even though both wheels claim 5', async () => {
-    const { repo } = withTop(item(4, { strength: 5, amount: 5 }));
+  it('2 raters of the group give nothing, even though both wheels claim 3', async () => {
+    const { repo } = withTop(item(2, { strength: 3, amount: 3 }));
     expect(await repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'not_enough_raters' });
   });
 
-  it('5 raters of each wheel give the most chosen step of each; a tie goes to the smaller order (mild before strong)', async () => {
-    const { repo } = withTop(item(5, { strength: 5, amount: 5 }));
+  it.each([3, 4])('%i raters of each wheel give the most chosen step of each; a tie goes to the smaller order (mild before strong)', async (raters) => {
+    const { repo } = withTop(item(raters, { strength: raters, amount: raters }));
     expect(await repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'served', ranges: {}, steps: { machine_strength: 'mild', machine_amount: 'long' } });
   });
 
-  it('a wheel with 4 raters is absent and the other stays; both below 5 is not enough raters', async () => {
-    expect(await withTop(item(9, { strength: 4, amount: 5 })).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'served', ranges: {}, steps: { machine_amount: 'long' } });
-    expect(await withTop(item(9, { strength: 5, amount: 4 })).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'served', ranges: {}, steps: { machine_strength: 'mild' } });
-    expect(await withTop(item(9, { strength: 4, amount: 4 })).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'not_enough_raters' });
+  it('a wheel with 2 raters is absent and the other stays; both below 3 is not enough raters', async () => {
+    expect(await withTop(item(9, { strength: 2, amount: 3 })).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'served', ranges: {}, steps: { machine_amount: 'long' } });
+    expect(await withTop(item(9, { strength: 3, amount: 2 })).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'served', ranges: {}, steps: { machine_strength: 'mild' } });
+    expect(await withTop(item(9, { strength: 2, amount: 2 })).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'not_enough_raters' });
     expect(await withTop(item(9, {})).repo.readTopRecipes(BEAN, 'pod_machine')).toEqual({ kind: 'not_enough_raters' });
   });
 

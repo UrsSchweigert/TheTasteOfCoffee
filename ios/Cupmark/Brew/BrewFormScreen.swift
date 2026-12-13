@@ -21,6 +21,9 @@ struct BrewRoute: Identifiable, Hashable {
 ///   v3 through `BrewFormModel.shows(_:)`); picking another method clears the others. The
 ///   grinder is a pick list with an A to Z index and the grinders of recent brews; the grind
 ///   setting is a stepper on the grinder's own scale and is hidden for a grinder without one.
+/// - A machine method (fully automatic, pod machine; M9-T6, ADR 0071) shows two pick lists, strength and amount,
+///   the wheels of the machine, in place of dose, water, grinder and grind. Their steps are the vocabulary's, in
+///   its order; nothing is typed.
 /// - Brew time: the brew timer (M2-T21, `BrewTimerRow`); Stop fills `brew_time_s`.
 /// - The ratio and days since roast follow the values as they change.
 /// - Save writes through `BrewFormModel` to `AccountStore`, which queues the create in the
@@ -40,6 +43,9 @@ struct BrewFormScreen: View {
     /// Whether the screen closes itself after a save. `BrewSheet` keeps it open and shows the
     /// rating in its place instead (M2-T20).
     let dismissesOnSave: Bool
+    @State private var numberSheet: BrewNumberSheetRoute?
+    /// The method whose tutorial is open (M10-T6). Opening it saves and sends nothing.
+    @State private var tutorialMethod: Vocabulary.Method?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -83,6 +89,9 @@ struct BrewFormScreen: View {
             if model.shows(.doseDg) || model.shows(.waterG) {
                 amountsSection
             }
+            if model.shows(.machineStrength) || model.shows(.machineAmount) {
+                machineSection
+            }
             if model.shows(.grinder) || model.grindSettingRange != nil || model.shows(.grindNormalised) {
                 grindSection
             }
@@ -102,7 +111,7 @@ struct BrewFormScreen: View {
                     Label {
                         Text(BrewFormScreen.message(for: failure))
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("brew-error")
@@ -112,7 +121,25 @@ struct BrewFormScreen: View {
         }
         .listSectionSpacing(.compact)
         .bagTypeHierarchy()
-        .marbleScreen()
+        // The drawer (M14-T69): the wood of the sheet shows through the form; the rows keep their cards.
+        .drawerScreen()
+        .sheet(item: $tutorialMethod) { method in
+            if let content = TutorialContent(methodID: method.rawValue) {
+                TutorialScreen(
+                    content: content,
+                    methodName: VocabularyLabels.label(for: method, in: vocabulary, language: language)
+                )
+            }
+        }
+        .sheet(item: $numberSheet) { route in
+            BrewNumberSheet(
+                field: route.field,
+                title: route.title,
+                start: model.sheetStart(for: route.field),
+                chips: model.chipValues(for: route.field),
+                onChange: { value in model.setValue(value, of: route.field) }
+            )
+        }
         .navigationTitle(Text(L10n.brewTitle))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -125,6 +152,7 @@ struct BrewFormScreen: View {
                 .tint(Theme.accent)
                 .accessibilityIdentifier("brew-cancel")
             }
+            .drawerBarButton()
             ToolbarItem(placement: .confirmationAction) {
                 Button {
                     save()
@@ -135,6 +163,7 @@ struct BrewFormScreen: View {
                 .disabled(!model.canSave)
                 .accessibilityIdentifier("brew-save")
             }
+            .drawerBarButton()
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
             // A pull may have removed the entry or changed its roast date meanwhile.
@@ -199,10 +228,12 @@ struct BrewFormScreen: View {
 
     private var methodSection: some View {
         Section {
-            Picker(selection: $model.draft.method) {
+            Picker(selection: $model.method) {
                 Text(L10n.brewMethodChoose)
                     .tag(Optional<Vocabulary.Method>.none)
-                ForEach(Vocabulary.Method.allCases) { method in
+                // The basic methods, then the advanced ones switched on in Settings, by the vocabulary's order; the
+                // method the form opened with is always among them (M9-T5).
+                ForEach(model.methodChoices) { method in
                     Text(verbatim: VocabularyLabels.label(for: method, in: vocabulary, language: language))
                         .tag(Optional<Vocabulary.Method>.some(method))
                 }
@@ -210,6 +241,18 @@ struct BrewFormScreen: View {
                 Text(L10n.brewMethod)
             }
             .accessibilityIdentifier("brew-method")
+            // The tutorial of the chosen method (M10-T6): hidden for a method without one; it follows the method.
+            if let method = model.method, TutorialContent(methodID: method.rawValue) != nil {
+                Button {
+                    tutorialMethod = method
+                } label: {
+                    Text(L10n.howToButton)
+                        .frame(minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityHint(Text(L10n.howToHint))
+                .accessibilityIdentifier("brew-how-to")
+            }
         } footer: {
             Text(L10n.brewMethodFooter)
                 .sectionNotePlate()
@@ -229,6 +272,22 @@ struct BrewFormScreen: View {
             }
             if model.shows(.doseDg) && model.shows(.waterG) {
                 ratioRow
+            }
+        }
+        .surfaceRow()
+    }
+
+    /// The two wheels of a machine method (M9-T6): strength, then amount, each a pick list of the vocabulary's steps
+    /// in their `order`, with "Not set". VoiceOver reads the title and the step's name.
+    private var machineSection: some View {
+        Section {
+            if model.shows(.machineStrength) {
+                MachineWheelPicker(title: L10n.brewMachineStrength, selection: $model.machineStrength, vocabulary: vocabulary, language: language)
+                    .accessibilityIdentifier("brew-machine-strength")
+            }
+            if model.shows(.machineAmount) {
+                MachineWheelPicker(title: L10n.brewMachineAmount, selection: $model.machineAmount, vocabulary: vocabulary, language: language)
+                    .accessibilityIdentifier("brew-machine-amount")
             }
         }
         .surfaceRow()
@@ -369,7 +428,7 @@ struct BrewFormScreen: View {
         switch model.startedFrom {
         case .blank:
             return nil
-        case .lastBrew:
+        case .lastBrew, .ownLastBrew:
             return L10n.brewStartedFromLastBrew
         case .recipe:
             return L10n.brewStartedFromRecipe
@@ -424,7 +483,8 @@ struct BrewFormScreen: View {
             spokenValueText: model.spokenValueText(of: field, locale: locale),
             onIncrement: { model.increment(field) },
             onDecrement: { model.decrement(field) },
-            onClear: { model.clear(field) }
+            onClear: { model.clear(field) },
+            onChoose: { numberSheet = BrewNumberSheetRoute(field: field, title: title) }
         )
         .accessibilityIdentifier(identifier)
     }
@@ -484,6 +544,8 @@ struct BrewStepperRow: View {
     let onIncrement: @MainActor () -> Void
     let onDecrement: @MainActor () -> Void
     let onClear: @MainActor () -> Void
+    /// Opens the number sheet (M14-T15): a tap on the title or the value, and a VoiceOver action. Nil: no sheet.
+    var onChoose: (@MainActor () -> Void)? = nil
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
@@ -497,13 +559,11 @@ struct BrewStepperRow: View {
                     if !dynamicTypeSize.isAccessibilitySize {
                         Spacer(minLength: 0)
                     }
-                    if let valueText {
-                        Text(verbatim: valueText)
-                            .monospacedDigit()
-                    } else {
-                        Text(L10n.lookupPickNotSet)
-                            .secondaryText()
-                    }
+                    valueView
+                }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    onChoose?()
                 }
             } onIncrement: {
                 onIncrement()
@@ -512,11 +572,18 @@ struct BrewStepperRow: View {
             }
             .accessibilityLabel(Text(title))
             .accessibilityValue(accessibilityValue)
+            .accessibilityActions {
+                if let onChoose {
+                    Button(L10n.brewNumberChoose) {
+                        onChoose()
+                    }
+                }
+            }
             if valueText != nil {
                 Button {
                     onClear()
                 } label: {
-                    ThemeGlyph(Theme.Art.iconClear)
+                    ThemeGlyph(Theme.Icon.clear)
                         .secondaryText()
                         .minimumTapTarget()
                 }
@@ -526,10 +593,56 @@ struct BrewStepperRow: View {
         }
     }
 
+    /// The value as a pill (M14-T46, `BrewValuePill`); plain text where the row opens no sheet.
+    @ViewBuilder
+    private var valueView: some View {
+        if onChoose != nil {
+            BrewValuePill {
+                valueContent
+            }
+        } else {
+            valueContent
+        }
+    }
+
+    @ViewBuilder
+    private var valueContent: some View {
+        if let valueText {
+            Text(verbatim: valueText)
+                .monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
+        } else {
+            Text(L10n.lookupPickNotSet)
+                .secondaryText()
+        }
+    }
+
     private var accessibilityValue: Text {
         if let text = spokenValueText ?? valueText {
             return Text(verbatim: text)
         }
         return Text(L10n.lookupPickNotSet)
+    }
+}
+
+/// One wheel of a machine method (M9-T6, ADR 0071): a pick list of the wheel's steps in the vocabulary's `order`, or
+/// "Not set". Closed values only; the labels are the contract's.
+struct MachineWheelPicker<Step: MachineWheelStep>: View {
+    let title: LocalizedStringKey
+    @Binding var selection: Step?
+    let vocabulary: VocabularyStore
+    let language: VocabularyLanguage
+
+    var body: some View {
+        Picker(selection: $selection) {
+            Text(L10n.lookupPickNotSet)
+                .tag(Optional<Step>.none)
+            ForEach(Step.steps) { step in
+                Text(verbatim: VocabularyLabels.label(for: step, in: vocabulary, language: language))
+                    .tag(Optional<Step>.some(step))
+            }
+        } label: {
+            Text(title)
+        }
     }
 }

@@ -1,6 +1,57 @@
 import Foundation
 
 extension Theme {
+    /// The one-colour icons of `Assets.xcassets` (M14-T42, `docs/design/icon-system.md`): every `Icon*` image set is a
+    /// template (its `Contents.json` says so), so the colour is never in the file. Drawn only by `ThemeIcon`; a raw
+    /// `"Icon..."` string appears only here. One drawing per concept: no colour or appearance in a name.
+    enum Icon: String, CaseIterable, Sendable {
+        case addBrew = "IconAddBrew"
+        case bookmarkFill = "IconBookmarkFill"
+        case bean = "IconBean"
+        case clear = "IconClear"
+        case clock = "IconClock"
+        case coffeeHouse = "IconCoffeeHouse"
+        case cloudIssue = "IconCloudIssue"
+        case cloudSlash = "IconCloudSlash"
+        case cupShot = "IconCupShot"
+        case deleteAccount = "IconDeleteAccount"
+        case gallery = "IconGallery"
+        case group = "IconGroup"
+        case hand = "IconHand"
+        case hourglass = "IconHourglass"
+        case list = "IconList"
+        case lock = "IconLock"
+        case play = "IconPlay"
+        case reset = "IconReset"
+        case roasterMark = "IconRoasterMark"
+        case scan = "IconScan"
+        case seal = "IconSeal"
+        case settings = "IconSettings"
+        case share = "IconShare"
+        case signOut = "IconSignOut"
+        case star = "IconStar"
+        case starFill = "IconStarFill"
+        case statistics = "IconStatistics"
+        case stop = "IconStop"
+        case trash = "IconTrash"
+        case warning = "IconWarning"
+    }
+
+    /// The marks that are never recoloured, redrawn or stretched (`Brand*` image sets, original rendering).
+    enum Brand: String, CaseIterable, Sendable {
+        /// The app icon at 256 pt, for the title screen's top row (an app icon set cannot be drawn by name).
+        case appBean = "BrandAppBean"
+        /// The coffeeDB mark as supplied (white, 3x only; `ios/README.md` has the licence note).
+        case coffeeDBMarkWhite = "BrandCoffeeDBMarkWhite"
+        /// The handwritten signature that stands for the app's name where it is a title (M14-T51; drawn only by
+        /// `BrandSignatureView`). White strokes on transparent, 852 by 324 px, the picture as it is.
+        case signature = "BrandSignature"
+
+        /// The pixel size of each file: the app bean 256 square, the signature 852 by 324; the coffeeDB mark is checked by
+        /// `ThemeArtTests` only to load.
+        static let sizes: [(name: String, width: Int, height: Int)] = [(appBean.rawValue, 256, 256), (signature.rawValue, 852, 324)]
+    }
+
     /// The names of the title-screen art in `Assets.xcassets` (M2-T58, M2-T59). Pictures, not
     /// text: no image holds a word or a logo, the app draws every label. Screens use these
     /// constants with `Image(decorative:)` (the art is decoration; a control around an icon has
@@ -12,6 +63,9 @@ extension Theme {
     enum Art {
         /// Dark brown veined marble, the page background (portrait, JPEG).
         static let marble = "TitleMarble"
+        /// Light birch wood (1024x1024, JPEG; dark roast oak before M14-T79), the background and frame of the brew drawer (M14-T69). Seamless: it
+        /// tiles without a seam (made with `scripts/art` tooling, ADR 0032 addendum 2026-12-13).
+        static let drawerWood = "DrawerWood"
         /// The top surface of the shelf board.
         static let shelfBack = "TitleShelfBack"
         /// The front edge of the board; it overlaps the back layer and hides the bags' feet.
@@ -25,69 +79,9 @@ extension Theme {
         static let pillDark = "TitlePillDark"
         /// The bright amber pill (Add Brew); dark espresso text.
         static let pillAmber = "TitlePillAmber"
-
-        /// Line icons, 256 px square, drawn in one colour.
-        static let iconSettings = "IconSettings"
-        static let iconStatistics = "IconStatistics"
-        static let iconStatisticsCream = "IconStatisticsCream"
-        static let iconScan = "IconScan"
-        static let iconScanDark = "IconScanDark"
-        static let iconBeanAmber = "IconBeanAmber"
-        /// The app icon at 256 pt, for the title screen's top row (an app icon set cannot be drawn by name).
-        static let iconAppBean = "IconAppBean"
-        static let iconBeanCream = "IconBeanCream"
-        static let iconGallery = "IconGallery"
-        static let iconCupShot = "IconCupShot"
-        static let iconAddBrew = "IconAddBrew"
-
-        /// Function icons (M2-T80), cream on transparent, 256 px square. Always drawn as templates (`ThemeGlyph`) in the
-        /// colour of the control they sit on, so a glyph follows the pill, the card or the plate under it.
-        static let iconShare = "IconShare"
-        static let iconSignOut = "IconSignOut"
-        static let iconDeleteAccount = "IconDeleteAccount"
-        static let iconWarning = "IconWarning"
-        static let iconLock = "IconLock"
-        static let iconGroup = "IconGroup"
-        static let iconPlay = "IconPlay"
-        static let iconStop = "IconStop"
-        static let iconReset = "IconReset"
-        static let iconList = "IconList"
-        static let iconStar = "IconStar"
-        static let iconStarFill = "IconStarFill"
-        static let iconBookmarkFill = "IconBookmarkFill"
-        static let iconTrash = "IconTrash"
-        static let iconCloudIssue = "IconCloudIssue"
-        static let iconCloudSlash = "IconCloudSlash"
-        static let iconClock = "IconClock"
-        static let iconSeal = "IconSeal"
-        static let iconHourglass = "IconHourglass"
-        static let iconHand = "IconHand"
-        static let iconClear = "IconClear"
-
-        /// The function icons of M2-T80, in the order of `functionIcons`.
-        static let functionIcons: [String] = [
-            iconShare,
-            iconSignOut,
-            iconDeleteAccount,
-            iconWarning,
-            iconLock,
-            iconGroup,
-            iconPlay,
-            iconStop,
-            iconReset,
-            iconList,
-            iconStar,
-            iconStarFill,
-            iconBookmarkFill,
-            iconTrash,
-            iconCloudIssue,
-            iconCloudSlash,
-            iconClock,
-            iconSeal,
-            iconHourglass,
-            iconHand,
-            iconClear
-        ]
+        /// The grain of a bag's silhouette while its look is made (M14-T64): a 128 px tile of white speckles, the noise in
+        /// its alpha, drawn as a template in `Theme.busy` (`GhostGrain`, `Theme.swift`). Generated once with a fixed seed.
+        static let ghostGrain = "GhostGrain"
 
         /// Every name with the pixel size of its image (`scripts/art/README.md`).
         private static let titleSizes: [(name: String, width: Int, height: Int)] = [
@@ -96,10 +90,7 @@ extension Theme {
             (bagKraft, 250, 340), (bagBlack, 250, 340), (bagCream, 250, 340),
             (bagShadow, 340, 70),
             (pillDark, 700, 180), (pillAmber, 700, 180),
-            (iconSettings, 256, 256), (iconStatistics, 256, 256), (iconStatisticsCream, 256, 256),
-            (iconScan, 256, 256), (iconScanDark, 256, 256), (iconBeanAmber, 256, 256),
-            (iconBeanCream, 256, 256), (iconGallery, 256, 256), (iconCupShot, 256, 256),
-            (iconAddBrew, 256, 256), (iconAppBean, 256, 256)
+            (ghostGrain, 128, 128)
         ]
 
         /// The roast photos behind the nearby tiles (M2-T89): `NearbyRoast01` to `NearbyRoast50`, close-ups of the roasting
@@ -114,8 +105,10 @@ extension Theme {
             return String(format: "NearbyRoast%02d", wrapped + 1)
         }
 
-        /// Every name with the pixel size of its image, the title screen set and the function icons.
-        static let sizes: [(name: String, width: Int, height: Int)] = titleSizes + functionIcons.map { (name: $0, width: 256, height: 256) }
+        /// Every name with the pixel size of its image: the title screen set and the brand marks. The `Icon*` sets are
+        /// vector templates (M14-T43, `art/icons/`) and have no pixel size; `ThemeArtTests` checks that each loads as a
+        /// template image.
+        static let sizes: [(name: String, width: Int, height: Int)] = titleSizes + Theme.Brand.sizes
 
         /// The standing line of the shelf scene, in pixels of the 1200 px wide shelf
         /// (docs/design/title-screen-look.md).

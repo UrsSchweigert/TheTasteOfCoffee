@@ -31,9 +31,9 @@ struct AccountDeletionScreen: View {
     var body: some View {
         List {
             Section {
-                AccountDeletionItem(text: L10n.accountDeletionWhatData, icon: .art(Theme.Art.iconBeanAmber))
-                AccountDeletionItem(text: L10n.accountDeletionWhatPhotos, icon: .art(Theme.Art.iconCupShot))
-                AccountDeletionItem(text: L10n.accountDeletionWhatSignIn, icon: .art(Theme.Art.iconDeleteAccount))
+                AccountDeletionItem(text: L10n.accountDeletionWhatData, icon: .art(Theme.Icon.bean))
+                AccountDeletionItem(text: L10n.accountDeletionWhatPhotos, icon: .art(Theme.Icon.cupShot))
+                AccountDeletionItem(text: L10n.accountDeletionWhatSignIn, icon: .art(Theme.Icon.deleteAccount))
             } header: {
                 ThemeBeanFormHeader(title: L10n.accountDeletionWhatHeader)
             } footer: {
@@ -55,7 +55,7 @@ struct AccountDeletionScreen: View {
                     Label {
                         Text(L10n.accountDeletionCouldNotStart)
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                     .foregroundStyle(Theme.errorText)
@@ -89,7 +89,7 @@ struct AccountDeletionScreen: View {
 private struct AccountDeletionItem: View {
     /// An art picture, drawn in the accent colour.
     enum Icon {
-        case art(String)
+        case art(Theme.Icon)
     }
 
     let text: LocalizedStringKey
@@ -100,8 +100,8 @@ private struct AccountDeletionItem: View {
             Text(text)
         } icon: {
             switch icon {
-            case .art(let name):
-                ThemeRowIcon(icon: name)
+            case .art(let icon):
+                ThemeIcon(.art(icon), family: .row)
             }
         }
     }
@@ -180,7 +180,7 @@ struct AccountDeletionProgressView: View {
             .disabled(auth?.isSigningInAgain ?? false)
             .accessibilityIdentifier("account-deletion-sign-in-again")
         case .confirmDifferentAccount, .confirmUnreadableRecord:
-            ThemeGlyph(Theme.Art.iconWarning, side: 36, relativeTo: .title)
+            ThemeGlyph(Theme.Icon.warning, relativeTo: .title)
                 .foregroundStyle(Theme.errorText)
                 .accessibilityHidden(true)
             Text(model.state == .confirmDifferentAccount ? L10n.accountDeletionDifferentAccountMessage : L10n.accountDeletionUnreadableRecordMessage)

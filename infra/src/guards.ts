@@ -41,9 +41,20 @@ import {
   GITHUB_OIDC_AUDIENCE,
   GITHUB_OIDC_HOST,
   GITHUB_OIDC_STACK_NAME,
+  GITHUB_SITE_BUCKETS_ARN,
+  GITHUB_SITE_OBJECTS_ARN,
   GITHUB_SUBJECT_PREFIX,
 } from './github-oidc.ts';
 import { CupmarkStack } from './stage.ts';
+import {
+  SITE_CUSTOM_DOMAIN_STAGE,
+  SITE_MINIMUM_PROTOCOL_VERSION,
+  SITE_SSL_SUPPORT_METHOD,
+  isApexDomain,
+  isSiteCertificateArn,
+  siteAliases,
+  siteDistributionComment,
+} from './site.ts';
 
 export type GuardName =
   | 'resource-type'
@@ -76,6 +87,8 @@ interface DeniedType {
   /** Exact type, or a namespace ending in `::` that matches every type in it. */
   readonly match: string;
   readonly reason: string;
+  /** Types inside a denied namespace that are allowed after all (they must be on the allow list). */
+  readonly except?: readonly string[];
 }
 
 const FIXED_FEE = 'fixed monthly or hourly fee (invariant 5)';
@@ -124,7 +137,14 @@ export const DENIED_RESOURCE_TYPES: readonly DeniedType[] = [
   { match: 'AWS::SageMaker::Endpoint', reason: `SageMaker endpoint: ${FIXED_FEE}` },
   { match: 'AWS::Route53::', reason: `Route 53 (no new hosted zones or records): ${FOREIGN}` },
   { match: 'AWS::Route53Resolver::', reason: `Route 53 Resolver: ${FOREIGN}` },
-  { match: 'AWS::CloudFront::', reason: `CloudFront: ${FOREIGN}` },
+  // M4-T39: the admin page's distribution, its origin access control and its response
+  // headers policy are allowed (ADR 0048); everything else in CloudFront stays denied: no
+  // CloudFront function, key store, VPC origin, real-time log or streaming distribution.
+  {
+    match: 'AWS::CloudFront::',
+    reason: `CloudFront other than the admin page's distribution, origin access control and response headers policy: ${FOREIGN}`,
+    except: ['AWS::CloudFront::Distribution', 'AWS::CloudFront::OriginAccessControl', 'AWS::CloudFront::ResponseHeadersPolicy'],
+  },
   { match: 'AWS::CertificateManager::', reason: `ACM: ${FOREIGN}` },
 ];
 
@@ -163,9 +183,28 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
     why: 'photo, backup, deletion-log and picture-copy buckets',
     names: [{ path: ['BucketName'], prefixes: [STAGE_PREFIX, `${NAME_PREFIX}catalogue-pictures-{stage}`], required: false }],
   },
-  'AWS::S3::BucketPolicy': { why: 'TLS-only bucket policy', names: [] },
+  'AWS::S3::BucketPolicy': { why: 'TLS-only bucket policy; the admin page bucket also reads for its distribution (M4-T39)', names: [] },
+  // M4-T39 (ADR 0048): the admin page's hosting. Pay per request, default domain only.
+  'AWS::CloudFront::Distribution': {
+    why: 'the admin page (M4-T39) and the companion site (ADR 0094), no WAF; a custom domain only on the prod site (M18-T7)',
+    names: [],
+  },
+  'AWS::CloudFront::OriginAccessControl': {
+    why: 'the distribution reads the private admin page bucket (M4-T39)',
+    names: [{ path: ['OriginAccessControlConfig', 'Name'], prefixes: [STAGE_PREFIX], required: true }],
+  },
+  'AWS::CloudFront::ResponseHeadersPolicy': {
+    why: 'content security policy of the admin page (M4-T39)',
+    names: [{ path: ['ResponseHeadersPolicyConfig', 'Name'], prefixes: [STAGE_PREFIX], required: true }],
+  },
   'AWS::Lambda::Function': { why: 'API and worker functions', names: [optionalName('FunctionName')] },
   'AWS::Lambda::EventInvokeConfig': { why: 'no Lambda async retries for the nightly job (retries are the Scheduler\'s)', names: [] },
+  'AWS::Lambda::EventSourceMapping': { why: 'the capture analysis worker reads its queue, one bag per message (ADR 0088, M11-T19)', names: [] },
+  'AWS::SQS::Queue': {
+    why: 'the capture analysis queue and its dead-letter queue (ADR 0088, M11-T19); pay per request',
+    names: [requiredName('QueueName')],
+  },
+  'AWS::SQS::QueuePolicy': { why: 'TLS-only queue policy', names: [] },
   'AWS::Lambda::Permission': { why: 'API Gateway and Scheduler invoke', names: [] },
   'AWS::Logs::LogGroup': {
     why: '14-day log retention',
@@ -226,18 +265,91 @@ export const GITHUB_OIDC_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> 
 };
 
 function deniedReason(type: string): string | undefined {
-  const hit = DENIED_RESOURCE_TYPES.find((d) => (d.match.endsWith('::') ? type.startsWith(d.match) : type === d.match));
+  const hit = DENIED_RESOURCE_TYPES.find(
+    (d) => (d.match.endsWith('::') ? type.startsWith(d.match) : type === d.match) && !(d.except ?? []).includes(type),
+  );
   return hit?.reason;
 }
 
+/**
+ * ADR 0035 retired the DynamoDB stream reader; the only event source mapping allowed is one
+ * whose source is an SQS queue of the same template (the capture analysis worker, M11-T19).
+ */
+function eventSourceProblems(type: string, props: Record<string, unknown>, byId: Record<string, unknown>): string[] {
+  if (type !== 'AWS::Lambda::EventSourceMapping') return [];
+  const source = get(props, ['EventSourceArn', 'Fn::GetAtt']);
+  const target = Array.isArray(source) && typeof source[0] === 'string' ? get(byId, [source[0], 'Type']) : undefined;
+  return target === 'AWS::SQS::Queue' ? [] : ['the event source must be an SQS queue of this stack (no stream, no other source)'];
+}
+
+/**
+ * M18-T7 (ADR 0094 point 4, addendum 2): the one distribution that may carry names and a custom
+ * certificate. Exactly the companion site's distribution of the prod stage (comment
+ * `cupmark-prod-site`, the only one with that comment in the stack), with exactly the aliases apex
+ * and `www.` apex, and exactly a viewer certificate of
+ * `arn:aws:acm:us-east-1:<this stack's account>:certificate/<uuid>`, SNI only, TLSv1.2_2021.
+ * Anything else, and every other distribution, keeps the Aliases and ViewerCertificate guards.
+ * Returns the logical id and the certificate ARN (the one string allowed to name us-east-1), or
+ * undefined.
+ */
+export function siteCustomDomainException(
+  stage: StageName | undefined,
+  resources: Json,
+  ownAccount: string | undefined,
+): { readonly logicalId: string; readonly certificateArn: string } | undefined {
+  if (stage !== SITE_CUSTOM_DOMAIN_STAGE || ownAccount === undefined) return undefined;
+  const comment = siteDistributionComment(stage);
+  const hits = Object.entries(resources).filter(
+    ([, r]) => get(r, ['Type']) === 'AWS::CloudFront::Distribution' && get(r, ['Properties', 'DistributionConfig', 'Comment']) === comment,
+  );
+  const hit = hits.length === 1 ? hits[0] : undefined;
+  if (hit === undefined) return undefined;
+  const [logicalId, resource] = hit;
+  const config = get(resource, ['Properties', 'DistributionConfig']);
+  const aliases = get(config, ['Aliases']);
+  const domain: unknown = Array.isArray(aliases) ? aliases[0] : undefined;
+  if (!isApexDomain(domain) || JSON.stringify(aliases) !== JSON.stringify(siteAliases(domain))) return undefined;
+  const cert = get(config, ['ViewerCertificate']);
+  const arn = get(cert, ['AcmCertificateArn']);
+  if (
+    !isRecord(cert) ||
+    Object.keys(cert).sort().join(',') !== 'AcmCertificateArn,MinimumProtocolVersion,SslSupportMethod' ||
+    cert.SslSupportMethod !== SITE_SSL_SUPPORT_METHOD ||
+    cert.MinimumProtocolVersion !== SITE_MINIMUM_PROTOCOL_VERSION ||
+    !isSiteCertificateArn(arn, ownAccount)
+  ) {
+    return undefined;
+  }
+  return { logicalId, certificateArn: arn };
+}
+
 /** Properties that turn an otherwise pay-per-use type into a fixed fee. */
-function fixedFeeProperties(type: string, props: Record<string, unknown>): string[] {
+function fixedFeeProperties(type: string, props: Record<string, unknown>, siteDomainAllowed = false): string[] {
   const found: string[] = [];
   if ((type === 'AWS::Lambda::Alias' || type === 'AWS::Lambda::Version') && props.ProvisionedConcurrencyConfig !== undefined) {
     found.push('ProvisionedConcurrencyConfig: provisioned concurrency is billed per hour');
   }
   if (type === 'AWS::Lambda::EventSourceMapping' && props.ProvisionedPollerConfig !== undefined) {
     found.push('ProvisionedPollerConfig: provisioned pollers are billed per hour');
+  }
+  if (type === 'AWS::CloudFront::Distribution') {
+    const config = get(props, ['DistributionConfig']);
+    if (get(config, ['WebACLId']) !== undefined) found.push('WebACLId: a web ACL (WAF) is billed monthly');
+    // M18-T7: the prod site distribution only, checked in siteCustomDomainException.
+    if (!siteDomainAllowed && get(config, ['Aliases']) !== undefined) {
+      found.push('Aliases: no custom domain (only the prod site distribution, with its own names; ADR 0048, ADR 0094)');
+    }
+    const cert = get(config, ['ViewerCertificate']);
+    if (!siteDomainAllowed && cert !== undefined && get(cert, ['CloudFrontDefaultCertificate']) !== true) {
+      found.push('ViewerCertificate: only the default CloudFront certificate (no custom certificate)');
+    }
+    if (get(config, ['Logging']) !== undefined) found.push('Logging: no access log bucket (ADR 0048)');
+    const origins = [...asList(get(config, ['Origins']))];
+    if (origins.some((o) => get(o, ['OriginShield', 'Enabled']) === true)) found.push('OriginShield: billed per request');
+    const behaviors = [get(config, ['DefaultCacheBehavior']), ...asList(get(config, ['CacheBehaviors']))];
+    if (behaviors.some((b) => asList(get(b, ['FunctionAssociations'])).length > 0 || asList(get(b, ['LambdaFunctionAssociations'])).length > 0)) {
+      found.push('function or Lambda@Edge association: not used (ADR 0048)');
+    }
   }
   if (type === 'AWS::DynamoDB::Table' || type === 'AWS::DynamoDB::GlobalTable') {
     if (props.BillingMode !== 'PAY_PER_REQUEST') {
@@ -402,6 +514,13 @@ export const RESOURCE_WILDCARD_EXCEPTIONS: readonly { readonly service: string; 
   },
 ];
 
+/**
+ * GitHub OIDC stack only (M18-T8, ADR 0094 point 6): the two wildcard resources of the deploy
+ * role's site upload policy, exactly as written: the site buckets of both stages and their
+ * objects. No stage role may name them, and no other wildcard is allowed in that stack.
+ */
+export const GITHUB_OIDC_WILDCARD_RESOURCES: readonly string[] = [GITHUB_SITE_BUCKETS_ARN, GITHUB_SITE_OBJECTS_ARN];
+
 /** The service of an ARN text, also for `${owned:<Type>}...`. */
 function serviceOf(text: string): string {
   const owned = /^\$\{owned:AWS::([A-Za-z0-9]+)::/.exec(text);
@@ -421,9 +540,11 @@ function iamResourceProblem(
   resources: Json,
   ownAccount: string | undefined,
   prefixesFor: Readonly<Record<string, readonly string[]>>,
+  exactWildcards: readonly string[],
 ): string | undefined {
   const text = renderArn(value, resources);
   if (AWS_MANAGED_ARN_EXCEPTIONS.includes(text)) return undefined;
+  if (exactWildcards.includes(text)) return undefined;
   if (text.includes(UNKNOWN)) return `resource ${JSON.stringify(value)} cannot be checked at synth time`;
   if (text === '*') return 'Resource "*" is not allowed';
   if (text.startsWith(OWNED)) return wildcardProblem(text);
@@ -453,6 +574,7 @@ function policyDocumentProblems(
   resources: Json,
   ownAccount: string | undefined,
   prefixesFor: Readonly<Record<string, readonly string[]>>,
+  exactWildcards: readonly string[] = [],
 ): string[] {
   const found: string[] = [];
   for (const [i, statement] of asList(get(doc, ['Statement'])).entries()) {
@@ -470,7 +592,7 @@ function policyDocumentProblems(
     const targets = asList(get(statement, ['Resource']));
     if (targets.length === 0) found.push(`${at}: no Resource`);
     for (const target of targets) {
-      const problem = iamResourceProblem(target, resources, ownAccount, prefixesFor);
+      const problem = iamResourceProblem(target, resources, ownAccount, prefixesFor, exactWildcards);
       if (problem !== undefined) found.push(`${at}: ${problem}`);
     }
   }
@@ -560,9 +682,42 @@ function trustProblems(doc: unknown, resources: Json, githubOidc: boolean): stri
  * `s3:*` and Principal `*`: in Deny statements they take access away from everyone
  * without TLS 1.2. An Allow in a bucket policy would grant access outside IAM roles.
  */
-function bucketPolicyProblems(props: Json): string[] {
+/**
+ * M4-T39: the one Allow a bucket policy may hold is the origin access control read of the
+ * admin page: the CloudFront service principal, `s3:GetObject` only, on the objects of
+ * this policy's own bucket, with a condition on the ARN of a distribution of this template
+ * (so no other distribution, and none outside the stack, can read the bucket).
+ */
+function refersTo(value: unknown, logicalId: string, resources: Json, type?: string): boolean {
+  if (Array.isArray(value)) return value.some((v) => refersTo(v, logicalId, resources, type));
+  if (!isRecord(value)) return false;
+  const ref = value.Ref;
+  if (typeof ref === 'string' && (logicalId === '' ? type !== undefined && get(resources[ref], ['Type']) === type : ref === logicalId)) return true;
+  const att = value['Fn::GetAtt'];
+  if (Array.isArray(att) && typeof att[0] === 'string' && att[0] === logicalId && logicalId !== '') return true;
+  return Object.values(value).some((v) => refersTo(v, logicalId, resources, type));
+}
+
+function isCloudFrontReadStatement(statement: unknown, bucketId: string, resources: Json): boolean {
+  if (get(statement, ['Effect']) !== 'Allow') return false;
+  if (get(statement, ['Principal', 'Service']) !== 'cloudfront.amazonaws.com') return false;
+  if (get(statement, ['Action']) !== 's3:GetObject') return false;
+  // Objects of this bucket only: `<bucket arn>/*`.
+  const resource = get(statement, ['Resource']);
+  if (bucketId === '' || !refersTo(resource, bucketId, resources) || !JSON.stringify(resource).endsWith('"/*"]]}')) return false;
+  const source = get(statement, ['Condition', 'StringEquals', 'AWS:SourceArn']);
+  return source !== undefined && refersTo(source, '', resources, 'AWS::CloudFront::Distribution');
+}
+
+function bucketPolicyProblems(props: Json, resources: Json): string[] {
+  const bucket = get(props, ['Bucket', 'Ref']);
+  const bucketId = typeof bucket === 'string' ? bucket : '';
   return asList(get(props, ['PolicyDocument', 'Statement']))
-    .map((s, i) => (get(s, ['Effect']) === 'Deny' ? undefined : `Statement[${String(i)}]: a bucket policy may only Deny`))
+    .map((s, i) =>
+      get(s, ['Effect']) === 'Deny' || isCloudFrontReadStatement(s, bucketId, resources)
+        ? undefined
+        : `Statement[${String(i)}]: a bucket policy may only Deny, or Allow s3:GetObject on its own bucket's objects to the CloudFront service for a distribution of this template (AWS:SourceArn)`,
+    )
     .filter((p): p is string => p !== undefined);
 }
 
@@ -572,14 +727,15 @@ function iamProblems(type: string, props: Json, resources: Json, ownAccount: str
   if (githubOidc) {
     for (const [service, extra] of Object.entries(GITHUB_OIDC_ARN_PREFIXES)) prefixesFor[service] = [...(prefixesFor[service] ?? []), ...extra];
   }
+  const exactWildcards = githubOidc ? GITHUB_OIDC_WILDCARD_RESOURCES : [];
   if (type === 'AWS::IAM::Policy') {
-    found.push(...policyDocumentProblems(props.PolicyDocument, resources, ownAccount, prefixesFor));
+    found.push(...policyDocumentProblems(props.PolicyDocument, resources, ownAccount, prefixesFor, exactWildcards));
   }
-  if (type === 'AWS::S3::BucketPolicy') found.push(...bucketPolicyProblems(props));
+  if (type === 'AWS::S3::BucketPolicy') found.push(...bucketPolicyProblems(props, resources));
   if (type === 'AWS::IAM::Role') {
     for (const [i, policy] of asList(props.Policies).entries()) {
       const name = get(policy, ['PolicyName']);
-      for (const p of policyDocumentProblems(get(policy, ['PolicyDocument']), resources, ownAccount, prefixesFor)) {
+      for (const p of policyDocumentProblems(get(policy, ['PolicyDocument']), resources, ownAccount, prefixesFor, exactWildcards)) {
         found.push(`Policies[${String(i)}] (${typeof name === 'string' ? name : '?'}) ${p}`);
       }
     }
@@ -801,7 +957,13 @@ function checkStack(stack: Stack): Violation[] {
   }
   const template: unknown = artifact.template;
   const templateText = JSON.stringify(template);
-  for (const r of foreignRegions(templateText)) add('region', 'template', `template mentions region ${r}`);
+  const ownAccount = Token.isUnresolved(stack.account) ? undefined : stack.account;
+  const resources = get(template, ['Resources']);
+  const byId: Json = isRecord(resources) ? resources : {};
+  // M18-T7: the prod site's certificate ARN is the one string that may name us-east-1.
+  const siteDomain = githubOidc ? undefined : siteCustomDomainException(stage, byId, ownAccount);
+  const regionText = siteDomain === undefined ? templateText : templateText.split(siteDomain.certificateArn).join('');
+  for (const r of foreignRegions(regionText)) add('region', 'template', `template mentions region ${r}`);
   for (const r of foreignRegions(JSON.stringify(artifact.manifest))) add('region', 'manifest', `manifest mentions region ${r}`);
 
   // Bootstrap: the Cupmark qualifier, never the shared default bootstrap.
@@ -875,9 +1037,6 @@ function checkStack(stack: Stack): Violation[] {
   }
 
   // Resources.
-  const ownAccount = Token.isUnresolved(stack.account) ? undefined : stack.account;
-  const resources = get(template, ['Resources']);
-  const byId: Json = isRecord(resources) ? resources : {};
   for (const [id, res] of Object.entries(byId)) {
     const type = get(res, ['Type']);
     const propsValue = get(res, ['Properties']);
@@ -886,7 +1045,8 @@ function checkStack(stack: Stack): Violation[] {
       add('resource-type', id, 'resource without a type');
       continue;
     }
-    for (const f of fixedFeeProperties(type, props)) add('fixed-fee-property', id, `${type}: ${f}`);
+    for (const f of fixedFeeProperties(type, props, id === siteDomain?.logicalId)) add('fixed-fee-property', id, `${type}: ${f}`);
+    for (const p of eventSourceProblems(type, props, byId)) add('resource-type', id, `${type}: ${p}`);
     for (const p of statefulProblems(type, res, props, githubOidc)) add('stateful', id, `${type}: ${p}`);
     for (const p of iamProblems(type, props, byId, ownAccount, githubOidc)) add('iam', id, `${type}: ${p}`);
     if (type === 'AWS::IAM::Role') {

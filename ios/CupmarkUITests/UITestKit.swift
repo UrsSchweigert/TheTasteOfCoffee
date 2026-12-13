@@ -13,12 +13,18 @@ enum UITestKit {
     /// (`UITestLaunch.disableAnimationsArgument`). The UI-test bundle cannot import the app.
     static let screenArgument = "-CupmarkUITestScreen"
     static let noAnimationsArgument = "-CupmarkUITestDisableAnimations"
+    /// Opens all eight rows of a rating screen (`RatingScreen`, DEBUG only). A rating of a bag that has an earlier
+    /// rating folds seven of them (M14-T18, ADR 0080); the UI tests of the rows themselves launch with this argument,
+    /// which `launch(screen:)` adds to every "rating" screen unless the test passes `ratingFoldedArgument`.
+    static let ratingRowsOpenArgument = "-CupmarkUITestRatingRowsOpen"
+    static let ratingFoldedArgument = "-CupmarkUITestRatingFolded"
 
     /// Launches the app on `screen`, in English, without animations.
     @MainActor
     static func launch(screen: String, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = [screenArgument, screen] + extraArguments + [
+        let opensRows = screen.hasPrefix("rating") && !extraArguments.contains(ratingFoldedArgument)
+        app.launchArguments = [screenArgument, screen] + extraArguments + (opensRows ? [ratingRowsOpenArgument] : []) + [
             noAnimationsArgument,
             // No particle burst after a bag was added (M2-T101), so a screenshot or a query is never in its way.
             "-CupmarkNoParticles",
@@ -40,7 +46,11 @@ enum UITestKit {
         let header = app.buttons[identifier]
         // The title screen first (the list is built from its top), then scroll down to the header: a lazy list builds
         // its cells only near the window. "Finished" is a sub-header of "Your bags" since M2-T173 (it needs "Your bags" open).
-        _ = app.buttons["shelf-scan"].waitForExistence(timeout: timeout)
+        // Not when the header is built already: back from a bag the shelf is still scrolled down, where the lazy list
+        // has no `shelf-scan` and the wait ran to its end.
+        if !header.exists {
+            _ = app.buttons["shelf-scan"].waitForExistence(timeout: timeout)
+        }
         guard scrollUntilHittable(header, in: app, attempts: 25) else {
             return false
         }
@@ -61,7 +71,7 @@ enum UITestKit {
     @discardableResult
     static func expandFormSection(_ name: String, in app: XCUIApplication, attempts: Int = 25) -> Bool {
         let header = app.buttons["\(name)-header"]
-        // Not under the bar at the bottom of the confirm screen: its Save and "Not My Coffee" cover the lower fifth.
+        // Not under the bar at the bottom of the confirm screen: its Save and "Not This Coffee" cover the lower fifth.
         guard scrollToMiddle(header, in: app, band: 0.12...0.7, attempts: attempts) else {
             return false
         }
@@ -72,32 +82,55 @@ enum UITestKit {
         return XCTWaiter().wait(for: [open], timeout: 10) == .completed
     }
 
-    /// "Your bags" on the title screen, open (the bag cards `shelf-entry-row` are built only then).
+    /// "All bags" (M14-T20, ADR 0089): the full list of bags is one tap behind a row of the title screen, and the bag cards
+    /// `shelf-entry-row` are on that screen. Opens it from the title screen (scrolling to the row); already on it, nothing
+    /// is tapped, so it can be called again after coming back from a bag. Returns whether the list is open.
     @MainActor
     @discardableResult
     static func expandBags(in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
-        expandSection("shelf-bags-header", in: app, timeout: timeout)
+        let title = app.navigationBars["All bags"]
+        if title.exists {
+            return true
+        }
+        let link = app.buttons["shelf-all-bags"]
+        if !link.exists {
+            _ = app.buttons["shelf-scan"].waitForExistence(timeout: timeout)
+        }
+        guard scrollUntilHittable(link, in: app, attempts: 25) else {
+            return false
+        }
+        link.tap()
+        return title.waitForExistence(timeout: 15)
     }
 
-    /// "Finished" on the title screen, open (the `shelf-finished-row` cards are built only then); the header
-    /// exists only while a bag is finished.
+    /// "Finished" on the list of all bags, open (the `shelf-finished-row` cards are built only then); the header
+    /// exists only while a bag is finished. Opens "All bags" first.
     @MainActor
     @discardableResult
     static func expandFinished(in app: XCUIApplication, timeout: TimeInterval = 30) -> Bool {
-        expandSection("shelf-finished-header", in: app, timeout: timeout)
+        guard expandBags(in: app, timeout: timeout) else {
+            return false
+        }
+        let header = app.buttons["shelf-finished-header"]
+        guard scrollUntilHittable(header, in: app, attempts: 25) else {
+            return false
+        }
+        if (header.value as? String) == "Collapsed" {
+            header.tap()
+        }
+        let open = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Expanded"), object: header)
+        return XCTWaiter().wait(for: [open], timeout: 10) == .completed
     }
 
-    /// Opens a bag from its tile on the shelf (M2-T123): a tap opens the small menu, "More" opens the
-    /// bag. False when the menu did not come up.
+    /// Opens a bag from its tile on the shelf with one tap (M14-T6, ADR 0074 c; until then a tap opened a small menu
+    /// and "More" opened the bag). False when the bag screen did not come up, or a menu did.
     @MainActor
     static func openBag(fromTile tile: XCUIElement, in app: XCUIApplication) -> Bool {
         tile.tap()
-        let more = app.buttons["home-bag-menu-more"]
-        guard more.waitForExistence(timeout: 10) else {
+        guard element("shelf-entry-brew", in: app).waitForExistence(timeout: 15) else {
             return false
         }
-        more.tap()
-        return true
+        return !app.buttons["home-bag-menu-more"].exists && !app.buttons["home-bag-menu-primary"].exists
     }
 
     /// A button that is greyed out but still takes the tap that says why (M2-T147): it stays enabled, and
@@ -129,11 +162,13 @@ enum UITestKit {
     /// control. On iOS 27 a drag that started on a control of the rating form moved it and did not scroll the form, so a
     /// swipe from the window's centre was intermittent there; the rows of beans (M2-T140) end before the margin too.
     /// Top and bottom 0.7 and 0.3 of the height, like a swipe.
+    /// `leading` puts the drag in the left margin instead (x about 0.055), where no scroll indicator is: see `scrollDown`.
     @MainActor
-    private static func marginDrag(_ app: XCUIApplication, from: CGFloat, to: CGFloat, velocity: XCUIGestureVelocity) {
+    private static func marginDrag(_ app: XCUIApplication, from: CGFloat, to: CGFloat, velocity: XCUIGestureVelocity, leading: Bool = false) {
         let window = app.windows.firstMatch
-        let start = window.coordinate(withNormalizedOffset: CGVector(dx: 0.945, dy: from))
-        let end = window.coordinate(withNormalizedOffset: CGVector(dx: 0.945, dy: to))
+        let x: CGFloat = leading ? 0.055 : 0.945
+        let start = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: from))
+        let end = window.coordinate(withNormalizedOffset: CGVector(dx: x, dy: to))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: velocity, thenHoldForDuration: 0)
     }
 
@@ -143,10 +178,13 @@ enum UITestKit {
         marginDrag(app, from: 0.7, to: 0.3, velocity: velocity)
     }
 
-    /// Scrolls the content down (the finger moves down), in the right margin.
+    /// Scrolls the content down (the finger moves down), in the right margin, or with `leading` in the left one.
+    /// The left one is for a screen that is near its top and was scrolled a moment ago: the scroll indicator still
+    /// shows then, at the right edge and at the height where this drag starts, and a drag that starts on it moves the
+    /// indicator, as it does for a person: the finger goes down and the screen runs to its end (iOS 27.2, 2026-12-08).
     @MainActor
-    static func scrollDown(_ app: XCUIApplication, velocity: XCUIGestureVelocity = .default) {
-        marginDrag(app, from: 0.3, to: 0.7, velocity: velocity)
+    static func scrollDown(_ app: XCUIApplication, velocity: XCUIGestureVelocity = .default, leading: Bool = false) {
+        marginDrag(app, from: 0.3, to: 0.7, velocity: velocity, leading: leading)
     }
 
     /// Swipes up and returns whether the content moved. False means the end of the scroll, and
@@ -197,6 +235,27 @@ enum UITestKit {
                 return
             }
         }
+    }
+
+    /// Scrolls back towards the top until `element` is built and its middle is below the top tenth of the window,
+    /// then into reach (`scrollToMiddle` looks further down for a row that is not built). For a row above the one a
+    /// test just used, as the bag screen's diagram under the action bar (M2-T198) is above the group with its chips
+    /// and bars. Returns whether the element is there.
+    /// The drags are in the left margin: this ends near the top of the screen, where a drag in the right margin took
+    /// hold of the scroll indicator and sent the screen to its end, away from the element (see `scrollDown`).
+    @MainActor
+    static func scrollBackUp(to element: XCUIElement, in app: XCUIApplication, attempts: Int = 12) -> Bool {
+        let height = max(app.windows.firstMatch.frame.height, 1)
+        var tries = 0
+        while tries < attempts, !element.exists || element.frame.midY < 0.1 * height {
+            scrollDown(app, velocity: .slow, leading: true)
+            tries += 1
+        }
+        guard element.exists else {
+            return false
+        }
+        _ = scrollToMiddle(element, in: app, band: 0.1...0.9, attempts: 8)
+        return element.exists
     }
 
     /// Scrolls until `element` is hittable with its centre in `band` (a fraction of the window's
@@ -250,6 +309,21 @@ enum UITestKit {
             }
         }
         return element.exists && element.isHittable
+    }
+
+    /// "Data by coffeeDB" on the coffee page (M7-T135): its own row, or, while the roaster's text shows, in brackets at the
+    /// end of that paragraph.
+    @MainActor
+    static func coffeePageCreditShown(in app: XCUIApplication) -> Bool {
+        let row = element("catalogue-coffee-page-credit", in: app)
+        let words = element("catalogue-coffee-page-description", in: app)
+        let either = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier IN %@", ["catalogue-coffee-page-credit", "catalogue-coffee-page-description"])).firstMatch
+        _ = either.waitForExistence(timeout: 10)
+        if words.exists {
+            return scrollUntilHittable(words, in: app) && words.label.hasSuffix("(Data by coffeeDB)")
+        }
+        return scrollUntilHittable(row, in: app) && row.label == "Data by coffeeDB"
     }
 
     /// Scrolls until `element` can be tapped anywhere in the window.

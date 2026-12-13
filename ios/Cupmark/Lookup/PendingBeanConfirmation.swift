@@ -137,7 +137,7 @@ struct PendingBeansScreen: View {
                     Label {
                         Text(L10n.pendingBeansSaveFailed)
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
+                        ThemeGlyph(Theme.Icon.warning, relativeTo: .footnote)
                             .accessibilityHidden(true)
                     }
                     .font(.footnote)

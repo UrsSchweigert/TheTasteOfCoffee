@@ -22,5 +22,5 @@ The USP went through three rounds; each was tested against the personas and the 
 
 1. **Comparable by design.** Eight fixed criteria and a closed flavour vocabulary. No reviews to read, only data to compare.
 2. **Recipe-level insight.** Ratings are tied to method, grind, ratio and temperature. The answer is "this bean, as V60 at 1:16, scores 8.4", not "4 stars".
-3. **Private by default.** Only aggregates are shown, never an individual's log, and only once at least 5 people have rated a bean.
+3. **Private by default.** Only aggregates are shown, never an individual's log, and only once at least 3 people have rated a bean.
 4. **Language-free.** Every label is a translated key, so the data set is global from day one.

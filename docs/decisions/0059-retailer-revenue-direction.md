@@ -22,3 +22,6 @@ Prices, the product information label and the minimum number of raters for a ret
 
 ## Consequences
 Nothing changes in code, contract or cloud resources. Before building: the consent text must name retailers as receivers of averages, public pages that say "no ads" must change, and a lawyer checks labelling, price and data protection questions. Invariants 1 to 9 stay as they are.
+
+## Addendum (2026-12-09): ADR 0087
+The consent that this ADR relies on may become on by default and switchable off by anyone, if the lawyer approves (ADR 0087, pending, built dark). Until then the opt-in described here is unchanged.

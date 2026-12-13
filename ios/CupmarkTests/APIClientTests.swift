@@ -96,6 +96,7 @@ final class APIClientTests: XCTestCase {
             operatorAttributes: API.BeanAttributes()
         )
         let product = API.OpenFoodFactsProduct(imageId: imageID.rawValue)
+        let daily = API.CatalogueDaily(date: try XCTUnwrap(API.CalendarDate(year: 2026, month: 12, day: 7)), nextChangeAt: try XCTUnwrap(API.Timestamp(millisecondsSince1970: 1_796_688_000_000)), coffees: [])
         let upload = API.LabelPhotoUpload(
             photoId: photoID.rawValue,
             upload: API.LabelPhotoUploadForm(
@@ -180,11 +181,20 @@ final class APIClientTests: XCTestCase {
             Route(endpoint: .listRoasterCoffees, method: "GET", path: "/roasters/\(b)/coffees", query: ["cursor": "abc_-1", "limit": "20"], requestBody: nil, response: try encoded(API.CatalogueCoffeePage(items: []))) { client in
                 _ = try await client.listRoasterCoffees(beanID, cursor: "abc_-1", limit: 20)
             },
+            Route(endpoint: .getCatalogueDaily, method: "GET", path: "/catalogue_daily", query: [:], requestBody: nil, response: try encoded(daily)) { client in
+                _ = try await client.getCatalogueDaily()
+            },
+            Route(endpoint: .putCatalogueCoffeeLookResult, method: "PUT", path: "/catalogue_coffees/\(b)/look_result", query: [:], requestBody: try encoded(API.LookResultReport(result: .poor)), response: Data()) { client in
+                try await client.putCatalogueCoffeeLookResult(beanID, result: .poor)
+            },
             Route(endpoint: .getCatalogueCoffee, method: "GET", path: "/catalogue_coffees/\(b)", query: [:], requestBody: nil, response: try encoded(API.CatalogueCoffeeDetail(catalogueCoffeeId: b, name: "Example coffee", available: true, vocabularyVersion: Vocabulary.version, prefillAttributes: attributes, coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"))) { client in
                 _ = try await client.getCatalogueCoffee(beanID)
             },
             Route(endpoint: .getCatalogueImage, method: "GET", path: "/catalogue_images/\(imageID.rawValue)", query: [:], requestBody: nil, response: jpeg) { client in
                 _ = try await client.catalogueImage(imageID)
+            },
+            Route(endpoint: .getCataloguePicture, method: "GET", path: "/catalogue_pictures/\(imageID.rawValue)", query: [:], requestBody: nil, response: jpeg) { client in
+                _ = try await client.cataloguePicture(imageID)
             },
             Route(endpoint: .completeLabelPhoto, method: "POST", path: "/label_photos/\(photoID.rawValue)/complete", query: [:], requestBody: nil, response: Data()) { client in
                 try await client.completeLabelPhoto(photoID: photoID)
@@ -314,10 +324,6 @@ final class APIClientTests: XCTestCase {
         .createContribution,
         .deleteContribution,
         .createContributionPhotoUpload,
-        // Contract 0.26.0 (M7-T92, ADR 0072): the picture copy of a catalogue coffee, M7-T94.
-        .getCataloguePicture,
-        // Contract 0.27.0 (M7-T99, ADR 0073): the daily coffees, M7-T102.
-        .getCatalogueDaily,
     ]
 
     func testEveryRouteIsCoveredOnce() throws {
@@ -362,6 +368,7 @@ final class APIClientTests: XCTestCase {
             case .listRankings: allowedQuery = ["cursor", "limit", "origin", "process", "roast_level", "method", "price_band"]
             case .getBeanTopRecipes: allowedQuery = ["method"]
             case .listRoasters: allowedQuery = ["country_id", "cursor", "limit"]
+            case .getCatalogueDaily: allowedQuery = ["country_id", "look_limit"]
             default: allowedQuery = ["cursor", "limit"]
             }
             XCTAssertTrue(Set(query(of: request).keys).isSubset(of: allowedQuery), name)
@@ -402,6 +409,10 @@ final class APIClientTests: XCTestCase {
         for route in try makeRoutes() {
             let statuses = route.endpoint.documentedErrorStatuses + [500, 502]
             for status in statuses {
+                // The picture route answers 404, 429 and any 5xx as values (M7-T94, M7-T157); its own test covers them.
+                if route.endpoint == .getCataloguePicture, [404, 429, 503].contains(status) || (500...599).contains(status) {
+                    continue
+                }
                 let name = "\(route.endpoint.rawValue) \(status)"
                 let expected: APIError
                 if let documented = documentedErrors[status] {
@@ -610,6 +621,26 @@ final class APIClientTests: XCTestCase {
         return try JSONSerialization.data(withJSONObject: page)
     }
 
+    func testOnlyTheTestRowAsksForLookCandidatesAndNormalCallersSendNoLookLimit() async throws {
+        let daily = API.CatalogueDaily(date: try XCTUnwrap(API.CalendarDate(year: 2026, month: 12, day: 7)), nextChangeAt: try XCTUnwrap(API.Timestamp(millisecondsSince1970: 1_796_688_000_000)), coffees: [])
+        let body = try encoded(daily)
+        let server = try StubServer { _ in StubResponse(status: 200, body: body) }
+        let client = makeClient(server)
+        let suite = "cupmark.tests.lookfetch.\(UUID().uuidString)"
+        defer {
+            UserDefaults().removePersistentDomain(forName: suite)
+        }
+        let ledger = HighlightDayLedger(defaults: UserDefaults(suiteName: suite) ?? .standard)
+
+        _ = await HighlightBulkTest.liveFetch(client: client, ledger: ledger)()
+        ledger.raiseBulkLimit()
+        _ = await HighlightBulkTest.liveFetch(client: client, ledger: ledger)()
+        _ = try await client.getCatalogueDaily()
+
+        XCTAssertEqual(server.requests.map(query(of:)), [["look_limit": "100"], ["look_limit": "200"], [:]], "the row asks for its limit (100, then 200 after Next 100); every other caller sends none (the server default is 30)")
+        XCTAssertEqual(Set(server.requests.map(\.path)), ["/catalogue_daily"])
+    }
+
     func testAllBrewsFollowsTheCursorWithLimit100OverThreePages() async throws {
         let pages: [String: Data] = [
             "": try brewPage(ids: [1, 2], next: "page2"),
@@ -766,6 +797,70 @@ final class APIClientTests: XCTestCase {
         let fromDisk = try await relaunched.catalogueImage(imageID)
         XCTAssertEqual(fromDisk, image)
         XCTAssertEqual(server.requests.count, 1)
+    }
+
+    // MARK: - Catalogue pictures (M7-T94)
+
+    func testACataloguePictureAnswersEachStatusAsAValueAndWritesNothingToDisk() async throws {
+        let imageID = try id(8)
+        let directory = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let image = jpeg
+        let server = try StubServer { _ in StubResponse(status: 200, body: image) }
+        let client = makeClient(server, cache: CatalogueImageCache(directory: directory))
+
+        let loaded = try await client.cataloguePicture(imageID)
+        XCTAssertEqual(loaded, .image(image))
+        let request = try XCTUnwrap(server.requests.first)
+        XCTAssertEqual(request.header("Authorization"), "Bearer access-token-1")
+        XCTAssertEqual(request.header("Accept"), "image/jpeg, image/webp")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: directory.path(percentEncoded: false)), "the picture is not cached on disk")
+
+        server.setHandler { _ in StubResponse(status: 404) }
+        let missing = try await client.cataloguePicture(imageID)
+        XCTAssertEqual(missing, .notFound)
+        server.setHandler { _ in StubResponse(status: 429, headers: ["Retry-After": "120"]) }
+        let throttled = try await client.cataloguePicture(imageID)
+        XCTAssertEqual(throttled, .throttled(retryAfterSeconds: 120))
+        server.setHandler { _ in StubResponse(status: 429) }
+        let throttledWithoutTime = try await client.cataloguePicture(imageID)
+        XCTAssertEqual(throttledWithoutTime, .throttled(retryAfterSeconds: nil))
+        server.setHandler { _ in StubResponse(status: 503) }
+        let unavailable = try await client.cataloguePicture(imageID)
+        XCTAssertEqual(unavailable, .unavailable)
+        server.setHandler { _ in StubResponse(status: 200, body: Data("<html>".utf8)) }
+        let notAPicture = try await client.cataloguePicture(imageID)
+        XCTAssertEqual(notAPicture, .unavailable)
+        server.setHandler { _ in StubResponse(status: 400) }
+        await assertThrows(.badRequest) { _ = try await client.cataloguePicture(imageID) }
+    }
+
+    /// M7-T157: every 5xx is this one picture (`.unavailable`), never a thrown error that would pause all pictures.
+    func testEveryServerErrorOfThePictureRouteIsOnePictureUnavailable() async throws {
+        let imageID = try id(9)
+        let server = try StubServer { _ in StubResponse(status: 500) }
+        let client = makeClient(server)
+        for status in [500, 502, 503, 504] {
+            server.setHandler { _ in StubResponse(status: status, body: Data("{\"message\":\"x\"}".utf8)) }
+            let answer = try await client.cataloguePicture(imageID)
+            XCTAssertEqual(answer, .unavailable, "\(status)")
+        }
+    }
+
+    func testOnlyThePictureRequestRefusesAConstrainedNetworkAndHasAnEightSecondTimeout() async throws {
+        let imageID = try id(9)
+        let image = jpeg
+        let server = try StubServer { _ in StubResponse(status: 200, body: image) }
+        let client = makeClient(server)
+        _ = try await client.cataloguePicture(imageID)
+        _ = try await client.catalogueImage(imageID)
+        let requests = server.requests
+        XCTAssertEqual(requests.count, 2)
+        XCTAssertEqual(requests[0].path, "/catalogue_pictures/\(imageID.rawValue)")
+        XCTAssertFalse(requests[0].allowsConstrainedNetworkAccess, "no picture in Low Data Mode")
+        XCTAssertEqual(requests[0].timeout, 8, accuracy: 0.001)
+        XCTAssertTrue(requests[1].allowsConstrainedNetworkAccess, "every other request is unchanged")
+        XCTAssertNotEqual(requests[1].timeout, 8)
     }
 
     func testABodyThatIsNotAJPEGIsRejectedAndNotCached() async throws {

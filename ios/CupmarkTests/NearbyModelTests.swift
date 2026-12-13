@@ -141,16 +141,38 @@ final class NearbyModelTests: XCTestCase {
         XCTAssertEqual(nearby.roasters, .searching, "no search was made")
     }
 
-    func testThePromptIsAskedOnceAtTheFirstDisplayAndTheAnswerStartsTheSearch() async throws {
+    /// M14-T8: the first showing asks nothing and reads no position; the tile's button asks, and the answer
+    /// starts the search.
+    func testThePromptComesOnlyFromTheButtonAndTheAnswerStartsTheSearch() async throws {
         let choices = try settings()
         let location = FakeNearbyLocation(authorization: .notDetermined, grantsOnRequest: true)
         let nearby = model(choices, location)
         nearby.screenAppeared()
+        nearby.screenAppeared()
+        XCTAssertEqual(location.requestCount, 0, "no prompt at the first showing, or at a later one")
+        XCTAssertFalse(choices.hasAskedForLocation)
+        XCTAssertEqual(nearby.section, .needsPermission(.notDetermined))
+        XCTAssertEqual(location.positionCount, 0, "no position is read before the tap")
+
+        nearby.requestAuthorization()
         XCTAssertEqual(location.requestCount, 1)
         XCTAssertTrue(choices.hasAskedForLocation)
         XCTAssertEqual(nearby.section, .strips, "the answer came at once")
         await wait { nearby.roasters != .searching }
         XCTAssertNotEqual(nearby.roasters, .searching)
+        XCTAssertEqual(location.positionCount, 1)
+    }
+
+    func testTheButtonAsksNothingOnceTheStatusIsKnown() throws {
+        for authorization in [NearbyAuthorization.denied, .allowed] {
+            let choices = try settings()
+            let location = FakeNearbyLocation(authorization: authorization)
+            let nearby = model(choices, location)
+            nearby.screenAppeared()
+            nearby.requestAuthorization()
+            XCTAssertEqual(location.requestCount, 0)
+            XCTAssertFalse(choices.hasAskedForLocation)
+        }
     }
 
     func testAnUndeterminedStatusIsNotAskedAgainAfterTheFirstTime() throws {
@@ -175,9 +197,12 @@ final class NearbyModelTests: XCTestCase {
         XCTAssertEqual(nearby.section, .hidden)
         XCTAssertEqual(location.requestCount, 0)
         XCTAssertFalse(choices.hasAskedForLocation)
+        nearby.requestAuthorization()
+        XCTAssertEqual(location.requestCount, 0, "a switched-off section asks nothing")
         choices.setShown(true)
         nearby.screenAppeared()
-        XCTAssertEqual(location.requestCount, 1)
+        XCTAssertEqual(location.requestCount, 0, "switched on again: still only the button asks")
+        XCTAssertEqual(nearby.section, .needsPermission(.notDetermined))
     }
 
     func testAChangedRadiusSearchesAgainAndAnUnchangedScreenDoesNot() async throws {
@@ -193,6 +218,41 @@ final class NearbyModelTests: XCTestCase {
         await wait { nearby.roasters != .searching }
     }
 
+    /// M14-T48: the search that is made again because the last one got old keeps the tiles on screen until the new
+    /// answer is in, so the strip never falls back to "searching" and the screen does not jump. The model says when
+    /// its answer is in (`isSettled`), which the title screen's loading gate waits for.
+    func testARefreshKeepsTheStripsShownUntilTheNewAnswerIsIn() async throws {
+        var clock = Date(timeIntervalSince1970: 1_000_000)
+        let nearby = NearbyModel(
+            settings: try settings(),
+            makeLocation: { FakeNearbyLocation(authorization: .allowed) },
+            search: FakeNearbySearch.fixture,
+            now: { clock }
+        )
+        nearby.screenAppeared()
+        XCTAssertFalse(nearby.isSettled, "the search is out")
+        await wait { nearby.isSettled }
+        XCTAssertTrue(nearby.isSettled)
+        let shown = nearby.roasters
+        guard case .places = shown else {
+            return XCTFail("no places: \(shown)")
+        }
+        let entries = nearby.roasterEntries
+        clock = clock.addingTimeInterval(NearbyModel.refreshInterval + 1)
+        nearby.screenAppeared()
+        XCTAssertFalse(nearby.isSettled, "a new search is out")
+        XCTAssertEqual(nearby.roasters, shown, "the tiles stay while the refresh runs")
+        XCTAssertEqual(nearby.roasterEntries, entries)
+        await wait { nearby.isSettled }
+        XCTAssertEqual(nearby.roasters, shown, "the same answer changes nothing")
+    }
+
+    func testWithoutStripsTheSectionIsSettledAtOnce() throws {
+        let nearby = model(try settings(), FakeNearbyLocation(authorization: .denied))
+        nearby.screenAppeared()
+        XCTAssertTrue(nearby.isSettled, "the permission tile is local")
+    }
+
     func testAStatusReportedBeforeTheScreenAppearedDoesNotAskOrSearch() throws {
         // The onboarding gate builds the title screen (and so its model) before it is shown; a status that
         // is reported then must not show the prompt over onboarding.
@@ -204,7 +264,8 @@ final class NearbyModelTests: XCTestCase {
         XCTAssertFalse(choices.hasAskedForLocation)
         XCTAssertEqual(nearby.section, .hidden)
         nearby.screenAppeared()
-        XCTAssertEqual(location.requestCount, 1, "asked at the first showing")
+        XCTAssertEqual(location.requestCount, 0, "nor at the first showing (M14-T8)")
+        XCTAssertEqual(nearby.section, .needsPermission(.notDetermined))
     }
 
     func testTheFailureMapOfMapKit() {

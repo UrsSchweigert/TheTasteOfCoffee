@@ -1,0 +1,38 @@
+{
+  "angle": [
+    "front",
+    "back",
+    "side",
+    "other"
+  ],
+  "photo_state": [
+    "pending",
+    "uploaded",
+    "person_removed",
+    "failed"
+  ],
+  "capture_state": [
+    "empty",
+    "uploaded",
+    "analysed",
+    "failed"
+  ],
+  "barcode_source": [
+    "catalogue",
+    "curated",
+    "open_food_facts"
+  ],
+  "distance_band": [
+    "under_50m",
+    "under_100m",
+    "under_250m"
+  ],
+  "highlight_quality": [
+    "good",
+    "poor"
+  ],
+  "highlight_quality_source": [
+    "operator",
+    "phones"
+  ]
+}

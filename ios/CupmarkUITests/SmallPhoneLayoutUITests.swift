@@ -1,7 +1,7 @@
 import XCTest
 
 /// The layout on the smallest supported phone (M2-T114; the bag screens and the paywall M2-T115, an iPhone SE class simulator, 375 points wide): Settings
-/// has no section headings (M2-T122), an info icon sits inside the header or the row of what it explains and never alone under
+/// has four headed groups (M14-T22), an info icon sits inside the header or the row of what it explains and never alone under
 /// a card (M2-T116: in a header plate, or beside its own control, never alone in a row; right of a header's glyph, M2-T120), and the consent text is one summary sentence beside its switch with the full text behind the icon in the same
 /// row. The tests also run on a larger phone, where they hold too; the owner's phone is the SE class.
 /// Nothing is typed (invariant 1).
@@ -19,34 +19,91 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     private func openSettings() -> XCUIApplication {
         // The nearby section is on in this launch, so its header is there too.
         let app = UITestKit.launch(screen: "settings", extraArguments: ["-CupmarkUITestNearby", "places"])
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         return app
     }
 
-    /// Settings has no section headings (M2-T122): no "Settings" row under the title and no heading above any box,
-    /// from the top of the screen to its end. The nearby box is on in this launch, so all its boxes are there.
+    /// Settings has exactly four headings (M14-T22, review N10; it was "no section headings", M2-T122): Your data,
+    /// Privacy, Subscription and About, in this order from the top to the end of the screen, each once, and each a
+    /// header trait for VoiceOver. No "Settings" row under the title. The nearby box is on in this launch, so all
+    /// its rows are there.
     @MainActor
-    func testSettingsHasNoSectionHeadings() throws {
+    func testSettingsHasExactlyTheFourHeadings() throws {
         let app = openSettings()
         XCTAssertTrue(app.navigationBars["Settings"].exists, "the title is in the navigation bar")
-        let headings = ["Privacy", "Nearby places", "Brew Photos", "Subscription", "Account", "Data on This Device"]
-        func assertNoHeading() {
-            for title in headings {
-                XCTAssertFalse(app.staticTexts[title].exists, "the heading \(title) is still there")
+        let expected = [
+            ("settings-heading-your-data", "Your data"), ("settings-heading-privacy", "Privacy"),
+            ("settings-heading-subscription", "Subscription"), ("settings-heading-about", "About")
+        ]
+        var seen: [String: CGFloat] = [:]
+        var reachedStatus = false
+        for _ in 0..<25 {
+            for (identifier, title) in expected {
+                let heading = element(identifier, in: app)
+                if heading.exists {
+                    seen[identifier] = heading.frame.minY
+                    XCTAssertTrue(heading.label == title || app.staticTexts[title].exists, "the heading \(title) reads \(heading.label)")
+                }
             }
-            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "header-frame").count, 0, "a header plate is still there")
+            reachedStatus = reachedStatus || (element("settings-subscription-state", in: app).exists && element("settings-subscription-state", in: app).label.hasPrefix("Subscription Status"))
             let barTitles = app.navigationBars.staticTexts.matching(identifier: "Settings").count
             XCTAssertEqual(app.staticTexts.matching(identifier: "Settings").count, barTitles, "a second \"Settings\" is below the title")
-        }
-        assertNoHeading()
-        var reachedStatus = false
-        for _ in 0..<20 {
-            reachedStatus = reachedStatus || app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Subscription Status'")).firstMatch.exists
-                || element("settings-subscription-state", in: app).label.hasPrefix("Subscription Status")
             guard UITestKit.swipeUpIfPossible(app) else { break }
-            assertNoHeading()
         }
+        XCTAssertEqual(Set(seen.keys), Set(expected.map(\.0)), "every one of the four headings was on the screen at some point: \(seen.keys.sorted())")
         XCTAssertTrue(reachedStatus, "the status row names the subscription")
+        // Exactly four heading plates exist across the whole list (the lazy list builds those near the window, so go to
+        // the top and count what is built there, then at the end).
+        XCTAssertLessThanOrEqual(app.descendants(matching: .any).matching(identifier: "header-frame").count, 4, "more than four header plates")
+    }
+
+    /// Brew Shot and Add Brew are equally high whenever both are shown (M14-T35, owner 2026-12-08: on the small
+    /// phone Add Brew, with the bag's name as its second line, was higher than Brew Shot). At the default size and
+    /// at a large one they stand side by side, at an accessibility size one under the other; a long own name of the
+    /// bag is cut or shrunk in its line and does not make its pill higher than the other. Both are at least 44
+    /// points high and inside the window.
+    @MainActor
+    func testTheBrewShotAndAddBrewPillsAreEquallyHigh() throws {
+        let sizes = ["UICTContentSizeCategoryL", "UICTContentSizeCategoryXXXL", "UICTContentSizeCategoryAccessibilityL"]
+        for language in ["en", "de"] {
+            for size in sizes {
+                let context = "\(language) \(size)"
+                let app = XCUIApplication()
+                app.launchArguments = [
+                    UITestKit.screenArgument, "shelf", UITestKit.noAnimationsArgument,
+                    "-CupmarkUITestRecentBrew", "-CupmarkUITestOwnBagName",
+                    "-UIPreferredContentSizeCategoryName", size, "-AppleLanguages", "(\(language))",
+                ]
+                app.launch()
+                let cupShot = app.buttons["home-cup-shot"]
+                let addBrew = app.buttons["home-add-brew"]
+                XCTAssertTrue(addBrew.waitForExistence(timeout: 30), "\(context): the shelf did not appear")
+                XCTAssertTrue(cupShot.waitForExistence(timeout: 10), "\(context): a recent brew exists, the Brew Shot pill is missing")
+                XCTAssertTrue(UITestKit.scrollUntilHittable(addBrew, in: app), "\(context): Add Brew did not come into view")
+                let window = app.windows.firstMatch.frame
+                let first = cupShot.frame
+                let second = addBrew.frame
+                XCTAssertEqual(first.height, second.height, accuracy: 0.5, "\(context): the pills differ in height: \(first) and \(second)")
+                for frame in [first, second] {
+                    XCTAssertGreaterThanOrEqual(frame.height, 44 - 0.01, context)
+                    XCTAssertGreaterThanOrEqual(frame.minX, window.minX, context)
+                    XCTAssertLessThanOrEqual(frame.maxX, window.maxX, context)
+                }
+                if size == "UICTContentSizeCategoryAccessibilityL" {
+                    XCTAssertGreaterThanOrEqual(second.minY, first.maxY, "\(context): one under the other")
+                    XCTAssertEqual(first.width, second.width, accuracy: 0.5, context)
+                } else {
+                    XCTAssertEqual(first.minY, second.minY, accuracy: 0.5, "\(context): side by side on one line")
+                    XCTAssertEqual(first.width, second.width, accuracy: 0.5, "\(context): equal widths")
+                    XCTAssertLessThanOrEqual(first.maxX, second.minX, context)
+                }
+                let screenshot = XCTAttachment(screenshot: app.screenshot())
+                screenshot.name = "pills \(context)"
+                screenshot.lifetime = .keepAlways
+                add(screenshot)
+                app.terminate()
+            }
+        }
     }
 
     /// Each info icon of Settings is at the right end of the row it explains (M2-T122): beside the row's control, not
@@ -57,12 +114,12 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         let window = app.windows.firstMatch.frame
         // In the order of the screen: the scrolling goes down only.
         let rows: [(icon: String, row: XCUIElement, name: String)] = [
+            ("info-settings-nearby-footer", app.switches["settings-nearby-toggle"], "Show nearby places on Home"),
+            ("info-settings-photo-backup-footer", app.switches["settings-photo-backup"], "Include Brew Shots in the device backup"),
             ("info-settings-consent", app.switches["settings-consent"], "Share Ratings Anonymously"),
-            ("info-settings-nearby-footer", app.switches["settings-nearby-toggle"], "Show nearby places on the title screen"),
-            ("info-settings-photo-backup-footer", app.switches["settings-photo-backup"], "Include brew photos in the device backup"),
-            ("info-settings-subscription-footer", app.buttons["settings-subscription-manage"], "Manage subscription"),
             ("info-settings-notes-note", app.staticTexts["Private Notes"], "Private Notes"),
             ("info-account-deletion-settings-footer", element("settings-delete-account", in: app), "Delete Account"),
+            ("info-settings-subscription-footer", app.buttons["settings-subscription-manage"], "Manage subscription"),
         ]
         for entry in rows {
             let icon = app.buttons[entry.icon]
@@ -119,13 +176,13 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL",
         ]
         app.launch()
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         // Every popover is measured, so one that fails does not hide the others.
         continueAfterFailure = true
         let window = app.windows.firstMatch.frame
         let icons = [
-            "info-settings-consent", "info-settings-nearby-footer", "info-settings-photo-backup-footer",
-            "info-settings-subscription-footer", "info-settings-notes-note", "info-account-deletion-settings-footer",
+            "info-settings-nearby-footer", "info-settings-photo-backup-footer", "info-settings-consent",
+            "info-settings-notes-note", "info-account-deletion-settings-footer", "info-settings-subscription-footer",
         ]
         for identifier in icons {
             let icon = app.buttons[identifier]
@@ -175,11 +232,11 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         let icon = element("info-settings-consent", in: app)
         XCTAssertTrue(icon.exists && icon.isHittable, "the icon is in the consent row")
         XCTAssertEqual(icon.frame.midY, toggle.frame.midY, accuracy: 40, "the icon is in the row of the switch")
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "at least 5 different people")).firstMatch.exists, "the full text is not on the screen")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "at least 3 different people")).firstMatch.exists, "the full text is not on the screen")
         icon.tap()
         let text = element("info-settings-consent-text", in: app)
         XCTAssertTrue(text.waitForExistence(timeout: 5), "the full consent text opens from the icon")
-        XCTAssertTrue(text.label.contains("at least 5 different people"), "the full text, unchanged: \(text.label)")
+        XCTAssertTrue(text.label.contains("at least 3 different people"), "the full text, unchanged: \(text.label)")
         let close = element("info-settings-consent-close", in: app)
         XCTAssertTrue(close.exists)
         close.tap()
@@ -363,10 +420,10 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf has no bag")
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 0), in: app), "a bag card did not come into view")
         rows.element(boundBy: 0).tap()
-        XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
+        XCTAssertTrue(element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
         let groups = [
             ("form-information", "the information"), ("form-characteristics", "the characteristics"), ("form-repeat", "the repeats"),
-            ("form-averages", "the averages"), ("form-photos", "the photos"), ("form-dates", "the dates"), ("form-bag", "the bag"),
+            ("form-averages", "the averages"), ("form-photos", "the photos"), ("form-details", "the details"),
         ]
         for (group, name) in groups {
             assertOneLineHeader(app.buttons["\(group)-header"], named: name, in: app)
@@ -411,8 +468,12 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             XCTAssertLessThanOrEqual(right, window.maxX, "\(language): the row runs off the screen")
             XCTAssertFalse(element("shelf-entry-locked-reason", in: app).exists, "\(language): the icon at the row's end is gone")
             XCTAssertTrue(element("shelf-entry-bean", in: app).isHittable, "\(language): the name is on the first screen")
-            XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
-            XCTAssertTrue(element("shelf-entry-brews", in: app).exists, "\(language): the brews link is built")
+            // The criteria diagram of a rated bag follows the action row (M2-T198); "Information" comes after it.
+            let radar = element("criteria-radar", in: app)
+            XCTAssertTrue(radar.waitForExistence(timeout: 10), "\(language): the diagram follows the action row")
+            XCTAssertLessThan(radar.frame.minY, window.maxY, "\(language): the diagram starts on the first screen")
+            XCTAssertGreaterThanOrEqual(radar.frame.minX, window.minX - 0.5, "\(language): the diagram runs off the left edge")
+            XCTAssertLessThanOrEqual(radar.frame.maxX, window.maxX + 0.5, "\(language): the diagram runs off the right edge")
             // The width `BagPolishTests` assumes for the captions' one size (M2-T130): the row is no narrower.
             if window.width <= 375 {
                 let rowWidth = right - brew.frame.minX
@@ -441,31 +502,8 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 app.buttons["shelf-entry-delete-reason-close"].tap()
                 XCTAssertTrue(reason.waitForNonExistence(timeout: 10), "\(language): the reason did not close")
             }
-            // "Wrong coffee?" is at the bottom of "Information" (M2-T148), inside the window, not in the button row.
-            let change = app.buttons["shelf-entry-change-bean"]
-            XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "\(language): Wrong coffee? is in reach")
-            XCTAssertGreaterThanOrEqual(change.frame.height, 44 - 0.01)
-            XCTAssertLessThanOrEqual(change.frame.maxX, window.maxX, "\(language): it runs off the screen")
-            XCTAssertGreaterThanOrEqual(change.frame.minX, window.minX, "\(language): it starts off the screen")
+            XCTAssertFalse(app.buttons["shelf-entry-change-bean"].exists, "\(language): there is no Wrong coffee? control (M2-T189)")
             XCTAssertFalse(element("shelf-entry-info-bean", in: app).exists, "\(language): no row repeats the coffee's name")
-            // With brews it asks first (M2-T152): the alert, its whole message and Cancel are inside the window.
-            if hasBrews {
-                change.tap()
-                let alert = app.alerts.firstMatch
-                XCTAssertTrue(alert.waitForExistence(timeout: 10), "\(language): the confirmation did not appear")
-                XCTAssertGreaterThanOrEqual(alert.frame.minX, window.minX, "\(language): the confirmation starts off the screen")
-                XCTAssertLessThanOrEqual(alert.frame.maxX, window.maxX, "\(language): the confirmation runs off the screen")
-                XCTAssertLessThanOrEqual(alert.frame.maxY, window.maxY, "\(language): the confirmation runs off the bottom")
-                XCTAssertEqual(alert.buttons.count, 2, "\(language): Cancel and the choice")
-                let shot = XCTAttachment(screenshot: app.screenshot())
-                shot.name = "bag-screen-wrong-coffee-small-\(language)"
-                shot.lifetime = .keepAlways
-                add(shot)
-                let cancel = alert.buttons[language == "en" ? "Cancel" : "Abbrechen"]
-                XCTAssertTrue(cancel.exists, "\(language): the confirmation has a Cancel button")
-                cancel.tap()
-                XCTAssertTrue(alert.waitForNonExistence(timeout: 10), "\(language): Cancel did not close it")
-            }
             let screenshot = XCTAttachment(screenshot: app.screenshot())
             screenshot.name = "bag-screen-small-\(language)"
             screenshot.lifetime = .keepAlways
@@ -475,10 +513,10 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     }
 
     /// The package photo (M2-T129) on the small phone, in English and German: the bag with its own photo shows it left
-    /// of the name, inside the window; the name keeps room beside it; the action row and the start of "Information"
-    /// are still on the first screen.
+    /// of the name, inside the window; the name keeps room beside it; the action row and the start of what follows it (the
+    /// criteria diagram of a rated bag since M2-T198, else "Information") are still on the first screen.
     @MainActor
-    func testThePackagePhotoFitsTheSmallPhone() throws {
+    func testTheBagGraphicFitsTheSmallPhone() throws {
         for language in ["en", "de"] {
             let app = XCUIApplication()
             app.launchArguments = [
@@ -495,16 +533,16 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "\(language): bag \(index) is in reach")
                 rows.element(boundBy: index).tap()
                 XCTAssertTrue(app.buttons["shelf-entry-brew"].waitForExistence(timeout: 10), "\(language): the bag screen did not open")
-                if element("shelf-entry-package-photo-own", in: app).waitForExistence(timeout: 3) {
+                if element("shelf-entry-bag-graphic", in: app).waitForExistence(timeout: 3) {
                     opened = true
                     break
                 }
                 app.navigationBars.buttons.firstMatch.tap()
                 XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
             }
-            XCTAssertTrue(opened, "\(language): no bag shows its own photo")
+            XCTAssertTrue(opened, "\(language): no bag shows its graphic")
             let window = app.windows.firstMatch.frame
-            let photo = element("shelf-entry-package-photo-own", in: app)
+            let photo = element("shelf-entry-bag-graphic", in: app)
             let name = element("shelf-entry-bean", in: app)
             XCTAssertGreaterThanOrEqual(photo.frame.minX, window.minX, "\(language): the photo is off the screen")
             XCTAssertLessThanOrEqual(photo.frame.maxX, name.frame.minX + 1, "\(language): the photo covers the name")
@@ -518,24 +556,59 @@ final class SmallPhoneLayoutUITests: XCTestCase {
                 XCTAssertTrue(button.isHittable, "\(language): \(identifier) is on the first screen")
                 XCTAssertGreaterThanOrEqual(button.frame.minY, photo.frame.maxY - 1, "\(language): \(identifier) overlaps the photo")
             }
-            XCTAssertTrue(app.buttons["form-information-header"].isHittable, "\(language): the information starts on the first screen")
+            // What follows the action row starts on the first screen: the criteria diagram of a rated bag (M2-T198),
+            // else "Information".
+            let radar = element("criteria-radar", in: app)
+            let next = radar.exists ? radar : app.buttons["form-information-header"]
+            XCTAssertTrue(next.exists, "\(language): nothing follows the action row")
+            XCTAssertLessThan(next.frame.minY, window.maxY, "\(language): what follows the action row starts on the first screen")
             let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "bag-screen-package-photo-small-\(language)"
+            screenshot.name = "bag-screen-bag-graphic-small-\(language)"
             screenshot.lifetime = .keepAlways
             add(screenshot)
             app.terminate()
         }
     }
 
-    /// `UITestKit.expandSection` reads the English value; in German the header is only tapped.
+    /// "Set as primary" (M2-T178) in the top box of the second bag, in English and German, at the default and at an
+    /// accessibility text size: the button is inside the window, at least 44 points high, and under the name (it wraps
+    /// below it, never cut).
+    @MainActor
+    func testTheSetAsPrimaryButtonFitsTheTopBoxAtLargeTextSizes() throws {
+        for (language, size) in [("en", "UICTContentSizeCategoryL"), ("de", "UICTContentSizeCategoryAccessibilityXL")] {
+            let app = XCUIApplication()
+            app.launchArguments = [
+                UITestKit.screenArgument, "shelf", UITestKit.noAnimationsArgument,
+                "-AppleLanguages", "(\(language))", "-UIPreferredContentSizeCategoryName", size,
+            ]
+            app.launch()
+            let tiles = app.buttons.matching(identifier: "home-bag-tile")
+            XCTAssertTrue(tiles.firstMatch.waitForExistence(timeout: 30), "\(language): the shelf has no bag")
+            let ordered = tiles.allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
+            XCTAssertEqual(ordered.count, 2, "\(language): the fixture has two bags")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(ordered[1], in: app), "\(language): the second bag is not in reach")
+            XCTAssertTrue(UITestKit.openBag(fromTile: ordered[1], in: app), "\(language): one tap on the tile did not open the bag")
+            let button = app.buttons["shelf-entry-make-primary"]
+            XCTAssertTrue(button.waitForExistence(timeout: 15), "\(language): the second bag has no Set as primary")
+            let window = app.windows.firstMatch.frame
+            let name = element("shelf-entry-bean", in: app)
+            XCTAssertGreaterThanOrEqual(button.frame.height, 44 - 0.01, "\(language): the button is under 44 points")
+            XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, "\(language): it starts off the screen")
+            XCTAssertLessThanOrEqual(button.frame.maxX, window.maxX, "\(language): it runs off the screen")
+            XCTAssertGreaterThanOrEqual(button.frame.minY, name.frame.maxY - 1, "\(language): it is under the name, not over it")
+            app.terminate()
+        }
+    }
+
+    /// The row "All bags" is tapped by its identifier, so the language does not matter (M14-T20).
     @MainActor
     private func openGermanBags(_ app: XCUIApplication) -> Bool {
-        let header = app.buttons["shelf-bags-header"]
+        let link = app.buttons["shelf-all-bags"]
         _ = app.buttons["shelf-scan"].waitForExistence(timeout: 30)
-        guard UITestKit.scrollUntilHittable(header, in: app, attempts: 25) else {
+        guard UITestKit.scrollUntilHittable(link, in: app, attempts: 25) else {
             return false
         }
-        header.tap()
+        link.tap()
         return app.buttons["shelf-entry-row"].firstMatch.waitForExistence(timeout: 10)
     }
 
@@ -573,8 +646,8 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         "info-label-photo-footer",
         // The bag screen (M2-T118): the "Status" row carries its own icon.
         "info-shelf-entry-finished-footer",
-        // The bag's own photo (M2-T166): beside its camera button, only where there is a camera.
-        "info-bag-photo-footer",
+        // The bag screen's diagram card (M2-T198): the icon sits in the corner of the diagram it explains.
+        "info-criteria-diagram",
     ]
 
     /// Checks every info icon on screen: it lies inside a header plate (`header-frame`), inside a collapsible group's
@@ -633,7 +706,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 30), "the shelf has no bag")
         XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: 0), in: app), "a bag card did not come into view")
         rows.element(boundBy: 0).tap()
-        XCTAssertTrue(element("shelf-entry-brews", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
+        XCTAssertTrue(element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the bag screen did not open")
         let seen = sweepIcons(app)
         for required in ["info-shelf-entry-attributes-footer", "info-coffee-averages-footer"] {
             XCTAssertTrue(seen.contains(required), "\(required) was not on the bag screen: \(seen)")
@@ -758,9 +831,12 @@ final class SmallPhoneLayoutUITests: XCTestCase {
     /// them is one line and inside the window. The screenshots are kept for a look.
     @MainActor
     private func assertSmallerSectionTitlesFit(language: String) {
-        for (screen, ready) in [("rating", "rating-header-score"), ("recipes", "recipe-row"), ("bean-entry", "bean-entry-save")] {
+        for (screen, ready) in [("rating", "rating-score-overall"), ("recipes", "recipe-row"), ("bean-entry", "bean-entry-save")] {
             let app = XCUIApplication()
             app.launchArguments = [UITestKit.screenArgument, screen, UITestKit.noAnimationsArgument, "-AppleLanguages", "(\(language))"]
+            if screen == "rating" {
+                app.launchArguments.append(UITestKit.ratingRowsOpenArgument)
+            }
             app.launch()
             XCTAssertTrue(element(ready, in: app).waitForExistence(timeout: 30), "\(language): \(screen) did not appear")
             let window = app.windows.firstMatch.frame
@@ -792,11 +868,12 @@ final class SmallPhoneLayoutUITests: XCTestCase {
         assertSmallerSectionTitlesFit(language: "de")
     }
 
-    /// The title screen's top row and a bag tile's menu (M2-T123): the name at the left and the gear at the right
-    /// do not overlap, the shelf starts below them, and the menu is inside the window with 44-point entries, at the
+    /// The title screen's top row and what a tap on a bag tile opens (M14-T6: the bag screen, with "Set as primary" in
+    /// its top box; until then a small menu, M2-T123): the name at the left and the gear at the right do not overlap,
+    /// the shelf starts below them, and "Set as primary" is inside the window and at least 44 points high, at the
     /// standard and the largest text size. The screenshots are kept for a look.
     @MainActor
-    func testTheTitleRowAndTheTileMenuFitTheScreen() throws {
+    func testTheTitleRowFitsAndATileOpensTheBagWithSetAsPrimaryInReach() throws {
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = UITestKit.launch(screen: "shelf", extraArguments: ["-UIPreferredContentSizeCategoryName", size])
             let scan = app.buttons["shelf-scan"]
@@ -813,18 +890,16 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             let bags = app.buttons.matching(identifier: "home-bag-tile").allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }
             let second = try XCTUnwrap(bags.last)
             XCTAssertTrue(UITestKit.scrollUntilHittable(second, in: app))
-            second.tap()
-            for identifier in ["home-bag-menu-primary", "home-bag-menu-more"] {
-                let entry = app.buttons[identifier]
-                XCTAssertTrue(entry.waitForExistence(timeout: 10), "\(identifier) is missing at \(size)")
-                XCTAssertTrue(entry.isHittable, "\(identifier) at \(size)")
-                XCTAssertGreaterThanOrEqual(entry.frame.height, 44 - 0.01)
-                XCTAssertGreaterThanOrEqual(entry.frame.minX, window.minX)
-                XCTAssertLessThanOrEqual(entry.frame.maxX, window.maxX)
-                XCTAssertLessThanOrEqual(entry.frame.maxY, window.maxY)
-            }
+            XCTAssertTrue(UITestKit.openBag(fromTile: second, in: app), "one tap did not open the bag at \(size)")
+            let entry = app.buttons["shelf-entry-make-primary"]
+            XCTAssertTrue(entry.waitForExistence(timeout: 15), "Set as primary is missing on the bag screen at \(size)")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(entry, in: app), "Set as primary is not in reach at \(size)")
+            XCTAssertGreaterThanOrEqual(entry.frame.height, 44 - 0.01)
+            XCTAssertGreaterThanOrEqual(entry.frame.minX, window.minX)
+            XCTAssertLessThanOrEqual(entry.frame.maxX, window.maxX)
+            XCTAssertLessThanOrEqual(entry.frame.maxY, window.maxY)
             let screenshot = XCTAttachment(screenshot: app.screenshot())
-            screenshot.name = "title row and tile menu \(size)"
+            screenshot.name = "title row and the bag a tile opens \(size)"
             screenshot.lifetime = .keepAlways
             add(screenshot)
             app.terminate()

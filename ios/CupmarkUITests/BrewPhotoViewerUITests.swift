@@ -75,9 +75,8 @@ final class BrewPhotoViewerUITests: XCTestCase {
     /// Opens the gallery and its newest photo; returns once the viewer shows the photo's label.
     @MainActor
     private func openViewer(_ app: XCUIApplication) -> String {
-        // "Your bags" starts collapsed (M2-T82): the shelf is shown once its bag cards are.
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
-        requireExists(app.buttons.matching(identifier: "shelf-entry-row").firstMatch, "the shelf", in: app, timeout: 30)
+        // The title screen is the shelf (M14-T20: the Brew Shots row is on it, the bag cards are behind "All bags").
+        requireExists(app.buttons["shelf-scan"], "the shelf", in: app, timeout: 30)
         let open = element("shelf-photo-gallery", in: app)
         // The link is in the header of the photo section at the bottom of the scrolling list (M2-T59).
         XCTAssertTrue(UITestKit.scrollUntilHittable(open, in: app), "the gallery link did not come into view")
@@ -190,7 +189,7 @@ final class BrewPhotoViewerUITests: XCTestCase {
 
         XCTContext.runActivity(named: "step 3: the bag link opens the bag's screen") { _ in
             let link = element("viewer-link-bag", in: app)
-            let bag = element("shelf-entry-brews", in: app)
+            let bag = element("shelf-entry-brew", in: app)
             tap(link, "the bag link", in: app) { bag.waitForExistence(timeout: 10) }
             backToViewer(app, from: "the bag")
         }

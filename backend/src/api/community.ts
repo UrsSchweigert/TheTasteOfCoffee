@@ -13,14 +13,14 @@
 //    client claim; consent is not read); otherwise 403 with no body, before
 //    any aggregate is read, so the 403 says nothing about the bean's data.
 // 3. The numbers, only through `readAggregate` of the aggregate store (no key,
-//    no table client here): below 5 raters `not_enough_ratings`, older than
+//    no table client here): below MIN_RATERS raters `not_enough_ratings`, older than
 //    MAX_AGE_DAYS `not_available`, each with no other field. The method
 //    breakdown reads one item per method, only for the full view, and leaves
 //    out each method that is not served.
 //
 // Served are rounded means and spreads (one decimal), shares (whole percent,
 // as a fraction) and note ids. Never a sum, a sum of squares, a weighted count
-// or a number of cups; the one count is `raters`, at least 5. Every body is
+// or a number of cups; the one count is `raters`, at least MIN_RATERS. Every body is
 // built field by field per status and checked against the contract schema
 // before it leaves; a body that does not fit is a CorruptItemError (500).
 import type { UserId } from '../auth/user-id.ts';
@@ -72,7 +72,7 @@ function criteriaOf(served: ServedAggregate): CommunityCriteria {
   ) as unknown as CommunityCriteria;
 }
 
-/** Each dimension readAggregate served (it withholds those below 5 raters), as three shares; a level with no votes is 0. */
+/** Each dimension readAggregate served (it withholds those below MIN_RATERS raters), as three shares; a level with no votes is 0. */
 function intensitiesOf(served: ServedAggregate): CommunityIntensities | undefined {
   const source = served.intensities;
   if (source === undefined) return undefined;

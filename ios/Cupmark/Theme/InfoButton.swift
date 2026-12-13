@@ -5,7 +5,8 @@ import SwiftUI
 /// sub-line, so the screen stays calm and every explanation looks and works the same.
 ///
 /// Not for a text the law requires to be visible (the paywall's renewal and cancellation terms, the consent text):
-/// those stay on the screen (`scripts/check-ios-strings.mjs` keeps the list and checks the rest).
+/// those stay on the screen (`scripts/check-ios-strings.mjs` keeps the list and checks the rest). Onboarding's consent
+/// screen is layered (M14-T21, owner 2026-12-07): three short lines stay on the screen and the full text is behind one.
 ///
 /// - The icon is 44 x 44 points, has the label "More about <subject>" and a hint, and an identifier of the caller's.
 /// - The overlay is a popover that grows with the text and scrolls; at the accessibility text sizes it is a sheet, so
@@ -13,18 +14,30 @@ import SwiftUI
 ///   Access use. The text is selectable by VoiceOver like any other. Strings stay in the catalogue; nothing is typed.
 /// - Identifiers: the icon is `<identifier>`, the overlay's text `<identifier>-text`, its button `<identifier>-close`.
 struct InfoButton: View {
-    let text: LocalizedStringKey
+    let text: Text
     let identifier: String
     /// What the icon explains, in words that are on the screen: the header or the row it sits in (M2-T115, M2-T122).
     /// VoiceOver says "More about <subject>".
     let subject: LocalizedStringKey
+    /// Further paragraphs under `text` (M2-T183): notes that stood on the screen and moved behind the icon.
+    let more: [Text]
     @State private var isShowing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey) {
-        self.text = text
+    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey, more: [LocalizedStringKey] = []) {
+        self.text = Text(text)
         self.identifier = identifier
         self.subject = subject
+        self.more = more.map { Text($0) }
+    }
+
+    /// For a text that is already in the reader's language and is not a key of the main catalogue (M7-T114: the
+    /// explanation of a vocabulary value, from its own table). Shown as it is.
+    init(verbatim text: String, identifier: String, subject: LocalizedStringKey) {
+        self.text = Text(verbatim: text)
+        self.identifier = identifier
+        self.subject = subject
+        self.more = []
     }
 
     var body: some View {
@@ -42,7 +55,7 @@ struct InfoButton: View {
         .accessibilityHint(Text(L10n.infoHint))
         .accessibilityIdentifier(identifier)
         .popover(isPresented: $isShowing) {
-            InfoOverlay(text: text, identifier: identifier) {
+            InfoOverlay(text: text, more: more, identifier: identifier) {
                 isShowing = false
             }
             // A bubble where it fits; a sheet at the accessibility sizes, where the text needs the width.
@@ -69,7 +82,7 @@ private struct OffReason: ViewModifier {
 
     func body(content: Content) -> some View {
         content.popover(isPresented: $isShowing) {
-            InfoOverlay(text: text, identifier: identifier) {
+            InfoOverlay(text: Text(text), identifier: identifier) {
                 isShowing = false
             }
             .presentationCompactAdaptation(dynamicTypeSize.isAccessibilitySize ? .sheet : .popover)
@@ -83,7 +96,10 @@ private struct OffReason: ViewModifier {
 private struct InfoOverlay: View {
     private static let width: CGFloat = 280
 
-    let text: LocalizedStringKey
+    let text: Text
+    /// Further paragraphs under `text`; with any, VoiceOver and the UI tests read all of them as the one element
+    /// `<identifier>-text`.
+    var more: [Text] = []
     let identifier: String
     let close: () -> Void
 
@@ -101,12 +117,19 @@ private struct InfoOverlay: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("\(identifier)-close")
             ScrollView {
-                Text(text)
-                    .font(.callout)
-                    .foregroundStyle(Theme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if more.isEmpty {
+                    paragraph(text)
+                        .accessibilityIdentifier("\(identifier)-text")
+                } else {
+                    VStack(alignment: .leading, spacing: 10) {
+                        paragraph(text)
+                        ForEach(Array(more.enumerated()), id: \.offset) { _, extra in
+                            paragraph(extra)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("\(identifier)-text")
+                }
             }
         }
         .padding(.horizontal, 16)
@@ -114,6 +137,14 @@ private struct InfoOverlay: View {
         .frame(minWidth: Self.width, idealWidth: Self.width, maxWidth: 400)
         .presentationBackground(Theme.surface)
         .accessibilityAddTraits(.isModal)
+    }
+
+    private func paragraph(_ text: Text) -> some View {
+        text
+            .font(.callout)
+            .foregroundStyle(Theme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -128,11 +159,14 @@ struct InfoSpec {
     /// What the icon explains, where the header's own title does not say it: beside a second icon of the same
     /// header, which VoiceOver could not tell apart otherwise (M2-T163).
     let subject: LocalizedStringKey?
+    /// Further paragraphs under `text` (M2-T183).
+    let more: [LocalizedStringKey]
 
-    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey? = nil) {
+    init(_ text: LocalizedStringKey, identifier: String, subject: LocalizedStringKey? = nil, more: [LocalizedStringKey] = []) {
         self.text = text
         self.identifier = identifier
         self.subject = subject
+        self.more = more
     }
 }
 
@@ -145,7 +179,7 @@ struct HeaderInfoButton: View {
 
     var body: some View {
         if let spec {
-            InfoButton(spec.text, identifier: spec.identifier, subject: spec.subject ?? section)
+            InfoButton(spec.text, identifier: spec.identifier, subject: spec.subject ?? section, more: spec.more)
         }
     }
 }
@@ -170,14 +204,14 @@ struct RowWithInfo<Row: View>: View {
             row
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let info {
-                InfoButton(info.text, identifier: info.identifier, subject: subject)
+                InfoButton(info.text, identifier: info.identifier, subject: subject, more: info.more)
             }
         }
     }
 }
 
 extension View {
-    /// For a button that shares its list row with the info icon (`RowWithInfo`): without a button style of its own,
+    /// For a button that shares its list row with the info icon (`RowWithInfo`) or with a link (the bag row's Repeat): without a button style of its own,
     /// a tap anywhere in the row fires every button in it. `.borderless` is used for the hit area only; the button's
     /// label names its colours, frame and 44-point height itself.
     func ownTapInSharedRow() -> some View {

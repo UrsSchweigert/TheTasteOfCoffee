@@ -101,6 +101,29 @@ final class RatingReferenceLineTests: XCTestCase {
         XCTAssertLessThanOrEqual(line.spread.p90, Vocabulary.Ranges.scale.maximum)
     }
 
+    /// M14-T35: the row keeps the room of its reference line before the first tap. What it keeps the room for is
+    /// the line it shows afterwards; and where no line will come (sweetness), no room is kept.
+    func testTheRoomKeptBeforeTheScoreIsTheLineShownAfterIt() throws {
+        let store = try AccountStore.inMemory()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let brew = try unratedBrew(in: store, entry: entry)
+        let model = RatingFormModel(brew: brew.localID, store: store)
+
+        let kept = try XCTUnwrap(model.referenceLineOnceScored(for: .aroma), "aroma has a reference: its room is kept")
+        XCTAssertNil(model.referenceLine(for: .aroma), "and still nothing is shown before the score")
+        XCTAssertNil(model.referenceLineOnceScored(for: .sweetness), "no line will come: no room")
+        XCTAssertNil(model.markersOnceScored(for: .aroma), "no other rated brew and no community value: no room for markers")
+
+        model.setScore(3, for: .aroma)
+        XCTAssertEqual(model.referenceLine(for: .aroma), kept)
+        XCTAssertEqual(model.referenceLineOnceScored(for: .aroma), kept)
+        for criterion in Vocabulary.Criterion.allCases {
+            if let shown = model.referenceLine(for: criterion) {
+                XCTAssertEqual(shown, model.referenceLineOnceScored(for: criterion))
+            }
+        }
+    }
+
     func testSweetnessShowsNothing() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)

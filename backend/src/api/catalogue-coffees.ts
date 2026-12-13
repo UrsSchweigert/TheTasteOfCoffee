@@ -375,7 +375,12 @@ export async function listRoasterCoffees(
   return { ...outcome, dropped };
 }
 
-/** GET /catalogue_coffees/{id}: the coffee (archived ones too, with available false) and its bean, if one was made. */
+/**
+ * GET /catalogue_coffees/{id}: the coffee (archived ones too, with available
+ * false), its bean if one was made, and `roaster_description` while the
+ * descriptions switch is on (M7-T116, ADR 0076). This is the only caller that
+ * asks the lookup for the description; the answer is `private, no-store`.
+ */
 export async function getCatalogueCoffee(
   store: Pick<CatalogueCoffeeBeanStore, 'findBeanIdByCatalogueCoffee'>,
   coffeeDb: CoffeeDbDependencies | undefined,
@@ -384,7 +389,7 @@ export async function getCatalogueCoffee(
 ): Promise<PickFlowOutcome> {
   const lookup = coffeeDb?.lookup;
   if (lookup === undefined) return NOT_FOUND;
-  const found = await lookup.coffee(user, catalogueCoffeeId);
+  const found = await lookup.coffee(user, catalogueCoffeeId, { description: true });
   switch (found.kind) {
     case 'not_available':
     case 'not_found':
@@ -395,7 +400,12 @@ export async function getCatalogueCoffee(
     case 'ok': {
       const beanId = await store.findBeanIdByCatalogueCoffee(catalogueCoffeeId);
       const pictures = coffeeDb !== undefined && (await picturesAreOn(coffeeDb));
-      return answer(200, CatalogueCoffeeDetailSchema, { ...catalogueCoffeeOf(found.value, pictures), ...(beanId === undefined ? {} : { bean_id: beanId }) });
+      const description = found.value.description;
+      return answer(200, CatalogueCoffeeDetailSchema, {
+        ...catalogueCoffeeOf(found.value, pictures),
+        ...(beanId === undefined ? {} : { bean_id: beanId }),
+        ...(description === undefined ? {} : { roaster_description: description }),
+      });
     }
   }
 }

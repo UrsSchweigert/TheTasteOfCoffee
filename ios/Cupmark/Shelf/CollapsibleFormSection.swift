@@ -14,7 +14,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
     let title: LocalizedStringKey
     let identifier: String
     /// An art icon shown before the chevron, or nil.
-    var icon: String?
+    var icon: Theme.Icon?
     var expansion: Binding<SectionCollapse>?
     /// An explanation icon in the header plate (M2-T116).
     var info: InfoSpec?
@@ -27,7 +27,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
     init(
         title: LocalizedStringKey,
         identifier: String,
-        icon: String? = nil,
+        icon: Theme.Icon? = nil,
         expansion: Binding<SectionCollapse>? = nil,
         info: InfoSpec? = nil,
         startsOpen: Bool = false,
@@ -81,7 +81,7 @@ struct CollapsibleFormSection<Content: View, Footer: View>: View {
 }
 
 extension CollapsibleFormSection where Footer == EmptyView {
-    init(title: LocalizedStringKey, identifier: String, icon: String? = nil, expansion: Binding<SectionCollapse>? = nil, info: InfoSpec? = nil, startsOpen: Bool = false, @ViewBuilder content: () -> Content) {
+    init(title: LocalizedStringKey, identifier: String, icon: Theme.Icon? = nil, expansion: Binding<SectionCollapse>? = nil, info: InfoSpec? = nil, startsOpen: Bool = false, @ViewBuilder content: () -> Content) {
         self.init(title: title, identifier: identifier, icon: icon, expansion: expansion, info: info, startsOpen: startsOpen, content: content, footer: { EmptyView() })
     }
 }

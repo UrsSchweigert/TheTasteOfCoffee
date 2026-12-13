@@ -102,3 +102,58 @@ final class ExploreRecipeRangesTests: XCTestCase {
         XCTAssertFalse(L10n.exploreRecipeReference().contains("rater"))
     }
 }
+
+/// M9-T8 (ADR 0071): a machine method shows the community's most chosen steps, not grams.
+final class ExploreMachineStepsTests: XCTestCase {
+    private func gramReference() -> ReferenceRange {
+        let spread = ReferenceSpread(p10: 88, median: 92, p90: 96)
+        return ReferenceRange(recipes: 30, doseG: spread, waterG: spread, ratioWaterPerDose: spread, waterTempC: spread, brewTimeS: nil, grindNormalised: nil)
+    }
+
+    func testAMachineMethodShowsStrengthThenAmountAndNoGrams() throws {
+        let strength = try XCTUnwrap(Vocabulary.MachineStrength.allCases.last)
+        let amount = try XCTUnwrap(Vocabulary.MachineAmount.allCases.first)
+        let top = API.TopRecipes(status: .ok, machineStrength: strength, machineAmount: amount)
+        for method in [Vocabulary.Method.fullyAutomatic, .podMachine] {
+            let display = RecipeRangesDisplay.make(method: method, top: top, reference: gramReference())
+            XCTAssertEqual(display.machineSteps, [.strength(strength), .amount(amount)])
+            XCTAssertTrue(display.parameters.isEmpty, "steps are never mixed with grams")
+            XCTAssertFalse(display.isEmpty)
+        }
+    }
+
+    func testEachWheelIsItsOwnPart() throws {
+        let amount = try XCTUnwrap(Vocabulary.MachineAmount.allCases.first)
+        let display = RecipeRangesDisplay.make(method: .podMachine, top: API.TopRecipes(status: .ok, machineAmount: amount), reference: nil)
+        XCTAssertEqual(display.machineSteps, [.amount(amount)])
+    }
+
+    func testBelowTheThresholdOrNotOkShowsNoStep() throws {
+        let strength = try XCTUnwrap(Vocabulary.MachineStrength.allCases.first)
+        XCTAssertTrue(RecipeRangesDisplay.make(method: .podMachine, top: API.TopRecipes(status: .notEnoughRatings), reference: nil).isEmpty)
+        XCTAssertTrue(RecipeRangesDisplay.make(method: .podMachine, top: nil, reference: nil).isEmpty)
+        let stray = API.TopRecipes(status: .notAvailable, machineStrength: strength)
+        XCTAssertTrue(RecipeRangesDisplay.make(method: .podMachine, top: stray, reference: nil).machineSteps.isEmpty)
+    }
+
+    func testAnOldGramBeanOfAFullyAutomaticKeepsItsGramRanges() {
+        let top = API.TopRecipes(status: .ok, waterTempC: API.TemperatureRange(low: 90, high: 94))
+        let display = RecipeRangesDisplay.make(method: .fullyAutomatic, top: top, reference: nil)
+        XCTAssertTrue(display.machineSteps.isEmpty)
+        XCTAssertEqual(display.parameters.map(\.parameter), [.temperature])
+    }
+
+    func testAMethodWithoutWheelsNeverShowsSteps() throws {
+        let strength = try XCTUnwrap(Vocabulary.MachineStrength.allCases.first)
+        let top = API.TopRecipes(status: .ok, waterTempC: API.TemperatureRange(low: 92, high: 95), machineStrength: strength)
+        let display = RecipeRangesDisplay.make(method: .v60, top: top, reference: nil)
+        XCTAssertTrue(display.machineSteps.isEmpty)
+        XCTAssertFalse(display.parameters.isEmpty)
+    }
+
+    func testTheTextsAreInBothLanguages() {
+        XCTAssertEqual(L10n.exploreRecipeMostChosen(), "Community, most chosen")
+        XCTAssertEqual(L10n.exploreRecipeMachineStrength(), "Strength")
+        XCTAssertEqual(L10n.exploreRecipeMachineAmount(), "Amount")
+    }
+}

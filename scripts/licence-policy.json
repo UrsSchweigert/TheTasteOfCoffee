@@ -18,5 +18,104 @@
       "reason": "Weak, file-level copyleft. Accepted only for development dependencies that are not modified and never ship in the app or a Lambda bundle."
     }
   ],
-  "exceptions": []
+  "exceptions": [
+    {
+      "package": "@img/sharp-libvips-darwin-arm64",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-libvips-darwin-x64",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-libvips-linux-arm",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-libvips-linux-arm64",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-libvips-linux-ppc64",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-libvips-linux-riscv64",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-libvips-linux-s390x",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-libvips-linux-x64",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-libvips-linuxmusl-arm64",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-libvips-linuxmusl-x64",
+      "version": "1.3.5",
+      "licence": "LGPL-3.0-or-later",
+      "reason": "libvips as sharp ships it, unmodified, a prebuilt shared library loaded dynamically; used only by the picture function (owner approval 2026-12-09, ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-wasm32",
+      "version": "0.35.6",
+      "licence": "Apache-2.0 AND LGPL-3.0-or-later AND MIT",
+      "reason": "A sharp platform package that also carries libvips (LGPL) or other notices; not installed or bundled by the Lambda build (only the linux-arm64 packages are), listed because it is in the lockfile (ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-win32-arm64",
+      "version": "0.35.6",
+      "licence": "Apache-2.0 AND LGPL-3.0-or-later",
+      "reason": "A sharp platform package that also carries libvips (LGPL) or other notices; not installed or bundled by the Lambda build (only the linux-arm64 packages are), listed because it is in the lockfile (ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-win32-ia32",
+      "version": "0.35.6",
+      "licence": "Apache-2.0 AND LGPL-3.0-or-later",
+      "reason": "A sharp platform package that also carries libvips (LGPL) or other notices; not installed or bundled by the Lambda build (only the linux-arm64 packages are), listed because it is in the lockfile (ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    },
+    {
+      "package": "@img/sharp-win32-x64",
+      "version": "0.35.6",
+      "licence": "Apache-2.0 AND LGPL-3.0-or-later",
+      "reason": "A sharp platform package that also carries libvips (LGPL) or other notices; not installed or bundled by the Lambda build (only the linux-arm64 packages are), listed because it is in the lockfile (ADR 0090).",
+      "adr": "docs/decisions/0090-sharp-in-the-picture-function.md"
+    }
+  ]
 }

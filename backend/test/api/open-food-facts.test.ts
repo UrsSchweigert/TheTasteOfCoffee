@@ -5,7 +5,7 @@
 // fetches) and the cap at its boundary, the cache, the copy into a bean, and
 // logs without a barcode, a name, a brand or a user id.
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LOOKUP_CAP, MAX_LOOKUP_CAP, lookupCapFromEnv } from '../../src/api/config.ts';
+import { DEFAULT_LOOKUP_CAP, MAX_LOOKUP_CAP, lookupCapFromEnv, pictureCapFromEnv } from '../../src/api/config.ts';
 import { BeanSchema, OpenFoodFactsProductSchema } from '../../src/generated/contract.ts';
 import { createOpenFoodFactsClient } from '../../src/openfoodfacts/client.ts';
 import type { Fetch } from '../../src/openfoodfacts/client.ts';
@@ -350,6 +350,28 @@ describe('OFF_LOOKUP_CAP', () => {
     ['99999999999', undefined],
   ])('%j is %j', (value, expected) => {
     expect(lookupCapFromEnv(value)).toBe(expected);
+  });
+});
+
+describe('pictureCapFromEnv', () => {
+  it.each<[string | undefined, number | undefined]>([
+    [undefined, undefined],
+    ['', undefined],
+    ['1000', 1000],
+    [' 20 ', 20],
+    ['1', 1],
+    ['10000', 10000],
+    ['10001', undefined],
+    ['0', undefined],
+    ['-1', undefined],
+    ['1.5', undefined],
+    ['1e3', undefined],
+    ['0200', undefined],
+    ['0x10', undefined],
+    ['many', undefined],
+    ['99999999999', undefined],
+  ])('%j is %j', (value, expected) => {
+    expect(pictureCapFromEnv(value)).toBe(expected);
   });
 });
 

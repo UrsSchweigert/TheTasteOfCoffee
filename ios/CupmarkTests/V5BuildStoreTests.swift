@@ -104,7 +104,8 @@ final class V5BuildStoreTests: XCTestCase {
     }
 
     func testTheStoreOfAV5BuildOpensWithEveryRatingAsItWasStored() throws {
-        XCTAssertEqual(Vocabulary.version, beanVersion, "this build bundles v6")
+        // This build rates in beans: the bundled vocabulary (v7 since M9-T6) has the scale of v6.
+        XCTAssertTrue(RatingScale.sameScale(Vocabulary.version, beanVersion), "this build shows scores on the bean scale")
         let (store, _) = try openFixture()
 
         let all = try brews(store)
@@ -129,9 +130,9 @@ final class V5BuildStoreTests: XCTestCase {
         XCTAssertEqual(shown.score(for: .flavour), 3.75, "an average is not rounded")
         XCTAssertEqual(all.first?.rating?.score(for: .aroma), 8)
 
-        // A brew made now is made with v6.
+        // A brew made now is made with the bundled version.
         let made = StoredBrew(brewedAtMilliseconds: 1_000, methodID: try StoreFixtures.first(Vocabulary.Method.self).rawValue)
-        XCTAssertEqual(made.vocabularyVersion, beanVersion)
+        XCTAssertEqual(made.vocabularyVersion, Vocabulary.version)
     }
 
     func testOpeningEveryRatingAndLeavingItWritesNothingAndTheOfferIsInBeans() throws {
@@ -163,11 +164,11 @@ final class V5BuildStoreTests: XCTestCase {
         XCTAssertFalse(store.context.hasChanges)
     }
 
-    /// The fixture was written with store schema 9 by a real build; this build opens it with schema 10 (M7-T26)
-    /// through the lightweight stage. Its bean has no catalogue coffee, the queue is unchanged, opening rewrites
+    /// The fixture was written with store schema 9 by a real build; this build opens it with the current schema
+    /// (10 with M7-T26, 11 with M9-T4) through the lightweight stages. Its bean has no catalogue coffee, the queue is unchanged, opening rewrites
     /// nothing, and a catalogue coffee given to the bean then is stored.
     func testTheStoreOfAV5BuildOpensWithSchema10AndItsBeanHasNoCatalogueCoffee() throws {
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.last == CupmarkSchemaV10.self)
+        XCTAssertTrue(CupmarkMigrationPlan.schemas.contains { schema in schema == CupmarkSchemaV11.self })
         let coffee = API.BeanCatalogueCoffee(
             catalogueCoffeeId: id(801),
             name: "Made-up Washed Lot",
@@ -186,6 +187,9 @@ final class V5BuildStoreTests: XCTestCase {
             XCTAssertNil(bean.catalogueCoffeeName)
             XCTAssertNil(bean.catalogueCoffeeURL)
             XCTAssertTrue(try store.catalogueBeansAwaitingCreate().isEmpty)
+            // Schema 11 (M9-T4): no brew of the old store has a machine wheel.
+            XCTAssertEqual(try brews(store).map(\.machineStrengthID), [nil, nil, nil, nil])
+            XCTAssertEqual(try brews(store).map(\.machineAmountID), [nil, nil, nil, nil])
             XCTAssertEqual(try queue(store), ["update brew", "create brew"])
             XCTAssertFalse(store.context.hasChanges, "opening rewrites nothing")
 

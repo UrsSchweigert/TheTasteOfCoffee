@@ -7,9 +7,14 @@
 //   /admin/placements, /admin/placement_counters, /admin/feedback,
 //   /admin/subscriptions/{lookup_id}, /admin/data_requests/{lookup_id},
 //   /admin/rebuild_status, /admin/audit, /admin/proposals,
-//   /admin/moderated_beans, /admin/thresholds.
-// The brand, roaster, review-queue, photo, curated-entry and contributor reads
-// of the same contract belong to their own tasks (M7, M8); an unrouted path is 404.
+//   /admin/moderated_beans, /admin/thresholds,
+//   /admin/contributions, /admin/unverified_beans, /admin/photos/{photo_id},
+//   /admin/curated_makers, /admin/curated_entries (M8-T10; ADR 0069 point 5).
+// The brand, roaster and contributor reads of the same contract belong to their own
+// tasks (M7, M8-T12); an unrouted path is 404, and so are the curated routes when the
+// store behind them is not configured. The two review reads show typed text (a
+// contributor's name and maker) and the cached Open Food Facts text apart, as data;
+// the photo route answers the stored JPEG with `private, no-store`.
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
@@ -31,8 +36,14 @@ import {
   AccountSummarySchema,
   ActorSchema,
   AuditPageSchema,
+  AdminContributionPageSchema,
+  AdminCuratedEntryPageSchema,
+  AdminCuratedMakerPageSchema,
+  AdminUnverifiedBeanPageSchema,
   BeanStateSchema,
+  ContributionStateSchema,
   CursorSchema,
+  IdSchema,
   DaySchema,
   DecisionSchema,
   FeedbackPageSchema,
@@ -50,14 +61,26 @@ import {
 import type { AuditRecord, RebuildRun } from '../generated/admin.ts';
 import { InvalidCursorError, MAX_COUNTER_DAYS, MAX_COUNTER_ITEMS } from '../repository/index.ts';
 import type { AdminReadStore, AuditFilter } from '../repository/index.ts';
+import type { CuratedPage, CuratedStore } from '../repository/curated-store.ts';
+import type { AdminPhotoReader } from '../images/admin-photo-store.ts';
+import type { UnverifiedBeanPage } from '../repository/unverified-beans-read.ts';
 import { empty, hasNoBody, json, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import type { LogEntry } from '../api/router.ts';
 import { operatorFromEvent } from './operator.ts';
 import { listThresholds } from './thresholds.ts';
 
+/** The reads of the curated routes (M8-T10). Absent: those routes are 404. */
+export interface CuratedReadStore extends Pick<CuratedStore, 'listMakers' | 'listEntries' | 'listContributions' | 'findPhoto'> {
+  listUnverifiedBeans(options: { readonly limit: number; readonly cursor?: string | undefined }): Promise<UnverifiedBeanPage>;
+}
+
 export interface AdminReadDependencies {
   readonly store: AdminReadStore;
+  /** The curated makers, entries, submissions and the unverified-bean queue (M8-T10). */
+  readonly curated?: CuratedReadStore | undefined;
+  /** The photo bucket, for `GET /admin/photos/{photo_id}` (M8-T10). */
+  readonly photos?: AdminPhotoReader | undefined;
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
   /** One structured line per request. */
@@ -264,6 +287,74 @@ async function getThresholds(context: RouteContext): Promise<Outcome> {
   return ok(ThresholdListSchema, { items: listThresholds(await context.deps.store.thresholdValues()) });
 }
 
+/** A page of the curated reads, as the contract's page schema wants it. */
+function pageBody<T>(page: CuratedPage<T>): { items: readonly T[]; next_cursor?: string } {
+  return { items: page.items, ...(page.nextCursor === undefined ? {} : { next_cursor: page.nextCursor }) };
+}
+
+async function listContributions(context: RouteContext): Promise<Outcome> {
+  const curated = context.deps.curated;
+  if (curated === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['state', 'cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  const rawState = query?.get('state');
+  const state = rawState === undefined ? 'pending' : parseParam(ContributionStateSchema, rawState);
+  if (paging === undefined || state === undefined) return bad();
+  return ok(AdminContributionPageSchema, pageBody(await curated.listContributions({ state, ...paging })));
+}
+
+async function listUnverifiedBeans(context: RouteContext): Promise<Outcome> {
+  const curated = context.deps.curated;
+  if (curated === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (paging === undefined) return bad();
+  return ok(AdminUnverifiedBeanPageSchema, pageBody(await curated.listUnverifiedBeans(paging)));
+}
+
+async function listCuratedMakers(context: RouteContext): Promise<Outcome> {
+  const curated = context.deps.curated;
+  if (curated === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  if (paging === undefined) return bad();
+  return ok(AdminCuratedMakerPageSchema, pageBody(await curated.listMakers(paging)));
+}
+
+async function listCuratedEntries(context: RouteContext): Promise<Outcome> {
+  const curated = context.deps.curated;
+  if (curated === undefined) return { result: empty(404) };
+  const query = parseQuery(context.event, ['maker_id', 'cursor', 'limit']);
+  const paging = query === undefined ? undefined : parseLimitAndCursor(query);
+  const rawMaker = query?.get('maker_id');
+  const makerId = rawMaker === undefined ? undefined : parseParam(IdSchema, rawMaker);
+  if (paging === undefined || (rawMaker !== undefined && makerId === undefined)) return bad();
+  return ok(AdminCuratedEntryPageSchema, pageBody(await curated.listEntries({ ...paging, makerId })));
+}
+
+/** The stored, stripped JPEG of a submission's photo, of a label photo of a bean still in review, or of a curated picture. */
+async function getPhoto(context: RouteContext): Promise<Outcome> {
+  const { curated, photos } = context.deps;
+  if (curated === undefined || photos === undefined) return { result: empty(404) };
+  const photoId = parseParam(IdSchema, context.param);
+  if (photoId === undefined || parseQuery(context.event, []) === undefined) return bad();
+  const found = await curated.findPhoto(photoId);
+  if (found === undefined) return { result: empty(404) };
+  const read = await photos.read(found.kind, photoId);
+  if (read.kind === 'missing') return { result: empty(404) };
+  if (read.kind === 'too_large') return { result: empty(404), error: 'AdminPhotoTooLarge' };
+  const bytes = read.bytes;
+  if (!(bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) return { result: empty(500), error: 'AdminPhotoNotJpeg' };
+  return {
+    result: {
+      statusCode: 200,
+      headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' },
+      body: Buffer.from(bytes).toString('base64'),
+      isBase64Encoded: true,
+    },
+  };
+}
+
 interface Route {
   readonly operation: string;
   readonly pattern: RegExp;
@@ -284,6 +375,11 @@ const ROUTES: readonly Route[] = [
   { operation: 'adminListProposals', pattern: /^\/admin\/proposals$/, handle: listProposals },
   { operation: 'adminListModeratedBeans', pattern: /^\/admin\/moderated_beans$/, handle: listModeratedBeans },
   { operation: 'adminListThresholds', pattern: /^\/admin\/thresholds$/, handle: getThresholds },
+  { operation: 'adminListContributions', pattern: /^\/admin\/contributions$/, handle: listContributions },
+  { operation: 'adminListUnverifiedBeans', pattern: /^\/admin\/unverified_beans$/, handle: listUnverifiedBeans },
+  { operation: 'adminGetPhoto', pattern: new RegExp(`^/admin/photos/${ID_PART}$`), handle: getPhoto },
+  { operation: 'adminListCuratedMakers', pattern: /^\/admin\/curated_makers$/, handle: listCuratedMakers },
+  { operation: 'adminListCuratedEntries', pattern: /^\/admin\/curated_entries$/, handle: listCuratedEntries },
 ];
 
 function errorName(error: unknown): string {

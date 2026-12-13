@@ -1,5 +1,5 @@
 // The picture fetch (M7-T93): https only, the SSRF guard after DNS and on every
-// redirect, at most 2 redirects, 3 s, 3 MB. A fake resolver and a fake
+// redirect, at most 2 redirects, 3 s, 8 MiB (M7-T109). A fake resolver and a fake
 // transport; nothing here touches the network.
 import { describe, expect, it } from 'vitest';
 import { MAX_PICTURE_BYTES, createPictureFetcher } from '../../src/pictures/fetcher.ts';
@@ -256,17 +256,24 @@ describe('the answer', () => {
     expect(read).toBe(false);
   });
 
-  it('a body over 3 MB is stopped as it streams, whatever it declared', async () => {
+  it('a body over 8 MiB is stopped as it streams, whatever it declared', async () => {
     const piece = new Uint8Array(1024 * 1024);
-    const r = rig({ replies: { [GOOD]: { contentLength: 10, body: chunks(piece, piece, piece, Uint8Array.of(1)) } } });
+    const r = rig({ replies: { [GOOD]: { contentLength: 10, body: chunks(...new Array<Uint8Array>(8).fill(piece), Uint8Array.of(1)) } } });
     expect(await r.fetch(GOOD)).toStrictEqual({ kind: 'failed', reason: 'too_large' });
   });
 
-  it('exactly 3 MB is allowed', async () => {
+  it('exactly 8 MiB is allowed', async () => {
     const piece = new Uint8Array(1024 * 1024);
-    const r = rig({ replies: { [GOOD]: { body: chunks(piece, piece, piece) } } });
+    const r = rig({ replies: { [GOOD]: { body: chunks(...new Array<Uint8Array>(8).fill(piece)) } } });
     const result = await r.fetch(GOOD);
     expect(result.kind === 'ok' ? result.bytes.byteLength : -1).toBe(MAX_PICTURE_BYTES);
+  });
+
+  it('a 5 MB body, over the old 3 MB limit, comes through whole (M7-T109)', async () => {
+    const piece = new Uint8Array(1_000_000).fill(7);
+    const r = rig({ replies: { [GOOD]: { contentLength: 5_000_000, body: chunks(piece, piece, piece, piece, piece) } } });
+    const result = await r.fetch(GOOD);
+    expect(result.kind === 'ok' ? result.bytes.byteLength : -1).toBe(5_000_000);
   });
 
   it('does not look at the Content-Type: the bytes decide (image.ts)', () => {
@@ -303,8 +310,8 @@ describe('time and failures', () => {
     expect(await fetcher('https://shop.example/a.jpg')).toStrictEqual({ kind: 'failed', reason: 'timeout' });
   });
 
-  it('the default is 3 s and 3 MB', () => {
-    expect(MAX_PICTURE_BYTES).toBe(3 * 1024 * 1024);
+  it('the default is 3 s and 8 MiB', () => {
+    expect(MAX_PICTURE_BYTES).toBe(8 * 1024 * 1024);
   });
 
   it('a connection error is "network", and the reason carries no address, host or message', async () => {

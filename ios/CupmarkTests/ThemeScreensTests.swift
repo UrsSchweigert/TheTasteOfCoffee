@@ -84,7 +84,7 @@ final class ThemeScreensTests: XCTestCase {
                 "statistics-method-option", "statistics-note", "statistics-best-method", "statistics-best-bean", "statistics-buy-again"
             ],
             "Settings/SettingsScreen.swift": [
-                "settings", "shelf-statistics", "settings-consent", "settings-photo-backup", "settings-export",
+                "settings", "settings-consent", "settings-photo-backup", "settings-export",
                 "settings-sign-out", "settings-delete-account", "settings-remove-local-data"
             ],
             "Export/ExportScreen.swift": ["export-start", "export-share", "export-done", "export-failure"],

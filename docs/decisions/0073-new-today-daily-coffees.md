@@ -3,6 +3,8 @@
 - Date: 2026-12-07
 - Status: accepted (lead, ADR 0014, on the planner's recommendation; the cost is a few CoffeeDB calls and one small DynamoDB item a day, no new resource). Production use waits for the lawyer (#37) and CoffeeDB's written reply (#242), as the lookup and the pictures do (ADR 0067, ADR 0072).
 - Decided by: owner (request of 2026-12-07: "reuse the shelf, pick 3 at random from Germany every day and create bags; clicking them leads to the coffee page"); lead (the design, ADR 0014).
+- 2026-12-10: [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md): "Highlight of the day" is paid; free people see a teaser card with no CoffeeDB data; the free slot may become a "Deal of the day" by a later owner decision.
+- Amended in part by [ADR 0095 addendum (2026-12-11, M7-T160)](0095-highlight-prepared-on-the-server.md): the first-request pick of this ADR is no longer served as checked cards; an empty day is built from the good flags instead.
 - Builds on: ADR 0067 (lookup behind a switch, 24-hour cache, budget), ADR 0070 (offered coffees only, Explore and the Nearby section on the title screen), ADR 0072 (pictures as `image_id`, the coffee page, "Add to shelf"). Amends ADR 0070 point 2.2 by one section (point 5).
 
 ## Context
@@ -40,7 +42,7 @@
 3. **How the data is shown without keeping it past 24 hours.** The display data of each pick comes from the ordinary coffee cache item `CDB#COFFEE#<id>` (24 hours from its own fetch, ADR 0067). When it is expired or missing, the server rebuilds it with one `GET /v1/coffee-lots/{id}` using the stored UUID (and the roaster's slug for the roaster, as the coffee read does): at most 3 calls once per 24 hours of cache life. A coffee that CoffeeDB no longer returns (404), archived or no longer offered is dropped from the answer for the rest of the day (the answer has fewer coffees; no replacement is drawn, so the three do not change during the day for anyone who has seen them). The pool pages are cached as list items with a 24-hour TTL like the other lists, so a retry within the day does not call again.
 4. **One builder per day.** The pick is written with a conditional put (`attribute_not_exists`): the first writer wins and the others read its item, so concurrent cold starts never give two different days' picks. A failed build writes nothing (so the next request tries again), but a build that found no candidates writes an empty pick for one hour (TTL), so a quiet source is not asked on every opening.
 5. **The pictures.** Each pick's picture is its `image_id` of ADR 0072; the app loads `GET /catalogue_pictures/{image_id}` through the API client (memory cache only). The 24-hour copy and its fetch budget (200 pictures a UTC day per caller, apart from the lookup caps) are as in ADR 0072; three pictures a day come from the build, not from each user's call: the server makes the copies when it builds the pick, so the first user's opening is not slowed and the user caps are not used for it.
-6. **Budget.** The build counts as real source calls against the shared hourly budget (800 of ADR 0067) and against a daily cap of 10 for this job, not against any user's 100 a day. Cache hits cost nothing.
+6. **Budget.** The build counts as real source calls against the shared hourly budget (800 of ADR 0067) and against a daily cap of 10 for this job, not against any user's 100 a day. Cache hits cost nothing. Addendum (M7-T156, ADR 0095 addendum points 5 and 6): the cap is `DAILY_JOB_CALL_CAP`, 10 unless set; dev 40 for the test phase, prod stays 10 until reviewed. A cold item that the cap refuses is dropped from the list, not a 503.
 
 ### 4. The switch
 
@@ -128,3 +130,18 @@ No owner cost decision is needed.
 - The first request makes picture copies within a budget of about 4 seconds from its start and up to the job's picture cap; the rest is left to the picture route.
 - A lot with no release date comes last in the fill.
 
+
+## Addendum, 2026-12-07 (M7-T102)
+
+- Point 5.3 said the shelf's bag card component is reused and that a coffee without a picture shows the ADR 0072 tile. The built card is a new view (`NewTodayCardView`) that uses the shelf's art (`HomeBagArt`, the three bag pictures in turn) and the shelf's `themeCard` plate. The carousel's bag tile is not reused because it is private to `HomeCarouselView` and tied to the scene's scaling, the tile menu, the popover and the swipe and drag handling, and its label is about 40 pt wide, too small for a coffee and a roaster.
+- A coffee without a picture shows the bag art (not the neutral tile); a coffee with a picture shows its 40 pt picture tile (a neutral tile while it loads), in the same 72 pt frame height so the cards in one row line up.
+- The app holds the answer until the earlier of `next_change_at` and 24 hours after the request that got it, so a wrong `next_change_at` cannot keep CoffeeDB text beyond the 24-hour rule.
+- A card's page whose answer is no longer held shows one line ("This coffee is not shown any more") instead of an empty page.
+
+## Addendum, 2026-12-08 (M7-T108)
+
+- A card no longer shows the picture tile: it draws a bag as the shelf does (`BagFigure`), with the bag look made on the phone, in memory only, from the coffee's own picture by the shelf's maker (M2-T156); the stock bag shows while the picture loads, without a picture, with `pictures-enabled` off and for a poor look. Nothing of the picture or the look is written to disk (ADR 0072), and it is dropped with the title screen.
+
+## Addendum, 2026-12-08 (M7-T111, owner: "Photo on the bag")
+
+- A card always shows the coffee's picture once it is read: the cut front as the bag's label; where no front can be cut, the whole picture (aspect fit, not distorted) where the label is, on the bag in the package's colour; where the look is poor, the whole picture on the stock bag. The bare stock bag stands only while the picture loads, without a picture and for unreadable data. The coffee page a card opens (and the one reached from the roaster page) shows the same bag, bigger, in place of the plain picture; the credit line stays. Still memory only: nothing of the picture or the look is written to disk (ADR 0072). The shelf and the bag screen are unchanged.

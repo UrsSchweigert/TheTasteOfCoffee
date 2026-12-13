@@ -63,7 +63,15 @@ The owner wants to order the bags in the shelf scene so that the first bag is th
 - Not proven: gestures that passed in the simulator have failed on the owner's phone before (M2-T78, M2-T85). The task is done only after the owner has tried it on the phone.
 
 
+## Addendum 2026-12-07 (ADR 0074 c, M14-T6): a tap opens the bag
+
+- The small tap menu of the section "Swipe and tap menu replace the long press" is removed: a tap on a bag tile opens the bag screen. "Set as primary" is on the bag screen (M2-T178) and stays a VoiceOver and Voice Control action on the tile, with "Open bag", "Move up" and "Move down". The swipe, the scan tile and the cost of 1 tap to open a bag (2 since M2-T123) are as stated in ADR 0074. Costs nothing.
+
 ## The shelf follows the finger (2026-12-04, M2-T143)
 
 - Owner, 2026-12-04 (issue #310): the slide started only after the gesture ended and felt slow. Costs nothing.
 - It supersedes "with the same animation as the arrows" and the 40-point rule above: a drag that starts clearly horizontal moves the row with the finger, the neighbouring page coming in beside it. On release the page turns from 30 % of its width or on a quick flick, quicker than an arrow's slide; else the row springs back. At the first and last page it gives and springs back. With Reduce Motion the row does not follow and the page changes at once on release. The arrows, dots, VoiceOver action and the tap menu are unchanged.
+
+## Addendum 2026-12-13 (M14-T66): Add Brew uses the primary bag, not the scrolled-to one
+
+- The bullet "a bag the user scrolled to stays the one Add Brew uses (M2-T70's rule)" is superseded: Add Brew always uses the primary bag (the first bag of the shelf), whichever page or tile the carousel shows. See ADR 0074 a, addendum 2026-12-13. The default bag and "Set as primary" are unchanged.

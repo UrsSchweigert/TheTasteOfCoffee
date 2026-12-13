@@ -21,6 +21,12 @@ struct HomeSceneLayout: Equatable, Sendable {
         scale = Self.scale(width: width, screenHeight: screenHeight)
     }
 
+    /// The numbers for one bag drawn `bagWidth` points wide, away from the shelf (M7-T108: a "New today" card, the
+    /// backdrop of the bag screen): the same proportions as a bag of the scene.
+    init(bagWidth: CGFloat) {
+        scale = bagWidth > 0 ? bagWidth / CGFloat(Scene.tileWidth) : 0
+    }
+
     /// The scale for a scene that may use `width` points on a screen `screenHeight` points high.
     /// Zero for a size that is not known yet.
     static func scale(width: CGFloat, screenHeight: CGFloat) -> CGFloat {
@@ -90,6 +96,13 @@ struct HomeSceneLayout: Equatable, Sendable {
     /// The scene row's own top inset (the list's default 6 pt is taken away).
     static let carouselTopInset: CGFloat = 0
 
+    /// The scene row's top inset: nothing when the scene is the first row under the gear row, `blockGap` when a row
+    /// (the sync issues, the pending beans, the trial banner) is above it, so the scene is one block like any other
+    /// (M14-T45).
+    static func carouselTop(rowAbove: Bool) -> CGFloat {
+        rowAbove ? HomeGap.block.points : carouselTopInset
+    }
+
     // MARK: - The shelf layers
 
     /// The back layer starts below the bags' heads: bag height minus the bags' base on it.
@@ -129,6 +142,12 @@ struct HomeSceneLayout: Equatable, Sendable {
     /// The scan tile has the same footprint as a bag (M2-T107); it stands on the same line.
     var scanHeight: CGFloat { bagHeight }
 
+    /// The width of the first-run invitation (M14-T13): the room of a whole page of tiles, from the first tile's
+    /// leading edge to the last one's trailing edge, so it stands on the shelf where the bags will.
+    var invitationWidth: CGFloat {
+        tileFrame(index: max(0, HomeSceneLayout.tilesPerPage - 1)).maxX - tileFrame(index: 0).minX
+    }
+
     /// A page of the carousel holds this many tiles at every width (M2-T107); the scan tile counts on the
     /// first page. The tiles' size and gap come from it, not the other way round.
     static let tilesPerPage = Scene.tilesPerPage
@@ -138,15 +157,6 @@ struct HomeSceneLayout: Equatable, Sendable {
     /// a neighbouring page shows at the shelf's edge (M2-T107).
     static func isOnPage(index: Int, selectedIndex: Int, perPage: Int) -> Bool {
         index >= selectedIndex && index < selectedIndex + max(1, perPage)
-    }
-
-    /// The scan icon is at most this share of the tile's width (owner, M2-T59: about 40 %).
-    static let scanIconMaxFraction: CGFloat = 0.40
-
-    /// The side of the scan icon: it scales with Dynamic Type (`scaled`) up to a cap of 40 % of the
-    /// tile's width.
-    static func scanIconSide(scaled: CGFloat, tileWidth: CGFloat) -> CGFloat {
-        min(scaled, tileWidth * scanIconMaxFraction)
     }
 
     /// The name on a bag (M2-T90): 12 pt at the default text size (it was 10), scaled with Dynamic Type
@@ -216,6 +226,13 @@ struct HomeSceneLayout: Equatable, Sendable {
     }
 
     var colourLabelFrame: CGRect { artRect(Scene.colourLabel) }
+
+    /// The package's front on a bag without texts (the bag screen, a "New today" card): as wide as the photo label
+    /// and where the colour label is, so it covers the art's printed label and no cream strip is under it. Its shape
+    /// is the photo's within a pixel or two of the art, so the front is not cut visibly.
+    var frontLabelFrame: CGRect {
+        CGRect(x: photoLabelFrame.minX, y: colourLabelFrame.minY, width: photoLabelFrame.width, height: colourLabelFrame.height)
+    }
     var colourBandTop: CGFloat { CGFloat(Scene.colourBandTop) * artScale }
     var colourBandBottom: CGFloat { CGFloat(Scene.colourBandBottom) * artScale }
 

@@ -100,18 +100,16 @@ private struct PrimaryFocus: Equatable {
 ///   (the art holds no text). It is untrusted Open Food Facts text: `Text(verbatim:)`.
 /// - Every picture is decorative and takes no touches; the buttons have their own accessibility
 ///   labels and explicit content shapes.
-/// - The tap menu (M2-T123, ADR 0041): a tap on a bag tile opens a small popover at the tile with
-///   "Set as primary" and "More" (`HomeBagMenuItem`; the primary bag only "More"); a tap outside closes
-///   it. "More" opens the bag (`onOpen`), "Set as primary" moves it to the first place (`onMakeDefault`,
-///   one store write, and the carousel goes to the first page, M2-T153). The scan tile acts on one tap. There is no long press, no drag and no sorting by
-///   gesture. A `Menu` is not used: it opens when the finger touches down, so a swipe would open it.
-///   "Open bag", "Set as primary", "Move up" and "Move down" are accessibility actions of each bag,
-///   and the bag screen has the move buttons. The first bag is the primary one, which Add Brew uses: it
-///   carries a small mark, and its VoiceOver hint says so. `rows` come in that order.
+/// - One tap opens a bag (M14-T6, ADR 0074 c; it was a small menu, M2-T123): a tap on a bag tile opens the bag
+///   screen (`onOpen`), as the scan tile acts on one tap. There is no menu, no long press, no drag and no sorting by
+///   gesture. "Set as primary" is on the bag screen (M2-T178) and, with "Open bag", "Move up" and "Move down", an
+///   accessibility action of each bag (`HomeBagTileAction`, for VoiceOver and Voice Control): it moves the bag to the
+///   first place (`onMakeDefault`, one store write, and the carousel goes to the first page, M2-T153). The first bag
+///   is the primary one, which Add Brew uses: it carries a small mark, and its VoiceOver hint says so. `rows` come in
+///   that order.
 ///
 /// Identifiers: the scan tile keeps `shelf-scan`; a bag tile is `home-bag-tile`; the arrows are
-/// `home-carousel-previous` and `home-carousel-next`; the dots `home-carousel-pages`; the menu's entries
-/// `home-bag-menu-primary` and `home-bag-menu-more`.
+/// `home-carousel-previous` and `home-carousel-next`; the dots `home-carousel-pages`.
 struct HomeCarouselView: View {
     @Bindable var model: HomeCarouselModel
     let rows: [ShelfRow]
@@ -124,23 +122,27 @@ struct HomeCarouselView: View {
     let onScan: () -> Void
     /// Moves the bag one place earlier (-1) or later (+1).
     let onMove: (UUID, Int) -> Void
-    /// Makes the bag the primary one (the first): the tile's menu, or its accessibility action. False when
-    /// nothing was written.
+    /// Makes the bag the primary one (the first): the tile's accessibility action. False when nothing was written.
     let onMakeDefault: (UUID) -> Bool
-    /// Opens the bag's screen ("More" in the tile's menu, or the "Open bag" accessibility action).
+    /// Opens the bag's screen: a tap on the tile (M14-T6), or the "Open bag" accessibility action.
     let onOpen: (UUID) -> Void
     /// The bag that was just added (M2-T101): a particle burst from its place, or with Reduce Motion a fading
     /// outline; VoiceOver focus moves to its tile. Nil when there is none or the launch switched it off.
     var burst: BagBurst? = nil
-    /// The bags that look like their package (M2-T156); a bag without a look is drawn as always.
-    var looks: [UUID: BagLook] = [:]
+    /// The look of a bag that looks like its package (M2-T156), by the bag's id; nil draws the bag as always. A closure,
+    /// not the dictionary: the carousel reads only the looks it draws, so a new look does not re-render the whole Home
+    /// (M14-T56).
+    var lookOf: (UUID) -> BagLook? = { _ in nil }
+    /// The whole picture of a catalogue bag with no front or a poor look (M7-T161), by the bag's id; nil draws as always.
+    var photoOf: (UUID) -> CGImage? = { _ in nil }
+    /// The pop-in of a bag's look, by the bag's id (M14-T60); still draws as always.
+    var popInOf: (UUID) -> BagPopInSource = { _ in .still }
+    /// The first-run home screen (M14-T13): the scan tile is one large invitation, "Add your first bag", as wide as
+    /// a page of bags. The same button, action and identifier (`shelf-scan`).
+    var isInvitation = false
     /// The width of the list row this view is in, measured (a list card is narrower than the screen
     /// by the list's margins, which depend on the device).
     @State private var rowWidth: CGFloat = 0
-    /// Counts the bags made primary from their menu, for the haptic.
-    @State private var madeDefaultCount = 0
-    /// The bag whose tap menu is open.
-    @State private var menuBag: UUID?
     /// Where the row stands and which pages are built (M2-T131); nil before the view first appears.
     @State private var pageSlide: HomePageSlide?
     @State private var dragClock = ShelfDragClock()
@@ -152,17 +154,8 @@ struct HomeCarouselView: View {
     /// The bag VoiceOver focus is moved to after it was added or made primary.
     @AccessibilityFocusState private var focusedBag: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
-    @Environment(\.scenePhase) private var scenePhase
-    @ScaledMetric(relativeTo: .caption) private var scaledScanIcon: CGFloat = 34
-    /// The name on a bag (M2-T90): 12 pt, two more than before; the cap is `HomeSceneLayout.bagNameLargestSize`.
-    @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = HomeSceneLayout.bagNameBaseSize
-
-    /// The score's size: fixed, so it never shrinks below what reads on a bag (M2-T65).
-    private static let scoreSize: CGFloat = 11
-
     /// UI tests only: the launch argument `-CupmarkTilesPerPage 2` makes a
     /// page two tiles, so the few seeded bags still need the arrows and show the dots.
     private static let tilesPerPageOverride: Int? = {
@@ -204,8 +197,11 @@ struct HomeCarouselView: View {
         }
         .frame(height: layout.rowHeight(hasControls: model.isPaged))
         .onChange(of: burst) { _, added in
-            // VoiceOver reads the new bag's tile; the announcement follows from the shelf screen.
+            // The carousel goes to the bag just added, whichever add flow it came from (M14-T64); the slide follows the
+            // selection (`onChange(of: model.selectedPage)`). VoiceOver reads the new bag's tile; the announcement follows
+            // from the shelf screen.
             if let added {
+                model.select(bag: added.bagID)
                 focusedBag = added.bagID
             }
         }
@@ -228,6 +224,11 @@ struct HomeCarouselView: View {
             state.jump(to: model.selectedPage)
             pageSlide = state
             dragClock.isHorizontal = nil
+            // A lazy list may build this row after the bag was added, when `burst` changed before the row existed (M14-T64):
+            // the page of the added bag is selected here too. Once selected, a second call changes nothing.
+            if let burst {
+                model.select(bag: burst.bagID)
+            }
         }
         // A cancelled drag has no `onEnded`: the row springs back. After a normal end there is nothing left to do.
         .onChange(of: isTouching) { _, touching in
@@ -243,12 +244,6 @@ struct HomeCarouselView: View {
         // The move and the end of a slide. A newer change cancels this one (the id is its generation).
         .task(id: slide.generation) {
             await runSlide()
-        }
-        // No menu is left open over the shelf while the app is away (a question may be asked on return).
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active {
-                menuBag = nil
-            }
         }
         .onPreferenceChange(CarouselRowWidthKey.self) { width in
             // Runs on the main thread during layout; assumed isolated so the write is immediate
@@ -551,29 +546,36 @@ struct HomeCarouselView: View {
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
         .offset(x: direction * CGFloat(slide.offsetPage) * layout.pageStride(perPage: perPage) + slide.dragOffset)
         .frame(width: layout.width, height: layout.height, alignment: .topLeading)
-        .clipped()
+        // Clipped to the row's width (the paging) and a little above and below it, so the glow of a bag while its look is
+        // made is not cut at the row's edge (M14-T63).
+        .clipShape(BagGlowReachClip())
         .contentShape(Rectangle())
-        // A tick when a bag was made primary.
-        .sensoryFeedback(.impact, trigger: madeDefaultCount)
     }
 
     @ViewBuilder
     private func tile(_ item: HomeCarouselItem) -> some View {
         switch item {
         case .scan:
+            let width = isInvitation ? layout.invitationWidth : layout.bagWidth
             Button {
                 tap(onScan)
             } label: {
-                scanTile
-                    .minimumTapTarget()
+                Group {
+                    if isInvitation {
+                        invitationTile
+                    } else {
+                        scanTile
+                    }
+                }
+                .minimumTapTarget()
             }
             .buttonStyle(ShelfTileButtonStyle())
             .accessibilityIdentifier("shelf-scan")
             // The card has a bag's footprint and stands on the same line (the shadow is placed from the
-            // top of that frame).
-            .frame(width: layout.bagWidth, height: layout.bagHeight, alignment: .bottom)
+            // top of that frame). The invitation is as wide as a page of bags (M14-T13).
+            .frame(width: width, height: layout.bagHeight, alignment: .bottom)
             .background(alignment: .topLeading) {
-                shadow
+                shadow(under: width)
             }
         case .bag(let id):
             let row = rows.first { $0.id == id }
@@ -581,13 +583,11 @@ struct HomeCarouselView: View {
             let score = HomeBagScore.text(row?.averages.bag, locale: locale)
             let place = ShelfOrder.place(of: id, in: rows.map(\.id))
             let isDefault = place.isFirst
-            let canMoveUp = place.canMoveUp
-            let canMoveDown = place.canMoveDown
-            // A tap opens the bag's menu at the tile (M2-T123).
+            // A tap opens the bag (M14-T6); the end of a swipe is no tap.
             Button {
-                tap { menuBag = id }
+                tap { onOpen(id) }
             } label: {
-                bagFace(title: title, score: score, art: HomeBagArt.name(for: id), look: looks[id])
+                bagFace(title: title, score: score, art: HomeBagArt.name(for: id), look: lookOf(id), photo: photoOf(id), popIn: popInOf(id))
                     .overlay(alignment: .topTrailing) {
                         if isDefault {
                             defaultMark
@@ -602,80 +602,45 @@ struct HomeCarouselView: View {
             .accessibilityIdentifier("home-bag-tile")
             .accessibilityFocused($focusedBag, equals: id)
             .accessibilityActions {
-                Button {
-                    onOpen(id)
-                } label: {
-                    Text(L10n.homeBagOpen)
+                ForEach(HomeBagTileAction.actions(for: place), id: \.self) { action in
+                    Button {
+                        perform(action, on: id)
+                    } label: {
+                        Label {
+                            Text(action.title)
+                        } icon: {
+                            Image(systemName: action.systemImage)
+                        }
+                    }
                 }
-                moveButtons(id, canMoveUp: canMoveUp, canMoveDown: canMoveDown, canMakeDefault: !isDefault)
-            }
-            .popover(isPresented: menuIsPresented(for: id), arrowEdge: .top) {
-                bagMenu(id, isPrimary: isDefault)
             }
             // The same fixed outer frame as the scan tile (M2-T107): the minimum tap target below sets only
             // a minimum, so a crowded row could squeeze the bag narrower than its picture.
             .frame(width: layout.bagWidth, height: layout.bagHeight)
             .background(alignment: .topLeading) {
-                shadow
+                shadow(under: layout.bagWidth)
             }
         }
     }
 
-    // MARK: - The tap menu and the primary bag
+    // MARK: - The bag's accessibility actions and the primary bag
 
-    private func menuIsPresented(for id: UUID) -> Binding<Bool> {
-        Binding(
-            get: { menuBag == id },
-            set: { isPresented in
-                if !isPresented, menuBag == id {
-                    menuBag = nil
-                }
-            }
-        )
-    }
-
-    /// The small menu at a bag's tile (M2-T123): one 44-point row per entry. A popover also on a phone.
-    private func bagMenu(_ id: UUID, isPrimary: Bool) -> some View {
-        let items = HomeBagMenuItem.items(isPrimary: isPrimary)
-        return VStack(spacing: 0) {
-            ForEach(items, id: \.self) { item in
-                if item != items.first {
-                    Divider()
-                }
-                Button {
-                    choose(item, for: id)
-                } label: {
-                    Text(item == .makePrimary ? L10n.homeBagMakeDefault : L10n.homeBagMore)
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(item.identifier)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 4)
-        .frame(minWidth: 220)
-        .presentationCompactAdaptation(.popover)
-        .presentationBackground(Theme.surface)
-    }
-
-    private func choose(_ item: HomeBagMenuItem, for id: UUID) {
-        menuBag = nil
-        switch item {
-        case .makePrimary:
-            if makePrimary(id) {
-                madeDefaultCount += 1
-            }
-        case .more:
+    /// One accessibility action of a bag's tile (M14-T6): the same store paths as the tap and the bag screen.
+    private func perform(_ action: HomeBagTileAction, on id: UUID) {
+        switch action {
+        case .open:
             onOpen(id)
+        case .makePrimary:
+            makePrimary(id)
+        case .moveUp:
+            onMove(id, -1)
+        case .moveDown:
+            onMove(id, 1)
         }
     }
 
-    /// Writes the order, goes to the first page (M2-T153) and takes VoiceOver's focus there.
+    /// Writes the order, goes to the first page (M2-T153) and takes VoiceOver's focus there. The tick is the
+    /// model's (`HomeCarouselModel.makePrimary`, M14-T7).
     @discardableResult
     private func makePrimary(_ id: UUID) -> Bool {
         guard model.makePrimary(id, write: onMakeDefault) else {
@@ -685,66 +650,22 @@ struct HomeCarouselView: View {
         return true
     }
 
-    /// "Set as primary", "Move up" and "Move down" for one bag: its accessibility actions.
-    @ViewBuilder
-    private func moveButtons(_ id: UUID, canMoveUp: Bool, canMoveDown: Bool, canMakeDefault: Bool) -> some View {
-        if canMakeDefault {
-            Button {
-                makePrimary(id)
-            } label: {
-                Label {
-                    Text(L10n.homeBagMakeDefault)
-                } icon: {
-                    Image(systemName: "arrow.backward.to.line")
-                }
-            }
-        }
-        if canMoveUp {
-            Button {
-                onMove(id, -1)
-            } label: {
-                Label {
-                    Text(L10n.homeBagMoveUp)
-                } icon: {
-                    Image(systemName: "arrow.backward")
-                }
-            }
-        }
-        if canMoveDown {
-            Button {
-                onMove(id, 1)
-            } label: {
-                Label {
-                    Text(L10n.homeBagMoveDown)
-                } icon: {
-                    Image(systemName: "arrow.forward")
-                }
-            }
-        }
-    }
-
     /// The mark of the primary bag, which Add Brew uses: a small star on a marble plate at the bag's top
     /// corner. Decorative (the tile's hint says it), no touches.
     private var defaultMark: some View {
-        Image(decorative: Theme.Art.iconStarFill)
-            .renderingMode(.template)
-            .resizable()
-            .scaledToFit()
-            .frame(width: 12, height: 12)
-            .foregroundStyle(Theme.cream)
-            .frame(width: 20, height: 20)
+        ThemeIcon(.art(.starFill), family: .plate(.mini))
             .marblePlate(cornerRadius: 10)
             .padding(2)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
-    /// The soft contact shadow under a tile: wider than the tile, centred under it, drawn behind
-    /// it. Decorative, no touches.
-    private var shadow: some View {
+    /// The soft contact shadow under a tile of `width`: wider than the tile by as much as under a bag, centred
+    /// under it, drawn behind it. Decorative, no touches.
+    private func shadow(under width: CGFloat) -> some View {
         Image(decorative: Theme.Art.bagShadow)
             .resizable()
-            .frame(width: layout.shadowWidth, height: layout.shadowHeight)
+            .frame(width: layout.shadowWidth + (width - layout.bagWidth), height: layout.shadowHeight)
             .offset(x: layout.shadowOffsetX, y: layout.shadowTop)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
@@ -752,16 +673,12 @@ struct HomeCarouselView: View {
 
     // MARK: - The scan tile
 
-    /// A card with the footprint of a bag (M2-T107), with an icon (at most 40 % of the tile's width, so it
-    /// stays calm beside the bags) and the label centred under it.
+    /// A card with the footprint of a bag (M2-T107), with the scan icon (the row family, M14-T42) and the label centred
+    /// under it.
     private var scanTile: some View {
-        let side = HomeSceneLayout.scanIconSide(scaled: scaledScanIcon, tileWidth: layout.bagWidth)
-        return VStack(spacing: 4) {
-            Image(decorative: colorScheme == .dark ? Theme.Art.iconScan : Theme.Art.iconScanDark)
-                .resizable()
-                .scaledToFit()
-                .frame(width: side, height: side)
-                .allowsHitTesting(false)
+        VStack(spacing: 4) {
+            // The tile is a `Surface` card, so the icon is the row family's caramel (M14-T42).
+            ThemeIcon(.art(.scan), family: .row)
             Text(L10n.rootScanBag)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(Theme.textPrimary)
@@ -775,129 +692,32 @@ struct HomeCarouselView: View {
         .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
+    /// The first-run invitation (M14-T13): the scan tile's card as wide as a page of bags, the icon beside the words
+    /// "Add your first bag" in the size of a header. The words shrink and wrap before they are cut.
+    private var invitationTile: some View {
+        HStack(spacing: 12) {
+            ThemeIcon(.art(.scan), family: .row)
+            Text(L10n.homeFirstBag)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(Theme.textPrimary)
+                .multilineTextAlignment(.leading)
+                .lineLimit(3)
+                .minimumScaleFactor(0.5)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .frame(width: layout.invitationWidth, height: layout.scanHeight)
+        .themeCard(cornerRadius: 14)
+        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
     // MARK: - A bag
 
-    /// The bag's picture with its name on the label area, in dark espresso. The name wraps, scales
-    /// down and is limited to a few lines, so a long name never leaves the label.
-    ///
-    /// With a look made from the bag's photo (M2-T156) the bag has the package's colour; its label is the package's
-    /// front with the name and score on a cream strip under it, or, where there is no good front, a cream label with
-    /// bands of the second colour and the name and score where they always are. All pictures are decorative.
-    private func bagFace(title: String, score: String?, art: String, look: BagLook?) -> some View {
-        bagPicture(art: art, look: look)
-            .frame(width: layout.bagWidth, height: layout.bagHeight)
-            .allowsHitTesting(false)
-            .overlay(alignment: .topLeading) {
-                if let look, let front = look.label {
-                    photoLabel(front: front, title: title, score: score)
-                } else {
-                    ZStack(alignment: .topLeading) {
-                        if let look {
-                            colourLabel(accent: look.accent)
-                        }
-                        plainLabel(title: title, score: score)
-                    }
-                }
-            }
-            .frame(width: layout.bagWidth, height: layout.bagHeight)
+    /// The bag's picture with its name and score on the label: the one bag view of the app (`BagFigure`, M7-T108),
+    /// so the bag screen draws the same bag. All pictures are decorative.
+    private func bagFace(title: String, score: String?, art: String, look: BagLook?, photo: CGImage?, popIn: BagPopInSource) -> some View {
+        BagFigure(choice: BagGraphicChoice.choose(look: look, art: art), layout: layout, title: title, score: score, photo: photo, popIn: popIn)
             .contentShape(Rectangle())
-    }
-
-    @ViewBuilder
-    private func bagPicture(art: String, look: BagLook?) -> some View {
-        if let look {
-            Image(decorative: look.bag, scale: 1)
-                .resizable()
-        } else {
-            Image(decorative: art)
-                .resizable()
-                .allowsHitTesting(false)
-        }
-    }
-
-    /// The name takes the room the score leaves (it wraps, then scales down); the score is
-    /// on a line of its own at the bottom of the label with a fixed size, so it is never the
-    /// part that shrinks or is cut. Both are in the label's frame and clip nothing.
-    private func plainLabel(title: String, score: String?) -> some View {
-        VStack(spacing: 1) {
-            Text(verbatim: title)
-                .font(.system(size: HomeSceneLayout.bagNameSize(scaled: scaledNameSize), weight: .semibold))
-                .foregroundStyle(Theme.espresso)
-                .multilineTextAlignment(.center)
-                .lineLimit(score == nil ? HomeSceneLayout.bagNameLinesWithoutScore : 2)
-                .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            if let score {
-                scoreText(score)
-            }
-        }
-        .frame(width: layout.labelSize.width, height: layout.labelSize.height)
-        .offset(x: layout.labelOrigin.x, y: layout.labelOrigin.y)
-        .allowsHitTesting(false)
-    }
-
-    private func scoreText(_ score: String) -> some View {
-        Text(verbatim: score)
-            .font(.system(size: Self.scoreSize, weight: .bold, design: .rounded))
-            .monospacedDigit()
-            .foregroundStyle(Theme.espresso)
-            .lineLimit(1)
-            .minimumScaleFactor(0.9)
-            .fixedSize()
-    }
-
-    private func photoScore(_ score: String) -> some View {
-        scoreText(score)
-            .padding(.horizontal, HomeSceneLayout.photoScorePadding.width)
-            .padding(.vertical, HomeSceneLayout.photoScorePadding.height)
-            .background(Theme.cream, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
-            .padding(HomeSceneLayout.photoScoreInset)
-    }
-
-    private func colourLabel(accent: PackageRGB) -> some View {
-        let frame = layout.colourLabelFrame
-        return VStack(spacing: 0) {
-            Theme.packageColour(accent)
-                .frame(height: layout.colourBandTop)
-            Theme.cream
-            Theme.packageColour(accent)
-                .frame(height: layout.colourBandBottom)
-        }
-        .frame(width: frame.width, height: frame.height)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-        .offset(x: frame.minX, y: frame.minY)
-        .allowsHitTesting(false)
-    }
-
-    /// The name has the strip's full width and up to two lines (M2-T167); the score is on a small cream plate in the
-    /// photo's top trailing corner, so it never takes room from the name.
-    private func photoLabel(front: CGImage, title: String, score: String?) -> some View {
-        let frame = layout.photoLabelFrame
-        return VStack(spacing: 0) {
-            Image(decorative: front, scale: 1)
-                .resizable()
-                .scaledToFill()
-                .frame(width: layout.photoSize.width, height: layout.photoSize.height)
-                .clipped()
-                .overlay(alignment: .topTrailing) {
-                    if let score {
-                        photoScore(score)
-                    }
-                }
-            Text(verbatim: title)
-                .font(.system(size: layout.stripNameSize(scaled: scaledNameSize), weight: .semibold))
-                .foregroundStyle(Theme.espresso)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .minimumScaleFactor(HomeSceneLayout.bagNameMinimumScale)
-                .frame(width: layout.stripNameWidth, height: layout.photoStripHeight)
-                .frame(width: frame.width)
-                .background(Theme.cream)
-        }
-        .frame(width: frame.width, height: frame.height)
-        .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-        .offset(x: frame.minX, y: frame.minY)
-        .allowsHitTesting(false)
     }
 
     // MARK: - Arrows and dots

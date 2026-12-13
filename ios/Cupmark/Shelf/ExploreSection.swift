@@ -4,19 +4,17 @@ import SwiftUI
 /// Pushes "Browse roasters" (M7-T85, M7-T86): the pick flow's country and roaster lists in a read-only mode.
 struct BrowseRoastersRoute: Hashable {}
 
-/// Which rows of the title screen's Explore section show (M7-T85, ADR 0070 points 2.2 and 2.4).
+/// What the title screen shows of the roaster lookup and the community (M7-T124, ADR 0070 addendum of 2026-12-08 point 7;
+/// it replaced the Explore section of M7-T85).
 ///
-/// - "Browse roasters" and "Roasters near me" need the CoffeeDB lookup: they show only while `GET /roaster_countries`
-///   answered `ok` with at least one country, the pick flow's rule (`CataloguePickEntry`) and its session answer, so no
-///   second request is made. `not_available`, an error, no network or no answer within 8 seconds hide them, and
-///   nothing waits for the answer: the section starts with the community row only.
-/// - "Rankings and community numbers" is always shown; its locked state for free and expired users is Explore's own.
+/// - "More Artisans" is always shown: its list works from Apple Maps alone.
+/// - The globe needs the CoffeeDB lookup: it shows only while `GET /roaster_countries` answered `ok` with at least one
+///   country, the pick flow's rule (`CataloguePickEntry`) and its session answer. Nothing waits for the answer.
+/// - "Rankings and community numbers", in its own "Community" section, is always shown; its locked state for free and
+///   expired users is the screen's own.
 @MainActor
 @Observable
 final class ExploreSectionModel {
-    /// Whether the "Roasters near me" screen exists in this build (M7-T88 built it).
-    static let hasNearMeScreen = true
-
     private let entry: CataloguePickEntry
 
     init(entry: CataloguePickEntry = CataloguePickEntry()) {
@@ -28,11 +26,11 @@ final class ExploreSectionModel {
     }
 
     var showsNearMe: Bool {
-        entry.isOffered && ExploreSectionModel.hasNearMeScreen
+        true
     }
 
-    /// The parts of the one lookup row (M7-T97): "Roasters near me" and the globe "Explore all". The row hides when
-    /// neither shows; a part that does not show leaves the full width to the other.
+    /// The parts of the one lookup row (M7-T97): "More Artisans" and the globe "Explore all". A part that does not show
+    /// leaves the full width to the other.
     var rowParts: ExploreRowParts {
         ExploreRowParts(showsNearMe: showsNearMe, showsAll: showsBrowse)
     }
@@ -66,8 +64,8 @@ final class ExploreSectionModel {
     }
 }
 
-/// The two parts of the lookup row in the Explore section (M7-T97, owner request of 2026-12-07): about 80% of the
-/// width for "Roasters near me", about 20% for the globe "Explore all", each at least 44 pt wide.
+/// The two parts of the lookup row of the title screen (M7-T97, owner request of 2026-12-07): about 80% of the
+/// width for "More Artisans", about 20% for the globe "Explore all", each at least 44 pt wide.
 struct ExploreRowParts: Equatable {
     static let nearShare: CGFloat = 0.8
     static let minimumSide: CGFloat = 44
@@ -128,88 +126,162 @@ private struct ExploreRowLayout: Layout {
     }
 }
 
-/// The Explore section of the title screen (M7-T85): a header and card rows, between the nearby strips and "Your bags".
-/// Identifiers: `home-explore-header`, `home-explore-near` (the 80% part), `home-explore-browse` (the globe),
-/// `home-explore-community`.
-struct ExploreSection: View {
+/// "More Artisans" and the globe (M7-T97, M7-T124), directly under the roaster strip: a navigation row with a second
+/// target (M14-T40). One plate, the column's width and radius, around the main part (icon, title, chevron) and, after
+/// a thin divider, the globe. At accessibility text sizes the two are two rows, the globe's with its text. Identifiers:
+/// `home-explore-near` (the 80% part), `home-explore-browse` (the globe).
+struct RoasterLookupRow: View {
     let model: ExploreSectionModel
     @Environment(\.rootNavigationPath) private var rootPath
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         Section {
-            ThemeSectionHeader(title: L10n.homeExploreHeader, titleStyle: .title3, singleLine: true)
-                .accessibilityIdentifier("home-explore-header")
-                .marbleRow(horizontal: 0)
-        }
-        if model.rowParts.isShown {
-            Section {
+            if dynamicTypeSize.isAccessibilitySize, model.rowParts.showsNearMe, model.rowParts.showsAll {
+                nearButton
+                    .homeRowPlate()
+                    .homeColumnMarker("home-explore-near")
+                    .homeRow(above: .block)
+                globeRow
+                    .homeRowPlate()
+                    .homeColumnMarker("home-explore-browse")
+                    .homeRow(above: .item)
+            } else {
                 lookupRow
+                    .homeRowPlate()
+                    .homeColumnMarker("home-lookup")
+                    .homeRow(above: .block)
             }
-            .cardRow()
-            .listRowInsets(EdgeInsets())
         }
-        Section {
-            // Paid: the community's numbers and the rankings. Open to everyone; the screen shows the locked state with
-            // the paywall entry to a user without paid access (M4-T25, unchanged).
-            NavigationLink(value: ExploreRoute()) {
-                row(title: L10n.homeExploreCommunity, icon: Theme.Art.iconGroup)
-            }
-            .accessibilityIdentifier("home-explore-community")
-        }
-        .cardRow()
     }
 
-    /// One row, two buttons (M7-T97): "Roasters near me" and the globe "Explore all", a thin divider between them.
+    /// One row, two buttons (M7-T97), a thin divider between them.
     private var lookupRow: some View {
         ExploreRowLayout(parts: model.rowParts) {
             if model.rowParts.showsNearMe {
-                Button {
-                    rootPath?.wrappedValue.append(NearMeRoute())
-                } label: {
-                    row(title: L10n.homeExploreNear, icon: Theme.Art.iconSeal)
-                        .padding(.horizontal, 16)
-                        .minimumTapTarget()
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(Theme.textPrimary)
-                .accessibilityIdentifier("home-explore-near")
+                nearButton
             }
             if model.rowParts.showsAll {
-                Button {
-                    rootPath?.wrappedValue.append(BrowseRoastersRoute())
-                } label: {
-                    Label {
-                        Text(L10n.homeExploreAll)
-                    } icon: {
-                        Image(systemName: "globe")
-                            .font(.title3)
+                globeButton
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(Theme.textSecondary.opacity(0.35))
+                            .frame(width: 1)
+                            .padding(.vertical, 8)
+                            .accessibilityHidden(true)
                     }
-                    .labelStyle(.iconOnly)
-                    .accentText()
-                    .frame(maxWidth: .infinity, minHeight: ExploreRowParts.minimumSide, maxHeight: .infinity)
-                    .minimumTapTarget()
-                }
-                .buttonStyle(.borderless)
-                .overlay(alignment: .leading) {
-                    Rectangle()
-                        .fill(Theme.textSecondary.opacity(0.35))
-                        .frame(width: 1)
-                        .padding(.vertical, 8)
-                        .accessibilityHidden(true)
-                }
-                .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
-                .accessibilityIdentifier("home-explore-browse")
             }
         }
     }
 
-    private func row(title: LocalizedStringKey, icon: String) -> some View {
-        Label {
-            Text(title)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        } icon: {
-            ThemeRowIcon(icon: icon)
+    private var nearButton: some View {
+        Button {
+            rootPath?.wrappedValue.append(NearMeRoute())
+        } label: {
+            HomeRowContent(title: L10n.homeExploreNear, icon: .art(.roasterMark))
+                .contentShape(Rectangle())
+                .minimumTapTarget()
         }
-        .frame(minHeight: 44)
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(L10n.homeExploreNear))
+        .accessibilityIdentifier("home-explore-near")
+    }
+
+    /// The globe alone, in the slot of 20% (at least 44 pt).
+    private var globeButton: some View {
+        Button {
+            rootPath?.wrappedValue.append(BrowseRoastersRoute())
+        } label: {
+            Label {
+                Text(L10n.homeExploreAll)
+            } icon: {
+                // The same slot and tint as every row icon (M14-T42); the long press shows it large at accessibility sizes.
+                ThemeIcon(.system("globe"), family: .row)
+            }
+            .labelStyle(.iconOnly)
+            .frame(maxWidth: .infinity, minHeight: ExploreRowParts.minimumSide, maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .minimumTapTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
+        .accessibilityShowsLargeContentViewer {
+            Text(L10n.homeExploreAllAccessibility)
+        }
+        .accessibilityIdentifier("home-explore-browse")
+    }
+
+    /// The globe's own row at accessibility sizes: the globe and its text, the chevron.
+    private var globeRow: some View {
+        Button {
+            rootPath?.wrappedValue.append(BrowseRoastersRoute())
+        } label: {
+            HomeRowContent(title: L10n.homeExploreAll, icon: .symbol("globe"))
+                .contentShape(Rectangle())
+                .minimumTapTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(L10n.homeExploreAllAccessibility))
+        .accessibilityIdentifier("home-explore-browse")
+    }
+}
+
+/// The "Community" section of the title screen (M7-T124, owner 2026-12-08): the paid community numbers and rankings.
+/// Above the row stands the small shelf of the best community coffees when there is one (M7-T127).
+/// Identifiers: `home-community-header`, `home-community-bag`, `home-explore-community`.
+struct CommunitySection: View {
+    let shelf: CommunityShelfModel
+    let pictures: CataloguePictureLoader?
+    let looks: NewTodayLooks
+    /// The loading gate's phase of the bags (M14-T48): held behind an empty place of the shelf's height until the
+    /// ranking is in. The head and the row are local and appear with the group.
+    var shelfPhase: HomeSectionPhase = .shown
+    /// Whether the bags are on screen (they fade in with the group, or into their place when they came late).
+    var shelfRevealed = true
+    var screenWidth: CGFloat = 0
+    var screenHeight: CGFloat = 0
+    @Environment(\.rootNavigationPath) private var rootPath
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        Section {
+            HomeSectionHead(title: L10n.homeCommunityHeader, identifier: "home-community-header")
+                .homeRow(above: .block)
+            if shelfPhase == .placeholder {
+                // The shelf's exact height for the most bags, empty (M14-T48, M14-T49): its board and, with more than one
+                // page, the page dots (M14-T54).
+                HomePlaceholder(height: CommunitySection.height(layout(.bags(CommunityShelfModel.maximumBags)), bags: CommunityShelfModel.maximumBags))
+                    .homeRow(above: .item, horizontal: 0)
+            } else if !shelf.bags.isEmpty {
+                CommunityShelfBoard(bags: shelf.bags, pictures: pictures, looks: looks, layout: layout(.bags(shelf.bags.count)))
+                    .homeRow(above: .item, horizontal: 0)
+                    .environment(\.homeRevealed, shelfRevealed)
+            }
+            // Paid: open to everyone; the screen shows the locked state with the paywall entry to a user without paid
+            // access (M4-T25, unchanged).
+            HomeNavigationRow(
+                title: L10n.homeExploreCommunity,
+                icon: .art(Theme.Icon.group),
+                identifier: "home-explore-community"
+            ) {
+                rootPath?.wrappedValue.append(ExploreRoute())
+            }
+            .homeRow(above: .item)
+        }
+    }
+
+    /// The height of the paged community shelf holding `bags` bags.
+    static func height(_ layout: HomeShelfBoardLayout, bags: Int) -> CGFloat {
+        HomeShelfPages(count: bags, perPage: layout.bagsPerPage).height(board: layout.boardHeight)
+    }
+
+    private func layout(_ content: HomeShelfBoardContent) -> HomeShelfBoardLayout {
+        HomeShelfBoardLayout(
+            bagsPerBoard: HomeShelfBoardLayout.communityBagsPerBoard,
+            content: content,
+            columnWidth: screenWidth - 2 * HomeColumn.inset,
+            screenHeight: screenHeight,
+            isAccessibilitySize: dynamicTypeSize.isAccessibilitySize
+        )
     }
 }

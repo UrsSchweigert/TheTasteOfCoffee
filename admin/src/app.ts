@@ -1,0 +1,168 @@
+// The page: signed out it shows only the sign-in; signed in it shows a bottom menu and
+// one read-only view at a time (nightly health, audit log).
+import { AdminApi } from './api.ts';
+import { beginSignIn, completeSignIn, isOperatorAccessToken, secondsLeft, signOut } from './auth.ts';
+import type { AuthDeps } from './auth.ts';
+import { loadConfig } from './config.ts';
+import { clear, el } from './dom.ts';
+import { showAudit } from './views/audit.ts';
+import { showHighlight } from './views/highlight.ts';
+import { showHealth } from './views/health.ts';
+import { createCaptureView } from './views/capture.ts';
+import type { CaptureView, PositionSource } from './views/capture.ts';
+import { CaptureQueue } from './capture/queue.ts';
+import { IdbStore } from './capture/store.ts';
+import type { BarcodeDecoder } from './capture/decoder.ts';
+import type { Encoder } from './capture/images.ts';
+import { t } from './capture/strings.ts';
+
+/** What the shop visit view needs from the browser; absent in tests of the other views. */
+export interface CaptureEnv {
+  readonly indexedDB: IDBFactory | undefined;
+  readonly encode: Encoder;
+  readonly events: EventTarget;
+  readonly isOnline: () => boolean;
+  readonly setTimer: (run: () => void, ms: number) => unknown;
+  readonly clearTimer: (handle: unknown) => void;
+  readonly objectUrl: (blob: Blob) => string | undefined;
+  readonly newId: () => string;
+  /** Reads a barcode from a still photo (BarcodeDetector or the bundled ZXing port); optional in tests. */
+  readonly decode?: BarcodeDecoder;
+  /** The browser's position (`navigator.geolocation`); optional in tests. Never read before a tap. */
+  readonly position?: PositionSource;
+}
+
+export interface AppDeps {
+  readonly capture?: CaptureEnv;
+  readonly root: HTMLElement;
+  readonly fetchFn: typeof fetch;
+  readonly storage: Storage;
+  readonly crypto: Crypto;
+  readonly pageUrl: string;
+  readonly search: string;
+  readonly now: () => number;
+  readonly navigate: (url: string) => void;
+  /** Removes `?code=...` from the address after a sign-in. */
+  readonly clearSearch: () => void;
+}
+
+type ViewName = 'health' | 'audit' | 'highlight' | 'capture';
+const VIEWS: readonly { readonly name: ViewName; readonly title: () => string }[] = [
+  { name: 'health', title: () => 'Health' },
+  { name: 'audit', title: () => 'Audit' },
+  { name: 'highlight', title: () => 'Highlight pool' },
+  { name: 'capture', title: () => t('menu') },
+];
+
+export async function startApp(deps: AppDeps): Promise<void> {
+  const { root } = deps;
+  const showMessage = (text: string, withSignIn: boolean, auth?: AuthDeps): void => {
+    const card = el('section', { class: 'card sign-in' }, el('h1', {}, 'Cupmark admin'), el('p', { role: 'status' }, text));
+    if (withSignIn && auth !== undefined) {
+      const button = el('button', { type: 'button', class: 'button primary' }, 'Sign in');
+      button.addEventListener('click', () => void beginSignIn(auth));
+      card.append(button);
+    }
+    root.replaceChildren(el('main', { class: 'page' }, card));
+  };
+
+  const config = await loadConfig(deps.fetchFn);
+  if (config === undefined) {
+    // Offline at a reload the token is gone (it is kept in memory only) and sign-in needs the network.
+    showMessage(deps.capture?.isOnline() === false ? t('offlineSignIn') : 'The page is not configured.', false);
+    return;
+  }
+  const auth: AuthDeps = {
+    config,
+    fetchFn: deps.fetchFn,
+    storage: deps.storage,
+    crypto: deps.crypto,
+    pageUrl: deps.pageUrl,
+    now: deps.now,
+    navigate: deps.navigate,
+  };
+
+  const result = await completeSignIn(auth, deps.search);
+  if (result !== undefined) deps.clearSearch();
+  if (result === undefined && deps.capture?.isOnline() === false) {
+    showMessage(t('offlineSignIn'), false);
+    return;
+  }
+  if (result === undefined) {
+    showMessage('Sign in with your admin account.', true, auth);
+    return;
+  }
+  if (result.kind === 'failed') {
+    showMessage('Sign-in did not work. Try again with an admin account.', true, auth);
+    return;
+  }
+
+  const token = result.accessToken;
+  const api = new AdminApi(deps.fetchFn, token, config.apiUrl);
+  const expired = (): void => {
+    showMessage('Your session ended. Sign in again.', true, auth);
+  };
+
+  const content = el('div', { class: 'content', id: 'view' });
+  const nav = el('nav', { class: 'menu', 'aria-label': 'Views' });
+  const buttons = new Map<ViewName, HTMLButtonElement>();
+  let captureView: Promise<CaptureView> | undefined;
+  const openCapture = (into: HTMLElement): void => {
+    const env = deps.capture;
+    captureView ??= (async () => {
+      const store = env?.indexedDB === undefined ? undefined : await IdbStore.open(env.indexedDB).catch(() => undefined);
+      const queue =
+        env === undefined || store === undefined
+          ? undefined
+          : new CaptureQueue({ store, api, encode: env.encode, now: deps.now, newId: env.newId });
+      return createCaptureView({
+        queue,
+        storage: deps.storage,
+        events: env?.events ?? new EventTarget(),
+        isOnline: env?.isOnline ?? (() => true),
+        now: deps.now,
+        setTimer: env?.setTimer ?? (() => undefined),
+        clearTimer: env?.clearTimer ?? (() => undefined),
+        objectUrl: env?.objectUrl ?? (() => undefined),
+        onUnauthorized: expired,
+        ...(env?.decode === undefined ? {} : { decode: env.decode }),
+        lookup: (code) => api.lookupBarcode(code),
+        ...(env?.position === undefined ? {} : { position: env.position, nearby: (lat: number, lon: number) => api.nearbyShops(lat, lon) }),
+      });
+    })();
+    void captureView.then((view) => {
+      if (into.isConnected) view.show(into);
+    });
+  };
+  const open = (name: ViewName): void => {
+    if (!isOperatorAccessToken(token, config, deps.now()) || secondsLeft(token, deps.now()) === 0) {
+      expired();
+      return;
+    }
+    for (const [key, button] of buttons) {
+      if (key === name) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    clear(content);
+    if (name === 'health') void showHealth(api, content).then((outcome) => outcome === 'unauthorized' && expired());
+    else if (name === 'capture') openCapture(content);
+    else if (name === 'highlight') showHighlight(api, content, expired);
+    else showAudit(api, content, expired);
+  };
+  for (const view of VIEWS) {
+    const button = el('button', { type: 'button', class: 'menu-item' }, view.title());
+    button.addEventListener('click', () => {
+      open(view.name);
+    });
+    buttons.set(view.name, button);
+    nav.append(button);
+  }
+  const out = el('button', { type: 'button', class: 'menu-item' }, 'Sign out');
+  out.addEventListener('click', () => {
+    signOut(auth);
+  });
+  nav.append(out);
+
+  root.replaceChildren(el('main', { class: 'page' }, content), nav);
+  open('health');
+}

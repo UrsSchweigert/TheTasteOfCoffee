@@ -50,12 +50,19 @@ enum LabelPhotoEncoder {
         var maxBytes: Int
         /// The qualities tried, highest first. The last one is the floor.
         var qualities: [Double]
+        /// Make the picture smaller instead of failing when even the lowest quality is too large.
+        var shrinksToFit = false
 
-        /// ADR 0016: 4096 px a side, 8 MiB, the server's own limits.
+        /// What a label photo is encoded at (M2-T174): 2048 px a side and 1 MiB, which stays readable for the label
+        /// check. Well inside what the server accepts (ADR 0016: 4096 px, 8 MiB).
+        /// The largest upload the server takes (ADR 0016); its presigned post says so in `max_bytes`.
+        static let serverMaxBytes = 8 * 1024 * 1024
+
         static let upload = Limits(
-            maxPixelSize: 4096,
-            maxBytes: 8 * 1024 * 1024,
-            qualities: [0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3]
+            maxPixelSize: 2048,
+            maxBytes: 1024 * 1024,
+            qualities: [0.85, 0.75, 0.65, 0.55, 0.45, 0.35],
+            shrinksToFit: true
         )
     }
 
@@ -106,6 +113,12 @@ enum LabelPhotoEncoder {
                 return EncodedLabelPhoto(data: clean, pixelWidth: size.width, pixelHeight: size.height, quality: quality)
             }
             smallest = min(smallest, clean.count)
+        }
+        let longest = max(size.width, size.height)
+        if limits.shrinksToFit, longest > 64 {
+            var smaller = limits
+            smaller.maxPixelSize = longest * 3 / 4
+            return try encode(image, orientation: orientation, limits: smaller)
         }
         throw LabelPhotoEncodingError.tooLarge(bytesAtLowestQuality: smallest)
     }

@@ -598,6 +598,7 @@ export const CatalogueCoffeeDetailSchema = z.strictObject({
   image_id: IdSchema.optional(),
   coffeedb_url: CoffeeDbUrlSchema,
   bean_id: IdSchema.optional(),
+  roaster_description: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 2000, { error: 'Too long' }).optional(),
 });
 export type CatalogueCoffeeDetail = z.infer<typeof CatalogueCoffeeDetailSchema>;
 
@@ -610,13 +611,31 @@ export type CatalogueCoffeePage = z.infer<typeof CatalogueCoffeePageSchema>;
 export const CatalogueDailyItemSchema = z.strictObject({
   coffee: CatalogueCoffeeSchema,
   roaster: RoasterSummarySchema,
+  look_unchecked: z.boolean().optional(),
 });
 export type CatalogueDailyItem = z.infer<typeof CatalogueDailyItemSchema>;
+
+export const HighlightQualitySchema = z.enum(['good', 'poor']);
+export type HighlightQuality = z.infer<typeof HighlightQualitySchema>;
+
+export const LookResultReportSchema = z.strictObject({
+  result: HighlightQualitySchema,
+});
+export type LookResultReport = z.infer<typeof LookResultReportSchema>;
+
+export const HighlightLookCandidateSchema = z.strictObject({
+  catalogue_coffee_id: IdSchema,
+  image_id: IdSchema,
+});
+export type HighlightLookCandidate = z.infer<typeof HighlightLookCandidateSchema>;
 
 export const CatalogueDailySchema = z.strictObject({
   date: CalendarDateSchema,
   next_change_at: TimestampSchema,
   coffees: z.array(CatalogueDailyItemSchema).max(3),
+  country_id: IdSchema.optional(),
+  is_default_list: z.boolean().optional(),
+  look_candidates: z.array(HighlightLookCandidateSchema).max(300).optional(),
 });
 export type CatalogueDaily = z.infer<typeof CatalogueDailySchema>;
 
@@ -837,7 +856,7 @@ export type ScoreSpread = z.infer<typeof ScoreSpreadSchema>;
 export const ShareSchema = z.number().min(0).max(1);
 export type Share = z.infer<typeof ShareSchema>;
 
-export const RaterTotalSchema = z.int().min(5).max(10000000);
+export const RaterTotalSchema = z.int().min(3).max(10000000);
 export type RaterTotal = z.infer<typeof RaterTotalSchema>;
 
 export const CriterionStatsSchema = z.strictObject({
@@ -1017,6 +1036,9 @@ export const componentSchemas = {
   CatalogueCoffeeDetail: CatalogueCoffeeDetailSchema,
   CatalogueCoffeePage: CatalogueCoffeePageSchema,
   CatalogueDailyItem: CatalogueDailyItemSchema,
+  HighlightQuality: HighlightQualitySchema,
+  LookResultReport: LookResultReportSchema,
+  HighlightLookCandidate: HighlightLookCandidateSchema,
   CatalogueDaily: CatalogueDailySchema,
   OpenFoodFactsProduct: OpenFoodFactsProductSchema,
   LooksLikeCoffee: LooksLikeCoffeeSchema,

@@ -55,9 +55,14 @@ final class APIClient: Sendable {
     /// The `limit` range of `GET /roasters` alone: pages of up to 200, one CoffeeDB source page (contract 0.24.0, ADR 0070
     /// point 3.4). Every other list keeps `limitRange`.
     static let roasterLimitRange = 1...200
+    /// The `look_limit` range of `GET /catalogue_daily` (contract 0.32.0, M7-T162; 1 to 100 before). Only the Test data row asks.
+    static let lookLimitRange = 1...300
     /// `allPages` gives up with `invalidResponse` after this many pages, 100,000 items at
     /// `pageLimit`, so a faulty server cannot keep it paging.
     static let maxPages = 1_000
+
+    /// The time one picture request may take, in seconds.
+    static let pictureTimeout: TimeInterval = 8
 
     let baseURL: URL
     private let tokenProvider: any TokenProvider
@@ -129,10 +134,37 @@ final class APIClient: Sendable {
         return data
     }
 
+    /// `GET /catalogue_pictures/{image_id}` (ADR 0072, option A2): the server's small copy of a CoffeeDB coffee's picture.
+    /// The answer is a value, not a thrown error, for each status the picture route lists besides 200: the app shows a
+    /// placeholder for all of them. Nothing is cached on disk (the picture belongs to the roaster, the copy lives a day);
+    /// `CataloguePictureLoader` keeps it in memory. The request refuses a constrained network (Low Data Mode), so no
+    /// picture is loaded there. Nothing is logged.
+    func cataloguePicture(_ imageID: ResourceID) async throws -> CataloguePictureAnswer {
+        let response = try await exchange(.getCataloguePicture, path: ["image_id": imageID])
+        switch response.status {
+        case 200:
+            guard CataloguePictureAnswer.isImage(response.data) else {
+                return .unavailable
+            }
+            return .image(response.data)
+        case 404:
+            return .notFound
+        case 429:
+            return .throttled(retryAfterSeconds: response.retryAfterSeconds)
+        case 500...599:
+            // Any 5xx is this one picture only (M7-T157): the server could not make it now (a write that kept racing, a
+            // fetch that failed). It never pauses the other pictures.
+            return .unavailable
+        default:
+            // Any other status is an answer too (for example 400 or 401): the loader shows the placeholder for this picture.
+            throw APIError(status: response.status)
+        }
+    }
+
     // MARK: - Community and Explore (paid, ADR 0046)
 
     /// `GET /beans/{bean_id}/community`. `notFound` when the bean is not in the catalogue;
-    /// `403` when the caller has no paid access and has not rated the bean. A bean below 5
+    /// `403` when the caller has no paid access and has not rated the bean. A bean below the minimum of
     /// raters answers status `notEnoughRatings` with no number.
     func getBeanCommunity(_ beanID: ResourceID) async throws -> API.Community {
         let data = try await send(.getBeanCommunity, path: ["bean_id": beanID])
@@ -140,7 +172,7 @@ final class APIClient: Sendable {
     }
 
     /// `GET /beans/{bean_id}/recipes/top?method=<id>`. `notFound` when the bean is not in the
-    /// catalogue; `403` when the caller has no paid access. Each part is optional (its own 5-rater
+    /// catalogue; `403` when the caller has no paid access. Each part is optional (its own 3-rater
     /// minimum); a bean below the minimum answers status `notEnoughRatings` with no part.
     func getBeanTopRecipes(_ beanID: ResourceID, method: Vocabulary.Method) async throws -> API.TopRecipes {
         let data = try await send(
@@ -221,6 +253,31 @@ final class APIClient: Sendable {
         let query = try pageQuery(cursor: cursor, limit: limit)
         let data = try await send(.listRoasterCoffees, path: ["roaster_id": roasterID], query: query)
         return try decode(API.CatalogueCoffeePage.self, from: data)
+    }
+
+    /// `GET /catalogue_daily` (M7-T102, ADR 0073): up to three coffees of the day. No body.
+    /// `countryID` is the optional `country_id` query (since 0.29.0); the app sends none where it has no country signal.
+    /// `lookLimit` is the optional `look_limit` query (since 0.31.0, M7-T150; 1 to 300 since 0.32.0, M7-T162): only the Test
+    /// data row asks for it (100, then up to 300 with "Next 100"); every other caller sends none and gets the default of 30.
+    func getCatalogueDaily(countryID: ResourceID? = nil, lookLimit: Int? = nil) async throws -> API.CatalogueDaily {
+        var query: [URLQueryItem] = []
+        if let countryID {
+            query.append(URLQueryItem(name: "country_id", value: countryID.rawValue))
+        }
+        if let lookLimit {
+            guard Self.lookLimitRange.contains(lookLimit) else {
+                throw APIError.invalidRequest
+            }
+            query.append(URLQueryItem(name: "look_limit", value: String(lookLimit)))
+        }
+        let data = try await send(.getCatalogueDaily, query: query)
+        return try decode(API.CatalogueDaily.self, from: data)
+    }
+
+    /// `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` (M7-T146, ADR 0095 addendum, paid): one closed fact, good or
+    /// poor. Answers 204; 403, 404 and 429 throw the `APIError` of the status.
+    func putCatalogueCoffeeLookResult(_ catalogueCoffeeID: ResourceID, result: API.HighlightQuality) async throws {
+        _ = try await send(.putCatalogueCoffeeLookResult, path: ["catalogue_coffee_id": catalogueCoffeeID], body: encode(API.LookResultReport(result: result)))
     }
 
     /// `GET /catalogue_coffees/{catalogue_coffee_id}`. `beanId` is set when a bean exists.
@@ -597,6 +654,12 @@ final class APIClient: Sendable {
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
         request.cachePolicy = .reloadIgnoringLocalCacheData
+        if endpoint == .getCataloguePicture {
+            // Pictures are decoration: none is loaded in Low Data Mode (ADR 0072 point 2).
+            request.allowsConstrainedNetworkAccess = false
+            // A slow picture shows the placeholder after 8 seconds (ADR 0072 point 5).
+            request.timeoutInterval = APIClient.pictureTimeout
+        }
         // Bearer header set per request on purpose: the session has no auth-challenge delegate.
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let accept = endpoint.responseContentType {

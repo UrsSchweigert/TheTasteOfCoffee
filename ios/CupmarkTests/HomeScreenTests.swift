@@ -66,7 +66,7 @@ final class HomeCarouselModelTests: XCTestCase {
             model.goNext()
         }
         XCTAssertEqual(seen, model.items)
-        XCTAssertEqual(model.brewTargetBagID, third, "Add Brew follows the last tile")
+        XCTAssertEqual(model.brewTargetBagID, first, "Add Brew stays on the primary bag, whichever tile is selected (M14-T66)")
         XCTAssertEqual(model.dots.last?.index, 3)
     }
 
@@ -79,11 +79,22 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertEqual(model.selectedIndex, 1)
     }
 
-    func testAddBrewIsForTheSelectedBagElseTheNewest() {
+    func testAddBrewIsAlwaysForThePrimaryBagNotTheScrolledToOne() {
         let model = HomeCarouselModel(bagIDs: [first, second])
-        XCTAssertEqual(model.brewTargetBagID, first, "the scan tile is selected: the newest bag")
+        XCTAssertEqual(model.brewTargetBagID, first, "the scan tile is selected: the primary bag")
         model.select(index: 2)
-        XCTAssertEqual(model.brewTargetBagID, second)
+        XCTAssertEqual(model.selection, .bag(second))
+        XCTAssertEqual(model.brewTargetBagID, first, "scrolling to another bag does not change Add Brew's bag (M14-T66)")
+    }
+
+    func testAddBrewIsForThePrimaryBagWhenItIsNotTheFirstTileOnItsPage() {
+        // Seven bags and the scan tile: page 2 of three tiles starts with the sixth bag, not the primary one.
+        let ids = (0..<7).map { _ in UUID() }
+        let model = HomeCarouselModel(bagIDs: ids)
+        model.tilesPerPage = 3
+        model.select(page: 2)
+        XCTAssertEqual(model.selectedPageBagIDs.first, ids[5], "the page starts with a later bag")
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "Add Brew is for the primary bag, not the first bag of this page (M14-T66)")
     }
 
     func testUpdateKeepsASelectionThatIsStillThereAndMovesToAValidTileOtherwise() {
@@ -266,14 +277,14 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertEqual(many.tilesPerPage, 1)
     }
 
-    func testAddBrewStaysOnTheDefaultBagOnTheFirstPageAndOnTheFirstBagOfAnotherPage() {
+    func testAddBrewStaysOnThePrimaryBagOnEveryPage() {
         let ids = (0..<6).map { _ in UUID() }
         let model = HomeCarouselModel(bagIDs: ids)
         model.tilesPerPage = 4
-        XCTAssertEqual(model.brewTargetBagID, ids[0], "the page starts with the scan tile: the default bag")
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "the page starts with the scan tile: the primary bag")
         model.goNext()
         XCTAssertEqual(model.selection, .bag(ids[3]))
-        XCTAssertEqual(model.brewTargetBagID, ids[3], "the first bag of the page")
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "the first bag of another page is not the target (M14-T66)")
         model.goPrevious()
         XCTAssertEqual(model.brewTargetBagID, ids[0])
     }
@@ -290,7 +301,7 @@ final class HomeCarouselModelTests: XCTestCase {
         model.update(bagIDs: Array(ids.prefix(2)))
         XCTAssertEqual(model.selection, .scan)
         XCTAssertFalse(model.isPaged)
-        XCTAssertEqual(model.brewTargetBagID, ids[0], "Add Brew goes back to the default bag")
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "Add Brew is for the primary bag")
 
         // [S, b1, b2, b3, b4] with two per page, on page 2 (starts at b2); b4 made the default.
         let bags = (0..<4).map { _ in UUID() }
@@ -384,6 +395,72 @@ final class HomeCarouselModelTests: XCTestCase {
         // M2-T100's bags were 250 px on the 1200 px shelf; the bag is now a third wider.
         XCTAssertEqual(phone.bagWidth / (250 * phone.scale), 4.0 / 3.0, accuracy: 0.0001)
     }
+
+    /// M14-T64: the carousel goes to the tile of the bag just added, on its page.
+    func testSelectingAddedBagGoesToItsPage() {
+        let model = HomeCarouselModel(bagIDs: [first, second, third])
+        model.tilesPerPage = 3
+        let added = UUID()
+        model.update(bagIDs: [first, added, second, third])
+        model.select(bag: third)
+        XCTAssertEqual(model.selection, .bag(third))
+        XCTAssertEqual(model.selectedPage, 1, "the tile at index 4 is on the second page of three")
+    }
+
+    /// M14-T64: the bag's tile may come with the next update of the tiles; the selection moves then, once.
+    func testTheAddedBagIsSelectedWhenItsTileComesLater() {
+        let model = HomeCarouselModel(bagIDs: [first])
+        let added = UUID()
+        model.select(bag: added)
+        XCTAssertEqual(model.selection, .scan, "its tile is not there yet")
+        model.update(bagIDs: [added, first])
+        XCTAssertEqual(model.selection, .bag(added))
+        XCTAssertEqual(model.selectedIndex, 1, "the new bag stands first among the bags")
+        model.select(page: 0)
+        model.update(bagIDs: [added, first, second])
+        XCTAssertEqual(model.selection, .scan, "a later update does not move the selection again")
+    }
+
+    /// M14-T74: a bag made primary on the first page is animated: its tile is the reorder, and the carousel stays on page 0.
+    func testAPrimaryBagOnTheFirstPageSlidesItsTile() {
+        let model = HomeCarouselModel(bagIDs: [first, second, third])
+        model.tilesPerPage = 3
+        model.select(index: 2)
+        XCTAssertEqual(model.selection, .bag(second))
+        let before = model.reorderCount
+        model.showPrimary(second)
+        model.update(bagIDs: [second, first, third])
+        XCTAssertEqual(model.items, [.scan, .bag(second), .bag(first), .bag(third)])
+        XCTAssertEqual(model.reorderCount, before + 1, "the tile slides into the first place")
+        // A selected page starts with its first tile (`alignToPage`): the page is the one to check, and Add Brew opens with the bag.
+        XCTAssertEqual(model.selectedPage, 0)
+        XCTAssertEqual(model.brewTargetBagID, second, "Add Brew opens with the bag now first")
+    }
+
+    /// M14-T74: from another page the page slides there, and the tiles do not also reorder on top of it (as `makePrimary`).
+    func testAPrimaryBagFromAnotherPageSlidesThePageWithoutAReorder() {
+        let fourth = UUID()
+        let model = HomeCarouselModel(bagIDs: [first, second, third, fourth])
+        model.tilesPerPage = 3
+        model.select(index: 4)
+        XCTAssertEqual(model.selectedPage, 1, "the fourth bag is on the second page")
+        let before = model.reorderCount
+        model.showPrimary(fourth)
+        model.update(bagIDs: [fourth, first, second, third])
+        XCTAssertEqual(model.reorderCount, before, "no reorder animation on top of the page slide")
+        XCTAssertEqual(model.selectedPage, 0, "the page of the bag now")
+        XCTAssertEqual(model.brewTargetBagID, fourth, "Add Brew opens with the bag now first")
+    }
+
+    /// M14-T74: a bag is moved when it stood elsewhere and is the first one now; a bag already first, a bag that did not
+    /// move and a bag not on the shelf are not.
+    func testAMovedBagIsOneThatIsFirstNowAndWasNot() {
+        XCTAssertTrue(HomeCarouselModel.isMoved(bagID: second, before: [first, second, third], after: [second, first, third]))
+        XCTAssertFalse(HomeCarouselModel.isMoved(bagID: first, before: [first, second], after: [first, second]), "first already")
+        XCTAssertFalse(HomeCarouselModel.isMoved(bagID: third, before: [first, second, third], after: [first, second, third]))
+        XCTAssertFalse(HomeCarouselModel.isMoved(bagID: third, before: [first, second], after: [third, first, second]), "not on the shelf before")
+        XCTAssertFalse(HomeCarouselModel.isMoved(bagID: second, before: [first, second], after: []))
+    }
 }
 
 /// A clock the tests move.
@@ -399,9 +476,9 @@ private final class HomeTestClock: @unchecked Sendable {
     }
 }
 
-/// The Cup Shot of the title screen (M2-T55, M2-T60): the camera first, candidates only from the
-/// last 20 minutes, the choice of the brew after the picture, availability, and the photo going
-/// through the brew photos flow of M2-T42b.
+/// The Brew Shot of the title screen (M2-T55, M2-T60, M14-T34): candidates only from the last 20 minutes, the
+/// camera at once with one of them and a checklist first with several, availability, and the one picture
+/// stored once and linked to each chosen brew.
 @MainActor
 final class CupShotModelTests: XCTestCase {
     private let root = BrewPhotoFixtures.temporaryDirectory()
@@ -458,6 +535,84 @@ final class CupShotModelTests: XCTestCase {
     }
 
     // MARK: The 20-minute rule
+
+    // MARK: - The Brew Shot pill shows only when usable (M14-T3, ADR 0074 b)
+
+    func testTheBrewShotPillShowsAtZeroAndNineteenAndTwentyMinutesAndNotAtTwentyOne() throws {
+        let clock = try makeClock()
+        let now = clock.date
+        for (minutes, shown) in [(0.0, true), (19.0, true), (20.0, true), (21.0, false)] {
+            let brewedAt = now.addingTimeInterval(-minutes * 60)
+            XCTAssertEqual(CupShotModel.showsBrewShot(brewedAt: [brewedAt], now: now), shown, "\(minutes) minutes")
+        }
+        // A second past the window is out; a brew in the future does not count; no brew shows nothing.
+        XCTAssertFalse(CupShotModel.showsBrewShot(brewedAt: [now.addingTimeInterval(-(20 * 60 + 1))], now: now))
+        XCTAssertFalse(CupShotModel.showsBrewShot(brewedAt: [now.addingTimeInterval(60)], now: now))
+        XCTAssertFalse(CupShotModel.showsBrewShot(brewedAt: [], now: now))
+        // One brew in the window is enough, whatever else there is.
+        let old = now.addingTimeInterval(-3600)
+        XCTAssertTrue(CupShotModel.showsBrewShot(brewedAt: [old, now.addingTimeInterval(-60), old], now: now))
+    }
+
+    /// The layout follows while the screen is open: the pill comes with a brew that is saved and goes when the clock
+    /// passes the 20 minutes, at the next read of the store (a save, or the screen's 30-second read).
+    func testThePillFollowsTheWindowAsItOpensAndCloses() throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        _ = try addBrew(store, at: clock.iso(minutesAgo: 60), entry: entry)
+        // No camera: the pill is about the brew, not about the camera (a shown pill may still be dimmed).
+        let model = try makeModel(store, clock: clock, camera: .unavailable)
+        model.reload()
+        XCTAssertFalse(model.hasRecentBrew, "an hour old: no pill")
+
+        _ = try addBrew(store, at: clock.iso(minutesAgo: 0), entry: entry)
+        model.reload()
+        XCTAssertTrue(model.hasRecentBrew, "the window opened with the new brew")
+        XCTAssertFalse(model.canTakePhoto, "shown, and dimmed without a camera")
+
+        clock.date = clock.date.addingTimeInterval(20 * 60)
+        model.reload()
+        XCTAssertTrue(model.hasRecentBrew, "exactly 20 minutes still counts")
+        clock.date = clock.date.addingTimeInterval(60)
+        model.reload()
+        XCTAssertFalse(model.hasRecentBrew, "the window closed")
+        XCTAssertTrue(model.candidates.isEmpty)
+    }
+
+    // MARK: - Add Brew names its bag (M14-T3)
+
+    func testTheSecondLineIsTheBagsNameAndAbsentWithoutABag() {
+        XCTAssertEqual(HomeAddBrewLabel.secondLine(bag: "Morning bag"), "Morning bag")
+        XCTAssertEqual(HomeAddBrewLabel.secondLine(bag: "  Yirgacheffe \n"), "Yirgacheffe")
+        XCTAssertNil(HomeAddBrewLabel.secondLine(bag: nil), "no bag: no second line")
+        XCTAssertNil(HomeAddBrewLabel.secondLine(bag: "   "), "an empty name is no line")
+    }
+
+    func testVoiceOverReadsAddBrewAndTheBagInEnglishAndGerman() throws {
+        let expected = ["en": "Add Brew, Morning bag", "de": "Brew hinzufügen, Morning bag"]
+        for (language, text) in expected {
+            let path = try XCTUnwrap(appBundle.path(forResource: language, ofType: "lproj"))
+            let bundle = try XCTUnwrap(Bundle(path: path))
+            XCTAssertEqual(HomeAddBrewLabel.accessibilityLabel(bag: "Morning bag", bundle: bundle), text, language)
+            XCTAssertNil(HomeAddBrewLabel.accessibilityLabel(bag: nil, bundle: bundle), "without a bag the pill's own title is read")
+            // The permanent "add a brew first" note is gone with the dimmed pill.
+            XCTAssertEqual(bundle.localizedString(forKey: "home.cup_shot.no_brew", value: "missing", table: nil), "missing", language)
+        }
+    }
+
+    /// The name on the pill is the one the shelf shows: the person's own name, else the catalogue's.
+    func testTheBagsNameIsTheOwnNameElseTheCataloguesName() throws {
+        let store = try makeStore()
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        let vocabulary = try VocabularyStore.load(from: appBundle)
+        let catalogue = ShelfBeanSummary(bag: entry).title(vocabulary: vocabulary, language: .en)
+        XCTAssertFalse(catalogue.isEmpty)
+        XCTAssertEqual(HomeAddBrewLabel.secondLine(bag: catalogue), catalogue)
+        let own = ShelfBeanSummary(bag: entry).named("Morning bag").title(vocabulary: vocabulary, language: .en)
+        XCTAssertEqual(own, "Morning bag")
+        XCTAssertEqual(HomeAddBrewLabel.secondLine(bag: own), "Morning bag")
+    }
 
     func testTheWindowIsTwentyMinutes() {
         XCTAssertEqual(CupShotModel.recentWindow, 1200)
@@ -587,9 +742,19 @@ final class CupShotModelTests: XCTestCase {
         XCTAssertFalse(model.hasRecentBrew)
     }
 
-    // MARK: The photo and the choice
+    // MARK: The single choice and the photo (M14-T34, M14-T37)
 
-    func testWithOneCandidateThePhotoIsSavedAtOnceOnThatBrew() async throws {
+    /// The three brews of the table, 12, 6 and 2 minutes old, on one bag: oldest first in the result.
+    private func threeBrews(_ store: AccountStore, clock: HomeTestClock) throws -> [StoredBrew] {
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
+        return try [12, 6, 2].map { minutes in try addBrew(store, at: clock.iso(minutesAgo: minutes), entry: entry) }
+    }
+
+    private func fileNames(_ store: AccountStore, of brew: StoredBrew) throws -> [String] {
+        try store.brewPhotos(of: brew).map(\.fileName)
+    }
+
+    func testWithOneCandidateTheCameraOpensAtOnceAndThePhotoIsSavedOnThatBrew() async throws {
         let store = try makeStore()
         let clock = try makeClock()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
@@ -598,89 +763,167 @@ final class CupShotModelTests: XCTestCase {
         let model = try makeModel(store, clock: clock)
         model.reload()
         model.start()
-        XCTAssertTrue(model.isCapturing, "the camera opens first, with no question before it")
+        XCTAssertTrue(model.isCapturing, "one recent brew: the camera opens, with no step before it")
+        XCTAssertFalse(model.isSelecting, "one recent brew: no choice")
+        XCTAssertEqual(model.target, recent.localID)
         let queued = try store.outboxOperations().count
 
         await model.add(try capture())
 
         XCTAssertFalse(model.isCapturing)
-        XCTAssertFalse(model.isChoosing, "one candidate: no choice")
         XCTAssertEqual(model.outcome, .saved)
         XCTAssertEqual(try store.brewPhotos(of: recent).count, 1)
         XCTAssertEqual(try store.brewPhotos(of: old).count, 0)
         XCTAssertEqual(try store.outboxOperations().count, queued, "nothing about a photo is queued")
     }
 
-    func testWithSeveralCandidatesThePhotoWaitsForAChoiceAndGoesToTheChosenBrew() async throws {
+    func testWithNoCandidateThereIsNoChoiceAndNoCamera() throws {
         let store = try makeStore()
         let clock = try makeClock()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let older = try addBrew(store, at: clock.iso(minutesAgo: 12), entry: entry)
-        let newer = try addBrew(store, at: clock.iso(minutesAgo: 2), entry: entry)
+        try addBrew(store, at: clock.iso(minutesAgo: 25))
         let model = try makeModel(store, clock: clock)
         model.reload()
         model.start()
-        XCTAssertTrue(model.isCapturing)
-
-        await model.add(try capture())
-
+        XCTAssertFalse(model.isSelecting)
         XCTAssertFalse(model.isCapturing)
-        XCTAssertTrue(model.isChoosing, "several candidates: the photo is held until one is chosen")
-        XCTAssertNil(model.outcome)
-        XCTAssertEqual(try store.brewPhotos(of: older).count, 0)
-        XCTAssertEqual(try store.brewPhotos(of: newer).count, 0)
-        XCTAssertFalse(model.canTakePhoto, "no second photo while the choice is open")
+        XCTAssertNil(model.selection)
+        XCTAssertNil(model.target)
+        XCTAssertTrue(model.options.isEmpty)
+    }
 
-        await model.choose(older.localID)?.value
+    func testWithThreeCandidatesTheChoiceComesFirstWithTheNewestBrewChosen() throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let brews = try threeBrews(store, clock: clock)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
 
-        XCTAssertFalse(model.isChoosing)
+        XCTAssertTrue(model.isSelecting, "several recent brews: the choice")
+        XCTAssertFalse(model.isCapturing, "the camera waits for the choice")
+        XCTAssertEqual(model.options.map(\.id), brews.reversed().map(\.localID), "newest first")
+        XCTAssertEqual(model.selection, brews[2].localID, "one brew is chosen at first: the newest")
+        XCTAssertEqual(brews.map { brew in model.isSelected(brew.localID) }, [false, false, true], "exactly one")
+        XCTAssertTrue(model.canConfirmSelection)
+        XCTAssertFalse(model.canTakePhoto, "no second Brew Shot while the choice is open")
+    }
+
+    /// M14-T37: one picture goes to one brew. Without a tap in the choice that is the newest.
+    func testThePhotoOfThreeRecentBrewsGoesToTheNewestOnlyWhenNothingElseIsChosen() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let brews = try threeBrews(store, clock: clock)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+        model.confirmSelection()
+        XCTAssertFalse(model.isSelecting)
+        XCTAssertFalse(model.isCapturing, "the camera opens once the choice has gone")
+        model.selectionClosed()
+        XCTAssertTrue(model.isCapturing)
+        XCTAssertEqual(model.target, brews[2].localID)
+        let queued = try store.outboxOperations().count
+
+        await model.add(try capture())
+
         XCTAssertEqual(model.outcome, .saved)
-        XCTAssertEqual(try store.brewPhotos(of: older).count, 1)
-        XCTAssertEqual(try store.brewPhotos(of: newer).count, 0)
+        let names = try brews.map { brew in try fileNames(store, of: brew) }
+        XCTAssertEqual(names.map(\.count), [0, 0, 1], "the newest brew has the photo, the others none")
+        XCTAssertEqual(try XCTUnwrap(store.brewPhotoFiles).entryNames().count, 1, "the picture is on disk once")
+        XCTAssertEqual(try store.outboxOperations().count, queued, "nothing about a photo is queued")
+        XCTAssertNil(model.target)
     }
 
-    func testCancellingTheChoiceSavesNothing() async throws {
+    func testThePhotoGoesToExactlyTheChosenBrew() async throws {
         let store = try makeStore()
         let clock = try makeClock()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let first = try addBrew(store, at: clock.iso(minutesAgo: 12), entry: entry)
-        let second = try addBrew(store, at: clock.iso(minutesAgo: 2), entry: entry)
+        let brews = try threeBrews(store, clock: clock)
         let model = try makeModel(store, clock: clock)
         model.reload()
         model.start()
+        model.select(brews[1].localID)
+        XCTAssertEqual(brews.map { brew in model.isSelected(brew.localID) }, [false, true, false], "choosing a brew takes the choice from the one before")
+        model.select(UUID())
+        XCTAssertEqual(model.selection, brews[1].localID, "a brew that is not on the list changes nothing")
+        model.confirmSelection()
+        model.selectionClosed()
+        XCTAssertEqual(model.target, brews[1].localID)
+
         await model.add(try capture())
-        XCTAssertTrue(model.isChoosing)
 
-        model.cancelChoice()
+        XCTAssertEqual(model.outcome, .saved)
+        XCTAssertEqual(try store.brewPhotos(of: brews[0]).count, 0)
+        XCTAssertEqual(try store.brewPhotos(of: brews[1]).count, 1, "the chosen brew has the photo")
+        XCTAssertEqual(try store.brewPhotos(of: brews[2]).count, 0, "the newest was not chosen: no photo")
+        XCTAssertEqual(try store.allBrewPhotos().count, 1, "one picture, one record")
+    }
 
-        XCTAssertFalse(model.isChoosing)
+    func testTappingTheChosenBrewKeepsItSoOneBrewIsAlwaysChosen() throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let brews = try threeBrews(store, clock: clock)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+        for _ in 0..<2 {
+            model.select(brews[2].localID)
+            XCTAssertEqual(model.selection, brews[2].localID)
+            XCTAssertTrue(model.canConfirmSelection, "Take photo is never off while the choice is open")
+        }
+        for brew in brews {
+            model.select(brew.localID)
+            XCTAssertEqual(model.selection, brew.localID)
+        }
+        // Outside the choice a pick changes nothing.
+        model.cancelSelection()
+        model.selectionClosed()
+        model.select(brews[0].localID)
+        XCTAssertNil(model.selection)
+        XCTAssertFalse(model.canConfirmSelection)
+    }
+
+    func testCancellingTheChoiceOpensNoCameraAndSavesNothing() throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let brews = try threeBrews(store, clock: clock)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        model.start()
+
+        model.cancelSelection()
+        model.selectionClosed()
+
+        XCTAssertFalse(model.isSelecting)
+        XCTAssertFalse(model.isCapturing)
+        XCTAssertNil(model.target)
         XCTAssertNil(model.outcome)
-        XCTAssertEqual(try store.brewPhotos(of: first).count, 0)
-        XCTAssertEqual(try store.brewPhotos(of: second).count, 0)
-        // A choice after the cancel has no photo to save.
-        await model.choose(first.localID)?.value
-        XCTAssertEqual(try store.brewPhotos(of: first).count, 0)
-        XCTAssertTrue(model.canTakePhoto, "the Cup Shot is available again")
+        for brew in brews {
+            XCTAssertEqual(try store.brewPhotos(of: brew).count, 0)
+        }
+        XCTAssertTrue(model.canTakePhoto, "the Brew Shot is available again")
+        // A swipe down closes the sheet without a button: the same.
+        model.start()
+        model.isSelecting = false
+        model.selectionClosed()
+        XCTAssertFalse(model.isCapturing)
     }
 
-    func testAChoiceOutsideTheCandidatesChangesNothing() async throws {
+    func testCancellingTheCameraSavesNothingAndForgetsTheBrew() throws {
         let store = try makeStore()
         let clock = try makeClock()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let stale = try addBrew(store, at: clock.iso(minutesAgo: 60), entry: entry)
-        try addBrew(store, at: clock.iso(minutesAgo: 12), entry: entry)
-        try addBrew(store, at: clock.iso(minutesAgo: 2), entry: entry)
+        _ = try threeBrews(store, clock: clock)
         let model = try makeModel(store, clock: clock)
         model.reload()
         model.start()
-        await model.add(try capture())
-        await model.choose(stale.localID)?.value
-        await model.choose(UUID())?.value
-        XCTAssertTrue(model.isChoosing, "still waiting")
-        XCTAssertEqual(try store.brewPhotos(of: stale).count, 0)
+        model.confirmSelection()
+        model.selectionClosed()
+        model.cancel()
+        XCTAssertFalse(model.isCapturing)
+        XCTAssertNil(model.target)
+        XCTAssertNil(model.outcome)
     }
 
-    func testABrewThatAgesOutWhileTheChoiceIsOpenCanStillBeChosen() async throws {
+    func testAChosenBrewThatAgesOutWhileTheChoiceOrTheCameraIsUpStillGetsThePhoto() async throws {
         let store = try makeStore()
         let clock = try makeClock()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
@@ -689,33 +932,50 @@ final class CupShotModelTests: XCTestCase {
         let model = try makeModel(store, clock: clock)
         model.reload()
         model.start()
-        await model.add(try capture())
-        XCTAssertEqual(model.choices.map(\.id), [newer.localID, older.localID])
+        XCTAssertEqual(model.options.map(\.id), [newer.localID, older.localID])
+        model.select(older.localID)
 
-        // The periodic reload runs while the dialog is open and the older brew ages out.
+        // The periodic reload runs while the choice is open and the older brew ages out.
         clock.date = clock.date.addingTimeInterval(5 * 60)
         model.reload()
         XCTAssertEqual(model.candidates.map(\.id), [newer.localID])
-        XCTAssertEqual(model.choices.map(\.id), [newer.localID, older.localID], "the dialog keeps its list")
+        XCTAssertEqual(model.options.map(\.id), [newer.localID, older.localID], "the choice keeps its list")
+        XCTAssertEqual(model.selection, older.localID, "and what was chosen")
 
-        await model.choose(older.localID)?.value
+        model.confirmSelection()
+        model.selectionClosed()
+        await model.add(try capture())
 
         XCTAssertEqual(model.outcome, .saved)
         XCTAssertEqual(try store.brewPhotos(of: older).count, 1)
+        XCTAssertEqual(try store.brewPhotos(of: newer).count, 0)
     }
 
-    func testIfTheWindowRanOutWhileTheCameraWasUpNothingIsSaved() async throws {
+    /// A photo that arrives without a start before it (no target) is for the newest recent brew only.
+    func testAPhotoWithoutAStartGoesToTheNewestRecentBrewOnly() async throws {
         let store = try makeStore()
         let clock = try makeClock()
-        let brew = try addBrew(store, at: clock.iso(minutesAgo: 19))
+        let brews = try threeBrews(store, clock: clock)
+        let model = try makeModel(store, clock: clock)
+        model.reload()
+        await model.add(try capture())
+        XCTAssertEqual(model.outcome, .saved)
+        XCTAssertEqual(try brews.map { brew in try store.brewPhotos(of: brew).count }, [0, 0, 1])
+    }
+
+    func testAPhotoWithoutARecentBrewSavesNothing() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let brew = try addBrew(store, at: clock.iso(minutesAgo: 25))
         let model = try makeModel(store, clock: clock)
         model.reload()
         model.start()
-        XCTAssertTrue(model.isCapturing)
-        clock.date = clock.date.addingTimeInterval(5 * 60)
+        XCTAssertFalse(model.isCapturing)
+        XCTAssertFalse(model.isSelecting)
         await model.add(try capture())
         XCTAssertEqual(model.outcome, .failed(.brewNotFound))
         XCTAssertEqual(try store.brewPhotos(of: brew).count, 0)
+        XCTAssertEqual(try XCTUnwrap(store.brewPhotoFiles).entryNames().count, 0)
     }
 
     func testAFailureIsReportedAndNothingIsStored() async throws {
@@ -729,138 +989,89 @@ final class CupShotModelTests: XCTestCase {
         for minute in 0..<BrewPhotoLimits.maxPerBrew {
             try store.addBrewPhoto(to: brew, jpeg: photo, createdAt: BrewPhotoFixtures.at(minute: minute))
         }
+        model.start()
         await model.add(try capture())
         XCTAssertEqual(model.outcome, .failed(.limitReached))
         XCTAssertEqual(try store.brewPhotos(of: brew).count, BrewPhotoLimits.maxPerBrew)
-    }
-}
-
-/// The row of the last brew photos (M2-T55): the newest four, fewer when there are fewer, none
-/// when there are none, and only photos of brews that are still there.
-@MainActor
-final class RecentPhotosModelTests: XCTestCase {
-    private let root = BrewPhotoFixtures.temporaryDirectory()
-    private let account = AccountID(subject: "recent-photos-tests")
-    private var appBundle: Bundle { Bundle(for: AppBundleToken.self) }
-
-    override func tearDown() {
-        try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        XCTAssertEqual(try XCTUnwrap(store.brewPhotoFiles).entryNames().count, BrewPhotoLimits.maxPerBrew, "no file is left behind")
     }
 
-    private func makeStore() throws -> AccountStore {
-        let files = BrewPhotoFolders(root: root.appending(path: "BrewPhotos", directoryHint: .isDirectory)).files(for: account)
-        return try AccountStore.inMemory(brewPhotoFiles: files)
-    }
-
-    private func makeModel(_ store: AccountStore, limit: Int = RecentPhotosModel.limit) throws -> RecentPhotosModel {
-        RecentPhotosModel(
-            store: store,
-            vocabulary: try VocabularyStore.load(from: appBundle),
-            language: .en,
-            locale: Locale(identifier: "en_US"),
-            calendar: try StoreFixtures.calendar("Europe/Berlin"),
-            bundle: appBundle,
-            limit: limit
-        )
-    }
-
-    @discardableResult
-    private func addPhotos(_ count: Int, to brew: StoredBrew, in store: AccountStore, from minute: Int = 0) throws -> [UUID] {
+    /// The chosen brew is full: nothing is saved, and the picture does not go to another brew instead (M14-T37).
+    func testAFullChosenBrewGetsNoPhotoAndNoOtherBrewTakesIt() async throws {
+        let store = try makeStore()
+        let clock = try makeClock()
+        let brews = try threeBrews(store, clock: clock)
         let photo = try BrewPhotoFixtures.photo()
-        return try (0..<count).map { offset in
-            try store.addBrewPhoto(to: brew, jpeg: photo, createdAt: BrewPhotoFixtures.at(minute: minute + offset)).localID
+        for minute in 0..<BrewPhotoLimits.maxPerBrew {
+            try store.addBrewPhoto(to: brews[2], jpeg: photo, createdAt: BrewPhotoFixtures.at(minute: minute))
         }
-    }
-
-    func testWithoutPhotosThereAreNoTiles() throws {
-        let store = try makeStore()
-        let model = try makeModel(store)
+        let model = try makeModel(store, clock: clock)
         model.reload()
-        XCTAssertTrue(model.tiles.isEmpty)
+        model.start()
+        model.confirmSelection()
+        model.selectionClosed()
+        await model.add(try capture())
+        XCTAssertEqual(model.outcome, .failed(.limitReached))
+        XCTAssertEqual(try store.brewPhotos(of: brews[2]).count, BrewPhotoLimits.maxPerBrew)
+        XCTAssertEqual(try store.brewPhotos(of: brews[1]).count, 0)
+        XCTAssertEqual(try store.brewPhotos(of: brews[0]).count, 0)
+        XCTAssertEqual(try XCTUnwrap(store.brewPhotoFiles).entryNames().count, BrewPhotoLimits.maxPerBrew, "no file is left behind")
     }
 
-    func testFewerThanFourPhotosShowFewerTiles() throws {
+    // MARK: One picture of several brews in the store (M14-T34; kept for the pictures taken before M14-T37)
+
+    func testDeletingOneBrewKeepsThePictureForTheOthersAndTheLastTakesTheFile() throws {
         let store = try makeStore()
-        let brew = try BrewPhotoFixtures.brew(in: store)
-        try addPhotos(2, to: brew, in: store)
-        let model = try makeModel(store)
-        model.reload()
-        XCTAssertEqual(model.tiles.count, 2)
+        let clock = try makeClock()
+        let brews = try threeBrews(store, clock: clock)
+        let files = try XCTUnwrap(store.brewPhotoFiles)
+        let photos = try store.addBrewPhoto(toBrewsWithLocalIDs: brews.map(\.localID), jpeg: try BrewPhotoFixtures.photo(), createdAt: clock.date)
+        XCTAssertEqual(photos.count, 3)
+        let name = try XCTUnwrap(photos.first?.fileName)
+        XCTAssertEqual(files.entryNames(), [name])
+
+        // The first brew leaves the device (as after a delete that was synced).
+        try store.write {
+            try store.deleteFromDevice(brews[0])
+            try store.save()
+        }
+        XCTAssertTrue(files.fileExists(name), "the others still show the picture")
+        XCTAssertEqual(try store.brewPhotos(of: brews[1]).count, 1)
+        XCTAssertEqual(try store.brewPhotos(of: brews[2]).count, 1)
+        XCTAssertNoThrow(try store.brewPhotoFileURL(of: try XCTUnwrap(store.brewPhotos(of: brews[1]).first)))
+
+        // The photo is removed from the second brew only.
+        try store.deleteBrewPhoto(try XCTUnwrap(store.brewPhotos(of: brews[1]).first))
+        XCTAssertTrue(files.fileExists(name))
+        XCTAssertEqual(try store.brewPhotos(of: brews[2]).count, 1)
+
+        // The sweep at the next store open keeps a file a record still lists.
+        XCTAssertEqual(store.sweepBrewPhotos(), BrewPhotoSweep())
+        XCTAssertTrue(files.fileExists(name))
+
+        // The last record takes the file with it.
+        try store.deleteBrewPhoto(try XCTUnwrap(store.brewPhotos(of: brews[2]).first))
+        XCTAssertFalse(files.fileExists(name))
+        XCTAssertTrue(try store.allBrewPhotos().isEmpty)
     }
 
-    func testOnlyTheNewestUpToTheLimitAreReadNewestFirst() throws {
+    func testTheStoreLeavesOutMissingAndRepeatedBrewsAndRefusesWhenNoneIsLeft() throws {
         let store = try makeStore()
-        let first = try BrewPhotoFixtures.brew(in: store)
-        let second = try BrewPhotoFixtures.brew(in: store, entry: first.shelfEntry, serverID: nil)
-        let firstIDs = try addPhotos(3, to: first, in: store, from: 0)
-        let newest = try addPhotos(3, to: second, in: store, from: 10)
-        let model = try makeModel(store, limit: 4)
-        model.reload()
-        XCTAssertEqual(model.tiles.count, 4)
-        XCTAssertEqual(model.tiles.map(\.id), newest.reversed() + [try XCTUnwrap(firstIDs.last)])
-        XCTAssertTrue(model.tiles.allSatisfy { $0.fileURL != nil })
-    }
-
-    func testAPhotoOfARemovedBrewIsLeftOut() throws {
-        let store = try makeStore()
-        let kept = try BrewPhotoFixtures.brew(in: store)
-        // A synced brew: removing it on the device leaves it `pendingDelete` until the server
-        // answers, which is the state the photo row must skip.
-        let removed = try BrewPhotoFixtures.brew(in: store, entry: kept.shelfEntry, serverID: "01JD00000000000000000BREW2")
-        let keptPhotos = try addPhotos(1, to: kept, in: store, from: 0)
-        try addPhotos(1, to: removed, in: store, from: 5)
-        try store.markDeleted(removed)
-        XCTAssertEqual(removed.syncState, .pendingDelete)
-        let model = try makeModel(store)
-        model.reload()
-        XCTAssertEqual(model.tiles.map(\.id), keptPhotos)
-    }
-
-    /// M2-T90: the model reads more tiles than two rows show at any width (the view shows the first ones).
-    func testTheModelLimitIsAtLeastTwoRowsOfTheWidestGrid() {
-        XCTAssertGreaterThanOrEqual(RecentPhotosModel.limit, HomeRecentPhotosLayout.capacity(width: 1400, side: 70))
-    }
-
-    func testATileIsLabelledLikeTheGalleryCell() throws {
-        let store = try makeStore()
-        let brew = try BrewPhotoFixtures.brew(in: store)
-        try addPhotos(1, to: brew, in: store)
-        let model = try makeModel(store)
-        model.reload()
-        let label = try XCTUnwrap(model.tiles.first?.accessibilityLabel)
-        // The gallery's own label for the same photo.
-        let gallery = BrewPhotoGalleryModel(
-            store: store,
-            vocabulary: try VocabularyStore.load(from: appBundle),
-            language: .en,
-            locale: Locale(identifier: "en_US"),
-            calendar: try StoreFixtures.calendar("Europe/Berlin"),
-            bundle: appBundle
+        let clock = try makeClock()
+        let brews = try threeBrews(store, clock: clock)
+        let photo = try BrewPhotoFixtures.photo()
+        let linked = try store.addBrewPhoto(
+            toBrewsWithLocalIDs: [brews[0].localID, UUID(), brews[0].localID, brews[1].localID], jpeg: photo, createdAt: clock.date
         )
-        gallery.reload()
-        XCTAssertEqual(label, gallery.items.first?.accessibilityLabel)
-        XCTAssertTrue(label.contains(" bag, "), label)
-    }
-
-    /// M2-T59: the line under a tile is the method and the day, the first and the last part of the
-    /// gallery's label, without the bag.
-    func testATileHasAShortCaptionWithTheMethodAndTheDay() throws {
-        let store = try makeStore()
-        let brew = try BrewPhotoFixtures.brew(in: store)
-        try addPhotos(1, to: brew, in: store)
-        let model = try makeModel(store)
-        model.reload()
-        let tile = try XCTUnwrap(model.tiles.first)
-        let comma = try XCTUnwrap(tile.caption.range(of: ", "), tile.caption)
-        let method = String(tile.caption[..<comma.lowerBound])
-        let day = String(tile.caption[comma.upperBound...])
-        XCTAssertFalse(method.isEmpty)
-        XCTAssertFalse(day.isEmpty)
-        XCTAssertTrue(tile.accessibilityLabel.hasPrefix(method + ", "), "\(tile.accessibilityLabel) / \(tile.caption)")
-        XCTAssertTrue(tile.accessibilityLabel.hasSuffix(", " + day), "\(tile.accessibilityLabel) / \(tile.caption)")
-        XCTAssertFalse(tile.caption.contains(" bag"), "the bag is not part of the short caption")
-        XCTAssertLessThan(tile.caption.count, tile.accessibilityLabel.count)
+        XCTAssertEqual(linked.map(\.brewLocalID), [brews[0].localID, brews[1].localID])
+        XCTAssertEqual(Set(linked.map(\.fileName)).count, 1)
+        XCTAssertThrowsError(try store.addBrewPhoto(toBrewsWithLocalIDs: [UUID()], jpeg: photo, createdAt: clock.date)) { error in
+            XCTAssertEqual(error as? BrewPhotoError, .brewNotFound)
+        }
+        XCTAssertThrowsError(try store.addBrewPhoto(toBrewsWithLocalIDs: [], jpeg: photo, createdAt: clock.date)) { error in
+            XCTAssertEqual(error as? BrewPhotoError, .brewNotFound)
+        }
+        XCTAssertEqual(try XCTUnwrap(store.brewPhotoFiles).entryNames().count, 1, "a refused add writes no file")
     }
 }
 
@@ -951,6 +1162,9 @@ final class HomeSceneLayoutTests: XCTestCase {
     /// a fifth of the screen on 375 by 667 and 393 by 852; the scene does not depend on the text size).
     func testTheGearRowIsReservedAndTheSceneHasNoTopInset() {
         XCTAssertEqual(HomeSceneLayout.carouselTopInset, 0)
+        XCTAssertEqual(HomeSceneLayout.carouselTop(rowAbove: false), 0)
+        // A row above the scene (sync issues, pending beans, trial banner): the scene is a block of its own.
+        XCTAssertEqual(HomeSceneLayout.carouselTop(rowAbove: true), HomeGap.block.points)
         XCTAssertGreaterThanOrEqual(HomeSceneLayout.gearRowHeight, 44)
         for (rowWidth, screenHeight) in [(CGFloat(361), CGFloat(852)), (343, 667)] {
             let layout = HomeSceneLayout(width: rowWidth, screenHeight: screenHeight)
@@ -1027,15 +1241,6 @@ final class HomeSceneLayoutTests: XCTestCase {
         XCTAssertLessThanOrEqual(layout.labelOrigin.y + layout.labelSize.height, layout.bagHeight)
     }
 
-    /// Owner, M2-T59: the scan icon is at most about 40 % of the tile's width, and Dynamic Type scales it
-    /// only up to that cap.
-    func testTheScanIconIsAtMostFortyPercentOfTheTile() {
-        let tile = HomeSceneLayout(width: 393, screenHeight: 852).bagWidth
-        XCTAssertEqual(HomeSceneLayout.scanIconSide(scaled: 26, tileWidth: tile), 26, accuracy: 0.001, "small enough: as scaled")
-        XCTAssertEqual(HomeSceneLayout.scanIconSide(scaled: 26 * 3, tileWidth: tile), tile * 0.4, accuracy: 0.001, "capped at 40 %")
-        XCTAssertLessThanOrEqual(HomeSceneLayout.scanIconSide(scaled: 500, tileWidth: tile), tile * 0.4 + 0.001)
-    }
-
     /// M2-T90: the name on a bag is two points larger than before (it was 10 pt, capped at 14), still capped.
     func testTheBagNameIsTwoPointsLargerAndStillCapped() {
         XCTAssertEqual(HomeSceneLayout.bagNameBaseSize, 10 + 2)
@@ -1074,9 +1279,25 @@ final class TitlePillMetricsTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(TitlePillMetrics.minimumHeight, 44)
     }
 
-    func testTheIconScalesWithTheTextOnlyUpToACap() {
-        XCTAssertEqual(TitlePillMetrics.iconSide(scaled: 30), 30)
-        XCTAssertEqual(TitlePillMetrics.iconSide(scaled: 30 * 3), TitlePillMetrics.maximumIconSide)
+    /// M14-T35: pills that stand together get one height, side by side in equal widths or one under the other.
+    func testPillsThatStandTogetherAreEquallyHighAndWide() {
+        let row = EqualHeightPills.frames(count: 2, width: 343, height: 62, stacked: false, spacing: 12)
+        XCTAssertEqual(row.count, 2)
+        XCTAssertEqual(row[0], CGRect(x: 0, y: 0, width: 165.5, height: 62))
+        XCTAssertEqual(row[1], CGRect(x: 177.5, y: 0, width: 165.5, height: 62))
+        XCTAssertEqual(row[1].maxX, 343, accuracy: 0.001, "the row fills the width")
+
+        let column = EqualHeightPills.frames(count: 2, width: 343, height: 90, stacked: true, spacing: 12)
+        XCTAssertEqual(column[0], CGRect(x: 0, y: 0, width: 343, height: 90))
+        XCTAssertEqual(column[1], CGRect(x: 0, y: 102, width: 343, height: 90))
+
+        // One pill alone (no recent brew: Add Brew only) has the whole width.
+        XCTAssertEqual(EqualHeightPills.frames(count: 1, width: 343, height: 56, stacked: false, spacing: 12), [CGRect(x: 0, y: 0, width: 343, height: 56)])
+        XCTAssertEqual(EqualHeightPills.frames(count: 0, width: 343, height: 56, stacked: false, spacing: 12), [])
+        XCTAssertEqual(EqualHeightPills.pillWidth(count: 2, width: 10, stacked: false, spacing: 12), 0, "never negative")
+    }
+
+    func testTheIconCapOfAPillIs44() {
         XCTAssertEqual(TitlePillMetrics.maximumIconSide, 44)
     }
 
@@ -1095,40 +1316,8 @@ final class TitlePillMetricsTests: XCTestCase {
 }
 
 
-/// The grid of the last brew photos (M2-T90): at most two rows, as many columns as fit the width.
-final class HomeRecentPhotosLayoutTests: XCTestCase {
-    func testAnIphoneWidthFitsFourColumnsAndShowsEightTiles() {
-        // 393 pt wide, 16 pt list margins: 361 pt; a tile is 70 + 8 = 78 pt wide with 6 pt between: 4 columns.
-        let width: CGFloat = 393 - 32
-        XCTAssertEqual(HomeRecentPhotosLayout.columns(width: width, side: 70), 4)
-        XCTAssertEqual(HomeRecentPhotosLayout.capacity(width: width, side: 70), 8)
-    }
-
-    func testALargerSideFitsFewerColumnsAndAWiderRowMore() {
-        let width: CGFloat = 361
-        XCTAssertLessThanOrEqual(HomeRecentPhotosLayout.columns(width: width, side: 84), HomeRecentPhotosLayout.columns(width: width, side: 70))
-        XCTAssertGreaterThan(HomeRecentPhotosLayout.columns(width: 700, side: 70), HomeRecentPhotosLayout.columns(width: width, side: 70))
-    }
-
-    func testTheTilesAlwaysFitTheWidthAndAreAtLeastOneColumn() {
-        for width in stride(from: CGFloat(100), through: 1200, by: 37) {
-            for side in [CGFloat(70), 77, 84] {
-                let columns = HomeRecentPhotosLayout.columns(width: width, side: side)
-                XCTAssertGreaterThanOrEqual(columns, 1)
-                let used = CGFloat(columns) * HomeRecentPhotosLayout.tileWidth(side: side) + CGFloat(columns - 1) * HomeRecentPhotosLayout.spacing
-                if columns > 1 {
-                    XCTAssertLessThanOrEqual(used, width + 0.01, "width \(width), side \(side)")
-                }
-                XCTAssertEqual(HomeRecentPhotosLayout.capacity(width: width, side: side), columns * 2)
-            }
-        }
-        XCTAssertEqual(HomeRecentPhotosLayout.columns(width: 0, side: 70), 1)
-    }
-
-    func testAtAccessibilitySizesAtMostTwoPhotosShow() {
-        XCTAssertEqual(HomeRecentPhotosLayout.accessibilityCapacity(), 2)
-    }
-
+/// The page slide of the carousel (M2-T131).
+final class HomeCarouselMotionTests: XCTestCase {
     // MARK: - The page slide (M2-T131)
 
     func testAPageChangeSlidesAndReduceMotionDoesNot() {

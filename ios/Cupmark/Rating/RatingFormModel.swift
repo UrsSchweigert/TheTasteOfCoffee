@@ -25,6 +25,12 @@ import Observation
 ///   an earlier brew of the same bag; else of the same bean on any bag; else, for a brew
 ///   started as a repeat of the last brew, that brew's rating (ADR 0026, Addendum M2-T27).
 ///   A later brew's rating is never offered.
+/// - The rating in two layers (M14-T18, ADR 0080): when the screen asks for it (`layers`) and the brew is unrated and
+///   its bag has an earlier rating (`.sameBag`) with all seven other scores, the seven criteria besides Overall are
+///   prefilled from that rating and folded behind "Same as last time: change"; Overall is first and the rating can be
+///   saved once it is set. All eight scores are stored as with any rating, and a row that is changed wins. The first
+///   rating of a bag, and a brew whose offer comes from another bag or a repeated brew, keep all eight rows open and
+///   the "Start from the last rating" pill. Intensities, notes and buy again are never prefilled.
 /// - Averages in context (M2-T48): `markers(for:)` gives a criterion's bean row the mean of the
 ///   user's OTHER rated, not removed brews of the same shelf entry (this brew is left out,
 ///   `StatisticsRules.coffeeAverages(excluding:)`), and the optional community value (M4). It
@@ -87,21 +93,36 @@ final class RatingFormModel {
     /// The cupping reference of the brew's bag (M2-T141), from the bundled file: nil when nothing matches.
     private(set) var reference: TasteReferenceMatch?
 
+    /// The person's most-picked flavour notes (M14-T16, `UsualNotes`), read when the screen opens: one-tap chips.
+    /// Empty before enough brews are rated. Never stored or sent.
+    private(set) var usualNotes: [Vocabulary.FlavourNote] = []
+
+    /// Whether the seven criteria besides Overall were prefilled from the bag's last rating and are folded (M14-T18,
+    /// ADR 0080). Fixed when the screen opens.
+    private(set) var usesFold = false
+    /// Whether the folded rows were opened ("Same as last time: change").
+    private(set) var isFoldOpen = false
+
     /// Stores the rating and saves (`AccountStore.rateBrew`). Tests replace it to make the
     /// write fail.
     private let rate: (AccountStore, StoredBrew, RatingValues) throws -> Void
+    /// A light tick when a bean is set, success when the rating is written (M14-T7).
+    private let haptics: any Haptics
 
     /// `repeatedFrom` is the brew a repeat copied (M2-T27), nil for any other brew.
     init(
         brew localID: UUID,
         store: AccountStore,
         repeatedFrom: UUID? = nil,
+        haptics: any Haptics = SystemHaptics(),
+        layers: Bool = false,
         rate: @escaping (AccountStore, StoredBrew, RatingValues) throws -> Void = { store, brew, rating in
             try store.rateBrew(brew, rating: rating)
         }
     ) {
         brewLocalID = localID
         self.store = store
+        self.haptics = haptics
         self.rate = rate
         let brew = try? store.brew(localID: localID)
         if let brew, brew.syncState != .pendingDelete {
@@ -122,6 +143,12 @@ final class RatingFormModel {
             lastRating = offer?.rating
             lastRatingSource = offer?.source
             failure = nil
+            if layers, offer?.source == .sameBag, let rating = offer?.rating,
+               let prefilled = RatingFormModel.prefilledOthers(from: rating) {
+                draft = prefilled
+                openedDraft = prefilled
+                usesFold = true
+            }
         } else {
             bean = ShelfBeanSummary(nil)
             method = nil
@@ -135,6 +162,62 @@ final class RatingFormModel {
         }
         otherBrews = RatingFormModel.averagesOfOthers(brewLocalID: localID, store: store)
         reference = RatingReferenceLine.match(for: brew?.shelfEntry)
+        usualNotes = failure == .notFound ? [] : UsualNotes.notes(excluding: localID, store: store)
+        overallLeads = failure != .notFound && !isReadOnly && draft.score(for: .overall) == nil
+    }
+
+    /// The criteria besides Overall, in vocabulary order: the seven rows the fold hides.
+    static var foldedCriteria: [Vocabulary.Criterion] {
+        Vocabulary.Criterion.allCases.filter { criterion in criterion != .overall }
+    }
+
+    /// A draft with the seven other scores of `rating` and no Overall, nil when one of the seven is missing (then
+    /// nothing is folded and all eight rows stay open).
+    static func prefilledOthers(from rating: RatingValues) -> RatingDraft? {
+        var draft = RatingDraft()
+        for criterion in foldedCriteria {
+            guard let score = rating.score(for: criterion) else {
+                return nil
+            }
+            draft.setScore(score, for: criterion)
+        }
+        return draft
+    }
+
+    /// The criteria whose rows the screen shows, in order: Overall first with the seven others behind the fold, or all
+    /// in vocabulary order.
+    var shownCriteria: [Vocabulary.Criterion] {
+        guard usesFold else {
+            return Vocabulary.Criterion.allCases
+        }
+        return isFoldOpen ? [.overall] + RatingFormModel.foldedCriteria : [.overall]
+    }
+
+    /// Whether the Overall control stands in the very first section of the screen, above the brew details (M7-T138,
+    /// owner phone check #456). Decided once, when the screen opens: true while the brew has no Overall score yet. It
+    /// then keeps its place and its identity for the life of the screen, also after the first value is set, so a
+    /// drag on its beans is not cut short and VoiceOver focus stays on it. When a value is set the score header
+    /// (ADR 0080) comes back above it (`showsScoreHeaderAboveOverall`). False for a rating that can only be read.
+    private(set) var overallLeads = false
+
+    /// Whether the score header stands above the leading Overall row: once Overall has a value.
+    var showsScoreHeaderAboveOverall: Bool {
+        overallLeads && draft.score(for: .overall) != nil
+    }
+
+    /// The criteria of the scores section: `shownCriteria`, without Overall while `overallLeads` puts it first.
+    var scoresSectionCriteria: [Vocabulary.Criterion] {
+        overallLeads ? shownCriteria.filter { criterion in criterion != .overall } : shownCriteria
+    }
+
+    /// Whether the fold row "Same as last time: change" is shown.
+    var showsFold: Bool {
+        usesFold && !isFoldOpen
+    }
+
+    /// Opens the seven prefilled rows with their values.
+    func openFold() {
+        isFoldOpen = true
     }
 
     /// The averages of the other rated brews of `brewLocalID`'s shelf entry; empty when the
@@ -222,6 +305,12 @@ final class RatingFormModel {
         lastRating != nil && failure != .notFound && !isReadOnly
     }
 
+    /// Whether the screen shows the "Start from the last rating" pill: the offer exists and the fold does not replace it
+    /// (ADR 0080).
+    var showsLastRatingPill: Bool {
+        offersLastRating && !usesFold
+    }
+
     /// Whether `brew` was stored with a newer vocabulary than this build bundles.
     static func isNewer(_ brew: StoredBrew) -> Bool {
         brew.vocabularyVersion > Vocabulary.version
@@ -260,7 +349,12 @@ final class RatingFormModel {
     /// A criterion's bean row set a value (a tap, a drag or a VoiceOver swipe, M2-T140): it is
     /// put on the scale's half steps. The row never clears a score.
     func setScore(_ value: Double, for criterion: Vocabulary.Criterion) {
+        let before = draft.score(for: criterion)
         draft.setScore(value, for: criterion)
+        // A light tick for every bean that changes the score (M14-T7); a drag that stays on its bean is silent.
+        if draft.score(for: criterion) != before {
+            haptics.play(.ratingBeanSet)
+        }
         clearIncompleteOnceComplete()
     }
 
@@ -276,6 +370,13 @@ final class RatingFormModel {
         guard draft.score(for: criterion) != nil else {
             return nil
         }
+        return markersOnceScored(for: criterion)
+    }
+
+    /// What `markers(for:)` gives once the criterion has a score, whether it has one or not (M14-T35). The row
+    /// keeps the room of these lines free before the first tap, without showing them, so the tap moves nothing
+    /// below it. Never shown or read out before the score is set.
+    func markersOnceScored(for criterion: Vocabulary.Criterion) -> RatingMarkers? {
         let own = otherBrews.rows.first { row in row.criterion == criterion }?.mean
         let community = communityValues[criterion]
         guard own != nil || community != nil else {
@@ -288,7 +389,16 @@ final class RatingFormModel {
     /// does not anchor the rating, like the markers), for sweetness, and for a criterion or bag without a
     /// reference. Text only, the same for free and paid users, offline.
     func referenceLine(for criterion: Vocabulary.Criterion) -> RatingReferenceLine? {
-        guard draft.score(for: criterion) != nil, let reference, let spread = reference.range(for: criterion) else {
+        guard draft.score(for: criterion) != nil else {
+            return nil
+        }
+        return referenceLineOnceScored(for: criterion)
+    }
+
+    /// What `referenceLine(for:)` gives once the criterion has a score (M14-T35), for the room the row keeps free
+    /// before the first tap. Never shown or read out before the score is set.
+    func referenceLineOnceScored(for criterion: Vocabulary.Criterion) -> RatingReferenceLine? {
+        guard let reference, let spread = reference.range(for: criterion) else {
             return nil
         }
         return RatingReferenceLine(spread: spread, assumedArabica: reference.assumedArabica)
@@ -339,7 +449,7 @@ final class RatingFormModel {
                 failure = nil
                 return true
             }
-            if brew.rating == values, brew.vocabularyVersion == Vocabulary.version {
+            if brew.rating == values, brew.vocabularyVersion == brew.versionWhenRated() {
                 // The same rating on the same scale: no write, so no update is queued or sent.
                 failure = nil
                 return true
@@ -351,6 +461,7 @@ final class RatingFormModel {
             }
             failure = nil
             didSave = true
+            haptics.play(.ratingSaved)
             wasRated = true
             openedDraft = draft
             lastRating = nil

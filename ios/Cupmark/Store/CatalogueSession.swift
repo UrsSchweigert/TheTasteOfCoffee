@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// CoffeeDB text held for the session only (M7-T26, ADR 0067 points 2 and 3).
@@ -38,6 +39,49 @@ final class CatalogueSession {
     private var roasterPages: [PageKey: Held<API.RoasterPage>] = [:]
     private var coffeePages: [PageKey: Held<API.CatalogueCoffeePage>] = [:]
     private var coffees: [String: Held<API.CatalogueCoffeeDetail>] = [:]
+    /// By country id: a country's whole roaster list, as the home strip and "More Artisans" read it (M7-T122).
+    private var wholeRoasterLists: [String: Held<(items: [API.RoasterSummary], isCut: Bool)>] = [:]
+
+    /// The session's picture loader (M7-T94): memory only, so it ends with the session like every other answer here.
+    @MainActor private var pictureLoader: CataloguePictureLoader?
+
+    /// The one loader of this session's coffee pictures, made on first use with `reader`.
+    @MainActor
+    func pictures(reading reader: any CataloguePictureReading) -> CataloguePictureLoader {
+        if let pictureLoader {
+            return pictureLoader
+        }
+        let loader = CataloguePictureLoader(reader: reader)
+        pictureLoader = loader
+        return loader
+    }
+
+    /// The bag looks of the "New today" cards (M7-T108): memory only, so they end with the session as the pictures do.
+    @MainActor private var cardLookLibrary: NewTodayLooks?
+
+    /// The one set of card looks of this session, made on first use with `maker`.
+    @MainActor
+    func cardLooks(maker: @autoclosure () -> BagLookMaker) -> NewTodayLooks {
+        if let cardLookLibrary {
+            return cardLookLibrary
+        }
+        let library = NewTodayLooks(maker: maker())
+        cardLookLibrary = library
+        return library
+    }
+
+    /// The good look the page or a card made for this picture in this session (M7-T158), nil when none was made. It makes
+    /// nothing and reads nothing: the looks are only looked up.
+    @MainActor
+    func madeLook(pictureID: String) -> BagLook? {
+        cardLookLibrary?.madeLook(imageID: pictureID)
+    }
+
+    /// The whole picture the page or a card made for this picture in this session (M7-T161), nil when none was made.
+    @MainActor
+    func madePhoto(pictureID: String) -> CGImage? {
+        cardLookLibrary?.madePhoto(imageID: pictureID)
+    }
 
     init(now: @escaping () -> Date = { Date() }) {
         self.now = now
@@ -126,8 +170,22 @@ final class CatalogueSession {
         fresh(coffees[catalogueCoffeeID])?.value
     }
 
+    /// Drops the held answer for one coffee, so the next read asks the server again (M7-T161).
+    func forgetCoffee(_ catalogueCoffeeID: String) {
+        coffees[catalogueCoffeeID] = nil
+    }
+
     func hold(_ coffee: API.CatalogueCoffeeDetail) {
         coffees[coffee.catalogueCoffeeId] = Held(value: coffee, heldAt: now())
+    }
+
+    /// A country's whole roaster list, for the home strip and "More Artisans" (M7-T122).
+    func nearbyRoasters(country countryID: String) -> (items: [API.RoasterSummary], isCut: Bool)? {
+        fresh(wholeRoasterLists[countryID])?.value
+    }
+
+    func hold(nearbyRoasters items: [API.RoasterSummary], isCut: Bool, country countryID: String) {
+        wholeRoasterLists[countryID] = Held(value: (items, isCut), heldAt: now())
     }
 
     /// Drops the pick lists, for example when the lookup turned unavailable mid-flow. The roasters
@@ -137,6 +195,7 @@ final class CatalogueSession {
         roasterPages = [:]
         coffeePages = [:]
         coffees = [:]
+        wholeRoasterLists = [:]
     }
 
     /// Drops everything held.

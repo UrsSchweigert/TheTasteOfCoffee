@@ -3,6 +3,9 @@ import Foundation
 
 /// The main colours of a package and the shelf bag in them (M2-T156). Pure.
 enum PackageColours {
+    /// The picture is sampled on a square of this many cells.
+    static let sampleSide = 96
+
     struct Share: Equatable, Sendable {
         let colour: PackageRGB
         let share: Double
@@ -11,14 +14,22 @@ enum PackageColours {
     /// The package's colours by their share of it, the largest first (k-means with a fixed start, so the same photo
     /// gives the same colours). Only pixels inside the mask count.
     static func palette(of image: CGImage, mask: CGImage) -> [Share] {
-        let side = 96
-        guard let pixels = PixelImage(image, width: side, height: side),
-              let inside = PixelImage(mask, width: side, height: side) else {
+        guard let inside = PixelImage(mask, width: sampleSide, height: sampleSide) else {
+            return []
+        }
+        return palette(of: image) { x, y in inside.level(x, y) >= 200 }
+    }
+
+    /// The colours of the cells of `image` (a `sampleSide` square) for which `include` is true; the same clustering as
+    /// `palette(of:mask:)`. Used where the package is found without a mask (M7-T152).
+    static func palette(of image: CGImage, include: (Int, Int) -> Bool) -> [Share] {
+        let side = sampleSide
+        guard let pixels = PixelImage(image, width: side, height: side) else {
             return []
         }
         var samples: [PackageRGB] = []
         for y in 0..<side {
-            for x in 0..<side where inside.level(x, y) >= 200 {
+            for x in 0..<side where include(x, y) {
                 samples.append(pixels.colour(x, y).0)
             }
         }

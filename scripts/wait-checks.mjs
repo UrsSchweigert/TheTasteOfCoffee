@@ -30,7 +30,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-export const CI_JOBS = ['changes', 'workflow-lint', 'contracts', 'ios', 'ios-newest', 'backend', 'infra', 'ci-ok'];
+export const CI_JOBS = ['changes', 'workflow-lint', 'contracts', 'ios', 'ios-newest', 'backend', 'infra', 'whats-new', 'ci-ok'];
 
 /**
  * @param {{name: string, status: string, conclusion: string | null, html_url?: string, id?: number}[]} checkRuns

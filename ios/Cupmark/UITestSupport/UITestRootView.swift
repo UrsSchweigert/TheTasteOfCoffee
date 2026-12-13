@@ -18,6 +18,11 @@ struct UITestRootView: View {
         Group {
             if let harness {
                 harness.root
+                    .overlay(alignment: .topLeading) {
+                        if ProcessInfo.processInfo.arguments.contains(UITestFixtures.pictureRequestsArgument) {
+                            UITestPictureRequestMarker()
+                        }
+                    }
             } else {
                 ProgressView()
                     .accessibilityLabel(Text(L10n.shelfLoading))
@@ -42,6 +47,22 @@ struct UITestRootView: View {
             if harness == nil {
                 harness = UITestHarness(launch: launch, vocabulary: vocabulary)
             }
+        }
+    }
+}
+
+/// The hidden marker that shows the stub's count of picture requests for a roaster's made-up coffees (M7-T148). It is one
+/// point and refreshes while it is on screen, so the UI test reads the current count from its label.
+struct UITestPictureRequestMarker: View {
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 0.2)) { _ in
+            let count = String(UITestPictureRequests.manyCount)
+            Text(verbatim: count)
+                .font(.caption2)
+                .frame(width: 1, height: 1)
+                .clipped()
+                .accessibilityLabel(Text(verbatim: count))
+                .accessibilityIdentifier("ui-test-list-picture-requests")
         }
     }
 }
@@ -157,7 +178,8 @@ final class UITestHarness {
             auth = config.map { UITestAuth.model(config: $0, signedInAs: signedIn ? UITestFixtures.account : nil) }
             sync = client.map { client in
                 SyncHost(
-                    makeStore: { _ in try UITestFixtures.seed(withProfile: withProfile).store },
+                    // The fixture's store, or an empty one for the first-run home screen (M14-T13).
+                    makeStore: { _ in try UITestFixtures.shelfStore(withProfile: withProfile) },
                     makeEngine: { _, store in
                         SyncEngine(store: store, client: client, isCurrentAccount: { false })
                     },
@@ -216,6 +238,8 @@ final class UITestHarness {
                     .environment(\.subscriptionStore, subscriptions)
                     // The welcome only for the UI tests that ask for it (M2-T124).
                     .environment(\.welcomeSetting, welcomeSetting)
+                    // "What's new" only for the UI tests that ask for it (M7-T136).
+                    .environment(\.whatsNewSetting, UITestWhatsNew.setting())
                     .environment(\.explainerVideoURL, UITestWelcome.videoURL())
                     .environment(sync)
                     .syncHost(sync, auth: auth)

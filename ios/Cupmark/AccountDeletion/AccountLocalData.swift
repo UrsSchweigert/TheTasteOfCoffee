@@ -12,7 +12,7 @@ import Foundation
 /// - the cached catalogue images and any export file, which are not the account's alone but
 ///   were loaded with its token;
 /// - the cached entitlement (`ServerEntitlementProvider`, M4-T18), the account's paid state;
-/// - the account's "Do not show again" of the welcome (`WelcomeSetting`, M2-T124);
+/// - that the account has seen the welcome (`WelcomeSetting`, M2-T124, M14-T10);
 /// - the held placement events (`PlacementEventBatcher`, M4-T28), which name no account but were to be sent with its
 ///   token.
 ///
@@ -25,10 +25,12 @@ struct AccountLocalData: Sendable {
     let labelPhotos: LabelPhotoFolders
     let brewPhotos: BrewPhotoFolders
     let catalogueImages: URL?
+    /// The kept looks of CoffeeDB pictures (M14-T59), a folder in Caches, nil when the system has none.
+    let catalogueBagLooks: URL?
     let exports: ExportFileStore
     /// Forgets the cached entitlement; the app's defaults in the app, a recorder in tests.
     let forgetEntitlement: @Sendable () -> Void
-    /// Where the welcome's "Do not show again" is kept (M2-T124).
+    /// Where "the welcome was seen" is kept (M2-T124, M14-T10).
     let welcome: WelcomeSetting
     /// Forgets the held placement events (M4-T28); the app's defaults in the app, a recorder in tests.
     let forgetPlacementEvents: @Sendable () -> Void
@@ -38,6 +40,7 @@ struct AccountLocalData: Sendable {
         labelPhotos: LabelPhotoFolders = .standard,
         brewPhotos: BrewPhotoFolders = .standard,
         catalogueImages: URL? = CatalogueImageCache.standardDirectory,
+        catalogueBagLooks: URL? = CatalogueBagLookCache.standardDirectory,
         exports: ExportFileStore = ExportFileStore(),
         forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() },
         welcome: WelcomeSetting = .standard,
@@ -47,6 +50,7 @@ struct AccountLocalData: Sendable {
         self.labelPhotos = labelPhotos
         self.brewPhotos = brewPhotos
         self.catalogueImages = catalogueImages
+        self.catalogueBagLooks = catalogueBagLooks
         self.exports = exports
         self.forgetEntitlement = forgetEntitlement
         self.welcome = welcome
@@ -70,7 +74,7 @@ struct AccountLocalData: Sendable {
     /// other accounts' stores and folders stay.
     func remove(_ account: AccountID) throws {
         var firstError: (any Error)?
-        welcome.setHidden(false, for: account)
+        welcome.setSeen(false, for: account)
         for url in try storeFiles(of: account) {
             do {
                 try AccountLocalData.removeIfPresent(url)
@@ -100,6 +104,10 @@ struct AccountLocalData: Sendable {
         if let catalogueImages {
             try? FileManager.default.removeItem(at: catalogueImages)
         }
+        if let catalogueBagLooks {
+            try? FileManager.default.removeItem(at: catalogueBagLooks)
+        }
+        HighlightKeeper.standard?.remove()
         exports.removeAll()
         forgetEntitlement()
         forgetPlacementEvents()

@@ -45,7 +45,7 @@ describe('the generated history', () => {
     expect([...methods].sort()).toEqual([...MethodSchema.options].sort());
   });
 
-  it('triggers every plausibility rule, and some beans have 5 raters and some do not', () => {
+  it('triggers every plausibility rule, and some beans have 3 raters and some do not', () => {
     const { counts } = fixture.expected.result;
     for (const id of REASON_IDS) expect(counts.reasons[id], id).toBeGreaterThan(0);
     expect(counts.brews_counted).toBeGreaterThan(5_000);

@@ -64,4 +64,4 @@ Open items are also tracked as GitHub issues with the label `human` (since 2026-
 2. Fix version 1 of the criteria and the flavour vocabulary.
 3. Build the free tier end to end: scan, shelf, brew, rate, sync.
 4. Ship to TestFlight; measure scan coverage and time per log.
-5. Add aggregation and the paid tier once the first beans pass the 5-rater threshold.
+5. Add aggregation and the paid tier once the first beans pass the 3-rater threshold.

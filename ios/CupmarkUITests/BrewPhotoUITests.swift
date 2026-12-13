@@ -56,7 +56,7 @@ final class BrewPhotoUITests: XCTestCase {
     /// not land is tried again after scrolling once more.
     @MainActor
     private func addFixturePhoto(_ app: XCUIApplication, expecting count: Int) {
-        let expected = "Brew photos, \(count) of 6"
+        let expected = "Photos of this brew, \(count) of 6"
         for attempt in 1...3 {
             let pick = app.buttons["brew-photo-pick"]
             XCTAssertTrue(scrollToMiddle(pick, in: app), "the picker button is not in view (attempt \(attempt))")
@@ -127,7 +127,7 @@ final class BrewPhotoUITests: XCTestCase {
         XCTAssertTrue(again.waitForExistence(timeout: 5), "the confirmation did not appear the second time")
         again.tap()
         waitUntilGone(element("brew-photo-thumbnail", in: app))
-        XCTAssertEqual(element("brew-photos-summary", in: app).label, "Brew photos, 0 of 6")
+        XCTAssertEqual(element("brew-photos-summary", in: app).label, "Photos of this brew, 0 of 6")
         XCTAssertTrue(element("brew-photos-empty", in: app).exists)
 
         // Part two, on the same screen: six photos, then the add control is disabled and says why.
@@ -147,6 +147,6 @@ final class BrewPhotoUITests: XCTestCase {
         waitUntilGone(sentence)
         let summary = element("brew-photos-summary", in: app)
         UITestKit.scrollToTop(app, until: summary)
-        XCTAssertEqual(summary.label, "Brew photos, 6 of 6", "the tap added a photo")
+        XCTAssertEqual(summary.label, "Photos of this brew, 6 of 6", "the tap added a photo")
     }
 }

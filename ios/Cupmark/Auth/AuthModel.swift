@@ -77,6 +77,8 @@ final class AuthModel {
     /// Forgets the cached entitlement at every sign-out (M4-T18, M4-T19), so the device keeps no
     /// paid state of an account that is not signed in.
     private let forgetEntitlement: @Sendable () -> Void
+    /// Deletes the kept looks of CoffeeDB pictures at sign-out (M14-T59).
+    private let forgetCatalogueBagLooks: @Sendable () -> Void
     /// Not shown anywhere, so not observed.
     @ObservationIgnored private var started = false
 
@@ -86,13 +88,15 @@ final class AuthModel {
         session: AuthSession,
         authenticator: any WebAuthenticator,
         makeRequest: @escaping @Sendable (HostedUI) throws -> AuthorizationRequest = { try AuthorizationRequest.make(hostedUI: $0) },
-        forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() }
+        forgetEntitlement: @escaping @Sendable () -> Void = { ServerEntitlementProvider.forgetCachedEntitlement() },
+        forgetCatalogueBagLooks: @escaping @Sendable () -> Void = { CatalogueBagLookCache.removeAll() }
     ) {
         self.hostedUI = hostedUI
         self.session = session
         self.authenticator = authenticator
         self.makeRequest = makeRequest
         self.forgetEntitlement = forgetEntitlement
+        self.forgetCatalogueBagLooks = forgetCatalogueBagLooks
     }
 
     /// The model of the built stage: Cognito over HTTPS, the Keychain, the system web sheet.
@@ -189,6 +193,7 @@ final class AuthModel {
     func signOut(reason: Failure?) async {
         await session.signOut()
         forgetEntitlement()
+        forgetCatalogueBagLooks()
         if phase != .signingIn {
             phase = .signedOut
             failure = reason

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  TEMPLATE of the launchd job for the nightly full UI run (M2-T197, ADR 0075).
+  It is not installed by anything in this repository: scripts/nightly/README.md says how.
+  Replace __HOME__ (the home folder), __REPO__ (the main checkout of the repository) and
+  __NODE_BIN__ (the folder that holds `node`) before copying it to
+  ~/Library/LaunchAgents/app.cupmark.nightly-ui.plist.
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>app.cupmark.nightly-ui</string>
+  <!-- The copy inside the nightly checkout: it is always the script of origin/main,
+       whatever branch the main checkout is on. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>__HOME__/.cupmark/nightly/checkout/scripts/nightly/full-ui-run.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>__NODE_BIN__:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>CUPMARK_NIGHTLY_DIR</key>
+    <string>__HOME__/.cupmark/nightly</string>
+    <key>CUPMARK_NIGHTLY_REPO</key>
+    <string>__REPO__</string>
+  </dict>
+  <!-- 02:30 every night. A Mac that sleeps then runs the job at its next wake. -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>2</integer>
+    <key>Minute</key>
+    <integer>30</integer>
+  </dict>
+  <key>RunAtLoad</key>
+  <false/>
+  <!-- No ProcessType key: "Background" would throttle the build and the simulator. -->
+  <!-- What the script itself prints (the summary); the run's log is under logs/. -->
+  <key>StandardOutPath</key>
+  <string>__HOME__/.cupmark/nightly/launchd.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/.cupmark/nightly/launchd.err.log</string>
+</dict>
+</plist>

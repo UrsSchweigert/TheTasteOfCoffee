@@ -50,7 +50,8 @@ interface Fixture {
   audiences: string[];
   trust: unknown;
   policyNames: string[];
-  policy: unknown;
+  /** Inline policy documents by name; a missing name answers NoSuchEntity (exit 254), as IAM does. */
+  policies: Record<string, unknown>;
   attached: unknown[];
   role: Json;
 }
@@ -64,8 +65,8 @@ function matching(): Fixture {
     // Shared with other projects: it may list other audiences as well.
     audiences: ['sigstore', 'sts.amazonaws.com'],
     trust: JSON.parse(JSON.stringify(role.AssumeRolePolicyDocument).replace(/("[^"]*:environment:dev"),("[^"]*:environment:prod")/, '$2,$1')) as unknown,
-    policyNames: [policies[0]?.PolicyName ?? ''],
-    policy: policies[0]?.PolicyDocument,
+    policyNames: policies.map((p) => p.PolicyName),
+    policies: Object.fromEntries(policies.map((p) => [p.PolicyName, p.PolicyDocument])),
     attached: [],
     // The live description (hand-made role, 2026-11-26); no PermissionsBoundary, as IAM answers.
     role: { RoleName: 'CupmarkGitHubDeploy', Path: '/', MaxSessionDuration: 3600, Description: LIVE_DESCRIPTION, PermissionsBoundary: null, Tags: null },
@@ -91,7 +92,9 @@ case "$*" in
   *"get-role --role-name CupmarkGitHubDeploy --query Role.AssumeRolePolicyDocument "*) cat "${f('trust', fixture.trust)}" ;;
   *"get-role --role-name CupmarkGitHubDeploy --query Role.{"*) cat "${f('role', fixture.role)}" ;;
   *"list-role-policies --role-name CupmarkGitHubDeploy "*) cat "${f('names', fixture.policyNames)}" ;;
-  *"get-role-policy --role-name CupmarkGitHubDeploy --policy-name AssumeCdkBootstrapRoles "*) cat "${f('policy', fixture.policy)}" ;;
+${Object.entries(fixture.policies)
+  .map(([name, doc]) => `  *"get-role-policy --role-name CupmarkGitHubDeploy --policy-name ${name} "*) cat "${f(`policy-${name}`, doc)}" ;;\n`)
+  .join('')}  *"get-role-policy --role-name CupmarkGitHubDeploy --policy-name "*) echo "An error occurred (NoSuchEntity)" >&2; exit 254 ;;
   *"list-attached-role-policies --role-name CupmarkGitHubDeploy "*) cat "${f('attached', fixture.attached)}" ;;
   *) echo "unexpected aws call: $*" >&2; exit 99 ;;
 esac
@@ -120,6 +123,8 @@ describe('check-github-deploy-role.sh', () => {
   it('passes a role that matches the import template, with the subjects in another order', () => {
     const run = runCheck(matching());
     expect(run.status, run.stdout + run.stderr).toBe(0);
+    expect(run.stdout).toContain('OK         inline policy AssumeCdkBootstrapRoles');
+    expect(run.stdout).toContain('OK         inline policy UploadCupmarkSiteFiles');
     expect(run.stdout).toContain('The role matches the import template.');
     expect(run.stdout).not.toContain('DIFFERENT');
     expect(run.stdout).toContain('OK         GitHub OIDC provider audience (ClientIDList contains sts.amazonaws.com)');
@@ -164,8 +169,18 @@ describe('check-github-deploy-role.sh', () => {
       f.audiences = ['sts.amazonaws.com.example.com', 'STS.amazonaws.com'];
     }, 'GitHub OIDC provider audience'],
     ['a wildcard bootstrap role in the policy', (f) => {
-      f.policy = JSON.parse(JSON.stringify(f.policy).replace(/cdk-cupmark-lookup-role-[^"]*/, 'cdk-cupmark-*')) as unknown;
+      f.policies.AssumeCdkBootstrapRoles = JSON.parse(JSON.stringify(f.policies.AssumeCdkBootstrapRoles).replace(/cdk-cupmark-lookup-role-[^"]*/, 'cdk-cupmark-*')) as unknown;
     }, 'inline policy AssumeCdkBootstrapRoles'],
+    ['the site upload policy not applied yet (M18-T8)', (f) => {
+      f.policyNames = f.policyNames.filter((n) => n !== 'UploadCupmarkSiteFiles');
+      delete f.policies.UploadCupmarkSiteFiles;
+    }, 'inline policy UploadCupmarkSiteFiles'],
+    ['a site upload policy on every Cupmark bucket', (f) => {
+      f.policies.UploadCupmarkSiteFiles = JSON.parse(JSON.stringify(f.policies.UploadCupmarkSiteFiles).replaceAll('cupmark-*-site-*', 'cupmark-*')) as unknown;
+    }, 'inline policy UploadCupmarkSiteFiles'],
+    ['a site upload policy that may also read objects', (f) => {
+      f.policies.UploadCupmarkSiteFiles = JSON.parse(JSON.stringify(f.policies.UploadCupmarkSiteFiles).replace('"s3:DeleteObject"', '"s3:DeleteObject","s3:GetObject"')) as unknown;
+    }, 'inline policy UploadCupmarkSiteFiles'],
     ['a second inline policy', (f) => {
       f.policyNames = [...f.policyNames, 'Extra'];
     }, 'inline policy names'],

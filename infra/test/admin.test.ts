@@ -10,6 +10,8 @@ import {
   ADMIN_READ_ROUTES,
   OPERATOR_OUTPUTS,
 } from '../src/admin.ts';
+import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
+import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
 import { STAGES } from '../src/config.ts';
 import type { StageName } from '../src/config.ts';
 import { FORBIDDEN_FOR_TEST } from './admin-forbidden.ts';
@@ -176,13 +178,15 @@ describe.each(STAGES)('stage %s', (stage) => {
     });
 
     it('is attached to every admin route, none is open, and no admin route is on the app API', () => {
-      expect(routes).toHaveLength(ADMIN_READ_ROUTES.length);
+      expect(routes).toHaveLength(ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length);
       const authorizerId = authorizers[0]?.[0];
       for (const [, r] of routes) {
         expect(r.Properties.AuthorizationType, String(r.Properties.RouteKey)).toBe('JWT');
         expect((r.Properties.AuthorizerId as Json).Ref).toBe(authorizerId);
       }
-      expect(routes.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(ADMIN_READ_ROUTES.map((p) => `GET ${p}`).sort());
+      expect(routes.map(([, r]) => r.Properties.RouteKey).sort()).toEqual(
+        [...ADMIN_READ_ROUTES.map((p) => `GET ${p}`), ...CAPTURE_ROUTES.map((r) => `${r.method} ${r.path}`), ...HIGHLIGHT_ADMIN_ROUTES.map((r) => `${r.method} ${r.path}`)].sort(),
+      );
       const appRoutes = ofType('AWS::ApiGatewayV2::Route').filter(([, r]) => (r.Properties.ApiId as Json).Ref === appApiId);
       for (const [, r] of appRoutes) expect(String(r.Properties.RouteKey)).not.toContain('/admin/');
     });
@@ -191,7 +195,8 @@ describe.each(STAGES)('stage %s', (stage) => {
   describe('the admin API', () => {
     it('is an HTTP API with its own $default stage, throttling and automatic deploys', () => {
       expect(api.Properties.ProtocolType).toBe('HTTP');
-      expect(api.Properties.CorsConfiguration).toBeUndefined();
+      // CORS names the page's origin only (admin-site.test.ts).
+      expect((api.Properties.CorsConfiguration as Json).AllowOrigins).toHaveLength(1);
       const stages = ofType('AWS::ApiGatewayV2::Stage').filter(([, s]) => (s.Properties.ApiId as Json).Ref === apiId);
       expect(stages).toHaveLength(1);
       const props = stages[0]?.[1].Properties ?? {};
@@ -209,10 +214,10 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(ofType('AWS::Logs::LogGroup').map(([, g]) => g.Properties.LogGroupName)).not.toContain(`/cupmark/${stage}/admin-api-access`);
     });
 
-    it('integrates only the admin read function', () => {
+    it('integrates only the admin read, capture and highlight functions (test/admin-capture.test.ts)', () => {
       const integrations = ofType('AWS::ApiGatewayV2::Integration').filter(([, i]) => (i.Properties.ApiId as Json).Ref === apiId);
-      expect(integrations).toHaveLength(1);
-      expect(JSON.stringify(integrations[0]?.[1].Properties.IntegrationUri)).toContain(fnId);
+      expect(integrations).toHaveLength(3);
+      expect(integrations.filter(([, i]) => JSON.stringify(i.Properties.IntegrationUri).includes(fnId))).toHaveLength(1);
     });
 
     it('exports the pool id, the client id, the domain and the API URL', () => {
@@ -275,9 +280,15 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(formatViolations(checkApp(testApp({ context: { stage } }).app))).toBe('');
     });
 
-    it('holds no fixed-fee resource: no WAF, CloudFront, Route 53, KMS key, Secrets Manager, NAT, VPC endpoint or provisioned concurrency', () => {
+    it('holds no fixed-fee resource: no WAF, Route 53, other CloudFront types, KMS key, Secrets Manager, NAT, VPC endpoint or provisioned concurrency', () => {
       const types = new Set(all.map(([, r]) => r.Type));
-      for (const prefix of ['AWS::WAF', 'AWS::CloudFront', 'AWS::Route53', 'AWS::KMS', 'AWS::SecretsManager', 'AWS::EC2', 'AWS::RDS', 'AWS::ElastiCache', 'AWS::OpenSearch']) {
+      // CloudFront is allowed for the page's hosting only (M4-T39, admin-site.test.ts).
+      expect([...types].filter((x) => x.startsWith('AWS::CloudFront')).sort()).toEqual([
+        'AWS::CloudFront::Distribution',
+        'AWS::CloudFront::OriginAccessControl',
+        'AWS::CloudFront::ResponseHeadersPolicy',
+      ]);
+      for (const prefix of ['AWS::WAF', 'AWS::Route53', 'AWS::KMS', 'AWS::SecretsManager', 'AWS::EC2', 'AWS::RDS', 'AWS::ElastiCache', 'AWS::OpenSearch']) {
         expect([...types].filter((x) => x.startsWith(prefix)), prefix).toEqual([]);
       }
       expect(JSON.stringify(t.Resources)).not.toContain('ProvisionedConcurrencyConfig');

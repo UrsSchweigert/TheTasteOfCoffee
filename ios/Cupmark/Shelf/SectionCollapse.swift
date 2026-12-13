@@ -26,8 +26,8 @@ struct CollapsibleSectionHeader: View {
     /// The title's text style: `.title3`, the one size of all title-screen headers (M2-T88).
     var titleStyle: Font.TextStyle = .title3
     let isExpanded: Bool
-    /// An art icon shown before the chevron, or nil.
-    var icon: String?
+    /// An art icon (cream, plate family) shown before the chevron, or nil.
+    var icon: Theme.Icon?
     /// An explanation icon in the header plate, right of the art icon and before the chevron (M2-T116, M2-T120). It is not inside the header's button
     /// (a button in a button does not take its own tap in a list row): it is drawn over a gap the button leaves.
     var info: InfoSpec?
@@ -39,11 +39,7 @@ struct CollapsibleSectionHeader: View {
             ThemeSectionHeader(title: title, titleStyle: titleStyle, singleLine: true) {
                 HStack(spacing: 8) {
                     if let icon {
-                        Image(decorative: icon)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(width: 28, height: 28)
-                            .allowsHitTesting(false)
+                        ThemeIcon(.art(icon), family: .plate(.disc))
                     }
                     if info != nil {
                         // The gap for the info icon, which is placed on it by `overlayPreferenceValue` below.
@@ -70,7 +66,7 @@ struct CollapsibleSectionHeader: View {
             GeometryReader { proxy in
                 if let anchor, let info {
                     let slot = proxy[anchor]
-                    InfoButton(info.text, identifier: info.identifier, subject: title)
+                    InfoButton(info.text, identifier: info.identifier, subject: title, more: info.more)
                         .frame(width: slot.width, height: slot.height)
                         .position(x: slot.midX, y: slot.midY)
                 }
@@ -122,5 +118,41 @@ struct FinishedSubheader: View {
         .accessibilityHint(Text(L10n.shelfSectionHint))
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("shelf-finished-header")
+    }
+}
+
+/// The header of a group nested inside a card of the bag screen (M2-T182: "Details" with the bars inside "My brews"):
+/// a lighter row on the card itself (not the marble plate of a section header), so it reads as a part of the group
+/// around it. One button of at least 44 points; VoiceOver reads the title, the button trait and the value "Expanded"
+/// or "Collapsed". Colours: `TextPrimary` and `Accent` on `Surface` (no new pairing).
+struct NestedGroupHeader: View {
+    let title: LocalizedStringKey
+    let isExpanded: Bool
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Text(title)
+                    .font(Theme.titleFont(.headline))
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .rotationEffect(.degrees(isExpanded ? 0 : -90))
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .minimumTapTarget()
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(isExpanded ? L10n.shelfSectionExpanded : L10n.shelfSectionCollapsed))
+        .accessibilityHint(Text(L10n.shelfSectionHint))
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier(identifier)
     }
 }

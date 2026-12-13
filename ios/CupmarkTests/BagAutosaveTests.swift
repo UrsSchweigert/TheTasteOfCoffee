@@ -105,7 +105,7 @@ final class BagAutosaveTests: XCTestCase {
             model.setAttribute(model.attributeID(for: field), for: field)
         }
         let current = try XCTUnwrap(entry.bean)
-        model.chooseBean(ShelfBeanChoice(id: current.localID, summary: ShelfBeanSummary(current)))
+        XCTAssertFalse(try harness.store.changeCoffee(of: entry, to: current), "the same coffee writes nothing")
         model.refresh()
 
         XCTAssertEqual(counter.count, 0, "no save at all")
@@ -114,6 +114,28 @@ final class BagAutosaveTests: XCTestCase {
         XCTAssertNil(model.failure)
         XCTAssertFalse(model.canSave, "a stored bag has no Save")
         XCTAssertNil(model.save())
+    }
+
+    /// The purchase date and the roast date are shown once, in "Information" (M2-T179): each one set there writes once
+    /// and queues one update.
+    func testTheDatesSetFromInformationWriteOnceAndQueueOneUpdate() throws {
+        let harness = try makeHarness()
+        let entry = try syncedBag(harness)
+        let counter = SaveCounter(harness.store)
+        let model = try editor(entry, harness.store)
+
+        model.setPurchaseDate(try date("2026-11-22"))
+        XCTAssertEqual(counter.count, 1, "one save")
+        XCTAssertEqual(entry.purchaseDate, try StoreFixtures.day("2026-11-22"))
+        XCTAssertEqual(try queue(harness.store), ["update shelf_entry"])
+
+        model.setHasRoastDate(true)
+        XCTAssertTrue(model.hasRoastDate)
+        model.setRoastDate(try date("2026-11-15"))
+        XCTAssertEqual(entry.roastDate, try StoreFixtures.day("2026-11-15"))
+        model.setHasRoastDate(false)
+        XCTAssertNil(entry.roastDate)
+        XCTAssertEqual(try queue(harness.store), ["update shelf_entry"], "the changes stay one operation")
     }
 
     // MARK: - Each change at once
@@ -145,7 +167,9 @@ final class BagAutosaveTests: XCTestCase {
         model.setAttribute(process.rawValue, for: .process)
         XCTAssertEqual(entry.attributeOverrideIDs.process, process.rawValue)
         XCTAssertEqual(try queue(harness.store), ["update shelf_entry"], "changes in a row stay one operation")
-        model.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
+        // The coffee change is the store's (the bag screen has no control for it since M2-T189).
+        XCTAssertTrue(try harness.store.changeCoffee(of: entry, to: other))
+        model.refresh()
         XCTAssertEqual(entry.bean?.localID, other.localID)
         XCTAssertEqual(try queue(harness.store), ["change_bean shelf_entry"], "the unsent update becomes the change")
         model.setHasRoastDate(false)

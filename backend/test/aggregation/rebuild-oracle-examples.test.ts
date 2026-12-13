@@ -1,6 +1,6 @@
 // Explicit examples of M3-T6 that are not properties: the three rules for which "a rejected
 // brew leaves the output equal to a history without it" does NOT hold (bag dose, straight-lining,
-// daily cap), and the 4-versus-5 rater boundaries of the method and price band lists. Each
+// daily cap), and the 2-versus-3 rater boundaries of the method and price band lists. Each
 // expected number is written out; the oracle is run alongside as a second opinion.
 import { describe, expect, it } from 'vitest';
 import { WEIGHT_DENOMINATOR } from '../../src/aggregation/config.ts';
@@ -116,7 +116,7 @@ describe('daily cap: a cap reject still used the bag in rule 6 (rule 6 runs befo
   });
 });
 
-describe('the 4-versus-5 rater boundary of the method and price band lists', () => {
+describe('the 2-versus-3 rater boundary of the method and price band lists', () => {
   interface Rater {
     readonly user: string;
     /** One cup per method listed, on the same day. */
@@ -146,30 +146,32 @@ describe('the 4-versus-5 rater boundary of the method and price band lists', () 
   };
   const users = (n: number): string[] => Array.from({ length: n }, (_, i) => `u${String(i + 1)}`);
 
-  it('method: 4 + 1 gives no method list, 5 + 0 gives one, 3 + 2 gives none; a user with both methods counts in both', () => {
+  it('method: 2 + 1 gives no method list, 3 + 0 and 4 + 0 give one, 2 + 2 gives none; a user with both methods counts in both', () => {
     const split = (v60: number, espresso: number): RebuildInput => crowd([...users(v60).map((user) => ({ user, methods: ['v60' as const] })), ...users(v60 + espresso).slice(v60).map((user) => ({ user, methods: ['espresso' as const] }))]);
-    expect(lists(split(4, 1))).toEqual(['all']);
-    expect(lists(split(3, 2))).toEqual(['all']);
-    expect(lists(split(5, 0))).toEqual(['all', 'method/v60']);
-    // 4 users with v60 only, a fifth with both: v60 has 5 raters, espresso has 1.
-    const both = crowd([...users(4).map((user) => ({ user, methods: ['v60' as const] })), { user: 'u5', methods: ['v60' as const, 'espresso' as const] }]);
+    expect(lists(split(2, 0))).toEqual([]);
+    expect(lists(split(2, 1))).toEqual(['all']);
+    expect(lists(split(2, 2))).toEqual(['all']);
+    expect(lists(split(3, 0))).toEqual(['all', 'method/v60']);
+    expect(lists(split(4, 0))).toEqual(['all', 'method/v60']);
+    // 2 users with v60 only, a third with both: v60 has 3 raters, espresso has 1.
+    const both = crowd([...users(2).map((user) => ({ user, methods: ['v60' as const] })), { user: 'u3', methods: ['v60' as const, 'espresso' as const] }]);
     expect(lists(both)).toEqual(['all', 'method/v60']);
-    // All five raters of the bean exist in every case, so the aggregate item is there at 4 as well.
-    expect(rebuild(split(4, 1)).aggregates.filter((i) => i.method === undefined).map((i) => i.raters)).toEqual([5]);
+    // All three raters of the bean exist in the split case, so the aggregate item has them all.
+    expect(rebuild(split(2, 1)).aggregates.filter((i) => i.method === undefined).map((i) => i.raters)).toEqual([3]);
   });
 
-  it('price band: 4 raters in a band give no band list, 5 do; a fifth rater in another band or without a band does not help', () => {
+  it('price band: 2 raters in a band give no band list, 3 and 4 do; a third rater in another band or without a band does not help', () => {
     const inBand = (n: number, band: PriceBand): Rater[] => users(n).map((user) => ({ user, methods: ['v60' as const], band }));
-    expect(lists(crowd([...inBand(4, 'from_15_to_30'), { user: 'u5', methods: ['v60'], band: 'from_30_to_45' }]))).toEqual(['all', 'method/v60']);
-    expect(lists(crowd([...inBand(4, 'from_15_to_30'), { user: 'u5', methods: ['v60'] }]))).toEqual(['all', 'method/v60']);
-    expect(lists(crowd(inBand(5, 'from_15_to_30')))).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
-    // Six raters, 5 in one band and 1 in another: only the band with 5 has a list.
-    expect(lists(crowd([...inBand(5, 'from_15_to_30'), { user: 'u6', methods: ['v60'], band: 'from_45_to_60' }]))).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
-    // A user who also bought the bean in a second band counts as a rater of both bands: 4 + u5 in band X with a second entry in Y gives X 5 raters, Y 1.
-    const second = crowd([...inBand(4, 'from_15_to_30'), { user: 'u5', methods: ['v60'], band: 'from_15_to_30', second: 'from_30_to_45' }]);
+    expect(lists(crowd([...inBand(2, 'from_15_to_30'), { user: 'u3', methods: ['v60'], band: 'from_30_to_45' }]))).toEqual(['all', 'method/v60']);
+    expect(lists(crowd([...inBand(2, 'from_15_to_30'), { user: 'u3', methods: ['v60'] }]))).toEqual(['all', 'method/v60']);
+    for (const n of [3, 4]) expect(lists(crowd(inBand(n, 'from_15_to_30')))).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
+    // Four raters, 3 in one band and 1 in another: only the band with 3 has a list.
+    expect(lists(crowd([...inBand(3, 'from_15_to_30'), { user: 'u4', methods: ['v60'], band: 'from_45_to_60' }]))).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
+    // A user who also bought the bean in a second band counts as a rater of both bands: 2 + u3 in band X with a second entry in Y gives X 3 raters, Y 1.
+    const second = crowd([...inBand(2, 'from_15_to_30'), { user: 'u3', methods: ['v60'], band: 'from_15_to_30', second: 'from_30_to_45' }]);
     expect(lists(second)).toEqual(['all', 'method/v60', 'price_band/from_15_to_30']);
-    // And with the second band held by 5 users, both bands are listed: 5 users in X, of whom all 5 also have a Y entry.
-    const both = crowd(users(5).map((user) => ({ user, methods: ['v60' as const], band: 'from_15_to_30' as const, second: 'from_30_to_45' as const })));
+    // And with the second band held by 3 users, both bands are listed.
+    const both = crowd(users(3).map((user) => ({ user, methods: ['v60' as const], band: 'from_15_to_30' as const, second: 'from_30_to_45' as const })));
     expect(lists(both)).toEqual(['all', 'method/v60', 'price_band/from_15_to_30', 'price_band/from_30_to_45']);
   });
 });

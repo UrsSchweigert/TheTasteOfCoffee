@@ -65,7 +65,7 @@ struct LabelPhotoUploadSection: View {
         if model.noMorePhotos {
             notice(L10n.labelPhotoNoMorePhotos, symbol: .system("checkmark.circle"), identifier: "label-photo-no-more")
         } else if model.dailyLimitReached {
-            notice(L10n.labelPhotoDailyLimit, symbol: .art(Theme.Art.iconClock), identifier: "label-photo-daily-limit")
+            notice(L10n.labelPhotoDailyLimit, symbol: .art(Theme.Icon.clock), identifier: "label-photo-daily-limit")
         } else if model.canAddPhoto {
             switch availability {
             case .available:
@@ -172,7 +172,7 @@ struct LabelPhotoUploadSection: View {
                     Label {
                         Text(L10n.labelPhotoRemove)
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconTrash)
+                        ThemeGlyph(Theme.Icon.trash)
                             .accessibilityHidden(true)
                     }
                     .minimumTapTarget()
@@ -193,11 +193,9 @@ struct LabelPhotoUploadSection: View {
         } icon: {
             switch symbol {
             case .system(let name):
-                Image(systemName: name)
-                    .accessibilityHidden(true)
-            case .art(let name):
-                ThemeGlyph(name, side: 16, relativeTo: .footnote)
-                    .accessibilityHidden(true)
+                ThemeIcon(.system(name), family: .inline(.footnote))
+            case .art(let icon):
+                ThemeGlyph(icon, relativeTo: .footnote)
             }
         }
         .accessibilityElement(children: .combine)

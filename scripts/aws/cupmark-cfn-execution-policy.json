@@ -13,6 +13,7 @@
         "scheduler:*",
         "cloudwatch:*",
         "sns:*",
+        "sqs:*",
         "budgets:*",
         "ssm:*",
         "cloudformation:*"
@@ -30,6 +31,7 @@
         "arn:aws:scheduler:${REGION}:${ACCOUNT}:schedule-group/cupmark-*",
         "arn:aws:cloudwatch:${REGION}:${ACCOUNT}:alarm:cupmark-*",
         "arn:aws:sns:${REGION}:${ACCOUNT}:cupmark-*",
+        "arn:aws:sqs:${REGION}:${ACCOUNT}:cupmark-*",
         "arn:aws:budgets::${ACCOUNT}:budget/cupmark-*",
         "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/cupmark/*",
         "arn:aws:cloudformation:${REGION}:${ACCOUNT}:stack/cupmark-*/*"
@@ -51,49 +53,6 @@
       "Resource": "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/cdk-bootstrap/cupmark/version"
     },
     {
-      "Sid": "CupmarkIamRolesWithBoundary",
-      "Effect": "Allow",
-      "Action": [
-        "iam:CreateRole",
-        "iam:PutRolePolicy",
-        "iam:AttachRolePolicy",
-        "iam:DetachRolePolicy",
-        "iam:DeleteRolePolicy",
-        "iam:UpdateAssumeRolePolicy"
-      ],
-      "Resource": "arn:aws:iam::${ACCOUNT}:role/cupmark-*",
-      "Condition": {
-        "StringEquals": {
-          "iam:PermissionsBoundary": "arn:aws:iam::${ACCOUNT}:policy/CupmarkBoundary"
-        }
-      }
-    },
-    {
-      "Sid": "CupmarkIamOther",
-      "Effect": "Allow",
-      "Action": [
-        "iam:DeleteRole",
-        "iam:TagRole",
-        "iam:UntagRole",
-        "iam:GetRole",
-        "iam:GetRolePolicy",
-        "iam:ListRolePolicies",
-        "iam:ListAttachedRolePolicies",
-        "iam:PassRole",
-        "iam:CreatePolicy",
-        "iam:DeletePolicy",
-        "iam:GetPolicy",
-        "iam:CreatePolicyVersion",
-        "iam:DeletePolicyVersion",
-        "iam:ListPolicyVersions",
-        "iam:GetPolicyVersion"
-      ],
-      "Resource": [
-        "arn:aws:iam::${ACCOUNT}:role/cupmark-*",
-        "arn:aws:iam::${ACCOUNT}:policy/cupmark-*"
-      ]
-    },
-    {
       "Sid": "ServicesThatCannotBeNameScoped",
       "Effect": "Allow",
       "Action": [
@@ -103,16 +62,64 @@
       ],
       "Resource": "*",
       "Condition": {
-        "StringEquals": { "aws:RequestedRegion": "${REGION}" }
+        "StringEquals": {
+          "aws:RequestedRegion": "${REGION}"
+        }
       }
     },
     {
       "Sid": "DenyEverythingOutsideEuCentral1",
       "Effect": "Deny",
-      "NotAction": ["iam:*", "sts:*", "support:*", "budgets:*"],
+      "NotAction": [
+        "iam:*",
+        "sts:*",
+        "support:*",
+        "budgets:*",
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateOriginAccessControl",
+        "cloudfront:CreateResponseHeadersPolicy",
+        "cloudfront:GetDistribution",
+        "cloudfront:GetDistributionConfig",
+        "cloudfront:UpdateDistribution",
+        "cloudfront:DeleteDistribution",
+        "cloudfront:TagResource",
+        "cloudfront:UntagResource",
+        "cloudfront:ListTagsForResource",
+        "cloudfront:GetOriginAccessControl",
+        "cloudfront:GetOriginAccessControlConfig",
+        "cloudfront:UpdateOriginAccessControl",
+        "cloudfront:DeleteOriginAccessControl",
+        "cloudfront:GetResponseHeadersPolicy",
+        "cloudfront:GetResponseHeadersPolicyConfig",
+        "cloudfront:UpdateResponseHeadersPolicy",
+        "cloudfront:DeleteResponseHeadersPolicy",
+        "cloudfront:GetCachePolicy",
+        "cloudfront:GetOriginRequestPolicy",
+        "acm:ListCertificates",
+        "acm:DescribeCertificate",
+        "acm:GetCertificate",
+        "kms:DescribeKey",
+        "kms:CreateGrant"
+      ],
       "Resource": "*",
       "Condition": {
-        "StringNotEquals": { "aws:RequestedRegion": "${REGION}" }
+        "StringNotEquals": {
+          "aws:RequestedRegion": "${REGION}"
+        }
+      }
+    },
+    {
+      "Sid": "DenyKmsOutsideTheCertificateKeys",
+      "Effect": "Deny",
+      "Action": [
+        "kms:DescribeKey",
+        "kms:CreateGrant"
+      ],
+      "NotResource": "arn:aws:kms:us-east-1:${ACCOUNT}:key/*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestedRegion": "${REGION}"
+        }
       }
     },
     {
@@ -122,8 +129,17 @@
         "route53:*",
         "route53domains:*",
         "route53resolver:*",
-        "cloudfront:*",
-        "acm:*",
+        "acm:Request*",
+        "acm:Import*",
+        "acm:Delete*",
+        "acm:AddTags*",
+        "acm:RemoveTags*",
+        "acm:Update*",
+        "acm:Renew*",
+        "acm:Export*",
+        "acm:Put*",
+        "acm:Resend*",
+        "acm:Revoke*",
         "wafv2:*",
         "waf:*",
         "waf-regional:*",
@@ -135,9 +151,46 @@
         "kms:CreateKey",
         "ec2:CreateNatGateway",
         "ec2:CreateVpc*",
-        "lambda:PutProvisionedConcurrencyConfig"
+        "lambda:PutProvisionedConcurrencyConfig",
+        "cloudfront:CreateFunction",
+        "cloudfront:CreateAnycastIpList",
+        "cloudfront:CreateMonitoringSubscription",
+        "cloudfront:AssociateAlias",
+        "cloudfront:CreateRealtimeLogConfig",
+        "cloudfront:CreateKeyValueStore",
+        "cloudfront:CreateStreamingDistribution"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "DenyCloudFrontUntaggedCreate",
+      "Effect": "Deny",
+      "Action": [
+        "cloudfront:CreateDistribution",
+        "cloudfront:CreateDistributionWithTags"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:RequestTag/project": "cupmark"
+        }
+      }
+    },
+    {
+      "Sid": "DenyCloudFrontForeignDistributions",
+      "Effect": "Deny",
+      "Action": [
+        "cloudfront:UpdateDistribution",
+        "cloudfront:DeleteDistribution",
+        "cloudfront:TagResource",
+        "cloudfront:UntagResource"
+      ],
+      "Resource": "arn:aws:cloudfront::${ACCOUNT}:distribution/*",
+      "Condition": {
+        "StringNotEquals": {
+          "aws:ResourceTag/project": "cupmark"
+        }
+      }
     },
     {
       "Sid": "DenyExistingSharedResources",

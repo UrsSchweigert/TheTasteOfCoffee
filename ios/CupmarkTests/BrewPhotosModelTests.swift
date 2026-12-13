@@ -473,7 +473,7 @@ final class BrewPhotosModelTests: XCTestCase {
             }
             summaries.append(summary)
         }
-        XCTAssertEqual(summaries.first, "Brew photos, 2 of 6")
+        XCTAssertEqual(summaries.first, "Photos of this brew, 2 of 6")
         XCTAssertEqual(Set(summaries).count, summaries.count, "a language is not translated")
     }
 

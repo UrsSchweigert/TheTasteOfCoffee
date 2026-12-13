@@ -178,7 +178,7 @@ export async function createLabelPhotoUpload(
 ): Promise<LabelPhotoOutcome> {
   if (config === undefined) return NOT_CONFIGURED;
   const bean = await store.getBean(beanId);
-  if (bean === undefined || bean.status === 'rejected') return { result: empty(404), error: 'BeanNotFoundError' };
+  if (bean === undefined || bean.status === 'rejected' || bean.status === 'draft') return { result: empty(404), error: 'BeanNotFoundError' };
   if (bean.status !== 'unverified') return { result: empty(409), error: 'BeanNotUnverifiedError' };
   if ((await store.labelPhotoCount(user, beanId)) >= LABEL_PHOTOS_PER_BEAN) return { result: empty(409), error: 'LabelPhotoCapReachedError' };
   if (!(await store.countLabelPhotoUpload(user, config.dailyCap ?? LABEL_PHOTO_DAILY_CAP))) {

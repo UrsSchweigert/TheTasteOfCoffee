@@ -4,7 +4,7 @@ import SwiftUI
 /// coffee's name as the largest text, the coffee and its roaster with their credits (`CatalogueRecordSection`), the
 /// section "Details" with the picks prefilled from `prefill_attributes` and all editable (always open), the community
 /// line, the reference, and the bag's dates, size and price band. One button creates the bean and saves the bag
-/// (`CatalogueCoffeeConfirmModel`). No picture. Nothing is typed.
+/// (`CatalogueCoffeeConfirmModel`). The coffee's picture stands at the top when it has one (M7-T94). Nothing is typed.
 struct CatalogueCoffeeConfirmScreen: View {
     let flow: CataloguePickFlow
     let roaster: API.RoasterSummary
@@ -18,7 +18,7 @@ struct CatalogueCoffeeConfirmScreen: View {
         self.flow = flow
         self.roaster = roaster
         self.countryCode = countryCode
-        let bag = ShelfEntryEditorModel(mode: .addConfirming, store: flow.store, replacing: flow.shelf.replacing)
+        let bag = ShelfEntryEditorModel(mode: .addConfirming, store: flow.store)
         _model = State(initialValue: CatalogueCoffeeConfirmModel(coffee: coffee, bag: bag, client: flow.client))
     }
 
@@ -32,6 +32,13 @@ struct CatalogueCoffeeConfirmScreen: View {
 
     private var form: some View {
         Form {
+            if model.coffee.imageId != nil {
+                Section {
+                    CataloguePictureView(imageID: model.coffee.imageId, loader: flow.listContext.pictures, style: .confirm)
+                        .listRowInsets(EdgeInsets())
+                }
+                .listRowBackground(Color.clear)
+            }
             Section {
                 BagTitleView(
                     summary: ShelfBeanSummary(name: model.coffee.name, brand: nil, attributes: []),
@@ -96,7 +103,7 @@ struct CatalogueCoffeeConfirmScreen: View {
                     Label {
                         Text(ShelfEntryEditorScreen.message(for: bagFailure))
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("shelf-entry-error")
@@ -107,6 +114,7 @@ struct CatalogueCoffeeConfirmScreen: View {
         // The text inside the sections is smaller than their titles and the name (M2-T121).
         .font(BagTypeScale.text)
         .listSectionSpacing(.compact)
+        .seeThroughCards()
         .marbleScreen()
         .navigationTitle(Text(L10n.lookupTitle))
         .navigationBarTitleDisplayMode(.inline)
@@ -138,7 +146,7 @@ struct CatalogueCoffeeConfirmScreen: View {
             Label {
                 Text(CatalogueCoffeeConfirmScreen.message(for: failure))
             } icon: {
-                ThemeGlyph(failure == .coffeeGone || failure == .beanUnavailable ? Theme.Art.iconCloudSlash : Theme.Art.iconWarning)
+                ThemeGlyph(failure == .coffeeGone || failure == .beanUnavailable ? Theme.Icon.cloudSlash : Theme.Icon.warning)
                     .accessibilityHidden(true)
             }
             .accessibilityIdentifier("catalogue-confirm-error")

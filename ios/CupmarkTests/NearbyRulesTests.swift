@@ -225,11 +225,20 @@ final class NearbyRulesTests: XCTestCase {
     }
 
     func testThePromptIsDueOnlyOnceAndOnlyWhenSwitchedOnAndUndetermined() {
-        XCTAssertTrue(NearbySectionState.shouldAsk(isShown: true, authorization: .notDetermined, alreadyAsked: false))
-        XCTAssertFalse(NearbySectionState.shouldAsk(isShown: true, authorization: .notDetermined, alreadyAsked: true))
-        XCTAssertFalse(NearbySectionState.shouldAsk(isShown: false, authorization: .notDetermined, alreadyAsked: false))
-        XCTAssertFalse(NearbySectionState.shouldAsk(isShown: true, authorization: .denied, alreadyAsked: false))
-        XCTAssertFalse(NearbySectionState.shouldAsk(isShown: true, authorization: .allowed, alreadyAsked: false))
+        // M14-T8: false until the tap, in every state.
+        for isShown in [true, false] {
+            for authorization in [NearbyAuthorization.notDetermined, .denied, .allowed] {
+                XCTAssertFalse(
+                    NearbySectionState.shouldAsk(isShown: isShown, authorization: authorization, tapped: false),
+                    "asked without a tap: shown \(isShown), \(authorization)"
+                )
+            }
+        }
+        // After the tap: only while the section is on and the status is still undetermined.
+        XCTAssertTrue(NearbySectionState.shouldAsk(isShown: true, authorization: .notDetermined, tapped: true))
+        XCTAssertFalse(NearbySectionState.shouldAsk(isShown: false, authorization: .notDetermined, tapped: true))
+        XCTAssertFalse(NearbySectionState.shouldAsk(isShown: true, authorization: .denied, tapped: true))
+        XCTAssertFalse(NearbySectionState.shouldAsk(isShown: true, authorization: .allowed, tapped: true))
     }
 
     func testAStripFromAResult() {

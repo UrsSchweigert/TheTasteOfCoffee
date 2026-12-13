@@ -75,7 +75,7 @@ struct BeanEntryScreen: View {
             )
         } else if case .savedOffline = model.state {
             // Saved on the device while offline (M2-T25): the outbox creates it later.
-            ThemeMessageCard(icon: Theme.Art.iconClock, title: L10n.beanEntrySavedOfflineTitle) {
+            ThemeMessageCard(icon: Theme.Icon.clock, title: L10n.beanEntrySavedOfflineTitle) {
                 VStack(spacing: 8) {
                     Text(L10n.beanEntrySavedOfflineMessage)
                     if model.picksNotKept {
@@ -100,7 +100,6 @@ struct BeanEntryScreen: View {
             vocabulary: vocabulary,
             language: language,
             isEmbedded: true,
-            replacing: shelf.replacing,
             onFinished: { [model] localID in
                 if let localID {
                     // The photo of the describe screen becomes the bag's own photo on the device (M2-T129), written
@@ -192,7 +191,7 @@ struct BeanEntryScreen: View {
                                 .font(.footnote)
                         }
                     } icon: {
-                        ThemeGlyph(failure == .rejected || failure == .noStore ? Theme.Art.iconWarning : Theme.Art.iconCloudSlash)
+                        ThemeGlyph(failure == .rejected || failure == .noStore ? Theme.Icon.warning : Theme.Icon.cloudSlash)
                             .accessibilityHidden(true)
                     }
                     .accessibilityElement(children: .combine)

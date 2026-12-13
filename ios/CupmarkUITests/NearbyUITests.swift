@@ -25,7 +25,7 @@ final class NearbyUITests: XCTestCase {
     func testWithoutTheArgumentTheSectionIsOff() throws {
         let app = launch(nil)
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-all-bags"], in: app, attempts: 25), "the end of the list is reachable")
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists)
         XCTAssertFalse(app.buttons["nearby-permission-button"].exists)
     }
@@ -52,15 +52,15 @@ final class NearbyUITests: XCTestCase {
 
         // The coffee shops are the strip under the roasters.
         let shop = tile("Fixture Cafe A", in: app)
-        XCTAssertTrue(shop.waitForExistence(timeout: 10))
-        XCTAssertTrue(UITestKit.scrollUntilHittable(shop, in: app))
+        // The list builds only the rows near the window, so on a short phone the shop strip is built by scrolling to it.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(shop, in: app), "the coffee shop strip is not in reach")
         XCTAssertLessThan(tile("Fixture Cafe A", in: app).frame.minX, tile("Fixture Cafe C", in: app).frame.minX)
         XCTAssertLessThan(tile("Fixture Cafe C", in: app).frame.minX, tile("Fixture Cafe B", in: app).frame.minX)
 
         // Above the bag sections: with the bags header in reach, the coffee shop strip's heading is above it and
         // the roaster strip's heading above that (the list builds only the rows near the window).
-        let bags = app.buttons["shelf-bags-header"]
-        XCTAssertTrue(UITestKit.scrollUntilHittable(bags, in: app), "the bag section header is not in reach")
+        let bags = app.buttons["shelf-all-bags"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(bags, in: app), "the All bags row is not in reach")
         let shopHeader = UITestKit.element("nearby-coffee-shops-header", in: app)
         XCTAssertTrue(shopHeader.exists, "the coffee shop heading is not near the bags header")
         XCTAssertLessThan(shopHeader.frame.minY, bags.frame.minY)
@@ -89,7 +89,8 @@ final class NearbyUITests: XCTestCase {
     func testWhenBothSearchesFindNothingTheSectionIsGone() throws {
         let app = launch("empty")
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30))
-        XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-all-bags"], in: app, attempts: 25), "the end of the list is reachable")
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
         // The searching card goes away when the searches are done; then nothing of the section is left.
         let searching = UITestKit.element("nearby-searching", in: app)
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: searching)
@@ -171,13 +172,81 @@ final class NearbyUITests: XCTestCase {
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "no strips without permission")
     }
 
+    /// M14-T8: the first showing asks nothing. The tile has one short sentence, the long explanation behind its
+    /// info icon, and the button, whose tap asks (the fake's prompt answers "allow" at once).
     @MainActor
-    func testTheFirstShowingAsksAndAnAllowShowsTheStrips() throws {
-        // The fake asks at the first showing and its prompt answers "allow" at once, as the real one does.
+    func testTheFirstShowingShowsTheTileAndOnlyItsButtonAsks() throws {
         let app = launch("undetermined")
-        XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 30), "the strips did not appear after the first prompt")
+        let button = app.buttons["nearby-permission-button"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "the permission tile did not appear")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(button, in: app))
+        XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "no strips, so nothing was asked")
+        XCTAssertTrue(app.staticTexts["Roasters and coffee shops near you."].exists, "the short sentence is on the tile")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Apple Maps")).firstMatch.exists, "the long text is behind the icon")
+
+        let info = app.buttons["info-nearby-permission"]
+        XCTAssertTrue(info.isHittable, "no info icon on the tile")
+        XCTAssertEqual(info.label, "More about places near you")
+        XCTAssertGreaterThanOrEqual(info.frame.height, Self.minimumTarget)
+        XCTAssertGreaterThanOrEqual(info.frame.width, Self.minimumTarget)
+        info.tap()
+        let text = UITestKit.element("info-nearby-permission-text", in: app)
+        XCTAssertTrue(text.waitForExistence(timeout: 10), "the explanation did not open")
+        XCTAssertTrue(text.label.contains("your position is not saved and not sent to Mokiva"), "not the long explanation: \(text.label)")
+        app.buttons["info-nearby-permission-close"].tap()
+        XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "the icon asks nothing")
+
+        XCTAssertTrue(UITestKit.scrollUntilHittable(button, in: app))
+        button.tap()
+        XCTAssertTrue(UITestKit.element("nearby-roasters-header", in: app).waitForExistence(timeout: 15), "the strips did not appear after the button")
         XCTAssertTrue(tile("Fixture Roastery A", in: app).waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["nearby-permission-button"].exists)
+    }
+
+    /// M14-T8 with the device's own permission: no system prompt on the first showing of the home screen, one
+    /// after the tap on the tile's button. The prompt is answered "Don't Allow", so no position is read and no
+    /// map is asked; the tile then follows the refusal.
+    @MainActor
+    func testTheSystemPromptAppearsOnlyAfterTheTapOnTheTile() throws {
+        XCUIApplication().resetAuthorizationStatus(for: .location)
+        addTeardownBlock { @MainActor in
+            XCUIApplication().resetAuthorizationStatus(for: .location)
+        }
+        let prompts = PromptCount()
+        let monitor = addUIInterruptionMonitor(withDescription: "location prompt") { alert in
+            prompts.value += 1
+            let refuse = alert.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Don")).firstMatch
+            guard refuse.exists else { return false }
+            refuse.tap()
+            return true
+        }
+        defer { removeUIInterruptionMonitor(monitor) }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let prompt = springboard.alerts.firstMatch
+
+        let app = launch("system")
+        let button = app.buttons["nearby-permission-button"]
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "the permission tile did not appear")
+        // Touching the app would run the monitor if a prompt were up.
+        XCTAssertTrue(UITestKit.scrollUntilHittable(button, in: app))
+        XCTAssertFalse(prompt.waitForExistence(timeout: 3), "a system prompt on the first showing")
+        XCTAssertEqual(prompts.value, 0, "a system prompt on the first showing")
+
+        button.tap()
+        XCTAssertTrue(prompt.waitForExistence(timeout: 15), "no system prompt after the tap")
+        // The next touch of the app runs the monitor, which refuses.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+        if prompt.exists {
+            let refuse = prompt.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Don")).firstMatch
+            XCTAssertTrue(refuse.waitForExistence(timeout: 5), "the prompt has no refusal")
+            refuse.tap()
+            prompts.value += 1
+        }
+        XCTAssertEqual(prompts.value, 1, "exactly one prompt after the tap")
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: prompt)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "the prompt stayed")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "the tile follows the refusal")
+        XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "no strips after a refusal")
     }
 
     @MainActor
@@ -210,6 +279,11 @@ final class NearbyUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollUntilHittable(shopPicker, in: app), "the coffee shop radius picker is not in reach")
         XCTAssertGreaterThanOrEqual(roasterPicker.frame.height, Self.minimumTarget)
         XCTAssertGreaterThanOrEqual(shopPicker.frame.height, Self.minimumTarget)
+        // The distance of "Artisan Roasters" (M7-T105): 50 km until another is chosen.
+        let nearMePicker = UITestKit.element("settings-nearby-near-me-distance", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(nearMePicker, in: app), "the near-me distance picker is not in reach")
+        XCTAssertGreaterThanOrEqual(nearMePicker.frame.height, Self.minimumTarget)
+        XCTAssertEqual(nearMePicker.value as? String, "50 km")
 
         XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app), "the switch is not in reach again")
         toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
@@ -218,7 +292,7 @@ final class NearbyUITests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 15))
-        XCTAssertTrue(app.buttons["shelf-bags-header"].waitForExistence(timeout: 10))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["shelf-all-bags"], in: app, attempts: 25), "the end of the list is reachable")
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "the switch hides the section")
     }
 
@@ -259,4 +333,9 @@ final class NearbyUITests: XCTestCase {
             }
         }
     }
+}
+
+/// How many system prompts the interruption monitor of a test saw (a box, as the monitor's closure outlives the line).
+private final class PromptCount: @unchecked Sendable {
+    var value = 0
 }

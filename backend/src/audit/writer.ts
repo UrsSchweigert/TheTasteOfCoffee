@@ -16,16 +16,22 @@ import {
   AUDIT_SUBJECT_KINDS,
 } from '../generated/audit.ts';
 import type { AuditActor, AuditCountKey, AuditDecision, AuditMode, AuditProcess, AuditReason, AuditSubjectKind } from '../generated/audit.ts';
+import { ChainIdSchema, ShopKindSchema } from '../generated/admin.ts';
 import { AGGREGATION_CONTRACT_VERSION } from '../generated/aggregation.ts';
 import { newUlid } from '../ids/ulid.ts';
 
 /** The rule version of the nightly rebuild's decisions: the aggregation contract it was built against. */
 export const NIGHTLY_RULE_VERSION = `aggregation.v${String(AGGREGATION_CONTRACT_VERSION)}`;
+/** The rule version of the on-demand bean validation (M4-T41; ADR 0048 point 9). Raise it when a rule changes: its proposals are made afresh. */
+export const BEAN_RULES_VERSION = 'rules.v1';
 /** The version of a step no rule or model decided (a user's request, a payload, an operator write). */
 export const NO_RULE_VERSION = 'none';
 
 /** The largest count of the admin contract (`Counter`). */
 const MAX_COUNT = 1_000_000_000;
+
+const SHOP_KINDS = ShopKindSchema.options;
+const CHAIN_IDS = ChainIdSchema.options;
 
 const ULID = /^[0-9A-HJKMNP-TV-Z]{26}$/;
 /** An opaque account id: the subject of an app or operator token. */
@@ -44,6 +50,9 @@ const SUBJECT_ID: Readonly<Record<AuditSubjectKind, (value: string) => boolean>>
   roaster: (value) => ULID.test(value),
   curated_maker: (value) => ULID.test(value),
   contribution: (value) => ULID.test(value),
+  // Server-generated ids of the operator capture (ADR 0088).
+  visit: (value) => ULID.test(value),
+  capture: (value) => ULID.test(value),
 };
 
 const countShape = Object.fromEntries(AUDIT_COUNT_KEYS.map((key) => [key, z.number().int().min(0).max(MAX_COUNT).optional()])) as Record<
@@ -63,12 +72,26 @@ export const AuditRecordSchema = z
     mode: z.enum(AUDIT_MODES),
     decision_id: z.enum(AUDIT_DECISIONS),
     reason_id: z.enum(AUDIT_REASONS),
-    version: z.enum([NO_RULE_VERSION, NIGHTLY_RULE_VERSION]),
+    // The rule version of the nightly run, `none`, or the label of the model a capture analysis proposal came from (the contract's RuleVersion pattern; ADR 0088).
+    version: z.string().regex(/^[a-z0-9._-]{1,32}$/),
     counts: z.strictObject(countShape).optional(),
     overrides: z.string().regex(ULID).optional(),
     operator_id: z.string().regex(OPAQUE_ID).optional(),
+    // ADR 0088 addendum 5 point 7: closed ids of a visit_started record, and of no other.
+    shop_kind: z.enum(SHOP_KINDS).optional(),
+    chain_id: z.enum(CHAIN_IDS).optional(),
   })
+  // A free label is the version of a capture analysis record only; the bean validation names its rule version; every other process uses `none` or the nightly rule version.
+  .refine(
+    (record) =>
+      record.process_id === 'capture_analysis' ||
+      record.version === NO_RULE_VERSION ||
+      record.version === NIGHTLY_RULE_VERSION ||
+      (record.process_id === 'bean_rules_validation' && record.version === BEAN_RULES_VERSION),
+    { error: 'this process has no model label' },
+  )
   .refine((record) => SUBJECT_ID[record.subject_kind](record.subject_id), { error: 'the subject id does not match its kind' })
+  .refine((record) => record.decision_id === 'visit_started' || (record.shop_kind === undefined && record.chain_id === undefined), { error: 'shop_kind and chain_id belong to a visit_started record only' })
   .refine((record) => (record.actor === 'operator') === (record.operator_id !== undefined), { error: 'an operator record names its operator, and no other does' });
 
 export type AuditRecord = z.infer<typeof AuditRecordSchema>;

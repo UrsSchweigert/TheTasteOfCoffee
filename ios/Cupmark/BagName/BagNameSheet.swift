@@ -42,7 +42,7 @@ struct BagNameSheet: View {
                         Label {
                             Text(L10n.shelfEntrySaveFailed)
                         } icon: {
-                            ThemeGlyph(Theme.Art.iconWarning)
+                            ThemeGlyph(Theme.Icon.warning)
                                 .accessibilityHidden(true)
                         }
                         .font(.footnote)

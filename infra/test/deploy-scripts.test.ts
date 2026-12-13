@@ -214,6 +214,62 @@ describe('scripts/deploy/deploy-stage.sh', () => {
     for (const call of without.npx) expect(call.join(' ')).not.toContain('offLookupCap');
   });
 
+  // M18-T7: placeholders only (a domain under example.org, a made-up certificate id).
+  const SITE_DOMAIN = 'cupmark-site.example.org';
+  const SITE_CERTIFICATE_ARN = `arn:aws:acm:us-east-1:${FAKE_ACCOUNT}:certificate/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b`;
+  const siteEnv = { SITE_DOMAIN, SITE_CERTIFICATE_ARN };
+
+  it('prod: passes SITE_DOMAIN and SITE_CERTIFICATE_ARN as the site contexts, masked and never echoed', () => {
+    const r = run(DEPLOY, ['prod'], { env: { ...deployEnv, ...siteEnv, GITHUB_ACTIONS: 'true' } });
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.npx).toHaveLength(2);
+    for (const call of r.npx) {
+      expect(call).toContain(`cupmark:siteDomain=${SITE_DOMAIN}`);
+      expect(call).toContain(`cupmark:siteCertificateArn=${SITE_CERTIFICATE_ARN}`);
+      expect(call[call.indexOf(`cupmark:siteDomain=${SITE_DOMAIN}`) - 1]).toBe('-c');
+    }
+    const diff = r.stdout.indexOf('== cdk diff');
+    expect(r.stdout.indexOf(`::add-mask::${SITE_DOMAIN}\n`)).toBeGreaterThanOrEqual(0);
+    expect(r.stdout.indexOf(`::add-mask::${SITE_DOMAIN}`)).toBeLessThan(diff);
+    expect(r.stdout.indexOf(`::add-mask::${SITE_CERTIFICATE_ARN}`)).toBeLessThan(diff);
+    // Apart from the mask commands, neither value is printed by the script.
+    const printed = r.stdout.split('\n').filter((l) => !l.startsWith('::add-mask::')).join('\n') + r.stderr;
+    expect(printed).not.toContain(SITE_DOMAIN);
+    expect(printed).not.toContain('0f1e2d3c');
+  });
+
+  it('prod without the two secrets: the contexts of before, unchanged', () => {
+    const r = run(DEPLOY, ['prod'], { env: { ...deployEnv, SITE_DOMAIN: '', SITE_CERTIFICATE_ARN: '' } });
+    expect(r.status).toBe(0);
+    for (const call of r.npx) expect(call.join(' ')).not.toMatch(/siteDomain|siteCertificateArn/);
+  });
+
+  it.each<[string, string, Record<string, string>, RegExp]>([
+    ['dev with both', 'dev', siteEnv, /for prod only/],
+    ['dev with the domain only', 'dev', { SITE_DOMAIN }, /for prod only/],
+    ['prod with the domain only', 'prod', { SITE_DOMAIN }, /Set both SITE_DOMAIN and SITE_CERTIFICATE_ARN/],
+    ['prod with the certificate only', 'prod', { SITE_CERTIFICATE_ARN }, /Set both SITE_DOMAIN and SITE_CERTIFICATE_ARN/],
+  ])('refuses %s with exit 2, before any AWS call, without echoing a value', (_label, stage, env, message) => {
+    const r = run(DEPLOY, [stage], { env: { ...deployEnv, ...env } });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toMatch(message);
+    expect(r.aws).toEqual([]);
+    expect(r.npx).toEqual([]);
+    expect(r.stdout + r.stderr).not.toContain(SITE_DOMAIN);
+    expect(r.stdout + r.stderr).not.toContain('0f1e2d3c');
+  });
+
+  it('the deploy workflow passes the two secrets to the prod deploy only', () => {
+    const workflow = readFileSync(fileURLToPath(new URL('../../.github/workflows/deploy.yml', import.meta.url)), 'utf8');
+    const prod = workflow.slice(workflow.indexOf('  deploy-prod:'));
+    const dev = workflow.slice(workflow.indexOf('  deploy-dev:'), workflow.indexOf('  deploy-prod:'));
+    expect(prod).toContain('SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}');
+    expect(prod).toContain('SITE_CERTIFICATE_ARN: ${{ secrets.SITE_CERTIFICATE_ARN }}');
+    expect(dev).not.toMatch(/SITE_DOMAIN|SITE_CERTIFICATE_ARN/);
+    // Secrets, never variables (a variable is printed in clear in the step's env header).
+    expect(workflow).not.toMatch(/vars\.SITE_/);
+  });
+
   it('masks the account id and the mailbox in GitHub Actions logs', () => {
     const r = run(DEPLOY, ['dev'], { env: { ...deployEnv, GITHUB_ACTIONS: 'true' } });
     expect(r.status).toBe(0);

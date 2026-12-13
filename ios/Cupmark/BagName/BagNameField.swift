@@ -52,7 +52,7 @@ struct BagNameField: View {
                     Button {
                         text = ""
                     } label: {
-                        ThemeGlyph(Theme.Art.iconClear)
+                        ThemeGlyph(Theme.Icon.clear)
                             .secondaryText()
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())

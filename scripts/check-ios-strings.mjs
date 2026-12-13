@@ -35,7 +35,11 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const appDir = join(root, 'ios', 'Cupmark');
 export const CATALOG_FILE = join(appDir, 'Localizable.xcstrings');
 export const KEYS_FILE = join(appDir, 'L10n.swift');
+/** The generated tutorial data: its step-text keys count as used (M10-T7). */
+export const TUTORIAL_DATA_FILE = join(appDir, 'Generated', 'Tutorials.swift');
 export const INFOPLIST_CATALOG_FILE = join(appDir, 'InfoPlist.xcstrings');
+/** The explanations of origins, varieties and processes (M7-T114): keys are built from vocabulary ids, so they are not in L10n.swift; the app's unit tests check them against the vocabulary. */
+export const EXPLANATIONS_CATALOG_FILE = join(appDir, 'AttributeExplanations.xcstrings');
 export const PROJECT_FILE = join(root, 'ios', 'Cupmark.xcodeproj', 'project.pbxproj');
 
 /** Number of format placeholders (`%@`, `%1$@`, `%d`, `%lld`) in a catalog key or value. */
@@ -112,6 +116,15 @@ export function keysInL10n(source) {
 }
 
 /**
+ * The step-text keys of the generated tutorial data (M10-T7): `textKey: "tutorial.<method>.<step>"` in
+ * ios/Cupmark/Generated/Tutorials.swift, written by scripts/generate-ios-tutorials.mjs from the reference files. They are
+ * not written in L10n.swift (there are 97 of them), so the checker reads them from the generated file instead.
+ */
+export function keysInTutorialData(source) {
+  return [...source.matchAll(/textKey:\s*"([^"\\]+)"/g)].map((match) => match[1]);
+}
+
+/**
  * The rule counts LINES on the smallest supported phone, not characters (M2-T114). The iPhone SE class is 375 points
  * wide; a footer sits inside the list's 16-point margins and the row's 16-point insets, so 375 - 64 = 311 points of
  * footnote text (13 pt, an average glyph of about 6.5 pt in English and German) = 47 characters a line. An
@@ -144,7 +157,8 @@ export function wrappedLines(text, perLine = CHARS_PER_LINE) {
 /**
  * Footers and notes that the law or the store requires on the screen, so they never move behind the info icon:
  * the paywall's renewal and cancellation terms (App Store 3.1.2). The consent text is behind the icon in Settings
- * since M2-T114 (one summary sentence beside the toggle); the onboarding consent screen shows it in full (not a footer key).
+ * since M2-T114 (one summary sentence beside the toggle); onboarding's consent screen has it
+ * behind the icon too, under three short lines (M14-T21, owner 2026-12-07).
  */
 export const STAYS_VISIBLE = new Set(['paywall.terms']);
 
@@ -216,7 +230,7 @@ export const TITLE_KEYS = [
 export function checkHeaders(catalog, l10nSource, sources, max = HEADER_MAX_CHARS, titleKeys = TITLE_KEYS) {
   const problems = [];
   const names = new Map([...l10nNames(l10nSource)].map(([key, name]) => [name, key]));
-  const pattern = /\b(?:ThemeFormHeader|ThemeBeanFormHeader|ThemeSectionHeader|CollapsibleSectionHeader|CollapsibleFormSection|ThemeBeanHeader)\(\s*title:\s*L10n\.(\w+)/g;
+  const pattern = /\b(?:ThemeFormHeader|ThemeBeanFormHeader|ThemeSectionHeader|HomeSectionHead|CollapsibleSectionHeader|CollapsibleFormSection|ThemeBeanHeader)\(\s*title:\s*L10n\.(\w+)/g;
   const seen = new Set();
   for (const { file, text } of sources) {
     for (const match of text.matchAll(pattern)) {
@@ -482,7 +496,7 @@ function main() {
   }
   problems.push(...checkCatalog(catalog).map((p) => `Localizable.xcstrings: ${p}`));
   const catalogKeys = Object.keys(catalog.strings ?? {});
-  problems.push(...checkKeys(keysInL10n(readFileSync(KEYS_FILE, 'utf8')), catalogKeys));
+  problems.push(...checkKeys([...keysInL10n(readFileSync(KEYS_FILE, 'utf8')), ...keysInTutorialData(readFileSync(TUTORIAL_DATA_FILE, 'utf8'))], catalogKeys));
   let infoPlistCatalog;
   try {
     infoPlistCatalog = JSON.parse(readFileSync(INFOPLIST_CATALOG_FILE, 'utf8'));
@@ -493,6 +507,12 @@ function main() {
     problems.push(
       ...checkInfoPlistCatalog(infoPlistCatalog, readFileSync(PROJECT_FILE, 'utf8')).map((p) => `InfoPlist.xcstrings: ${p}`),
     );
+  }
+  try {
+    const explanations = JSON.parse(readFileSync(EXPLANATIONS_CATALOG_FILE, 'utf8'));
+    problems.push(...checkCatalog(explanations).map((p) => `AttributeExplanations.xcstrings: ${p}`));
+  } catch (err) {
+    problems.push(`AttributeExplanations.xcstrings: cannot read: ${err instanceof Error ? err.message : err}`);
   }
   for (const file of swiftFiles(join(root, 'ios'))) {
     if (file === KEYS_FILE) continue;

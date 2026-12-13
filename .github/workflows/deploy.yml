@@ -363,6 +363,11 @@ jobs:
           # printed in clear in the step's env header.
           OFF_CONTACT: ${{ secrets.OFF_CONTACT }}
           OFF_LOOKUP_CAP: ${{ vars.OFF_LOOKUP_CAP }}
+          # M18-T7 (ADR 0094 addendum 2): the companion site's apex and the owner's us-east-1
+          # certificate. Secrets (masked); the script masks them again and never echoes them.
+          # Both or neither; without them the prod site stays on the default domain.
+          SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}
+          SITE_CERTIFICATE_ARN: ${{ secrets.SITE_CERTIFICATE_ARN }}
         run: scripts/deploy/deploy-stage.sh prod
       - name: Smoke test GET /health
         run: scripts/smoke/health.sh prod

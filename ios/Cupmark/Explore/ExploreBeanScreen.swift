@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The bean page of Explore (M4-T25, docs/04 F4): the number of raters and the overall, then, for a user with paid
 /// access, the mean and spread per criterion, the most-picked flavour notes, the buy-again share, the intensities and
-/// the method breakdown. Each part the server left out (fewer than 5 contributors) is simply absent; one line says so
+/// the method breakdown. Each part the server left out (fewer than the minimum of contributors) is simply absent; one line says so
 /// for the whole page. A free user sees the overall of a bean they rated (give-to-get) and the paywall entry, or the
 /// locked state for a bean they did not rate. Every number is the server's; nothing is computed, stored or queued.
 struct ExploreBeanScreen: View {
@@ -150,7 +150,7 @@ struct ExploreBeanScreen: View {
             .accessibilityLabel(Text(verbatim: CommunityText.spoken(value, unverified: unverified, locale: locale)))
             .accessibilityIdentifier("explore-bean-overall")
         } header: {
-            ThemeBeanFormHeader(title: L10n.exploreOverallHeader, icon: Theme.Art.iconBeanAmber)
+            ThemeBeanFormHeader(title: L10n.exploreOverallHeader, icon: Theme.Icon.bean)
         }
         .cardRow()
     }
@@ -163,7 +163,7 @@ struct ExploreBeanScreen: View {
                     criterionRow(row)
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exploreCriteriaHeader, icon: Theme.Art.iconStatistics)
+                ThemeBeanFormHeader(title: L10n.exploreCriteriaHeader, icon: Theme.Icon.statistics)
             }
             .cardRow()
         }
@@ -221,7 +221,7 @@ struct ExploreBeanScreen: View {
                     .accessibilityIdentifier("explore-bean-buy-again")
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exploreTasteHeader, icon: Theme.Art.iconBeanAmber)
+                ThemeBeanFormHeader(title: L10n.exploreTasteHeader, icon: Theme.Icon.bean)
             }
             .cardRow()
         }
@@ -245,7 +245,7 @@ struct ExploreBeanScreen: View {
                     .accessibilityIdentifier("explore-bean-intensity")
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exploreIntensitiesHeader, icon: Theme.Art.iconStatistics)
+                ThemeBeanFormHeader(title: L10n.exploreIntensitiesHeader, icon: Theme.Icon.statistics)
             }
             .cardRow()
         }
@@ -274,7 +274,7 @@ struct ExploreBeanScreen: View {
                     .accessibilityIdentifier("explore-bean-method")
                 }
             } header: {
-                ThemeBeanFormHeader(title: L10n.exploreMethodsHeader, icon: Theme.Art.iconStatistics)
+                ThemeBeanFormHeader(title: L10n.exploreMethodsHeader, icon: Theme.Icon.statistics)
             }
             .cardRow()
         }
@@ -306,7 +306,7 @@ struct ExploreBeanScreen: View {
             } header: {
                 ThemeBeanFormHeader(
                     title: L10n.exploreRecipesHeader,
-                    icon: Theme.Art.iconStatistics,
+                    icon: Theme.Icon.statistics,
                     info: InfoSpec(L10n.exploreRecipesNote, identifier: "info-explore-recipes")
                 )
             } footer: {
@@ -362,6 +362,9 @@ struct ExploreBeanScreen: View {
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                     .accessibilityIdentifier("explore-recipes-none")
             }
+            ForEach(display.machineSteps) { step in
+                machineStepRow(step)
+            }
             ForEach(display.parameters) { row in
                 if let community = row.community {
                     recipeRow(row.parameter, community, source: .community)
@@ -399,6 +402,39 @@ struct ExploreBeanScreen: View {
         .accessibilityIdentifier("\(identifier)-\(parameter.rawValue)")
     }
 
+    /// "Strength" over "Community, most chosen", and the step's name ("Strong"); a machine method shows steps, not grams.
+    private func machineStepRow(_ step: MachineStepRow) -> some View {
+        let parameterLabel: String
+        let valueLabel: String
+        switch step {
+        case .strength(let strength):
+            parameterLabel = L10n.exploreRecipeMachineStrength()
+            valueLabel = VocabularyLabels.label(for: strength, in: vocabulary, language: language)
+        case .amount(let amount):
+            parameterLabel = L10n.exploreRecipeMachineAmount()
+            valueLabel = VocabularyLabels.label(for: amount, in: vocabulary, language: language)
+        }
+        let sourceLabel = L10n.exploreRecipeMostChosen()
+        return LabeledContent {
+            Text(verbatim: valueLabel)
+                .multilineTextAlignment(.trailing)
+                .foregroundStyle(Theme.textPrimary)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: parameterLabel)
+                    .foregroundStyle(Theme.textPrimary)
+                Text(verbatim: sourceLabel)
+                    .font(.footnote)
+                    .secondaryText()
+            }
+        }
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: L10n.exploreRecipeRowSpoken(parameterLabel, sourceLabel)))
+        .accessibilityValue(Text(verbatim: valueLabel))
+        .accessibilityIdentifier("explore-recipe-machine-\(step.id)")
+    }
+
     private func parameterName(_ parameter: RecipeParameter) -> String {
         switch parameter {
         case .ratio:
@@ -412,18 +448,18 @@ struct ExploreBeanScreen: View {
         }
     }
 
-    /// "Shown when at least 5 people rated", once for the page, and how fresh the numbers are.
+    /// "Shown when at least 3 people rated", once for the page, and how fresh the numbers are.
     private var notesSection: some View {
         Section {
             VStack(alignment: .leading, spacing: 4) {
-                Text(L10n.exploreFiveRaters)
+                Text(L10n.exploreMinRaters)
                 Text(L10n.exploreFreshness)
             }
             .font(.footnote)
             .secondaryText()
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("explore-five-raters")
+            .accessibilityIdentifier("explore-min-raters")
         }
         .cardRow()
     }

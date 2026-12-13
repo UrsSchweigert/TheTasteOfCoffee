@@ -3,7 +3,7 @@ import Foundation
 // The recipe section of the bean page (M4-T26, docs/04 F4 "Top recipes", ADR 0047 point 8, ADR 0034 point 8).
 //
 // Two sources, never merged: the community range is the server's middle half of the top-scoring quarter of cups of
-// this bean and method (`GET /beans/{bean_id}/recipes/top`, each part from at least 5 raters of that group, no count
+// this bean and method (`GET /beans/{bean_id}/recipes/top`, each part from at least the minimum of raters of that group, no count
 // served); the reference range is the p10 to p90 of the bundled published recipes of the method (`typical_ranges`
 // of `contracts/reference/recipes.v1.json`), which are not ratings and count no rater. A parameter is decided on its
 // own: a bean can show a community time and a reference grind. Nothing here is stored, sent or counted.
@@ -54,18 +54,54 @@ struct RecipeParameterRanges: Identifiable, Equatable, Sendable {
     var id: RecipeParameter { parameter }
 }
 
+/// The most chosen step of one wheel of a machine method (M9-T8, ADR 0071): the community's answer for a method that
+/// is set in steps, shown in place of grams.
+enum MachineStepRow: Equatable, Sendable, Identifiable {
+    case strength(Vocabulary.MachineStrength)
+    case amount(Vocabulary.MachineAmount)
+
+    var id: String {
+        switch self {
+        case .strength: return "strength"
+        case .amount: return "amount"
+        }
+    }
+}
+
 /// What the recipe section shows for one method of the bean.
 struct RecipeRangesDisplay: Equatable, Sendable {
     let method: Vocabulary.Method
     /// Only the parameters with at least one range, in `RecipeParameter` order.
     let parameters: [RecipeParameterRanges]
+    /// The most chosen strength and amount of a machine method (community, from the top group), in that order; each
+    /// is present only when the server sent it. When there is one, `parameters` is empty: steps are never mixed with
+    /// grams (ADR 0071 point 6.3).
+    let machineSteps: [MachineStepRow]
 
-    var isEmpty: Bool { parameters.isEmpty }
+    init(method: Vocabulary.Method, parameters: [RecipeParameterRanges], machineSteps: [MachineStepRow] = []) {
+        self.method = method
+        self.parameters = parameters
+        self.machineSteps = machineSteps
+    }
+
+    var isEmpty: Bool { parameters.isEmpty && machineSteps.isEmpty }
 
     /// The display for `method`: the community parts of `top` when its status is `ok`, and the reference spreads of
     /// `reference`. `top` is nil while it is read, when it failed or holds no number: then only the reference shows.
     static func make(method: Vocabulary.Method, top: API.TopRecipes?, reference: ReferenceRange?) -> RecipeRangesDisplay {
         let community = top?.status == .ok ? top : nil
+        if method.allows(.machineStrength) || method.allows(.machineAmount), let community {
+            var steps: [MachineStepRow] = []
+            if let strength = community.machineStrength {
+                steps.append(.strength(strength))
+            }
+            if let amount = community.machineAmount {
+                steps.append(.amount(amount))
+            }
+            if !steps.isEmpty {
+                return RecipeRangesDisplay(method: method, parameters: [], machineSteps: steps)
+            }
+        }
         var rows: [RecipeParameterRanges] = []
         for parameter in RecipeParameter.allCases {
             let row = RecipeParameterRanges(

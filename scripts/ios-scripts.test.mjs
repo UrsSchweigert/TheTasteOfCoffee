@@ -10,6 +10,8 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LANGUAGES, loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import { loadOpenApi } from '../contracts/lib/openapi.mjs';
+import { checkFolder, checkSvg, pathBounds } from '../art/icons/check-icons.mjs';
+import { ORDER as ICON_ORDER } from '../art/icons/src/icons.mjs';
 import {
   GENERATED_FILE,
   PROJECT_FILE,
@@ -21,6 +23,8 @@ import {
   appVocabularyVersion,
   latestPublishedVersion,
   listSubject,
+  brewFieldLists,
+  publishedFieldRules,
   publishedScoreScales,
   lowerCamel,
   singular,
@@ -50,6 +54,7 @@ import {
   checkInfoPlistCatalog,
   checkKeys,
   keysInL10n,
+  keysInTutorialData,
   lexSwift,
   literalBindings,
   literalUiStrings,
@@ -157,7 +162,7 @@ test('generateSwift emits a parent reference (country in origins) as a typed, op
 
 test('the real vocabulary: Origin.country, Species and Variety, and java in two enums without a clash', () => {
   const version = appVocabularyVersion();
-  assert.equal(version, 6);
+  assert.equal(version, 7);
   const swift = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields: v3BrewFields() });
   assert.match(swift, /var country: Vocabulary\.Origin\? \{/);
   for (const region of ['hawaii: return .usa', 'sumatra: return .indonesia', 'java: return .indonesia', 'bali: return .indonesia', 'flores: return .indonesia']) {
@@ -235,8 +240,91 @@ test('generateSwift output changes when an id is added (the drift check can see 
 test('the committed Vocabulary.swift matches the app vocabulary', () => {
   const version = appVocabularyVersion();
   const brewFields = brewParameterFields(loadOpenApi());
-  const fresh = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields, scoreScales: publishedScoreScales() });
+  const fresh = generateSwift({ version, files: loadVocabulary(version), languages: LANGUAGES, brewFields, scoreScales: publishedScoreScales(), fieldRuleVersions: publishedFieldRules() });
   assert.equal(readFileSync(GENERATED_FILE, 'utf8').replace(/\r\n/g, '\n'), fresh);
+});
+
+// M9-T4 (ADR 0071 point 5): the method field rules of every published version, also of versions the
+// app does not bundle. A brew keeps the rules of the vocabulary_version stored with it.
+test('brewFieldLists names the vocabulary list of each BrewParameters field that has one', () => {
+  const lists = brewFieldLists(loadOpenApi());
+  assert.equal(lists.method, 'methods');
+  assert.equal(lists.grinder, 'grinders');
+  assert.equal(lists.machine_strength, 'machine_strength');
+  assert.equal(lists.machine_amount, 'machine_amount');
+  // A number has no list.
+  for (const field of ['dose_dg', 'water_g', 'brew_time_s', 'grind_normalised', 'grind_setting', 'water_temp_c']) assert.ok(!(field in lists), field);
+  assert.throws(() => brewFieldLists({}), /BrewParameters\.properties is missing/);
+});
+
+test('publishedFieldRules: the rules of each version\'s brew.json, and no method for a field whose list the version lacks', () => {
+  const versions = publishedFieldRules();
+  assert.deepEqual(versions.map((v) => v.version), publishedScoreScales().map((s) => s.version), 'every published version');
+  const methodsOf = (version, field) => versions.find((v) => v.version === version).rules.find((rule) => rule.field === field)?.methods;
+  for (const { version, rules } of versions) {
+    const file = loadVocabulary(version).brew;
+    const fileRules = file.field_rules ?? {};
+    for (const { field, methods } of rules) {
+      if (field in fileRules) assert.deepEqual(methods, Object.keys(fileRules[field].allowed_methods), `v${version} ${field}`);
+      else assert.deepEqual(methods, [], `v${version} ${field}: not in the file, so its list is missing and no method allows it`);
+    }
+    // Every rule of the file is there.
+    for (const field of Object.keys(fileRules)) assert.ok(rules.some((rule) => rule.field === field), `v${version} ${field}`);
+    // The wheels: no method while the version has no such list, the file's rule from then on.
+    for (const field of ['machine_strength', 'machine_amount']) {
+      if (field in file) assert.deepEqual(methodsOf(version, field), Object.keys(fileRules[field].allowed_methods), `v${version} ${field}`);
+      else assert.deepEqual(methodsOf(version, field), [], `v${version} ${field}`);
+    }
+    // The grinder and the setting on its scale: no method before the version has grinders.
+    if (!('grinders' in file)) {
+      assert.deepEqual(methodsOf(version, 'grinder'), [], `v${version}`);
+      assert.deepEqual(methodsOf(version, 'grind_setting'), [], `v${version}`);
+    }
+    // In BrewParameters order.
+    const order = brewParameterFields(loadOpenApi());
+    assert.deepEqual(rules.map((rule) => rule.field), order.filter((field) => rules.some((rule) => rule.field === field)), `v${version}`);
+  }
+  // ADR 0071 point 4: a machine brew is in grams up to v6 and on the wheels from v7.
+  assert.equal(methodsOf(6, 'dose_dg'), undefined, 'v6: every method takes a dose');
+  assert.ok(!methodsOf(7, 'dose_dg').includes('fully_automatic'));
+  assert.ok(!methodsOf(7, 'dose_dg').includes('pod_machine'));
+  assert.deepEqual(methodsOf(7, 'machine_strength'), ['fully_automatic', 'pod_machine']);
+  assert.deepEqual(methodsOf(6, 'machine_strength'), []);
+});
+
+test('the committed Vocabulary.swift has the field rules of every published version, by method id', () => {
+  const swift = readFileSync(GENERATED_FILE, 'utf8');
+  const index = swiftBlock(swift, 'static let fieldRulesByVersion: [Int: [Vocabulary.BrewField: Set<String>]] = [');
+  assert.deepEqual(index.split('\n').slice(1).map((row) => row.trim()), [...publishedFieldRules().map(({ version }) => `${version}: fieldRulesV${version},`), ']']);
+  for (const { version, rules } of publishedFieldRules()) {
+    const table = swiftBlock(swift, `private static let fieldRulesV${version}: [Vocabulary.BrewField: Set<String>] = [`);
+    // The last table is followed by the closing brace of the extension.
+    assert.deepEqual(table.split('\n').slice(1).map((row) => row.trim()).filter((row) => row !== '}'), [
+      ...rules.map(({ field, methods }) => `.${swiftMember(field)}: [${methods.map((id) => JSON.stringify(id)).join(', ')}],`),
+      ']',
+    ], `v${version}`);
+  }
+  // Method ids are strings there, not cases: a version the app does not bundle can name a method the bundled enum
+  // does not have (as v7's pod_machine was while the app bundled v6, M9-T4).
+  assert.match(swift, /\.machineStrength: \["fully_automatic", "pod_machine"\],/);
+});
+
+test('generateSwift checks the field rules it is given', () => {
+  const rules = (version, list) => ({ version, rules: list });
+  const own = publishedFieldRules().find((entry) => entry.version === 3);
+  const generate = (fieldRuleVersions) => generateSwift({ version: 3, files: v3Files(), languages: LANGUAGES, brewFields: v3BrewFields(), fieldRuleVersions });
+  const ok = generate([rules(4, []), own]);
+  assert.match(ok, /        3: fieldRulesV3,\n        4: fieldRulesV4,/, 'sorted by version');
+  assert.match(ok, /private static let fieldRulesV4: \[Vocabulary\.BrewField: Set<String>\] = \[:\]/, 'a version without a rule is an empty table');
+  assert.doesNotMatch(generateV3(), /fieldRulesByVersion/, 'only when asked for');
+  assert.throws(() => generate([rules(4, [])]), /bundled v3 is missing/);
+  assert.throws(() => generate([own, own]), /appears twice/);
+  assert.throws(() => generate([rules(3, own.rules.filter((rule) => rule.field !== 'grinder'))]), /differs from its brew\.json field_rules for grinder/);
+  assert.throws(() => generate([rules(3, own.rules.map((rule) => (rule.field === 'grinder' ? { ...rule, methods: ['espresso'] } : rule)))]), /differs from its brew\.json field_rules for grinder/);
+  assert.throws(() => generate([own, rules(4, [{ field: 'colour', methods: [] }])]), /not a BrewParameters field/);
+  assert.throws(() => generate([own, rules(4, [{ field: 'grinder', methods: [] }, { field: 'grinder', methods: [] }])]), /rules grinder twice/);
+  // A version without field rules has no BrewField type to key them by.
+  assert.throws(() => generateSwift({ version: 2, files: loadVocabulary(2), languages: LANGUAGES, fieldRuleVersions: [rules(2, [])] }), /needs a bundled version with field_rules/);
 });
 
 // M2-T137: the rating scale of every published version, also of versions the app does not bundle.
@@ -405,46 +493,65 @@ test('v2 has no grinders and no rules, so its output is unchanged', () => {
   assert.doesNotMatch(swift, /Grinder|BrewField|fieldRules/);
 });
 
-// M9-T2: v7 is published, the app stays on v6 until M9-T4 or M9-T6 (the pin of M2-T132 again).
-test('the app vocabulary is pinned to v6: the types, the bundled folder and --check follow the pin, not the latest version', () => {
-  assert.equal(APP_VOCABULARY_VERSION, 6);
-  assert.equal(appVocabularyVersion(), 6);
+// M9-T6: the app is on v7, the latest published version. The pin stays a constant of its own (M2-T132, M9-T2): a
+// version published later does not move the app until a task lifts it.
+test('the app vocabulary is pinned to v7: the types, the bundled folder and --check follow the pin', () => {
+  assert.equal(APP_VOCABULARY_VERSION, 7);
+  assert.equal(appVocabularyVersion(), 7);
   assert.equal(latestPublishedVersion(), 7);
   const source = readFileSync(GENERATED_FILE, 'utf8');
-  assert.match(source, /static let version = 6\n/);
+  assert.match(source, /static let version = 7\n/);
   assert.match(source, /static let scale = VocabularyRange\(minimum: 1\.0, maximum: 5\.0, multipleOf: 0\.5\)/);
-  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v6\/\./);
-  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.27\.0/);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /and contracts\/vocabulary\/v7\/\./);
+  assert.match(readFileSync(API_GENERATED_FILE, 'utf8'), /contracts\/openapi\.yaml 0\.32\.0/);
   const project = readFileSync(PROJECT_FILE, 'utf8');
   assert.deepEqual(checkProject(project, APP_VOCABULARY_VERSION), []);
-  // A folder reference moved to the latest version disagrees with the pin.
-  const moved = project.replace('path = ../contracts/vocabulary/v6;', 'path = ../contracts/vocabulary/v7;');
+  // A folder reference to another version disagrees with the pin.
+  const moved = project.replace('path = ../contracts/vocabulary/v7;', 'path = ../contracts/vocabulary/v6;');
   assert.notEqual(moved, project);
-  assert.ok(checkProject(moved, APP_VOCABULARY_VERSION).some((p) => p.includes('bundles vocabulary v7')));
+  assert.ok(checkProject(moved, APP_VOCABULARY_VERSION).some((p) => p.includes('bundles vocabulary v6')));
+  // The pin is followed, not the latest version: pinned on 6 the app's version is 6.
+  assert.equal(appVocabularyVersion(undefined, 6), 6);
   assert.throws(() => appVocabularyVersion(undefined, 99), /v99 is not a published version/);
   // Both checks, as CI runs them.
   for (const script of ['generate-ios-vocabulary.mjs', 'generate-ios-api.mjs']) {
     const run = spawnSync(process.execPath, [join(repoRoot, 'scripts', script), '--check'], { encoding: 'utf8' });
     assert.equal(run.status, 0, `${script}: ${run.stderr}`);
-    assert.match(run.stdout, /vocabulary v6/, script);
+    assert.match(run.stdout, /vocabulary v7/, script);
   }
 });
 
-// M9-T2 (ADR 0071): the app keeps the v6 rules; the contract's v7 types are in API.swift.
-test('pinned on v6: no pod_machine, no tier, v6 field rules; the wheels are API-local enums in the 0.25.0 types', () => {
-  const swift = readFileSync(GENERATED_FILE, 'utf8');
-  assert.doesNotMatch(swift, /podMachine|pod_machine|enum MachineStrength|enum MachineAmount|var tier/);
-  // The two fields exist as BrewField cases (the generator reads them from BrewParameters) and no method has a rule for them.
-  assert.match(swift, /case machineStrength = "machine_strength"/);
-  assert.doesNotMatch(swift, /\.machineStrength: \[/);
-  assert.match(swift, /\.grinder: \[\.espresso, \.mokaPot, \.v60, \.chemex, \.kalita, \.batchFilter, \.aeropress, \.frenchPress, \.coldBrew, \.cezve, \.siphon\],/);
-  assert.doesNotMatch(swift, /\.doseDg: \[/, 'v6 has no dose rule: fully_automatic keeps its grams');
+// M9-T6 (ADR 0071): the app has the v7 types and rules; the wheels are vocabulary lists, not API-local enums.
+test('on v7: pod_machine, tier and order, the v7 field rules; the wheels are vocabulary enums the API types use', () => {
+  const committed = readFileSync(GENERATED_FILE, 'utf8');
+  // The rules of every published version (M9-T4) name methods as ids, in their own extension at the end of the types.
+  const rulesStart = committed.indexOf('\nextension Vocabulary {\n    /// brew.field_rules of every published vocabulary version');
+  assert.ok(rulesStart > 0, 'the rules of every published version are generated');
+  const rulesEnd = committed.indexOf('\n}\n', rulesStart);
+  const swift = committed.slice(0, rulesStart) + committed.slice(rulesEnd);
+  const byVersion = committed.slice(rulesStart, rulesEnd);
+  assert.doesNotMatch(byVersion, /podMachine|enum |var tier/);
+  assert.equal(byVersion.match(/pod_machine/g).length, 2, 'only the two wheel rules of v7 name it');
+  // The types of the bundled version: the new method, the tier and order of every method, the two wheels with their order.
+  assert.match(swift, /case podMachine = "pod_machine"/);
+  assert.match(swift, /var tier: String \{/);
+  assert.match(swift, /var order: Int \{/);
+  assert.match(swift, /enum MachineStrength: String, CaseIterable, Codable, Sendable, VocabularyItem \{[\s\S]*?case mild = "mild"[\s\S]*?case extraStrong = "extra_strong"/);
+  assert.match(swift, /enum MachineAmount: String, CaseIterable, Codable, Sendable, VocabularyItem \{[\s\S]*?case ristretto = "ristretto"[\s\S]*?case extraLong = "extra_long"/);
+  // The bundled version's own rules: the wheels for the two machine methods, grams and grind for every other.
+  assert.match(swift, /\.machineStrength: \[\.fullyAutomatic, \.podMachine\],/);
+  assert.match(swift, /\.machineAmount: \[\.fullyAutomatic, \.podMachine\],/);
+  const others = '[.espresso, .mokaPot, .v60, .chemex, .kalita, .batchFilter, .aeropress, .frenchPress, .coldBrew, .cezve, .siphon],';
+  for (const field of ['doseDg', 'waterG', 'grindNormalised', 'grinder', 'grindSetting']) {
+    assert.ok(swift.includes(`.${field}: ${others}`), `${field}: every method but the two machines`);
+  }
+  // An earlier version keeps its own rules: under v6 no method takes a wheel and fully_automatic keeps its grams.
+  assert.match(byVersion, /fieldRulesV6: \[Vocabulary\.BrewField: Set<String>\] = \[\n(?:.*\n)*?        \.machineStrength: \[\],\n        \.machineAmount: \[\],\n    \]/);
+  assert.doesNotMatch(byVersion.slice(byVersion.indexOf('fieldRulesV6'), byVersion.indexOf('fieldRulesV7:')), /\.doseDg/);
   const api = readFileSync(API_GENERATED_FILE, 'utf8');
-  assert.match(api, /enum MachineStrength: String[^{]*\{[\s\S]*?case mild = "mild"[\s\S]*?case extraStrong = "extra_strong"/);
-  assert.match(api, /enum MachineAmount: String[^{]*\{[\s\S]*?case espresso = "espresso"[\s\S]*?case extraLong = "extra_long"/);
-  assert.match(api, /var machineStrength: API\.MachineStrength\?/);
-  assert.match(api, /var machineAmount: API\.MachineAmount\?/);
-  assert.match(api, /var machineStrength: API\.MachineStrength\?[\s\S]*TopRecipes|struct TopRecipes[\s\S]*var machineAmount: API\.MachineAmount\?/);
+  assert.doesNotMatch(api, /enum MachineStrength|enum MachineAmount/, 'the lists are the vocabulary\'s');
+  assert.match(api, /var machineStrength: Vocabulary\.MachineStrength\?/);
+  assert.match(api, /var machineAmount: Vocabulary\.MachineAmount\?/);
 });
 
 test('checkProject requires folder references to the generated version and i18n', () => {
@@ -893,12 +1000,12 @@ test('generate-ios-api: every user-facing route is covered, the health route is 
     'Bean', 'BeanAttributes', 'BeanCatalogueCoffee', 'BeanCreate', 'BeanCurated', 'Brew', 'BrewInput', 'BrewPage', 'BrewParameters', 'BrewTimeRange', 'CatalogueCoffee', 'CatalogueCoffeeDetail', 'CatalogueCoffeePage', 'CatalogueDaily', 'CatalogueDailyItem', 'Community',
     'CommunityCriteria', 'CommunityIntensities', 'Consent', 'Contribution', 'ContributionInput', 'ContributionPage', 'ContributorConsent', 'ContributorStatus', 'CriterionStats',
     'CuratedCoffeePage', 'CuratedMaker', 'CuratedMakerPage',
-    'Entitlement', 'FeedbackRequest', 'GrindRange', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'MethodOverall', 'OpenFoodFactsProduct',
+    'Entitlement', 'FeedbackRequest', 'GrindRange', 'HighlightLookCandidate', 'Intensities', 'IntensityShares', 'LabelPhotoUpload', 'LabelPhotoUploadFields', 'LabelPhotoUploadForm', 'LookResultReport', 'MethodOverall', 'OpenFoodFactsProduct',
     'PlacementEventItem', 'PlacementEventsRequest', 'Profile', 'ProfileInput', 'RankingItem', 'RankingPage', 'Rating', 'RatioRange', 'Recipe', 'RecipeInput', 'RecipePage', 'Roaster', 'RoasterCountry', 'RoasterCountryList', 'RoasterPage', 'RoasterSummary', 'Scores', 'ShelfEntry', 'ShelfEntryInput',
     'ShelfEntryPage', 'Subscription', 'SubscriptionTransactionRequest', 'TemperatureRange', 'TopRecipes',
   ]);
   // The protocol lists of the paid tier (x-api-enum), and no other enum.
-  assert.deepEqual(api.apiEnums.map((e) => e.name), ['MachineStrength', 'MachineAmount', 'ContributionState', 'RoasterLinkSource', 'PickListStatus', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
+  assert.deepEqual(api.apiEnums.map((e) => e.name), ['ContributionState', 'RoasterLinkSource', 'PickListStatus', 'HighlightQuality', 'LooksLikeCoffee', 'EntitlementState', 'SubscriptionProduct', 'SubscriptionSource', 'SubscriptionEnvironment', 'CommunityStatus', 'TopRecipesStatus', 'RankingStatus']);
   const ops = Object.fromEntries(api.operations.map((o) => [o.operationId, o]));
   assert.equal(ops.getCatalogueImage.responseContentType, 'image/jpeg');
   assert.equal(ops.exportData.responseContentType, 'text/csv');
@@ -1198,20 +1305,23 @@ test('the committed InfoPlist.xcstrings is run through the same check by main (a
 test('every L10n key resolves to a non-empty translation in en and de, and L10n and the catalogue list the same keys', () => {
   const catalog = JSON.parse(readFileSync(new URL('../ios/Cupmark/Localizable.xcstrings', import.meta.url), 'utf8'));
   const source = readFileSync(new URL('../ios/Cupmark/L10n.swift', import.meta.url), 'utf8');
+  // The 97 tutorial step texts are read from the generated data file (M10-T7), not from L10n.swift.
+  const tutorialKeys = keysInTutorialData(readFileSync(new URL('../ios/Cupmark/Generated/Tutorials.swift', import.meta.url), 'utf8'));
+  assert.equal(tutorialKeys.length, 97, 'the tutorial keys of the generated file');
   const keys = keysInL10n(source);
   assert.ok(keys.length > 300, `only ${keys.length} keys found; did the L10n pattern stop matching?`);
   // As many keys as members: a member the pattern cannot read would escape every check below.
   const members = source.match(/^\s*static (?:var|func) /gm) ?? [];
   assert.equal(keys.length, members.length, 'a member of L10n.swift is not a key the checker reads');
-  for (const key of keys) {
+  for (const key of [...keys, ...tutorialKeys]) {
     for (const lang of ['en', 'de']) {
       const value = catalog.strings[key]?.localizations?.[lang]?.stringUnit?.value;
       assert.equal(typeof value, 'string', `${key} has no ${lang} value`);
       assert.notEqual(value.trim(), '', `${key} is empty in ${lang}`);
     }
   }
-  assert.deepEqual(checkKeys(keys, Object.keys(catalog.strings)), []);
-  assert.deepEqual([...new Set(keys)].sort(), Object.keys(catalog.strings).sort());
+  assert.deepEqual(checkKeys([...keys, ...tutorialKeys], Object.keys(catalog.strings)), []);
+  assert.deepEqual([...new Set([...keys, ...tutorialKeys])].sort(), Object.keys(catalog.strings).sort());
 });
 
 test('keysInL10n reads a key looked up in a given bundle (the ratio)', () => {
@@ -1456,10 +1566,13 @@ test('the shelf has no typed text, no hand-written vocabulary and writes only th
   assert.match(editor, /liveBrewCount/);
   const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8')).masked;
   // M2-T147: off but tappable, so the action itself guards and a tap says why.
-  // M2-T152 (ADR 0064): the coffee change works with brews, and asks first, naming what moves.
-  assert.match(screen, /if let moves = model\.coffeeChangeMoves\(\), moves\.brews > 0 \{\s*coffeeChange = moves\s*\} else \{\s*isChoosingBean = true/, 'with brews the coffee change asks first');
-  assert.doesNotMatch(screen, /explainingBeanChange/, 'the coffee change is no longer off with brews');
-  assert.match(editor, /store\.stageCoffeeChange\(of: entry, to: coffee\)/, 'the same bag goes on the new coffee');
+  // M2-T189: the screen has no control to change the coffee any more (the store path stays for the sync).
+  assert.doesNotMatch(screen, /isChoosingBean|coffeeChange|ShelfBeanChoiceList|onChooseDifferentBean/, 'no coffee change on the bag screen');
+  // M2-T196: the editor's own change of the coffee is gone with its last caller; the store path stays for the sync.
+  assert.doesNotMatch(editor, /chooseBean|takeReplacedBag|coffeeChangeMoves|stageCoffeeChange/, 'no coffee change in the editor model');
+  const shelfStore = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Store/AccountStore+Shelf.swift'), 'utf8')).masked;
+  assert.match(shelfStore, /func changeCoffee\(of entry: StoredShelfEntry, to bean: StoredBean\)/, 'the store path of a coffee change is kept');
+  assert.match(shelfStore, /func stageCoffeeChange\(of entry: StoredShelfEntry, to bean: StoredBean\)/, 'the store path of a coffee change is kept');
   assert.match(screen, /if model\.canDelete \{\s*confirmingDelete = true\s*\} else \{\s*explainingDelete = true/, 'the removal is off while brews reference the entry (ADR 0012)');
   assert.match(screen, /L10n\.shelfEntryLockedReason/, 'with a localised reason');
 });
@@ -1513,7 +1626,13 @@ test('the brew form has no typed text, takes its ranges from the vocabulary and 
   assert.deepEqual(literals.filter((value) => rangeNumbers.has(value)), [], 'no range bound or step in the view');
 
   // Method rules and the grinder (M2-T26): the generated rules and scales, an A to Z list, no search.
-  assert.match(draft, /method\.allows\(field\)/, 'the draft reads the generated method rules');
+  // From M9-T4 the rules are those of the draft's vocabulary version (ADR 0071 point 5), read from the generated
+  // table of every published version; no version number and no method is typed in the rules or the draft.
+  assert.match(draft, /BrewVersionRules\.allows\(field, method: method, version: vocabularyVersion\)/, 'the draft reads the generated method rules of its version');
+  const versionRules = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Brew/BrewParameterRules.swift'), 'utf8')).masked;
+  assert.match(versionRules, /Vocabulary\.fieldRulesByVersion\[version\]/, 'the rules are the generated ones of every published version');
+  assert.doesNotMatch(versionRules, /\.fullyAutomatic\b|\.podMachine\b|\.espresso\b/, 'no method is named in the rules');
+  assert.doesNotMatch(versionRules, /(version|Version)\s*(==|>=|<=|<|>)\s*[4-9]\b/, 'no version of the wheels is typed in the rules');
   assert.match(draft, /grinder\?\.scale/, 'the grind setting range is the grinder\'s generated scale');
   assert.match(screen, /IndexedPickListRow\(\s*title: L10n\.brewGrinder/, 'the grinder is an A to Z pick list');
   assert.match(screen, /model\.shows\(\.grinder\)/, 'the grinder is shown only where the method allows it');
@@ -1572,7 +1691,9 @@ test('the rating has no typed text, takes its lists, scale and limit from the vo
   }
   // Every list is the generated one, in vocabulary order.
   const screen = read('ios/Cupmark/Rating/RatingScreen.swift');
-  assert.match(screen, /ForEach\(Vocabulary\.Criterion\.allCases\)/);
+  // M14-T18: the screen shows the criteria the model says (all of them, or Overall behind the fold); the model's list is the generated one.
+  assert.match(screen, /ForEach\(model\.scoresSectionCriteria\)/); // shownCriteria less Overall while it leads (M7-T138)
+  assert.match(read('ios/Cupmark/Rating/RatingFormModel.swift'), /Vocabulary\.Criterion\.allCases/);
   assert.match(screen, /ForEach\(Vocabulary\.IntensityDimension\.allCases\)/);
   assert.match(screen, /ForEach\(Vocabulary\.IntensityLevel\.allCases\)/);
   // M2-T140: one row of beans per criterion on the draft's scale, no slider.
@@ -1684,9 +1805,11 @@ test('navigation: every NavigationLink value type in ios/Cupmark has its destina
   for (const source of Object.values(sources)) {
     for (const match of lexSwift(source).masked.matchAll(/\bNavigationLink\(\s*value:\s*([A-Z]\w*)\s*\(/g)) linkedTypes.add(match[1]);
   }
-  for (const type of ['ShelfEntryRoute', 'BrewListRoute', 'BrewRatingRoute', 'StatisticsRoute', 'SettingsRoute', 'BrewPhotoRoute']) {
+  for (const type of ['ShelfEntryRoute', 'BrewListRoute', 'BrewRatingRoute', 'SettingsRoute', 'BrewPhotoRoute']) {
     assert.ok(linkedTypes.has(type), `${type} is not linked any more; update this list`);
   }
+  // Statistics is pushed from the "Your week" card through the root path (M14-T20): one tap from the title screen.
+  assert.match(lexSwift(sources['Home/YourWeekSection.swift']).masked, /rootPath\?\.wrappedValue\.append\(StatisticsRoute\(\)\)/);
   // The gallery and the viewer are value routes registered in ShelfScreen.swift. The gallery is pushed from the
   // photo section's header through the root path; never with `isPresented`, which cannot push value links (the
   // gallery's cells did nothing in macOS run 46267056641).
@@ -1789,7 +1912,9 @@ test('statistics: read-only, offline, no typed text, thresholds only in Statisti
   assert.match(section, /StatisticsRules\.meanStyle\(\)/, 'one decimal from StatisticsRules');
   assert.match(section, /RatingFormat\.spokenShownScore\(/, 'VoiceOver reads "x of 10" (the shown scale, M2-T138) through the existing formatting');
   assert.doesNotMatch(section, /\bColor\(|\.foregroundColor\(|\bChart\b|import Charts/, 'Theme colours only, no chart library');
-  assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeAveragesSection\(averages: model\.averages/, 'the shelf entry screen shows the section');
+  assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeAveragesSection\(averages: shownAverages/, 'the shelf entry screen shows the section');
+  // M2-T198: the diagram is its own card, of the same averages and the same choice as the section.
+  assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /CoffeeDiagramSection\(averages: shownAverages, choice: averagesChoice/, 'the diagram card shows the same averages and choice');
 });
 
 // ---- Averages in context (M2-T48) ----
@@ -1855,14 +1980,14 @@ test('recipes: no name, no typed text, written through AccountStore, and one tap
   assert.match(store, /try markDeleted\(recipe\)/);
   // The brew form keeps the recipe in the brew's one save, queued after the brew.
   const model = masked('ios/Cupmark/Brew/BrewFormModel.swift');
-  assert.match(model, /try store\.write \{[^}]*try addBrew\(store, brew, entry\) \{[^}]*stageRecipe\(parameters\)/);
+  assert.match(model, /try store\.write \{[^}]*try addBrew\(store, brew, entry\) \{[^}]*stageRecipe\(parameters, storedWith: version\)/);
   // The rating offer says where it comes from (ADR 0026, Addendum M2-T27).
   const rating = masked('ios/Cupmark/Rating/RatingScreen.swift');
   for (const key of ['ratingUseLast', 'ratingUseLastSameBean', 'ratingUseLastRepeatedBrew']) {
     assert.match(rating, new RegExp(`L10n\\.${key}\\b`), `the offer can say ${key}`);
   }
   // A repeat is one tap: on the shelf row and on the entry's screen.
-  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /BrewRoute\(shelfEntryLocalID: row\.id, start: \.lastBrew\)/);
+  assert.match(masked('ios/Cupmark/Shelf/ShelfBagRowView.swift'), /BrewRoute\(shelfEntryLocalID: row\.id, start: \.lastBrew\)/);
   assert.match(masked('ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), /BrewStartSection\(model: repeats/);
   const views = masked('ios/Cupmark/Brew/RecipeViews.swift');
   assert.match(views, /onStart\(model\.route\(\.lastBrew\)\)/);
@@ -1902,9 +2027,10 @@ test('onboarding and settings: no typed text, opt-in by default, written through
   const shelf = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
   assert.match(shelf, /OnboardingGate\(store: store, sync: sync\)\s*\{\s*ShelfScreen\(/);
   // Since M2-T59 the link is the gear in the title screen's toolbar (the bottom bar is gone), registered
-  // here at the stack root; Statistics is a row of Settings.
+  // here at the stack root; Statistics is the "Your week" card of the title screen (M14-T20).
   assert.match(shelf, /NavigationLink\(value: SettingsRoute\(\)\)/);
-  assert.match(masked('ios/Cupmark/Settings/SettingsScreen.swift'), /NavigationLink\(value: StatisticsRoute\(\)\)/);
+  assert.match(masked('ios/Cupmark/Home/YourWeekSection.swift'), /append\(StatisticsRoute\(\)\)/);
+  assert.doesNotMatch(masked('ios/Cupmark/Settings/SettingsScreen.swift'), /StatisticsRoute/);
   assert.match(shelf, /\.navigationDestination\(for: SettingsRoute\.self\)/);
   assert.match(shelf, /SettingsScreen\(account: sync\?\.account, store: store/);
   // A profile made before the server answered is checked first and merged: consent only if
@@ -2024,8 +2150,9 @@ test('sign-out is in Settings only, not on any toolbar (M2-T51)', () => {
   assert.match(raw('ios/Cupmark/Settings/SettingsScreen.swift'), /accessibilityIdentifier\("settings-sign-out"\)/);
   assert.match(settings, /\.alert\(L10n\.accountSignOutConfirmTitle/);
   // Sign-out sits in the account section, before the account deletion.
-  const account = settings.slice(settings.indexOf('private var accountSection'));
-  assert.ok(account.includes('isConfirmingSignOut'), 'the account section holds the sign-out row');
+  // (Privacy group since M14-T22: signOutRows, then deleteAccountRows.)
+  const account = settings.slice(settings.indexOf('private var signOutRows'));
+  assert.ok(account.includes('isConfirmingSignOut'), 'the privacy group holds the sign-out row');
   assert.ok(account.indexOf('isConfirmingSignOut') < account.indexOf('AccountDeletionDestination'), 'sign-out before deletion');
 });
 
@@ -2349,8 +2476,21 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('Welcome', 'WelcomeModel.swift'),
     // M4-T28: the held placement events (placement id, event id, UTC day) and the day of the last try (reason CA92.1).
     join('Placement', 'PlacementEventBatcher.swift'),
+    // M7-T106: the on-phone cache of towns Apple Maps placed for "Artisan Roasters" (reason CA92.1).
+    join('Nearby', 'MapKitTownLocator.swift'),
+    // M9-T5: the master switch and the method ids of Settings > Brewing methods, on this phone only (reason CA92.1).
+    join('Brew', 'BrewMethodChoices.swift'),
     // M2-T124: the welcome's throwaway suite of the UI tests (test support).
     join('UITestSupport', 'UITestWelcome.swift'),
+    // M7-T136: the version the "What's new" screen was last shown for, on this phone only (reason CA92.1), and its UI-test throwaway suite.
+    join('WhatsNew', 'WhatsNew.swift'),
+    join('UITestSupport', 'UITestWhatsNew.swift'),
+    // M7-T146: the day's ledger of the Highlight look tests and reports (coffee ids tried, the count, the local day), on this phone only (reason CA92.1).
+    join('Shelf', 'HighlightLookReports.swift'),
+    // M7-T146: the Home screen starts the day's Highlight look tests with the same ledger (reason CA92.1).
+    join('Shelf', 'ShelfScreen.swift'),
+    // M9-T5: the throwaway suite of Settings > Brewing methods of the UI tests (test support).
+    join('UITestSupport', 'UITestBrewMethods.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
@@ -2436,22 +2576,21 @@ test('the title screen: no typed text, no network, device photos only, the old i
   }
   const masked = (path) => lexSwift(readFileSync(join(repoRoot, path), 'utf8')).masked;
   // A bag's name is untrusted Open Food Facts text: verbatim only.
-  assert.match(masked(`${dir}/HomeCarouselView.swift`), /Text\(verbatim: title\)/);
-  // Cup Shot goes through the brew photos flow, the photos row reads the store.
-  assert.match(masked(`${dir}/CupShotModel.swift`), /BrewPhotosModel\(brew: brewID, store: store/);
-  assert.match(masked(`${dir}/RecentPhotosModel.swift`), /store\.allBrewPhotos\(\)/);
-  assert.match(masked(`${dir}/RecentPhotosModel.swift`), /static let limit = 32/);
+  // (M7-T108: the name is drawn by the one shared bag view, `BagFigure`, which the carousel uses.)
+  assert.match(masked('ios/Cupmark/BagLook/BagFigure.swift'), /Text\(verbatim: title\)/);
+  assert.match(masked(`${dir}/HomeCarouselView.swift`), /BagFigure\(/);
+  // Brew Shot stores through the brew photos part of the store (M14-T34: one file, a record per chosen brew),
+  // the photos row reads the store.
+  assert.match(masked(`${dir}/CupShotModel.swift`), /store\.addBrewPhoto\(toBrewsWithLocalIDs: \[brew\], jpeg: jpeg/, 'the photo is saved with one brew (M14-T37)');
   // The bags and the photo tiles are value links (the bags in the carousel, the photo tiles in a grid) (a link straight in a list row
   // would make the row the link); the gallery link in the header is a button that pushes by `isPresented`.
   assert.match(masked(`${dir}/HomeCarouselView.swift`), /onOpen\(id\)/);
   assert.match(masked(`ios/Cupmark/Shelf/ShelfScreen.swift`), /ShelfEntryRoute\(localID: id\)/);
   assert.doesNotMatch(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /navigationDestination\(item:/);
-  assert.match(masked(`${dir}/HomeViews.swift`), /NavigationLink\(value: BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
   // The grid's tiles are buttons that push the viewer's route onto the root path (several links in one list row make the whole row
   // the link: the macOS run of M2-T90 opened the wrong photo); only the one-per-row accessibility layout keeps a NavigationLink.
-  assert.match(masked(`${dir}/HomeViews.swift`), /Button \{\s*open\(tile\)/);
-  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /append\(BrewPhotoRoute\(photoLocalID: tile\.id\)\)/);
-  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /HomeRecentPhotosView\(tiles: recentPhotos\.tiles, fallbackWidth: screenWidth\)/);
+  // M14-T20: the title screen has no photo grid any more, a "Your Brew Shots" row opens the gallery.
+  assert.match(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /append\(BrewPhotoGalleryRoute\(\)\)/);
   // M2-T59: nothing floats over the list any more: no bottom inset, no bottom bar, no pinned strip, no gallery icon in the bar.
   const shelfCode = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
   // The only inset is the top row with the gear (M2-T60); none at the bottom.
@@ -2460,20 +2599,36 @@ test('the title screen: no typed text, no network, device photos only, the old i
   const all = files.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
   assert.doesNotMatch(all, /HomeBottomBar|ThemeBottomBar|CremaPlate|cremaPill/);
   const shelfFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
+  const shelfRowFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfBagRowView.swift'), 'utf8');
   const settingsFile = readFileSync(join(repoRoot, 'ios/Cupmark/Settings/SettingsScreen.swift'), 'utf8');
-  for (const id of ['shelf-scan', 'shelf-photo-gallery', 'home-recent-photo', 'home-bag-tile', 'home-add-brew', 'home-cup-shot', 'home-cup-shot-note']) assert.ok(all.includes(`"${id}"`), id);
+  for (const id of ['shelf-scan', 'home-bag-tile', 'home-add-brew', 'home-cup-shot']) assert.ok(all.includes(`"${id}"`), id);
+  assert.ok(shelfFile.includes('"shelf-photo-gallery"'), 'the Brew Shots row keeps its identifier (M14-T20)');
+  // M14-T3 (ADR 0074 b): the Brew Shot pill is built only while a brew of the last 20 minutes exists, and the permanent
+  // "add a brew first" note is gone; Add Brew names its bag and VoiceOver reads both.
+  assert.ok(!all.includes('home-cup-shot-note'), 'the permanent note under the pills is gone');
+  assert.doesNotMatch(all, /homeCupShotNoBrew/, 'its string is gone');
+  const actions = masked(`${dir}/HomeViews.swift`);
+  assert.match(actions, /if cupShot\.hasRecentBrew \{\s*Button \{\s*cupShot\.start\(\)/, 'the Brew Shot pill exists only with a recent brew');
+  assert.match(actions, /detail: HomeAddBrewLabel\.secondLine\(bag: brewBag\?\.title\)/, 'the second line is the target bag');
+  assert.match(actions, /\.accessibilityLabel\(addBrewLabel\)/, 'VoiceOver reads Add Brew and the bag');
+  assert.match(masked(`${dir}/CupShotModel.swift`), /static func showsBrewShot\(brewedAt brewTimes: \[Date\], now: Date\) -> Bool \{\s*brewTimes\.contains \{ brewedAt in isRecent\(brewedAt, now: now\) \}/, 'one pure function, the 20-minute rule');
   for (const id of ['shelf-settings', 'shelf-entry-row', 'shelf-entry-brew', 'shelf-entry-repeat', 'shelf-sync-issues', 'shelf-pending-beans']) {
-    assert.ok(shelfFile.includes(`"${id}"`), id);
+    // The bag rows moved to Shelf/ShelfBagRowView.swift with "All bags" (M14-T20).
+    assert.ok(shelfFile.includes(`"${id}"`) || shelfRowFile.includes(`"${id}"`), id);
   }
-  assert.ok(settingsFile.includes('"shelf-statistics"'), 'the Statistics row of Settings keeps the old identifier');
+  assert.ok(!settingsFile.includes('"shelf-statistics"'), 'Statistics left Settings (M14-T20): the Your week card opens it');
   // M2-T60: no brew menu before the picture; the brew is asked for after it, among the brews of the last 20 minutes.
   assert.ok(!all.includes('home-cup-shot-target'), 'the brew menu under the pills is gone');
   const cupShot = masked(`${dir}/CupShotModel.swift`);
   assert.match(cupShot, /static let recentWindow: TimeInterval = 20 \* 60/);
   assert.match(cupShot, /age >= 0 && age <= recentWindow/);
   assert.doesNotMatch(cupShot, /candidateLimit|defaultBrew|hasChosen/);
-  assert.match(shelfCode, /\.confirmationDialog\(Text\(L10n\.homeCupShotChooseTitle\)/);
-  assert.match(shelfCode, /\.fullScreenCover\(isPresented: \$cupShot\.isCapturing, onDismiss:/);
+  // M14-T34: with several recent brews a checklist sheet comes before the camera (the dialog after the picture is
+  // gone); the camera opens when the sheet has closed.
+  assert.doesNotMatch(shelfCode, /\.confirmationDialog\(/);
+  assert.match(shelfCode, /\.sheet\(isPresented: \$cupShot\.isSelecting, onDismiss:/);
+  assert.match(shelfCode, /CupShotSelectionSheet\(cupShot: cupShot\)/);
+  assert.match(shelfCode, /\.fullScreenCover\(isPresented: \$cupShot\.isCapturing\)/);
   // M2-T60: no navigation bar on the title screen: the app's name (M2-T123: logo and word, the VoiceOver heading)
   // and the gear are a row in the top safe-area inset; the navigation title stays only as the back button label.
   assert.match(shelfCode, /\.toolbar\(\.hidden, for: \.navigationBar\)/);
@@ -2481,10 +2636,12 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // scene row's top inset.
   assert.match(shelfCode, /\.safeAreaInset\(edge: \.top, spacing: 0\)\s*\{\s*titleRow\s*\}/);
   assert.match(shelfCode, /\.contentMargins\(\.top, 0, for: \.scrollContent\)/);
-  assert.match(shelfCode, /marbleRow\(horizontal: 0, top: HomeSceneLayout\.carouselTopInset\)/);
+  assert.match(shelfCode, /marbleRow\(horizontal: HomeColumn\.inset, top: HomeSceneLayout\.carouselTop\(rowAbove: hasRowAboveScene\), bottom: 0\)/);
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
-  assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 1, 'the name is drawn once, in the top row (M2-T123)');
-  assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*Image\(decorative: Theme\.Art\.iconAppBean\)/, 'the logo and the name are at the left of the row');
+  // M14-T51: the name is no longer typed on Home; the signature (BrandSignatureView) draws it once, in the top row.
+  assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 0, 'no typed name in the top row (M14-T51)');
+  assert.equal((shelfCode.match(/BrandSignatureView\(height: 30, maximum: 40, relativeTo: \.title3\)/g) ?? []).length, 1, 'the signature is drawn once, in the top row (M14-T51)');
+  assert.match(shelfCode, /private var titleRow: some View \{\s*HStack\(spacing: 8\) \{\s*HStack\(spacing: 6\) \{\s*ThemeIcon\(\.brand\(\.appBean\), family: \.brand\)/, 'the logo and the name are at the left of the row');
   assert.match(shelfCode, /\.navigationTitle\(Text\(L10n\.appTitle\)\)/);
   assert.match(shelfCode, /\.accessibilityAddTraits\(\.isHeader\)\s*\n\s*\.accessibilityIdentifier\(/);
   assert.ok(shelfFile.includes('"shelf-title"'), 'the title heading keeps its identifier');
@@ -2507,17 +2664,21 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.match(masked(`${dir}/HomeSceneLayout.swift`), /screenHeight \* CGFloat\(Scene\.maxScreenHeightFraction\)/);
   assert.match(masked('ios/Cupmark/Theme/Theme.swift'), /accessibilityReduceTransparency/);
   // A bag's name is drawn by the app: no bag picture holds text, the label is plain; scaled down with a line limit.
-  assert.match(carousel, /\.lineLimit\(score == nil \? HomeSceneLayout\.bagNameLinesWithoutScore : 2\)/);
-  assert.match(carousel, /\.minimumScaleFactor\(HomeSceneLayout\.bagNameMinimumScale\)/);
+  // (M7-T108: the name and the score on the bag are drawn by the shared `BagFigure`.)
+  const bagFigure = masked('ios/Cupmark/BagLook/BagFigure.swift');
+  assert.match(bagFigure, /\.lineLimit\(score == nil \? HomeSceneLayout\.bagNameLinesWithoutScore : 2\)/);
+  assert.match(bagFigure, /\.minimumScaleFactor\(HomeSceneLayout\.bagNameMinimumScale\)/);
   assert.match(carousel, /HomeBagScore\.text/);
   assert.match(carousel, /\.padding\(\.leading, layout\.leadingMargin\)\s*\.frame\(width: layout\.width, height: layout\.height, alignment: \.topLeading\)/);
   // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
   // texture took every touch above the bottom bar): every art use is a decorative image with no hit-testing.
   const theme = masked('ios/Cupmark/Theme/Theme.swift');
-  for (const view of ['MarbleBackground', 'TitlePillArt', 'TitlePillLabel']) {
+  for (const view of ['MarbleBackground', 'TitlePillArt']) {
     const body = theme.slice(theme.indexOf(`struct ${view}:`), theme.indexOf('\n}\n', theme.indexOf(`struct ${view}:`)));
     assert.match(body, /\.allowsHitTesting\(false\)/, `${view} takes no touches`);
   }
+  // The pill's icon is drawn by `ThemeIcon`, which takes no touches itself (M14-T42).
+  assert.match(theme, /ThemeIcon\(source, family: \.control\(\.pill\)\)/, 'the title pill label draws its icon through ThemeIcon');
   // Every `Image(...)` of the art in app code is `Image(decorative:)`, and each is followed by hit-testing off
   // within the same expression (a few lines), in Theme and Home and the two places the art is also used.
   const artFiles = [`${dir}/HomeCarouselView.swift`, `${dir}/HomeViews.swift`, 'ios/Cupmark/Theme/Theme.swift', 'ios/Cupmark/Shelf/ShelfScreen.swift', 'ios/Cupmark/Settings/SettingsScreen.swift'];
@@ -2553,7 +2714,8 @@ test('the restyled screens use the shared blocks: no second copy of a style, no 
   }
   for (const file of ['Auth/SignInView.swift', 'Onboarding/OnboardingScreen.swift']) {
     assert.match(read(file), /\.marbleScreen\(\)/, `${file} is on the marble`);
-    assert.match(read(file), /ThemeBeanBadge\(\)/, `${file} has the bean glyph header`);
+    // The sign-in header is the handwritten name (M14-T51), checked below; onboarding keeps the bean badge.
+    assert.match(read(file), file === 'Auth/SignInView.swift' ? /BrandSignatureView\(height: 56/ : /ThemeBeanBadge\(\)/, `${file} has its glyph header`);
   }
   // The bean glyph and the pill icons are pictures: decorative, no touches.
   const blocks = read('Theme/ThemeBlocks.swift').split('\n');
@@ -2578,7 +2740,8 @@ test('the bag screen, brew form, rating and brew list use the shared blocks and 
   assert.doesNotMatch(form, /header:|ThemeBeanFormHeader|ThemeFormHeader|ThemeSectionHeader/, 'the brew form has no section headers (M2-T119)');
   assert.match(form, /startSection\s+methodSection[\s\S]*amountsSection[\s\S]*grindSection[\s\S]*waterSection[\s\S]*timerSection[\s\S]*milkSection\s*\}\s*recipeSection\s+savePillSection/, 'the order of a brew (M2-T119)');
   assert.match(form, /\.buttonStyle\(\.titlePill\(\.amber\)\)/, 'Save is a pill');
-  assert.match(form, /\.marbleScreen\(\)/);
+  // The brew form is the drawer, the wood of its sheet, not the marble (M14-T69, ADR 0032 addendum 2026-12-13).
+  assert.match(form, /\.drawerScreen\(\)/);
   assert.match(read('Rating/RatingScreen.swift'), /rating-header-score/, 'the score header card');
   assert.match(read('Rating/RatingScreen.swift'), /\.marbleScreen\(\)/);
   const list = read('Brew/BrewListScreen.swift');
@@ -2604,7 +2767,8 @@ test('layout rules at accessibility text sizes: the summary card stacks and wrap
   // M2-T130: one size for the whole row, never a caption shrinking on its own.
   assert.match(header, /\.font\(\.system\(size: captionSize, weight: \.semibold\)\)/, 'every caption has the row\'s size');
   assert.match(header, /\.environment\(\\\.bagCaptionSize, size\)/, 'the row sets it');
-  assert.doesNotMatch(header, /minimumScaleFactor/, 'no caption shrinks by itself');
+  // The name of the bag shrinks to two lines (M14-T75); the captions of the action row never shrink by themselves.
+  assert.doesNotMatch(header.slice(header.indexOf('struct BagActionTile')), /minimumScaleFactor/, 'no caption shrinks by itself');
   // M2-T140: the rating's scores are rows of beans; each bean is a 44-point target and the row keeps that width.
   const rating = read('Rating/RatingScreen.swift');
   assert.match(rating, /RatingBeanRow\(/);
@@ -2656,7 +2820,7 @@ const T56C_IDENTIFIERS = {
     'statistics-note', 'statistics-best-method', 'statistics-best-bean', 'statistics-buy-again',
   ],
   'Settings/SettingsScreen.swift': [
-    'settings', 'shelf-statistics', 'settings-consent', 'settings-photo-backup', 'settings-export', 'settings-sign-out', 'settings-delete-account',
+    'settings', 'settings-consent', 'settings-photo-backup', 'settings-export', 'settings-sign-out', 'settings-delete-account',
     'settings-remove-local-data',
   ],
   'Export/ExportScreen.swift': ['export-start', 'export-share', 'export-done', 'export-failure'],
@@ -2721,9 +2885,7 @@ test('recipes, statistics, settings and sync issues use the shared blocks (M2-T5
   const stats = read('Statistics/StatisticsScreen.swift');
   assert.match(stats, /hasEnoughRatedBrews/, 'the 5-rater/threshold rule is still applied');
   const settings = read('Settings/SettingsScreen.swift');
-  const statisticsAt = settings.indexOf('statisticsSection\n');
-  const privacyAt = settings.indexOf('privacySection\n');
-  assert.ok(statisticsAt >= 0 && privacyAt >= 0 && statisticsAt < privacyAt, 'the Statistics row stays first');
+  assert.doesNotMatch(settings, /statisticsSection|StatisticsRoute/, 'Statistics left Settings (M14-T20)');
   const gallery = read('BrewPhoto/BrewPhotoGalleryScreen.swift');
   const label = gallery.slice(gallery.indexOf('private func filterLabel'), gallery.indexOf('private var grid'));
   assert.doesNotMatch(label, /lineLimit|minimumScaleFactor/, 'the filter value is user data: it wraps, never truncates');
@@ -2755,39 +2917,8 @@ const ART_SETS = {
   TitleBagShadow: ['title-bag-shadow.png', 340, 70],
   TitlePillDark: ['title-pill-dark.png', 700, 180],
   TitlePillAmber: ['title-pill-amber.png', 700, 180],
-  IconSettings: ['icon-settings.png', 256, 256],
-  IconStatistics: ['icon-statistics.png', 256, 256],
-  IconStatisticsCream: ['icon-statistics-cream.png', 256, 256],
-  IconScan: ['icon-scan.png', 256, 256],
-  IconScanDark: ['icon-scan-dark.png', 256, 256],
-  IconBeanAmber: ['icon-bean-amber.png', 256, 256],
-  IconAppBean: ['icon-app-bean.png', 256, 256],
-  IconBeanCream: ['icon-bean-cream.png', 256, 256],
-  IconGallery: ['icon-gallery.png', 256, 256],
-  IconCupShot: ['icon-cup-shot.png', 256, 256],
-  IconAddBrew: ['icon-add-brew.png', 256, 256],
-  // M2-T80: the function icons, drawn as templates (`ThemeGlyph`).
-  IconShare: ['icon-share.png', 256, 256],
-  IconSignOut: ['icon-sign-out.png', 256, 256],
-  IconDeleteAccount: ['icon-delete-account.png', 256, 256],
-  IconWarning: ['icon-warning.png', 256, 256],
-  IconLock: ['icon-lock.png', 256, 256],
-  IconGroup: ['icon-group.png', 256, 256],
-  IconPlay: ['icon-play.png', 256, 256],
-  IconStop: ['icon-stop.png', 256, 256],
-  IconReset: ['icon-reset.png', 256, 256],
-  IconList: ['icon-list.png', 256, 256],
-  IconStar: ['icon-star.png', 256, 256],
-  IconStarFill: ['icon-star-fill.png', 256, 256],
-  IconBookmarkFill: ['icon-bookmark-fill.png', 256, 256],
-  IconTrash: ['icon-trash.png', 256, 256],
-  IconCloudIssue: ['icon-cloud-issue.png', 256, 256],
-  IconCloudSlash: ['icon-cloud-slash.png', 256, 256],
-  IconClock: ['icon-clock.png', 256, 256],
-  IconSeal: ['icon-seal.png', 256, 256],
-  IconHourglass: ['icon-hourglass.png', 256, 256],
-  IconHand: ['icon-hand.png', 256, 256],
-  IconClear: ['icon-clear.png', 256, 256],
+  BrandAppBean: ['icon-app-bean.png', 256, 256],
+  BrandSignature: ['brand-signature.png', 852, 324],
 };
 const ART_BUDGET_BYTES = 1.5 * 1024 * 1024;
 
@@ -2835,7 +2966,12 @@ test('every title screen art image set has its Contents.json, its file and the e
   assert.equal(new Set(bags).size, 1);
   // The Swift names list matches this list (ThemeArt.swift, checked by ThemeArtTests on a Mac).
   const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
-  const swiftNames = [...swift.matchAll(/static let \w+ = "((?:Title|Icon)\w+)"/g)].map((m) => m[1]).sort();
+  // M14-T43: the `Icon*` sets are SVG templates (checked by "every Icon image set holds one SVG"); the coffeeDB file
+  // (3x only) is not a 256 px single image and is checked on its own.
+  const swiftNames = [...swift.matchAll(/(?:static let \w+|case \w+) = "((?:Title|Icon|Brand)\w+)"/g)]
+    .map((m) => m[1])
+    .filter((name) => !name.startsWith('Icon') && name !== 'BrandCoffeeDBMarkWhite')
+    .sort();
   assert.deepEqual(swiftNames, Object.keys(ART_SETS).sort());
   // M2-T59 replaced the multiplied cream marble and the crema texture.
   assert.ok(!existsSync(join(catalogue, 'Marble.imageset')));
@@ -2865,7 +3001,10 @@ test('the title screen art stays within 1.5 MB and no file name suggests embedde
   for (const name of Object.keys(ART_SETS)) {
     for (const file of readdirSync(join(catalogue, `${name}.imageset`))) {
       total += statSync(join(catalogue, `${name}.imageset`, file)).size;
-      assert.doesNotMatch(file, /text|label|logo|caption|word|font|typo|letter|brand|name/i, `${name}/${file}: file name suggests text in the picture`);
+      // BrandSignature is the owner-approved handwritten name itself (ADR 0096): its picture is the name, by design.
+      if (name !== 'BrandSignature') {
+        assert.doesNotMatch(file, /text|label|logo|caption|word|font|typo|letter|brand|name/i, `${name}/${file}: file name suggests text in the picture`);
+      }
     }
   }
   console.log(`title screen art: ${total} bytes (${(total / 1024).toFixed(0)} KB) of ${(ART_BUDGET_BYTES / 1024).toFixed(0)} KB`);
@@ -2894,9 +3033,12 @@ test('the art README states the rights and the open licence check, and scripts/a
   }
   assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /NODE_USE_ENV_PROXY=1/);
   assert.match(readFileSync(join(directory, 'README.md'), 'utf8'), /sync_mode/);
-  for (const file of files) {
+  // recursive: scripts/art/tutorials/ (M10-T3) holds the tutorial picture script, its prompts and fixtures
+  const allFiles = readdirSync(directory, { recursive: true }).filter((f) => statSync(join(directory, f)).isFile());
+  for (const file of allFiles) {
     const text = readFileSync(join(directory, file), 'utf8');
-    assert.doesNotMatch(text, /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
+    // picture names (tutorial_<method>_<step>, M10-T3) are long snake_case words, not tokens
+    assert.doesNotMatch(text.replace(/tutorial_[a-z0-9_]+/g, ''), /[A-Za-z0-9+=_:-]{40,}/, `${file}: a long token`);
     assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i, `${file}: a key-like id`);
     assert.doesNotMatch(text, /authorization['"]?\s*[:=]\s*['"`]?[A-Za-z0-9_-]{8,}/i, `${file}: an Authorization header with a value`);
     assert.doesNotMatch(text, /\/tmp\/|\/home\//, `${file}: an absolute path`);
@@ -2913,6 +3055,7 @@ const MARBLE_EXEMPT = {
   'Auth/AuthGate.swift': 'a transient spinner while the sign-in is restored; it briefly shows the system background, SignInView is on the marble',
   'Lookup/PendingBeanConfirmation.swift': 'wraps screens that carry the marble (the entry form and ThemeMessageCard)',
   'UITestSupport/UITestRootView.swift': 'test support, not a screen',
+  'Shelf/ShelfBagRowView.swift': 'one bag row of a list (title screen and All bags), not a screen; its lists carry the marble',
   'Brew/BrewSheet.swift': 'a sheet that wraps the brew form, which is on the marble',
   'Home/HomeCarouselView.swift': 'a part of the title screen (ShelfScreen is on the marble)',
   'Home/HomeViews.swift': 'parts of the title screen (ShelfScreen is on the marble)',
@@ -2922,27 +3065,40 @@ const MARBLE_EXEMPT = {
 };
 
 const MARBLE_PLAIN_MODIFIERS = /\.(formBackground|listBackground|screenBackground)\(\)/;
-// Only a real call counts as the marble; a ThemeMessageCard fallback inside a screen does not.
-const MARBLE_CALL = /\.(marbleScreen|marbleBackground)\(\)/;
+// Only a real call counts as the marble; a ThemeMessageCard fallback inside a screen does not. `drawerScreen()` is the
+// brew drawer's background (M14-T69, ADR 0032 addendum 2026-12-13): the wood of the drawer's sheet, in place of the marble.
+const MARBLE_CALL = /\.(marbleScreen|marbleBackground|drawerScreen)\(\)/;
 // A file that looks like a screen: a body with a navigation stack, a link or a navigation title.
 const SCREEN_FILE_MARKERS = /NavigationStack|NavigationLink|\.navigationTitle\(/;
 const DECLARATION_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|public|internal|final)\s+)*(?:struct|enum|extension|class|protocol) \w+)/m;
 
 // Every screen view (file -> struct names) that must call marbleScreen() or marbleBackground() itself.
 const SCREEN_STRUCTS = {
+  // M10-T5: the tutorial sheet of the brew form, on the marble as the form is.
+  'Tutorials/TutorialScreen.swift': ['TutorialScreen'],
   // M2-T139: the UI-test screen of the bean rating control, on the marble as the rating will be.
   'UITestSupport/UITestBeanRatingScreen.swift': ['UITestBeanRatingScreen'],
   // M2-T124: the welcome sheet over the title screen.
   'Welcome/WelcomeScreen.swift': ['WelcomeScreen'],
+  // M14-T20: the list of every bag, pushed from the title screen's "All bags" row.
+  'Shelf/AllBagsScreen.swift': ['AllBagsScreen'],
+  // M7-T136: the "What's new" screen, in a sheet and from Settings.
+  'WhatsNew/WhatsNewScreen.swift': ['WhatsNewScreen'],
+  // M14-T15: the number sheet of the brew form, a sheet on the marble.
+  'Brew/BrewNumberSheet.swift': ['BrewNumberSheet'],
   'AccountDeletion/AccountDeletionScreen.swift': ['AccountDeletionScreen', 'AccountDeletionProgressView'],
   'Auth/SignInView.swift': ['SignInView'],
   'BeanEntry/BeanEntryScreen.swift': ['BeanEntryScreen'],
   'BeanEntry/PickListViews.swift': ['IndexedPickList'],
   'Brew/BrewBagChoiceScreen.swift': ['BrewBagChoiceScreen'],
+  // M14-T68: the wheel of the countdown's target, a sheet over the brew drawer on the marble, as the number sheet is.
+  'Brew/BrewCountdownSheet.swift': ['BrewCountdownSheet'],
   'Brew/BrewFormScreen.swift': ['BrewFormScreen'],
   'Brew/BrewListScreen.swift': ['BrewListScreen'],
   'Brew/RecipeDetail.swift': ['RecipeDetailScreen'],
   'BagName/BagNameSheet.swift': ['BagNameSheet'],
+  // M14-T34: the Brew Shot's checklist of the recent brews, a sheet over the title screen.
+  'Home/CupShotSelectionSheet.swift': ['CupShotSelectionSheet'],
   'Brew/RecipeViews.swift': ['RecipeListScreen'],
   'Brew/StartingPointViews.swift': ['StartingPointGroupScreen', 'StartingPointScreen'],
   'BrewPhoto/BrewPhotoGalleryScreen.swift': ['BrewPhotoGalleryScreen'],
@@ -2971,7 +3127,10 @@ const SCREEN_STRUCTS = {
   'Catalogue/CatalogueCoffeePageScreen.swift': ['CatalogueCoffeePageScreen'],
   'Settings/SettingsScreen.swift': ['SettingsScreen'],
   'Settings/SourcesScreen.swift': ['SourcesScreen'],
-  'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen', 'ShelfBeanChoiceList'],
+  // M9-T5: Settings > Brewing methods.
+  'Settings/BrewMethodsScreen.swift': ['BrewMethodsScreen'],
+  'Settings/TestData/TestDataScreen.swift': ['TestDataScreen'],
+  'Shelf/ShelfEntryEditorScreen.swift': ['ShelfEntryEditorScreen'],
   'Shelf/ShelfScreen.swift': ['ShelfScreen'],
   'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],
   'Statistics/StatisticsScreen.swift': ['StatisticsScreen'],
@@ -3169,18 +3328,18 @@ test('Settings, Statistics, Export, deletion, sync issues, onboarding and sign i
   }
   // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
   // M2-T122: Settings has no header with the gear any more (M2-T81 put it there); the navigation title names the screen.
-  assert.match(sources['Settings/SettingsScreen.swift'], /ThemeRowIcon\(icon: Theme\.Art\.iconStatistics\)/);
-  assert.match(sources['Statistics/StatisticsScreen.swift'], /icon: Theme\.Art\.iconStatistics/);
-  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconBeanAmber/);
-  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Art\.iconCupShot/);
-  assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Art\.iconCupShot/);
-  assert.match(sources['Auth/SignInView.swift'], /ThemeBeanBadge\(\)/, 'sign in: the bean glyph header above the title');
+  assert.match(sources['Statistics/StatisticsScreen.swift'], /icon: Theme\.Icon\.statistics/);
+  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Icon\.bean/);
+  assert.match(sources['AccountDeletion/AccountDeletionScreen.swift'], /Theme\.Icon\.cupShot/);
+  assert.match(sources['Onboarding/OnboardingScreen.swift'], /Theme\.Icon\.cupShot/);
+  assert.match(sources['Auth/SignInView.swift'], /BrandSignatureView\(height: 56, maximum: 84, relativeTo: \.largeTitle\)/, 'sign in: the handwritten name above the card (M14-T51)');
+  assert.doesNotMatch(sources['Auth/SignInView.swift'], /Text\(L10n\.appTitle\)/, 'sign in: the name is not typed (M14-T51)');
   assert.match(sources['Export/ExportScreen.swift'], /ThemeBeanFormHeader\(title: L10n\.exportTitle/, 'export: a header with text on the first section (M2-T81)');
   // The pills of the deletion progress screen and the skip button of onboarding.
   assert.equal((sources['AccountDeletion/AccountDeletionScreen.swift'].match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 6);
   assert.match(sources['Onboarding/OnboardingScreen.swift'], /ThemePillLabel\(kind: \.dark, title: L10n\.onboardingSkip\)/);
   // The art icons exist in the catalogue.
-  for (const name of ['IconSettings', 'IconStatistics', 'IconBeanAmber', 'IconCupShot']) {
+  for (const name of ['IconSettings', 'IconStatistics', 'IconBean', 'IconCupShot']) {
     assert.ok(readFileSync(join(repoRoot, 'ios/Cupmark/Assets.xcassets', `${name}.imageset`, 'Contents.json'), 'utf8').includes('filename'), name);
   }
   // A bean badge is never inside a card (amber on the plate over a cream `Surface` is 3.2:1). Reliable by simple
@@ -3238,13 +3397,13 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   // The art icons that replaced SF Symbols (the set's gaps stay SF Symbols and are listed in the backlog).
   const expectIcon = (rel, pattern) => assert.match(sources[rel], pattern, `${rel}: ${pattern}`);
   // M2-T118: Add Brew is the filled button of the bag screen's action row.
-  expectIcon('Shelf/ShelfEntryEditorScreen.swift', /BagActionTile\(icon: \.art\(Theme\.Art\.iconAddBrew\), title: L10n\.shelfEntryActionBrew, isPrimary: true\)/);
-  expectIcon('Statistics/CoffeeAveragesSection.swift', /icon: Theme\.Art\.iconStatistics/);
-  expectIcon('BrewPhoto/BrewPhotoGalleryScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconGallery/);
-  expectIcon('BrewPhoto/BrewPhotoViewerScreen.swift', /ThemeRowIcon\(icon: icon\)/);
-  expectIcon('Scanner/ScannerScreen.swift', /ThemeMessageCard\(icon: Theme\.Art\.iconScan/);
-  expectIcon('Lookup/LookupScreen.swift', /\.art\(Theme\.Art\.iconBeanAmber\)/);
-  expectIcon('Shelf/AddToShelf.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Art\.iconBeanAmber/);
+  expectIcon('Shelf/ShelfEntryEditorScreen.swift', /BagActionTile\(icon: \.art\(Theme\.Icon\.addBrew\), title: L10n\.shelfEntryActionBrew, isPrimary: true\)/);
+  expectIcon('Statistics/CoffeeAveragesSection.swift', /icon: Theme\.Icon\.statistics/);
+  expectIcon('BrewPhoto/BrewPhotoGalleryScreen.swift', /ThemeMessageCard\(icon: Theme\.Icon\.gallery/);
+  expectIcon('BrewPhoto/BrewPhotoViewerScreen.swift', /ThemeIcon\(\.art\(icon\), family: \.row\)/);
+  expectIcon('Scanner/ScannerScreen.swift', /ThemeMessageCard\(icon: Theme\.Icon\.scan/);
+  expectIcon('Lookup/LookupScreen.swift', /\.art\(Theme\.Icon\.bean\)/);
+  expectIcon('Shelf/AddToShelf.swift', /ThemePillLabel\(kind: \.amber, icon: Theme\.Icon\.bean/);
   // M2-T81: no lone badge row on the bean, brew and recipe screens (it looked like a button); their sections have headers with text.
   for (const rel of ['BeanEntry/BeanEntryScreen.swift', 'Lookup/BeanDetailView.swift', 'Brew/BrewListScreen.swift', 'Brew/RecipeViews.swift']) {
     assert.doesNotMatch(sources[rel], /ThemeBeanBadge\(/, `${rel}: no lone badge row`);
@@ -3252,22 +3411,23 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   // Pills for the main actions: the timer's three (start and stop are the same slot), the rating's "use last", the camera bar.
   const timer = sources['Brew/BrewTimerRow.swift'];
   assert.equal((timer.match(/\.buttonStyle\(\.titlePill\(/g) ?? []).length, 3, 'start, stop and reset are title pills');
-  for (const icon of ['iconReset', 'iconStop', 'iconPlay']) assert.match(timer, new RegExp(`icon: Theme\\.Art\\.${icon}`), `the timer pill uses ${icon} (M2-T80)`);
+  for (const icon of ['reset', 'stop', 'play']) assert.match(timer, new RegExp(`icon: Theme\\.Icon\\.${icon}`), `the timer pill uses ${icon} (M2-T80)`);
   expectIcon('Rating/RatingScreen.swift', /ThemePillLabel\(kind: \.dark, systemImage: "arrow\.uturn\.backward", title: lastRatingTitle\)/);
-  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: \.dark, icon: Theme\.Art\.iconList/);
+  // M14-T9: the pills' colours come from ScannerEntries (unit-tested there); the describe pill keeps its list icon.
+  expectIcon('Scanner/ScannerScreen.swift', /ThemePillLabel\(kind: kind, icon: Theme\.Icon\.list/);
   // Headers carry the bean glyph on the brew-side form screens. Limit: the guard asks for at least one
   // ThemeBeanFormHeader per file, and for the files whose header sections are all bean headers, the count of
   // plain ThemeFormHeader left must be zero; it does not match each Section to its header.
-  for (const rel of ['Shelf/ShelfEntryEditorScreen.swift', 'Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift', 'Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift']) {
+  for (const rel of ['Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift', 'Brew/RecipeViews.swift', 'Brew/StartingPointViews.swift']) {
     expectIcon(rel, /ThemeBeanFormHeader\(title:/);
   }
-  for (const rel of ['Shelf/ShelfEntryEditorScreen.swift', 'Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift']) {
+  for (const rel of ['Rating/RatingScreen.swift', 'Lookup/OpenFoodFactsViews.swift']) {
     const plain = (sources[rel].match(/[^n]ThemeFormHeader\(title:/g) ?? []).length;
     const bean = (sources[rel].match(/ThemeBeanFormHeader\(title:/g) ?? []).length;
     // Plain headers that remain are named: the rating has none left except those of the sections kept plain on purpose.
     // M2-T101: the dates and bag headers moved to Shelf/ShelfEntryBagFields.swift, so the bag screen keeps fewer of its own.
     // M2-T110: the picks, dates and bag groups of the confirm screen are CollapsibleFormSections, two bean headers remain there.
-    assert.ok(bean >= (rel === 'Shelf/ShelfEntryEditorScreen.swift' ? 1 : rel === 'Lookup/OpenFoodFactsViews.swift' ? 2 : 3) && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
+    assert.ok(bean >= (rel === 'Lookup/OpenFoodFactsViews.swift' ? 2 : 3) && plain === 0, `${rel}: ${bean} bean headers, ${plain} plain`);
   }
   // The segmented controls (intensity, buy again, roast level) get the espresso and amber colours from one place.
   const controls = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeControls.swift'), 'utf8');
@@ -3280,7 +3440,8 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
   assert.doesNotMatch(appSource.slice(appSource.indexOf('init() {'), appSource.indexOf('var body: some Scene')), /applyControlAppearance/, 'not in App.init');
   for (const [rel, source] of Object.entries(sources)) {
     if (/\.pickerStyle\(\.segmented\)/.test(stripSwiftComments(source))) {
-      assert.ok(['Rating/RatingScreen.swift', 'BeanEntry/PickListViews.swift'].includes(rel), `${rel}: a segmented control outside the two screens the appearance was checked for`);
+      // M7-T105: the near-me distance switch; the amber selected segment was checked on the simulator (the appearance is global).
+      assert.ok(['Rating/RatingScreen.swift', 'BeanEntry/PickListViews.swift', 'Nearby/RoastersNearMeScreen.swift'].includes(rel), `${rel}: a segmented control outside the screens the appearance was checked for`);
     }
   }
   // Every toggle is tinted with the accent.
@@ -3290,22 +3451,22 @@ test('the brew-side screens use the art icons, pills and brown tokens, not syste
     assert.ok(tinted >= toggles, `${rel}: ${toggles} toggles, ${tinted} tinted`);
   }
   // The art icons exist in the catalogue.
-  for (const name of ['IconAddBrew', 'IconCupShot', 'IconGallery', 'IconScan', 'IconBeanAmber', 'IconStatistics']) {
+  for (const name of ['IconAddBrew', 'IconCupShot', 'IconGallery', 'IconScan', 'IconBean', 'IconStatistics']) {
     assert.ok(readFileSync(join(repoRoot, 'ios/Cupmark/Assets.xcassets', `${name}.imageset`, 'Contents.json'), 'utf8').includes('filename'), name);
   }
 });
 
-test('the bag screen offers Move up and Move down through the move path of the scene (M2-T78, ADR 0041)', () => {
-  const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8')).masked;
-  assert.match(screen, /if brewRoute != nil, model\.shelfPlace\.isOffered \{\s*orderSection/, 'a stored, current bag with another current bag only');
+test('the bag screen sets the bag as primary through the move path of the scene (M2-T78, ADR 0041, M2-T178)', () => {
   const raw = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8');
-  assert.match(raw, /identifier: "shelf-entry-move-up"/);
-  assert.match(raw, /identifier: "shelf-entry-move-down"/);
-  assert.match(screen, /\.disabled\(!isEnabled\)/, 'a button that cannot move is disabled');
-  assert.match(screen, /isEnabled \? Theme\.textPrimary : Theme\.textSecondary/, 'dimmed by a text colour, never blue or an opacity');
-  assert.match(screen, /L10n\.shelfEntryOrderHint/);
+  const screen = lexSwift(raw).masked;
+  assert.doesNotMatch(screen, /orderSection/, 'the group Order in shelf is gone from the bag screen');
+  assert.doesNotMatch(raw, /shelf-entry-move-up|shelf-entry-move-down|form-order/, 'its buttons are gone');
+  assert.match(raw, /identifier: "shelf-entry-make-primary"|accessibilityIdentifier\("shelf-entry-make-primary"\)/);
+  assert.match(screen, /if model\.canMakePrimary \{/, 'a current bag that is not first, with another current bag');
+  assert.match(screen, /swipeClock\.allowsTap/, 'the tap does not end a swipe');
+  assert.match(screen, /model\.makePrimary\(\)/);
   const model = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorModel.swift'), 'utf8')).masked;
-  assert.match(model, /ShelfModel\(store: store\)\.moveBag\(entryID, by: offset\)/, 'the same path as the scene');
+  assert.match(model, /store\.moveShelfEntry\(entryID, to: 0\)/, 'the same write as the shelf\'s Set as primary');
   assert.match(model, /ShelfOrder\.place\(of: entryID/, 'the same rule as the tiles');
   const carousel = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeCarouselView.swift'), 'utf8')).masked;
   assert.match(carousel, /ShelfOrder\.place\(of: id/, 'the tiles use the shared rule');
@@ -3313,9 +3474,14 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /struct ShelfTileButtonStyle: PrimitiveButtonStyle/, 'only a real tap triggers a tile');
   assert.doesNotMatch(carousel, /onLongPressGesture|LongPressGesture/, 'the long press is gone (M2-T123)');
   assert.doesNotMatch(carousel, /\bMenu\s*[({]/, 'a Menu opens on touch down, so a swipe would open it (M2-T123)');
-  assert.match(carousel, /\.popover\(isPresented: menuIsPresented\(for: id\)/, 'the tap menu is a popover at the tile');
-  assert.match(carousel, /\.presentationCompactAdaptation\(\.popover\)/, 'a popover on a phone too');
-  assert.match(carousel, /HomeBagMenuItem\.items\(isPrimary: isPrimary\)/);
+  // M14-T6 (ADR 0074 c): one tap opens the bag; the tap menu of M2-T123 is gone, and "Set as primary" stays an
+  // accessibility action of the tile (and a button on the bag screen, above).
+  assert.match(carousel, /tap \{ onOpen\(id\) \}/, 'a tap on a bag tile opens the bag');
+  assert.doesNotMatch(carousel, /\.popover\(|menuIsPresented|presentationCompactAdaptation|HomeBagMenuItem|homeBagMore/, 'the tap menu is gone');
+  assert.match(carousel, /\.accessibilityActions \{\s*ForEach\(HomeBagTileAction\.actions\(for: place\), id: \\\.self\)/, 'the tile keeps its accessibility actions');
+  assert.match(carousel, /case \.makePrimary:\s*makePrimary\(id\)/, 'Set as primary is one of them');
+  assert.match(carousel, /model\.makePrimary\(id, write: onMakeDefault\)/, 'through the same store path as before');
+  assert.doesNotMatch(carousel, /sensoryFeedback/, 'the haptic is the helper\'s (M14-T7)');
   // M2-T170: the scene's swipe goes through ShelfPageSwipe. On iOS 17 a simultaneous SwiftUI drag; from iOS 18 a UIKit
   // pan that begins only when the finger moves clearly sideways, so a vertical drag, also a quick flick, scrolls the list.
   assert.match(carousel, /\.modifier\(ShelfPageSwipe\(\s*drag: pageSwipe,/, 'the list still scrolls from the scene');
@@ -3334,7 +3500,8 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.match(carousel, /\.updating\(\$isTouching\)/, 'a cancelled drag is noticed (M2-T143)');
   assert.match(carousel, /guard !reduceMotion else \{\s*return\s*\}[\s\S]*HomeShelfSwipe\.followed\(/, 'with Reduce Motion the row does not follow the finger');
   assert.doesNotMatch(carousel, /ScrollView|scrollPosition|scrollTargetBehavior/, 'no scroll view (M2-T85)');
-  assert.match(carousel, /\.clipped\(\)/, 'the tiles are a row clipped to the scene');
+  // M14-T63: the row is clipped to the scene's width, and a little above and below it for the bags' glow (BagGlowReachClip).
+  assert.match(carousel, /\.clipShape\(BagGlowReachClip\(\)\)/, 'the tiles are a row clipped to the scene (and its glow reach)');
   assert.match(carousel, /\.accessibilityHidden\(!isActive\)/, 'tiles of another page are hidden from VoiceOver');
   assert.match(carousel, /\.opacity\(isBuilt \? 1 : 0\)\s*\.allowsHitTesting\(isActive\)/, 'at rest tiles of another page are invisible and take no touch (M2-T107)');
   assert.match(carousel, /if isBuilt \{\s*tile\(item\)/, 'only the pages of the slide are built (M2-T131)');
@@ -3352,10 +3519,12 @@ test('the bag screen offers Move up and Move down through the move path of the s
   assert.doesNotMatch(carousel, /\.sequenced\(|onDrop/, 'no sorting by gesture (M2-T85)');
   assert.doesNotMatch(carousel, /\.draggable\b|\.dropDestination\b|NSItemProvider/, 'no system drag session: a List row became the drag source (M2-T78)');
   assert.ok(!existsSync(join(repoRoot, 'ios/Cupmark/Home/BagReorder.swift')), 'the drag arithmetic is gone');
-  assert.match(carousel, /homeBagMakeDefault/, 'Make default bag is an accessibility action');
-  assert.match(carousel, /homeBagMoveUp/);
-  assert.match(carousel, /homeBagMoveDown/);
-  assert.match(carousel, /\.accessibilityActions \{\s*Button \{\s*onOpen\(id\)\s*\} label: \{\s*Text\(L10n\.homeBagOpen\)\s*\}\s*moveButtons\(id/, 'Open bag, Set as primary, Move up and Move down are accessibility actions');
+  // M14-T6: the four accessibility actions are one list (`HomeBagTileAction`), with their titles there.
+  for (const key of ['homeBagOpen', 'homeBagMakeDefault', 'homeBagMoveUp', 'homeBagMoveDown']) {
+    assert.match(rules, new RegExp(`L10n\\.${key}\\b`), `${key} is the title of an accessibility action`);
+  }
+  assert.match(rules, /static func actions\(for place: ShelfOrder\.Place\) -> \[HomeBagTileAction\]/, 'Open bag, Set as primary, Move up and Move down are accessibility actions');
+  assert.match(carousel, /case \.open:\s*onOpen\(id\)\s*case \.makePrimary:\s*makePrimary\(id\)\s*case \.moveUp:\s*onMove\(id, -1\)\s*case \.moveDown:\s*onMove\(id, 1\)/, 'each action does what it did');
 });
 
 // ---- The function icons (M2-T80) ----
@@ -3364,10 +3533,10 @@ test('the function icons replace the SF Symbols the gap lists named, each icon i
   const sources = iosCupmarkSources();
   const all = Object.entries(sources).filter(([rel]) => !rel.startsWith('Theme/ThemeArt'));
   const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
-  const functionIcons = [...swift.slice(swift.indexOf('static let functionIcons')).matchAll(/^\s+(icon\w+),?$/gm)].map((m) => m[1]);
-  assert.equal(functionIcons.length, 21);
+  const functionIcons = [...swift.matchAll(/^\s+case (\w+) = "Icon\w+"$/gm)].map((m) => m[1]);
+  assert.equal(functionIcons.length, 30);
   for (const icon of functionIcons) {
-    assert.ok(all.some(([, source]) => new RegExp(`Theme\\.Art\\.${icon}\\b`).test(stripSwiftComments(source))), `${icon} is not used by any screen`);
+    assert.ok(all.some(([, source]) => new RegExp(`(Theme\\.Icon\\.|\\.art\\(\\.|icon: \\.)${icon}\\b`).test(stripSwiftComments(source))), `${icon} is not used by any screen`);
   }
   // The replaced symbols are gone from the screens (they may stay where recorded: swipe actions, the system's photo and camera symbols).
   const replaced = ['exclamationmark.triangle', 'exclamationmark.icloud', 'icloud.slash', 'xmark.circle.fill', 'square.and.arrow.up', 'rectangle.portrait.and.arrow.right',
@@ -3385,8 +3554,11 @@ test('the function icons replace the SF Symbols the gap lists named, each icon i
   // The glyph is a template, decorative, without touches.
   const blocks = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeBlocks.swift'), 'utf8');
   const glyph = blocks.slice(blocks.indexOf('struct ThemeGlyph'));
-  assert.match(glyph, /Image\(decorative: icon\)\s*\n\s*\.renderingMode\(\.template\)/);
-  assert.match(glyph, /\.allowsHitTesting\(false\)/);
+  assert.match(glyph, /ThemeIcon\(\.art\(icon\), family: \.inline\(style\)\)/);
+  const iconView = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeIcon.swift'), 'utf8');
+  assert.match(iconView, /Image\(decorative: icon\.rawValue\)\s*\n\s*\.renderingMode\(\.template\)/);
+  assert.match(iconView, /\.allowsHitTesting\(false\)/);
+  assert.match(iconView, /\.accessibilityHidden\(true\)/);
 });
 
 // ---- The tint is explicit (M2-T81) ----
@@ -3414,7 +3586,7 @@ test('the app root sets the accent tint, and links, buttons and icons name their
     'Brew/BrewFormScreen.swift', 'Rating/RatingScreen.swift', 'BrewPhoto/BrewPhotosSection.swift', 'LabelPhoto/LabelPhotoUploadSection.swift',
     'RootView.swift', 'AccountDeletion/AccountDeletionScreen.swift',
   ];
-  const explicit = /\.foregroundStyle\(|ThemeRowIcon\(|\.accentText\(\)|\.secondaryText\(\)|\.tint\(/;
+  const explicit = /\.foregroundStyle\(|ThemeIcon\(\.[a-z]+\([^)]*\), family: \.row|\.accentText\(\)|\.secondaryText\(\)|\.tint\(/;
   for (const rel of screens) {
     const lines = stripSwiftComments(sources[rel]).split('\n');
     lines.forEach((line, index) => {
@@ -3453,28 +3625,27 @@ test('the app root sets the accent tint, and links, buttons and icons name their
 
 // ---- A calmer title screen (M2-T82) ----
 
-test('the bag groups of the title screen are collapsible, collapsed by default, and the notes stay visible (M2-T82)', () => {
+test('the bag groups are collapsible, collapsed by default, and the notes stay visible (M2-T82; M14-T20 moved the bags to All bags)', () => {
   const sources = iosCupmarkSources();
   const shelf = stripSwiftComments(sources['Shelf/ShelfScreen.swift']);
+  const allBags = stripSwiftComments(sources['Shelf/AllBagsScreen.swift']);
   const collapse = stripSwiftComments(sources['Shelf/SectionCollapse.swift']);
   // The pure state: collapsed when made, one toggle.
   // M2-T120: no initialiser that could start a group open is left (its one user went with M2-T117).
   assert.match(collapse, /struct SectionCollapse: Equatable \{\s*private\(set\) var isExpanded = false\s*\n\s*mutating func toggle\(\)/);
   // Per screen instance, never stored or synced.
-  assert.match(shelf, /@State private var bagsGroup = SectionCollapse\(\)/);
-  assert.match(shelf, /@State private var finishedGroup = SectionCollapse\(\)/);
+  assert.match(allBags, /@State private var finishedGroup = SectionCollapse\(\)/);
   assert.doesNotMatch(collapse, /UserDefaults|AppStorage|SceneStorage/, 'the state is not stored');
-  // Two header buttons with their identifiers; the cards are built only when open.
-  assert.match(shelf, /CollapsibleSectionHeader\(\s*title: L10n\.shelfHeader,\s*isExpanded: bagsGroup\.isExpanded,[^)]*identifier: "shelf-bags-header"/);
-  // M2-T173: "Finished" is a sub-header inside "Your bags" (a lighter row, with the count), not a section header of its own.
-  assert.match(shelf, /FinishedSubheader\(count: model\.finishedRows\.count, isExpanded: finishedGroup\.isExpanded\)/);
+  // The title screen lists no bags any more (M14-T20, ADR 0089): a row opens "All bags", where the current bags are cards.
+  assert.doesNotMatch(shelf, /bagsGroup|finishedGroup|ForEach\(model\.currentRows\)/);
+  assert.match(shelf, /shelf-all-bags/);
+  // "Finished" is a sub-header (a lighter row, with the count) after the current bags; its cards are built only when open.
+  assert.match(allBags, /FinishedSubheader\(count: model\.finishedRows\.count, isExpanded: finishedGroup\.isExpanded\)/);
   assert.match(collapse, /\.accessibilityIdentifier\("shelf-finished-header"\)/);
-  assert.match(shelf, /finishedSubsection\s*\}\s*\}\s*photoSection\(/, 'the finished subsection is the last part of the open bags, before the cup shots');
-  assert.match(shelf, /if bagsGroup\.isExpanded \{\s*ForEach\(model\.currentRows\)/);
-  assert.match(shelf, /if finishedGroup\.isExpanded \{\s*ForEach\(model\.finishedRows\)/);
-  // The empty and error notes sit outside both groups.
-  assert.match(shelf, /if model\.loadFailed \{\s*Section \{\s*Text\(L10n\.shelfStoreErrorTitle\)/);
-  assert.match(shelf, /else if model\.rows\.isEmpty \{\s*Section \{\s*Text\(L10n\.shelfEmpty\)/);
+  assert.match(allBags, /if finishedGroup\.isExpanded \{\s*ForEach\(model\.finishedRows\)/);
+  // The empty and error notes sit outside the groups.
+  assert.match(allBags, /if model\.loadFailed \{\s*Section \{\s*Text\(L10n\.shelfStoreErrorTitle\)/);
+  assert.match(allBags, /else if model\.rows\.isEmpty \{\s*Section \{\s*Text\(L10n\.shelfEmpty\)/);
   // The header: a 44 pt button, the chevron a template symbol with an explicit accent colour (no implicit tint), a value for VoiceOver.
   assert.match(collapse, /Image\(systemName: "chevron\.down"\)\s*\n\s*\.font\([^\n]*\)\s*\n\s*\.foregroundStyle\(Theme\.accent\)/);
   assert.match(collapse, /\.accessibilityHidden\(true\)/);
@@ -3483,21 +3654,17 @@ test('the bag groups of the title screen are collapsible, collapsed by default, 
   // The names (catalogue values, en and de).
   const catalog = JSON.parse(readFileSync(join(repoRoot, 'ios/Cupmark/Localizable.xcstrings'), 'utf8')).strings;
   const value = (key, lang) => catalog[key].localizations[lang].stringUnit.value;
-  assert.equal(value('shelf.header', 'de'), 'Deine Packungen');
-  assert.equal(value('shelf.header', 'en'), 'Your bags');
   assert.equal(value('home.photos.header', 'de'), 'Deine Brew Shots');
   assert.equal(value('home.photos.header', 'en'), 'Your Brew Shots');
   // M2-T86: one-line titles (two lines only when stacked), the finished header a size smaller, the photos header with the cup icon.
   const themeSrc = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/Theme.swift'), 'utf8');
   assert.match(themeSrc, /\.lineLimit\(singleLine && !stacked \? 1 : 2\)\s*\n\s*\.minimumScaleFactor\(0\.7\)[\s\S]*?\.layoutPriority\(singleLine \? 1 : 0\)[\s\S]*?\.layoutPriority\(singleLine \? -1 : 0\)/);
-  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, @ViewBuilder/);
-  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false\) \{/);
+  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, cornerRadius: CGFloat = 22, @ViewBuilder/);
+  assert.match(themeSrc, /singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, cornerRadius: CGFloat = 22\) \{/);
   assert.match(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/SectionCollapse.swift'), 'utf8'), /titleStyle: titleStyle, singleLine: true/);
   assert.match(themeSrc, /titleStyle: Font\.TextStyle = \.title2/);
   const homeViews = readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeViews.swift'), 'utf8');
-  assert.match(homeViews, /Image\(decorative: Theme\.Art\.iconCupShot\)/);
-  assert.doesNotMatch(homeViews, /Theme\.Art\.iconGallery/);
-  assert.match(homeViews, /ThemeSectionHeader\(title: L10n\.homePhotosHeader, titleStyle: \.title3, singleLine: true\)/);
+  assert.doesNotMatch(homeViews, /Theme\.Icon\.gallery/);
   for (const [rel, source] of Object.entries(sources)) {
     assert.doesNotMatch(source, /Dein Regal"|Your shelf"|Letzte Fotos|Latest photos|Deine Tassen|Your cups/, `${rel}: an old section name`);
   }
@@ -3570,7 +3737,7 @@ test('every confirmation of a destructive step is an alert with an explicit Canc
   for (const file of walk('ios/Cupmark')) {
     const text = raw(file);
     assert.doesNotMatch(
-      text.replace(/\.confirmationDialog\(Text\(L10n\.homeCupShotChooseTitle\)[\s\S]*?\n        \}\n/, ''),
+      text,
       /\.confirmationDialog\(/,
       `${file}: a confirmation is an .alert (a popover confirmation dialog has no Cancel button)`
     );
@@ -3591,24 +3758,31 @@ test('a header puts the info icon to the right of its glyph, in both shared head
   const sources = iosCupmarkSources();
   const blocks = stripSwiftComments(sources['Theme/ThemeBlocks.swift']);
   const bean = blocks.slice(blocks.indexOf('struct ThemeBeanFormHeader'), blocks.indexOf('struct ThemeRowIcon'));
-  const glyphAt = bean.indexOf('Image(decorative: icon)');
+  const glyphAt = bean.indexOf('ThemeIcon(.art(icon), family: .plate(.disc))');
   const infoAt = bean.indexOf('HeaderInfoButton(');
   assert.ok(glyphAt >= 0 && infoAt > glyphAt, 'bean header: glyph, then info icon');
   assert.match(bean, /HStack\(spacing: 12\) \{[\s\S]*HeaderInfoButton\(/, 'one row, also when the header stacks');
   const collapsible = stripSwiftComments(sources['Shelf/SectionCollapse.swift']);
-  const artAt = collapsible.indexOf('Image(decorative: icon)');
+  const artAt = collapsible.indexOf('ThemeIcon(.art(icon), family: .plate(.disc))');
   const slotAt = collapsible.indexOf('.anchorPreference(key: InfoSlotKey.self');
   const chevronAt = collapsible.indexOf('Image(systemName: "chevron.down")');
   assert.ok(artAt >= 0 && slotAt > artAt && chevronAt > slotAt, 'collapsible header: art, info icon, chevron');
 });
 
-test('Settings has no section headings and every info icon is at the end of a row (M2-T122)', () => {
+test('Settings has exactly four headed groups from SettingsLayout and every info icon is at the end of a row (M2-T122, M14-T22)', () => {
   const sources = iosCupmarkSources();
   for (const rel of ['Settings/SettingsScreen.swift', 'Subscription/SubscriptionSettingsSection.swift']) {
     const source = stripSwiftComments(sources[rel]);
-    assert.doesNotMatch(source, /\bheader:|FormHeader\(|\bSection\(\s*L10n|HeaderInfoButton|InfoButton\(/, `${rel}: no heading, no loose icon`);
+    assert.doesNotMatch(source, /\bSection\(\s*L10n|HeaderInfoButton|InfoButton\(/, `${rel}: no heading of its own, no loose icon`);
   }
+  // M14-T22: the four headings come from one list, never typed per screen; the headers carry no info icon.
   const settings = stripSwiftComments(sources['Settings/SettingsScreen.swift']);
+  assert.match(settings, /ForEach\(SettingsLayout\.groups, id: \\\.self\)/);
+  assert.equal((settings.match(/ThemeFormHeader\(/g) ?? []).length, 1, 'one header, made from the group');
+  const layout = stripSwiftComments(sources['Settings/SettingsLayout.swift']);
+  for (const id of ['settings-heading-your-data', 'settings-heading-privacy', 'settings-heading-subscription', 'settings-heading-about']) {
+    assert.ok(layout.includes(`"${id}"`), id);
+  }
   // Consent, nearby, photo backup, notes, delete account, other accounts' data; the subscription has its own file.
   assert.equal((settings.match(/RowWithInfo\(/g) ?? []).length, 6);
   assert.equal((stripSwiftComments(sources['Subscription/SubscriptionSettingsSection.swift']).match(/RowWithInfo\(/g) ?? []).length, 1);
@@ -3619,6 +3793,11 @@ test('Settings has no section headings and every info icon is at the end of a ro
   // `.borderless` is only the hit area of a button beside the icon, named once in the component's file.
   for (const [rel, source] of Object.entries(sources)) {
     if (rel === 'Theme/InfoButton.swift') continue;
+    // M14-T12: a bag row of "Your bags" holds a link and the Repeat icon button, which needs its own tap too.
+    if (rel === 'Shelf/ShelfBagRowView.swift') {
+      assert.equal((source.match(/\.ownTapInSharedRow\(\)/g) ?? []).length, 1, `${rel}: only the Repeat button`);
+      continue;
+    }
     if (/\.ownTapInSharedRow\(\)/.test(source)) assert.match(source, /RowWithInfo\(/, `${rel}: ownTapInSharedRow is for a RowWithInfo row`);
   }
 });
@@ -3633,6 +3812,9 @@ test('"Don\'t add this bag" is centred in the not-coffee notice (M2-T120)', () =
 // (which replaces the rating on the new scale), the edit rule (which refuses to move a rated brew
 // across a change of scale) and the apply of the server's values; shelf entries, recipes and beans
 // have no rating. A new place fails here, so it is checked against the rule before it is added.
+// M9-T4 (ADR 0071 point 5): the brew draft holds the version a new brew is written with, the bundled
+// one or the older one a copied brew's values need; `BrewVersionRules.writeVersion` only ever gives a
+// version with the bundled version's score scale, so the brew is rated on the scale it is stored with.
 test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
   const walk = (dir) => readdirSync(join(repoRoot, dir), { withFileTypes: true })
     .flatMap((e) => e.isDirectory() ? walk(`${dir}/${e.name}`) : e.name.endsWith('.swift') ? [`${dir}/${e.name}`] : []);
@@ -3646,6 +3828,7 @@ test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
     }
   }
   assert.deepEqual([...setters].sort(), [
+    'ios/Cupmark/Brew/BrewDraft.swift',
     'ios/Cupmark/Brew/BrewParameterRules.swift',
     'ios/Cupmark/Shelf/ShelfEntryDraft.swift',
     'ios/Cupmark/Store/AccountStore+Rating.swift',
@@ -3655,6 +3838,8 @@ test('only the known writes set a stored vocabularyVersion (M2-T137)', () => {
   // No scale number is typed in the app: the scales are the generated ones.
   const rating = readFileSync(join(repoRoot, 'ios/Cupmark/Store/RatingScale.swift'), 'utf8').replace(/\/\/.*$/gm, '');
   assert.match(rating, /Vocabulary\.scoreScales\[version\]/);
+  const versionRules = readFileSync(join(repoRoot, 'ios/Cupmark/Brew/BrewParameterRules.swift'), 'utf8').replace(/\/\/.*$/gm, '');
+  assert.match(versionRules, /RatingScale\.sameScale\(version, appVersion\)/, 'an older version is written only with the same score scale');
   assert.doesNotMatch(rating, /\b(10|5)(\.0)?\b/, 'RatingScale.swift types no scale bound');
 });
 
@@ -3710,14 +3895,20 @@ test('community and Explore data stay off the store and the outbox (M4-T24, M4-T
   }
 });
 
-test('the CoffeeDB views load nothing by themselves: no picture, no remote image URL, links only on a tap (M7-T16)', () => {
+test('the CoffeeDB views load nothing by themselves: no remote image URL, pictures only through our API, links only on a tap (M7-T16, M7-T94)', () => {
   const sources = iosCupmarkSources();
   const files = Object.keys(sources).filter((name) => name.startsWith('Catalogue/'));
   assert.ok(files.length >= 3, 'the catalogue sources are found');
   for (const rel of files) {
     const code = stripSwiftComments(sources[rel]);
-    // No picture of any kind and no request of their own: CoffeeDB pictures are never shown (ADR 0067 addendum).
-    assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|imageId|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
+    // No remote picture and no request of their own. Since M7-T94 (ADR 0072, option A2) a picture is shown, but only the
+    // server's copy by `image_id` through `CataloguePictureLoader` and `APIClient`; `imageId` appears only in the files that
+    // hand it to the loader.
+    assert.doesNotMatch(code, /AsyncImage|CatalogueImageView|image_url|logo|URLSession|URLRequest|Data\(contentsOf|WKWebView|SFSafariViewController/, `${rel} loads nothing`);
+    const pictureFiles = ['Catalogue/CatalogueBrowse.swift', 'Catalogue/CatalogueCoffeePageScreen.swift', 'Catalogue/CataloguePictureView.swift', 'Catalogue/CataloguePickScreens.swift', 'Catalogue/CatalogueCoffeeConfirmScreen.swift'];
+    if (!pictureFiles.includes(rel)) {
+      assert.doesNotMatch(code, /imageId/, `${rel} shows no picture`);
+    }
     // A link opens only on a tap: `Link`, never `openURL` or `UIApplication.shared.open` called by the code.
     assert.doesNotMatch(code, /openURL|UIApplication\.shared\.open/, `${rel} opens nothing by itself`);
     // CoffeeDB text is shown verbatim only.
@@ -3727,4 +3918,346 @@ test('the CoffeeDB views load nothing by themselves: no picture, no remote image
   assert.match(section, /Link\(destination: url\)/);
   assert.match(section, /Text\(verbatim: coffee\.name\)/);
   assert.match(section, /Text\(verbatim: roaster\.name\)/);
+});
+
+test('the coffee picture is decoration, loads lazily and comes only from our API client (M7-T94, ADR 0072)', () => {
+  const sources = iosCupmarkSources();
+  const view = stripSwiftComments(sources['Catalogue/CataloguePictureView.swift']);
+  // Hidden from VoiceOver in Release (the `#else` branch is `true`), never hit-tested, and loaded only by `.task`.
+  assert.match(view, /#else\s+return true\s+#endif/, 'always hidden from VoiceOver in Release');
+  assert.match(view, /\.accessibilityHidden\(hiddenFromVoiceOver\)/);
+  assert.match(view, /\.allowsHitTesting\(false\)/);
+  assert.match(view, /\.task\(id: imageID\)/, 'the load starts when the view appears and is cancelled when it goes');
+  assert.doesNotMatch(view.replace(/#if DEBUG[\s\S]*?#else/, ''), /UITestLaunch/, 'the UI-test hook stays inside #if DEBUG');
+  // The only reader of pictures is the API client (token, our server): no other conformer, no URLSession in the loader.
+  const loader = stripSwiftComments(sources['Catalogue/CataloguePictureLoader.swift']);
+  assert.match(loader, /extension APIClient: CataloguePictureReading \{\}/);
+  assert.doesNotMatch(loader, /URLSession|URLRequest|Data\(contentsOf|AsyncImage/, 'the loader reads through the reader only');
+  const conformers = Object.entries(sources).filter(([, text]) => /:\s*CataloguePictureReading\b/.test(stripSwiftComments(text)));
+  assert.deepEqual(conformers.map(([name]) => name), ['Catalogue/CataloguePictureLoader.swift'], 'APIClient is the one reader in the app');
+  const pick = stripSwiftComments(sources['Catalogue/CataloguePickScreens.swift']);
+  assert.match(pick, /session\.pictures\(reading: client\)/, 'the lists read pictures through the APIClient');
+  // Nothing is written to disk by the picture code.
+  assert.doesNotMatch(loader, /\.write\(|FileManager|URLCache|createDirectory/, 'memory only');
+});
+
+test('the title screen is one column: rows use HomeColumn.inset or 0, plates and cards use HomeColumn.cornerRadius (M14-T40)', () => {
+  const sources = iosCupmarkSources();
+  const files = [
+    'Shelf/ShelfScreen.swift',
+    'Shelf/ExploreSection.swift',
+    'Shelf/NewTodaySection.swift',
+    'Explore/CommunityShelf.swift',
+    'Subscription/TrialBannerSection.swift',
+    'Nearby/NearbyViews.swift',
+    // The shelf scene's own tiles (the scan tile, the bag tiles, the arrows) are the picture, not rows of the column;
+    // the cup-shot sheet is a sheet.
+    ...Object.keys(sources).filter((name) => /^Home\//.test(name) && !/^Home\/(CupShotSelectionSheet|HomeCarouselView|HomePageSlide|BagAddedBurst)\.swift$/.test(name)),
+  ];
+  const problems = [];
+  for (const name of files) {
+    assert.ok(sources[name], `${name} exists`);
+    // `NewTodayGoneScreen` is a screen of its own, pushed from a card.
+    const lines = sources[name].split('struct NewTodayGoneScreen')[0].split('\n');
+    lines.forEach((line, index) => {
+      const code = line.replace(/\/\/.*$/, '');
+      const where = `${name}:${index + 1}`;
+      for (const match of code.matchAll(/marbleRow\(horizontal:\s*([^,)]+)/g)) {
+        if (!/^(HomeColumn\.inset|0|horizontal)$/.test(match[1].trim())) {
+          problems.push(`${where}: marbleRow(horizontal: ${match[1].trim()})`);
+        }
+      }
+      for (const match of code.matchAll(/(themeCard|marblePlate)\(cornerRadius:\s*([^)]+)\)/g)) {
+        // The gear is a circle: the one named exception, marked on its line.
+        const exempt = /home-column-exception:/.test(line);
+        if (match[2].trim() !== 'HomeColumn.cornerRadius' && !exempt) {
+          problems.push(`${where}: ${match[1]}(cornerRadius: ${match[2].trim()})`);
+        }
+      }
+      // A call that leaves the radius to its default (20, 22) is not the column's radius.
+      if (/\.(themeCard|marblePlate)\(\)/.test(code)) {
+        problems.push(`${where}: ${code.trim()} uses a default radius`);
+      }
+      if (/\bThemeSectionHeader\(/.test(code) && !/cornerRadius:\s*HomeColumn\.cornerRadius/.test(code)) {
+        problems.push(`${where}: ThemeSectionHeader without HomeColumn.cornerRadius`);
+      }
+      if (/\.(cardRow|surfaceRow)\(\)/.test(code)) {
+        problems.push(`${where}: a system cell brings back the system's margin and radius`);
+      }
+    });
+  }
+  assert.deepEqual(problems, []);
+  // The list's own side margin is 0 on the title screen.
+  const shelf = stripSwiftComments(sources['Shelf/ShelfScreen.swift']);
+  assert.match(shelf, /\.contentMargins\(\.horizontal, 0, for: \.scrollContent\)/);
+  // One view draws every row that opens a screen; the old link-row trait is gone.
+  const row = stripSwiftComments(sources['Home/HomeColumn.swift']);
+  assert.doesNotMatch(row, /\.isLink/);
+  assert.doesNotMatch(stripSwiftComments(sources['Home/HomeLinkRow.swift']), /\.isLink/);
+});
+
+// ---- One icon view, seven families (M14-T42, docs/design/icon-system.md section 8) ----
+
+/** Where an `Icon*` or `Brand*` asset may be drawn: only the icon view and the file that names the assets. */
+const ICON_DRAWING_FILES = new Set(['Theme/ThemeIcon.swift', 'Theme/ThemeArt.swift', 'Theme/BrandSignature.swift']);
+/** The marks that are never recoloured, as the catalogue holds them. */
+const BRAND_MARKS = ['BrandAppBean', 'BrandCoffeeDBMarkWhite', 'BrandSignature'];
+/** The files of the title screen and Settings, where an SF Symbol is drawn only as a chevron. */
+const SYSTEM_SYMBOL_FILES = [
+  'Home/HomeColumn.swift', 'Home/HomeLinkRow.swift', 'Home/YourWeekSection.swift', 'Shelf/ShelfScreen.swift',
+  'Shelf/ExploreSection.swift', 'Shelf/NewTodaySection.swift', 'Subscription/SubscriptionSettingsSection.swift',
+  'Nearby/NearbyViews.swift', 'Home/HomeCarouselView.swift', 'Home/HomeViews.swift', 'Subscription/TrialBannerSection.swift',
+];
+
+/** (a) Files that draw an icon or brand asset themselves: `Image(` or `Image(decorative:` with an `Icon*` or `Brand*` name. */
+function iconDrawingProblems(sources) {
+  const problems = [];
+  const drawing = /\bImage\(\s*(?:decorative:\s*)?[^\n)]*(?:Theme\.Art\.icon|Theme\.Icon|Theme\.Brand|"(?:Icon|Brand))/;
+  for (const [rel, source] of Object.entries(sources)) {
+    if (ICON_DRAWING_FILES.has(rel)) continue;
+    stripSwiftComments(source).split('\n').forEach((line, index) => {
+      if (drawing.test(line)) problems.push(`${rel}:${index + 1}: draws an icon asset itself; use ThemeIcon: ${line.trim()}`);
+    });
+  }
+  return problems;
+}
+
+/** The modifiers chained on each `ThemeIcon(...)` expression, as `{ rel, line, modifiers }`. */
+function themeIconExpressions(rel, source) {
+  const code = stripSwiftComments(source);
+  const out = [];
+  const balanced = (from) => {
+    let depth = 0;
+    for (let i = from; i < code.length; i += 1) {
+      if (code[i] === '(') depth += 1;
+      if (code[i] === ')') {
+        depth -= 1;
+        if (depth === 0) return i;
+      }
+    }
+    return -1;
+  };
+  for (const match of code.matchAll(/\bThemeIcon\(/g)) {
+    const open = match.index + match[0].length - 1;
+    let end = balanced(open);
+    if (end < 0) continue;
+    const modifiers = [];
+    for (;;) {
+      const rest = /^\s*\.(\w+)/.exec(code.slice(end + 1));
+      if (!rest) break;
+      modifiers.push(rest[1]);
+      const next = end + 1 + rest[0].length;
+      if (code[next] !== '(') {
+        end = next - 1;
+        continue;
+      }
+      const close = balanced(next);
+      if (close < 0) break;
+      end = close;
+    }
+    out.push({ rel, line: code.slice(0, match.index).split('\n').length, modifiers });
+  }
+  return out;
+}
+
+/** (b) A `ThemeIcon(` expression that sets its own colour or frame. */
+function iconStylingProblems(sources) {
+  const problems = [];
+  for (const [rel, source] of Object.entries(sources)) {
+    for (const { line, modifiers } of themeIconExpressions(rel, source)) {
+      for (const bad of ['foregroundStyle', 'frame', 'foregroundColor', 'tint']) {
+        if (modifiers.includes(bad)) problems.push(`${rel}:${line}: a ThemeIcon sets its own .${bad}(; the family decides`);
+      }
+    }
+  }
+  return problems;
+}
+
+/** (c) and (d) over a list of `{ name, contents }` image sets: the intent of each and the names. */
+function iconAssetProblems(sets, brandMarks = BRAND_MARKS, filesOf = undefined) {
+  const problems = [];
+  for (const { name, contents } of sets) {
+    const intent = contents?.properties?.['template-rendering-intent'];
+    if (name.startsWith('Icon') && intent !== 'template') problems.push(`${name}: an Icon* set is a template, its intent is ${intent}`);
+    if (name.startsWith('Icon') && contents?.properties?.['preserves-vector-representation'] !== true) problems.push(`${name}: an Icon* set preserves its vector representation`);
+    if (name.startsWith('Icon')) {
+      const images = contents?.images ?? [];
+      const files = filesOf?.[name];
+      if (images.length !== 1 || images[0].scale !== undefined || images[0].filename !== `${name}.svg`) problems.push(`${name}: an Icon* set names one single-scale ${name}.svg`);
+      if (files && JSON.stringify([...files].sort()) !== JSON.stringify(['Contents.json', `${name}.svg`])) problems.push(`${name}: an Icon* set holds exactly its .svg and Contents.json, found ${[...files].sort().join(', ')}`);
+    }
+    if (name.startsWith('Brand') && intent !== 'original') problems.push(`${name}: a Brand* set is never recoloured, its intent is ${intent}`);
+    if (/^Icon.*(Amber|Cream|Dark|White)/.test(name)) problems.push(`${name}: a colour or an appearance in an image set name`);
+  }
+  const onDisk = sets.map((set) => set.name).filter((name) => name.startsWith('Brand')).sort();
+  if (JSON.stringify(onDisk) !== JSON.stringify([...brandMarks].sort())) {
+    problems.push(`the brand marks of the test (${brandMarks.join(', ')}) are not the Brand* sets of the catalogue (${onDisk.join(', ')})`);
+  }
+  return problems;
+}
+
+/** (e) `Image(systemName:` in the title screen's files and Settings that is not a chevron. */
+function systemSymbolProblems(sources) {
+  const problems = [];
+  for (const [rel, source] of Object.entries(sources)) {
+    if (!SYSTEM_SYMBOL_FILES.includes(rel) && !rel.startsWith('Settings/')) continue;
+    stripSwiftComments(source).split('\n').forEach((line, index) => {
+      if (/\bImage\(systemName:/.test(line) && !/Image\(systemName:\s*(?:"chevron\.|systemName\)|action\.systemImage\))/.test(line)) {
+        problems.push(`${rel}:${index + 1}: an SF Symbol that is not a chevron; draw it with ThemeIcon(.system(...), family:): ${line.trim()}`);
+      }
+    });
+  }
+  return problems;
+}
+
+function iconAssetSets() {
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  return readdirSync(catalogue)
+    .filter((entry) => /^(Icon|Brand)\w*\.imageset$/.test(entry))
+    .map((entry) => ({ name: entry.replace(/\.imageset$/, ''), contents: JSON.parse(readFileSync(join(catalogue, entry, 'Contents.json'), 'utf8')), files: readdirSync(join(catalogue, entry)) }));
+}
+
+test('no Swift file outside ThemeIcon and ThemeArt draws an Icon or Brand asset itself (M14-T42 a)', () => {
+  assert.deepEqual(iconDrawingProblems(iosCupmarkSources()), []);
+  // Shown failing on fixtures: each way of drawing an asset by hand.
+  const bad = {
+    'Home/A.swift': 'Image(decorative: Theme.Icon.bean.rawValue)',
+    'Home/B.swift': 'Image(decorative: Theme.Art.iconBeanAmber)',
+    'Home/C.swift': 'Image("IconScan")',
+    'Home/D.swift': 'Image(decorative: "BrandAppBean")',
+    'Theme/ThemeIcon.swift': 'Image(decorative: icon.rawValue + "IconX")',
+    'Home/E.swift': '// Image(decorative: Theme.Icon.bean) in a comment\nImage(systemName: "chevron.right")',
+  };
+  const problems = iconDrawingProblems(bad);
+  assert.deepEqual(problems.map((p) => p.split(':')[0]).sort(), ['Home/A.swift', 'Home/B.swift', 'Home/C.swift', 'Home/D.swift']);
+});
+
+test('no ThemeIcon expression carries its own foregroundStyle or frame (M14-T42 b)', () => {
+  assert.deepEqual(iconStylingProblems(iosCupmarkSources()), []);
+  const bad = {
+    'A.swift': 'ThemeIcon(.art(.bean), family: .row)\n    .foregroundStyle(Theme.amber)',
+    'B.swift': 'ThemeIcon(.system("globe"), family: .row).frame(width: 30, height: 30)',
+    'C.swift': 'ThemeIcon(.art(.bean), family: .row)\n    .accessibilityHidden(true)\n    .frame(width: 30)',
+    // Not an icon's own style: a modifier after a closing brace, and the next view's modifier.
+    'D.swift': 'Label { Text("a") } icon: {\n    ThemeIcon(.art(.bean), family: .row)\n}\n.foregroundStyle(Theme.textPrimary)',
+    'E.swift': 'ThemeIcon(.art(.bean), family: .row)\nText("x").foregroundStyle(Theme.textPrimary)',
+  };
+  assert.deepEqual(iconStylingProblems(bad).map((p) => p.split(':')[0]), ['A.swift', 'B.swift', 'C.swift']);
+});
+
+test('every Icon image set is a template, every Brand set is original, and no set name carries a colour (M14-T42 c, d)', () => {
+  const sets = iconAssetSets();
+  assert.ok(sets.filter((set) => set.name.startsWith('Icon')).length >= 29, 'the Icon* sets are read');
+  const filesOf = Object.fromEntries(sets.map((set) => [set.name, set.files]));
+  assert.deepEqual(iconAssetProblems(sets, BRAND_MARKS, filesOf), []);
+  // The test's brand list is the Brand* sets of the catalogue.
+  assert.deepEqual(sets.filter((set) => set.name.startsWith('Brand')).map((set) => set.name).sort(), [...BRAND_MARKS].sort());
+  // Shown failing on fixtures.
+  const template = { properties: { 'template-rendering-intent': 'template' } };
+  const original = { properties: { 'template-rendering-intent': 'original' } };
+  const brands = BRAND_MARKS.map((mark) => ({ name: mark, contents: original }));
+  // M14-T43: an Icon* set holds exactly one single-scale SVG named like the set, with both properties; never a PNG.
+  const svgSet = (name) => ({ images: [{ filename: `${name}.svg`, idiom: 'universal' }], properties: { 'preserves-vector-representation': true, 'template-rendering-intent': 'template' } });
+  assert.deepEqual(iconAssetProblems([{ name: 'IconBean', contents: svgSet('IconBean') }, ...brands], BRAND_MARKS, { IconBean: ['Contents.json', 'IconBean.svg'] }), []);
+  const badSets = {
+    'a PNG left beside the SVG': [{ name: 'IconBean', contents: svgSet('IconBean') }, { IconBean: ['Contents.json', 'IconBean.svg', 'icon-bean-amber.png'] }, /exactly its \.svg/],
+    'a PNG instead of the SVG': [{ name: 'IconBean', contents: { ...svgSet('IconBean'), images: [{ filename: 'icon-bean-amber.png', idiom: 'universal' }] } }, { IconBean: ['Contents.json', 'icon-bean-amber.png'] }, /one single-scale IconBean\.svg/],
+    'a scale on the image': [{ name: 'IconBean', contents: { ...svgSet('IconBean'), images: [{ filename: 'IconBean.svg', idiom: 'universal', scale: '2x' }] } }, { IconBean: ['Contents.json', 'IconBean.svg'] }, /single-scale/],
+    'vector data not preserved': [{ name: 'IconBean', contents: { ...svgSet('IconBean'), properties: { 'template-rendering-intent': 'template' } } }, { IconBean: ['Contents.json', 'IconBean.svg'] }, /preserves its vector/],
+  };
+  for (const [what, [set, files, pattern]] of Object.entries(badSets)) {
+    assert.ok(iconAssetProblems([set, ...brands], BRAND_MARKS, files).some((p) => pattern.test(p)), what);
+  }
+  assert.ok(iconAssetProblems([{ name: 'IconBean', contents: {} }, ...brands]).some((p) => p.startsWith('IconBean: an Icon* set is a template')));
+  assert.ok(iconAssetProblems([{ name: 'BrandAppBean', contents: template }, { name: 'BrandCoffeeDBMarkWhite', contents: original }]).some((p) => p.startsWith('BrandAppBean: a Brand* set is never recoloured')));
+  for (const name of ['IconBeanAmber', 'IconStatisticsCream', 'IconScanDark', 'IconLogoWhite']) {
+    assert.ok(iconAssetProblems([{ name, contents: template }, ...brands]).some((p) => p.includes('a colour or an appearance')), name);
+  }
+  assert.ok(iconAssetProblems([{ name: 'BrandAppBean', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the catalogue');
+  assert.ok(iconAssetProblems([...brands, { name: 'BrandNew', contents: original }]).some((p) => p.includes('are not the Brand* sets')), 'a brand set missing from the test');
+});
+
+test('the Theme.Icon cases are the Icon image sets, and each set holds the approved SVG byte for byte (M14-T43)', () => {
+  const swift = readFileSync(join(repoRoot, 'ios/Cupmark/Theme/ThemeArt.swift'), 'utf8');
+  const cases = [...swift.matchAll(/case \w+ = "(Icon\w+)"/g)].map((m) => m[1]).sort();
+  const catalogue = join(repoRoot, 'ios/Cupmark/Assets.xcassets');
+  const sets = iconAssetSets().filter((set) => set.name.startsWith('Icon')).map((set) => set.name).sort();
+  assert.ok(cases.length >= 29);
+  assert.deepEqual(cases, sets, 'Theme.Icon cases and Icon*.imageset names');
+  for (const name of sets) {
+    const inSet = readFileSync(join(catalogue, `${name}.imageset`, `${name}.svg`));
+    const drawn = readFileSync(join(repoRoot, 'art/icons/svg', `${name}.svg`));
+    assert.ok(inSet.equals(drawn), `${name}: the SVG in the set differs from art/icons/svg`);
+  }
+});
+
+test('the title screen and Settings draw an SF Symbol only as a chevron (M14-T42 e)', () => {
+  const sources = iosCupmarkSources();
+  for (const rel of SYSTEM_SYMBOL_FILES) assert.ok(rel in sources, `${rel} exists`);
+  assert.ok(Object.keys(sources).some((rel) => rel.startsWith('Settings/')));
+  assert.deepEqual(systemSymbolProblems(sources), []);
+  const bad = {
+    'Home/HomeColumn.swift': 'Image(systemName: "globe")',
+    'Settings/SettingsScreen.swift': 'Image(systemName: "gear")\nImage(systemName: "chevron.right")',
+    'Brew/BrewFormScreen.swift': 'Image(systemName: "arrow.clockwise")',
+  };
+  assert.deepEqual(systemSymbolProblems(bad).map((p) => p.split(':')[0]), ['Home/HomeColumn.swift', 'Settings/SettingsScreen.swift']);
+});
+
+test('the icon drawings of art/icons/svg follow the grid rules (M14-T43 part 1)', () => {
+  const dir = join(repoRoot, 'art', 'icons', 'svg');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.svg')).sort();
+  assert.ok(files.length >= 29, `${files.length} icons`);
+  assert.deepEqual(files.map((f) => f.replace(/\.svg$/, '')), [...ICON_ORDER].sort(), 'one SVG per drawing');
+  const iconSets = readdirSync(join(repoRoot, 'ios', 'Cupmark', 'Assets.xcassets')).filter((n) => /^Icon.*\.imageset$/.test(n)).map((n) => n.replace('.imageset', ''));
+  for (const name of iconSets) assert.ok(files.includes(`${name}.svg`), `${name} has a drawing`);
+  for (const f of files) assert.deepEqual(checkSvg(readFileSync(join(dir, f), 'utf8')), [], f);
+  assert.deepEqual(checkFolder(dir), []);
+  const run = spawnSync(process.execPath, [join(repoRoot, 'art', 'icons', 'check-icons.mjs')], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+});
+
+test('every icon stays inside the 2 pt clear space, round caps included (M14-T43)', () => {
+  const dir = join(repoRoot, 'art', 'icons', 'svg');
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.svg'))) {
+    const d = /<path\b[^>]*\bd="([^"]+)"/.exec(readFileSync(join(dir, f), 'utf8'))[1];
+    const b = pathBounds(d);
+    for (const v of [b.minX, b.minY]) assert.ok(v >= 2 - 0.002, `${f} starts at ${v}`);
+    for (const v of [b.maxX, b.maxY]) assert.ok(v <= 22 + 0.002, `${f} ends at ${v}`);
+  }
+  // The bounds are measured, not guessed: a capsule from x 2.75 to 12 with a 0.75 cap spans 2 to 12.75.
+  const b = pathBounds('M2.75 11.25L12 11.25A0.75 0.75 0 0 1 12 12.75L2.75 12.75A0.75 0.75 0 0 1 2.75 11.25Z');
+  assert.ok(Math.abs(b.minX - 2) < 0.01 && Math.abs(b.maxX - 12.75) < 0.01 && Math.abs(b.minY - 11.25) < 0.01);
+  const tmp = mkdtempSync(join(tmpdir(), 'icons-'));
+  try {
+    writeFileSync(join(tmp, 'IconBad.svg'), '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M0.22 5L5 5L5 6L0.22 6Z"/></svg>');
+    const bad = spawnSync(process.execPath, [join(repoRoot, 'art', 'icons', 'check-icons.mjs'), tmp], { encoding: 'utf8' });
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /IconBad\.svg: leaves the 2 pt clear space/);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('the SVG check fails on a wrong viewBox, a second colour, an image, text, a gradient, opacity and a stroke', () => {
+  const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#000" d="M3 3L5 3L5 5Z"/></svg>';
+  assert.deepEqual(checkSvg(ok), []);
+  const bad = {
+    'viewBox is not': ok.replace('0 0 24 24', '0 0 32 32'),
+    'more than one colour': ok.replace('</svg>', '<path fill="#f00" d="M3 3L5 3L5 5Z"/></svg>'),
+    'contains <image>': ok.replace('</svg>', '<image href="a.png"/></svg>'),
+    'contains <text>': ok.replace('</svg>', '<text>a</text></svg>'),
+    'gradient': ok.replace('</svg>', '<linearGradient id="g"/></svg>'),
+    'opacity': ok.replace('fill="#000"', 'fill="#000" opacity="0.5"'),
+    'contains a stroke': ok.replace('fill="#000"', 'fill="#000" stroke="#000"'),
+  };
+  for (const [needle, text] of Object.entries(bad)) assert.ok(checkSvg(text).some((p) => p.includes(needle)), needle);
+});
+
+test('the icon preview sheet shows every new icon and states the format', () => {
+  const html = readFileSync(join(repoRoot, 'docs', 'design', 'icon-set-preview.html'), 'utf8');
+  for (const name of ICON_ORDER) assert.ok(html.includes(`<symbol id="${name}"`), `${name} on the sheet`);
+  assert.match(html, /Format chosen: plain SVG/);
+  assert.match(html, /Bold Text/);
+  assert.ok(!/<image\b/.test(html) && !/https?:\/\/(?!www\.w3\.org)/.test(html), 'self-contained');
 });

@@ -2,7 +2,7 @@ import Foundation
 
 /// The temporary file of an export (M2-T30, docs/05 Security, Export).
 ///
-/// - The file is named `cupmark-export-<YYYY-MM-DD>.csv`, the day in the device calendar.
+/// - The file is named `mokiva-export-<YYYY-MM-DD>.csv`, the day in the device calendar.
 ///   Every file sits in a folder of its own, a new random name under `root`, so two exports
 ///   never share a path and the file keeps exactly that name.
 /// - `write(_:on:)` writes the bytes as they are. Nothing is parsed, re-encoded or trimmed.
@@ -10,7 +10,7 @@ import Foundation
 /// - `remove(_:)` deletes the file and its folder. `removeAll()` deletes everything under
 ///   `root`, which clears a file an ended app left behind.
 struct ExportFileStore: Sendable {
-    static let namePrefix = "cupmark-export-"
+    static let namePrefix = "mokiva-export-"
     static let nameExtension = "csv"
 
     /// The folder that holds one subfolder per export.
@@ -20,7 +20,7 @@ struct ExportFileStore: Sendable {
         self.root = root
     }
 
-    /// `cupmark-export-YYYY-MM-DD.csv` for the day `date` falls on in `calendar`.
+    /// `mokiva-export-YYYY-MM-DD.csv` for the day `date` falls on in `calendar`.
     static func fileName(for date: Date, calendar: Calendar = .current) -> String {
         let day = calendar.dateComponents([.year, .month, .day], from: date)
         let year = day.year ?? 0

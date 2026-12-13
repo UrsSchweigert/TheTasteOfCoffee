@@ -201,14 +201,14 @@ describe('one user is one vote in the top group (ADR 0047 addendum)', () => {
     expect(eleven.histograms.water_temp_c?.water_temp_c_hot_from_85).toBe(2519);
   });
 
-  it('the per-part rater rule still holds: a part carried by the heavy user and only 3 others has 4 raters, and the reader withholds it', async () => {
+  it('the per-part rater rule still holds: a part carried by the heavy user and only 1 other has 2 raters, and the reader withholds it', async () => {
     const { AggregateRepository } = await import('../../src/repository/index.ts');
     const { FakeTable } = await import('../repository/fake-table.ts');
     const { storedTop, BEAN } = await import('../repository/aggregate-fixtures.ts');
-    // Users 2 to 4 carry a temperature, user 5 does not; the heavy user does. The group has 5 raters, the temperature part 4.
-    const top = { ...must(rebuild(dominated(20, (u) => (u === 5 ? undefined : 93))).tops[0]), bean_id: BEAN, run_day: '2026-11-27' };
+    // User 2 carries a temperature, users 3 to 5 do not; the heavy user does. The group has 5 raters, the temperature part 2.
+    const top = { ...must(rebuild(dominated(20, (u) => (u <= 2 ? 93 : undefined))).tops[0]), bean_id: BEAN, run_day: '2026-11-27' };
     expect(top.raters).toBe(5);
-    expect(top.raters_by_part.histograms.water_temp_c).toBe(4);
+    expect(top.raters_by_part.histograms.water_temp_c).toBe(2);
     expect(top.raters_by_part.histograms.ratio).toBe(5);
     const table = new FakeTable();
     table.put(storedTop(top));

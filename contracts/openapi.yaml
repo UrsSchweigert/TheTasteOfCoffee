@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.27.0
+  version: 0.32.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -13,7 +13,10 @@ info:
     server looked up at CoffeeDB, and, since 0.23.0, a published curated
     entry's name and maker (ADR 0060, ADR 0069), each length-limited and marked
     x-free-text-from with its source (ADR 0005, ADR 0053, ADR 0067, source
-    curated). The other is request-only: the feedback
+    curated). Since 0.28.0 (ADR 0076) it also names the roaster's own
+    description of a catalogue coffee (roaster_description on
+    CatalogueCoffeeDetail only, from CoffeeDB, at most 2,000 characters,
+    never in a list, a request or the export). The other is request-only: the feedback
     message of POST /feedback (ADR 0043), length-limited and marked
     x-free-text: feedback, and, since 0.23.0, the product name and maker a
     trusted contributor types in POST /contributions, marked x-free-text:
@@ -174,14 +177,14 @@ paths:
       summary: Read the community numbers of one bean (paid; give-to-get for a bean the caller rated).
       description: >-
         Paid (Explore, ADR 0046). Reads only through readAggregate, so every
-        number comes from at least 5 distinct raters (invariant 4). The
+        number comes from at least 3 distinct raters (invariant 4). The
         status says what the body holds. ok: the full view; every part with
-        its own rater count below 5 (buy_again, an intensity, the notes, a
+        its own rater count below 3 (buy_again, an intensity, the notes, a
         method of the breakdown) is left out and the response does not say
         which or why. overall_only: the caller is not entitled but has a rated
         brew of this bean (derived by the server from the caller's own items,
         never sent), so the body holds the overall and the rater count only.
-        not_enough_ratings: the bean has fewer than 5 raters; the body holds
+        not_enough_ratings: the bean has fewer than 3 raters; the body holds
         no number at all. not_available: the stored numbers are too old
         (ADR 0035 point 7a). A caller who is not entitled and has not rated
         the bean gets 403 entitlement_required, whatever the bean holds. 404
@@ -218,12 +221,12 @@ paths:
         caller who is not trial or subscribed gets 403 entitlement_required,
         whatever the bean holds. method is a vocabulary id and required; a
         missing or unknown method is 400. Reads only through readAggregate,
-        so every part comes from at least 5 distinct raters of the top group
+        so every part comes from at least 3 distinct raters of the top group
         (invariant 4). The status says what the body holds. ok: at least one
         part is present; each of ratio, water_temp_c, grind_normalised and
-        brew_time_s is its own part and is left out when it has fewer than 5
+        brew_time_s is its own part and is left out when it has fewer than 3
         raters, and the response does not say which or why. not_enough_ratings:
-        no top group, fewer than 5 raters, every part withheld, or the top
+        no top group, fewer than 3 raters, every part withheld, or the top
         group was never written because a tie swallowed the quarter; the body
         holds no number. not_available: the stored numbers are too old (ADR
         0035 point 7a). A range is the middle half of the top group's cups,
@@ -274,7 +277,7 @@ paths:
         origin, and other and unknown process or roast level, are not ranked
         and return an ok page with no items. A bean can appear under several
         price bands. Items are in rank order, each with a bean id and the
-        overall mean, only for beans with at least 5 raters; the page continues
+        overall mean, only for beans with at least 3 raters; the page continues
         with the cursor. overall is the bean's overall mean over all methods
         (the all-methods aggregate), also for the method and price band
         facets; the order follows the stored list of the facet. An empty list
@@ -497,11 +500,13 @@ paths:
   /catalogue_daily:
     get:
       operationId: getCatalogueDaily
-      summary: Up to three new German coffees of the day, the same for everyone (ADR 0073, "New today").
+      summary: Up to three new coffees of the day, the same for everyone (ADR 0073, "New today"; ADR 0095).
       description: >-
         Free. Since 0.27.0 (M7-T99, ADR 0073). The coffees the server picked
-        for the UTC day named in date: up to three offered coffees of German
-        roasters, one per roaster, the same for every caller on that date. The
+        for the UTC day named in date: up to three offered coffees, one per
+        roaster, the same for every caller on that date (the list of the
+        country asked, else the global list; ADR 0095, since M7-T153 across
+        all countries). The
         server picks once per UTC day and keeps only ids; the display data
         comes from its cache of at most 24 hours or a fresh lookup at CoffeeDB.
         next_change_at is the next 00:00 UTC; the app asks again when it is
@@ -512,11 +517,33 @@ paths:
         the day: the app treats every answer but 200 the same and hides the
         section. 429 as for the pick flow (the caller's own limit; the build
         itself is not counted against any caller). No request body and no query
-        parameter (Germany only; a country_id is a proposed later addition,
-        ADR 0073 point 1.8). Nothing about any user is read or returned. Show
+        parameter other than country_id and look_limit. Since M7-T153 (ADR
+        0095 addendum) the default list is the global list of the good coffees
+        of all countries; a country_id gives that country's list, and a country
+        with none gets the global list. The first-request pick of ADR 0073 (German
+        coffees) serves only while no list is prepared at all. Paid since ADR 0093: 403 entitlement_required
+        before any lookup. Since 0.30.0 (ADR 0095 addendum) the answer also
+        carries look_candidates, coffees for the phone to test, and the
+        prepared list may be topped up with unflagged coffees marked
+        look_unchecked. Since 0.31.0 (M7-T150) look_limit asks for up to 100
+        look_candidates (default 30); since 0.32.0 (M7-T162) up to 300 (100 before), and the candidates reach back past
+        today's new coffees to older ones with a picture, newest first; since
+        M7-T153 they are the coffees of all countries. Nothing about any user is read or returned. Show
         each coffee with its roaster and the per-record credit "Data by
         coffeeDB". Answers carry CoffeeDB text and are Cache-Control private,
         no-store.
+      parameters:
+        - name: country_id
+          in: query
+          required: false
+          description: >-
+            Since 0.29.0 (ADR 0095). The country the person's device region
+            maps to, from GET /roaster_countries. Absent, or a country with no
+            vetted coffee, gives the global list of all countries (M7-T153;
+            it was Germany before). Never a country code.
+          schema:
+            $ref: '#/components/schemas/Id'
+        - $ref: '#/components/parameters/LookLimitQuery'
       responses:
         '200':
           description: The coffees of the day, possibly fewer than three or none.
@@ -528,10 +555,50 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
         '429':
           $ref: '#/components/responses/CatalogueTooManyRequests'
         '503':
           $ref: '#/components/responses/CoffeeDbUnavailable'
+
+  /catalogue_coffees/{catalogue_coffee_id}/look_result:
+    put:
+      operationId: putCatalogueCoffeeLookResult
+      summary: A phone reports whether the bag look of a coffee's picture worked (ADR 0095 addendum, paid).
+      description: >-
+        Since 0.30.0 (M7-T146, ADR 0095 addendum of 2026-12-11). After a phone
+        tried to make the bag look of the coffee's picture it reports one
+        closed fact: good or poor. Paid as the Highlight is (ADR 0093): a
+        caller who is not trial or subscribed gets 403 entitlement_required
+        before anything is read or written. The server keeps only the latest
+        result and its time per coffee, with no user id and no device id; one
+        report from one phone is enough, and the newest report wins. A coffee
+        the operator flagged by hand keeps the operator's flag (the report
+        is answered 204 and changes nothing). Idempotent. Per-account limit of
+        30 reports a day (UTC): more answer 429. 404 when the coffee is
+        unknown or no longer known to the server. No body in the answer.
+      parameters:
+        - $ref: '#/components/parameters/CatalogueCoffeeIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LookResultReport'
+      responses:
+        '204':
+          description: Recorded, or ignored because the operator's flag stands.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/EntitlementRequired'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /catalogue_coffees/{catalogue_coffee_id}:
     get:
@@ -1939,6 +2006,22 @@ components:
         minimum: 1
         maximum: 100
         default: 50
+    LookLimitQuery:
+      description: >-
+        Since 0.31.0 (M7-T150, ADR 0095 addendum). How many look candidates
+        GET /catalogue_daily carries: 1 to 300 since 0.32.0 (M7-T162; 1 to 100
+        before), default 30. The candidates are
+        the coffees of all countries with a picture and no flag, newest first
+        (today's new ones first, then older ones). Only the candidates are counted; the three
+        coffees of the list are not.
+      name: look_limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 300
+        default: 30
     RoasterLimitQuery:
       description: >-
         The page size of GET /roasters only (since 0.24.0, ADR 0070 point
@@ -2964,7 +3047,9 @@ components:
           $ref: '#/components/schemas/CoffeeDbUrl'
 
     CatalogueCoffeeDetail:
-      description: The fields of CatalogueCoffee, plus bean_id.
+      description: >-
+        The fields of CatalogueCoffee, plus bean_id and, since 0.28.0 (ADR
+        0076), roaster_description.
       type: object
       additionalProperties: false
       required: [catalogue_coffee_id, name, available, vocabulary_version, prefill_attributes, coffeedb_url]
@@ -2999,6 +3084,20 @@ components:
         bean_id:
           description: The bean made from this coffee. Left out when there is none, or it was rejected.
           $ref: '#/components/schemas/Id'
+        roaster_description:
+          description: >-
+            Since 0.28.0 (ADR 0076): the roaster's own description of the
+            coffee, from CoffeeDB. Plain text with line breaks only, in the
+            roaster's own language, cleaned and cut by the server; the app
+            shows it verbatim, without links or Markdown. Never logged. Left
+            out when there is none or the server's descriptions switch is off.
+            Shown only with the coffee and the roaster named, with the credit
+            "Data by coffeeDB". Response only, and in no other schema.
+          type: string
+          minLength: 1
+          maxLength: 2000
+          readOnly: true
+          x-free-text-from: coffeedb
 
     CatalogueCoffeePage:
       type: object
@@ -3027,6 +3126,43 @@ components:
           $ref: '#/components/schemas/CatalogueCoffee'
         roaster:
           $ref: '#/components/schemas/RoasterSummary'
+        look_unchecked:
+          description: >-
+            Since 0.30.0 (ADR 0095 addendum). True for a coffee the server
+            added to top the list up to three because the pool has fewer than
+            three good coffees: nobody has flagged it. The phone tries its look
+            and leaves it out when the look fails, reporting poor. Absent
+            means flagged good.
+          type: boolean
+
+    HighlightQuality:
+      x-api-enum: highlight_quality
+      description: Whether the coffee's picture makes a good bag (ADR 0095). A closed two-value id.
+      type: string
+      enum: [good, poor]
+
+    LookResultReport:
+      description: The request of PUT /catalogue_coffees/{catalogue_coffee_id}/look_result (ADR 0095 addendum).
+      type: object
+      additionalProperties: false
+      required: [result]
+      properties:
+        result:
+          $ref: '#/components/schemas/HighlightQuality'
+
+    HighlightLookCandidate:
+      description: >-
+        A coffee for the phone to test (since 0.30.0, ADR 0095 addendum): the
+        coffee id and the id of its picture, which the phone fetches with GET
+        /catalogue_pictures/{image_id}. Ids only, response only.
+      type: object
+      additionalProperties: false
+      required: [catalogue_coffee_id, image_id]
+      properties:
+        catalogue_coffee_id:
+          $ref: '#/components/schemas/Id'
+        image_id:
+          $ref: '#/components/schemas/Id'
 
     CatalogueDaily:
       description: >-
@@ -3047,6 +3183,31 @@ components:
           maxItems: 3
           items:
             $ref: '#/components/schemas/CatalogueDailyItem'
+        country_id:
+          description: >-
+            Since 0.29.0 (ADR 0095). The country the list was prepared for;
+            absent when the global list (all countries, M7-T153) or the
+            first-request pick is served.
+          $ref: '#/components/schemas/Id'
+        is_default_list:
+          description: >-
+            Since 0.29.0 (ADR 0095). True when the default list (the global
+            list of all countries, M7-T153) was served because the asked country
+            has no vetted coffee, or none was asked.
+          type: boolean
+        look_candidates:
+          description: >-
+            Since 0.30.0 (ADR 0095 addendum); since 0.31.0 (M7-T150) up to
+            look_limit of them, 100 at most; since 0.32.0 (M7-T162) 300 at most. Since M7-T153 the coffees of all
+            countries with a picture that no phone or operator has flagged yet,
+            newest first
+            (today's new ones, then older ones), for the phone to test (it
+            tries at most 10 random ones a day and reports each). Absent or
+            empty when there is none. Older apps ignore it.
+          type: array
+          maxItems: 300
+          items:
+            $ref: '#/components/schemas/HighlightLookCandidate'
 
     OpenFoodFactsProduct:
       description: >-
@@ -3652,8 +3813,8 @@ components:
 
     CommunityStatus:
       description: >-
-        ok: the full view, parts below 5 raters left out. overall_only: give-to-get,
-        the overall and the rater count only. not_enough_ratings: fewer than 5
+        ok: the full view, parts below 3 raters left out. overall_only: give-to-get,
+        the overall and the rater count only. not_enough_ratings: fewer than 3
         raters, no number. not_available: the stored numbers are too old. A
         ranking page has its own status, RankingStatus.
       type: string
@@ -3690,9 +3851,9 @@ components:
       maximum: 1
 
     RaterTotal:
-      description: Distinct users behind the numbers, never cups. Served only when 5 or more.
+      description: Distinct users behind the numbers, never cups. Served only when 3 or more.
       type: integer
-      minimum: 5
+      minimum: 3
       maximum: 10000000
 
     CriterionStats:
@@ -3747,7 +3908,7 @@ components:
           $ref: '#/components/schemas/Share'
 
     CommunityIntensities:
-      description: Level shares per intensity dimension; a dimension below 5 raters is left out.
+      description: Level shares per intensity dimension; a dimension below 3 raters is left out.
       type: object
       additionalProperties: false
       x-vocabulary-keys: intensity_dimensions
@@ -3808,7 +3969,7 @@ components:
             $ref: '#/components/schemas/FlavourNote'
         methods:
           description: >-
-            The overall mean per method, best first; a method below 5 raters is
+            The overall mean per method, best first; a method below 3 raters is
             left out. At most one per method of vocabulary v7 (13).
           type: array
           uniqueItems: true
@@ -3906,13 +4067,13 @@ components:
       description: >-
         The answer of GET /beans/{bean_id}/recipes/top. Only status is always
         present. With ok: at least one part, each optional because each is its
-        own part with its own 5-rater minimum. With not_enough_ratings and
+        own part with its own 3-rater minimum. With not_enough_ratings and
         not_available: nothing else. Never a count, a rater number, a score
         cut or a bucket id (ADR 0047 point 7). Since 0.25.0 (ADR 0071 point
         6.3) a machine method (fully_automatic, pod_machine) answers in steps:
         machine_strength and machine_amount are the step chosen by the largest
         weighted count of the top group, a tie going to the smaller step
-        order of the vocabulary; each is its own part with its own 5-rater
+        order of the vocabulary; each is its own part with its own 3-rater
         minimum and is left out below it. A machine method never returns
         ratio or grind_normalised for steps, and steps are never mixed with
         grams; a fully_automatic bean that holds only old gram cups keeps

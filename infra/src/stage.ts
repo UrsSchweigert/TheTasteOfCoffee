@@ -11,6 +11,7 @@ import {
   stackName,
 } from './config.ts';
 import type { StageName, StageSettings } from './config.ts';
+import { CupmarkHighlightDaily } from './highlight-daily.ts';
 import { CupmarkNightly } from './nightly.ts';
 import { CupmarkAdmin } from './admin.ts';
 import { CupmarkApi } from './api.ts';
@@ -18,6 +19,8 @@ import type { BackendSettings, OpenFoodFactsSettings } from './api.ts';
 import { CupmarkData } from './data.ts';
 import { CupmarkExport } from './export.ts';
 import { CupmarkIdentity } from './identity.ts';
+import { CupmarkSite } from './site.ts';
+import type { SiteCustomDomain } from './site.ts';
 
 export interface CupmarkStageProps {
   readonly stage: StageName;
@@ -27,6 +30,8 @@ export interface CupmarkStageProps {
   readonly openFoodFacts?: OpenFoodFactsSettings;
   /** SUBSCRIPTION_PRODUCTS, PLACEMENT_DAILY_CAP, FEEDBACK_DAILY_LIMIT of the API function; none by default. */
   readonly backend?: BackendSettings;
+  /** Prod only (M18-T7): the companion site's apex and `www` names and the existing certificate. */
+  readonly siteCustomDomain?: SiteCustomDomain | undefined;
   /** Tests only: replaces STAGE_SETTINGS[stage] (the flags change through a pull request, not at deploy). */
   readonly settings?: StageSettings;
 }
@@ -67,8 +72,12 @@ export class CupmarkStage extends Stage {
   public readonly api: CupmarkApi;
   /** The admin pool, authorizer, read function and API (M4-T38). */
   public readonly admin: CupmarkAdmin;
+  /** The companion site's hosting (ADR 0094, M18-T2). */
+  public readonly site: CupmarkSite;
   public readonly weeklyExport: CupmarkExport;
   public readonly nightly: CupmarkNightly;
+  /** The daily Highlight lists (ADR 0095, M7-T146). */
+  public readonly highlightDaily: CupmarkHighlightDaily;
 
   public constructor(scope: Construct, props: CupmarkStageProps) {
     const env: Environment =
@@ -96,12 +105,21 @@ export class CupmarkStage extends Stage {
 
     this.admin = new CupmarkAdmin(this.core, 'Admin', { stage: props.stage, data: this.data });
 
+    this.site = new CupmarkSite(this.core, 'Site', { stage: props.stage, customDomain: props.siteCustomDomain });
+
     this.weeklyExport = new CupmarkExport(this.core, 'Export', { stage: props.stage, data: this.data });
     this.nightly = new CupmarkNightly(this.core, 'Nightly', {
       stage: props.stage,
       data: this.data,
       jobsGroup: this.weeklyExport.group,
       settings: props.settings ?? STAGE_SETTINGS[props.stage],
+    });
+    this.highlightDaily = new CupmarkHighlightDaily(this.core, 'HighlightDaily', {
+      stage: props.stage,
+      data: this.data,
+      jobsGroup: this.weeklyExport.group,
+      settings: props.settings ?? STAGE_SETTINGS[props.stage],
+      alertsTopic: this.nightly.alertsTopic,
     });
 
     // Resource tags (in the template), on top of the stack tags above.

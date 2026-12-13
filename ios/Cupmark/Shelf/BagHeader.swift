@@ -46,7 +46,9 @@ struct BagTitleView<Photo: View, Details: View>: View {
                     (isAwaitingName ? Text(L10n.bagNamePlaceholderTitle) : summary.nameText(vocabulary: vocabulary, language: language))
                         .font(BagTypeScale.name)
                         .foregroundStyle(Theme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        // A long name wraps to two lines and shrinks to fit them before it would be cut (M14-T75).
+                        .lineLimit(BagTypeScale.nameLineLimit)
+                        .minimumScaleFactor(BagTypeScale.nameMinimumScale)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityActions {
                             if let onPrevious {
@@ -141,9 +143,10 @@ extension ShelfBeanSummary {
     }
 }
 
-/// The picture of a `BagActionTile`: an art icon of `Theme.Art` or an SF Symbol.
+/// The picture of a `BagActionTile`: an art icon of `Theme.Icon` or an SF Symbol,
+/// drawn by `ThemeIcon`'s control family in the tile's content colour.
 enum BagActionIcon {
-    case art(String)
+    case art(Theme.Icon)
     case system(String)
 }
 
@@ -256,14 +259,10 @@ struct BagActionTile: View {
     @ViewBuilder
     private var picture: some View {
         switch icon {
-        case .art(let name):
-            ThemeGlyph(name)
-                .accessibilityHidden(true)
+        case .art(let icon):
+            ThemeIcon(.art(icon), family: .control(.tile))
         case .system(let name):
-            Image(systemName: name)
-                .font(.body.weight(.semibold))
-                .frame(minHeight: 22)
-                .accessibilityHidden(true)
+            ThemeIcon(.system(name), family: .control(.tile))
         }
     }
 }

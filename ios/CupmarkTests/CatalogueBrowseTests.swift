@@ -245,6 +245,9 @@ final class CatalogueBrowseTests: XCTestCase {
             VocabularyLabels.label(for: roast, in: vocabulary, language: .en)
         ])
         XCTAssertEqual(CatalogueBrowse.facts(API.BeanAttributes(origin: origin), vocabulary: vocabulary, language: .en).map(\.field), [.origin], "an attribute the server could not map has no row")
+        let variety = try StoreFixtures.first(Vocabulary.Variety.self)
+        let withVariety = CatalogueBrowse.facts(API.BeanAttributes(process: process, roastLevel: roast, origin: origin, variety: variety), vocabulary: vocabulary, language: .en)
+        XCTAssertEqual(withVariety.map(\.field), [.origin, .variety, .process, .roastLevel], "a variety has its own row, after the origin (M7-T114)")
         XCTAssertTrue(CatalogueBrowse.facts(API.BeanAttributes(), vocabulary: vocabulary, language: .en).isEmpty)
     }
 

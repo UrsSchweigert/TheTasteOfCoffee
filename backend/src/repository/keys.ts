@@ -66,6 +66,8 @@ export const PREFIX = {
   adminConfirmation: 'ADMIN_CONFIRM#',
   /** A decision record that a later operator write closed (confirmed, rejected or overridden): at most one such write (M4-T37). */
   adminClosed: 'ADMIN_CLOSED#',
+  /** One marker per rules proposal already made for a bean, so a second run writes nothing new (M4-T41). */
+  validationMark: 'VALIDATION_MARK#',
   audit: 'AUDIT#',
   auditSubject: 'AUDIT_SUBJECT#',
   auditOnce: 'AUDIT_ONCE#',
@@ -74,6 +76,29 @@ export const PREFIX = {
   coffeeDbLookups: 'CDB_LOOKUPS#',
   /** The caller's picture copies made that UTC day (M7-T93), apart from the CoffeeDB lookups. */
   pictureDaily: 'PICTURE_DAILY#',
+  /** The caller's Highlight look reports sent that UTC day (M7-T146), a count only. */
+  lookReportDaily: 'LOOK_REPORT_DAILY#',
+  /** The operator's shop visits, one item each in one partition (M11-T5; ADR 0088). */
+  captureVisits: 'CAPTURE_VISITS',
+  /** A visit's partition: its bags and their photos (M11-T5). */
+  captureVisit: 'VISIT#',
+  /** The pointer from a bag's id to its visit (M11-T5). */
+  capturePointer: 'CAPTURE#',
+  /** One analysis run and its bags (M11-T6; ADR 0088 points 9 to 13). */
+  analysisRun: 'ANALYSIS_RUN#',
+  /** The dry run's confirmation of an analysis, one per dry run; apart from the operator writes' confirmations (M11-T6). */
+  analysisConfirmation: 'ANALYSIS_CONFIRM#',
+  /** The month's analysis spend counter, one item per UTC month and stage (M11-T6). */
+  analysisSpend: 'ANALYSIS_SPEND#',
+  /** The capture analysis proposals, one partition, newest first (M11-T8). */
+  captureProposals: 'CAPTURE_PROPOSALS',
+  /** The name and maker text of one proposal, an item of its own so that its shorter TTL deletes it (M11-T8; ADR 0088 point 12). */
+  captureProposalText: 'CAPTURE_PROPOSAL_TEXT#',
+  /** The curated makers and the curated entry drafts, one partition each (M8-T8; ADR 0069). Our ids and the admins' typed text only. */
+  curatedMakers: 'CURATED_MAKERS',
+  curatedEntries: 'CURATED_ENTRIES',
+  /** One trusted contributor's submission and its photo records (M8-T10 reads and decides, M8-T13 writes; ADR 0069 point 5). */
+  contribution: 'CONTRIBUTION#',
 } as const;
 
 export const SORT_KEY = {
@@ -210,6 +235,15 @@ export function coffeeDbLookupCounterKey(user: UserId, utcDay: string): Key {
  */
 export function pictureCounterKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.pictureDaily}${calendarDate(utcDay, 'picture day')}` };
+}
+
+/**
+ * `LOOK_REPORT_DAILY#<YYYY-MM-DD>`: the caller's look reports of that UTC day
+ * (M7-T146; ADR 0095 addendum): a count only, in the caller's partition so
+ * account deletion removes it; TTL. The flag a report sets holds no user.
+ */
+export function lookReportCounterKey(user: UserId, utcDay: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.lookReportDaily}${calendarDate(utcDay, 'look report day')}` };
 }
 
 // ---- label photos (M1-T4d; ADR 0016) ----
@@ -427,6 +461,15 @@ export function adminClosedKey(auditId: string): Key {
   return { pk: `${PREFIX.adminClosed}${id(auditId, 'audit id')}`, sk: 'META' };
 }
 
+/**
+ * `VALIDATION_MARK#<beanId>` / `<rule version>#<decision id>#<reason id>`: the proposal the rules made for a bean. Written in the
+ * transaction of that proposal's audit record, with the same retention; only the validation repository builds it (M4-T41).
+ */
+export function validationMarkKey(beanId: string, ruleVersion: string, decision: string, reason: string): Key {
+  if (!/^[a-z0-9._-]{1,32}$/.test(ruleVersion) || !SETTING_WORD.test(decision) || !SETTING_WORD.test(reason)) throw new InvalidKeyError('invalid validation marker');
+  return { pk: `${PREFIX.validationMark}${id(beanId, 'bean id')}`, sk: `${ruleVersion}#${decision}#${reason}` };
+}
+
 const SETTING_WORD = /^[a-z][a-z0-9_]{1,39}$/;
 
 /** `CONFIG#THRESHOLDS` / `<setting id>`: the stored value of one plausibility threshold (absent: the code's constant). */
@@ -438,6 +481,38 @@ export function thresholdKey(settingId: string): Key {
 /** The partition of every stored threshold. */
 export function thresholdPartition(): string {
   return `${PREFIX.config}THRESHOLDS`;
+}
+
+// ---- operator shop capture (M11-T5; ADR 0088; only repository/capture-repository.ts builds these) ----
+
+/** `CAPTURE_VISITS` / `<visitId>`: one shop visit. ULIDs sort by time, so the partition reads newest first by key order. */
+export function captureVisitKey(visitId: string): Key {
+  return { pk: PREFIX.captureVisits, sk: id(visitId, 'visit id') };
+}
+
+/** `VISIT#<visitId>` / `CAP#<captureId>`: one bag. */
+export function captureBagKey(visitId: string, captureId: string): Key {
+  return { pk: `${PREFIX.captureVisit}${id(visitId, 'visit id')}`, sk: `CAP#${id(captureId, 'capture id')}` };
+}
+
+/** `VISIT#<visitId>` / `CAP#<captureId>#<photoId>`: one photo of a bag, right after its bag in key order. */
+export function capturePhotoKey(visitId: string, captureId: string, photoId: string): Key {
+  return { pk: `${PREFIX.captureVisit}${id(visitId, 'visit id')}`, sk: `CAP#${id(captureId, 'capture id')}#${id(photoId, 'photo id')}` };
+}
+
+/** The sort-key prefix of a bag's photos in its visit's partition. */
+export function capturePhotoPrefix(captureId: string): string {
+  return `CAP#${id(captureId, 'capture id')}#`;
+}
+
+/** The partition of one visit's bags and photos. */
+export function captureVisitPartition(visitId: string): string {
+  return `${PREFIX.captureVisit}${id(visitId, 'visit id')}`;
+}
+
+/** `CAPTURE#<captureId>` / `META`: names the visit of a bag, because the routes carry the bag's id only. */
+export function capturePointerKey(captureId: string): Key {
+  return { pk: `${PREFIX.capturePointer}${id(captureId, 'capture id')}`, sk: 'META' };
 }
 
 function accountPart(sub: string): string {
@@ -623,9 +698,57 @@ export function coffeeDbDailyPickKey(countryCode: string, utcDay: string): Key {
   return { pk: `${PREFIX.coffeeDb}DAILY#${countryCodePart(countryCode)}#${calendarDate(utcDay, 'daily day')}`, sk: 'PICK' };
 }
 
+/**
+ * `CDB#HIGHLIGHT` / `COFFEE#<catalogueCoffeeId>`: the operator's flag of one
+ * catalogue coffee for the Highlight of the day (M7-T146; ADR 0095): a closed
+ * good/poor id, the time it was set and the ids the daily job needs. All flags
+ * share one partition, so the pool is one query. No user id, no text.
+ */
+export function coffeeDbHighlightFlagKey(catalogueCoffeeId: string): Key {
+  return { pk: coffeeDbHighlightPoolPk(), sk: `COFFEE#${id(catalogueCoffeeId, 'catalogue coffee id')}` };
+}
+
+/** The partition of every Highlight flag (`CDB#HIGHLIGHT`). Not a full key: the store queries it. */
+export function coffeeDbHighlightPoolPk(): string {
+  return `${PREFIX.coffeeDb}HIGHLIGHT`;
+}
+
+/**
+ * The scope of a prepared Highlight list: a lower-case country code, or `global` for the list of all
+ * countries (M7-T153, ADR 0095 addendum). Server-internal: never part of a response.
+ */
+export const HIGHLIGHT_SCOPE_PATTERN = /^(?:[a-z]{2}|global)$/;
+
+/**
+ * `CDB#HIGHLIGHTLIST#<country or global>#<date>` / `LIST`: the list the daily job
+ * prepared for one country (or all countries, `global`) and one UTC day (ADR 0095 point 3): ids only, TTL
+ * the end of that day.
+ */
+export function coffeeDbHighlightListKey(scope: string, utcDay: string): Key {
+  if (!HIGHLIGHT_SCOPE_PATTERN.test(scope)) throw new InvalidKeyError('invalid highlight scope');
+  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTLIST#${scope}#${calendarDate(utcDay, 'highlight day')}`, sk: 'LIST' };
+}
+
+/**
+ * `CDB#HIGHLIGHTDAY#<YYYY-MM-DD>` / `INDEX`: the scopes that have a prepared list of the day (M7-T153), so the dev replace can
+ * clear the lists of a scope that has no good coffee left. Ids only (scope codes), TTL the end of that day. Starts with
+ * `CDB#HIGHLIGHT`, like the flags and the lists, which is what the dev wipe's delete is allowed on (infra).
+ */
+export function coffeeDbHighlightDayKey(utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}HIGHLIGHTDAY#${calendarDate(utcDay, 'highlight day')}`, sk: 'INDEX' };
+}
+
 /** `CDB#DAILYPOOL#<date>` / `NEWEST#<offset>`: one cached source page of 200 of the newest offered lots, read for that day's pick (24 h). */
 export function coffeeDbDailyPoolKey(utcDay: string, offset: number): Key {
   return { pk: `${PREFIX.coffeeDb}DAILYPOOL#${calendarDate(utcDay, 'daily day')}`, sk: `NEWEST#${pagePart(offset)}` };
+}
+
+/**
+ * `CDB#DAILYLOOK#<date>` / `CANDIDATES`: the look candidates of one UTC day, computed once and kept for a short time by the daily
+ * service (M7-T165; ADR 0095 addendum): our ids and a picture's id only, TTL the end of that day.
+ */
+export function coffeeDbDailyLookKey(utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}DAILYLOOK#${calendarDate(utcDay, 'daily day')}`, sk: 'CANDIDATES' };
 }
 
 /** `CDB#LIMIT` / `DAILYJOB#<date>`: the source calls and picture copies the "New today" job made that UTC day (its own cap, not a user's). */
@@ -780,4 +903,115 @@ export function parseAggregateSortKey(
   if (!sk.startsWith(PREFIX.aggregateMethod)) return undefined;
   const parsed = MethodSchema.safeParse(sk.slice(PREFIX.aggregateMethod.length));
   return parsed.success ? { kind: 'method', method: parsed.data } : undefined;
+}
+
+// ---- curated entries, makers and submissions (M8-T8, M8-T10; ADR 0069) ----
+// Only repository/curated-store.ts and the admin write repository build these
+// (a structural test holds every other module off them). No user id is part of
+// a maker or an entry: a published entry stays when its contributor is gone.
+
+/** `CURATED_MAKERS` / `<makerId>`: one maker's record. The partition is small (the owner's 30 to 50 coffees), so the A to Z list is one Query. */
+export function curatedMakerKey(makerId: string): Key {
+  return { pk: PREFIX.curatedMakers, sk: id(makerId, 'maker id') };
+}
+
+/** `CURATED_ENTRIES` / `<beanId>`: one bean's curated entry (the draft, and the revision counter). */
+export function curatedEntryKey(beanId: string): Key {
+  return { pk: PREFIX.curatedEntries, sk: id(beanId, 'bean id') };
+}
+
+/** The partitions of the curated makers and entries, for the A to Z reads. */
+export function curatedPartitions(): { readonly makers: string; readonly entries: string } {
+  return { makers: PREFIX.curatedMakers, entries: PREFIX.curatedEntries };
+}
+
+/** The submission states of the review queue (`contribution_state` of the admin contract). */
+export type ContributionStateKey = 'pending' | 'accepted' | 'rejected';
+const CONTRIBUTION_STATES: readonly string[] = ['pending', 'accepted', 'rejected'];
+
+/** `CONTRIBUTION#<contributionId>` / `META`: one submission. */
+export function contributionKey(contributionId: string): Key {
+  return { pk: `${PREFIX.contribution}${id(contributionId, 'contribution id')}`, sk: 'META' };
+}
+
+/** `CONTRIBUTION#<contributionId>` / `PHOTO#<photoId>`: one stored photo of a submission. */
+export function contributionPhotoKey(contributionId: string, photoId: string): Key {
+  return { pk: `${PREFIX.contribution}${id(contributionId, 'contribution id')}`, sk: `${PREFIX.labelPhoto}${id(photoId, 'photo id')}` };
+}
+
+/** The partition of one submission: its META item and its photo items. */
+export function contributionPartition(contributionId: string): string {
+  return `${PREFIX.contribution}${id(contributionId, 'contribution id')}`;
+}
+
+/** `gsi1` of a submission: its state, then `<createdAt UTC>#<contributionId>` (oldest first). The index follows the item when the state changes. */
+export function contributionIndexKey(state: string, createdAt: string, contributionId: string): ReviewQueueKey {
+  if (!CONTRIBUTION_STATES.includes(state)) throw new InvalidKeyError('invalid contribution state');
+  return { gsi1pk: `REVIEW#CONTRIBUTION#${state}`, gsi1sk: `${fixedWidthUtc(createdAt, 'contribution time')}#${id(contributionId, 'contribution id')}` };
+}
+
+/** `gsi1` of a submission's photo item: finds the submission by the photo id alone (the admin photo route). */
+export function contributionPhotoIndexKey(photoId: string, contributionId: string): ReviewQueueKey {
+  return { gsi1pk: `CONTRIBUTION_PHOTO#${id(photoId, 'photo id')}`, gsi1sk: id(contributionId, 'contribution id') };
+}
+
+/** `gsi1` of a bean's label photo item: finds the bean by the photo id alone (the admin photo route). Written by completeLabelPhoto. */
+export function beanLabelPhotoIndexKey(photoId: string, createdAt: string): ReviewQueueKey {
+  return { gsi1pk: `LABEL_PHOTO#${id(photoId, 'photo id')}`, gsi1sk: fixedWidthUtc(createdAt, 'label photo time') };
+}
+
+/** The `gsi1` partition of a photo's lookup, by kind. */
+export function photoLookupPartition(kind: 'contribution' | 'label', photoId: string): string {
+  return kind === 'contribution' ? `CONTRIBUTION_PHOTO#${id(photoId, 'photo id')}` : `LABEL_PHOTO#${id(photoId, 'photo id')}`;
+}
+
+/** The `gsi1` partition of the submissions in `state`. */
+export function contributionQueuePartition(state: string): string {
+  if (!CONTRIBUTION_STATES.includes(state)) throw new InvalidKeyError('invalid contribution state');
+  return `REVIEW#CONTRIBUTION#${state}`;
+}
+
+/** The submission id of a `CONTRIBUTION#<id>` partition key, or undefined. */
+export function parseContributionPk(pk: string): string | undefined {
+  return pk.startsWith(PREFIX.contribution) && IdSchema.safeParse(pk.slice(PREFIX.contribution.length)).success ? pk.slice(PREFIX.contribution.length) : undefined;
+}
+
+// ---- operator capture analysis (M11-T6 and M11-T8; ADR 0088 points 9 to 13; only repository/analysis-repository.ts builds these) ----
+
+/** `ANALYSIS_RUN#<runId>` / `META`: one run. */
+export function analysisRunKey(runId: string): Key {
+  return { pk: `${PREFIX.analysisRun}${id(runId, 'run id')}`, sk: 'META' };
+}
+
+/** `ANALYSIS_RUN#<runId>` / `BAG#<captureId>`: one bag of a run. */
+export function analysisRunBagKey(runId: string, captureId: string): Key {
+  return { pk: `${PREFIX.analysisRun}${id(runId, 'run id')}`, sk: `BAG#${id(captureId, 'capture id')}` };
+}
+
+/** The partition of one run: its item and its bags. */
+export function analysisRunPartition(runId: string): string {
+  return `${PREFIX.analysisRun}${id(runId, 'run id')}`;
+}
+
+/** `ANALYSIS_CONFIRM#<confirmationId>` / `META`: one analysis dry run's confirmation. Single use, 10 minutes, TTL `expires_at`. */
+export function analysisConfirmationKey(confirmationId: string): Key {
+  return { pk: `${PREFIX.analysisConfirmation}${id(confirmationId, 'confirmation id')}`, sk: 'META' };
+}
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** `ANALYSIS_SPEND#<yyyy-mm>` / `META`: the month's spend counter (UTC month). */
+export function analysisSpendKey(month: string): Key {
+  if (!MONTH.test(month)) throw new InvalidKeyError('invalid month');
+  return { pk: `${PREFIX.analysisSpend}${month}`, sk: 'META' };
+}
+
+/** `CAPTURE_PROPOSALS` / `<proposalId>`: one proposal. ULIDs sort by time, so the partition reads newest first. */
+export function captureProposalKey(proposalId: string): Key {
+  return { pk: PREFIX.captureProposals, sk: id(proposalId, 'proposal id') };
+}
+
+/** `CAPTURE_PROPOSAL_TEXT#<proposalId>` / `META`: the text read off the pack for one proposal. */
+export function captureProposalTextKey(proposalId: string): Key {
+  return { pk: `${PREFIX.captureProposalText}${id(proposalId, 'proposal id')}`, sk: 'META' };
 }

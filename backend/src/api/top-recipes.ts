@@ -11,7 +11,7 @@
 //    trial or subscribed. There is no give-to-get here: anyone else gets 403
 //    with no body, before any aggregate is read.
 // 4. The numbers, only through the aggregate store's read path
-//    (`readTopRecipes`): each part has its own minimum of 5 distinct raters,
+//    (`readTopRecipes`): each part has its own minimum of MIN_RATERS distinct raters,
 //    so a part below it is left out and the answer does not say which or why;
 //    with none left the status is `not_enough_ratings`, an item older than
 //    MAX_AGE_DAYS is `not_available`, each with no other field.

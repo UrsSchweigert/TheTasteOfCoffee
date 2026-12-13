@@ -6,7 +6,7 @@ enum NearbyRules {
     /// At most this many tiles in a strip (MapKit returns about 25 at most).
     static let maximumPlaces = 25
 
-    /// The radius of "Roasters near me" (ADR 0070): 100 km. Pinned by a test to `km_100` of `roaster_radii` in the vocabulary.
+    /// The radius of "More Artisans" (ADR 0070): 100 km. Pinned by a test to `km_100` of `roaster_radii` in the vocabulary.
     static let roasterListRadiusMeters = 100_000
 
     /// Mean earth radius in metres (haversine).
@@ -142,6 +142,29 @@ enum NearbyRules {
         return number(miles, decimals: miles < 10 ? 1 : 0) + nonBreaking + "mi"
     }
 
+    /// A website the person may open: https with a host, without a user or a password, nil otherwise (M14-T71). The
+    /// link opens in Safari when tapped; nothing is loaded from it.
+    static func httpsWebsite(_ url: URL?) -> URL? {
+        guard let url, url.scheme?.lowercased() == "https", url.user == nil, url.password == nil,
+              let host = url.host(percentEncoded: false), !host.isEmpty else {
+            return nil
+        }
+        return url
+    }
+
+    /// The host of a website as the short text a link shows: "example.com" (a leading "www." is left out); nil without one.
+    static func websiteHost(_ url: URL?) -> String? {
+        guard let host = url?.host(percentEncoded: false), !host.isEmpty else {
+            return nil
+        }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    /// The parts that are there, separated by commas.
+    static func joined(_ parts: [String]) -> String {
+        parts.filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
     /// The VoiceOver label of a tile: name, city, address and distance (the tile shows only name and city).
     static func accessibilityLabel(_ place: NearbyPlace, locale: Locale) -> String {
         [place.name, place.city, place.address, distanceText(meters: place.distanceMeters, locale: locale)]
@@ -182,9 +205,11 @@ enum NearbySectionState: Equatable, Sendable {
         return authorization == .allowed ? .strips : .needsPermission(authorization)
     }
 
-    /// Whether the permission prompt is due: switched on, never asked by this app, still undetermined.
-    static func shouldAsk(isShown: Bool, authorization: NearbyAuthorization, alreadyAsked: Bool) -> Bool {
-        isShown && authorization == .notDetermined && !alreadyAsked
+    /// Whether the system prompt is due (M14-T8, ADR 0074 (e)): only after a tap on the tile's button, with the
+    /// section switched on and the status still undetermined. Never on its own: without the tap it is false in
+    /// every state, so the first showing of the title screen asks nothing.
+    static func shouldAsk(isShown: Bool, authorization: NearbyAuthorization, tapped: Bool) -> Bool {
+        tapped && isShown && authorization == .notDetermined
     }
 }
 

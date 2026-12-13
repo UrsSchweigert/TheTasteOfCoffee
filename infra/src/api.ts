@@ -20,7 +20,7 @@ import { Construct } from 'constructs';
 import { NAME_PREFIX, STAGE_SETTINGS } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
-import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
+import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
 import { API_ROUTES, NOTIFICATIONS_ROUTE, routeKey } from './routes.ts';
 import type { RouteTarget } from './routes.ts';
@@ -59,6 +59,24 @@ export function picturesSwitchParameter(stage: StageName): string {
 }
 
 /**
+ * The descriptions switch (ADR 0076): a standard parameter the owner or lead sets by hand;
+ * the roaster's description is served only while it is exactly `on`. CDK never creates it
+ * (M7-T117).
+ */
+export function descriptionsSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/descriptions-enabled`;
+}
+
+/**
+ * The capture pictures switch (ADR 0088 addendum 2 point 5, M11-T29): a standard parameter the
+ * lead sets by hand; the fallback picture of a captured bag is served only while it is exactly
+ * `on`, and off when missing. CDK never creates it, so a deploy never turns it on.
+ */
+export function capturePicturesSwitchParameter(stage: StageName): string {
+  return `/cupmark/${stage}/capture-pictures-enabled`;
+}
+
+/**
  * The CoffeeDB API key (ADR 0053 point 4, as ADR 0013): a SecureString with the
  * AWS-managed `aws/ssm` key, which the owner creates by hand. CDK never creates it.
  */
@@ -73,6 +91,8 @@ export function coffeeDbKeyParameter(stage: StageName): string {
  * deletion's (ADR 0017): it deletes the `USER#<sub>` partition in pages of 25.
  */
 export const API_TABLE_ACTIONS = [
+  // BatchGetItem: the curated revisions of a shelf entry's beans (M8-T8, curatedRevisions); missing until M7-T156: every shelf read and shelf write answered 500 (AccessDeniedException) from 2026-12-10.
+  'dynamodb:BatchGetItem',
   'dynamodb:BatchWriteItem',
   'dynamodb:ConditionCheckItem',
   'dynamodb:DeleteItem',
@@ -81,6 +101,8 @@ export const API_TABLE_ACTIONS = [
   'dynamodb:Query',
   'dynamodb:UpdateItem',
 ] as const;
+/** The picture function (ADR 0090) reads the way back and counts the daily cap in one transaction with the tombstone check: no put, no delete. */
+export const PICTURES_TABLE_ACTIONS = ['dynamodb:ConditionCheckItem', 'dynamodb:GetItem', 'dynamodb:UpdateItem'] as const;
 /** On the review-queue index only reads. */
 export const API_INDEX_ACTIONS = ['dynamodb:Query'] as const;
 
@@ -93,6 +115,10 @@ export const ACCOUNT_DELETION_PHOTO_PREFIXES = [LABEL_PHOTO_PREFIX, UPLOAD_PHOTO
 /** The only Cognito action the API may call, on the stage pool only (ADR 0017). */
 export const API_COGNITO_ACTIONS = ['cognito-idp:AdminDeleteUser'] as const;
 
+/** The picture function (ADR 0090): memory in MB and timeout in seconds. API Gateway cuts an integration at 30 s. */
+export const PICTURES_MEMORY_MB = 1024;
+export const PICTURES_TIMEOUT_S = 20;
+
 export interface StageLimits {
   /** HTTP API stage throttling: steady requests per second, and burst. */
   readonly throttleRate: number;
@@ -100,6 +126,8 @@ export interface StageLimits {
   /** Reserved concurrency caps (free; they bound the cost of a request flood). */
   readonly apiConcurrency: number;
   readonly healthConcurrency: number;
+  /** The picture function (M7-T109, ADR 0090). */
+  readonly picturesConcurrency: number;
 }
 
 /**
@@ -107,8 +135,8 @@ export interface StageLimits {
  * requests per second on average. These caps leave ample room and bound a flood.
  */
 export const STAGE_LIMITS: Readonly<Record<StageName, StageLimits>> = {
-  dev: { throttleRate: 10, throttleBurst: 20, apiConcurrency: 5, healthConcurrency: 1 },
-  prod: { throttleRate: 25, throttleBurst: 50, apiConcurrency: 10, healthConcurrency: 2 },
+  dev: { throttleRate: 10, throttleBurst: 20, apiConcurrency: 5, healthConcurrency: 1, picturesConcurrency: 5 },
+  prod: { throttleRate: 25, throttleBurst: 50, apiConcurrency: 10, healthConcurrency: 2, picturesConcurrency: 10 },
 };
 
 /**
@@ -171,6 +199,8 @@ export class CupmarkApi extends Construct {
   public readonly stage: apigwv2.HttpStage;
   public readonly apiFunction: lambda.Function;
   public readonly healthFunction: lambda.Function;
+  /** The picture function: GET /catalogue_pictures/{image_id} only (M7-T109, ADR 0090). */
+  public readonly picturesFunction: lambda.Function;
 
   public constructor(scope: Construct, id: string, props: CupmarkApiProps) {
     super(scope, id);
@@ -207,6 +237,10 @@ export class CupmarkApi extends Construct {
         // ADR 0072 addendum (M7-T93, M7-T104): the picture copy bucket and its switch name.
         PICTURES_BUCKET: data.picturesBucket.bucketName,
         PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
+        // ADR 0076 (M7-T117): the name of the roaster's description switch.
+        DESCRIPTIONS_SWITCH_PARAMETER: descriptionsSwitchParameter(stage),
+        // ADR 0088 addendum 2 (M11-T29): the name of the capture pictures switch.
+        CAPTURE_PICTURES_SWITCH_PARAMETER: capturePicturesSwitchParameter(stage),
         // The backend stores and serves catalogue images under `catalogue/` (ADR 0011),
         // signs label photo uploads to `uploads/` and writes stripped ones to `labels/`
         // (ADR 0016).
@@ -217,6 +251,12 @@ export class CupmarkApi extends Construct {
         USER_POOL_ID: props.userPool.userPoolId,
         // ADR 0046: the App Store environments the stage accepts (fixed per stage).
         APPLE_ENVIRONMENTS: STAGE_SETTINGS[stage].appleEnvironments,
+        // Owner 2026-12-11 (ADR 0072 addendum): dev only; prod sets nothing, so the default 200 applies.
+        ...(STAGE_SETTINGS[stage].pictureDailyCap === undefined ? {} : { PICTURE_DAILY_CAP: STAGE_SETTINGS[stage].pictureDailyCap }),
+        // ADR 0095 addendum (M7-T156): the look reports' daily cap; the route is served by this function only (routes.ts).
+        ...(STAGE_SETTINGS[stage].lookReportDailyCap === undefined ? {} : { LOOK_REPORT_DAILY_CAP: STAGE_SETTINGS[stage].lookReportDailyCap }),
+        // ADR 0073 point 3.6 (M7-T156): the source calls a day of the job; only the API function reads CoffeeDB.
+        ...(STAGE_SETTINGS[stage].dailyJobCallCap === undefined ? {} : { DAILY_JOB_CALL_CAP: STAGE_SETTINGS[stage].dailyJobCallCap }),
         ...(backend.subscriptionProducts === undefined ? {} : { SUBSCRIPTION_PRODUCTS: backend.subscriptionProducts }),
         ...(backend.placementDailyCap === undefined ? {} : { PLACEMENT_DAILY_CAP: backend.placementDailyCap }),
         ...(backend.feedbackDailyLimit === undefined ? {} : { FEEDBACK_DAILY_LIMIT: backend.feedbackDailyLimit }),
@@ -257,6 +297,16 @@ export class CupmarkApi extends Construct {
           actions: ['ssm:GetParameter'],
           resources: [parameterArn(picturesSwitchParameter(stage))],
         }),
+        new iam.PolicyStatement({
+          sid: 'DescriptionsSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(descriptionsSwitchParameter(stage))],
+        }),
+        new iam.PolicyStatement({
+          sid: 'CapturePicturesSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(capturePicturesSwitchParameter(stage))],
+        }),
         // Read and write the copies, nothing else: no list, no delete (the lifecycle expires them).
         new iam.PolicyStatement({
           sid: 'CataloguePictures',
@@ -274,6 +324,15 @@ export class CupmarkApi extends Construct {
           sid: 'LabelPhotoUploads',
           actions: ['s3:GetObject', 's3:PutObject'],
           resources: [data.photoBucket.arnForObjects(`${UPLOAD_PHOTO_PREFIX}*`)],
+        }),
+        // ADR 0088 point 4: raw operator shop photos wait under `uploads/operator/` for about
+        // two days. The grants on `uploads/*` above (and the account deletion below) cannot
+        // exclude a prefix, so an explicit Deny takes it away from this role (M11-T10).
+        new iam.PolicyStatement({
+          sid: 'DenyOperatorRawUploads',
+          effect: iam.Effect.DENY,
+          actions: ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:GetObject', 's3:PutObject'],
+          resources: [data.photoBucket.arnForObjects(`${OPERATOR_UPLOAD_PREFIX}*`)],
         }),
         // The stripped photo. Write only: the operator's tooling reads it, not the API.
         new iam.PolicyStatement({
@@ -306,6 +365,44 @@ export class CupmarkApi extends Construct {
           sid: 'AccountDeletionUser',
           actions: [...API_COGNITO_ACTIONS],
           resources: [props.userPool.userPoolArn],
+        }),
+      ],
+    });
+
+    // M7-T109, ADR 0090: the picture tile work has its own function so that a CoffeeDB picture of any
+    // realistic size (up to 200 megapixels, 50 MiB) gets its tile with sharp, while the API function stays
+    // at 256 MB. It costs only on a cache miss (a copy is kept a day). 1024 MB: a 100-megapixel decode
+    // measured 130 to 380 MB, and the CPU share follows the memory. 20 s: the fetch has 8 s, the rest is the
+    // tile and the keep. Its role has what the picture route reads and writes and nothing else.
+    this.picturesFunction = cupmarkFunction(this, {
+      stage,
+      part: 'pictures',
+      id: 'Pictures',
+      description: 'Cupmark picture tiles of CoffeeDB pictures (ADR 0072, ADR 0090)',
+      memorySize: PICTURES_MEMORY_MB,
+      timeout: Duration.seconds(PICTURES_TIMEOUT_S),
+      concurrency: limits.picturesConcurrency,
+      environment: {
+        TABLE_NAME: data.table.tableName,
+        PICTURES_BUCKET: data.picturesBucket.bucketName,
+        PICTURES_SWITCH_PARAMETER: picturesSwitchParameter(stage),
+        ...(STAGE_SETTINGS[stage].pictureDailyCap === undefined ? {} : { PICTURE_DAILY_CAP: STAGE_SETTINGS[stage].pictureDailyCap }),
+      },
+      statements: [
+        new iam.PolicyStatement({
+          sid: 'Table',
+          actions: [...PICTURES_TABLE_ACTIONS],
+          resources: [data.table.tableArn],
+        }),
+        new iam.PolicyStatement({
+          sid: 'PicturesSwitch',
+          actions: ['ssm:GetParameter'],
+          resources: [parameterArn(picturesSwitchParameter(stage))],
+        }),
+        new iam.PolicyStatement({
+          sid: 'CataloguePictures',
+          actions: ['s3:GetObject', 's3:PutObject'],
+          resources: [data.picturesBucket.arnForObjects('*')],
         }),
       ],
     });
@@ -353,6 +450,9 @@ export class CupmarkApi extends Construct {
 
     const integrations: Record<RouteTarget, HttpLambdaIntegration> = {
       api: new HttpLambdaIntegration('ApiIntegration', this.apiFunction, {
+        payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
+      }),
+      pictures: new HttpLambdaIntegration('PicturesIntegration', this.picturesFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
       }),
       health: new HttpLambdaIntegration('HealthIntegration', this.healthFunction, {

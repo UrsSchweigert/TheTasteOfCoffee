@@ -20,6 +20,13 @@ extension AccountStore {
     /// ADR 0057). This is the one write that moves a rated brew across a change of scale, and
     /// it does so only because it replaces the rating with scores on the new scale.
     ///
+    /// One exception (M9-T4, ADR 0071 point 5): a brew whose values the rules of `appVersion` do
+    /// not allow (a fully automatic brew in grams under vocabulary 7) stays on the newest version
+    /// that allows them and has the same score scale (`StoredBrew.versionWhenRated`), so rating it
+    /// neither drops its grams nor sends a brew the server refuses. The rating's ids are then
+    /// those of a newer version than the brew's; that is sound while the two versions have the
+    /// same rating lists, as 6 and 7 have (v7 changed brew.json only).
+    ///
     /// Throws, and changes nothing, when the rating is incomplete or names an unknown id
     /// (`incompleteRating`, `unknownVocabularyID`), when a score is not on the scale of
     /// `appVersion` (`scoreOffScale`), and when the brew was stored with a newer vocabulary than
@@ -32,7 +39,7 @@ extension AccountStore {
         _ = try rating.apiRating(vocabularyVersion: appVersion)
         try write {
             try brew.setRating(rating)
-            brew.vocabularyVersion = appVersion
+            brew.vocabularyVersion = brew.versionWhenRated(appVersion: appVersion)
             try markUpdated(brew)
         }
     }

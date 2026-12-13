@@ -159,9 +159,33 @@ export interface StageSettings {
    * Sandbox, real ones Production (docs/05 Subscriptions).
    */
   readonly appleEnvironments: AppleEnvironments;
+  /** PICTURE_DAILY_CAP: CoffeeDB picture copies per account and day. Set on dev only (1000, for testing); unset means the backend default 200. */
+  readonly pictureDailyCap?: string;
+  /** LOOK_REPORT_DAILY_CAP: look reports (PUT .../look_result) per account and day, the API function only. Set on dev only (1000, for testing); unset means the backend default 30 (ADR 0095 addendum, M7-T156). */
+  readonly lookReportDailyCap?: string;
+  /** DAILY_JOB_CALL_CAP: the source calls a day of the "New today" job and the Highlight candidates (ADR 0073 point 3.6, M7-T156), the API function only. Set on dev only (40, for testing); unset means the backend default 10. */
+  readonly dailyJobCallCap?: string;
+  /**
+   * The Overpass host of the nearby shops lookup (ADR 0088 addendum 5 point 4, M11-T34): a bare
+   * host name, or '' for none (the lookup then answers available false even with the switch on).
+   * Overridden by `-c cupmark:overpassHost=<host>` (an empty value means none). The main instance
+   * overpass-api.de is not used: its operator discourages apps and commercial use.
+   */
+  readonly overpassHost?: string;
 }
 
+/** Context key that overrides StageSettings.overpassHost. */
+export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
+/** The default instance: overpass.openstreetmap.fr (OpenStreetMap France, EU), checked 2026-12-10. It replaced overpass.private.coffee (Vienna), whose database was missing on 2026-12-10 and which answered HTTP 200 with an HTML error page (ADR 0088 addendum 7). */
+export const DEFAULT_OVERPASS_HOST = 'overpass.openstreetmap.fr';
+
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox' },
-  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production' },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST },
+  prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST },
 };
+
+// Daily Highlight list (ADR 0095, M7-T146)
+/** Once a day at 00:10 UTC, shortly after the UTC day changes (the list is stable for the UTC day). */
+export const HIGHLIGHT_DAILY_SCHEDULE = 'cron(10 0 * * ? *)';
+export const HIGHLIGHT_DAILY_MEMORY_MB = 256;
+export const HIGHLIGHT_DAILY_TIMEOUT_SECONDS = 120;

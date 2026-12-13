@@ -23,7 +23,8 @@ final class BrewFlowModel {
         store: AccountStore,
         now: @escaping () -> Date = { Date() },
         calendar: Calendar = .current,
-        timer: BrewTimerModel? = nil
+        timer: BrewTimerModel? = nil,
+        haptics: any Haptics = SystemHaptics()
     ) {
         self.route = route
         form = BrewFormModel(
@@ -32,7 +33,8 @@ final class BrewFlowModel {
             now: now,
             calendar: calendar,
             start: route.start,
-            timer: timer
+            timer: timer,
+            haptics: haptics
         )
     }
 

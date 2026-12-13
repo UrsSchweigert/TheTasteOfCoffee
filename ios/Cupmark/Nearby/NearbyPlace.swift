@@ -7,7 +7,7 @@ enum NearbyKind: String, CaseIterable, Sendable {
 }
 
 /// A position on the device, as plain numbers (no CoreLocation type in the pure logic).
-struct NearbyCoordinate: Equatable, Sendable {
+struct NearbyCoordinate: Hashable, Sendable {
     let latitude: Double
     let longitude: Double
 }
@@ -16,7 +16,7 @@ struct NearbyCoordinate: Equatable, Sendable {
 /// map data; invariant 1: no place string is ever in the API). `name` and `address` are untrusted
 /// text from the map service: they are shown with `Text(verbatim:)` and nothing else. `city` (M2-T89) is the same
 /// kind of text, the placemark's locality.
-struct NearbyPlace: Identifiable, Equatable, Sendable {
+struct NearbyPlace: Identifiable, Hashable, Sendable {
     /// Only for the list of one screen; made from the position and the name, so not stored anywhere.
     let id: String
     let kind: NearbyKind
@@ -32,6 +32,9 @@ struct NearbyPlace: Identifiable, Equatable, Sendable {
     /// that is ever kept, and only when the user adds a private note to it (M4-T20, ADR 0044): the note's store
     /// keeps this value and no name, address or position.
     var mapItemIdentifier: String? = nil
+    /// The place's own website from Apple Maps (`MKMapItem.url`), https only, nil without one (M14-T71). A link the person
+    /// may tap; the app loads nothing from it and sends nothing to it.
+    var website: URL? = nil
 }
 
 /// Why a search gave no list.

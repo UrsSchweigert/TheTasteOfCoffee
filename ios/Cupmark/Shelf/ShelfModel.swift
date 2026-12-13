@@ -196,6 +196,11 @@ final class ShelfModel {
     /// Whether the device has a brew that "Repeat Last Brew" can copy onto any bag (M2-T27,
     /// `AccountStore.lastBrewToRepeat(for:)`: the bag's newest brew, else the device's).
     private(set) var canRepeatLastBrew = false
+    /// False until the store was read once: the home screen does not take an unread shelf for an empty one (M14-T13).
+    private(set) var hasLoaded = false
+    /// The brews on the device that are not removed: those of the bags, and at least one while there is a brew to
+    /// repeat. With `rows.count` it decides the first-run home screen (`HomeBlocks`).
+    private(set) var brewCount = 0
 
     /// The bags on the shelf now (not finished), in the store's order: the title screen's scene,
     /// Add Brew's bag choice and the first group of the list (M2-T68).
@@ -313,9 +318,21 @@ final class ShelfModel {
             issueCount = try store.syncIssues().count
             questionCount = try store.pendingBeanQuestions().count
             canRepeatLastBrew = try store.latestBrew() != nil
+            brewCount = max(rows.reduce(0) { sum, row in sum + row.brewCount }, canRepeatLastBrew ? 1 : 0)
             loadFailed = false
         } catch {
             loadFailed = true
         }
+        hasLoaded = true
+    }
+}
+
+/// What a bag's row in "Your bags" offers besides opening the bag (M14-T12).
+enum ShelfRowActions {
+    /// Whether "Repeat" is offered for a row, as the swipe action and as the icon at the row's end: only for a
+    /// current bag, and only while the device has a brew to repeat (`ShelfModel.canRepeatLastBrew`, M2-T27). A
+    /// finished bag has neither.
+    static func offersRepeat(isFinished: Bool, canRepeatLastBrew: Bool) -> Bool {
+        !isFinished && canRepeatLastBrew
     }
 }

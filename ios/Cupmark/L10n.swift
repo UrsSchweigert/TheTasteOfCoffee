@@ -7,6 +7,9 @@ import SwiftUI
 /// catalog with English and German, and that the catalog has no unused key.
 enum L10n {
     static var appTitle: LocalizedStringKey { "app.title" }
+    // The word after the app's name on Home (M7-T129): Trial or Premium; nothing on the free tier.
+    static var appStatusTrial: LocalizedStringKey { "app.status.trial" }
+    static var appStatusPremium: LocalizedStringKey { "app.status.premium" }
     // The offer preview of test builds (M2-T175; removed by M2-T176).
     static var previewPaid: LocalizedStringKey { "preview.paid" }
     static var previewFree: LocalizedStringKey { "preview.free" }
@@ -18,6 +21,8 @@ enum L10n {
     static var rootVocabularyErrorTitle: LocalizedStringKey { "root.vocabulary_error.title" }
     static var rootVocabularyErrorMessage: LocalizedStringKey { "root.vocabulary_error.message" }
     static var rootScanBag: LocalizedStringKey { "root.scan_bag" }
+    /// The one invitation of the first-run home screen (M14-T13).
+    static var homeFirstBag: LocalizedStringKey { "home.first_bag" }
     static var scannerTitle: LocalizedStringKey { "scanner.title" }
     static var scannerChecking: LocalizedStringKey { "scanner.checking" }
     static var scannerHint: LocalizedStringKey { "scanner.hint" }
@@ -107,9 +112,9 @@ enum L10n {
     static var beanEntryFailedTitle: LocalizedStringKey { "bean_entry.failed.title" }
     static var beanEntryFailedMessage: LocalizedStringKey { "bean_entry.failed.message" }
     // The own photo of a stored bag (M2-T166); retake, remove, preparing and failure are the label photo's.
+    static var bagPhotoMenu: LocalizedStringKey { "bag_photo.menu" }
     static var bagPhotoAdd: LocalizedStringKey { "bag_photo.add" }
-    static var bagPhotoFooter: LocalizedStringKey { "bag_photo.footer" }
-    static var bagPhotoInfoSubject: LocalizedStringKey { "bag_photo.info_subject" }
+    static var bagPhotoStaysHint: LocalizedStringKey { "bag_photo.stays_hint" }
     static var bagPhotoPermissionDenied: LocalizedStringKey { "bag_photo.permission_denied" }
     static var bagPhotoRemoveTitle: LocalizedStringKey { "bag_photo.remove.title" }
     // The bean rating control (M2-T139): an unset row.
@@ -148,7 +153,6 @@ enum L10n {
     static var labelPhotoNoMorePhotos: LocalizedStringKey { "label_photo.no_more_photos" }
     static var labelPhotoDailyLimit: LocalizedStringKey { "label_photo.daily_limit" }
     // Shelf, shelf entries and sync issues (M2-T18).
-    static var shelfHeader: LocalizedStringKey { "shelf.header" }
     static var shelfEmpty: LocalizedStringKey { "shelf.empty" }
     // A bag can be finished (M2-T68, ADR 0038).
     static var shelfFinishedHeader: LocalizedStringKey { "shelf.finished.header" }
@@ -159,8 +163,8 @@ enum L10n {
     static var shelfEntryFinishedHeader: LocalizedStringKey { "shelf.entry.finished.header" }
     static var shelfEntryFinished: String { String(localized: "shelf.entry.finished") }
     static var shelfEntryFinishedFooter: LocalizedStringKey { "shelf.entry.finished.footer" }
-    static var shelfEntryOrderHeader: LocalizedStringKey { "shelf.entry.order.header" }
-    static var shelfEntryOrderHint: LocalizedStringKey { "shelf.entry.order.hint" }
+    static var shelfEntryPrimaryText: String { String(localized: "shelf.entry.primary") }
+    static var shelfEntryMakePrimaryHint: LocalizedStringKey { "shelf.entry.make_primary.hint" }
     static var shelfFinishedMark: LocalizedStringKey { "shelf.finished.mark" }
     static var shelfFinishedPutBack: LocalizedStringKey { "shelf.finished.put_back" }
     // Change the bag of a brew before it starts (M2-T70).
@@ -183,28 +187,18 @@ enum L10n {
     static var shelfEntryAddTitle: LocalizedStringKey { "shelf.entry.add_title" }
     static var shelfEntryEditTitle: LocalizedStringKey { "shelf.entry.edit_title" }
     static var shelfEntryBeanHeader: LocalizedStringKey { "shelf.entry.bean_header" }
-    /// VoiceOver name of the own label photo on the bag screen (M2-T129).
-    static var shelfEntryPackagePhotoOwn: LocalizedStringKey { "shelf.entry.package_photo.own" }
     static var shelfEntryDatesHeader: LocalizedStringKey { "shelf.entry.dates_header" }
     static var shelfEntryRoastDateKnown: LocalizedStringKey { "shelf.entry.roast_date_known" }
+    static var shelfEntryDetailsHeader: LocalizedStringKey { "shelf.entry.details_header" }
     static var shelfEntryBagHeader: LocalizedStringKey { "shelf.entry.bag_header" }
     static var shelfEntryBagSize: LocalizedStringKey { "shelf.entry.bag_size" }
     static var shelfEntryPriceBand: LocalizedStringKey { "shelf.entry.price_band" }
     static var shelfEntrySave: LocalizedStringKey { "shelf.entry.save" }
     static var shelfEntryCancel: LocalizedStringKey { "shelf.entry.cancel" }
-    static var shelfEntryChangeBean: LocalizedStringKey { "shelf.entry.change_bean" }
-    static var shelfEntryChooseBeanTitle: LocalizedStringKey { "shelf.entry.choose_bean_title" }
-    static var shelfEntryScanDifferent: LocalizedStringKey { "shelf.entry.scan_different" }
-    static var shelfEntryScanDifferentHeader: LocalizedStringKey { "shelf.entry.scan_different.header" }
-    static var shelfEntryScanDifferentHint: LocalizedStringKey { "shelf.entry.scan_different.hint" }
-    static var shelfEntryScanDifferentFooter: LocalizedStringKey { "shelf.entry.scan_different.footer" }
     static var shelfEntryDelete: LocalizedStringKey { "shelf.entry.delete" }
     static var shelfEntryDeleteConfirmTitle: LocalizedStringKey { "shelf.entry.delete.confirm_title" }
     static var shelfEntryLockedReason: LocalizedStringKey { "shelf.entry.locked_reason" }
     // Another coffee for a bag with brews (M2-T152, ADR 0064): the confirmation names what moves.
-    static var shelfEntryChangeCoffeeConfirmTitle: LocalizedStringKey { "shelf.entry.change_coffee.confirm_title" }
-    static func shelfEntryChangeCoffeeConfirmMessage(brews: String, ratings: String, bundle: Bundle = .main) -> String { String(localized: "shelf.entry.change_coffee.confirm_message \(brews) \(ratings)", bundle: bundle) }
-    static var shelfEntryChangeCoffeeConfirmContinue: LocalizedStringKey { "shelf.entry.change_coffee.confirm_continue" }
     /// What VoiceOver reads as the value of a greyed-out button (M2-T147): that it is off, and why. A `Text`
     /// inside a `Text`, so the reason keeps its own catalogue key.
     static func buttonOffValue(_ reason: LocalizedStringKey) -> Text { Text("button.off.value \(Text(reason))") }
@@ -222,8 +216,11 @@ enum L10n {
     static var shelfEntryAttributesUseBeanProcess: LocalizedStringKey { "shelf.entry.attributes.use_bean.process" }
     static var shelfEntryAttributesUseBeanRoastLevel: LocalizedStringKey { "shelf.entry.attributes.use_bean.roast_level" }
     /// `%@` is the bean's value of the field: "Your value for this bag. The bean's: Light."
-    static func shelfEntryAttributeOwn(beanValue: String) -> String { String(localized: "shelf.entry.attributes.own \(beanValue)") }
-    static var shelfEntryAttributeOwnBeanNone: String { String(localized: "shelf.entry.attributes.own_bean_none") }
+    /// The short mark of a characteristic that holds the bag's own value (M2-T183): "Own (coffee: Light)".
+    static func shelfEntryAttributeOwn(beanValue: String) -> String { String(localized: "shelf.entry.attributes.own_short \(beanValue)") }
+    static var shelfEntryAttributeOwnBeanNone: String { String(localized: "shelf.entry.attributes.own_short_none") }
+    /// What the mark "Own" means, the second paragraph of the group's info (M2-T183).
+    static var shelfEntryAttributesOwnInfo: LocalizedStringKey { "shelf.entry.attributes.own_info" }
     static var syncIssuesTitle: LocalizedStringKey { "sync_issues.title" }
     static var syncIssuesNone: LocalizedStringKey { "sync_issues.none" }
     static var syncIssuesRetry: LocalizedStringKey { "sync_issues.retry" }
@@ -259,6 +256,15 @@ enum L10n {
     static var brewSave: LocalizedStringKey { "brew.save" }
     static var brewMethod: LocalizedStringKey { "brew.method" }
     static var brewMethodChoose: LocalizedStringKey { "brew.method.choose" }
+    /// The tutorial of the chosen method (M10-T5, M10-T6, ADR 0082 as amended by ADR 0092): the button of the brew form,
+    /// its hint, the screen's title and buttons, and the step counter ("Step 2 of 7"; both numbers in the device locale).
+    static var howToButton: LocalizedStringKey { "howto.button" }
+    static var howToHint: LocalizedStringKey { "howto.hint" }
+    static var howToTitle: LocalizedStringKey { "howto.title" }
+    static var howToClose: LocalizedStringKey { "howto.close" }
+    static var howToNext: LocalizedStringKey { "howto.next" }
+    static var howToBack: LocalizedStringKey { "howto.back" }
+    static func howToStepOf(_ step: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "howto.step_of \(step) \(total)", bundle: bundle) }
     static var brewMethodFooter: LocalizedStringKey { "brew.method.footer" }
     static var brewDose: LocalizedStringKey { "brew.dose" }
     static var brewDoseClear: LocalizedStringKey { "brew.dose.clear" }
@@ -277,12 +283,21 @@ enum L10n {
     static var brewTemperatureValue: LocalizedStringKey { "brew.temperature.value" }
     static var brewTemperatureClear: LocalizedStringKey { "brew.temperature.clear" }
     static var brewWaterType: LocalizedStringKey { "brew.water_type" }
+    /// The number sheet of the brew form (M14-T15): the closing button, the chips' heading and the VoiceOver action.
+    static var brewNumberDone: LocalizedStringKey { "brew.number.done" }
+    static var brewNumberTypical: LocalizedStringKey { "brew.number.typical" }
+    static var brewNumberChoose: LocalizedStringKey { "brew.number.choose" }
     static var brewGrind: LocalizedStringKey { "brew.grind" }
     static var brewGrindClear: LocalizedStringKey { "brew.grind.clear" }
     static var brewGrinder: LocalizedStringKey { "brew.grinder" }
     static var brewGrindSetting: LocalizedStringKey { "brew.grind_setting" }
     static var brewGrindSettingClear: LocalizedStringKey { "brew.grind_setting.clear" }
     static var brewMilk: LocalizedStringKey { "brew.milk" }
+    /// The two wheels of a machine method (M9-T6, ADR 0071): the labels of their pick lists.
+    static var brewMachineStrength: LocalizedStringKey { "brew.machine.strength" }
+    static var brewMachineAmount: LocalizedStringKey { "brew.machine.amount" }
+    /// The wheel steps of a machine brew as one text, strength then amount: "Strong, Long" (M9-T7).
+    static func brewMachineSteps(_ strength: String, _ amount: String, bundle: Bundle = .main) -> String { String(localized: "brew.machine.steps \(strength) \(amount)", bundle: bundle) }
     static var brewOfflineNote: LocalizedStringKey { "brew.offline_note" }
     static var brewNotFound: LocalizedStringKey { "brew.not_found" }
     static var brewSaveFailed: LocalizedStringKey { "brew.save_failed" }
@@ -299,13 +314,36 @@ enum L10n {
     /// The stop announcement with the brew time in words; the catalog value places `%@`.
     static func brewTimerAnnounceStopped(time: String) -> String { String(localized: "brew.timer.announce.stopped_with_time \(time)") }
     static var brewTimerAnnounceReset: String { String(localized: "brew.timer.announce.reset") }
+    /// "Time is up": the countdown reached zero (M14-T68). Announced only; no sound or haptic is played for it.
+    static var brewTimerAnnounceEnded: String { String(localized: "brew.timer.announce.ended") }
+    /// The time left of a running countdown, read as "2 minutes, 30 seconds left" (M14-T68); the catalog value places `%@`.
+    static func brewTimerValueRemaining(time: String) -> String { String(localized: "brew.timer.value.remaining \(time)") }
+    /// The countdown's target before the start, read as "Target 3 minutes" (M14-T68); the catalog value places `%@`.
+    static func brewTimerValueTarget(time: String) -> String { String(localized: "brew.timer.value.target \(time)") }
+    /// The countdown's target: its row, its wheel's title and its VoiceOver label (M14-T68).
+    static var brewTimerTarget: LocalizedStringKey { "brew.timer.target" }
+    static var brewTimerTargetHint: LocalizedStringKey { "brew.timer.target.hint" }
     // Brew list and rating (M2-T20).
     static var brewListTitle: LocalizedStringKey { "brew_list.title" }
     static var brewListEmpty: LocalizedStringKey { "brew_list.empty" }
     static var brewListRated: LocalizedStringKey { "brew_list.rated" }
     static var brewListNotRated: LocalizedStringKey { "brew_list.not_rated" }
     static var ratingTitle: LocalizedStringKey { "rating.title" }
+    /// The fold of the seven prefilled scores (M14-T18, ADR 0080).
+    static var ratingFold: LocalizedStringKey { "rating.fold" }
+    static var ratingFoldHint: LocalizedStringKey { "rating.fold.hint" }
+    static var ratingResultDone: LocalizedStringKey { "rating.result.done" }
+    static func ratingResultAbove(_ difference: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.above \(difference)", bundle: bundle) }
+    static func ratingResultBelow(_ difference: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.below \(difference)", bundle: bundle) }
+    static func ratingResultSame(bundle: Bundle = .main) -> String { String(localized: "rating.result.same", bundle: bundle) }
+    static func ratingResultBrewNumber(_ number: String, bundle: Bundle = .main) -> String { String(localized: "rating.result.brew_number \(number)", bundle: bundle) }
     static var ratingSave: LocalizedStringKey { "rating.save" }
+    // The Save pill at the bottom of the rating (M14-T5): how many criteria still have no score, in the two plural
+    // forms English and German have, and what VoiceOver reads ("Save, 3 still to score"; `ratingSave` alone when none is missing).
+    static func ratingSaveRemainingOne(bundle: Bundle = .main) -> String { String(localized: "rating.save.remaining.one", bundle: bundle) }
+    static func ratingSaveRemainingOther(_ count: String, bundle: Bundle = .main) -> String { String(localized: "rating.save.remaining.other \(count)", bundle: bundle) }
+    static func ratingSaveWithRemainingOne(bundle: Bundle = .main) -> String { String(localized: "rating.save.with_remaining.one", bundle: bundle) }
+    static func ratingSaveWithRemainingOther(_ count: String, bundle: Bundle = .main) -> String { String(localized: "rating.save.with_remaining.other \(count)", bundle: bundle) }
     static var ratingLater: LocalizedStringKey { "rating.later" }
     static var ratingBrewHeader: LocalizedStringKey { "rating.brew_header" }
     static var ratingBrewedAt: LocalizedStringKey { "rating.brewed_at" }
@@ -319,6 +357,8 @@ enum L10n {
     static var ratingIntensityClear: LocalizedStringKey { "rating.intensity.clear" }
     static var ratingNotesHeader: LocalizedStringKey { "rating.notes.header" }
     static var ratingNotesChoose: LocalizedStringKey { "rating.notes.choose" }
+    static var ratingNotesUsual: LocalizedStringKey { "rating.notes.usual" }
+    static var ratingNotesUsualHint: LocalizedStringKey { "rating.notes.usual.hint" }
     static var ratingNotesFooter: LocalizedStringKey { "rating.notes.footer" }
     static var ratingNotesPicked: LocalizedStringKey { "rating.notes.picked" }
     static var ratingNotesMax: LocalizedStringKey { "rating.notes.max" }
@@ -395,6 +435,8 @@ enum L10n {
     // My brews of this coffee, on the shelf entry screen (M2-T44).
     static var coffeeAveragesHeader: LocalizedStringKey { "coffee_averages.header" }
     static var coffeeAveragesEmpty: LocalizedStringKey { "coffee_averages.empty" }
+    /// The one short line of the empty state (M2-T183); the sentence above is behind the group's info icon.
+    static var coffeeAveragesEmptyShort: LocalizedStringKey { "coffee_averages.empty_short" }
     static var coffeeAveragesRatedCount: LocalizedStringKey { "coffee_averages.rated_count" }
     static var coffeeAveragesFooterMany: LocalizedStringKey { "coffee_averages.footer_many" }
     static var coffeeAveragesFooterSingle: LocalizedStringKey { "coffee_averages.footer_single" }
@@ -402,7 +444,7 @@ enum L10n {
     static func coffeeAveragesCommunity(mean: String, raters: String) -> String { String(localized: "coffee_averages.community \(mean) \(raters)") }
     /// "This bag", the user's own value when the bean's community value is next to it (M4-T23).
     static var coffeeAveragesOwnBag: String { String(localized: "coffee_averages.own_bag") }
-    /// The sentence for a bean under 5 raters (M4-T23); never a number.
+    /// The sentence for a bean under the minimum of raters (M4-T23); never a number.
     static var coffeeAveragesCommunityNotEnough: LocalizedStringKey { "coffee_averages.community.not_enough" }
     /// The locked line of the community numbers: a button to the paywall, plain text in the logging flow (M4-T23).
     static var coffeeAveragesCommunityUpgrade: LocalizedStringKey { "coffee_averages.community.upgrade" }
@@ -415,8 +457,16 @@ enum L10n {
     static func communityRowsCaption(_ raters: String) -> String { String(localized: "community.rows_caption \(raters)") }
     // Explore (M4-T25): the bean page, the method breakdown and the rankings. Every number is the server's.
     static var exploreTitle: LocalizedStringKey { "explore.title" }
-    // The Explore section of the title screen (M7-T85).
-    static var homeExploreHeader: LocalizedStringKey { "home.explore.header" }
+    // The New today section of the title screen (M7-T102).
+    static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
+    static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
+    static var homeNewTodayWaiting: LocalizedStringKey { "home.new_today.waiting" }
+    static var homeNewTodayLoading: LocalizedStringKey { "home.new_today.loading" }
+    static var homeShelfSpoken: LocalizedStringKey { "home.shelf.spoken" }
+    static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
+    // The roaster row and "Community" on the title screen (M7-T85, M7-T124).
+    static var homeCollectionHeader: LocalizedStringKey { "home.collection.header" }
+    static var homeCommunityHeader: LocalizedStringKey { "home.community.header" }
     static var homeExploreBrowse: LocalizedStringKey { "home.explore.browse" }
     static var homeExploreNear: LocalizedStringKey { "home.explore.near" }
     static var homeExploreAll: LocalizedStringKey { "home.explore.all" }
@@ -428,7 +478,8 @@ enum L10n {
     static var exploreRankingsHeader: LocalizedStringKey { "explore.rankings.header" }
     static var exploreFacet: LocalizedStringKey { "explore.facet" }
     static var exploreFacetAll: LocalizedStringKey { "explore.facet.all" }
-    static var exploreFiveRaters: LocalizedStringKey { "explore.five_raters" }
+    static var exploreMinRaters: LocalizedStringKey { "explore.min_raters" }
+    /// "x of 3 ratings": the server's count against the minimum (M2-T186); both numbers are passed in, none is typed here.
     static var exploreFreshness: LocalizedStringKey { "explore.freshness" }
     static var exploreLoading: LocalizedStringKey { "explore.loading" }
     static var explorePickValue: LocalizedStringKey { "explore.pick_value" }
@@ -468,6 +519,10 @@ enum L10n {
     static var exploreRecipesFailed: LocalizedStringKey { "explore.recipes.failed" }
     static func exploreRecipeCommunity(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.community", bundle: bundle) }
     static func exploreRecipeReference(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.reference", bundle: bundle) }
+    /// A machine method's most chosen steps on the bean page (M9-T8, ADR 0071).
+    static func exploreRecipeMostChosen(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.most_chosen", bundle: bundle) }
+    static func exploreRecipeMachineStrength(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.machine_strength", bundle: bundle) }
+    static func exploreRecipeMachineAmount(bundle: Bundle = .main) -> String { String(localized: "explore.recipe.machine_amount", bundle: bundle) }
     static func exploreRecipeRange(_ low: String, _ high: String, bundle: Bundle = .main) -> String {
         String(localized: "explore.recipe.range \(low) \(high)", bundle: bundle)
     }
@@ -535,16 +590,19 @@ enum L10n {
     static var onboardingChecking: LocalizedStringKey { "onboarding.checking" }
     /// "Step 1 of 3"; the catalog value places the step and the count, both `%@`.
     static func onboardingStep(_ current: String, of total: String) -> String { String(localized: "onboarding.step \(current) \(total)") }
+    static var onboardingContinue: LocalizedStringKey { "onboarding.continue" }
+    static var onboardingIntroLog: LocalizedStringKey { "onboarding.intro.log" }
+    static var onboardingIntroPrivate: LocalizedStringKey { "onboarding.intro.private" }
+    static var onboardingIntroOffline: LocalizedStringKey { "onboarding.intro.offline" }
+    static var onboardingConsentShortShared: LocalizedStringKey { "onboarding.consent.short.shared" }
+    static var onboardingConsentShortSeen: LocalizedStringKey { "onboarding.consent.short.seen" }
+    static var onboardingConsentShortNever: LocalizedStringKey { "onboarding.consent.short.never" }
     static var onboardingLogTitle: LocalizedStringKey { "onboarding.log.title" }
-    static var onboardingLogMessage: LocalizedStringKey { "onboarding.log.message" }
-    static var onboardingPrivateTitle: LocalizedStringKey { "onboarding.private.title" }
-    static var onboardingPrivateMessage: LocalizedStringKey { "onboarding.private.message" }
     static var onboardingConsentTitle: LocalizedStringKey { "onboarding.consent.title" }
     static var onboardingConsentMessage: LocalizedStringKey { "onboarding.consent.message" }
     static var onboardingConsentNotShared: LocalizedStringKey { "onboarding.consent.not_shared" }
     static var onboardingConsentAgree: LocalizedStringKey { "onboarding.consent.agree" }
     static var onboardingConsentChangeLater: LocalizedStringKey { "onboarding.consent.change_later" }
-    static var onboardingNext: LocalizedStringKey { "onboarding.next" }
     static var onboardingFinish: LocalizedStringKey { "onboarding.finish" }
     static var onboardingSkip: LocalizedStringKey { "onboarding.skip" }
     static var onboardingSkipHint: LocalizedStringKey { "onboarding.skip.hint" }
@@ -668,6 +726,9 @@ enum L10n {
     static var viewerDetailsHeader: LocalizedStringKey { "viewer.details.header" }
     static func viewerDetailMethod(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.method", bundle: bundle) }
     static func viewerDetailDose(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.dose", bundle: bundle) }
+    /// The wheel steps of a machine brew in the viewer (M9-T7).
+    static func viewerDetailStrength(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.strength", bundle: bundle) }
+    static func viewerDetailAmount(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.amount", bundle: bundle) }
     static func viewerDetailRatio(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.ratio", bundle: bundle) }
     static func viewerDetailTemperature(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.temperature", bundle: bundle) }
     static func viewerDetailGrind(bundle: Bundle = .main) -> String { String(localized: "viewer.detail.grind", bundle: bundle) }
@@ -750,17 +811,30 @@ enum L10n {
     static func referenceBandSpokenAssumed(low: String, high: String) -> String { String(localized: "reference_band.spoken_assumed \(low) \(high)") }
     /// The spoken range of a criterion: "reference range 3.5 to 4.0".
     static func referenceBandSpoken(low: String, high: String) -> String { String(localized: "reference_band.spoken \(low) \(high)") }
+    // The criteria diagram (M2-T181).
+    /// VoiceOver label of the diagram.
+    static var radarLabel: String { String(localized: "radar.label") }
+    /// What the info icon on the diagram explains, for VoiceOver's "More about ..." (M2-T198).
+    static var radarInfoSubject: LocalizedStringKey { "radar.info.subject" }
+    /// Legend entries: the own shape and the community shape.
+    static var radarLegendYou: String { String(localized: "radar.legend.you") }
+    static var radarLegendCommunity: String { String(localized: "radar.legend.community") }
+    /// One criterion of the diagram's spoken value: "Aroma 3.5 of 5" (the score is already spoken on the scale).
+    static func radarValueOwn(_ criterion: String, score: String, bundle: Bundle = .main) -> String { String(localized: "radar.value.own \(criterion) \(score)", bundle: bundle) }
+    /// "Community Aroma 3.7 of 5".
+    static func radarValueCommunity(_ criterion: String, score: String, bundle: Bundle = .main) -> String { String(localized: "radar.value.community \(criterion) \(score)", bundle: bundle) }
     // The title screen (M2-T55): carousel, Cup Shot, Add Brew, last photos.
     static var homeCupShot: LocalizedStringKey { "home.cup_shot" }
     static var homeAddBrew: LocalizedStringKey { "home.add_brew" }
-    static var homeCupShotNoBrew: LocalizedStringKey { "home.cup_shot.no_brew" }
     static var homeCupShotNoCamera: LocalizedStringKey { "home.cup_shot.no_camera" }
     static var homeAddBrewNoBag: LocalizedStringKey { "home.add_brew.no_bag" }
     static var homeAddBrewAllFinished: LocalizedStringKey { "home.add_brew.all_finished" }
     static var homeCupShotHint: LocalizedStringKey { "home.cup_shot.hint" }
-    /// The title of the choice of the brew a Cup Shot photo belongs to (several brews in the last 20 minutes).
-    static var homeCupShotChooseTitle: LocalizedStringKey { "home.cup_shot.choose_title" }
-    static var homeCupShotChooseCancel: LocalizedStringKey { "home.cup_shot.choose_cancel" }
+    /// The Brew Shot's choice of the one brew the photo belongs to (several brews in the last 20 minutes; M14-T34, a
+    /// single choice since M14-T37).
+    static var homeCupShotSelectTitle: LocalizedStringKey { "home.cup_shot.select_title" }
+    static var homeCupShotSelectNote: LocalizedStringKey { "home.cup_shot.select_note" }
+    static var homeCupShotSelectTake: LocalizedStringKey { "home.cup_shot.select_take" }
     /// Also the announcement after a Cup Shot photo was saved.
     static func homeCupShotSaved(bundle: Bundle = .main) -> String { String(localized: "home.cup_shot.saved", bundle: bundle) }
     /// The announcement after a bag was added (M2-T101); `name` is the bag's title on the shelf.
@@ -774,7 +848,6 @@ enum L10n {
     static var homeBagMoveUp: LocalizedStringKey { "home.bag_tile.move_up" }
     static var homeBagMoveDown: LocalizedStringKey { "home.bag_tile.move_down" }
     static var homeBagMakeDefault: LocalizedStringKey { "home.bag_tile.make_default" }
-    static var homeBagMore: LocalizedStringKey { "home.bag_tile.more" }
     static var homeBagOpen: LocalizedStringKey { "home.bag_tile.open" }
     // The Sources page of Settings (M2-T146).
     static var sourcesTitle: LocalizedStringKey { "sources.title" }
@@ -786,16 +859,148 @@ enum L10n {
     // CoffeeDB on the Sources page (M7-T17, ADR 0067).
     static var sourcesCoffeeDBName: LocalizedStringKey { "sources.coffeedb.name" }
     static var sourcesCoffeeDBData: LocalizedStringKey { "sources.coffeedb.data" }
+    static var sourcesCoffeeDBPictures: LocalizedStringKey { "sources.coffeedb.pictures" }
     static var sourcesLinkCoffeeDB: LocalizedStringKey { "sources.link.coffeedb" }
     // The swipe to the neighbouring bag on the bag screen (M2-T144).
     static var bagPrevious: LocalizedStringKey { "bag.previous" }
     static var bagNext: LocalizedStringKey { "bag.next" }
     static var homePhotoHint: LocalizedStringKey { "home.photo.hint" }
     static var homePhotosHeader: LocalizedStringKey { "home.photos.header" }
-    static var homePhotosGallery: LocalizedStringKey { "home.photos.gallery" }
-    static var homePhotosEmpty: LocalizedStringKey { "home.photos.empty" }
+    // The home screen's "Your week" card and the rows to all bags (M14-T20, ADR 0089).
+    static var homeWeekTitle: LocalizedStringKey { "home.week.title" }
+    static var homeWeekBrews: LocalizedStringKey { "home.week.brews" }
+    static var homeWeekAverage: LocalizedStringKey { "home.week.average" }
+    static var homeWeekTopNote: LocalizedStringKey { "home.week.top_note" }
+    static var homeWeekEmpty: LocalizedStringKey { "home.week.empty" }
+    static var homeWeekHint: LocalizedStringKey { "home.week.hint" }
+    static func homeWeekNone(bundle: Bundle = .main) -> String { String(localized: "home.week.none", bundle: bundle) }
+    static var homeAllBags: LocalizedStringKey { "home.all_bags" }
+    // "What's new" after an update (M7-T136): the title, the button, the Settings row and the lines of version 0.1.0.
+    static var whatsNewTitle: LocalizedStringKey { "whats_new.title" }
+    static var whatsNewHideForVersion: LocalizedStringKey { "whats_new.hide_for_version" }
+    static var whatsNewGotIt: LocalizedStringKey { "whats_new.got_it" }
+    static var settingsWhatsNewRow: LocalizedStringKey { "settings.whats_new" }
+    // Test data of TestFlight builds (M7-T144).
+    static var settingsTestDataRow: LocalizedStringKey { "settings.test_data" }
+    static var testDataTitle: LocalizedStringKey { "test_data.title" }
+    static var testDataAdd: LocalizedStringKey { "test_data.add" }
+    static var testDataRemove: LocalizedStringKey { "test_data.remove" }
+    static var testDataHint: LocalizedStringKey { "test_data.hint" }
+    static var testDataRemoveConfirmTitle: LocalizedStringKey { "test_data.remove.confirm.title" }
+    static var testDataRemoveConfirmMessage: LocalizedStringKey { "test_data.remove.confirm.message" }
+    static var testDataAdded: LocalizedStringKey { "test_data.added" }
+    static var testDataAlreadyThere: LocalizedStringKey { "test_data.already_there" }
+    static var testDataRemoved: LocalizedStringKey { "test_data.removed" }
+    static var testDataFailed: LocalizedStringKey { "test_data.failed" }
+    static var testDataLookStart: LocalizedStringKey { "test_data.look.start" }
+    static var testDataLookStop: LocalizedStringKey { "test_data.look.stop" }
+    static var testDataLookStartOver: LocalizedStringKey { "test_data.look.start_over" }
+    static var testDataLookNext: LocalizedStringKey { "test_data.look.next" }
+    static var testDataLogCopy: LocalizedStringKey { "test_data.log.copy" }
+    static var testDataLogCopied: LocalizedStringKey { "test_data.log.copied" }
+    static func testDataLookAllTriedText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.all_tried", bundle: bundle) }
+    static func testDataLookCounts(_ offered: String, _ alreadyTested: String, _ new: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.counts \(offered) \(alreadyTested) \(new)", bundle: bundle) }
+    static func testDataLookFailedText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.failed", bundle: bundle) }
+    static func testDataLookNoneText(bundle: Bundle = .main) -> String { String(localized: "test_data.look.none", bundle: bundle) }
+    static var testDataLookPaid: LocalizedStringKey { "test_data.look.paid" }
+    static func testDataLookProgress(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.progress \(done) \(total)", bundle: bundle) }
+    static func testDataLookFinished(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.finished \(done) \(total)", bundle: bundle) }
+    static func testDataLookStopped(_ done: String, _ total: String, bundle: Bundle = .main) -> String { String(localized: "test_data.look.stopped \(done) \(total)", bundle: bundle) }
+    /// "2 test bags, 9 brews"; the catalog value places the two numbers, both `%@`.
+    static func testDataSummary(_ bags: String, _ brews: String, bundle: Bundle = .main) -> String { String(localized: "test_data.summary \(bags) \(brews)", bundle: bundle) }
+    /// The "Bag looks" row of the test data screen (M7-T154): the counters since the app started, in fixed text.
+    static var testDataLooksTitle: LocalizedStringKey { "test_data.looks.title" }
+    static func testDataLooksPictures(_ read: String, _ notRead: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.pictures \(read) \(notRead)", bundle: bundle) }
+    static func testDataLooksMade(_ good: String, _ fallback: String, _ poor: String, _ couldNotRun: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.made \(good) \(fallback) \(poor) \(couldNotRun)", bundle: bundle) }
+    static func testDataLooksLast(_ stage: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.last \(stage)", bundle: bundle) }
+    static func testDataLooksStageNone(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.none", bundle: bundle) }
+    static func testDataLooksStageDecode(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.decode", bundle: bundle) }
+    static func testDataLooksStageVision(_ code: String, bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.vision \(code)", bundle: bundle) }
+    static func testDataLooksStageArt(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.art", bundle: bundle) }
+    static func testDataLooksStagePixels(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.pixels", bundle: bundle) }
+    static func testDataLooksStageCrop(bundle: Bundle = .main) -> String { String(localized: "test_data.looks.stage.crop", bundle: bundle) }
+    // The lines of each release of `WhatsNew/WhatsNewNotes.json` (M14-T55); the screen reads them by the file's keys.
+    static var whatsNewR1Line1: LocalizedStringKey { "whats_new.r1.line1" }
+    static var whatsNewR1Line2: LocalizedStringKey { "whats_new.r1.line2" }
+    static var whatsNewR1Line3: LocalizedStringKey { "whats_new.r1.line3" }
+    static var whatsNewR1Line4: LocalizedStringKey { "whats_new.r1.line4" }
+    static var whatsNewR2Line1: LocalizedStringKey { "whats_new.r2.line1" }
+    static var whatsNewR2Line2: LocalizedStringKey { "whats_new.r2.line2" }
+    static var whatsNewR2Line3: LocalizedStringKey { "whats_new.r2.line3" }
+    static var whatsNewR2Line4: LocalizedStringKey { "whats_new.r2.line4" }
+    static var whatsNewR3Line1: LocalizedStringKey { "whats_new.r3.line1" }
+    static var whatsNewR3Line2: LocalizedStringKey { "whats_new.r3.line2" }
+    static var whatsNewR4Line1: LocalizedStringKey { "whats_new.r4.line1" }
+    static var whatsNewR4Line2: LocalizedStringKey { "whats_new.r4.line2" }
+    static var whatsNewR4Line3: LocalizedStringKey { "whats_new.r4.line3" }
+    static var whatsNewR5Line1: LocalizedStringKey { "whats_new.r5.line1" }
+    static var whatsNewR5Line2: LocalizedStringKey { "whats_new.r5.line2" }
+    static var whatsNewR6Line1: LocalizedStringKey { "whats_new.r6.line1" }
+    static var whatsNewR6Line2: LocalizedStringKey { "whats_new.r6.line2" }
+    static var whatsNewR7Line1: LocalizedStringKey { "whats_new.r7.line1" }
+    static var whatsNewR7Line2: LocalizedStringKey { "whats_new.r7.line2" }
+    static var whatsNewR8Line1: LocalizedStringKey { "whats_new.r8.line1" }
+    static var whatsNewR8Line2: LocalizedStringKey { "whats_new.r8.line2" }
+    static var whatsNewR9Line1: LocalizedStringKey { "whats_new.r9.line1" }
+    static var whatsNewR9Line2: LocalizedStringKey { "whats_new.r9.line2" }
+    static var whatsNewR10Line1: LocalizedStringKey { "whats_new.r10.line1" }
+    static var whatsNewR10Line2: LocalizedStringKey { "whats_new.r10.line2" }
+    static var whatsNewR11Line1: LocalizedStringKey { "whats_new.r11.line1" }
+    static var whatsNewR11Line2: LocalizedStringKey { "whats_new.r11.line2" }
+    static var whatsNewR12Line1: LocalizedStringKey { "whats_new.r12.line1" }
+    static var whatsNewR12Line2: LocalizedStringKey { "whats_new.r12.line2" }
+    static var whatsNewR13Line1: LocalizedStringKey { "whats_new.r13.line1" }
+    static var whatsNewR13Line2: LocalizedStringKey { "whats_new.r13.line2" }
+    static var whatsNewR14Line1: LocalizedStringKey { "whats_new.r14.line1" }
+    static var whatsNewR14Line2: LocalizedStringKey { "whats_new.r14.line2" }
+    static var whatsNewR15Line1: LocalizedStringKey { "whats_new.r15.line1" }
+    static var whatsNewR15Line2: LocalizedStringKey { "whats_new.r15.line2" }
+    static var whatsNewR16Line1: LocalizedStringKey { "whats_new.r16.line1" }
+    static var whatsNewR16Line2: LocalizedStringKey { "whats_new.r16.line2" }
+    static var whatsNewR17Line1: LocalizedStringKey { "whats_new.r17.line1" }
+    static var whatsNewR17Line2: LocalizedStringKey { "whats_new.r17.line2" }
+    static var whatsNewR18Line1: LocalizedStringKey { "whats_new.r18.line1" }
+    static var whatsNewR18Line2: LocalizedStringKey { "whats_new.r18.line2" }
+    static var whatsNewR19Line1: LocalizedStringKey { "whats_new.r19.line1" }
+    static var whatsNewR19Line2: LocalizedStringKey { "whats_new.r19.line2" }
+    static var whatsNewR20Line1: LocalizedStringKey { "whats_new.r20.line1" }
+    static var whatsNewR20Line2: LocalizedStringKey { "whats_new.r20.line2" }
+    static var whatsNewR21Line1: LocalizedStringKey { "whats_new.r21.line1" }
+    static var whatsNewR21Line2: LocalizedStringKey { "whats_new.r21.line2" }
+    static var whatsNewR22Line1: LocalizedStringKey { "whats_new.r22.line1" }
+    static var whatsNewR22Line2: LocalizedStringKey { "whats_new.r22.line2" }
+    static var whatsNewR23Line1: LocalizedStringKey { "whats_new.r23.line1" }
+    static var whatsNewR23Line2: LocalizedStringKey { "whats_new.r23.line2" }
+    static var whatsNewR24Line1: LocalizedStringKey { "whats_new.r24.line1" }
+    static var whatsNewR24Line2: LocalizedStringKey { "whats_new.r24.line2" }
+    static var whatsNewR24Line3: LocalizedStringKey { "whats_new.r24.line3" }
+    static var whatsNewR25Line1: LocalizedStringKey { "whats_new.r25.line1" }
+    static var whatsNewR25Line2: LocalizedStringKey { "whats_new.r25.line2" }
+    static var whatsNewR26Line1: LocalizedStringKey { "whats_new.r26.line1" }
+    static var whatsNewR26Line2: LocalizedStringKey { "whats_new.r26.line2" }
+    static var whatsNewR26Line3: LocalizedStringKey { "whats_new.r26.line3" }
+    static var whatsNewR27Line1: LocalizedStringKey { "whats_new.r27.line1" }
+    static var whatsNewR27Line2: LocalizedStringKey { "whats_new.r27.line2" }
+    static var whatsNewR28Line1: LocalizedStringKey { "whats_new.r28.line1" }
+    static var whatsNewR28Line2: LocalizedStringKey { "whats_new.r28.line2" }
+    static var whatsNewR29Line1: LocalizedStringKey { "whats_new.r29.line1" }
+    static var whatsNewR29Line2: LocalizedStringKey { "whats_new.r29.line2" }
+    static var whatsNewR30Line1: LocalizedStringKey { "whats_new.r30.line1" }
+    static var whatsNewR30Line2: LocalizedStringKey { "whats_new.r30.line2" }
+    static var whatsNewR31Line1: LocalizedStringKey { "whats_new.r31.line1" }
+    static var whatsNewR31Line2: LocalizedStringKey { "whats_new.r31.line2" }
+    // The four headings of Settings (M14-T22).
+    static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
+    static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
+    static var settingsGroupSubscription: LocalizedStringKey { "settings.group.subscription" }
+    static var settingsGroupAbout: LocalizedStringKey { "settings.group.about" }
+    /// What VoiceOver reads for the "Your week" card: the three numbers with their names, or the invitation.
+    static func homeWeekSpoken(_ brews: String, _ average: String, _ note: String, bundle: Bundle = .main) -> String { String(localized: "home.week.spoken \(brews) \(average) \(note)", bundle: bundle) }
+    static func homeWeekEmptySpoken(bundle: Bundle = .main) -> String { String(localized: "home.week.empty_spoken", bundle: bundle) }
     static func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String { String(localized: "home.photo.caption \(method) \(day)", bundle: bundle) }
     static func homeAddBrewHint(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.add_brew.hint \(bag)", bundle: bundle) }
+    // The Add Brew pill names its bag (M14-T3): what VoiceOver reads, "Add Brew, <bag>" (without a bag `homeAddBrew` alone).
+    static func homeAddBrewWithBag(_ bag: String, bundle: Bundle = .main) -> String { String(localized: "home.add_brew.with_bag \(bag)", bundle: bundle) }
     static func homeCarouselPosition(_ position: String, of count: String, bundle: Bundle = .main) -> String { String(localized: "home.carousel.position \(position) \(count)", bundle: bundle) }
     // Nearby roasters and coffee shops (M2-T73b).
     static var nearbyRoastersHeader: LocalizedStringKey { "nearby.roasters.header" }
@@ -806,15 +1011,31 @@ enum L10n {
     static var nearbyFailedUnavailable: LocalizedStringKey { "nearby.failed.unavailable" }
     static var nearbyRetry: LocalizedStringKey { "nearby.retry" }
     static var nearbyPermissionMessage: LocalizedStringKey { "nearby.permission.message" }
+    static var nearbyPermissionShort: LocalizedStringKey { "nearby.permission.short" }
+    static var nearbyPermissionSubject: LocalizedStringKey { "nearby.permission.subject" }
     static var nearbyPermissionButton: LocalizedStringKey { "nearby.permission.button" }
     static var nearbyPermissionHintAsk: LocalizedStringKey { "nearby.permission.hint_ask" }
     static var nearbyPermissionHintSettings: LocalizedStringKey { "nearby.permission.hint_settings" }
+    static var nearbyNoteButton: LocalizedStringKey { "nearby.note.button" }
+    static var nearbyRoasterTileHint: LocalizedStringKey { "nearby.roaster_tile.hint" }
+    static func nearbyRoasterSource(_ distance: String, bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_tile.source \(distance)", bundle: bundle) }
+    static func nearbyRoasterSourceTown(_ distance: String, bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_tile.source_town \(distance)", bundle: bundle) }
     static var nearbyTileHint: LocalizedStringKey { "nearby.tile.hint" }
     static var nearbyTileHintSheet: LocalizedStringKey { "nearby.tile.hint_sheet" }
     /// The fixed roaster search phrase in the app's language (not typed by the user).
     static func nearbyRoasterPhrase(bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_phrase", bundle: bundle) }
+    /// The second fixed roaster phrase (M14-T70); searched in both languages, never typed.
+    static func nearbyRoasterPhraseAlt(bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_phrase_alt", bundle: bundle) }
+    /// The website link row of a nearby place (M14-T71): its label and hint.
+    static var nearbyWebsiteLabel: LocalizedStringKey { "nearby.website.label" }
+    static var nearbyWebsiteHint: LocalizedStringKey { "nearby.website.hint" }
+    /// Settings > Brewing methods (M9-T5, ADR 0071): the row and title, the master switch and what it means.
+    static var settingsMethodsTitle: LocalizedStringKey { "settings.methods.title" }
+    static var settingsMethodsAllAdvanced: LocalizedStringKey { "settings.methods.all_advanced" }
+    static var settingsMethodsFooter: LocalizedStringKey { "settings.methods.footer" }
     static var settingsNearbyToggle: LocalizedStringKey { "settings.nearby.toggle" }
     static var settingsNearbyRoasterRadius: LocalizedStringKey { "settings.nearby.roaster_radius" }
+    static var settingsNearbyNearMeDistance: LocalizedStringKey { "settings.nearby.near_me_distance" }
     static var settingsNearbyCoffeeShopRadius: LocalizedStringKey { "settings.nearby.coffee_shop_radius" }
     static var settingsNearbyFooter: LocalizedStringKey { "settings.nearby.footer" }
     // Private notes (M4-T20).
@@ -853,6 +1074,7 @@ enum L10n {
     static var catalogueCoffee: LocalizedStringKey { "catalogue.coffee" }
     /// The per-record credit CoffeeDB's terms ask for, linked to the record's page on coffeedb.pro.
     static var catalogueCredit: LocalizedStringKey { "catalogue.credit" }
+    static func catalogueCreditText(bundle: Bundle = .main) -> String { String(localized: "catalogue.credit.inline", bundle: bundle) }
     static var catalogueCoffeeCreditHint: LocalizedStringKey { "catalogue.coffee_credit.hint" }
     static var catalogueRoasterCreditHint: LocalizedStringKey { "catalogue.roaster_credit.hint" }
     static var catalogueWebsite: LocalizedStringKey { "catalogue.website" }
@@ -877,6 +1099,10 @@ enum L10n {
     static var catalogueCoffeeAddToShelfHint: LocalizedStringKey { "catalogue.coffee.add_to_shelf.hint" }
     static func catalogueCoffeeLearnMoreSpoken(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.coffee.learn_more_spoken \(coffee)", bundle: bundle) }
     static func catalogueCoffeeAddToShelfSpoken(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.coffee.add_to_shelf_spoken \(coffee)", bundle: bundle) }
+    /// "Buy now" on a coffee's page (M14-T73): the button, its hint and its VoiceOver label with the coffee's name.
+    static var catalogueCoffeeBuyNow: LocalizedStringKey { "catalogue.coffee.buy_now" }
+    static var catalogueCoffeeBuyNowHint: LocalizedStringKey { "catalogue.coffee.buy_now.hint" }
+    static func catalogueCoffeeBuyNowSpoken(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.coffee.buy_now_spoken \(coffee)", bundle: bundle) }
     static var cataloguePickNoRoasters: LocalizedStringKey { "catalogue_pick.no_roasters" }
     static var cataloguePickNoCoffees: LocalizedStringKey { "catalogue_pick.no_coffees" }
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
@@ -933,7 +1159,6 @@ enum L10n {
     static var trialBannerViewPlansHint: LocalizedStringKey { "trial_banner.view_plans.hint" }
     static var trialBannerHide: LocalizedStringKey { "trial_banner.hide" }
     static var trialBannerHideHint: LocalizedStringKey { "trial_banner.hide.hint" }
-    static var trialBannerChipHint: LocalizedStringKey { "trial_banner.chip.hint" }
     // M2-T124: the welcome screen and the explainer video row of Settings.
     static var welcomeTitle: LocalizedStringKey { "welcome.title" }
     static var welcomeClose: LocalizedStringKey { "welcome.close" }
@@ -951,8 +1176,9 @@ enum L10n {
     static var welcomeFreeBody: LocalizedStringKey { "welcome.free.body" }
     static var welcomeSubscriptionTitle: LocalizedStringKey { "welcome.subscription.title" }
     static var welcomeSubscriptionBody: LocalizedStringKey { "welcome.subscription.body" }
-    static var welcomeDoNotShowAgain: LocalizedStringKey { "welcome.do_not_show_again" }
-    static var welcomeDoNotShowAgainHint: LocalizedStringKey { "welcome.do_not_show_again.hint" }
+    // M14-T10: the welcome's row in Settings (the sheet itself shows once).
+    static var settingsWelcomeRow: LocalizedStringKey { "settings.welcome.row" }
+    static var settingsWelcomeRowHint: LocalizedStringKey { "settings.welcome.row.hint" }
     static var welcomeWatchVideo: LocalizedStringKey { "welcome.watch_video" }
     static var welcomeWatchVideoHint: LocalizedStringKey { "welcome.watch_video.hint" }
     static var settingsSubscriptionState: LocalizedStringKey { "settings.subscription.state" }
@@ -1001,25 +1227,47 @@ enum L10n {
     static var shelfEntryInformationHeader: LocalizedStringKey { "shelf.entry.information_header" }
     static var shelfEntryPhotosHeader: LocalizedStringKey { "shelf.entry.photos_header" }
     static var shelfEntryPhotosEmpty: LocalizedStringKey { "shelf.entry.photos_empty" }
+    /// The one short line of the empty photos group (M2-T183); the sentence above is behind the group's info icon.
+    static var shelfEntryPhotosEmptyShort: LocalizedStringKey { "shelf.entry.photos_empty_short" }
     static var shelfEntryStatusInUse: LocalizedStringKey { "shelf.entry.status.in_use" }
     static var shelfEntryFinishedOn: LocalizedStringKey { "shelf.entry.finished.on" }
     static var shelfEntryFinishedOff: LocalizedStringKey { "shelf.entry.finished.off" }
     static var shelfEntryActionBrew: String { String(localized: "shelf.entry.action.brew") }
     static var shelfEntryActionRepeat: String { String(localized: "shelf.entry.action.repeat") }
-    static var shelfEntryActionChangeBean: LocalizedStringKey { "shelf.entry.action.change_bean" }
     static var shelfEntryActionRemove: String { String(localized: "shelf.entry.action.remove") }
     static var shelfEntryLastBrew: LocalizedStringKey { "shelf.entry.last_brew" }
-    // Roasters near me (M7-T88) and the GeoNames credit on the Sources page.
+    // "More Artisans", the roasters near the person (M7-T88; named so by M7-T124) and the GeoNames credit on the Sources page.
     static var nearMeWithinHeader: LocalizedStringKey { "near.within.header" }
     static func nearMeRowDistance(_ city: String, _ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.row.distance \(city) \(distance)", bundle: bundle) }
     static func nearMeRowClose(_ city: String, bundle: Bundle = .main) -> String { String(localized: "near.row.close \(city)", bundle: bundle) }
     static func nearMeRowSpoken(_ name: String, _ city: String, _ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.row.spoken \(name) \(city) \(distance)", bundle: bundle) }
     static func nearMeRowSpokenClose(_ name: String, _ city: String, bundle: Bundle = .main) -> String { String(localized: "near.row.spoken_close \(name) \(city)", bundle: bundle) }
+    static func nearMeSourceApple(bundle: Bundle = .main) -> String { String(localized: "near.source.apple", bundle: bundle) }
+    /// The sort control, the filter field and its clear button, and the "no match" line (M14-T72, ADR 0097).
+    static var nearMeSortLabel: LocalizedStringKey { "near.sort.label" }
+    static var nearMeSortDistance: LocalizedStringKey { "near.sort.distance" }
+    static var nearMeSortName: LocalizedStringKey { "near.sort.name" }
+    static var nearMeSearchLabel: LocalizedStringKey { "near.search.label" }
+    static var nearMeSearchHint: LocalizedStringKey { "near.search.hint" }
+    static var nearMeSearchClear: LocalizedStringKey { "near.search.clear" }
+    static var nearMeNoMatch: LocalizedStringKey { "near.no_match" }
+    /// The switch that adds coffee houses to the list, off by default, and the spoken kind of such a row (M14-T72).
+    static var nearMeCafesToggle: LocalizedStringKey { "near.cafes.toggle" }
+    static var nearMeCafesHint: LocalizedStringKey { "near.cafes.hint" }
+    static var nearMeCafeKind: LocalizedStringKey { "near.cafe.kind" }
+    /// The line under the cafés switch when their search failed or found none (M14-T80).
+    static var nearMeCafesFailed: LocalizedStringKey { "near.cafes.failed" }
+    static var nearMeCafesNone: LocalizedStringKey { "near.cafes.none" }
+    static var nearMeAppleCreditHint: LocalizedStringKey { "near.apple.credit_hint" }
+    static var nearMeNoteCatalogueOff: LocalizedStringKey { "near.note.catalogue_off" }
+    static var nearMeNoteCatalogueFailed: LocalizedStringKey { "near.note.catalogue_failed" }
+    static var nearMeNoteAppleFailed: LocalizedStringKey { "near.note.apple_failed" }
     static var nearMeCentre: LocalizedStringKey { "near.centre" }
     static var nearMeUnrecognisedHeader: LocalizedStringKey { "near.unrecognised.header" }
     static var nearMeUnrecognisedExplain: LocalizedStringKey { "near.unrecognised.explain" }
     static var nearMeHonest: LocalizedStringKey { "near.honest" }
-    static var nearMeNone: LocalizedStringKey { "near.none" }
+    static func nearMeNone(_ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.none \(distance)", bundle: bundle) }
+    static var nearMeDistanceLabel: LocalizedStringKey { "near.distance.label" }
     static var nearMeIncomplete: LocalizedStringKey { "near.incomplete" }
     static var nearMeLocating: LocalizedStringKey { "near.locating" }
     static var nearMePermissionAsk: LocalizedStringKey { "near.permission.ask" }

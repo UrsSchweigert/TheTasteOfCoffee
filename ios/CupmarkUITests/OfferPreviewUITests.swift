@@ -43,6 +43,6 @@ final class OfferPreviewUITests: XCTestCase {
         let gear = app.buttons["shelf-settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 30), "the gear")
         gear.tap()
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
     }
 }

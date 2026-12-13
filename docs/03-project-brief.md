@@ -1,5 +1,7 @@
 # Project brief
 
+The app's public name is Mokiva; Cupmark stays the project's internal name (ADR 0096).
+
 Build an iOS app that turns private coffee logging into a comparable, anonymous data set, and sell access to the aggregates as a subscription.
 
 ## Problem
@@ -26,7 +28,7 @@ Coffee feedback is prose and stars. It cannot be compared across people, it igno
 - Android and web clients (the API is client-neutral, so they can follow).
 - Social features: profiles, followers, comments, sharing of individual logs.
 - Roaster self-service portal and a business tier.
-- A shop or affiliate links.
+- A shop: the app sells nothing and shows no price. (Labelled, opt-in offers and affiliate links are in scope since the owner's decision of 2026-12-07, ADR 0081.)
 
 ## Tiers
 
@@ -52,7 +54,7 @@ Coffee feedback is prose and stars. It cannot be compared across people, it igno
 
 | Risk | Mitigation |
 | --- | --- |
-| Cold start: aggregates are empty at launch | Give-to-get teaser; seed with roaster partnerships; show the paid tier only for beans that pass the 5-rater threshold |
+| Cold start: aggregates are empty at launch | Give-to-get teaser; seed with roaster partnerships; show the paid tier only for beans that pass the 3-rater threshold |
 | Specialty bags often have no barcode or share one across lots | Fallback entry by pick lists plus a label photo; operator curates |
 | Rating manipulation by roasters or fans | Every cup counts, but a user's cups of one bean on one day share one vote (at most 10 cups a day count); automatic plausibility rules; App Attest |
 | Free users object to their data being sold | Plain consent at onboarding; aggregates only; an opt-out that keeps the personal log working |

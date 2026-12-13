@@ -27,7 +27,7 @@ struct SyncIssuesScreen: View {
                     Label {
                         Text(SyncIssuesScreen.message(for: failure))
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("sync-issues-error")

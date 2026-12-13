@@ -79,6 +79,12 @@ jobs:
             contracts/lib/openapi.mjs
             scripts/generate-ios-vocabulary.mjs
             scripts/generate-ios-api.mjs
+            scripts/generate-ios-tutorials.mjs
+            scripts/art/tutorials/heroes.v1.json
+            contracts/lib/tutorials.mjs
+            contracts/reference/recipes.v1.json
+            contracts/reference/tutorials.v1.json
+            contracts/reference/tutorial-texts.v1.json
             scripts/check-ios-strings.mjs
             scripts/check-ios-accessibility.mjs
             scripts/check-ios-colours.mjs
@@ -141,6 +147,36 @@ jobs:
           fi
           echo "ios=$ios ($reason)"
           echo "ios=$ios" >> "$GITHUB_OUTPUT"
+
+  # A pull request that changes the app gives "What's new" something new to say (M14-T55): a new
+  # release entry, or an edit of the lines of the newest one. Its own job (lead, 2026-12-10), so a
+  # missing notes line fails ci-ok but never stops `changes` and with it the macOS `ios` results.
+  # On a push there is no pull request base; the job passes with a note. Plain Node, no install.
+  whats-new:
+    name: whats-new
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history, so the pull request's base commit is present for the diff.
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: What's new follows the app
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            echo "whats-new: not a pull request, nothing to compare"
+            exit 0
+          fi
+          node scripts/check-whats-new.mjs --diff-only --base "$BASE_SHA"
 
   workflow-lint:
     name: workflow-lint
@@ -205,6 +241,10 @@ jobs:
       # The companion page in site/ stays static and true to the decisions (M2-T38).
       - name: Companion page tests
         run: node --test scripts/site.test.mjs
+      # No file outside docs/ and backlog/ names an unknown domain; the owner's site domain
+      # reaches prod only through the environment secret SITE_DOMAIN (M18-T7, ADR 0094).
+      - name: Domain names
+        run: node --test scripts/repo-domains.test.mjs
       # The reference recipe set stays numbers and vocabulary ids only (M2-T46).
       - name: Reference recipe tests
         run: node --test scripts/reference-recipes.test.mjs
@@ -224,6 +264,11 @@ jobs:
         run: node scripts/generate-ios-api.mjs --check
       - name: iOS String Catalog is complete
         run: node scripts/check-ios-strings.mjs
+      # "What's new" shows the newest release of one notes file (M14-T55): the file and its checks.
+      - name: What's new notes tests
+        run: node --test scripts/check-whats-new.test.mjs
+      - name: What's new notes are complete
+        run: node scripts/check-whats-new.mjs
       # The hand-written project file and scheme (M2-T33): every id defined once
       # and referenced ids defined, and both test targets in the test action.
       - name: iOS project file is consistent
@@ -248,6 +293,12 @@ jobs:
         run: node --test scripts/ci/bounded.test.mjs
       - name: PR skipped UI tests list tests
         run: node --test scripts/ci/pr-skipped-ui-tests.test.mjs
+      # ADR 0075: the smoke set of UI tests (the Mac runs it, scripts/local-check.sh
+      # --ui-smoke) and the nightly full run on the Mac (scripts/nightly/), against stubs.
+      - name: Smoke UI tests list tests
+        run: node --test scripts/ci/smoke-ui-tests.test.mjs
+      - name: Nightly full UI run script tests
+        run: node --test scripts/nightly-full-ui-run.test.mjs
       - name: StoreKit prime and log script tests
         run: node --test scripts/ci/prime-storekit.test.mjs
 
@@ -616,7 +667,7 @@ jobs:
   ci-ok:
     name: ci-ok
     if: ${{ !cancelled() && github.event_name != 'schedule' }}
-    needs: [changes, workflow-lint, contracts, ios, backend, infra]
+    needs: [changes, workflow-lint, contracts, whats-new, ios, backend, infra]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -630,6 +681,7 @@ jobs:
             contracts=${{ needs.contracts.result }}
             backend=${{ needs.backend.result }}
             infra=${{ needs.infra.result }}
+            whats-new=${{ needs.whats-new.result }}
         run: |
           set -euo pipefail
           echo "Job results: $OTHER_RESULTS ios=$IOS_RESULT (changes said ios=$CHANGES_IOS)"

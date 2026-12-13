@@ -33,7 +33,7 @@ final class ExploreUITests: XCTestCase {
     }
 
     /// An entitled user sees the ranking in the server's order, read as "Rank 1, <coffee>, overall 4.2 of 5", the one
-    /// line about 5 raters, and a place opens the bean page with every part the server sent: the raters, the criteria,
+    /// line about 3 raters, and a place opens the bean page with every part the server sent: the raters, the criteria,
     /// the notes, the buy-again share, the one intensity it returned and the method breakdown in its order.
     @MainActor
     func testAnEntitledUserSeesTheRankingAndTheBeanPage() throws {
@@ -53,8 +53,8 @@ final class ExploreUITests: XCTestCase {
         XCTAssertTrue(rows.element(boundBy: 1).label.hasPrefix("Rank 2, "), "the second place reads '\(rows.element(boundBy: 1).label)'")
         XCTAssertEqual(rows.element(boundBy: 2).label, "Rank 3, Coffee, overall 3.6 of 5", "a bean that could not be read has a plain name")
         XCTAssertFalse(element("explore-upgrade", in: app).exists, "an entitled user sees no locked state")
-        XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-five-raters", in: app), in: app), "no line about 5 raters")
-        XCTAssertTrue(element("explore-five-raters", in: app).label.contains("Shown when at least 5 people rated."))
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-min-raters", in: app), in: app), "no line about 3 raters")
+        XCTAssertTrue(element("explore-min-raters", in: app).label.contains("Shown when at least 3 people rated."))
 
         XCTAssertTrue(UITestKit.scrollUntilHittable(first, in: app))
         first.tap()
@@ -77,7 +77,7 @@ final class ExploreUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollToMiddle(methods.firstMatch, in: app), "no method breakdown")
         XCTAssertEqual(methods.count, 2)
         XCTAssertEqual(methods.element(boundBy: 0).value as? String, "3.9 of 5", "the server's order, best first")
-        XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-five-raters", in: app), in: app), "no line about 5 raters on the bean page")
+        XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-min-raters", in: app), in: app), "no line about 3 raters on the bean page")
     }
 
     /// A free user sees the locked state with the paywall entry and no ranking, and can open a coffee they rated for
@@ -196,8 +196,11 @@ final class ExploreUITests: XCTestCase {
     func testTheTitleScreenRowOpensExplore() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "subscribed", rankingsArgument, "ok"])
         let row = app.buttons["home-explore-community"]
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "no Explore row on the title screen")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "the Explore row is out of reach")
+        // The row is in the Community section, below the Highlight, which keeps its place (a placeholder or a calm line)
+        // while it loads (M14-T78): on a 874 pt window the row starts below the window, where the list does not build it.
+        // Wait for the section's header, then scroll the row into reach.
+        XCTAssertTrue(UITestKit.element("home-community-header", in: app).waitForExistence(timeout: 30), "no Community section on the title screen")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "no Explore row on the title screen")
         row.tap()
         XCTAssertTrue(rankRows(app).firstMatch.waitForExistence(timeout: 15), "Explore did not open")
     }

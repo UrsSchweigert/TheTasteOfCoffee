@@ -81,7 +81,7 @@ All three buckets: all public access blocked, object ownership `BucketOwnerEnfor
 
 | Bucket | Holds | Lifecycle |
 | --- | --- | --- |
-| `cupmark-<stage>-photos-<account>` | By prefix: `uploads/` raw label photo uploads (presigned POST, ADR 0016); `labels/` the stripped label photos of unverified beans (F1), seen only by the operator; `verified/` photos of verified beans; `catalogue/` the catalogue's copies of Open Food Facts images (ADR 0011), which never expire | Objects under `uploads/` expire 1 day after they were written, and their noncurrent versions 1 day later. Objects under `verified/` expire 90 days after they were written. Noncurrent versions elsewhere expire after 30 days. Incomplete multipart uploads are aborted after 1 day. Expired delete markers are removed. No CORS configuration: the iOS app is not a browser. |
+| `cupmark-<stage>-photos-<account>` | By prefix: `uploads/` raw label photo uploads (presigned POST, ADR 0016); `labels/` the stripped label photos of unverified beans (F1), seen only by the operator; `verified/` photos of verified beans; `catalogue/` the catalogue's copies of Open Food Facts images (ADR 0011), which never expire | Objects under `uploads/` expire 1 day after they were written, and their noncurrent versions 1 day later. Objects under `verified/` expire 90 days after they were written. Noncurrent versions elsewhere expire after 30 days. Incomplete multipart uploads are aborted after 1 day. Expired delete markers are removed. No CORS configuration for the iOS app (not a browser); the photo bucket has one rule, POST from the admin page's origin only (M11-T10). |
 | `cupmark-<stage>-backups-<account>` | The weekly full table export | Moves to S3 Glacier Flexible Retrieval after 30 days and expires after 365 days. Noncurrent versions expire after 30 days. Incomplete multipart uploads are aborted after 7 days. Expired delete markers are removed. |
 | `cupmark-<stage>-deletion-log-<account>` | The account deletion log (ADR 0017): one object per deleted account, `entries/<ulid>.json`, holding `sub`, `photo_ids` and `deleted_at` (ids only) | Objects under `entries/` expire 400 days after they were written. Noncurrent versions expire after 30 days. Expired delete markers are removed. |
 
@@ -179,6 +179,8 @@ CloudFormation cannot put a SecureString into `ProviderDetails.private_key` (`{{
 
 ## API (`src/api.ts`, `src/routes.ts`)
 
+The daily CoffeeDB picture cap per account is the backend default 200; dev sets `PICTURE_DAILY_CAP=1000` through `STAGE_SETTINGS` for testing (ADR 0072 addendum, 2026-12-11), prod sets nothing.
+
 | Resource | Name | Key properties |
 | --- | --- | --- |
 | HTTP API | `cupmark-<stage>-api` | API Gateway v2 HTTP API, no CORS (native app). |
@@ -197,6 +199,7 @@ CloudFormation cannot put a SecureString into `ProviderDetails.private_key` (`{{
 | api | `dynamodb:GetItem`, `PutItem`, `UpdateItem`, `DeleteItem`, `Query`, `ConditionCheckItem` (the repository's transactions are authorised per contained action), `BatchWriteItem` (account deletion deletes the user partition in pages of 25, ADR 0017) | the table |
 | api | `dynamodb:Query` | the index `gsi1` |
 | api | `ssm:GetParameter` | exactly `/cupmark/<stage>/cursor-key` (the AWS-managed `aws/ssm` key needs no grant) |
+| api | `ssm:GetParameter` | exactly `/cupmark/<stage>/descriptions-enabled` (the roaster's description switch, set by hand, ADR 0076; take-down in `docs/06-cost-estimate.md`) |
 | api | `s3:GetObject`, `s3:PutObject` | `cupmark-<stage>-photos-<account>/catalogue/*` |
 | api | `s3:GetObject`, `s3:PutObject` | `cupmark-<stage>-photos-<account>/uploads/*` (PutObject authorises the presigned POST the API signs; GetObject lets the completion call read it, ADR 0016) |
 | api | `s3:PutObject` | `cupmark-<stage>-photos-<account>/labels/*` (the stripped label photo, ADR 0016) |
@@ -218,6 +221,25 @@ The only S3 delete and list actions any role holds are the api role's account-de
 ## Admin pool and API (`src/admin.ts`, M4-T38; not deployed)
 
 See docs/05, "Admin infrastructure", and the ADR 0048 addendum of 2026-12-07. Owner steps, in order, after a dev deploy has run (no policy change is needed): read the stack outputs `OperatorUserPoolId` and `AdminApiUrl`; create each admin with `aws cognito-idp admin-create-user` (no invitation message, a temporary password you choose and share out of band, nothing in the repository), add them to the group `admins`, and let them sign in once on the hosted domain to set the password and scan the TOTP code. Only the owner and a named deputy may hold `cognito-idp:AdminCreateUser` on this pool. The page, its address and the callback URLs come with M4-T39.
+
+## Companion site (`src/site.ts`, M18; ADR 0094)
+
+The static pages in `site/` (overview, tester call, privacy, terms, imprint; English and German) are served from a private bucket `cupmark-<stage>-site-<account>` behind one CloudFront distribution `cupmark-<stage>-site` on the default CloudFront domain, in the stage's core stack; prod also answers the owner's apex and `www` names (below). Outputs: `SiteBucketName`, `SiteDistributionId`, `SiteUrl` (the default domain). No WAF, function, access log, cache policy of our own, Route 53 resource or ACM resource in the template. The construct uploads nothing; the files go up with the script below.
+
+**Dev (the lead, ADR 0054, profile `cupmark-operator`, region eu-central-1):**
+
+```
+AWS_PROFILE=cupmark-operator scripts/deploy/site-sync.sh dev
+scripts/smoke/site.sh "<SiteUrl output of cupmark-dev-core, without the trailing slash>"
+```
+
+`site-sync.sh` uploads `site/` (no `*.md`, no dotfiles) with a content type per extension and `Cache-Control: public, max-age=300` for HTML and CSS and `public, max-age=86400` for everything else, uploads each `<dir>/index.html` a second time under the key `<dir>/` (CloudFront answers only the root `index.html` without a function), and deletes keys no longer in `site/`. It exits 2 before any change for a wrong region or caller. No invalidation: a page or stylesheet change is live within 5 minutes, other files within a day (a changed picture gets a new name). `site.sh` checks the pages, the security headers on every answer, no cookie, the http redirect and the 404s; it needs no AWS credentials.
+
+**Prod uploads (owner-approved, ADR 0094 point 6, M18-T8):** the workflow **Site prod** (`.github/workflows/site-prod.yml`, Actions -> Site prod -> Run workflow, from `main`) has one job in the GitHub environment `prod`, which the owner approves for each run. It checks that the secret `SITE_DOMAIN` is set and is an apex, assumes `CupmarkGitHubDeploy` in eu-central-1, runs `scripts/deploy/site-sync.sh prod`, and then `scripts/smoke/site.sh` against `https://` the apex and the `www` name. The role may do this through its second inline policy `UploadCupmarkSiteFiles`: `s3:ListBucket` on `arn:aws:s3:::cupmark-*-site-*`, `s3:PutObject` and `s3:DeleteObject` on `arn:aws:s3:::cupmark-*-site-*/*`, nothing else (no read, no bucket settings, no CloudFront). The policy lives in `src/github-oidc.ts`; it reaches the live role either by the owner's deploy of `cupmark-github-oidc` (ADR 0018) or by the same document put on the role by hand, and `scripts/aws/check-github-deploy-role.sh` compares every inline policy of the role with the template.
+
+The script refuses prod while any page in `site/` has `class="todo"` or `class="draft"`. The owner's explicit override (2026-12-10) is the workflow input **allow_drafts** (default off), which passes `--allow-drafts`: the script then prints each such page with its number of markers as a warning (and a `::warning::` in the run summary) and publishes. `--allow-drafts` is refused for dev, which publishes drafts anyway.
+
+**The owner's domain on prod (M18-T7, T11), in one deploy:** the owner created the certificate in us-east-1 by hand and validated it (ADR 0094 addendum 2); the stack requests none. The prod deploy (the Deploy workflow, stage prod) passes the environment secrets `SITE_DOMAIN` and `SITE_CERTIFICATE_ARN` to `scripts/deploy/deploy-stage.sh`, which masks them and gives them to the CDK as the contexts `cupmark:siteDomain` and `cupmark:siteCertificateArn`; the prod site distribution then answers the apex and `www` names with that certificate (SNI only, minimum TLSv1.2_2021), attached by ARN as L1 properties (no ACM resource, no imported certificate, no lookup). Without the two secrets the prod synth is unchanged. The synth fails if either is set for dev or for a synth of both stages, if only one is set, if the domain is not a lower-case apex, or if the ARN is not `arn:aws:acm:us-east-1:<the prod account>:certificate/<uuid>`; `src/guards.ts` allows names and a custom certificate on exactly this distribution with exactly that ARN shape, and the template may name us-east-1 only in that ARN. CloudFront reads the certificate with the CloudFormation execution role's permissions, so the role needs three ACM reads in us-east-1 (`acm:DescribeCertificate` and `acm:GetCertificate` on the account's us-east-1 certificates, `acm:ListCertificates` in us-east-1 only); they are in `CupmarkCfnExecutionExtra`, the second managed policy of the execution role, and ACM writes stay denied (ADR 0094 addendum 4, which corrects addendum 3; the first prod deploy failed without them). Apply the guardrails (`scripts/aws/apply-guardrails.sh`, dry run first, then `--apply`, as an admin identity) before the prod deploy. To check a prod synth locally with placeholders: `npx cdk synth --no-lookups --quiet -c stage=prod -c cupmark:prod:account=123456789012 -c cupmark:siteDomain=cupmark-site.example.org -c cupmark:siteCertificateArn=arn:aws:acm:us-east-1:123456789012:certificate/0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b`. Afterwards the lead creates the alias records (A and AAAA, apex and `www`) in the existing zone with the `cupmark-operator` profile; the stack never creates a zone or a Route 53 resource and no other record is touched. No domain, ARN, zone id or account id is written in the repo; they come from the environment secrets or the lead's chat.
 
 ## First-deploy setup (one script)
 
@@ -556,7 +578,7 @@ The stack outputs, as plain `CfnOutput`s without exports: the table name, the st
 
 `test/logical-ids.test.ts` pins the logical ids of the table, the three buckets and the user pool. A rename or move of their constructs would make CloudFormation create new, empty resources and orphan the old ones (they are `RETAIN`); the test fails first. Changing a pinned id needs a migration plan, not a snapshot update.
 
-Adding a new resource type means adding it, with its name rule, to `ALLOWED_RESOURCE_TYPES` in a reviewed pull request, and adding the matching permissions to `scripts/aws/cupmark-cfn-execution-policy.json` (ADR 0002).
+Adding a new resource type means adding it, with its name rule, to `ALLOWED_RESOURCE_TYPES` in a reviewed pull request, and adding the matching permissions to `scripts/aws/cupmark-cfn-execution-policy.json` or, if that one is near the 6144-character limit, to `scripts/aws/cupmark-cfn-execution-extra-policy.json` (ADR 0002; ADR 0094 addendum 4: Deny statements only in the first).
 
 ## Telemetry
 

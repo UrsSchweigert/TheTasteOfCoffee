@@ -78,6 +78,8 @@ export const ProcessSchema = z.enum([
   'operator_write',
   'coffeedb_import',
   'brand_roaster_matching',
+  'capture',
+  'capture_analysis',
 ]);
 export type Process = z.infer<typeof ProcessSchema>;
 
@@ -91,6 +93,8 @@ export const SubjectKindSchema = z.enum([
   'roaster',
   'curated_maker',
   'contribution',
+  'visit',
+  'capture',
 ]);
 export type SubjectKind = z.infer<typeof SubjectKindSchema>;
 
@@ -130,6 +134,12 @@ export const DecisionSchema = z.enum([
   'contribution_rejected',
   'contributor_granted',
   'contributor_revoked',
+  'visit_started',
+  'capture_deleted',
+  'capture_picture_chosen',
+  'capture_picture_removed',
+  'proposed_catalogue_entry',
+  'proposed_vocabulary_value',
 ]);
 export type Decision = z.infer<typeof DecisionSchema>;
 
@@ -160,6 +170,12 @@ export const ReasonSchema = z.enum([
   'suffix_name_match',
   'copied_text',
   'not_coffee',
+  'read_from_pack',
+  'no_barcode_found',
+  'unknown_value',
+  'person_in_photo',
+  'model_unreadable',
+  'budget_stopped',
 ]);
 export type Reason = z.infer<typeof ReasonSchema>;
 
@@ -203,6 +219,32 @@ export const CountsSchema = z.strictObject({
 });
 export type Counts = z.infer<typeof CountsSchema>;
 
+export const ShopKindSchema = z.enum(['supermarket', 'discounter', 'roaster_shop', 'cafe', 'other']);
+export type ShopKind = z.infer<typeof ShopKindSchema>;
+
+export const ChainIdSchema = z.enum([
+  'aldi',
+  'lidl',
+  'rewe',
+  'edeka',
+  'kaufland',
+  'penny',
+  'netto',
+  'dm',
+  'rossmann',
+  'tegut',
+  'denns',
+  'alnatura',
+  'globus',
+  'real',
+  'marktkauf',
+  'nahkauf',
+  'budni',
+  'mueller',
+  'other',
+]);
+export type ChainId = z.infer<typeof ChainIdSchema>;
+
 export const AuditRecordSchema = z.strictObject({
   audit_id: IdSchema,
   at: TimestampSchema,
@@ -217,6 +259,8 @@ export const AuditRecordSchema = z.strictObject({
   counts: CountsSchema.optional(),
   overrides: IdSchema.optional(),
   operator_id: OpaqueIdSchema.optional(),
+  shop_kind: ShopKindSchema.optional(),
+  chain_id: ChainIdSchema.optional(),
 });
 export type AuditRecord = z.infer<typeof AuditRecordSchema>;
 
@@ -355,6 +399,15 @@ export type ThresholdList = z.infer<typeof ThresholdListSchema>;
 export const RevisionSchema = z.int().min(1).max(1000000);
 export type Revision = z.infer<typeof RevisionSchema>;
 
+export const PhotoCapSchema = z.int().min(1).max(1000).refine((value) => value % 1 === 0, { error: 'Not a multiple of 1' });
+export type PhotoCap = z.infer<typeof PhotoCapSchema>;
+
+export const CostUnitSchema = z.enum(['eurocent']);
+export type CostUnit = z.infer<typeof CostUnitSchema>;
+
+export const CostSchema = z.int().min(0).max(100000000).refine((value) => value % 1 === 0, { error: 'Not a multiple of 1' });
+export type Cost = z.infer<typeof CostSchema>;
+
 export const EffectSchema = z.strictObject({
   items_affected: CounterSchema,
   from_state: BeanStateSchema.optional(),
@@ -364,6 +417,13 @@ export const EffectSchema = z.strictObject({
   from_roaster_id: IdSchema.optional(),
   to_roaster_id: IdSchema.optional(),
   to_revision: RevisionSchema.optional(),
+  bag_count: CounterSchema.optional(),
+  photo_count: CounterSchema.optional(),
+  photo_cap: PhotoCapSchema.optional(),
+  cost_unit: CostUnitSchema.optional(),
+  cost_low: CostSchema.optional(),
+  cost_high: CostSchema.optional(),
+  month_cap_exceeded: z.boolean().optional(),
 });
 export type Effect = z.infer<typeof EffectSchema>;
 
@@ -377,6 +437,7 @@ export type DryRun = z.infer<typeof DryRunSchema>;
 export const AppliedSchema = z.strictObject({
   audit_id: IdSchema,
   created_id: IdSchema.optional(),
+  run_id: IdSchema.optional(),
 });
 export type Applied = z.infer<typeof AppliedSchema>;
 
@@ -484,6 +545,33 @@ export const AdminRoasterCountrySchema = z.strictObject({
   roaster_count: z.int().min(1).max(1000000000),
 });
 export type AdminRoasterCountry = z.infer<typeof AdminRoasterCountrySchema>;
+
+export const HighlightQualitySchema = z.enum(['good', 'poor']);
+export type HighlightQuality = z.infer<typeof HighlightQualitySchema>;
+
+export const HighlightQualitySourceSchema = z.enum(['operator', 'phones']);
+export type HighlightQualitySource = z.infer<typeof HighlightQualitySourceSchema>;
+
+export const HighlightQualityChangeSchema = z.strictObject({
+  quality: HighlightQualitySchema,
+});
+export type HighlightQualityChange = z.infer<typeof HighlightQualityChangeSchema>;
+
+export const AdminHighlightPoolItemSchema = z.strictObject({
+  catalogue_coffee_id: IdSchema,
+  quality: HighlightQualitySchema,
+  source: HighlightQualitySourceSchema.optional(),
+  set_at: TimestampSchema,
+  country_id: IdSchema.optional(),
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
+});
+export type AdminHighlightPoolItem = z.infer<typeof AdminHighlightPoolItemSchema>;
+
+export const AdminHighlightPoolPageSchema = z.strictObject({
+  items: z.array(AdminHighlightPoolItemSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type AdminHighlightPoolPage = z.infer<typeof AdminHighlightPoolPageSchema>;
 
 export const AdminRoasterCountryPageSchema = z.strictObject({
   items: z.array(AdminRoasterCountrySchema).max(100),
@@ -733,6 +821,7 @@ export const AdminCuratedEntrySchema = z.strictObject({
   attributes: CuratedAttributesSchema,
   barcode: BarcodeSchema.optional(),
   image_id: IdSchema.optional(),
+  capture_image_id: IdSchema.optional(),
   updated_at: TimestampSchema,
 });
 export type AdminCuratedEntry = z.infer<typeof AdminCuratedEntrySchema>;
@@ -885,6 +974,245 @@ export const ContributorChangeConfirmedSchema = z.strictObject({
 });
 export type ContributorChangeConfirmed = z.infer<typeof ContributorChangeConfirmedSchema>;
 
+export const AngleSchema = z.enum(['front', 'back', 'side', 'other']);
+export type Angle = z.infer<typeof AngleSchema>;
+
+export const CaptureStateSchema = z.enum(['empty', 'uploaded', 'analysed', 'failed']);
+export type CaptureState = z.infer<typeof CaptureStateSchema>;
+
+export const PhotoStateSchema = z.enum(['pending', 'uploaded', 'person_removed', 'failed']);
+export type PhotoState = z.infer<typeof PhotoStateSchema>;
+
+export const CapturePictureActionSchema = z.enum(['choose', 'remove']);
+export type CapturePictureAction = z.infer<typeof CapturePictureActionSchema>;
+
+export const BarcodeSourceSchema = z.enum(['catalogue', 'curated', 'open_food_facts']);
+export type BarcodeSource = z.infer<typeof BarcodeSourceSchema>;
+
+export const EanSchema = z.string().regex(new RegExp('^[0-9]{8,14}$', 'u'));
+export type Ean = z.infer<typeof EanSchema>;
+
+export const VisitStartSchema = z.strictObject({
+  shop_kind: ShopKindSchema,
+  chain_id: ChainIdSchema.optional(),
+});
+export type VisitStart = z.infer<typeof VisitStartSchema>;
+
+export const VisitStartedSchema = z.strictObject({
+  visit_id: IdSchema,
+  chain_id: ChainIdSchema.optional(),
+  started_at: TimestampSchema,
+  audit_id: IdSchema,
+});
+export type VisitStarted = z.infer<typeof VisitStartedSchema>;
+
+export const CaptureCountsSchema = z.strictObject({
+  empty: CounterSchema,
+  uploaded: CounterSchema,
+  analysed: CounterSchema,
+  failed: CounterSchema,
+});
+export type CaptureCounts = z.infer<typeof CaptureCountsSchema>;
+
+export const AdminVisitSchema = z.strictObject({
+  visit_id: IdSchema,
+  shop_kind: ShopKindSchema,
+  chain_id: ChainIdSchema.optional(),
+  started_at: TimestampSchema,
+  captures: CaptureCountsSchema,
+});
+export type AdminVisit = z.infer<typeof AdminVisitSchema>;
+
+export const AdminVisitPageSchema = z.strictObject({
+  items: z.array(AdminVisitSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type AdminVisitPage = z.infer<typeof AdminVisitPageSchema>;
+
+export const CaptureCreatedSchema = z.strictObject({
+  capture_id: IdSchema,
+});
+export type CaptureCreated = z.infer<typeof CaptureCreatedSchema>;
+
+export const AdminCapturePhotoSchema = z.strictObject({
+  photo_id: IdSchema,
+  angle: AngleSchema.optional(),
+  state: PhotoStateSchema,
+});
+export type AdminCapturePhoto = z.infer<typeof AdminCapturePhotoSchema>;
+
+export const AdminCaptureSchema = z.strictObject({
+  capture_id: IdSchema,
+  state: CaptureStateSchema,
+  created_at: TimestampSchema,
+  ean: EanSchema.optional(),
+  photos: z.array(AdminCapturePhotoSchema).max(6),
+});
+export type AdminCapture = z.infer<typeof AdminCaptureSchema>;
+
+export const AdminCapturePageSchema = z.strictObject({
+  items: z.array(AdminCaptureSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type AdminCapturePage = z.infer<typeof AdminCapturePageSchema>;
+
+export const CapturePhotoRequestSchema = z.strictObject({
+  angle: AngleSchema.optional(),
+  photo_id: IdSchema.optional(),
+});
+export type CapturePhotoRequest = z.infer<typeof CapturePhotoRequestSchema>;
+
+export const CapturePhotoUploadFieldsSchema = z.strictObject({
+  key: z.string().regex(new RegExp('^uploads/operator/[0-9A-HJKMNP-TV-Z]{26}\\.jpg$', 'u')).refine((value) => codePointLength(value) <= 47, { error: 'Too long' }),
+  bucket: z.string().regex(new RegExp('^cupmark-[a-z0-9-]{1,55}$', 'u')).refine((value) => codePointLength(value) <= 63, { error: 'Too long' }),
+  content_type: z.string().regex(new RegExp('^image/jpeg$', 'u')).refine((value) => codePointLength(value) <= 10, { error: 'Too long' }),
+  policy: z.string().regex(new RegExp('^[A-Za-z0-9+/=]{1,8192}$', 'u')).refine((value) => codePointLength(value) <= 8192, { error: 'Too long' }),
+  x_amz_algorithm: z.string().regex(new RegExp('^AWS4-HMAC-SHA256$', 'u')).refine((value) => codePointLength(value) <= 16, { error: 'Too long' }),
+  x_amz_credential: z.string().regex(new RegExp('^[A-Z0-9]{16,128}/[0-9]{8}/eu-central-1/s3/aws4_request$', 'u')).refine((value) => codePointLength(value) <= 170, { error: 'Too long' }),
+  x_amz_date: z.string().regex(new RegExp('^[0-9]{8}T[0-9]{6}Z$', 'u')).refine((value) => codePointLength(value) <= 16, { error: 'Too long' }),
+  x_amz_security_token: z.string().regex(new RegExp('^[A-Za-z0-9+/=]{1,4096}$', 'u')).refine((value) => codePointLength(value) <= 4096, { error: 'Too long' }).optional(),
+  x_amz_signature: z.string().regex(new RegExp('^[0-9a-f]{64}$', 'u')).refine((value) => codePointLength(value) <= 64, { error: 'Too long' }),
+});
+export type CapturePhotoUploadFields = z.infer<typeof CapturePhotoUploadFieldsSchema>;
+
+export const CapturePhotoUploadFormSchema = z.strictObject({
+  url: z.string().regex(new RegExp('^https://cupmark-[a-z0-9-]{1,55}\\.s3\\.eu-central-1\\.amazonaws\\.com/$', 'u')).refine((value) => codePointLength(value) <= 120, { error: 'Too long' }),
+  fields: CapturePhotoUploadFieldsSchema,
+});
+export type CapturePhotoUploadForm = z.infer<typeof CapturePhotoUploadFormSchema>;
+
+export const CapturePhotoUploadSchema = z.strictObject({
+  photo_id: IdSchema,
+  upload: CapturePhotoUploadFormSchema,
+  expires_at: TimestampSchema,
+  max_bytes: z.int().min(8388608).max(8388608),
+});
+export type CapturePhotoUpload = z.infer<typeof CapturePhotoUploadSchema>;
+
+export const CaptureEanSchema = z.strictObject({
+  ean: EanSchema,
+});
+export type CaptureEan = z.infer<typeof CaptureEanSchema>;
+
+export const AdminBarcodeLookupSchema = z.strictObject({
+  known: z.boolean(),
+  source: BarcodeSourceSchema.optional(),
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
+});
+export type AdminBarcodeLookup = z.infer<typeof AdminBarcodeLookupSchema>;
+
+export const CapturePictureChoiceSchema = z.strictObject({
+  action: CapturePictureActionSchema,
+  photo_id: IdSchema.optional(),
+});
+export type CapturePictureChoice = z.infer<typeof CapturePictureChoiceSchema>;
+
+export const CapturePictureChoiceConfirmedSchema = z.strictObject({
+  photo_id: IdSchema,
+  confirmation_id: ConfirmationIdSchema,
+});
+export type CapturePictureChoiceConfirmed = z.infer<typeof CapturePictureChoiceConfirmedSchema>;
+
+export const DistanceBandSchema = z.enum(['under_50m', 'under_100m', 'under_250m']);
+export type DistanceBand = z.infer<typeof DistanceBandSchema>;
+
+export const RunStateSchema = z.enum(['queued', 'running', 'finished', 'stopped', 'failed']);
+export type RunState = z.infer<typeof RunStateSchema>;
+
+export const ProposalStateSchema = z.enum(['pending', 'confirmed', 'rejected']);
+export type ProposalState = z.infer<typeof ProposalStateSchema>;
+
+export const ProposalAttributeSchema = z.enum(['process', 'roast_level', 'origin', 'species', 'variety']);
+export type ProposalAttribute = z.infer<typeof ProposalAttributeSchema>;
+
+export const LatMilliSchema = z.int().min(27000).max(72000).refine((value) => value % 1 === 0, { error: 'Not a multiple of 1' });
+export type LatMilli = z.infer<typeof LatMilliSchema>;
+
+export const LonMilliSchema = z.int().min(-32000).max(35000).refine((value) => value % 1 === 0, { error: 'Not a multiple of 1' });
+export type LonMilli = z.infer<typeof LonMilliSchema>;
+
+export const NearbyShopSchema = z.strictObject({
+  shop_kind: ShopKindSchema,
+  chain_id: ChainIdSchema.optional(),
+  distance_band: DistanceBandSchema,
+});
+export type NearbyShop = z.infer<typeof NearbyShopSchema>;
+
+export const NearbyShopsSchema = z.strictObject({
+  available: z.boolean(),
+  candidates: z.array(NearbyShopSchema).max(3),
+});
+export type NearbyShops = z.infer<typeof NearbyShopsSchema>;
+
+export const AnalysisStartSchema = z.strictObject({});
+export type AnalysisStart = z.infer<typeof AnalysisStartSchema>;
+
+export const AnalysisStartConfirmedSchema = z.strictObject({
+  confirmation_id: ConfirmationIdSchema,
+});
+export type AnalysisStartConfirmed = z.infer<typeof AnalysisStartConfirmedSchema>;
+
+export const AnalysisRunSchema = z.strictObject({
+  run_id: IdSchema,
+  visit_id: IdSchema,
+  state: RunStateSchema,
+  started_at: TimestampSchema,
+  finished_at: TimestampSchema.optional(),
+  stop_reason: ReasonSchema.optional(),
+  bags_total: CounterSchema,
+  bags_proposed: CounterSchema,
+  bags_failed: CounterSchema,
+  bags_waiting: CounterSchema,
+  photos_removed: CounterSchema,
+  spend: CostSchema,
+  cost_unit: CostUnitSchema,
+});
+export type AnalysisRun = z.infer<typeof AnalysisRunSchema>;
+
+export const CapturePhotoFlagSchema = z.strictObject({
+  photo_id: IdSchema,
+  person_in_photo: z.boolean(),
+});
+export type CapturePhotoFlag = z.infer<typeof CapturePhotoFlagSchema>;
+
+export const AdminCaptureProposalSchema = z.strictObject({
+  proposal_id: IdSchema,
+  capture_id: IdSchema,
+  visit_id: IdSchema,
+  state: ProposalStateSchema,
+  decision_id: DecisionSchema,
+  reason_id: ReasonSchema,
+  version: RuleVersionSchema,
+  created_at: TimestampSchema,
+  vocabulary_version: VocabularyVersionSchema.optional(),
+  attributes: CuratedAttributesSchema.optional(),
+  attribute: ProposalAttributeSchema.optional(),
+  ean: EanSchema.optional(),
+  photos: z.array(CapturePhotoFlagSchema).max(6).optional(),
+  name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
+  maker: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
+});
+export type AdminCaptureProposal = z.infer<typeof AdminCaptureProposalSchema>;
+
+export const AdminCaptureProposalPageSchema = z.strictObject({
+  items: z.array(AdminCaptureProposalSchema).max(100),
+  next_cursor: CursorSchema.optional(),
+});
+export type AdminCaptureProposalPage = z.infer<typeof AdminCaptureProposalPageSchema>;
+
+export const CaptureProposalDecisionSchema = z.strictObject({
+  confirm: z.boolean(),
+  reason_id: ReasonSchema,
+});
+export type CaptureProposalDecision = z.infer<typeof CaptureProposalDecisionSchema>;
+
+export const CaptureProposalDecisionConfirmedSchema = z.strictObject({
+  confirm: z.boolean(),
+  reason_id: ReasonSchema,
+  confirmation_id: ConfirmationIdSchema,
+});
+export type CaptureProposalDecisionConfirmed = z.infer<typeof CaptureProposalDecisionConfirmedSchema>;
+
 /** Every component schema of contracts/admin.openapi.yaml, by name. */
 export const componentSchemas = {
   Id: IdSchema,
@@ -955,6 +1283,11 @@ export const componentSchemas = {
   AdminRoaster: AdminRoasterSchema,
   AdminRoasterPage: AdminRoasterPageSchema,
   AdminRoasterCountry: AdminRoasterCountrySchema,
+  HighlightQuality: HighlightQualitySchema,
+  HighlightQualitySource: HighlightQualitySourceSchema,
+  HighlightQualityChange: HighlightQualityChangeSchema,
+  AdminHighlightPoolItem: AdminHighlightPoolItemSchema,
+  AdminHighlightPoolPage: AdminHighlightPoolPageSchema,
   AdminRoasterCountryPage: AdminRoasterCountryPageSchema,
   BrandLink: BrandLinkSchema,
   BrandProposal: BrandProposalSchema,
@@ -997,4 +1330,48 @@ export const componentSchemas = {
   ContributionRejectionConfirmed: ContributionRejectionConfirmedSchema,
   ContributorChange: ContributorChangeSchema,
   ContributorChangeConfirmed: ContributorChangeConfirmedSchema,
+  ShopKind: ShopKindSchema,
+  Angle: AngleSchema,
+  CaptureState: CaptureStateSchema,
+  PhotoState: PhotoStateSchema,
+  CapturePictureAction: CapturePictureActionSchema,
+  BarcodeSource: BarcodeSourceSchema,
+  Ean: EanSchema,
+  VisitStart: VisitStartSchema,
+  VisitStarted: VisitStartedSchema,
+  CaptureCounts: CaptureCountsSchema,
+  AdminVisit: AdminVisitSchema,
+  AdminVisitPage: AdminVisitPageSchema,
+  CaptureCreated: CaptureCreatedSchema,
+  AdminCapturePhoto: AdminCapturePhotoSchema,
+  AdminCapture: AdminCaptureSchema,
+  AdminCapturePage: AdminCapturePageSchema,
+  CapturePhotoRequest: CapturePhotoRequestSchema,
+  CapturePhotoUpload: CapturePhotoUploadSchema,
+  CapturePhotoUploadForm: CapturePhotoUploadFormSchema,
+  CapturePhotoUploadFields: CapturePhotoUploadFieldsSchema,
+  CaptureEan: CaptureEanSchema,
+  AdminBarcodeLookup: AdminBarcodeLookupSchema,
+  CapturePictureChoice: CapturePictureChoiceSchema,
+  CapturePictureChoiceConfirmed: CapturePictureChoiceConfirmedSchema,
+  ChainId: ChainIdSchema,
+  DistanceBand: DistanceBandSchema,
+  CostUnit: CostUnitSchema,
+  RunState: RunStateSchema,
+  ProposalState: ProposalStateSchema,
+  ProposalAttribute: ProposalAttributeSchema,
+  Cost: CostSchema,
+  PhotoCap: PhotoCapSchema,
+  LatMilli: LatMilliSchema,
+  LonMilli: LonMilliSchema,
+  NearbyShop: NearbyShopSchema,
+  NearbyShops: NearbyShopsSchema,
+  AnalysisStart: AnalysisStartSchema,
+  AnalysisStartConfirmed: AnalysisStartConfirmedSchema,
+  AnalysisRun: AnalysisRunSchema,
+  CapturePhotoFlag: CapturePhotoFlagSchema,
+  AdminCaptureProposal: AdminCaptureProposalSchema,
+  AdminCaptureProposalPage: AdminCaptureProposalPageSchema,
+  CaptureProposalDecision: CaptureProposalDecisionSchema,
+  CaptureProposalDecisionConfirmed: CaptureProposalDecisionConfirmedSchema,
 } as const;

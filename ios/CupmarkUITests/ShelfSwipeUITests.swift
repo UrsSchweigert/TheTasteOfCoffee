@@ -96,21 +96,21 @@ final class ShelfSwipeUITests: XCTestCase {
         drag(bag, x: 150)
         XCTAssertTrue(waitForPage("1 of 2", of: pages))
 
-        // The arrows still page, and a tap still opens the menu.
+        // The arrows still page, and a tap still opens the bag (one tap, M14-T6).
         app.buttons["home-carousel-next"].tap()
         XCTAssertTrue(waitForPage("2 of 2", of: pages), "the arrow stopped working")
         app.buttons["home-carousel-previous"].tap()
         XCTAssertTrue(waitForPage("1 of 2", of: pages))
         Thread.sleep(forTimeInterval: 0.5)
         bag.tap()
-        XCTAssertTrue(app.buttons["home-bag-menu-more"].waitForExistence(timeout: 10), "a tap after the swipes did not open the menu")
+        XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "a tap after the swipes did not open the bag")
+        XCTAssertFalse(app.buttons["home-bag-menu-more"].exists, "the tile's menu is gone")
     }
 
     @MainActor
     func testAVerticalSwipeThatStartsOnTheSceneStillScrollsTheList() throws {
         let app = requireShelf()
-        // Open "Your bags", so the list is long enough to scroll.
-        XCTAssertTrue(UITestKit.expandBags(in: app), "the bag section did not open")
+        // The title screen is long enough to scroll with "Your week", the strips and the rows at its end (M14-T20).
         let pages = UITestKit.element("home-carousel-pages", in: app)
         let scan = app.buttons["shelf-scan"]
         let bag = app.buttons.matching(identifier: "home-bag-tile").firstMatch

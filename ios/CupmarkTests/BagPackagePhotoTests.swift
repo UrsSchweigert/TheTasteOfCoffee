@@ -3,7 +3,8 @@ import SwiftData
 import XCTest
 @testable import Cupmark
 
-/// The package photo of the bag screen (M2-T129): the order of the three sources (the own label photo, the Open Food
+/// The package photo of a bag (M2-T129; since M2-T177 the bag screen shows the bag graphic made from it, not the photo,
+/// and the model that showed it is gone, M2-T196): the order of the three sources (the own label photo, the Open Food
 /// Facts picture, none), the device's own copy of the label photo (written small, without metadata, out of the backup)
 /// and every path that removes it: the bag's removal by the user and by sync, a bean change here and on another
 /// device, the sweep at store open, a sign-out that keeps it, account deletion and "Remove Data of Other Accounts".
@@ -89,14 +90,9 @@ final class BagPackagePhotoTests: XCTestCase {
         let bareEntry = try StoreFixtures.syncedShelfEntry(in: bare)
         XCTAssertNil(bare.bagLabelPhotoFile(ofShelfEntry: bareEntry.localID))
         XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: bareEntry.localID, in: bare), [.catalogue(try catalogueID())])
-
-        let model = BagPackagePhotoModel(entryLocalID: entry.localID, store: store)
-        await model.load(pixelSize: 64, readers: readers(catalogue: try uploadJPEG()))
-        XCTAssertEqual(model.shown?.source, .catalogue(try catalogueID()))
-        XCTAssertEqual(model.shown?.isOwn, false)
     }
 
-    func testABeanWithoutAPictureAndWithoutAnOwnPhotoShowsNone() async throws {
+    func testABeanWithoutAPictureAndWithoutAnOwnPhotoHasNoSource() throws {
         let store = try makeStore()
         let bean = StoredBean(try StoreFixtures.bean())
         bean.openFoodFactsImageID = nil
@@ -104,12 +100,7 @@ final class BagPackagePhotoTests: XCTestCase {
         let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
         try store.addShelfEntry(entry, bean: bean, syncState: .synced)
 
-        let model = BagPackagePhotoModel(entryLocalID: entry.localID, store: store)
-        XCTAssertEqual(model.candidates, [])
-        var catalogueReads = 0
-        await model.load(pixelSize: 64, readers: readers(catalogue: nil, onCatalogue: { catalogueReads += 1 }))
-        XCTAssertNil(model.shown)
-        XCTAssertEqual(catalogueReads, 0)
+        XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store), [])
     }
 
     func testAPendingHitThatWaitsForConfirmationShowsNoCataloguePicture() throws {
@@ -124,74 +115,15 @@ final class BagPackagePhotoTests: XCTestCase {
         XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store), [])
     }
 
-    func testTheModelShowsTheOwnPhotoAndDoesNotAskTheAPI() async throws {
-        let store = try makeStore()
-        let entry = try bagWithOwnPhoto(in: store)
-        let model = BagPackagePhotoModel(entryLocalID: entry.localID, store: store)
-        var catalogueReads = 0
-
-        // The live reader of the own file (ImageIO), and a catalogue reader that counts.
-        var readers = BagPackagePhotoModel.Readers.live(client: nil)
-        readers.catalogue = { _ in
-            catalogueReads += 1
-            return nil
-        }
-        await model.load(pixelSize: 64, readers: readers)
-
-        XCTAssertEqual(model.shown?.source, .own(bags.url(of: entry.localID)))
-        XCTAssertEqual(model.shown?.isOwn, true)
-        XCTAssertEqual(catalogueReads, 0, "the catalogue picture is not loaded when the own photo shows")
-        XCTAssertLessThanOrEqual(max(model.shown?.thumbnail.image.width ?? 0, model.shown?.thumbnail.image.height ?? 0), 64)
-    }
-
-    func testAnOwnPhotoThatCannotBeReadFallsBackToTheCataloguePicture() async throws {
+    func testAPhotoWrittenLaterIsTheFirstSource() async throws {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        // Not a picture.
-        try FileManager.default.createDirectory(at: bags.directory, withIntermediateDirectories: true)
-        try Data("not a picture".utf8).write(to: bags.url(of: entry.localID))
-        let model = BagPackagePhotoModel(entryLocalID: entry.localID, store: store)
-        XCTAssertEqual(model.candidates.count, 2)
-
-        await model.load(pixelSize: 64, readers: readers(catalogue: try uploadJPEG()))
-
-        XCTAssertEqual(model.shown?.source, .catalogue(try catalogueID()))
-    }
-
-    func testACataloguePictureThatCannotBeLoadedShowsNone() async throws {
-        let store = try makeStore()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let model = BagPackagePhotoModel(entryLocalID: entry.localID, store: store)
-
-        await model.load(pixelSize: 64, readers: readers(catalogue: nil))
-        XCTAssertNil(model.shown, "offline or a failed read: nothing, no error")
-
-        await model.load(pixelSize: 64, readers: readers(catalogue: Data("not a picture".utf8)))
-        XCTAssertNil(model.shown)
-    }
-
-    func testAPhotoWrittenLaterIsShownAfterAReload() async throws {
-        let store = try makeStore()
-        let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let model = BagPackagePhotoModel(entryLocalID: entry.localID, store: store)
-        XCTAssertEqual(model.candidates, [.catalogue(try catalogueID())])
+        XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store), [.catalogue(try catalogueID())])
 
         let kept = await BagLabelPhotoKeeper.keep(try uploadJPEG(), forShelfEntries: [entry.localID], in: store)
         XCTAssertEqual(kept, [entry.localID])
-        model.reload(photoChanged: true)
 
-        XCTAssertEqual(model.candidates.first, .own(bags.url(of: entry.localID)))
-        XCTAssertEqual(model.revision, 1)
-    }
-
-    /// The catalogue reader answers `data`; the own reader is the live one.
-    private func readers(catalogue data: Data?, onCatalogue: @escaping @MainActor () -> Void = {}) -> BagPackagePhotoModel.Readers {
-        var readers = BagPackagePhotoModel.Readers.live(client: nil)
-        readers.catalogue = { _ in
-            onCatalogue()
-            return data
-        }
-        return readers
+        XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store).first, .own(bags.url(of: entry.localID)))
     }
 
     // MARK: - The size
@@ -373,23 +305,6 @@ final class BagPackagePhotoTests: XCTestCase {
         XCTAssertNotNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID))
     }
 
-    /// "Scan or describe another coffee" puts the same bag on the new coffee (M2-T152): the old package's photo goes.
-    func testABagPutOnAScannedCoffeeLosesItsPhoto() throws {
-        let store = try makeStore()
-        let entry = try bagWithOwnPhoto(in: store)
-        let scanned = API.Bean(
-            beanId: id(904), vocabularyVersion: Vocabulary.version, verified: true, barcode: nil,
-            openFoodFactsMatch: false, openFoodFacts: nil,
-            pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
-        )
-
-        let flow = ShelfEntryEditorModel(mode: .add(scanned), store: store, replacing: entry.localID)
-        XCTAssertEqual(flow.save(), entry.localID)
-
-        XCTAssertEqual(entry.bean?.serverID, id(904))
-        XCTAssertTrue(bags.entries().isEmpty)
-    }
-
     func testPuttingTheBagOnAnotherBeanRemovesItsPhotoAndEditingItKeepsIt() throws {
         let store = try makeStore()
         let entry = try bagWithOwnPhoto(in: store)
@@ -407,8 +322,7 @@ final class BagPackagePhotoTests: XCTestCase {
         XCTAssertNotNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID))
 
         // Another bean: the photo of the old package goes; the new bean has no picture, so none is shown.
-        let change = ShelfEntryEditorModel(mode: .edit(entry.localID), store: store)
-        change.chooseBean(ShelfBeanChoice(id: otherBean.localID, summary: ShelfBeanSummary(otherBean)))
+        XCTAssertTrue(try store.changeCoffee(of: entry, to: otherBean))
         XCTAssertEqual(entry.bean?.localID, otherBean.localID)
         XCTAssertNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID))
         XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store), [])

@@ -62,7 +62,7 @@ export class AggregateRepository {
   }
 
   /**
-   * The only function that returns aggregate data: behind the 5-rater threshold
+   * The only function that returns aggregate data: behind the MIN_RATERS threshold
    * and the age limit. A bean the operator hid or blocked (M4-T37) is "not
    * available", whatever its figures; this check runs only for a bean that would
    * be served, so a bean with too few raters is still "not enough raters".
@@ -73,7 +73,7 @@ export class AggregateRepository {
     return read;
   }
 
-  /** The top-scoring quarter of one bean and method (ADR 0047), as ranges: behind the 5-rater minimum per part and the age limit. */
+  /** The top-scoring quarter of one bean and method (ADR 0047), as ranges: behind the MIN_RATERS minimum per part and the age limit. */
   public async readTopRecipes(beanId: string, method: Method): Promise<TopRead> {
     const read = await readTopAggregate(this.#client, this.#table, this.#now(), beanId, method);
     if (read.kind === 'served' && (await isModerated(this.#client, this.#table, beanId))) return { kind: 'not_available' };
@@ -83,7 +83,7 @@ export class AggregateRepository {
   /**
    * One page of the ranking list of `facet`: the beans of the next `limit` places
    * after bean `after` (or from the top), each with its all-methods overall mean
-   * in tenths, read through `readAggregate`. A bean that is not served (below 5
+   * in tenths, read through `readAggregate`. A bean that is not served (below MIN_RATERS
    * raters, or stale) is left out, so a page may hold fewer than `limit` items.
    * `after` that is not in the list is an InvalidCursorError. Reads at most
    * `limit` aggregates.

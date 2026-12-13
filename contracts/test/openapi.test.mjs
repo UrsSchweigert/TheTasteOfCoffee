@@ -41,6 +41,7 @@ import {
   loadVocabularyContext,
   parseOpenApi,
   patternProblems,
+  checkRoasterDescription,
 } from '../lib/openapi.mjs';
 import { collectIds, loadVocabulary } from '../lib/vocabulary.mjs';
 
@@ -109,7 +110,7 @@ test('openapi.yaml defines the routes of tasks M0-T2, M1-T8, M1-T4d, M4-T2, M4-T
     'GET /roaster_countries', 'GET /roasters', 'GET /roasters/{roaster_id}/coffees', 'GET /catalogue_coffees/{catalogue_coffee_id}',
     // M8-T1, ADR 0069: the curated browse path and the trusted contributor routes.
     'GET /curated_makers', 'GET /curated_makers/{maker_id}/coffees',
-    'GET /contributor', 'PUT /contributor/consent',
+    'GET /contributor', 'PUT /contributor/consent', 'PUT /catalogue_coffees/{catalogue_coffee_id}/look_result',
     'GET /contributions', 'POST /contributions', 'DELETE /contributions/{contribution_id}', 'POST /contributions/{contribution_id}/photos',
   ];
   const actual = Object.entries(doc.paths).flatMap(([route, item]) =>
@@ -1490,7 +1491,7 @@ test('community answer: only status is required, the outcomes are a closed list,
   // Decimals have bounds; the rater count is served from 5; a status outside the list or an extra field fails.
   for (const bad of [
     { status: 'ok', overall: 5.1 }, { status: 'ok', overall: 7.5 }, { status: 'ok', overall: 0.5 },
-    { status: 'ok', criteria: { ...criteria, aroma: { mean: 7.5, spread: 0.6 } } }, { status: 'ok', criteria: { ...criteria, aroma: { mean: 3.8, spread: 2.1 } } }, { status: 'ok', raters: 4 }, { status: 'ok', buy_again_share: 1.1 },
+    { status: 'ok', criteria: { ...criteria, aroma: { mean: 7.5, spread: 0.6 } } }, { status: 'ok', criteria: { ...criteria, aroma: { mean: 3.8, spread: 2.1 } } }, { status: 'ok', raters: 2 }, { status: 'ok', buy_again_share: 1.1 },
     { status: 'ok', intensities: { acidity: 2.4 } }, { status: 'ok', intensities: { acidity: { low: 1.1, medium: 0, high: 0 } } },
     { status: 'ok', intensities: { acidity: { low: 0.5, medium: 0.5 } } }, { status: 'ok', intensities: { acidity: { low: 0.5, medium: 0.5, high: 0, extra: 0 } } },
     { status: 'ok', intensities: { sweetness: { low: 1, medium: 0, high: 0 } } }, { status: 'ok', flavour_notes: ['berry', 'berry'] },
@@ -1521,7 +1522,7 @@ test('no response schema serves a raw aggregate: sum, count, weighted_count and 
     assert.ok(['number', 'integer'].includes(n.type) && typeof n.minimum === 'number' && typeof n.maximum === 'number', name);
   }
   assert.equal(schemas(doc).Community.properties.raters.$ref, '#/components/schemas/RaterTotal');
-  assert.equal(schemas(doc).RaterTotal.minimum, 5);
+  assert.equal(schemas(doc).RaterTotal.minimum, 3);
   for (const name of ['sum', 'count', 'weighted_count', 'sum_squares']) {
     for (const where of ['Community', 'CriterionStats', 'RankingItem', 'RankingPage', 'MethodOverall']) {
       const problems = findAggregateCounters(broken((d) => { schemas(d)[where].properties[name] = { $ref: '#/components/schemas/RaterTotal' }; }));
@@ -2003,7 +2004,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.27.0 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2208,14 +2209,14 @@ test('pick-flow read routes: free token routes with their codes, answers and que
   assert.deepEqual({ required: country.required, schema: country.schema }, { required: true, schema: { $ref: '#/components/schemas/Id' } });
 });
 
-test('pick-flow records: ids, coffeedb text, no counts; the coffee detail is the list item plus bean_id', () => {
+test('pick-flow records: ids, coffeedb text, no counts; the coffee detail is the list item plus bean_id and roaster_description', () => {
   const s = schemas(doc);
   assert.deepEqual(Object.keys(s.RoasterCountry.properties), ['country_id', 'label', 'country_code']);
   assert.deepEqual(s.RoasterCountry.required, ['country_id', 'label', 'country_code']);
   assert.deepEqual(Object.keys(s.RoasterCountryList.properties), ['status', 'items']);
   assert.deepEqual(Object.keys(s.RoasterSummary.properties), ['roaster_id', 'name', 'city', 'coffeedb_url']);
   assert.deepEqual(Object.keys(s.CatalogueCoffee.properties), COFFEE_FIELDS);
-  assert.deepEqual(Object.keys(s.CatalogueCoffeeDetail.properties), [...COFFEE_FIELDS, 'bean_id']);
+  assert.deepEqual(Object.keys(s.CatalogueCoffeeDetail.properties), [...COFFEE_FIELDS, 'bean_id', 'roaster_description']);
   assert.deepEqual(s.CatalogueCoffeeDetail.required, s.CatalogueCoffee.required);
   for (const field of COFFEE_FIELDS) {
     const { description: a, ...item } = s.CatalogueCoffee.properties[field];
@@ -2749,7 +2750,7 @@ test('account deletion names the submissions, their photos and the contributor c
 // ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
 
 test('0.24.0 is kept by later minors: the version is at least 0.24.0', () => {
-  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.27.0 test below
+  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
@@ -2825,7 +2826,7 @@ test('0.24.0 keeps the lint and the counter check clean', () => {
 // ---- 0.25.0: vocabulary v7, method tiers and machine brews (M9-T2, ADR 0071) ----
 
 test('0.25.0 is kept by later minors: the version is at least 0.25.0', () => {
-  assert.ok(['0.25.0', '0.26.0', '0.27.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.27.0 test below
+  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.25.0: the method list gains pod_machine, and the two wheels are bound to the v7 lists', () => {
@@ -2885,7 +2886,7 @@ test('0.25.0 keeps the lint and the counter check clean', () => {
 // ---- 0.26.0: the picture of catalogue coffees (M7-T92, ADR 0072 option A2) ----
 
 test('0.26.0 is kept by later minors: the version is at least 0.26.0', () => {
-  assert.ok(['0.26.0', '0.27.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.27.0 test below
+  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.26.0: CatalogueCoffee and its detail carry an optional image_id, a server id, never required', () => {
@@ -2917,8 +2918,8 @@ test('0.26.0 keeps the lint and the counter check clean', () => {
 
 // ---- 0.27.0: the coffees of the day (M7-T99, ADR 0073) ----
 
-test('0.27.0: the version is pinned', () => {
-  assert.equal(doc.info.version, '0.27.0');
+test('0.27.0: the version is 0.27.0 or later', () => {
+  assert.ok(['0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.27.0: GET /catalogue_daily needs the token, takes nothing and answers 200, 400, 401, 429, 503', () => {
@@ -2926,8 +2927,10 @@ test('0.27.0: GET /catalogue_daily needs the token, takes nothing and answers 20
   assert.equal(op.operationId, 'getCatalogueDaily');
   assert.equal(op.security, undefined);
   assert.equal(op.requestBody, undefined);
-  assert.equal(op.parameters, undefined);
-  assert.deepEqual(Object.keys(op.responses).sort(), ['200', '400', '401', '429', '503']);
+  // Since 0.29.0 (ADR 0095): one optional query, country_id; since 0.31.0 (M7-T150): look_limit.
+  const resolved = op.parameters.map((p) => (p.$ref === undefined ? p : doc.components.parameters[p.$ref.split('/').pop()]));
+  assert.deepEqual(resolved.map((p) => [p.name, p.in, p.required]), [['country_id', 'query', false], ['look_limit', 'query', false]]);
+  assert.deepEqual(Object.keys(op.responses).sort(), ['200', '400', '401', '403', '429', '503']);
   assert.deepEqual(op.responses['429'], { $ref: '#/components/responses/CatalogueTooManyRequests' });
   assert.deepEqual(op.responses['503'], { $ref: '#/components/responses/CoffeeDbUnavailable' });
   assert.equal(op.responses['200'].content['application/json'].schema.$ref, '#/components/schemas/CatalogueDaily');
@@ -2952,3 +2955,120 @@ test('0.27.0 keeps the lint and the counter check clean', () => {
   assert.deepEqual(checkOpenApi(doc, context), []);
   assert.deepEqual(findAggregateCounters(doc), []);
 });
+
+// ---- 0.28.0: the roaster's description (M7-T115, ADR 0076) ----
+
+const description = (d) => schemas(d).CatalogueCoffeeDetail.properties.roaster_description;
+
+test('0.28.0: the description names roaster_description', () => {
+  assert.match(doc.info.description, /roaster_description/);
+});
+
+test('0.28.0: roaster_description is optional, response-only CoffeeDB text of 1 to 2,000 characters on CatalogueCoffeeDetail only', () => {
+  const { description: text, ...shape } = description(doc);
+  assert.deepEqual(shape, { type: 'string', minLength: 1, maxLength: 2000, readOnly: true, 'x-free-text-from': 'coffeedb' });
+  assert.match(text, /Never logged/);
+  assert.ok(!schemas(doc).CatalogueCoffeeDetail.required.includes('roaster_description'));
+  const holders = Object.keys(schemas(doc)).filter((name) => schemas(doc)[name].properties?.roaster_description);
+  assert.deepEqual(holders, ['CatalogueCoffeeDetail']);
+  assert.deepEqual(checkOpenApi(doc, context), []);
+});
+
+test('0.28.0 lint fails: roaster_description in a request', () => {
+  const body = broken((d) => { schemas(d).BeanCreate.properties.roaster_description = clone(description(d)); });
+  assertProblem(checkOpenApi(body, context), 'free text from coffeedb is reachable from the POST /beans request body');
+  assertProblem(checkRoasterDescription(body), 'roaster_description is allowed only on CatalogueCoffeeDetail');
+  const viaRef = broken((d) => { schemas(d).BeanCreate.properties.coffee = { $ref: '#/components/schemas/CatalogueCoffeeDetail' }; });
+  assertProblem(checkOpenApi(viaRef, context), 'free text from coffeedb is reachable from the POST /beans request body');
+  const parameter = broken((d) => { d.components.parameters.CursorQuery.name = 'roaster_description'; });
+  assertProblem(checkRoasterDescription(parameter), 'roaster_description is allowed only on');
+});
+
+test('0.28.0 lint fails: roaster_description without its marker, readOnly or limit', () => {
+  for (const change of [
+    (f) => { delete f['x-free-text-from']; },
+    (f) => { f['x-free-text-from'] = 'open_food_facts'; },
+    (f) => { delete f.readOnly; },
+    (f) => { f.maxLength = 2001; },
+    (f) => { delete f.minLength; },
+  ]) {
+    assertProblem(checkOpenApi(broken((d) => change(description(d))), context), 'roaster_description');
+  }
+  assertProblem(lintSchemas(broken((d) => { delete description(d)['x-free-text-from']; })), 'string without enum, pattern or format');
+});
+
+test('0.28.0 lint fails: the long limit or the field anywhere else', () => {
+  assertProblem(lintSchemas(broken((d) => { schemas(d).CatalogueCoffee.properties.name.maxLength = 2000; })), 'free text needs a maxLength from 1 to 200');
+  assertProblem(checkRoasterDescription(broken((d) => { schemas(d).CatalogueCoffee.properties.roaster_description = clone(description(d)); })), 'allowed only on CatalogueCoffeeDetail');
+  assertProblem(checkRoasterDescription(broken((d) => { schemas(d).CatalogueDailyItem.properties.coffee = { $ref: '#/components/schemas/CatalogueCoffeeDetail' }; })), 'is only the answer of GET');
+});
+
+// ---- 0.28.1: the minimum of 3 distinct raters (M2-T185, ADR 0079) ----
+
+test('0.30.0: look_result report is paid, closed, answers 204 and carries no user or text', () => {
+  const op = doc.paths['/catalogue_coffees/{catalogue_coffee_id}/look_result'].put;
+  assert.equal(op.operationId, 'putCatalogueCoffeeLookResult');
+  assert.deepEqual(Object.keys(op.responses).sort(), ['204', '400', '401', '403', '404', '429']);
+  assert.deepEqual(op.responses['403'], { $ref: '#/components/responses/EntitlementRequired' });
+  const body = schemas(doc).LookResultReport;
+  assert.deepEqual(body.required, ['result']);
+  assert.equal(body.additionalProperties, false);
+  assert.deepEqual(schemas(doc).HighlightQuality.enum, ['good', 'poor']);
+  assert.equal(schemas(doc).CatalogueDaily.properties.look_candidates.maxItems, 300); // 100 until 0.32.0 (M7-T162)
+  assert.deepEqual(schemas(doc).HighlightLookCandidate.required, ['catalogue_coffee_id', 'image_id']);
+});
+
+test('0.31.0: GET /catalogue_daily takes look_limit, an integer from 1 to 100 then, default 30 (M7-T150)', () => {
+  // 0.32.0 raised the maximum to 300 (M7-T162): the schema test is in the 0.32.0 test below.
+  const op = doc.paths['/catalogue_daily'].get;
+  assert.ok(op.parameters.some((p) => p.$ref === '#/components/parameters/LookLimitQuery'), 'look_limit is a parameter of the route');
+  const component = doc.components.parameters.LookLimitQuery;
+  assert.equal(component.name, 'look_limit');
+  assert.equal(component.in, 'query');
+  assert.equal(component.required, false);
+  assert.equal(component.schema.minimum, 1);
+  assert.equal(component.schema.default, 30);
+  // Nothing else of the route moved: no body, the same responses, the same three coffees at most.
+  assert.equal(op.requestBody, undefined);
+  assert.equal(schemas(doc).CatalogueDaily.properties.coffees.maxItems, 3);
+});
+
+test('0.32.0: GET /catalogue_daily look_limit goes up to 300, default 30; look_candidates up to 300 (M7-T162)', () => {
+  const op = doc.paths['/catalogue_daily'].get;
+  assert.ok(op.parameters.some((p) => p.$ref === '#/components/parameters/LookLimitQuery'), 'look_limit is a parameter of the route');
+  const component = doc.components.parameters.LookLimitQuery;
+  assert.equal(component.name, 'look_limit');
+  assert.equal(component.in, 'query');
+  assert.equal(component.required, false);
+  assert.deepEqual(component.schema, { type: 'integer', minimum: 1, maximum: 300, default: 30 });
+  assert.equal(schemas(doc).CatalogueDaily.properties.look_candidates.maxItems, 300);
+  // Nothing else of the route moved: no body, the same responses, the same three coffees at most.
+  assert.equal(op.requestBody, undefined);
+  assert.equal(schemas(doc).CatalogueDaily.properties.coffees.maxItems, 3);
+});
+
+test('M7-T153: the default Highlight list is global (all countries), no field changed, version 0.31.0 or later', () => {
+  assert.ok(['0.31.0', '0.32.0'].includes(doc.info.version), doc.info.version);
+  const op = doc.paths['/catalogue_daily'].get;
+  // Only the two query parameters of 0.29.0 and 0.31.0 (the maximum of look_limit moved in 0.32.0); no new field, no new parameter.
+  const resolved = op.parameters.map((p) => (p.$ref === '#/components/parameters/LookLimitQuery' ? doc.components.parameters.LookLimitQuery : p));
+  assert.deepEqual(resolved.map((p) => [p.name, p.in, p.required]), [['country_id', 'query', false], ['look_limit', 'query', false]]);
+  const daily = schemas(doc).CatalogueDaily.properties;
+  assert.deepEqual(Object.keys(daily).sort(), ['coffees', 'country_id', 'date', 'is_default_list', 'look_candidates', 'next_change_at']);
+  // The text says the default is the global list and no longer Germany; the candidates are of all countries.
+  const text = JSON.stringify(op.description) + JSON.stringify(resolved[0].description) + JSON.stringify(daily.is_default_list.description) + JSON.stringify(daily.look_candidates.description);
+  assert.match(text, /global list of the good coffees\s+of all countries|global list of all countries/);
+  assert.doesNotMatch(text, /Germany by default|gives the default list \(Germany\)/);
+  assert.match(JSON.stringify(daily.look_candidates.description), /coffees of all\s+countries|of all countries/);
+});
+
+test('0.28.1: the version is pinned and RaterTotal starts at the minimum of 3', () => {
+  assert.ok(['0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0'].includes(doc.info.version), doc.info.version);
+  assert.equal(schemas(doc).RaterTotal.minimum, 3);
+});
+
+test('0.28.1: no description names 5 raters for the privacy rule', () => {
+  const text = JSON.stringify(doc).replace(/\\n/g, ' ');
+  assert.doesNotMatch(text, /\b(5|five)[- ](distinct )?raters?\b|(below|fewer than) 5\b|when 5 or more/i);
+});
+

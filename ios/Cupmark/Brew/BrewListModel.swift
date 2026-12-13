@@ -8,6 +8,8 @@ struct BrewListRow: Identifiable, Equatable, Sendable {
     let brewedAt: Date
     /// Nil for a method the bundled vocabulary does not know.
     let method: Vocabulary.Method?
+    /// The wheel steps of a machine brew (M9-T7), nil for every other brew: one logged in grams has none.
+    let machineSteps: MachineSteps?
     let isRated: Bool
     let issue: SyncIssue?
     /// Whether a recipe with exactly the brew's parameters is on the device (M2-T27).
@@ -28,11 +30,14 @@ struct BrewListRow: Identifiable, Equatable, Sendable {
         self.coffeeAverageOverall = overall == nil ? nil : coffeeAverageOverall
         brewedAt = brew.brewedAt
         method = brew.method
+        machineSteps = BrewDraft(brew).machineSteps
         isRated = brew.rating != nil
         issue = brew.syncIssue
-        // A recipe kept from the brew leaves out what the method does not allow (M2-T26).
+        // A recipe kept from the brew leaves out what the method does not allow under the rules
+        // the brew keeps (M2-T26, M9-T4).
         isRecipe = (try? brew.apiParameters()).map { parameters in
-            recipes.contains(parameters) || recipes.contains(parameters.conformingToMethodRules())
+            recipes.contains(parameters)
+                || recipes.contains(BrewVersionRules.copy(parameters, storedWith: brew.vocabularyVersion).parameters)
         } ?? false
     }
 }
@@ -105,7 +110,7 @@ final class BrewListModel {
     func saveAsRecipe(_ brewID: UUID) {
         do {
             if let brew = try store.brew(localID: brewID), brew.syncState != .pendingDelete {
-                try store.saveRecipe(try brew.apiParameters())
+                try store.saveRecipe(try brew.apiParameters(), storedWith: brew.vocabularyVersion)
             }
             recipeSaveFailed = false
         } catch {

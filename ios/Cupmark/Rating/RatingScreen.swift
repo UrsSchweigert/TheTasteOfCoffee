@@ -42,6 +42,9 @@ struct RatingScreen: View {
 
     @State private var model: RatingFormModel
     @State private var photos: BrewPhotosModel
+    /// The card after a saved rating (M14-T17); nil while rating.
+    @State private var result: RatingResult?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The delete confirmation is open (M2-T57).
     @State private var confirmingDelete = false
     /// The community numbers of the brew's bean (M4-T23): read from the server, kept for the session only.
@@ -72,7 +75,12 @@ struct RatingScreen: View {
         vocabulary: VocabularyStore,
         language: VocabularyLanguage
     ) {
-        _model = State(initialValue: RatingFormModel(brew: localID, store: store, repeatedFrom: repeatedFrom))
+        var layers = true
+#if DEBUG
+        // The UI tests of the rows themselves keep all eight rows open (UITestKit.ratingRowsOpenArgument).
+        layers = !ProcessInfo.processInfo.arguments.contains("-CupmarkUITestRatingRowsOpen")
+#endif
+        _model = State(initialValue: RatingFormModel(brew: localID, store: store, repeatedFrom: repeatedFrom, layers: layers))
         _photos = State(initialValue: BrewPhotosModel(brew: localID, store: store))
         self.mode = mode
         self.vocabulary = vocabulary
@@ -109,14 +117,14 @@ struct RatingScreen: View {
                     Label {
                         Text(L10n.ratingReadOnly)
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconLock)
+                        ThemeGlyph(Theme.Icon.lock)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("rating-read-only")
                 }
                 .surfaceRow()
             }
-            if model.offersLastRating {
+            if model.showsLastRatingPill {
                 lastRatingSection
             }
             Group {
@@ -143,7 +151,7 @@ struct RatingScreen: View {
                     Label {
                         Text(RatingScreen.message(for: failure))
                     } icon: {
-                        ThemeGlyph(Theme.Art.iconWarning)
+                        ThemeGlyph(Theme.Icon.warning)
                             .accessibilityHidden(true)
                     }
                     .accessibilityIdentifier("rating-error")
@@ -154,6 +162,18 @@ struct RatingScreen: View {
         .bagTypeHierarchy()
         .marbleScreen()
         .brewPhotoPresentations(photos)
+        .accessibilityHidden(result != nil)
+        .overlay {
+            if let result {
+                RatingResultCard(
+                    result: result,
+                    community: community.state,
+                    overallLabel: VocabularyLabels.label(for: Vocabulary.Criterion.overall, in: vocabulary, language: language),
+                    close: { dismiss() }
+                )
+                .transition(RatingResultClosing.slides(reduceMotion: reduceMotion) ? .move(edge: .bottom).combined(with: .opacity) : .opacity)
+            }
+        }
         .alert(L10n.brewListDeleteConfirmTitle, isPresented: $confirmingDelete) {
             Button(L10n.commonCancel, role: .cancel) {}
             Button(role: .destructive) {
@@ -169,7 +189,7 @@ struct RatingScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
-                if mode == .afterBrew {
+                if mode == .afterBrew, result == nil {
                     Button {
                         dismiss()
                     } label: {
@@ -186,8 +206,14 @@ struct RatingScreen: View {
                     Text(L10n.ratingSave)
                 }
                 .tint(Theme.accent)
-                .disabled(!model.canSave)
+                .disabled(!model.canSave || result != nil)
                 .accessibilityIdentifier("rating-save")
+            }
+        }
+        // Save at the thumb (M14-T5): a pill pinned above the home indicator. The bar's Save stays.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if result == nil {
+                savePill
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
@@ -254,15 +280,23 @@ struct RatingScreen: View {
             if !dynamicTypeSize.isAccessibilitySize {
                 Spacer(minLength: 0)
             }
-            if let text = model.scoreText(for: criterion, locale: locale) {
-                Text(verbatim: text)
+            // The card is as high as the large number from the start (M14-T35): "Not rated" is smaller, and the
+            // first tap on the overall beans would make the card grow and push the rows below it down.
+            ZStack(alignment: dynamicTypeSize.isAccessibilitySize ? .leading : .trailing) {
+                Text(verbatim: RatingScreen.widestScoreText(locale: locale))
                     .font(Theme.titleFont(.largeTitle))
                     .monospacedDigit()
-                    .accentText()
-            } else {
-                Text(verbatim: L10n.beanRatingNotRated())
-                    .font(.title3)
-                    .secondaryText()
+                    .hidden()
+                if let text = model.scoreText(for: criterion, locale: locale) {
+                    Text(verbatim: text)
+                        .font(Theme.titleFont(.largeTitle))
+                        .monospacedDigit()
+                        .accentText()
+                } else {
+                    Text(verbatim: L10n.beanRatingNotRated())
+                        .font(.title3)
+                        .secondaryText()
+                }
             }
         }
         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -270,6 +304,11 @@ struct RatingScreen: View {
         .accessibilityLabel(Text(verbatim: label))
         .accessibilityValue(scoreHeaderValue(for: criterion))
         .accessibilityIdentifier("rating-header-score")
+    }
+
+    /// A score as the header writes it, for the room the header keeps: the top of the shown scale, one decimal.
+    static func widestScoreText(locale: Locale) -> String {
+        RatingScale.shownScale.maximum.formatted(StatisticsRules.meanStyle().locale(locale))
     }
 
     private func scoreHeaderValue(for criterion: Vocabulary.Criterion) -> Text {
@@ -281,7 +320,17 @@ struct RatingScreen: View {
 
     private var brewSection: some View {
         Section {
-            scoreHeader
+            if model.overallLeads {
+                // No Overall score when the screen opened (M7-T138): the control itself is the first thing in the first
+                // section and keeps its place for the life of the screen. Once it has a value the score header
+                // comes in above it, so the row is never moved under a finger or away from VoiceOver focus.
+                if model.showsScoreHeaderAboveOverall {
+                    scoreHeader
+                }
+                beanRow(for: .overall)
+            } else {
+                scoreHeader
+            }
             BeanSummaryView(summary: model.bean, vocabulary: vocabulary, language: language)
                 .accessibilityIdentifier("rating-bean")
             if let method = model.method {
@@ -336,24 +385,38 @@ struct RatingScreen: View {
         }
     }
 
+    /// One criterion's bean row. Overall is first and large while the other seven are folded (M14-T18) and while it
+    /// leads the screen (M7-T138).
+    private func beanRow(for criterion: Vocabulary.Criterion) -> some View {
+        RatingBeanRow(
+            title: VocabularyLabels.label(for: criterion, in: vocabulary, language: language),
+            question: question(for: criterion),
+            rules: BeanRatingRules(scale: RatingDraft.scale),
+            value: scoreBinding(for: criterion),
+            markers: model.markers(for: criterion),
+            markerIdentifier: "rating-marker-\(criterion.rawValue)",
+            rowIdentifier: "rating-score-\(criterion.rawValue)",
+            reference: model.referenceLine(for: criterion),
+            referenceIdentifier: "rating-reference-\(criterion.rawValue)",
+            reservedMarkers: model.markersOnceScored(for: criterion),
+            reservedReference: model.referenceLineOnceScored(for: criterion)
+        )
+        .font((model.usesFold || model.overallLeads) && criterion == .overall ? .title3.weight(.semibold) : nil)
+    }
+
     private var scoresSection: some View {
         Section {
             // Above the bean rows, so it is read before the first one is set.
             communityLine
-            ForEach(Vocabulary.Criterion.allCases) { criterion in
-                RatingBeanRow(
-                    title: VocabularyLabels.label(for: criterion, in: vocabulary, language: language),
-                    question: question(for: criterion),
-                    rules: BeanRatingRules(scale: RatingDraft.scale),
-                    value: scoreBinding(for: criterion),
-                    markers: model.markers(for: criterion),
-                    markerIdentifier: "rating-marker-\(criterion.rawValue)",
-                    rowIdentifier: "rating-score-\(criterion.rawValue)",
-                    reference: model.referenceLine(for: criterion),
-                    referenceIdentifier: "rating-reference-\(criterion.rawValue)"
-                )
+            ForEach(model.scoresSectionCriteria) { criterion in
+                beanRow(for: criterion)
             }
-            if !model.draft.isComplete {
+            if model.showsFold {
+                foldRow
+            }
+            // While the rating can be changed the row stays, down to 0 (M14-T35): the tap that scores the last
+            // criterion does not take a row away and move what is below.
+            if !model.draft.isComplete || !model.isReadOnly {
                 LabeledContent {
                     Text(model.draft.missingCriteria.count, format: .number)
                 } label: {
@@ -366,6 +429,30 @@ struct RatingScreen: View {
             ThemeBeanFormHeader(title: L10n.ratingScoresHeader, info: InfoSpec(L10n.ratingScoresFooter, identifier: "info-rating-scores-footer"))
         }
         .surfaceRow()
+    }
+
+    /// "Same as last time: change" (M14-T18, ADR 0080): the seven other scores are the bag's last rating's; a tap opens
+    /// their rows with those values.
+    private var foldRow: some View {
+        Button {
+            withAnimation {
+                model.openFold()
+            }
+        } label: {
+            HStack(spacing: 8) {
+                Text(L10n.ratingFold)
+                    .foregroundStyle(Theme.textPrimary)
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.down")
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityHidden(true)
+            }
+            .minimumTapTarget()
+        }
+        .buttonStyle(.borderless)
+        .accessibilityHint(Text(L10n.ratingFoldHint))
+        .accessibilityIdentifier("rating-fold")
     }
 
     private var intensitySection: some View {
@@ -388,8 +475,39 @@ struct RatingScreen: View {
         .surfaceRow()
     }
 
+    /// "Your usual notes" (M14-T16): the person's most-picked notes as chips, one tap each, above the link to the
+    /// category list. A chip toggles its note; once five are picked the others are disabled, as in the lists.
+    @ViewBuilder
+    private var usualNotesRow: some View {
+        if !model.usualNotes.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.ratingNotesUsual)
+                    .font(.footnote)
+                    .secondaryText()
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("rating-usual-notes-title")
+                ThemeChipFlow(spacing: ThemeBlockMetrics.chipSpacing) {
+                    ForEach(model.usualNotes) { note in
+                        ThemeChipButton(isSelected: model.draft.isPicked(note)) {
+                            model.toggle(note)
+                        } label: {
+                            Text(verbatim: VocabularyLabels.label(for: note, in: vocabulary, language: language))
+                        }
+                        .disabled(!model.draft.canToggle(note))
+                        .opacity(model.draft.canToggle(note) ? 1 : 0.5)
+                        .accessibilityHint(Text(model.draft.isPicked(note) ? L10n.ratingNoteRemoveHint : L10n.ratingNotesUsualHint))
+                        .accessibilityIdentifier("rating-usual-note")
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 4)
+        }
+    }
+
     private var flavourNotesSection: some View {
         Section {
+            usualNotesRow
             NavigationLink {
                 FlavourCategoryList(model: model, vocabulary: vocabulary, language: language)
             } label: {
@@ -407,7 +525,7 @@ struct RatingScreen: View {
                     HStack {
                         Text(verbatim: VocabularyLabels.label(for: note, in: vocabulary, language: language))
                         Spacer()
-                        ThemeGlyph(Theme.Art.iconClear)
+                        ThemeGlyph(Theme.Icon.clear)
                             .secondaryText()
                             .accessibilityHidden(true)
                     }
@@ -447,7 +565,7 @@ struct RatingScreen: View {
                 Label {
                     Text(L10n.brewListDelete)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconTrash)
+                    ThemeGlyph(Theme.Icon.trash)
                         .accessibilityHidden(true)
                 }
                 .frame(minHeight: 44)
@@ -483,10 +601,55 @@ struct RatingScreen: View {
         try? vocabulary.question(namespace: Vocabulary.Criterion.namespace, id: criterion.rawValue, language: language)
     }
 
+    // MARK: - Save at the thumb (M14-T5)
+
+    /// Save as a pill at the bottom of the screen, as on the brew form (`brew-save-pill`), but pinned: the rating is
+    /// long, and the thumb is at the bottom. The same action and the same enabling as the bar's Save (`rating-save`,
+    /// `RatingFormModel.canSave`). While criteria have no score it says how many ("3 still to score"), next to
+    /// "Save" and under it at accessibility text sizes. It sits in the bottom safe-area inset, so the home indicator
+    /// never covers it and the form scrolls clear of it.
+    private var savePill: some View {
+        let remaining = model.isReadOnly ? nil : RatingSavePill.remainingText(missing: model.draft.missingCriteria.count)
+        return Button {
+            save()
+        } label: {
+            // The pill keeps the room of the count's line also when nothing is missing (M14-T35): one height from
+            // the first tap to the last.
+            RatingSavePillLabel(remaining: remaining, reserved: model.isReadOnly ? nil : RatingSavePill.remainingText(missing: 2))
+        }
+        .buttonStyle(.titlePill(.amber))
+        .disabled(!model.canSave)
+        .accessibilityLabel(savePillLabel(missing: model.isReadOnly ? 0 : model.draft.missingCriteria.count))
+        // Voice Control: "Tap Save" also while the count is part of the label.
+        .accessibilityInputLabels([Text(L10n.ratingSave)])
+        .accessibilityIdentifier("rating-save-pill")
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.regularMaterial)
+    }
+
+    /// "Save", or "Save, 3 still to score" (M14-T5).
+    private func savePillLabel(missing: Int) -> Text {
+        if let label = RatingSavePill.accessibilityLabel(missing: missing) {
+            return Text(verbatim: label)
+        }
+        return Text(L10n.ratingSave)
+    }
+
     // MARK: - Actions
 
+    /// A written rating shows its short card, which then leaves the screen (M14-T17); saving with nothing to write
+    /// leaves at once.
     private func save() {
-        if model.save() {
+        let hadChanges = !model.wasRated || model.hasChanges
+        guard model.save() else {
+            return
+        }
+        if hadChanges, let saved = RatingResult.of(brew: brewLocalID, store: noteStore) {
+            withAnimation {
+                result = saved
+            }
+        } else {
             dismiss()
         }
     }
@@ -529,6 +692,11 @@ struct RatingBeanRow: View {
     /// The cupping reference as text (M2-T141), nil until the score is set and where there is none.
     var reference: RatingReferenceLine? = nil
     var referenceIdentifier = "rating-reference"
+    /// The markers and the reference the row gets once its score is set (M14-T35). Before that their lines are
+    /// laid out but not drawn and not read out (no number shows, so nothing anchors the rating): the row has its
+    /// final height from the start, and the first tap on its beans moves nothing below it.
+    var reservedMarkers: RatingMarkers? = nil
+    var reservedReference: RatingReferenceLine? = nil
     @Environment(\.locale) private var locale
 
     var body: some View {
@@ -543,10 +711,18 @@ struct RatingBeanRow: View {
                 question: question
             )
             if let markers {
-                markerLabels(markers)
+                markerLabels(markers, identified: true)
+            } else if value == nil, let reservedMarkers {
+                markerLabels(reservedMarkers, identified: false)
+                    .hidden()
+                    .accessibilityHidden(true)
             }
             if let reference {
-                referenceLabel(reference)
+                referenceLabel(reference, identified: true)
+            } else if value == nil, let reservedReference {
+                referenceLabel(reservedReference, identified: false)
+                    .hidden()
+                    .accessibilityHidden(true)
             }
         }
         .padding(.vertical, 4)
@@ -554,7 +730,7 @@ struct RatingBeanRow: View {
 
     /// The cupping reference (M2-T141): text only, labelled as the cuppers' reference, never as community or raters;
     /// VoiceOver reads it with the scale.
-    private func referenceLabel(_ reference: RatingReferenceLine) -> some View {
+    private func referenceLabel(_ reference: RatingReferenceLine, identified: Bool) -> some View {
         Text(verbatim: reference.text(locale: locale))
             .font(.footnote)
             .monospacedDigit()
@@ -562,7 +738,7 @@ struct RatingBeanRow: View {
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(Text(verbatim: reference.spoken(locale: locale)))
-            .accessibilityIdentifier(referenceIdentifier)
+            .accessibilityIdentifier(identified ? referenceIdentifier : "")
     }
 
     /// The numbers of the markers, under the beans at every text size so they never push the
@@ -570,7 +746,7 @@ struct RatingBeanRow: View {
     /// 3.5 of 5", present only while the marker is (after the score is set). Each starts with
     /// the shape of its marker on the row.
     @ViewBuilder
-    private func markerLabels(_ markers: RatingMarkers) -> some View {
+    private func markerLabels(_ markers: RatingMarkers, identified: Bool) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if let own = markers.own {
                 let mean = own.formatted(StatisticsRules.meanStyle().locale(locale))
@@ -589,7 +765,7 @@ struct RatingBeanRow: View {
                 .accessibilityLabel(Text(verbatim: L10n.ratingMarkerOwnSpoken(
                     AccessibilityValue.ofScale(mean, maximum: RatingScale.shownScale.maximum, locale: locale)
                 )))
-                .accessibilityIdentifier(markerIdentifier)
+                .accessibilityIdentifier(identified ? markerIdentifier : "")
             }
             if let community = markers.community {
                 let text = L10n.coffeeAveragesCommunity(
@@ -609,7 +785,7 @@ struct RatingBeanRow: View {
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(verbatim: CommunitySpoken.text(community, locale: locale)))
-                .accessibilityIdentifier("\(markerIdentifier)-community")
+                .accessibilityIdentifier(identified ? "\(markerIdentifier)-community" : "")
             }
         }
     }
@@ -724,5 +900,77 @@ struct BuyAgainPicker: View {
             }
             .padding(.vertical, 4)
         }
+    }
+}
+
+/// The texts of the Save pill at the bottom of the rating (M14-T5). Pure, so they are tested without a view.
+enum RatingSavePill {
+    /// How many criteria still have no score, as the pill says it: "3 still to score", "1 still to score" (the two
+    /// plural forms English and German have, each a catalogue key of its own), nil when none is missing. The number
+    /// is in the device locale.
+    static func remainingText(missing: Int, locale: Locale = .current, bundle: Bundle = .main) -> String? {
+        if missing <= 0 {
+            return nil
+        }
+        if missing == 1 {
+            return L10n.ratingSaveRemainingOne(bundle: bundle)
+        }
+        return L10n.ratingSaveRemainingOther(missing.formatted(.number.locale(locale)), bundle: bundle)
+    }
+
+    /// What VoiceOver reads while criteria are missing: "Save, 3 still to score". Whole sentences of their own in the
+    /// catalogue, so German has its lower case after the comma ("Speichern, noch 8 Kriterien ohne Punkte"). Nil when
+    /// none is missing: the pill's title, "Save", is read.
+    static func accessibilityLabel(missing: Int, locale: Locale = .current, bundle: Bundle = .main) -> String? {
+        if missing <= 0 {
+            return nil
+        }
+        if missing == 1 {
+            return L10n.ratingSaveWithRemainingOne(bundle: bundle)
+        }
+        return L10n.ratingSaveWithRemainingOther(missing.formatted(.number.locale(locale)), bundle: bundle)
+    }
+}
+
+/// The label of the rating's Save pill: "Save" and, while criteria are missing, how many, side by side; one under the
+/// other at accessibility text sizes, so neither is cut. There the count's line keeps its room when nothing is
+/// missing any more (`reserved`, drawn hidden), so the pill has one height all the way (M14-T35); side by side the
+/// pill's height is the same with and without the count, and "Save" stays in the middle.
+private struct RatingSavePillLabel: View {
+    let remaining: String?
+    /// A count's text of the usual length, for the room kept at accessibility sizes; nil keeps none.
+    var reserved: String? = nil
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked
+            ? AnyLayout(VStackLayout(spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 10))
+        return layout {
+            Text(L10n.ratingSave)
+                .font(.headline)
+                .foregroundStyle(TitlePillKind.amber.contentColour)
+                .lineLimit(1)
+                .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+            if let remaining {
+                countLine(remaining)
+            } else if stacked, let reserved {
+                countLine(reserved)
+                    .hidden()
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    /// One line at accessibility sizes (it shrinks instead of wrapping), so the pill's height does not depend on
+    /// the number.
+    private func countLine(_ text: String) -> some View {
+        Text(verbatim: text)
+            .font(.subheadline)
+            .foregroundStyle(TitlePillKind.amber.contentColour)
+            .multilineTextAlignment(.center)
+            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 1 : TitlePillMetrics.lineLimit)
+            .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
     }
 }

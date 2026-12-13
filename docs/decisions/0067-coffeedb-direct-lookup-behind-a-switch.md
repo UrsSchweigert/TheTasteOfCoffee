@@ -4,6 +4,7 @@
 - Status: accepted
 - Decided by: owner ("do it and record it", after the lead's proposal)
 - 2026-12-06: [ADR 0070](0070-offered-coffees-explore-on-the-title-screen-and-roasters-near-me.md) makes the coffee lists offered-only and adds one narrow use to point 2: one country's roaster list may be read to its end when a person opens "Roasters near me" (held for that screen only, through the 24-hour cache).
+- 2026-12-10: [ADR 0093](0093-coffeedb-behind-the-subscription-and-curated-deals.md): only a person with paid access causes a lookup (403 after the switch, before the cache); a saved coffee keeps its kept name without a subscription; the Pro plan's synced copy is not relied on, this ADR's direct lookup stays.
 - Replaces: the scheduled import and the stored copy of ADR 0053 (points about import, refresh, purge and anything that needs the whole catalogue), and the addenda of ADR 0061 where they plan an import.
 
 ## Context

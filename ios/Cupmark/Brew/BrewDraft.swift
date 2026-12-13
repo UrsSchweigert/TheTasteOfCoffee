@@ -60,20 +60,42 @@ extension VocabularyRange {
 /// `water_temp_c` and `water_temp_special` are one `API.WaterTemperature`, so a temperature
 /// and `cold` can never both be set.
 ///
-/// The draft holds only fields its method allows (M2-T26, `Vocabulary.Method.allows(_:)`, the
-/// rules of vocabulary v3): changing the method clears the fields it no longer allows, and a
+/// The draft holds only fields its method allows (M2-T26, the generated method rules):
+/// changing the method clears the fields it no longer allows, and a
 /// setter ignores a field the method does not allow. The grind setting lies on the scale of
 /// the grinder (`Vocabulary.Grinder.scale`), and picking another grinder clears it, because a
 /// number of one dial means nothing on another. So `parameters` never holds a field the server
 /// would answer with 400.
+///
+/// A machine method (fully automatic, pod machine; vocabulary 7, ADR 0071) has the two wheels,
+/// `machineStrength` and `machineAmount`, in place of dose, water, grinder and grind: each a step
+/// of its vocabulary list, set through `setMachineStrength(_:)` and `setMachineAmount(_:)`, which
+/// like every other setter ignore a method that does not allow the field (M9-T6).
+///
+/// The rules are those of the draft's `vocabularyVersion` (M9-T4, ADR 0071 point 5): the bundled
+/// version for a new brew, and for a copy of a stored brew or recipe the version that keeps its
+/// values (`BrewVersionRules.copy`), so a fully automatic brew logged in grams with vocabulary 6
+/// is shown and repeated with its grams by a build that bundles vocabulary 7. Picking another
+/// method makes it a brew of the bundled version.
 struct BrewDraft: Equatable, Sendable {
     /// Tenths of a gram per gram: `dose_dg` holds the dose in decigrams (ADR 0004).
     static let decigramsPerGram = 10
 
+    /// The vocabulary version this build writes new brews with: the bundled one; tests give
+    /// another to see what a build bundling a newer version does.
+    let appVersion: Int
+    /// The `vocabulary_version` the brew is saved and sent with, whose method rules the draft
+    /// keeps: `appVersion`, or the older version a copied brew's values need.
+    private(set) var vocabularyVersion: Int
+
     /// `method`, required. Setting it clears every field the new method does not allow. With
-    /// no method, nothing is cleared (nothing can be saved or sent yet).
+    /// no method, nothing is cleared (nothing can be saved or sent yet). Another method than
+    /// before makes the draft a brew of `appVersion`.
     var method: Vocabulary.Method? {
         didSet {
+            if method != oldValue {
+                vocabularyVersion = appVersion
+            }
             conformToMethod()
         }
     }
@@ -98,8 +120,14 @@ struct BrewDraft: Equatable, Sendable {
     /// `grind_setting`, optional, on the scale of `grinder`. Set it through
     /// `setGrindSetting(_:)` or `stepGrindSetting(by:seed:)`.
     private(set) var grindSetting: API.GrindSetting?
+    /// `machine_strength`, optional, only with a machine method. Set it through `setMachineStrength(_:)`.
+    private(set) var machineStrength: Vocabulary.MachineStrength?
+    /// `machine_amount`, optional, only with a machine method. Set it through `setMachineAmount(_:)`.
+    private(set) var machineAmount: Vocabulary.MachineAmount?
 
-    init(method: Vocabulary.Method? = nil) {
+    init(method: Vocabulary.Method? = nil, appVersion: Int = Vocabulary.version) {
+        self.appVersion = appVersion
+        self.vocabularyVersion = appVersion
         self.method = method
         self.doseDg = nil
         self.waterG = nil
@@ -110,15 +138,19 @@ struct BrewDraft: Equatable, Sendable {
         self.milk = nil
         self.grinder = nil
         self.grindSetting = nil
+        self.machineStrength = nil
+        self.machineAmount = nil
     }
 
     /// The values of a stored brew or recipe, as they are (the steppers' start values, and
     /// the copy a repeat starts from, M2-T27). An id the bundled vocabulary does not know
-    /// reads as not set. A field the method does not allow (a brew or recipe of vocabulary 1 or
-    /// 2 has no rules) or a grind setting off its grinder's scale is left out, so the copy can
-    /// be saved as a brew of the bundled version.
-    init(_ stored: some BrewParameterColumns) {
-        self.init(method: stored.method)
+    /// reads as not set. The copy keeps the rules of the stored version where a version can hold
+    /// its values (`BrewVersionRules.copy`), and is then saved with that version; otherwise a
+    /// field the method does not allow (a brew or recipe of vocabulary 1 or 2 has no rules) is
+    /// left out, so the copy can be saved as a brew of the bundled version. A grind setting off
+    /// its grinder's scale is left out. A machine wheel is copied like every other value (M9-T6).
+    init(_ stored: some BrewParameterColumns, appVersion: Int = Vocabulary.version) {
+        self.init(method: stored.method, appVersion: appVersion)
         doseDg = stored.doseDg
         waterG = stored.waterG
         waterTemperature = stored.waterTemperature
@@ -128,13 +160,18 @@ struct BrewDraft: Equatable, Sendable {
         milk = stored.milk
         grinder = stored.grinder
         grindSetting = stored.grindSetting
+        machineStrength = stored.machineStrength
+        machineAmount = stored.machineAmount
+        if let values = heldParameters {
+            vocabularyVersion = BrewVersionRules.copy(values, storedWith: stored.vocabularyVersion, appVersion: appVersion).version
+        }
         conformToMethod()
     }
 
     /// The values of `parameters` as they are, for showing them (a reference recipe, M2-T47).
     /// A field the method does not allow is left out, as in `init(_:)` of a stored value.
-    init(_ parameters: API.BrewParameters) {
-        self.init(method: parameters.method)
+    init(_ parameters: API.BrewParameters, appVersion: Int = Vocabulary.version) {
+        self.init(method: parameters.method, appVersion: appVersion)
         doseDg = parameters.doseDg
         waterG = parameters.waterG
         waterTemperature = parameters.waterTemperature
@@ -144,6 +181,8 @@ struct BrewDraft: Equatable, Sendable {
         milk = parameters.milk
         grinder = parameters.grinder
         grindSetting = parameters.grindSetting
+        machineStrength = parameters.machineStrength
+        machineAmount = parameters.machineAmount
         conformToMethod()
     }
 
@@ -182,14 +221,16 @@ struct BrewDraft: Equatable, Sendable {
     }
 
     /// Sets `field` to `value`, moved into its vocabulary range and onto a step, or clears it
-    /// for nil. A temperature replaces `cold`; clearing the temperature clears `cold` too.
+    /// for nil. A temperature replaces `cold`; clearing the temperature clears `cold` too. A field
+    /// the method does not allow stays unset (a machine method takes no dose, water or grind,
+    /// M9-T6); while no method is picked, dose, water and grind can be set, as before.
     mutating func setValue(_ value: Double?, of field: BrewNumberField) {
         let snapped = value.flatMap { number in field.range.snapped(number) }
         switch field {
         case .dose:
-            doseDg = snapped.flatMap { grams in API.scaledInteger(grams, scale: BrewDraft.decigramsPerGram) }
+            doseDg = takes(.doseDg) ? snapped.flatMap { grams in API.scaledInteger(grams, scale: BrewDraft.decigramsPerGram) } : nil
         case .water:
-            waterG = snapped.flatMap { grams in API.scaledInteger(grams, scale: 1) }
+            waterG = takes(.waterG) ? snapped.flatMap { grams in API.scaledInteger(grams, scale: 1) } : nil
         case .temperature:
             if allows(.waterTempC) {
                 waterTemperature = snapped
@@ -199,8 +240,14 @@ struct BrewDraft: Equatable, Sendable {
                 waterTemperature = nil
             }
         case .grind:
-            grindNormalised = snapped
+            grindNormalised = takes(.grindNormalised) ? snapped : nil
         }
+    }
+
+    /// Whether a setter of dose, water or grind takes a value: the method allows the field, or no
+    /// method is picked yet (picking one then clears what it does not allow).
+    private func takes(_ field: Vocabulary.BrewField) -> Bool {
+        method == nil || allows(field)
     }
 
     /// One stepper tap: moves a set value by `steps` steps within its range. A field that is
@@ -274,14 +321,14 @@ struct BrewDraft: Equatable, Sendable {
 
     // MARK: - Method rules, grinder and grind setting (M2-T26)
 
-    /// Whether the method allows `field` (`Vocabulary.Method.allows(_:)`, the generated rules).
-    /// While no method is picked, only a field without a rule is allowed, so the form shows
-    /// no field that a method might not allow.
+    /// Whether the method allows `field` under the rules of the draft's `vocabularyVersion`
+    /// (`BrewVersionRules.allows`, the generated rules). While no method is picked, only a field
+    /// without a rule is allowed, so the form shows no field that a method might not allow.
     func allows(_ field: Vocabulary.BrewField) -> Bool {
         if let method {
-            return method.allows(field)
+            return BrewVersionRules.allows(field, method: method, version: vocabularyVersion)
         }
-        return Vocabulary.Method.fieldRules[field] == nil
+        return !BrewVersionRules.rules(field, version: vocabularyVersion)
     }
 
     /// The fields the form shows, in `BrewParameters` order.
@@ -335,6 +382,20 @@ struct BrewDraft: Equatable, Sendable {
         }
     }
 
+    // MARK: - Machine wheels (M9-T6, ADR 0071)
+
+    /// Sets the strength wheel to `step`, or clears it for nil. Ignored (it stays unset) where
+    /// the method does not allow the wheel.
+    mutating func setMachineStrength(_ step: Vocabulary.MachineStrength?) {
+        machineStrength = allows(.machineStrength) ? step : nil
+    }
+
+    /// Sets the amount wheel to `step`, or clears it for nil. Ignored (it stays unset) where the
+    /// method does not allow the wheel.
+    mutating func setMachineAmount(_ step: Vocabulary.MachineAmount?) {
+        machineAmount = allows(.machineAmount) ? step : nil
+    }
+
     /// Clears every field the method does not allow, and a grind setting that is not on the
     /// grinder's scale. Does nothing while no method is picked.
     private mutating func conformToMethod() {
@@ -376,9 +437,10 @@ struct BrewDraft: Equatable, Sendable {
             grindSetting = nil
         case .grindSetting:
             grindSetting = nil
-        case .machineStrength, .machineAmount:
-            // The draft carries no machine wheel yet (vocabulary v7, ADR 0071; M9-T6 adds them).
-            break
+        case .machineStrength:
+            machineStrength = nil
+        case .machineAmount:
+            machineAmount = nil
         }
     }
 
@@ -390,9 +452,14 @@ struct BrewDraft: Equatable, Sendable {
     }
 
     /// The `parameters` of the request, nil without a method. The draft holds only what the
-    /// method allows, and `conformingToMethodRules()` makes sure once more, so no request
-    /// holds a field the server would refuse.
+    /// method allows, and `conformingToMethodRules(ofVersion:)` makes sure once more, so no
+    /// request holds a field the server would refuse with the draft's `vocabularyVersion`.
     var parameters: API.BrewParameters? {
+        heldParameters?.conformingToMethodRules(ofVersion: vocabularyVersion)
+    }
+
+    /// The values the draft holds, as they are; nil without a method.
+    private var heldParameters: API.BrewParameters? {
         guard let method else {
             return nil
         }
@@ -406,12 +473,15 @@ struct BrewDraft: Equatable, Sendable {
             waterType: waterType,
             milk: milk,
             grinder: grinder,
-            grindSetting: grindSetting
-        ).conformingToMethodRules()
+            grindSetting: grindSetting,
+            machineStrength: machineStrength,
+            machineAmount: machineAmount
+        )
     }
 
     /// The `POST /brews` body for the shelf entry with server id `shelfEntryID`, brewed at
-    /// `brewedAt`: the bundled vocabulary version (3 or later, which a grinder needs), the
+    /// `brewedAt`: the draft's `vocabularyVersion` (the bundled one, or the older one a copied
+    /// brew's values need; 3 or later, which a grinder needs), the
     /// draft's values and no rating (F3 rates it). Nil without a method. The outbox builds the body from the stored brew when it is
     /// sent; this is the same mapping.
     func input(shelfEntryID: API.Id, brewedAt: API.Timestamp) -> API.BrewInput? {
@@ -419,7 +489,7 @@ struct BrewDraft: Equatable, Sendable {
             return nil
         }
         return API.BrewInput(
-            vocabularyVersion: Vocabulary.version,
+            vocabularyVersion: vocabularyVersion,
             shelfEntryId: shelfEntryID,
             brewedAt: brewedAt,
             parameters: parameters,

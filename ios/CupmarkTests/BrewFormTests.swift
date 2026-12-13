@@ -68,7 +68,11 @@ final class BrewFormTests: XCTestCase {
 
     func testDraftMapsEveryValueToBrewInput() throws {
         var draft = BrewDraft()
-        draft.method = try StoreFixtures.last(Vocabulary.Method.self)
+        // A method that takes every value set below (not a machine method, M9-T6).
+        let method = try XCTUnwrap(Vocabulary.Method.allCases.last { method in
+            method.allows(.doseDg) && method.allows(.waterG) && method.allows(.waterTempC) && method.allows(.grindNormalised)
+        })
+        draft.method = method
         draft.setValue(18.5, of: .dose)
         draft.setValue(300, of: .water)
         draft.setValue(94, of: .temperature)
@@ -84,7 +88,7 @@ final class BrewFormTests: XCTestCase {
             shelfEntryId: StoreFixtures.shelfEntryID,
             brewedAt: brewedAt,
             parameters: API.BrewParameters(
-                method: try StoreFixtures.last(Vocabulary.Method.self),
+                method: method,
                 doseDg: 185,
                 waterG: 300,
                 waterTemperature: .celsius(94),
@@ -335,13 +339,17 @@ final class BrewFormTests: XCTestCase {
         let model = try model(entry, store)
 
         XCTAssertEqual(model.draft.method, parameters.method, "a repeat brew needs no method pick")
-        XCTAssertNil(model.draft.doseDg, "values are not copied, only offered as the stepper start")
+        // Since M14-T36 the blank form opens with the method's reference values (`BrewReferenceSeedTests`); the
+        // latest brew's own values are not copied. They are where the stepper starts in a field without a value.
+        XCTAssertNil(model.draft.grinder, "values are not copied")
+        model.clear(.dose)
+        XCTAssertNil(model.draft.doseDg)
         model.increment(.dose)
         XCTAssertEqual(model.draft.doseDg, parameters.doseDg)
         model.increment(.dose)
         XCTAssertEqual(model.draft.doseDg, parameters.doseDg.map { dose in dose + 1 })
-        model.temperatureChoice = .celsius
-        XCTAssertEqual(model.draft.waterTemperature, parameters.waterTemperature)
+        model.clear(.grind)
+        XCTAssertNil(model.draft.grindNormalised)
         model.decrement(.grind)
         XCTAssertEqual(model.draft.grindNormalised, parameters.grindNormalised)
         model.clear(.grind)

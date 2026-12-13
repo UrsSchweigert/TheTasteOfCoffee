@@ -1,8 +1,8 @@
 import XCTest
 @testable import Cupmark
 
-/// Which rows of the title screen's Explore section show (M7-T85, ADR 0070 points 2.2 and 2.4): the free rows follow
-/// `GET /roaster_countries`, the community row is always there, and nothing waits for the answer.
+/// What of the title screen's lookup row shows (M7-T85, M7-T124): the globe follows `GET /roaster_countries`, "More
+/// Artisans" and the community row are always there, and nothing waits for the answer.
 @MainActor
 final class ExploreSectionTests: XCTestCase {
     nonisolated(unsafe) private var servers: [StubServer] = []
@@ -29,7 +29,7 @@ final class ExploreSectionTests: XCTestCase {
     func testTheFreeRowsStartHiddenAndNothingWaitsForTheAnswer() {
         let model = ExploreSectionModel()
         XCTAssertFalse(model.showsBrowse)
-        XCTAssertFalse(model.showsNearMe)
+        XCTAssertTrue(model.showsNearMe, "More Artisans needs no lookup")
     }
 
     func testAnOkAnswerWithCountriesShowsBrowseAndHoldsTheAnswerForTheSession() async throws {
@@ -39,7 +39,7 @@ final class ExploreSectionTests: XCTestCase {
         let model = ExploreSectionModel()
         await check(model, with: client, store: store)
         XCTAssertTrue(model.showsBrowse)
-        XCTAssertTrue(model.showsNearMe, "near me follows the same rule as browse now that its screen exists (M7-T88)")
+        XCTAssertTrue(model.showsNearMe, "More Artisans is always there")
         XCTAssertEqual(store.catalogueSession.roasterCountries, list, "the country list reads this answer without a second request")
     }
 
@@ -49,7 +49,7 @@ final class ExploreSectionTests: XCTestCase {
         let model = ExploreSectionModel()
         await check(model, with: client, store: try AccountStore.inMemory())
         XCTAssertFalse(model.showsBrowse)
-        XCTAssertFalse(model.showsNearMe)
+        XCTAssertTrue(model.showsNearMe, "More Artisans needs no lookup")
     }
 
     func testAnOkAnswerWithoutCountriesHidesTheFreeRows() async throws {
@@ -66,7 +66,7 @@ final class ExploreSectionTests: XCTestCase {
             let model = ExploreSectionModel()
             await check(model, with: client, store: try AccountStore.inMemory())
             XCTAssertFalse(model.showsBrowse, "status \(status)")
-            XCTAssertFalse(model.showsNearMe, "status \(status)")
+            XCTAssertTrue(model.showsNearMe, "status \(status)")
         }
     }
 
@@ -136,10 +136,10 @@ final class ExploreSectionTests: XCTestCase {
 
     // MARK: - One row for near me and the globe (M7-T97)
 
-    func testTheLookupRowShowsBothPartsOrNone() {
-        let hidden = ExploreSectionModel()
-        XCTAssertFalse(hidden.rowParts.isShown, "the whole row hides when the lookup gave no answer")
-        XCTAssertEqual(hidden.rowParts, ExploreRowParts(showsNearMe: false, showsAll: false))
+    func testBeforeAnAnswerTheRowHoldsMoreArtisansAlone() {
+        let model = ExploreSectionModel()
+        XCTAssertTrue(model.rowParts.isShown)
+        XCTAssertEqual(model.rowParts, ExploreRowParts(showsNearMe: true, showsAll: false))
     }
 
     func testAnOkAnswerShowsTheNearMePartAndTheGlobeTogether() async throws {
@@ -151,12 +151,12 @@ final class ExploreSectionTests: XCTestCase {
         XCTAssertTrue(model.rowParts.isShown)
     }
 
-    func testNotAvailableHidesTheWholeLookupRow() async throws {
+    func testNotAvailableHidesOnlyTheGlobe() async throws {
         let body = try JSONEncoder().encode(API.RoasterCountryList(status: .notAvailable, items: []))
         let client = try stubClient { _ in StubResponse(status: 200, body: body, headers: ["Content-Type": "application/json"]) }
         let model = ExploreSectionModel()
         await check(model, with: client, store: try AccountStore.inMemory())
-        XCTAssertFalse(model.rowParts.isShown)
+        XCTAssertEqual(model.rowParts, ExploreRowParts(showsNearMe: true, showsAll: false))
     }
 
     func testTheRowSplitsEightyToTwentyAndTheGlobeKeepsFortyFourPoints() {

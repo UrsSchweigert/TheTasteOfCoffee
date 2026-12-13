@@ -8,14 +8,15 @@ enum BrewPhotoLimits {
     /// (`BrewPhotoError.limitReached`) before any file is written.
     static let maxPerBrew = 6
 
-    /// The encoder limits of a brew photo: smaller than the upload limits of a label photo
-    /// (`LabelPhotoEncoder.Limits.upload`, 4096 px and 8 MiB), since a brew photo is only shown
-    /// on the phone and is kept on it, up to 6 per brew. 2048 px on the longest side is more
-    /// than a phone screen's width in pixels; 2 MiB keeps a full brew under 12 MiB.
+    /// The encoder limits of a brew photo (M2-T174; it was 2048 px and 2 MiB): a brew photo is only shown on the
+    /// phone and is kept on it, up to 6 per brew. 1600 px on the longest side is more than a phone screen's width in
+    /// pixels; 600 KiB keeps a full brew under 4 MiB. A picture too busy for that at the lowest quality is made
+    /// smaller rather than refused.
     static let encoding = LabelPhotoEncoder.Limits(
-        maxPixelSize: 2048,
-        maxBytes: 2 * 1024 * 1024,
-        qualities: [0.85, 0.75, 0.65, 0.55, 0.45]
+        maxPixelSize: 1600,
+        maxBytes: 600 * 1024,
+        qualities: [0.8, 0.7, 0.6, 0.5, 0.45],
+        shrinksToFit: true
     )
 }
 

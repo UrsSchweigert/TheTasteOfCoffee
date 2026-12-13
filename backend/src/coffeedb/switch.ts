@@ -16,9 +16,16 @@ import type { SSMClient } from '@aws-sdk/client-ssm';
 // reader on `/cupmark/<stage>/pictures-enabled`, named by
 // PICTURES_SWITCH_PARAMETER: off by default (no parameter, no value `on`), and
 // it turns off only the pictures (the field `image_id` and the route).
+//
+// The descriptions switch (M7-T116; ADR 0076) is the same reader on
+// `/cupmark/<stage>/descriptions-enabled`, named by
+// DESCRIPTIONS_SWITCH_PARAMETER: off by default, and it turns off only the
+// roaster's description (not asked for and not served, also from the cache).
+// It is the take-down path.
 
 export const COFFEEDB_SWITCH_PARAMETER_ENV = 'COFFEEDB_SWITCH_PARAMETER';
 export const PICTURES_SWITCH_PARAMETER_ENV = 'PICTURES_SWITCH_PARAMETER';
+export const DESCRIPTIONS_SWITCH_PARAMETER_ENV = 'DESCRIPTIONS_SWITCH_PARAMETER';
 /** "New today" (M7-T100; ADR 0073 point 4): `/cupmark/<stage>/coffeedb-daily-enabled`, on only when exactly `on`; works only together with the lookup switch. */
 export const COFFEEDB_DAILY_SWITCH_PARAMETER_ENV = 'COFFEEDB_DAILY_SWITCH_PARAMETER';
 /** How long a read value (or a failed read) is used before the parameter is read again. */
@@ -28,6 +35,7 @@ export const SWITCH_REFRESH_MS = 60_000;
 const PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coffeedb-enabled$/;
 const DAILY_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/coffeedb-daily-enabled$/;
 const PICTURES_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/pictures-enabled$/;
+const DESCRIPTIONS_PARAMETER_NAME = /^\/cupmark\/(?:dev|prod)\/descriptions-enabled$/;
 
 export interface CoffeeDbSwitchOptions {
   readonly parameterName: string | undefined;
@@ -44,6 +52,11 @@ export function coffeeDbSwitch(options: CoffeeDbSwitchOptions): () => Promise<bo
 /** A reader of the pictures switch: true while pictures are on. */
 export function picturesSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
   return parameterSwitch(options, PICTURES_PARAMETER_NAME);
+}
+
+/** A reader of the descriptions switch: true while roasters' descriptions are on. */
+export function descriptionsSwitch(options: CoffeeDbSwitchOptions): () => Promise<boolean> {
+  return parameterSwitch(options, DESCRIPTIONS_PARAMETER_NAME);
 }
 
 /** A reader of the "New today" switch: true while the daily coffees are on. */

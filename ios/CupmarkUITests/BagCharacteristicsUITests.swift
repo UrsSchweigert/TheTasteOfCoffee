@@ -55,7 +55,7 @@ final class BagCharacteristicsUITests: XCTestCase {
         for index in 0..<rows.count {
             XCTAssertTrue(UITestKit.scrollShelfRowIntoReach(rows.element(boundBy: index), in: app), "a bag card did not come into view")
             rows.element(boundBy: index).tap()
-            guard element("shelf-entry-brews", in: app).waitForExistence(timeout: 10) else {
+            guard element("shelf-entry-brew", in: app).waitForExistence(timeout: 10) else {
                 attachDiagnostics(app, "missing: the shelf entry screen")
                 return false
             }
@@ -99,16 +99,10 @@ final class BagCharacteristicsUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(openBagWithBrews(in: app), "the bag with brews did not open")
 
-        // Brews lock the removal only (why: `BagScreenUITests`, M2-T147); since ADR 0064 the coffee can change.
-        // "Wrong coffee?" is the last row of "Information" (M2-T148), so the list builds it only once it is near.
-        let change = element("shelf-entry-change-bean", in: app)
-        XCTAssertTrue(UITestKit.scrollToMiddle(change, in: app), "Wrong coffee? is in reach")
-        XCTAssertFalse(UITestKit.isOff(change), "the coffee change is open with brews (ADR 0064)")
-
         // The characteristics are open (M2-T118); the roast swatches show the bean's level.
         XCTAssertTrue(UITestKit.expandFormSection("form-characteristics", in: app), "the characteristics are open")
         let row = element("roast-swatch-row", in: app)
-        let picker = element("shelf-entry-change-bean", in: app)
+        let picker = element("shelf-entry-info-status", in: app)
         if row.exists, picker.exists {
             XCTAssertGreaterThan(row.frame.minY, picker.frame.maxY, "the characteristics come below Information")
         }
@@ -127,8 +121,20 @@ final class BagCharacteristicsUITests: XCTestCase {
         XCTAssertFalse(ownLevel.isEmpty || ownLevel == "Not set" || ownLevel == beanLevel, "another level is chosen: \(ownLevel)")
         let mark = element("shelf-entry-attribute-own-roast-level", in: app)
         XCTAssertTrue(mark.waitForExistence(timeout: 5), "the row is marked as the bag's own value")
-        XCTAssertTrue(mark.label.contains("Your value for this bag"), "the mark says so in words: \(mark.label)")
-        XCTAssertTrue(mark.label.contains(beanLevel), "the mark names the bean's level: \(mark.label)")
+        // A short mark (M2-T183): the word "Own" with the bean's level; the sentence is in the group's info.
+        XCTAssertEqual(mark.label, "Own (coffee: \(beanLevel))", "the mark is short and names the bean's level")
+        XCTAssertFalse(mark.label.contains("Your value for this bag"), "the sentence is no longer under the row")
+        let ownInfo = element("info-shelf-entry-attributes-footer", in: app)
+        // Into the middle of the window: at its top edge the icon counts as hittable but the tap lands on the bar.
+        XCTAssertTrue(UITestKit.scrollToMiddle(ownInfo, in: app, attempts: 12) || scrollUp(to: ownInfo, in: app), "the group's info icon is in reach")
+        ownInfo.tap()
+        let ownInfoText = element("info-shelf-entry-attributes-footer-text", in: app)
+        XCTAssertTrue(ownInfoText.waitForExistence(timeout: 10), "the group's info opens")
+        XCTAssertTrue(ownInfoText.label.contains("your value for this bag"), "the info says what Own means: \(ownInfoText.label)")
+        XCTAssertTrue(ownInfoText.label.contains("A change applies to this bag only"), "the info keeps its first paragraph: \(ownInfoText.label)")
+        app.buttons["info-shelf-entry-attributes-footer-close"].tap()
+        let infoClosed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: ownInfoText)
+        XCTAssertEqual(XCTWaiter().wait(for: [infoClosed], timeout: 10), .completed, "Close did not close the info")
 
         // The reference card in the averages section no longer draws the roast swatches (M2-T110): one place sets
         // and shows the level, the swatches above.

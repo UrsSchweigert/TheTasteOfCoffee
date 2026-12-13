@@ -52,6 +52,9 @@ enum UITestFixtures {
     static let rankingsArgument = "-CupmarkUITestRankings"
     /// A ranked bean the catalogue cannot read (its `GET /beans/<id>` answers 503): Explore shows a plain title for it.
     static let unreadBeanID = "01JD00000000000000000000B9"
+    /// Three more ranked beans of the `many` ranking (M14-T54), so the community shelf has a second page: each answers as
+    /// the described bean under its own id.
+    static let moreRankedBeanIDs = ["01JD00000000000000000000BA", "01JD00000000000000000000BB", "01JD00000000000000000000BC"]
 
     /// Launch argument (M2-T125, M2-T129): on the describe screen a made-up label photo is attached; on the `shelf`
     /// launch the first bag has its own label photo on the device and the catalogue bean has an Open Food Facts picture
@@ -66,8 +69,55 @@ enum UITestFixtures {
     }
 
     /// Launch argument (M2-T156), used together with `labelPhotoArgument`: the first bag's own photo is a large
-    /// made-up package, so the shelf bag gets a photo label and not only colours.
+    /// made-up package, so the shelf bag gets a photo label and not only colours. With the pick flow's argument the
+    /// picture of the first "New today" coffee is that package too (`GET /catalogue_pictures/<pickPictureID>`).
     static let packageLookArgument = "-CupmarkUITestPackageLook"
+
+    /// Launch argument (M7-T111), with the pick flow's argument: the picture work finds no package in a picture (a
+    /// plain product shot), so the look is poor and a "New today" card is the stock bag with the whole picture on it.
+    static let plainProductShotArgument = "-CupmarkUITestPlainProductShot"
+
+    /// Launch argument (M14-T48), followed by a number of seconds: `GET /catalogue_daily` answers that much later, so a
+    /// test sees "Highlight of the day" come after the loading gate's time limit.
+    static let slowDailyArgument = "-CupmarkUITestSlowDaily"
+
+    /// Launch argument (M14-T78), followed by a number: the first that many `GET /catalogue_daily` requests of the launch
+    /// fail with 503, the next ones are answered as the pick mode says, so a test sees the retry replace the placeholder.
+    static let dailyFailFirstArgument = "-CupmarkUITestDailyFailFirst"
+
+    private static let dailyRequests = DailyRequestCounter()
+
+    /// Whether this `GET /catalogue_daily` request is one of the first that `dailyFailFirstArgument` fails.
+    static func failsDaily(path: String) -> Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard path == "/catalogue_daily", let index = arguments.firstIndex(of: dailyFailFirstArgument), index + 1 < arguments.endIndex,
+              let count = Int(arguments[index + 1]) else {
+            return false
+        }
+        return dailyRequests.next() <= count
+    }
+
+    private final class DailyRequestCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+
+        func next() -> Int {
+            lock.lock()
+            defer { lock.unlock() }
+            count += 1
+            return count
+        }
+    }
+
+    /// How long the stub waits before it answers `path`: the seconds of `slowDailyArgument` for the day's coffees,
+    /// nothing for every other request.
+    static func answerDelay(path: String) -> TimeInterval {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard path == "/catalogue_daily", let index = arguments.firstIndex(of: slowDailyArgument), index + 1 < arguments.endIndex else {
+            return 0
+        }
+        return TimeInterval(arguments[index + 1]) ?? 0
+    }
 
     /// A made-up package on a white table: a blue bag with a red band. No text: the stand-in for Vision says where
     /// words would be.
@@ -108,6 +158,10 @@ enum UITestFixtures {
     /// one (M2-T156): the middle of the photo is the package, with two lines of text on it and no flat front found.
     private static let packageVision = PackageVision(
         mask: { image in
+            if ProcessInfo.processInfo.arguments.contains(plainProductShotArgument) {
+                // No package found in the picture.
+                return nil
+            }
             var mask = PixelImage(width: image.width, height: image.height)
             let marginX: CGFloat = CGFloat(image.width) * 0.1
             let marginY: CGFloat = CGFloat(image.height) * 0.08
@@ -175,6 +229,53 @@ enum UITestFixtures {
         AccountID(subject: subject)
     }
 
+    /// Launch argument (M14-T3): the newest fixture brew is two minutes old, so a brew of the last 20 minutes exists.
+    static let recentBrewArgument = "-CupmarkUITestRecentBrew"
+    /// Launch argument (M14-T34): two more fixture brews of the last 20 minutes (three with `recentBrewArgument`).
+    static let threeRecentBrewsArgument = "-CupmarkUITestThreeRecentBrews"
+    /// Launch argument (M2-T198): the second fixture bag has one rated brew that scores `overall` only, so it has a
+    /// score and too few criteria for the diagram.
+    static let overallOnlyBrewArgument = "-CupmarkUITestOverallOnlyBrew"
+    /// Launch argument (M14-T3): the first fixture bag has the person's own name, `ownBagName`.
+    static let ownBagNameArgument = "-CupmarkUITestOwnBagName"
+    /// The own name of the first bag with `ownBagNameArgument`.
+    static let ownBagName = "Morning bag"
+    /// Launch argument (M14-T75): the first fixture bag has a long own name, `longBagName`, which must fit in two lines
+    /// on the bag screen.
+    static let longBagNameArgument = "-CupmarkUITestLongBagName"
+    /// The own name of the first bag with `longBagNameArgument`: as long as an own name may be (`BagTextRules.maxCharacters`,
+    /// 40 characters), so it needs two lines at the title size.
+    static let longBagName = "Ethiopia Yirgacheffe Washed Natural Lot"
+
+    /// Launch argument (M14-T13): the `shelf` launch starts with a store that holds the profile and nothing else (no
+    /// bag, no brew), the home screen of a person who has just finished onboarding. Off by default.
+    static let emptyShelfArgument = "-CupmarkUITestEmptyShelf"
+
+    /// The store of the `shelf` launch: the fixture's, or with `emptyShelfArgument` one without bags and brews.
+    @MainActor
+    static func shelfStore(withProfile: Bool, arguments: [String] = ProcessInfo.processInfo.arguments) throws -> AccountStore {
+        guard arguments.contains(emptyShelfArgument) else {
+            return try seed(withProfile: withProfile).store
+        }
+        // The same photo folders as the fixture's store, emptied, so a bag added in the test behaves as there.
+        try? FileManager.default.removeItem(at: brewPhotoFolder)
+        try? FileManager.default.removeItem(at: bagPhotoFolder)
+        try? FileManager.default.removeItem(at: bagLookFolder)
+        let store = try AccountStore.inMemory(
+            brewPhotoFiles: BrewPhotoFileStore(directory: brewPhotoFolder),
+            bagLabelPhotos: BagLabelPhotoStore(directory: bagPhotoFolder),
+            bagLooks: BagLookStore(directory: bagLookFolder)
+        )
+        store.packageVision = packageVision
+        if withProfile {
+            let profile = StoredProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
+            profile.syncState = .synced
+            store.context.insert(profile)
+            try store.save()
+        }
+        return store
+    }
+
     /// The store and the local ids the screens open.
     struct Seeded {
         let store: AccountStore
@@ -214,6 +315,14 @@ enum UITestFixtures {
             serverID: shelfEntryID
         )
         try store.addShelfEntry(entry, bean: catalogue, syncState: .synced)
+        // With `ownBagNameArgument` (M14-T3) the first bag has the person's own name (ADR 0058: on the device only),
+        // so the Add Brew pill names it. Off by default: other tests read the catalogue's name.
+        if ProcessInfo.processInfo.arguments.contains(ownBagNameArgument) || ProcessInfo.processInfo.arguments.contains(longBagNameArgument) {
+            let name = ProcessInfo.processInfo.arguments.contains(longBagNameArgument) ? longBagName : ownBagName
+            try store.write {
+                try store.stageOwnTexts(name: name, maker: nil, ofShelfEntry: entry.localID)
+            }
+        }
         // The first bag's own label photo (M2-T129), as the add flow keeps it.
         if hasPackagePhotos {
             let large = ProcessInfo.processInfo.arguments.contains(packageLookArgument)
@@ -281,11 +390,37 @@ enum UITestFixtures {
             try store.addBrew(second, shelfEntry: entry, syncState: .synced)
         }
         let newestMethod = try methods.first ?? first(Vocabulary.Method.self)
+        // With `recentBrewArgument` (M14-T3) the newest brew is two minutes old, inside the 20 minutes of the Brew
+        // Shot, so the home screen shows that pill. Off by default: the brew is an hour old and the pill is not there.
+        let recent = ProcessInfo.processInfo.arguments.contains(recentBrewArgument)
         let unrated = try StoredBrew(
-            try brewInput(method: newestMethod, index: methods.count, daysAgo: 0, rated: false, now: now),
+            try brewInput(method: newestMethod, index: methods.count, daysAgo: 0, rated: false, now: now, secondsAgo: recent ? 120 : 3600),
             serverID: brewID(methods.count)
         )
         try store.addBrew(unrated, shelfEntry: entry, syncState: .synced)
+        // With `threeRecentBrewsArgument` (M14-T34) two more brews are five and nine minutes old: with
+        // `recentBrewArgument` three brews are inside the Brew Shot's 20 minutes. Added before the newest in time,
+        // so the newest brew (and what "Add Brew" repeats) stays the same.
+        if ProcessInfo.processInfo.arguments.contains(threeRecentBrewsArgument) {
+            for (offset, seconds) in [300.0, 540.0].enumerated() {
+                let extra = try StoredBrew(
+                    try brewInput(method: newestMethod, index: methods.count + 2 + offset, daysAgo: 0, rated: false, now: now, secondsAgo: seconds),
+                    serverID: brewID(methods.count + 2 + offset)
+                )
+                try store.addBrew(extra, shelfEntry: entry, syncState: .synced)
+            }
+        }
+
+        // With `overallOnlyBrewArgument` (M2-T198) the second bag has one brew rated on `overall` only (a rating of
+        // an older vocabulary may score fewer criteria; the store keeps what it has).
+        if ProcessInfo.processInfo.arguments.contains(overallOnlyBrewArgument) {
+            let overallOnly = try StoredBrew(
+                try brewInput(method: newestMethod, index: methods.count + 4, daysAgo: 2, rated: false, now: now, shelfEntryID: secondShelfEntryID),
+                serverID: brewID(methods.count + 4)
+            )
+            try overallOnly.setRating(RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: Vocabulary.Ranges.scale.middle]))
+            try store.addBrew(overallOnly, shelfEntry: second, syncState: .synced)
+        }
 
         let recipeMethods = Vocabulary.Method.allCases.prefix(BrewStartModel.inlineRecipeLimit + 1)
         for (index, method) in recipeMethods.enumerated() {
@@ -422,6 +557,8 @@ enum UITestFixtures {
     static let pickRoasterID = "01JD00000000000000000000R5"
     static let pickSecondRoasterID = "01JD00000000000000000000R6"
     static let pickCoffeeID = "01JD00000000000000000000P1"
+    /// The picture of the first offered coffee (M7-T94): `GET /catalogue_pictures/<id>` answers `catalogueImageJPEG()`.
+    static let pickPictureID = "01JD00000000000000000000P9"
     static let pickOldCoffeeID = "01JD00000000000000000000P2"
     static let pickBeanID = "01JD00000000000000000000B7"
     static let pickRoasterName = "Cupmark Pick Roasters"
@@ -431,17 +568,39 @@ enum UITestFixtures {
     /// The cursor of the roaster list's second page.
     static let pickSecondPageCursor = "page-2"
 
-    static func pickCountries() -> API.RoasterCountryList {
-        API.RoasterCountryList(status: .ok, items: [
+    static func pickCountries(many: Bool = false) -> API.RoasterCountryList {
+        var items = [
             API.RoasterCountry(countryId: pickEmptyCountryID, label: "Kenya", countryCode: "ke"),
             API.RoasterCountry(countryId: pickCountryID, label: "Germany", countryCode: "de"),
-        ])
+        ]
+        if many {
+            // Made-up ids; the system's names of these codes are shown (M7-T105: long lists for counting rows).
+            let codes = ["at", "be", "ch", "dk", "es", "fr", "gb", "it", "nl", "no", "pl", "se", "us", "jp"]
+            for (index, code) in codes.enumerated() {
+                items.append(API.RoasterCountry(countryId: "01JD0000000000000000000M" + String(format: "%02d", index), label: code.uppercased(), countryCode: code))
+            }
+        }
+        return API.RoasterCountryList(status: .ok, items: items)
+    }
+
+    /// Made-up id of the n-th extra roaster or coffee of the long lists: `01JD` + zeros + a letter + two digits.
+    static func manyID(_ letter: String, _ index: Int) -> String {
+        "01JD0000000000000000000" + letter + String(format: "%02d", index)
     }
 
     /// The roasters of the first country, in two pages; the other country has none.
-    static func pickRoasters(country: String?, cursor: String?) -> API.RoasterPage {
+    static func pickRoasters(country: String?, cursor: String?, many: Bool = false) -> API.RoasterPage {
         guard country == pickCountryID else {
             return API.RoasterPage(items: [])
+        }
+        if many {
+            var items = [
+                API.RoasterSummary(roasterId: pickRoasterID, name: pickRoasterName, city: catalogueRoasterCity, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-pick-roasters"),
+            ]
+            for index in 1..<24 {
+                items.append(API.RoasterSummary(roasterId: manyID("R", index), name: "Cupmark Roastery \(index)", city: "Testville", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-roastery-\(index)"))
+            }
+            return API.RoasterPage(items: items)
         }
         if cursor == pickSecondPageCursor {
             return API.RoasterPage(items: [
@@ -456,24 +615,36 @@ enum UITestFixtures {
         )
     }
 
-    // "Roasters near me" (M7-T88): the near-me read is the only one that asks for `limit=200`, so only it gets this list of
+    // "More Artisans" (M7-T88): the near-me read is the only one that asks for `limit=200`, so only it gets this list of
     // the German country; the browse and pick lists above are unchanged. The position of the launch is Berlin.
     static let nearMeLimit = "200"
     static let nearMePotsdamRoasterID = "01JD00000000000000000000R7"
     static let nearMeLeipzigRoasterID = "01JD00000000000000000000R8"
     static let nearMeUnplacedRoasterID = "01JD00000000000000000000R9"
     static let nearMeCitylessRoasterID = "01JD00000000000000000000RA"
-    static let nearMePotsdamRoasterName = "Cupmark Potsdam Roastery"
+    /// A roaster in Frankfurt (Oder), about 80 km from Berlin: shown with 100 km, not with 50 km (M7-T105).
+    static let nearMeFrankfurtRoasterID = "01JD00000000000000000000RB"
+    static let nearMeFrankfurtRoasterName = "Cupmark Frankfurt Roastery"
+    static let nearMePotsdamRoasterName = "Mokiva Potsdam Roastery"
     static let nearMeUnplacedRoasterName = "Cupmark Unplaced Roastery"
     static let nearMeCitylessRoasterName = "Cupmark Cityless Roastery"
 
     /// Germany's roasters for the near-me read, deliberately out of order: Potsdam (about 26 km from Berlin), Leipzig
     /// (about 150 km, outside), a town the table does not know, no town, and the pick roaster in Berlin.
-    static func nearMeRoasters(country: String?) -> API.RoasterPage {
+    static func nearMeRoasters(country: String?, many: Bool = false) -> API.RoasterPage {
         guard country == pickCountryID else {
             return API.RoasterPage(items: [])
         }
-        return API.RoasterPage(items: [
+        var extra: [API.RoasterSummary] = []
+        if many {
+            // Towns within 50 km of Berlin (Oranienburg, Eberswalde, Berlin, Potsdam), for a long list (M7-T105).
+            let towns = ["Oranienburg", "Eberswalde", "Berlin", "Potsdam"]
+            for index in 1..<20 {
+                extra.append(API.RoasterSummary(roasterId: manyID("N", index), name: "Cupmark Roastery \(index)", city: towns[index % towns.count], coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-roastery-\(index)"))
+            }
+        }
+        return API.RoasterPage(items: extra + [
+            API.RoasterSummary(roasterId: nearMeFrankfurtRoasterID, name: nearMeFrankfurtRoasterName, city: "Frankfurt (Oder)", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-frankfurt-roastery"),
             API.RoasterSummary(roasterId: nearMePotsdamRoasterID, name: nearMePotsdamRoasterName, city: "Potsdam", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-potsdam-roastery"),
             API.RoasterSummary(roasterId: nearMeLeipzigRoasterID, name: "Cupmark Leipzig Roastery", city: "Leipzig", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-leipzig-roastery"),
             API.RoasterSummary(roasterId: nearMeUnplacedRoasterID, name: nearMeUnplacedRoasterName, city: catalogueRoasterCity, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-unplaced-roastery"),
@@ -487,18 +658,56 @@ enum UITestFixtures {
         API.BeanAttributes(process: Vocabulary.Process.allCases.last, roastLevel: Vocabulary.RoastLevel.allCases.first, origin: Vocabulary.Origin.allCases.first)
     }
 
+    /// Launch argument (M14-T56), used with `-CupmarkUITestCataloguePick many`: a roaster's list holds 300 made-up
+    /// coffees instead of 12, the length of the list that froze the app in build 100.
+    static let longRoasterArgument = "-CupmarkUITestLongRoaster"
+
+    /// Launch argument (M7-T148): a hidden marker on screen shows how many picture requests the stub got for the made-up
+    /// coffees of a roaster's list (`manyPictureID`), so a UI test can see that the list asks for none.
+    static let pictureRequestsArgument = "-CupmarkUITestPictureRequests"
+
+    /// The picture of an extra coffee of a `many` list (M7-T148): a distinct id, so the stub can count its requests.
+    static func manyPictureID(_ index: Int) -> String {
+        manyID("Q", index)
+    }
+
+    /// The prefix every `manyPictureID` shares.
+    static var manyPictureIDPrefix: String {
+        String(manyPictureID(0).prefix(24))
+    }
+
+    /// The coffees of a roaster's list in a `many` launch: 12, or 300 with `longRoasterArgument` (the first is the pick's own).
+    static func roasterCoffeeCount(longList: Bool) -> Int {
+        longList ? 300 : 12
+    }
+
     /// The offered coffees of the first roaster: since contract 0.24.0 a list holds offered coffees only.
-    static func pickCoffees() -> API.CatalogueCoffeePage {
-        API.CatalogueCoffeePage(items: [
+    static func pickCoffees(many: Bool = false) -> API.CatalogueCoffeePage {
+        var extra: [API.CatalogueCoffee] = []
+        if many {
+            for index in 1..<roasterCoffeeCount(longList: ProcessInfo.processInfo.arguments.contains(longRoasterArgument)) {
+                extra.append(API.CatalogueCoffee(
+                    catalogueCoffeeId: manyID("C", index),
+                    name: "Cupmark Lot \(index)",
+                    available: true,
+                    vocabularyVersion: Vocabulary.version,
+                    prefillAttributes: pickPrefill(),
+                    imageId: manyPictureID(index),
+                    coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000001\(String(format: "%02d", index))"
+                ))
+            }
+        }
+        return API.CatalogueCoffeePage(items: [
             API.CatalogueCoffee(
                 catalogueCoffeeId: pickCoffeeID,
                 name: pickCoffeeName,
                 available: true,
                 vocabularyVersion: Vocabulary.version,
                 prefillAttributes: pickPrefill(),
+                imageId: pickPictureID,
                 coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000a1"
             ),
-        ])
+        ] + extra)
     }
 
     /// The coffee the roaster no longer offers: not in any list, but its detail is still answered (`available: false`).
@@ -514,8 +723,8 @@ enum UITestFixtures {
     }
 
     /// The coffee's detail: no bean yet.
-    static func pickCoffeeDetail(_ coffeeID: String) -> API.CatalogueCoffeeDetail? {
-        guard let coffee = (pickCoffees().items + [pickOldCoffee()]).first(where: { item in item.catalogueCoffeeId == coffeeID }) else {
+    static func pickCoffeeDetail(_ coffeeID: String, many: Bool = false) -> API.CatalogueCoffeeDetail? {
+        guard let coffee = (pickCoffees(many: many).items + [pickOldCoffee()]).first(where: { item in item.catalogueCoffeeId == coffeeID }) else {
             return nil
         }
         return API.CatalogueCoffeeDetail(
@@ -524,7 +733,60 @@ enum UITestFixtures {
             available: coffee.available,
             vocabularyVersion: coffee.vocabularyVersion,
             prefillAttributes: coffee.prefillAttributes,
-            coffeedbUrl: coffee.coffeedbUrl
+            imageId: coffee.imageId,
+            coffeedbUrl: coffee.coffeedbUrl,
+            // Only the offered coffee has the roaster's own words (M7-T119).
+            roasterDescription: coffee.catalogueCoffeeId == pickCoffeeID ? pickCoffeeDescription : nil
+        )
+    }
+
+    static let pickCoffeeDescription = "A made-up lot, picked by a made-up farm. This text stands for the words of the roaster."
+
+    /// The three coffees of the day (M7-T102, ADR 0073): the first is the pick flow's coffee (so "Add to shelf" can read
+    /// its detail and `POST /beans` answers its bean), the others are made-up. The day ends in 24 hours, so the answer
+    /// is current whenever the test runs.
+    static let dailySecondCoffeeName = "Cupmark Daily Lot Two"
+    static let dailyThirdCoffeeName = "Cupmark Daily Lot Three"
+
+    static func catalogueDaily() -> API.CatalogueDaily? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC") ?? calendar.timeZone
+        let today = calendar.dateComponents([.year, .month, .day], from: Date())
+        guard let year = today.year, let month = today.month, let day = today.day,
+              let date = API.CalendarDate(year: year, month: month, day: day),
+              let next = API.Timestamp(Date().addingTimeInterval(24 * 60 * 60)) else {
+            return nil
+        }
+        let first = API.CatalogueDailyItem(
+            coffee: pickCoffees().items[0],
+            roaster: API.RoasterSummary(roasterId: pickRoasterID, name: pickRoasterName, city: catalogueRoasterCity, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-pick-roasters")
+        )
+        let second = API.CatalogueDailyItem(
+            coffee: API.CatalogueCoffee(
+                catalogueCoffeeId: manyID("D", 2),
+                name: dailySecondCoffeeName,
+                available: true,
+                vocabularyVersion: Vocabulary.version,
+                prefillAttributes: pickPrefill(),
+                coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000b2"
+            ),
+            roaster: API.RoasterSummary(roasterId: pickSecondRoasterID, name: pickSecondRoasterName, city: "Berlin", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-second-roastery")
+        )
+        let third = API.CatalogueDailyItem(
+            coffee: API.CatalogueCoffee(
+                catalogueCoffeeId: manyID("D", 3),
+                name: dailyThirdCoffeeName,
+                available: true,
+                vocabularyVersion: Vocabulary.version,
+                prefillAttributes: API.BeanAttributes(),
+                coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-4000-8000-0000000000b3"
+            ),
+            roaster: API.RoasterSummary(roasterId: manyID("R", 3), name: "Cupmark Third Roasters", city: "Hamburg", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-third-roasters")
+        )
+        return API.CatalogueDaily(
+            date: date,
+            nextChangeAt: next,
+            coffees: [first, second, third]
         )
     }
 
@@ -600,9 +862,17 @@ enum UITestFixtures {
         )
     }
 
-    private static func brewInput(method: Vocabulary.Method, index: Int, daysAgo: Int, rated: Bool, now: Date) throws -> API.BrewInput {
-        // Whole seconds an hour before `now`, minus whole days: a valid, past timestamp.
-        let seconds = (now.timeIntervalSince1970 - 3600).rounded(.down) - Double(daysAgo * 86_400)
+    private static func brewInput(
+        method: Vocabulary.Method,
+        index: Int,
+        daysAgo: Int,
+        rated: Bool,
+        now: Date,
+        secondsAgo: Double = 3600,
+        shelfEntryID: String = UITestFixtures.shelfEntryID
+    ) throws -> API.BrewInput {
+        // Whole seconds an hour (`secondsAgo`) before `now`, minus whole days: a valid, past timestamp.
+        let seconds = (now.timeIntervalSince1970 - secondsAgo).rounded(.down) - Double(daysAgo * 86_400)
         guard let brewedAt = API.Timestamp(millisecondsSince1970: Int64(seconds) * 1000) else {
             throw FixtureError.invalid
         }
@@ -613,6 +883,19 @@ enum UITestFixtures {
             parameters: parameters(method: method, index: index),
             rating: rated ? try rating(index) : nil
         )
+    }
+
+    /// With this launch argument (M14-T16) every rated brew of the fixture has five flavour notes, a window of the
+    /// vocabulary's first seven that moves with the brew, so the rating screen has usual notes to offer. Off by
+    /// default: other tests read the two notes of the plain fixture.
+    static let usualNotesArgument = "-CupmarkUITestUsualNotes"
+
+    private static func flavourNotes(_ index: Int) -> [Vocabulary.FlavourNote] {
+        let all = Vocabulary.FlavourNote.allCases
+        guard ProcessInfo.processInfo.arguments.contains(usualNotesArgument) else {
+            return Array(all.prefix(2))
+        }
+        return Array(all.dropFirst(index % 3).prefix(RatingDraft.maxFlavourNotes))
     }
 
     /// A score for every criterion on the scale's half steps, different per brew, two flavour
@@ -627,7 +910,7 @@ enum UITestFixtures {
         let scores = try JSONDecoder().decode(API.Scores.self, from: JSONEncoder().encode(values))
         return API.Rating(
             scores: scores,
-            flavourNotes: Array(Vocabulary.FlavourNote.allCases.prefix(2)),
+            flavourNotes: flavourNotes(index),
             buyAgain: index.isMultiple(of: 2)
         )
     }

@@ -1,13 +1,16 @@
 import Foundation
 import Observation
 
-// The welcome screen (M2-T124): what the first month includes and the two ways to go on afterwards. It appears on
-// the title screen after onboarding, the first time the app is opened or a person signs in, and again at every later
-// app start until "Do not show again" is set. That choice is kept on this device only, per account; nothing is sent.
+// The welcome screen (M2-T124): what the first month includes and the two ways to go on afterwards. It appears once
+// (M14-T10, ADR 0074 d): on the home screen after onboarding, the first time the app is opened or a person signs in on
+// this device. Afterwards it is a row in Settings, in the subscription group, with the same content. That it was seen
+// is kept on this device only, per account; nothing is sent.
 
-/// "Do not show again", per account, in the app's defaults (privacy manifest reason `CA92.1`). The accounts are kept
-/// as their `AccountID` (already a hash of the sign-in's subject). Not forgotten at sign-out: it is the person's
-/// choice for this device.
+/// "The welcome was seen", per account, in the app's defaults (privacy manifest reason `CA92.1`). The accounts are kept
+/// as their `AccountID` (already a hash of the sign-in's subject). Not forgotten at sign-out.
+///
+/// The list is the one the former "Do not show again" switch wrote (the key is unchanged, no store or sync change): an
+/// account that switched it on is in the list and so has seen the welcome; it stays off for it.
 struct WelcomeSetting: @unchecked Sendable {
     // `UserDefaults` is thread-safe; the value is one list of strings.
     static let key = "welcomeHiddenAccounts"
@@ -24,17 +27,18 @@ struct WelcomeSetting: @unchecked Sendable {
         self.isOffered = isOffered
     }
 
-    private var hiddenAccounts: [String] {
+    private var seenAccounts: [String] {
         defaults.stringArray(forKey: WelcomeSetting.key) ?? []
     }
 
-    func isHidden(for account: AccountID) -> Bool {
-        hiddenAccounts.contains(account.rawValue)
+    /// Whether the welcome was shown to `account` on this device (or the account had set "Do not show again").
+    func hasSeen(_ account: AccountID) -> Bool {
+        seenAccounts.contains(account.rawValue)
     }
 
-    func setHidden(_ hidden: Bool, for account: AccountID) {
-        var accounts = hiddenAccounts.filter { stored in stored != account.rawValue }
-        if hidden {
+    func setSeen(_ seen: Bool, for account: AccountID) {
+        var accounts = seenAccounts.filter { stored in stored != account.rawValue }
+        if seen {
             accounts.append(account.rawValue)
         }
         defaults.set(accounts, forKey: WelcomeSetting.key)
@@ -70,39 +74,30 @@ enum WelcomeContent: Equatable, Sendable {
     }
 }
 
-/// The welcome's state on the title screen. One model per title screen, which is made anew at every app start and at
-/// every sign-in, so it is offered once each time.
+/// The welcome's state: whether it is due on the home screen, and what it says of the first month. The home screen
+/// makes one for the signed-in account; the Settings row makes one without an account, which is never due and only
+/// reads the content.
 @MainActor
 @Observable
 final class WelcomeModel {
-    let account: AccountID
+    let account: AccountID?
     private(set) var content: WelcomeContent = .unknown
-    /// "Do not show again" is set for this account.
-    private(set) var doNotShowAgain: Bool
-    /// The screen was offered since this model was made.
-    private(set) var wasOffered = false
     @ObservationIgnored private let setting: WelcomeSetting
 
-    init(account: AccountID, setting: WelcomeSetting = .standard) {
+    init(account: AccountID?, setting: WelcomeSetting = .standard) {
         self.account = account
         self.setting = setting
-        doNotShowAgain = setting.isHidden(for: account)
     }
 
-    /// True once, when the screen should appear now: offered on this device, not set to hide for this account, and not
-    /// offered yet since this start or sign-in. The caller checks that nothing else is in front (a brew, a pushed
-    /// screen, another sheet).
+    /// True once per account on this device, when the screen should appear now: offered on this device and not seen
+    /// yet. The answer is kept at once, so a later start, a later sign-in and a return to the home screen get false.
+    /// The caller checks that nothing else is in front (a brew, a pushed screen, another sheet) before it asks.
     func offerIfDue() -> Bool {
-        guard setting.isOffered, !wasOffered, !setting.isHidden(for: account) else {
+        guard setting.isOffered, let account, !setting.hasSeen(account) else {
             return false
         }
-        wasOffered = true
+        setting.setSeen(true, for: account)
         return true
-    }
-
-    func setDoNotShowAgain(_ value: Bool) {
-        setting.setHidden(value, for: account)
-        doNotShowAgain = value
     }
 
     /// Reads the entitlement the provider knows, without a request. A server provider without an answer yet gives

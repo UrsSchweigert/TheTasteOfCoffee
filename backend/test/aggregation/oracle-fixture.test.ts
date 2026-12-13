@@ -76,14 +76,14 @@ describe('oracle fixture: 8 users, 4 beans, 2 methods, 39 brews', () => {
   it('a wrong per-method weight changes an order, and a wrong per-band weight changes an order (the fixture can tell them apart)', () => {
     const right = oracle(fixtureInput);
     const listOf = (r: ReturnType<typeof oracle>, key: string): readonly string[] => must(r.rankings.find((l) => facetKey(l.facet) === key)).bean_ids;
-    expect(listOf(right, 'method/v60')).toEqual(['beanB', 'beanA', 'beanD']);
+    expect(listOf(right, 'method/v60')).toEqual(['beanB', 'beanA', 'beanD', 'beanC']);
     // Method groups taken from the bean level (840 for u1's two v60 cups): A's v60 mean 216,720 / 14,280 = 15.18 passes B (15.00).
-    expect(listOf(oracle(fixtureInput, { methodWeights: 'bean' }), 'method/v60')).toEqual(['beanA', 'beanB', 'beanD']);
+    expect(listOf(oracle(fixtureInput, { methodWeights: 'bean' }), 'method/v60')).toEqual(['beanA', 'beanB', 'beanD', 'beanC']);
     expect(listOf(right, 'price_band/from_15_to_30')).toEqual(['beanA', 'beanD', 'beanB']);
     // Band groups taken from the bean level: D's band mean 174,720 / 11,760 = 14.86 falls behind B (15.00).
     expect(listOf(oracle(fixtureInput, { bandWeights: 'bean' }), 'price_band/from_15_to_30')).toEqual(['beanA', 'beanB', 'beanD']);
     // rebuild() takes the right groups.
-    expect(listOf(result, 'method/v60')).toEqual(['beanB', 'beanA', 'beanD']);
+    expect(listOf(result, 'method/v60')).toEqual(['beanB', 'beanA', 'beanD', 'beanC']);
     expect(listOf(result, 'price_band/from_15_to_30')).toEqual(['beanA', 'beanD', 'beanB']);
   });
 

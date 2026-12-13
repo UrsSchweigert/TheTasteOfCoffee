@@ -3,9 +3,11 @@
 // the read Lambda stays read-only. The routes here, all POST:
 //   /admin/bean_states, /admin/thresholds, /admin/placements,
 //   /admin/proposal_decisions, /admin/overrides
-// each with a `/dry_run` twin. The brand link, curated, contributor and
-// contribution-rejection writes of the same contract belong to M7 and M8; an
-// unrouted path is 404.
+// each with a `/dry_run` twin. The brand link and contributor writes of the same
+// contract belong to M7 and M8-T12; an unrouted path is 404.
+//
+// The curated routes (M8-T10; ADR 0069), each with a `/dry_run` twin: /admin/curated_makers,
+// /admin/curated_entries, /admin/curated_publications, /admin/contribution_rejections.
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
@@ -34,6 +36,14 @@ import {
   AppliedSchema,
   BeanStateChangeConfirmedSchema,
   BeanStateChangeSchema,
+  ContributionRejectionConfirmedSchema,
+  ContributionRejectionSchema,
+  CuratedEntryEditConfirmedSchema,
+  CuratedEntryEditSchema,
+  CuratedMakerEditConfirmedSchema,
+  CuratedMakerEditSchema,
+  CuratedPublicationConfirmedSchema,
+  CuratedPublicationSchema,
   DryRunSchema,
   OverrideConfirmedSchema,
   OverrideSchema,
@@ -143,6 +153,35 @@ const ROUTES: readonly Route[] = [
     { dry: OverrideSchema, confirmed: OverrideConfirmedSchema },
     { dry: (store, operator, body, binding) => store.dryRunOverride(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyOverride(operator, body, id, binding) },
   ),
+  // M8-T10 (ADR 0069): curated makers, entry drafts, publications and the rejection of a submission.
+  ...route(
+    'adminSaveCuratedMaker',
+    '/admin/curated_makers',
+    'curated_maker',
+    { dry: CuratedMakerEditSchema, confirmed: CuratedMakerEditConfirmedSchema },
+    { dry: (store, operator, body, binding) => store.dryRunCuratedMaker(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyCuratedMaker(operator, body, id, binding) },
+  ),
+  ...route(
+    'adminSaveCuratedEntry',
+    '/admin/curated_entries',
+    'curated_entry',
+    { dry: CuratedEntryEditSchema, confirmed: CuratedEntryEditConfirmedSchema },
+    { dry: (store, operator, body, binding) => store.dryRunCuratedEntry(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyCuratedEntry(operator, body, id, binding) },
+  ),
+  ...route(
+    'adminPublishCuratedEntry',
+    '/admin/curated_publications',
+    'curated_publication',
+    { dry: CuratedPublicationSchema, confirmed: CuratedPublicationConfirmedSchema },
+    { dry: (store, operator, body, binding) => store.dryRunCuratedPublication(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyCuratedPublication(operator, body, id, binding) },
+  ),
+  ...route(
+    'adminRejectContribution',
+    '/admin/contribution_rejections',
+    'contribution_rejection',
+    { dry: ContributionRejectionSchema, confirmed: ContributionRejectionConfirmedSchema },
+    { dry: (store, operator, body, binding) => store.dryRunContributionRejection(operator, body, binding), apply: (store, operator, body, id, binding) => store.applyContributionRejection(operator, body, id, binding) },
+  ),
 ];
 
 /** The routes' operation ids, for the structural tests. */
@@ -153,10 +192,13 @@ function answerOf(result: DryRunResult | ApplyResult): Outcome {
   if (result.kind === 'invalid') return { result: empty(400) };
   if (result.kind === 'refused') return { result: empty(409) };
   const body =
-    'confirmationId' in result ? { confirmation_id: result.confirmationId, expires_at: result.expiresAt, effect: result.effect } : { audit_id: result.auditId };
+    'confirmationId' in result
+      ? { confirmation_id: result.confirmationId, expires_at: result.expiresAt, effect: result.effect }
+      : { audit_id: result.auditId, ...(result.createdId === undefined ? {} : { created_id: result.createdId }) };
   const parsed = ('confirmationId' in result ? DryRunSchema : AppliedSchema).safeParse(body);
-  // An answer that does not fit its own contract is a bug; it is never sent.
-  return parsed.success ? { result: json(200, parsed.data) } : { result: empty(500), error: 'ResponseInvalid' };
+  // An answer that does not fit its own contract is a bug; it is never sent. The write stands even if photos could not be deleted: the log names it.
+  if (!parsed.success) return { result: empty(500), error: 'ResponseInvalid' };
+  return 'photosLeft' in result ? { result: json(200, parsed.data), error: 'PhotoDeletionIncomplete' } : { result: json(200, parsed.data) };
 }
 
 function errorName(error: unknown): string {

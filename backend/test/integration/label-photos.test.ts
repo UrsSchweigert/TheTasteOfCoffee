@@ -147,7 +147,15 @@ describe.skipIf(!local.reachable)('label photos on DynamoDB Local', () => {
       createdAt: clock.toISOString(),
     });
     const beanPhoto = await item(beanLabelPhotoKey(beanId, photoId));
-    expect(beanPhoto).toEqual({ ...beanLabelPhotoKey(beanId, photoId), type: 'BEAN_LABEL_PHOTO', photoId, createdAt: clock.toISOString() });
+    expect(beanPhoto).toEqual({
+      ...beanLabelPhotoKey(beanId, photoId),
+      type: 'BEAN_LABEL_PHOTO',
+      photoId,
+      createdAt: clock.toISOString(),
+      // M8-T10: the admin photo route finds a label photo by its id through this index key.
+      gsi1pk: `LABEL_PHOTO#${photoId}`,
+      gsi1sk: clock.toISOString(),
+    });
     expect(JSON.stringify(beanPhoto)).not.toContain(ALICE_SUB);
     expect(await item(labelPhotoCountKey(alice, beanId))).toMatchObject({ type: 'BEAN_PHOTOS', beanId, photos: 1 });
     // M1-T6: export finds the photo under PHOTO#; deletion also under PHOTO_PENDING# and BEANPHOTOS#.

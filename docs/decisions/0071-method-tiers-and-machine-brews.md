@@ -4,6 +4,7 @@
 - Status: accepted (lead, ADR 0014, on his recommendation; the owner answered both questions on 2026-12-07; no cloud cost, no new resource)
 - Decided by: owner (the request and the two answers below); lead (the design, ADR 0014)
 - Amends: ADR 0021 (field rules of the machine methods, one new method), ADR 0047 point 8 (what the ranges show for a machine method). Vocabulary v6 is not edited; the change is v7.
+- 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
 
 ## Context
 
@@ -163,3 +164,26 @@ None. No new resource, no new table, Lambda or fixed fee (invariant 5). The nigh
 4. Whether `pod_machine` needs a pod system choice (capsule family, for example). It would need a closed list; not now.
 5. Whether the amount steps should carry a millilitre hint ("espresso about 40 ml"). It would be an app string, never a stored value; not now.
 6. The owner's check of the wheel step names on his own machine (M9-T11).
+
+## Addendum M9-T4 (2026-12-08): store, sync and the rules of a brew's own version
+
+Decided by the builder of M9-T4 within this ADR (ADR 0014); no cost, no contract change.
+
+1. **Store.** Local schema version 11 adds the two wheel ids to a brew and a recipe (lightweight migration). The outbox and the pull carry them like any other brew value.
+2. **The app's vocabulary pin stays at 6 until M9-T6.** Lifting it changes screens (the picker gains `pod_machine`, the fully automatic form loses its grams) before the wheels exist, and M9-T4 is store and sync only. The wheel enums are API-local types until then.
+3. **Rules by version in the app.** The generator emits the field rules of every published version (`Vocabulary.fieldRulesByVersion`), whatever the pin. A field whose pick list a version lacks is allowed with no method of that version.
+4. **Which version a copy is written with.** A repeat, a recipe kept from a brew, and a rating write the values with the app's version when its rules allow them; otherwise with the newest older version that allows them and has the same score scale. So a v6 `fully_automatic` brew with grams stays v6 with its grams (point 5 above), also when it is rated again: before this task a rating always moved the brew to the app's version, which the server would refuse for such a brew under v7. A brew of v1 to v5 with grams on a machine method is written as v6 by the same rule. A method change in the form starts again on the app's version.
+5. **Rating ids on an older brew.** A brew that stays on v6 is rated with the app's criteria and notes. This is sound while the rating vocabulary of the two versions is the same (v6 and v7 are); a later version that changes the rating lists has to decide this again.
+6. **Old builds.** A build without schema 11 (0.24.0 and earlier) that changes a wheel brew sends it without the wheels, and they are gone (the `PUT` replaces the item). Stated in docs/05 and the iOS README as the release note. Not prevented: the server cannot tell an old build from a person who cleared the wheels.
+
+## Addendum M9-T5 to M9-T7 (2026-12-08): the pin lifted, the first wheel positions, how the wheels look
+
+Decided by the builder of the app tasks within this ADR (ADR 0014); no cost, no contract, store or sync change beyond M9-T4.
+
+1. **The pin is lifted to 7 (M9-T6).** The dev deploy of M9-T3 ran: the Deploy workflow for commit 65639a0 (#390) finished its job "deploy dev" with success on 2026-12-07, and later dev deploys succeeded too. This was read from the workflow record; the dev API was not called for it. In the batch the pin is the first commit, because the method order and tier (M9-T5) come from the v7 types.
+2. **First positions of the wheels (supersedes the last paragraph of point 4, "they show no step").** The owner asked on 2026-12-08 for first values for the machine methods ("Vollautomat does not seem to have a reference, please infer"). The reference set (`contracts/reference/recipes.v1.json`) has no recipe for `fully_automatic` or `pod_machine`, so there is no published value to take. In a blank form (the bag has no brew to copy) both wheels start at the middle step of their lists by `order` (`medium`, `coffee`), through the same seeding path as the other methods. This is an inference of ours, not a published or measured value; it is stated as such in docs/04 and nothing on screen calls it a recommendation. A wheel the person set or cleared and a copied brew are never overwritten. No gram and no water temperature is set for a machine method: there is no source, and none is invented. Moka pot and espresso (portafilter) already have their first values from the reference recipes (ADR 0034, addendum M14-T33).
+3. **A method change in a copied form sets no wheel.** A form that copies a brew is never seeded (the rule of M14-T4). So a repeat of an espresso brew whose method is changed to a machine method shows both wheels as "Not set" until they are picked. Kept as the existing rule; whether the middle step should apply there too is a question for the phone check (M9-T11). The other way round, the bag screen's "Add Brew" opens a blank form with the bag's last method (M14-T36), so after a "Strong, Long" brew its wheels start at the middle step again, like the reference values of every other method there; "Repeat Last Brew", the home Add Brew pill and a recipe copy the previous positions. Also a question for M9-T11, not changed here.
+4. **The wheels are two menu pick lists**, like milk and water type, each with "Not set" and the five steps in `order`: one tap opens, one tap picks, VoiceOver reads the title and the step. Not the spinning wheel style, which is taller, needs a drag and has no place for "Not set". "Wheel" stays the name of the fields.
+5. **Setters are guarded.** `BrewDraft` takes dose, water and grind only for a method whose rules allow them, and a wheel only for a machine method, by the rules of the draft's own vocabulary version (so a v6 fully automatic brew keeps its grams).
+6. **Where the steps are shown (M9-T7).** The last brew and the recipes on the bag screen, the bag's brew list (a line under the method, new: the list showed no parameters before) and the photo viewer's details show "Strong, Long" where another brew shows dose and ratio. The labels are the vocabulary's as they are (capitalised), put together by one catalogue string. The shelf tile shows no brew parameters for any method, so nothing changed there.
+7. **The settings of point 2** are two keys in the app's `UserDefaults` (a flag and a list of method ids); the privacy manifest already declares the access (CA92.1). No request carries them (test).

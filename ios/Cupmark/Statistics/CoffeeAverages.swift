@@ -110,6 +110,71 @@ extension CoffeeAverages {
     }
 }
 
+// MARK: - The diagram of the shown choice (M2-T182)
+
+extension CoffeeAveragesShown {
+    /// Whether the bag screen shows the criteria diagram for this choice: with a rated brew and at least
+    /// `CriteriaRadarGeometry.minimumAxes` criteria with a value. Below that there is none, and "My brews" shows the
+    /// bars directly (`CriteriaDiagramPlacement`).
+    var offersDiagram: Bool {
+        ratedBrews > 0 && rows.count >= CriteriaRadarGeometry.minimumAxes
+    }
+
+    /// The axes of the diagram, nil when it is not offered. The numbers are the rows' own, so the diagram and the
+    /// bars cannot differ:
+    /// - the own value of an axis is its row's mean;
+    /// - the community point of an axis is its row's community mean (`CoffeeAverages.withCommunity`: only what the
+    ///   server returned, and only on the rows of all methods);
+    /// - the reference range of an axis is `references`, left out on an axis whose community point is drawn (the
+    ///   bars' rule: community replaces reference per row). The community shape needs `minimumAxes` points; with
+    ///   fewer (a free read holds the overall only) it is not drawn and every range stays.
+    func radarAxes(
+        labels: (Vocabulary.Criterion) -> String,
+        references: (Vocabulary.Criterion) -> ReferenceSpread? = { _ in nil }
+    ) -> [CriteriaRadarAxis]? {
+        guard offersDiagram else {
+            return nil
+        }
+        var community: [Vocabulary.Criterion: Double] = [:]
+        for row in rows {
+            if let value = row.community {
+                community[row.criterion] = value.mean
+            }
+        }
+        let drawsCommunity = community.count >= CriteriaRadarGeometry.minimumAxes
+        return CriteriaRadarAxis.axes(
+            rows: rows,
+            labels: labels,
+            references: { criterion in
+                drawsCommunity && community[criterion] != nil ? nil : references(criterion)
+            },
+            community: drawsCommunity ? community : [:]
+        )
+    }
+}
+
+// MARK: - Where the diagram stands (M2-T198)
+
+/// Where the criteria diagram of a stored bag stands (M2-T198, owner 2026-12-08): directly under the action button bar
+/// of the bag screen, in a card of its own, outside every group that can be closed; or nowhere, when the shown
+/// choice offers none (no rated brew, or fewer than three criteria with a value). The group "My brews" never draws
+/// it: it keeps the chips, the count and the bars.
+enum CriteriaDiagramPlacement: Equatable {
+    /// A card directly under the action button bar.
+    case underActions
+    /// No diagram on the screen.
+    case none
+
+    /// The place for the averages `averages` as `choice` shows them; `isStoredBag` is false while a bag is added or
+    /// its screen closes (no action bar, so no diagram).
+    static func place(_ averages: CoffeeAverages, choice: CoffeeAveragesChoice, isStoredBag: Bool) -> CriteriaDiagramPlacement {
+        guard isStoredBag, averages.shown(for: choice).offersDiagram else {
+            return .none
+        }
+        return .underActions
+    }
+}
+
 extension StatisticsRules {
     /// The averages of the rated brews of the shelf entry `shelfEntry` (M2-T44):
     /// - a brew counts if it belongs to that entry (not to another bag of the same bean), has

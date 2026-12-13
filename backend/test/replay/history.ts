@@ -53,7 +53,7 @@ export function generateHistory(seed: number): History {
   const users = Array.from({ length: USERS }, (_, i) => sub(i + 1));
   const beanIds = Array.from({ length: BEANS }, (_, i) => ulid(i + 1));
   const beans = genBeans(rng, beanIds, 0.85);
-  // Popular beans first, so that many beans reach 5 raters and many do not.
+  // Popular beans first, so that many beans reach 3 raters and many do not.
   const popularBean = (): string => beanIds[Math.floor(rng.next() ** 3 * BEANS)] ?? ulid(1);
 
   const events: HistoryEvent[] = [];

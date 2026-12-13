@@ -22,10 +22,9 @@ enum OnboardingDecision: Equatable, Sendable {
     case done
 }
 
-/// The pages of onboarding, in order: a few intro pages, then the consent (D1, ADR 0017).
+/// The pages of onboarding, in order: one intro page (M14-T21; it was two), then the consent (D1, ADR 0017).
 enum OnboardingPage: Int, CaseIterable, Sendable {
-    case log
-    case privateLog
+    case intro
     case consent
 
     var next: OnboardingPage? { OnboardingPage(rawValue: rawValue + 1) }

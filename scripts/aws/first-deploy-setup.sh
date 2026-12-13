@@ -18,8 +18,9 @@
 #      (IN_SYNC), `cdk diff`, `cdk deploy` (the tag), then tags and termination protection;
 #   4. a summary to paste into the issues.
 #
-# It never deletes anything, and it changes only CupmarkBoundary and CupmarkCfnExecution
-# (through apply-guardrails.sh, which also re-runs the cupmark bootstrap unchanged), the
+# It never deletes anything, and it changes only CupmarkBoundary, CupmarkCfnExecution and
+# CupmarkCfnExecutionExtra (through apply-guardrails.sh, which also attaches the latter to
+# the cupmark bootstrap's execution role and re-runs the cupmark bootstrap), the
 # trust of CupmarkGitHubDeploy and the stack cupmark-github-oidc. Running it again is safe:
 # each step checks first and skips what is already done. Account ids are masked in every
 # line except the assumed identity. Synth output goes to a temporary directory.
@@ -113,7 +114,7 @@ guard_args=()
 [[ $APPLY -eq 1 ]] && guard_args=(--apply)
 # ${arr[@]+"${arr[@]}"}: macOS bash 3.2 treats an empty array as unbound under set -u.
 "$HERE/apply-guardrails.sh" ${guard_args[@]+"${guard_args[@]}"} 2>&1 | mask || die "apply-guardrails.sh failed; see its output above"
-if [[ $APPLY -eq 1 ]]; then note "#45: guardrails applied (CupmarkBoundary, CupmarkCfnExecution)"; else note "#45: guardrails dry run"; fi
+if [[ $APPLY -eq 1 ]]; then note "#45: guardrails applied (CupmarkBoundary, CupmarkCfnExecution, CupmarkCfnExecutionExtra)"; else note "#45: guardrails dry run"; fi
 
 # ---------------------------------------------------------------------------------------
 step 2 "Trust of $ROLE (#46, the AWS part)"

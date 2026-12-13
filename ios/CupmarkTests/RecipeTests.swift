@@ -227,8 +227,11 @@ final class RecipeTests: XCTestCase {
         let flow = try flow(entry, .blank, store)
 
         XCTAssertNil(flow.form.failure)
-        XCTAssertEqual(flow.form.draft.method, try parameters().method, "only the method is preselected")
-        XCTAssertNil(flow.form.draft.doseDg)
+        XCTAssertEqual(flow.form.draft.method, try parameters().method, "the method is preselected")
+        XCTAssertEqual(flow.form.startedFrom, .blank)
+        // Nothing of the brew is copied; the values are the method's reference (M14-T36, `BrewReferenceSeedTests`).
+        XCTAssertNil(flow.form.draft.grinder)
+        XCTAssertNil(flow.form.draft.brewTimeS)
     }
 
     // MARK: - Keeping a brew as a recipe
@@ -522,7 +525,7 @@ final class RecipeTests: XCTestCase {
         draft.setValue(4.5, of: .grind)
         let summary = BrewSummary(draft)
 
-        let details = summary.details(locale: english) { special in special.rawValue }
+        let details = summary.details(locale: english, machine: { _ in "steps" }, special: { special in special.rawValue })
 
         XCTAssertEqual(summary.method, try StoreFixtures.first(Vocabulary.Method.self))
         XCTAssertEqual(details, [
@@ -535,7 +538,7 @@ final class RecipeTests: XCTestCase {
         XCTAssertTrue(details[0].contains("18"))
         XCTAssertTrue(details[3].contains("4.5"))
         // One line, joined with the catalogue's separator: no conjunction between values.
-        let line = summary.detailLine(locale: english) { special in special.rawValue }
+        let line = summary.detailLine(locale: english, machine: { _ in "steps" }, special: { special in special.rawValue })
         XCTAssertEqual(line, details.joined(separator: L10n.recipeSummarySeparator))
         XCTAssertFalse(L10n.recipeSummarySeparator.trimmingCharacters(in: .whitespaces).isEmpty)
         XCTAssertEqual(line.components(separatedBy: L10n.recipeSummarySeparator), details)
@@ -545,9 +548,9 @@ final class RecipeTests: XCTestCase {
         var sparse = BrewDraft(method: try XCTUnwrap(Vocabulary.Method.allCases.first { method in method.allows(.waterTempSpecial) }))
         if let special = Vocabulary.WaterTempSpecial.allCases.first {
             sparse.chooseTemperature(.special(special), seed: nil)
-            XCTAssertEqual(BrewSummary(sparse).details(locale: english) { _ in "label" }, ["label"])
+            XCTAssertEqual(BrewSummary(sparse).details(locale: english, machine: { _ in "steps" }, special: { _ in "label" }), ["label"])
         }
-        XCTAssertEqual(BrewSummary(BrewDraft()).details(locale: english) { _ in "label" }, [])
+        XCTAssertEqual(BrewSummary(BrewDraft()).details(locale: english, machine: { _ in "steps" }, special: { _ in "label" }), [])
     }
 
     func testARecipeWithAnUnknownMethodIsListedWithoutOne() throws {

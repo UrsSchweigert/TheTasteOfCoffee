@@ -14,7 +14,7 @@ import Observation
 @Observable
 final class OnboardingModel {
     let store: AccountStore
-    private(set) var page: OnboardingPage = .log
+    private(set) var page: OnboardingPage = .intro
     /// The consent page's agree control. Off until the user turns it on.
     var agrees = false
     /// True once the profile is stored (or one existed already).
@@ -29,7 +29,7 @@ final class OnboardingModel {
         self.preferredLanguages = preferredLanguages
     }
 
-    /// 1-based position, for "Step 1 of 3".
+    /// 1-based position, for "Step 1 of 2".
     var stepNumber: Int { page.rawValue + 1 }
     var stepCount: Int { OnboardingPage.allCases.count }
 

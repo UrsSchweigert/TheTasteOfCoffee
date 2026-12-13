@@ -1,0 +1,749 @@
+{
+  "kind": "dialin_rules",
+  "version": 1,
+  "vocabulary_version": 7,
+  "note": "Which change to try first, per method, when a brew is rated too high or too low on a criterion. Ids only, no text, no ratings, no community data. The phrases live in the app's string catalogue.",
+  "directions": [
+    "too_high",
+    "too_low"
+  ],
+  "changes": [
+    {
+      "id": "grind_finer",
+      "field": "grind_normalised",
+      "effect": "decrease"
+    },
+    {
+      "id": "grind_coarser",
+      "field": "grind_normalised",
+      "effect": "increase"
+    },
+    {
+      "id": "water_hotter",
+      "field": "water_temp_c",
+      "effect": "increase"
+    },
+    {
+      "id": "water_cooler",
+      "field": "water_temp_c",
+      "effect": "decrease"
+    },
+    {
+      "id": "time_longer",
+      "field": "brew_time_s",
+      "effect": "increase"
+    },
+    {
+      "id": "time_shorter",
+      "field": "brew_time_s",
+      "effect": "decrease"
+    },
+    {
+      "id": "dose_more",
+      "field": "dose_dg",
+      "effect": "increase"
+    },
+    {
+      "id": "dose_less",
+      "field": "dose_dg",
+      "effect": "decrease"
+    }
+  ],
+  "rules": {
+    "espresso": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      }
+    ],
+    "moka_pot": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "time_longer"
+        ]
+      }
+    ],
+    "v60": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      }
+    ],
+    "chemex": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      }
+    ],
+    "kalita": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      }
+    ],
+    "batch_filter": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "water_hotter"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "water_cooler"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "water_cooler"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter"
+        ]
+      }
+    ],
+    "aeropress": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      }
+    ],
+    "french_press": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      }
+    ],
+    "cold_brew": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "time_longer"
+        ]
+      }
+    ],
+    "cezve": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "time_longer"
+        ]
+      }
+    ],
+    "siphon": [
+      {
+        "criterion": "acidity",
+        "direction": "too_high",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "acidity",
+        "direction": "too_low",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_high",
+        "changes": [
+          "grind_coarser",
+          "water_cooler",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "bitterness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_low",
+        "changes": [
+          "dose_more",
+          "grind_finer",
+          "time_longer"
+        ]
+      },
+      {
+        "criterion": "body",
+        "direction": "too_high",
+        "changes": [
+          "dose_less",
+          "grind_coarser",
+          "time_shorter"
+        ]
+      },
+      {
+        "criterion": "sweetness",
+        "direction": "too_low",
+        "changes": [
+          "grind_finer",
+          "water_hotter",
+          "time_longer"
+        ]
+      }
+    ],
+    "fully_automatic": [],
+    "pod_machine": []
+  }
+}

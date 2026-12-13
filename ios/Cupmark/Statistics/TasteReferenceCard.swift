@@ -77,29 +77,14 @@ struct TasteReferenceCard: View {
                 .foregroundStyle(Theme.textPrimary)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.trailing, showsInfo ? 44 : 0)
-            if match.isStandardRobusta {
-                Text(L10n.referenceStandardRobusta)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Theme.textPrimary)
-            }
             if match.assumedArabica {
-                // No species is set: said first, in words, and read by VoiceOver with the rest of the summary.
+                // No species is set: said first, in two words, and read by VoiceOver with the rest of the summary. Why,
+                // and how to replace it, is behind the info icon (M2-T183).
                 Text(L10n.referenceAssumedArabica)
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.textPrimary)
-                Text(L10n.referenceAssumedHint)
-                    .font(.footnote)
-                    .foregroundStyle(Theme.textPrimary)
-                if speciesCanBeSet {
-                    Text(L10n.referenceAssumedSetHint)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.textPrimary)
-                }
             }
             Text(verbatim: caption)
-                .font(.footnote)
-                .secondaryText()
-            Text(L10n.referenceLegend)
                 .font(.footnote)
                 .secondaryText()
         }
@@ -109,9 +94,27 @@ struct TasteReferenceCard: View {
         .accessibilityIdentifier("reference-card")
         .overlay(alignment: .topTrailing) {
             if showsInfo {
-                InfoButton(L10n.referenceNote, identifier: "info-reference-note", subject: L10n.referenceLabel)
+                InfoButton(L10n.referenceNote, identifier: "info-reference-note", subject: L10n.referenceLabel, more: TasteReferenceCard.infoNotes(for: match, speciesCanBeSet: speciesCanBeSet))
             }
         }
+    }
+
+    /// The notes of the card that are behind its info icon, under the note of what the numbers are (M2-T183; they
+    /// stood on the card): that it is the standard robusta reference, why arabica is assumed and how to replace it,
+    /// and how to read the band. Only the heading, what matched and the ranges stay in the open.
+    static func infoNotes(for match: TasteReferenceMatch, speciesCanBeSet: Bool) -> [LocalizedStringKey] {
+        var notes: [LocalizedStringKey] = []
+        if match.isStandardRobusta {
+            notes.append(L10n.referenceStandardRobusta)
+        }
+        if match.assumedArabica {
+            notes.append(L10n.referenceAssumedHint)
+            if speciesCanBeSet {
+                notes.append(L10n.referenceAssumedSetHint)
+            }
+        }
+        notes.append(L10n.referenceLegend)
+        return notes
     }
 
     /// Which group matched, by its level: it never names an origin or a process that did not match.
@@ -259,7 +262,7 @@ struct TasteReferenceSection: View {
     var body: some View {
         if let match = TasteReferenceSet.bundled.match(for: query) {
             if collapsible {
-                CollapsibleFormSection(title: L10n.referenceLabel, identifier: "form-reference", info: InfoSpec(L10n.referenceNote, identifier: "info-reference-note")) {
+                CollapsibleFormSection(title: L10n.referenceLabel, identifier: "form-reference", info: InfoSpec(L10n.referenceNote, identifier: "info-reference-note", more: TasteReferenceCard.infoNotes(for: match, speciesCanBeSet: speciesCanBeSet))) {
                     TasteReferenceCard(match: match, vocabulary: vocabulary, language: language, showsRanges: true, speciesCanBeSet: speciesCanBeSet, showsRoastScale: false, showsInfo: false)
                 }
             } else {

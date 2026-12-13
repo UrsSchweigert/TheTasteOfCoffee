@@ -120,10 +120,11 @@ describe('the status and the parts', () => {
     expect(response.result.body).not.toMatch(FORBIDDEN);
   });
 
-  it('a part is served at exactly 5 raters of its own and withheld at 4, whatever the others and the group hold', async () => {
+  it('a part is served at 3 and 4 raters of its own and withheld at 2, whatever the others and the group hold', async () => {
     for (const [raters, expected] of [
-      [4, undefined],
-      [5, { low: 140, high: 160 }],
+      [2, undefined],
+      [3, { low: 140, high: 160 }],
+      [4, { low: 140, high: 160 }],
     ] as const) {
       const w = world();
       w.entitle('trial');
@@ -136,19 +137,19 @@ describe('the status and the parts', () => {
     }
   });
 
-  it('the group needs 5 raters too: 4 raters give not_enough_ratings even when every part claims 40', async () => {
+  it('the group needs 3 raters too: 2 raters give not_enough_ratings even when every part claims 40', async () => {
     const w = world();
     w.entitle('trial');
-    w.put(top(4, { ratio: 40, temp: 40 }));
+    w.put(top(2, { ratio: 40, temp: 40 }));
     const response = await w.get();
     expect(response.body).toEqual({ status: 'not_enough_ratings' });
     expect(response.result.body).toBe('{"status":"not_enough_ratings"}');
   });
 
-  it('every part below 5 is not_enough_ratings, with no field', async () => {
+  it('every part below 3 is not_enough_ratings, with no field', async () => {
     const w = world();
     w.entitle('trial');
-    w.put(top(40, { ratio: 4, temp: 1 }));
+    w.put(top(40, { ratio: 2, temp: 1 }));
     expect((await w.get()).body).toEqual({ status: 'not_enough_ratings' });
   });
 
@@ -417,10 +418,11 @@ describe('the wheel steps of a machine method (M9-T3, ADR 0071 point 6.3)', () =
     expect(response.result.body).not.toMatch(FORBIDDEN);
   });
 
-  it('a wheel is served at exactly 5 raters of its own and withheld at 4; the other stays', async () => {
+  it('a wheel is served at 3 and 4 raters of its own and withheld at 2; the other stays', async () => {
     for (const [strength, expected] of [
-      [4, undefined],
-      [5, 'mild'],
+      [2, undefined],
+      [3, 'mild'],
+      [4, 'mild'],
     ] as const) {
       const w = world();
       w.entitle('trial');
@@ -431,8 +433,8 @@ describe('the wheel steps of a machine method (M9-T3, ADR 0071 point 6.3)', () =
     }
   });
 
-  it('4 raters of the group, or no item, or both wheels below 5, give not_enough_ratings with no field', async () => {
-    for (const item of [machine('pod_machine', 4, { strength: 40, amount: 40 }), machine('pod_machine', 40, { strength: 4, amount: 4 })]) {
+  it('2 raters of the group, or no item, or both wheels below 3, give not_enough_ratings with no field', async () => {
+    for (const item of [machine('pod_machine', 2, { strength: 40, amount: 40 }), machine('pod_machine', 40, { strength: 2, amount: 2 })]) {
       const w = world();
       w.entitle('trial');
       w.put(item);

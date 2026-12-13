@@ -14,7 +14,10 @@
 // beans from a catalogue coffee keep their kept name. The pictures of CoffeeDB
 // coffees (M7-T93) are off unless PICTURES_BUCKET is a usable bucket and
 // PICTURES_SWITCH_PARAMETER names a parameter whose value is exactly `on`; off,
-// `image_id` is left out and GET /catalogue_pictures/{image_id} is 404. "New today"
+// `image_id` is left out and GET /catalogue_pictures/{image_id} is 404. The
+// roaster's description on the coffee page (M7-T116) is off unless
+// DESCRIPTIONS_SWITCH_PARAMETER (read by the lookup) names a parameter whose
+// value is exactly `on`. "New today"
 // (M7-T100, GET /catalogue_daily) is off (503) unless COFFEEDB_DAILY_SWITCH_PARAMETER
 // names a parameter whose value is exactly `on` and the lookup is on too.
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
@@ -28,7 +31,7 @@ import { cognitoUserDirectory } from '../account/user-pool.ts';
 import type { AccountDeletionConfig } from '../api/account.ts';
 import { feedbackLimitFromEnv } from '../api/feedback.ts';
 import { placementCapFromEnv } from '../api/placement-events.ts';
-import { ENV, cursorSignerFromParameterStore, lookupCapFromEnv } from '../api/config.ts';
+import { ENV, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
 import { environmentsFromEnv, productsFromEnv } from '../api/subscription.ts';
@@ -42,12 +45,14 @@ import { createDailyService } from '../coffeedb/daily.ts';
 import { coffeeDbLookupFromEnvironment } from '../coffeedb/lookup.ts';
 import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, dailySwitch, picturesSwitch } from '../coffeedb/switch.ts';
 import { createPictureFetcher } from '../pictures/fetcher.ts';
+import { functionMemoryMb } from '../pictures/image.ts';
 import { createPictureService } from '../pictures/service.ts';
+import type { PictureServiceOptions } from '../pictures/service.ts';
 import { s3PictureStorage } from '../pictures/store.ts';
 import { CoffeeDbStore } from '../repository/coffeedb-store.ts';
 import { AggregateRepository, AuditRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
 
-let api: ((event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>) | undefined;
+type Api = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>;
 
 function optionalImages(s3: S3Client): Pick<ApiDependencies, 'catalogueImages' | 'labelPhotos'> {
   const bucket = process.env[ENV.photoBucket];
@@ -72,7 +77,25 @@ function accountDeletion(s3: S3Client): AccountDeletionConfig {
   };
 }
 
-function build(): typeof api {
+/** What the picture function (pictures.ts, ADR 0090) changes: the fetcher and the tile maker. */
+export interface PictureOverrides {
+  readonly fetch?: PictureServiceOptions['fetch'];
+  readonly makeTile?: PictureServiceOptions['makeTile'];
+}
+
+/** `dailyCap` only when PICTURE_DAILY_CAP is valid; otherwise the service default (200). */
+function pictureCapOption(value: string | undefined): { dailyCap?: number } {
+  const dailyCap = pictureCapFromEnv(value);
+  return dailyCap === undefined ? {} : { dailyCap };
+}
+
+/** `lookReportDailyCap` only when LOOK_REPORT_DAILY_CAP is valid; otherwise the route's default (30). */
+function lookReportCapOption(value: string | undefined): { lookReportDailyCap?: number } {
+  const lookReportDailyCap = lookReportCapFromEnv(value);
+  return lookReportDailyCap === undefined ? {} : { lookReportDailyCap };
+}
+
+function build(overrides: PictureOverrides): Api | undefined {
   const tableName = process.env[ENV.tableName] ?? '';
   if (tableName === '') return undefined;
   const s3 = new S3Client({});
@@ -86,9 +109,13 @@ function build(): typeof api {
     switchOn: picturesSwitch({ parameterName: process.env[ENV.picturesSwitchParameter], client: ssm }),
     store: coffeeDbStore,
     storage: s3PictureStorage(s3, process.env[ENV.picturesBucket]),
-    fetch: createPictureFetcher(),
+    ...pictureCapOption(process.env[ENV.pictureDailyCap]),
+    fetch: overrides.fetch ?? createPictureFetcher(),
+    ...(overrides.makeTile === undefined ? {} : { makeTile: overrides.makeTile }),
     // The picture copies of the "New today" build count against the job's own cap (M7-T100).
     jobStore: coffeeDbStore,
+    // Set by the Lambda runtime: a picture whose decode would not fit this function is refused (M7-T109).
+    functionMemoryMb: functionMemoryMb(process.env.AWS_LAMBDA_FUNCTION_MEMORY_SIZE),
   });
   // The only path to CoffeeDB (ADR 0067): the switch, the key, the cache and the limits are the lookup's.
   const lookup = coffeeDbLookupFromEnvironment(process.env, { store: coffeeDbStore, daily: coffeeDbStore, ssm });
@@ -116,12 +143,13 @@ function build(): typeof api {
     },
     cursorSigner: cursorSignerFromParameterStore(process.env[ENV.cursorKeyParameter], ssm),
     coffeeDb: { lookup, kept: coffeeDbStore, picturesOn: () => pictures.enabled() },
+    lookReports: coffeeDbStore,
+    ...lookReportCapOption(process.env[ENV.lookReportDailyCap]),
     // "New today" (M7-T100; ADR 0073): on only with its own switch and the lookup switch.
     daily: createDailyService({
       source: lookup.daily,
       store: coffeeDbStore,
       dailyOn: dailySwitch({ parameterName: process.env[COFFEEDB_DAILY_SWITCH_PARAMETER_ENV], client: ssm }),
-      pictures,
     }),
     pictures,
     openFoodFacts: {
@@ -134,11 +162,19 @@ function build(): typeof api {
   });
 }
 
-export async function handler(event: APIGatewayProxyEventV2WithJWTAuthorizer): Promise<APIGatewayProxyStructuredResultV2> {
-  api ??= build();
-  if (api === undefined) {
-    console.log(JSON.stringify({ operation: 'configuration', status: 500, error: 'TableNameMissing' }));
-    return empty(500);
-  }
-  return api(event);
+export type ApiHandler = (event: APIGatewayProxyEventV2WithJWTAuthorizer) => Promise<APIGatewayProxyStructuredResultV2>;
+
+/** The Lambda handler; the picture function builds its own with other picture limits (pictures.ts). One built API per handler, never shared between handlers. */
+export function createHandler(overrides: PictureOverrides = {}): ApiHandler {
+  let api: Api | undefined;
+  return async (event) => {
+    api ??= build(overrides);
+    if (api === undefined) {
+      console.log(JSON.stringify({ operation: 'configuration', status: 500, error: 'TableNameMissing' }));
+      return empty(500);
+    }
+    return api(event);
+  };
 }
+
+export const handler: ApiHandler = createHandler();

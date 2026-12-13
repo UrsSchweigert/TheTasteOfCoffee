@@ -95,7 +95,6 @@ final class ShelfAttributeOverrideTests: XCTestCase {
 
         XCTAssertEqual(model.brewCount, 1)
         XCTAssertEqual(model.lockReason, .hasBrews)
-        XCTAssertTrue(model.canChangeBean, "ADR 0064")
         XCTAssertFalse(model.canDelete)
         XCTAssertTrue(model.canEditAttributes, "the characteristics are not locked by brews")
         XCTAssertEqual(model.attributeID(for: .roastLevel), try StoreFixtures.first(Vocabulary.RoastLevel.self).rawValue, "the bean's value in use")
@@ -121,7 +120,7 @@ final class ShelfAttributeOverrideTests: XCTestCase {
 
         // Another coffee (ADR 0064 point 11): the bag keeps its own characteristics, and the update not sent yet
         // becomes the change of coffee, still one operation.
-        model.chooseBean(ShelfBeanChoice(id: other.localID, summary: ShelfBeanSummary(other)))
+        XCTAssertTrue(try store.changeCoffee(of: entry, to: other))
         XCTAssertEqual(entry.bean?.localID, other.localID)
         XCTAssertEqual(entry.attributeOverrideIDs, BeanAttributeIDs(roastLevel: darkest.rawValue))
         XCTAssertEqual(try entry.apiInput().attributeOverrides?.roastLevel, darkest)

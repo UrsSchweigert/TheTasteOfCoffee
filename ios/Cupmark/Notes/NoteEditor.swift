@@ -51,7 +51,7 @@ struct NoteEditor: View {
                         Label {
                             Text(model.failure == .saveFailed ? L10n.noteSaveFailed : L10n.noteDeleteFailed)
                         } icon: {
-                            ThemeGlyph(Theme.Art.iconWarning)
+                            ThemeGlyph(Theme.Icon.warning)
                                 .accessibilityHidden(true)
                         }
                         .font(.footnote)

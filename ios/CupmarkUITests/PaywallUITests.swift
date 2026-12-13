@@ -67,7 +67,7 @@ final class PaywallUITests: XCTestCase {
         let gear = app.buttons["shelf-settings"]
         XCTAssertTrue(gear.waitForExistence(timeout: 30), "the shelf did not appear")
         gear.tap()
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         let state = UITestKit.element("settings-subscription-state", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(state, in: app, attempts: 25), "the state row")
         let subscribed = NSPredicate(format: "label CONTAINS %@", "Subscribed")
@@ -76,10 +76,10 @@ final class PaywallUITests: XCTestCase {
         XCTAssertFalse(state.label.contains("Free"), "not the state of a missing provider: \(state.label)")
     }
 
-    /// The trial banner (M4-T44, and issue 276): "View plans" opens the paywall; "Hide" collapses it to the hourglass
-    /// chip and the chip expands it again, before the last 5 days and in them (then "Stay free" is the third choice).
+    /// The trial banner (M4-T57, and issue 276): "View plans" opens the paywall; "Hide" makes the banner vanish and
+    /// no chip stays, before the last 5 days and in them (then "Stay free" is the third choice).
     @MainActor
-    func testTheTrialBannerHidesToTheChipAndExpandsAgainAndViewPlansOpensThePaywall() throws {
+    func testTheTrialBannerVanishesOnHideAndNoChipStaysAndViewPlansOpensThePaywall() throws {
         for (daysLeft, endingChoice) in [("20", false), ("3", true)] {
             let app = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, "trial", "-CupmarkUITestTrialDaysLeft", daysLeft])
             let plans = app.buttons["trial-banner-view-plans"]
@@ -87,7 +87,7 @@ final class PaywallUITests: XCTestCase {
             XCTAssertEqual(plans.label, "View plans", "\(daysLeft) days: the label says plans, not Subscribe")
             XCTAssertTrue(app.buttons["trial-banner-hide"].exists, "\(daysLeft) days: Hide")
             XCTAssertEqual(app.buttons["trial-banner-stay-free"].exists, endingChoice, "\(daysLeft) days: Stay free only in the last days")
-            XCTAssertFalse(app.buttons["trial-banner-chip"].exists, "\(daysLeft) days: the banner starts open")
+            XCTAssertFalse(app.buttons["trial-banner-chip"].exists, "\(daysLeft) days: no chip")
 
             // View plans opens the paywall; Not now closes it and the banner is still there.
             plans.tap()
@@ -95,16 +95,13 @@ final class PaywallUITests: XCTestCase {
             app.buttons["paywall-not-now"].tap()
             XCTAssertTrue(app.buttons["trial-banner-hide"].waitForExistence(timeout: 10), "\(daysLeft) days: the banner after the paywall")
 
-            // Hide collapses to the chip; its label carries the days left.
+            // Hide: the banner is gone and nothing stays in its place.
             app.buttons["trial-banner-hide"].tap()
-            let chip = app.buttons["trial-banner-chip"]
-            XCTAssertTrue(chip.waitForExistence(timeout: 10), "\(daysLeft) days: the chip")
-            XCTAssertTrue(chip.label.contains(daysLeft), "\(daysLeft) days: the chip says the days left: \(chip.label)")
-            XCTAssertFalse(app.buttons["trial-banner-view-plans"].exists, "\(daysLeft) days: the banner is collapsed")
-
-            chip.tap()
-            XCTAssertTrue(app.buttons["trial-banner-view-plans"].waitForExistence(timeout: 10), "\(daysLeft) days: the banner is back")
-            XCTAssertFalse(app.buttons["trial-banner-chip"].exists, "\(daysLeft) days: no chip while it is open")
+            let gone = NSPredicate(format: "exists == false")
+            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: app.buttons["trial-banner-view-plans"])], timeout: 10)
+            XCTAssertFalse(app.buttons["trial-banner-view-plans"].exists, "\(daysLeft) days: the banner vanished")
+            XCTAssertFalse(app.buttons["trial-banner-hide"].exists, "\(daysLeft) days: Hide is gone with it")
+            XCTAssertFalse(app.buttons["trial-banner-chip"].exists, "\(daysLeft) days: no chip stays")
             app.terminate()
         }
     }
@@ -114,7 +111,7 @@ final class PaywallUITests: XCTestCase {
     func testSettingsShowsTheSubscriptionRow() throws {
         let app = UITestKit.launch(screen: "settings", extraArguments: [entitlementArgument, "free"])
         let state = UITestKit.element("settings-subscription-state", in: app)
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         XCTAssertTrue(UITestKit.scrollUntilHittable(state, in: app, attempts: 25), "the state row")
         XCTAssertTrue(state.label.hasPrefix("Subscription Status"), "the row names the subscription, with no heading (M2-T122): \(state.label)")
         XCTAssertTrue(UITestKit.scrollUntilHittable(app.buttons["settings-subscription-manage"], in: app, attempts: 25), "Manage subscription")
@@ -126,7 +123,7 @@ final class PaywallUITests: XCTestCase {
     @MainActor
     func testViewPlansInSettingsOpensThePaywallForATrialUser() throws {
         let app = UITestKit.launch(screen: "settings", extraArguments: [entitlementArgument, "trial"])
-        XCTAssertTrue(app.switches["settings-consent"].waitForExistence(timeout: 30), "Settings did not appear")
+        XCTAssertTrue(UITestKit.element("settings-heading-your-data", in: app).waitForExistence(timeout: 30), "Settings did not appear")
         let plans = app.buttons["settings-subscription-plans"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(plans, in: app, attempts: 25), "View plans")
         plans.tap()

@@ -9,6 +9,79 @@ import Foundation
 // app never sends one: the brew form builds its parameters through `BrewDraft`, which keeps
 // these rules by construction, and a copy of a stored brew or recipe (a repeat, a recipe kept
 // from a brew) passes through `conformingToMethodRules()` first.
+//
+// From M9-T4 (ADR 0071 point 5) the rules are those of a vocabulary version: a brew keeps the
+// rules of the `vocabulary_version` stored with it, which is what the server checks it against.
+// `Vocabulary.fieldRulesByVersion` holds the rules of every published version (generated, also
+// of versions this build does not bundle), and `BrewVersionRules` reads them. So a fully automatic
+// brew logged in grams with vocabulary 6 keeps its grams and its version when it is shown,
+// repeated, kept as a recipe, edited or rated by a build that bundles vocabulary 7, whose rules
+// allow that method no grams; and a machine wheel is never sent with a version older than 7.
+
+/// The method rules of a vocabulary version, and the version a brew or recipe is written with.
+enum BrewVersionRules {
+    /// Whether `method` allows `field` under the rules of vocabulary `version`. A version this
+    /// build does not know (one published after it was built) reads as the bundled rules; the
+    /// app never writes a brew of such a version.
+    static func allows(_ field: Vocabulary.BrewField, method: Vocabulary.Method, version: Int = Vocabulary.version) -> Bool {
+        guard let rules = Vocabulary.fieldRulesByVersion[version] else {
+            return method.allows(field)
+        }
+        guard let methods = rules[field] else {
+            return true
+        }
+        return methods.contains(method.rawValue)
+    }
+
+    /// Whether vocabulary `version` rules `field` at all: some method does not allow it. The brew
+    /// form shows no such field while no method is picked.
+    static func rules(_ field: Vocabulary.BrewField, version: Int = Vocabulary.version) -> Bool {
+        guard let rules = Vocabulary.fieldRulesByVersion[version] else {
+            return Vocabulary.Method.fieldRules[field] != nil
+        }
+        return rules[field] != nil
+    }
+
+    /// The vocabulary version a build that bundles `appVersion` writes `parameters` with:
+    /// `appVersion` when its rules allow every field they set; else the newest older version, not
+    /// older than `oldest`, whose rules do and whose score scale is that of `appVersion` (the brew
+    /// is rated on the app's scale, M2-T137). Nil when there is none.
+    static func writeVersion(for parameters: API.BrewParameters, notOlderThan oldest: Int, appVersion: Int = Vocabulary.version) -> Int? {
+        var version = appVersion
+        while version >= max(oldest, 1) {
+            let usable = version == appVersion
+                || (Vocabulary.fieldRulesByVersion[version] != nil && RatingScale.sameScale(version, appVersion))
+            if usable, !parameters.violatesMethodRules(ofVersion: version) {
+                return version
+            }
+            version -= 1
+        }
+        return nil
+    }
+
+    /// The copy of the parameters of a brew or recipe stored with vocabulary `version` that a
+    /// build bundling `appVersion` shows, repeats and keeps as a recipe, with the version it is
+    /// written with. The parameters lose what their own version's rules do not allow, and nothing
+    /// else, when a version can hold them (`writeVersion`): a fully automatic brew of vocabulary 6
+    /// keeps its grams and its version under vocabulary 7. When none can (a brew of vocabulary 1 or
+    /// 2, which had no rules, with a field its method no longer allows), and for a brew of a newer
+    /// vocabulary than `appVersion`, they lose what the rules of `appVersion` do not allow and are
+    /// written with `appVersion`, as before M9-T4.
+    static func copy(
+        _ parameters: API.BrewParameters,
+        storedWith version: Int,
+        appVersion: Int = Vocabulary.version
+    ) -> (parameters: API.BrewParameters, version: Int) {
+        guard version <= appVersion else {
+            return (parameters.conformingToMethodRules(ofVersion: appVersion), appVersion)
+        }
+        let own = parameters.conformingToMethodRules(ofVersion: version)
+        if let kept = writeVersion(for: own, notOlderThan: version, appVersion: appVersion) {
+            return (own, kept)
+        }
+        return (own.conformingToMethodRules(ofVersion: appVersion), appVersion)
+    }
+}
 
 extension Vocabulary.Grinder {
     /// Whether `setting` is a setting of this grinder: it has a scale, and the value lies on it.
@@ -68,22 +141,29 @@ extension API.BrewParameters {
         }
     }
 
-    /// Whether the method allows `field` (`Vocabulary.Method.allows(_:)`).
+    /// Whether the method allows `field` under the bundled vocabulary's rules.
     func allows(_ field: Vocabulary.BrewField) -> Bool {
-        method.allows(field)
+        BrewVersionRules.allows(field, method: method)
     }
 
-    /// Whether the parameters break a method rule: a field the method does not allow, or a
-    /// grind setting that is not on the scale of the grinder (or has no grinder with a scale).
+    /// Whether the parameters break a method rule of the bundled vocabulary: a field the method
+    /// does not allow, or a grind setting that is not on the scale of the grinder (or has no
+    /// grinder with a scale).
     var violatesMethodRules: Bool {
-        self != conformingToMethodRules()
+        violatesMethodRules(ofVersion: Vocabulary.version)
     }
 
-    /// The parameters without any field the method does not allow, and without a grind
-    /// setting that is not on its grinder's scale. Everything else is kept as it is.
-    func conformingToMethodRules() -> API.BrewParameters {
+    /// Whether the parameters break a method rule of vocabulary `version`.
+    func violatesMethodRules(ofVersion version: Int) -> Bool {
+        self != conformingToMethodRules(ofVersion: version)
+    }
+
+    /// The parameters without any field the method does not allow under the rules of vocabulary
+    /// `version` (the bundled one unless another is given), and without a grind setting that is
+    /// not on its grinder's scale. Everything else is kept as it is.
+    func conformingToMethodRules(ofVersion version: Int = Vocabulary.version) -> API.BrewParameters {
         var result = self
-        for field in Vocabulary.BrewField.allCases where !method.allows(field) {
+        for field in Vocabulary.BrewField.allCases where !BrewVersionRules.allows(field, method: method, version: version) {
             result.clear(field)
         }
         if let setting = result.grindSetting {
@@ -133,11 +213,12 @@ extension API.BrewParameters {
 
 extension StoredBrew {
     /// Takes `parameters` as an edit of this brew (no screen edits a stored brew yet; this is
-    /// the rule for when one does). The method rules exist from vocabulary v3 on, and v4 repeats
-    /// them, so a brew of v3 or later keeps its `vocabulary_version` and the parameters lose any
-    /// field its method does not allow. A brew older than v3 keeps its version and its values as
-    /// they are (those versions have no method rules), unless the edit sets a field that only
-    /// v3 has: then it moves to the bundled version (`appVersion`; tests inject another) and the
+    /// the rule for when one does). A brew keeps its `vocabulary_version` and the rules of that
+    /// version (M9-T4, ADR 0071 point 5): the parameters lose any field its method does not allow
+    /// under them, so a fully automatic brew of vocabulary 6 keeps its grams and takes no wheel,
+    /// whatever version this build bundles. A brew older than v3 keeps its version and its values
+    /// as they are (those versions have no method rules), unless the edit sets a field that only
+    /// v3 has: then it moves to the bundled version (`appVersion`; tests inject another) and its
     /// rules apply. A brew of a newer version than this build bundles is never changed.
     ///
     /// A rated brew never moves to a version with another score scale here (M2-T137, ADR 0057):
@@ -158,9 +239,22 @@ extension StoredBrew {
         if version != vocabularyVersion {
             vocabularyVersion = version
         }
-        setParameters(version >= Self.firstVersionWithMethodRules ? parameters.conformingToMethodRules() : parameters)
+        setParameters(parameters.conformingToMethodRules(ofVersion: version))
     }
 
     /// The first vocabulary version with method field rules (v3, D13).
     private static let firstVersionWithMethodRules = 3
+
+    /// The `vocabulary_version` the brew has once a build bundling `appVersion` rates it
+    /// (`AccountStore.rateBrew`): `appVersion`, unless its rules do not allow the brew's values
+    /// and an older version with the same score scale does (`BrewVersionRules.writeVersion`); the
+    /// brew then stays on that version, so a fully automatic brew of vocabulary 6 is rated under
+    /// vocabulary 7 without losing its grams and without being refused by the server. A brew
+    /// whose values cannot be sent at all (an unknown id) reads as `appVersion`, as before.
+    func versionWhenRated(appVersion: Int = Vocabulary.version) -> Int {
+        guard let parameters = try? apiParameters() else {
+            return appVersion
+        }
+        return BrewVersionRules.writeVersion(for: parameters, notOlderThan: vocabularyVersion, appVersion: appVersion) ?? appVersion
+    }
 }

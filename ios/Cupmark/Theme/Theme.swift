@@ -45,19 +45,30 @@ enum Theme {
     /// Dark espresso (`#2A1810`, the same in both appearances): text on the amber pill and on the
     /// bag labels, and the opaque plate and title bar that cream text sits on (M2-T59).
     static let espresso = Color("Espresso")
-    /// The colours of the three bags of the title screen's shelf (M2-T145), for the faint layer behind a bag's
-    /// screen (`BagBackdrop`). Never text.
-    static let bagTintKraft = Color("BagTintKraft")
-    static let bagTintBlack = Color("BagTintBlack")
-    static let bagTintCream = Color("BagTintCream")
-    /// How strong that layer is, per colour: the dark one needs more to be seen on the dark marble.
-    /// `scripts/check-ios-colours.mjs` recomputes the plates' text over the marble under each.
-    static let bagTintKraftOpacity = 0.26
-    static let bagTintBlackOpacity = 0.5
-    static let bagTintCreamOpacity = 0.2
+    /// The one teal (`#008287`, the same in both appearances, M14-T62): for loading or waiting states only, never
+    /// decoration. It marks a bag whose look is still being made (the ghost outline and shimmer). A non-text graphic:
+    /// 3:1 or more on espresso and on cream (`scripts/check-ios-colours.mjs`, `ThemeColourTests`).
+    static let busy = Color("Busy")
+    /// The rating beans, the one amber that is not the main action's pill (M14-T42): light `#94560F` (5.66:1 on
+    /// `Surface`), dark `#E8942A` (6.71:1). Amber means the score, the main action and the app's own mark, nothing else.
+    static let amber = Color("Amber")
+    /// How much espresso lies over the blurred bag graphic behind a bag's screen (`BagBackdrop`, M2-T177): a fixed
+    /// amount, whatever the bag's colours. `scripts/check-ios-colours.mjs` recomputes the plates' cream text over
+    /// the lightest pixel a bag can have (white) under it.
+    static let bagBackdropDimOpacity = 0.45
+    /// How much black a see-through card lays over what is behind it (M7-T130), and the strength of its light edge.
+    /// `scripts/check-ios-colours.mjs` recomputes the dark appearance's text colours on it over a white bag.
+    static let seeThroughCardOpacity = 0.62
+    static let seeThroughCardEdgeOpacity = 0.28
+    static var seeThroughCard: Color {
+        Color.black.opacity(seeThroughCardOpacity)
+    }
+    static var seeThroughCardEdge: Color {
+        cream.opacity(seeThroughCardEdgeOpacity)
+    }
 
-    /// `cream`'s own components, for the work on a bag's photo (M2-T156): the bag screen's background is made only as
-    /// dark as cream text needs. A test checks them against the colour set.
+    /// `cream`'s own components, as numbers (M2-T156): the tests of the bag's label compare a pixel with them. A
+    /// test checks them against the colour set.
     static let creamComponents = PackageRGB(r: creamShare(243), g: creamShare(227), b: creamShare(200))
 
     /// The note over the system camera (M2-T166): cream on an almost opaque espresso plate, as on the title screen's
@@ -85,11 +96,13 @@ enum Theme {
     /// `scripts/check-ios-colours.mjs` recomputes it from the committed picture.
     static let marblePlateOpacity = 0.75
 
-    /// The espresso scrim over a nearby tile's roast photo (M2-T89), at its weakest end. Cream text on a pure
-    /// white pixel under it is above 5:1 and the amber bean above 3:1; `scripts/check-ios-colours.mjs` recomputes both.
-    static let nearbyScrimOpacity = 0.72
-    /// The scrim's stronger end (the trailing edge of the tile).
-    static let nearbyScrimEndOpacity = 0.9
+    /// The soft shadow under a nearby tile's cream text (M14-T65, the lead's choice of 2026-12-12): two stacked shadows,
+    /// black at `nearbyTextShadowNearOpacity` with `nearbyTextShadowNearRadius`, and at `nearbyTextShadowFarOpacity` with
+    /// `nearbyTextShadowFarRadius`. There is no plate: legibility on a bright photo relies on this shadow.
+    static let nearbyTextShadowNearOpacity = 0.6
+    static let nearbyTextShadowNearRadius: CGFloat = 3
+    static let nearbyTextShadowFarOpacity = 0.35
+    static let nearbyTextShadowFarRadius: CGFloat = 8
 
     /// The reference band on a bar (M2-T92, ADR 0050): `textSecondary` at this opacity, a lower-key colour than
     /// the accent bar, over the bar's track on `Surface`. It is a graphic, not text; its edge and median tick are
@@ -115,7 +128,7 @@ enum Theme {
 extension View {
     /// A row of a form or list on `Surface`.
     func surfaceRow() -> some View {
-        listRowBackground(Theme.surface)
+        listRowBackground(CardRowBackground())
     }
 
     /// Captions, footers, hints and other secondary text.
@@ -164,6 +177,45 @@ extension ButtonStyle where Self == ProminentButtonStyle {
     static var prominent: ProminentButtonStyle { ProminentButtonStyle() }
 }
 
+/// A small capsule button for the secondary actions of a list row ("Learn more", "Add to shelf" on a roaster page's coffee
+/// row). It is only as wide as its label and the capsule is about 28 pt high, which is all the height it takes in the
+/// layout. Its hit area is 44 pt high: 9 pt of padding above and below inside the content shape, taken back from the
+/// layout with the same negative padding, so the touch area reaches past the capsule but, with the 8 pt between two
+/// buttons, never into the other one. `filled` is the accent capsule, otherwise an outline in the accent colour.
+struct CompactActionButtonStyle: ButtonStyle {
+    var filled = false
+    /// Hit area above and below the capsule: 28 + 2 x 9 = 46 pt, at least 44.
+    static let hitInset: CGFloat = 9
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.footnote.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .foregroundStyle(filled ? Theme.onAccent : Theme.accent)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background {
+                if filled {
+                    Capsule().fill(Theme.accent)
+                } else {
+                    Capsule().strokeBorder(Theme.accent, lineWidth: 1)
+                }
+            }
+            .padding(.vertical, CompactActionButtonStyle.hitInset)
+            .contentShape(Rectangle())
+            .padding(.vertical, -CompactActionButtonStyle.hitInset)
+            .opacity(configuration.isPressed ? 0.7 : (isEnabled ? 1 : 0.5))
+    }
+}
+
+extension ButtonStyle where Self == CompactActionButtonStyle {
+    /// `.buttonStyle(.compactAction)`: the outlined small capsule.
+    static var compactAction: CompactActionButtonStyle { CompactActionButtonStyle() }
+    /// `.buttonStyle(.compactActionFilled)`: the filled small capsule.
+    static var compactActionFilled: CompactActionButtonStyle { CompactActionButtonStyle(filled: true) }
+}
+
 // MARK: - The marble look (M2-T55, reworked in M2-T59; docs/design/title-screen-look.md)
 
 /// The page background of the title screen: the dark marble art (`Theme.Art.marble`), as it is
@@ -210,20 +262,131 @@ private struct MarblePlate: ViewModifier {
     }
 }
 
-/// The espresso scrim over a nearby tile's roast photo (M2-T89): `Theme.nearbyScrimOpacity` at the leading edge, where
-/// the text starts, to `Theme.nearbyScrimEndOpacity` at the trailing edge. Here, not in the tile, because colours and
-/// gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.
-struct NearbyScrim: View {
+/// The silhouette of a bag whose look is being made (M14-T60, reworked in M14-T63): a dark base with a teal tint, a teal
+/// shimmer and a teal glow round the bag's shape. Teal means loading or waiting only (ADR 0032 amendment). The numbers
+/// are here; the views only use them.
+extension Theme {
+    /// The teal tint over the silhouette's dark base (`busy` at this strength). The base is `espresso`, opaque, so the
+    /// stock bag's printed label is hidden under it.
+    static let ghostTintOpacity = 0.4
+    /// The shimmer band's brightest `busy` (clear at both ends).
+    static let ghostShimmerOpacity = 0.55
+    /// The glow round the silhouette: `busy` breathing between the low and the high opacity; the resting opacity is
+    /// used under Reduce Motion (a still glow).
+    static let ghostGlowLowOpacity = 0.35
+    static let ghostGlowHighOpacity = 0.85
+    static let ghostGlowRestingOpacity = 0.6
+    /// The grain over the tint (M14-T64): `busy` at this strength, shown through the grain's own speckle, so the grain is
+    /// lighter than the tint where it lies.
+    static let ghostGrainOpacity = 0.25
+    /// The grain drifts sideways by this much, one way in `ghostGrainDriftDuration` (it goes back and forth). Not under
+    /// Reduce Motion.
+    static let ghostGrainDrift: CGFloat = 24
+    static let ghostGrainDriftDuration: TimeInterval = 4
+
+    /// The dark teal tint over the silhouette's base.
+    static var ghostTint: Color {
+        busy.opacity(ghostTintOpacity)
+    }
+
+    /// The grain's colour; its speckle is the image's alpha (`Theme.Art.ghostGrain`).
+    static var ghostGrainColour: Color {
+        busy.opacity(ghostGrainOpacity)
+    }
+
+    /// The glow's colour; its opacity is the breathing (`ghostGlow...Opacity`).
+    static var ghostGlow: Color {
+        busy
+    }
+}
+
+/// The shimmer band of a bag's silhouette (M14-T60): `Theme.busy`, clear at both ends. Here, not in the bag view, because
+/// colours and gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.
+struct GhostShimmerBand: View {
     var body: some View {
-        LinearGradient(
-            colors: [
-                Theme.espresso.opacity(Theme.nearbyScrimOpacity),
-                Theme.espresso.opacity(Theme.nearbyScrimEndOpacity)
-            ],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-        .allowsHitTesting(false)
+        Rectangle()
+            .fill(LinearGradient(colors: [.clear, Theme.busy.opacity(Theme.ghostShimmerOpacity), .clear], startPoint: .leading, endPoint: .trailing))
+    }
+}
+
+/// A placeholder card of a title-screen section that is still loading (M14-T76): a `Surface` card in the final size of the
+/// section, with a `Theme.busy` shimmer sweeping across it once every `period` seconds. With `sweeps` false (Reduce
+/// Motion) it stays still. Loading only, never decoration (ADR 0032 amendment); no text, no touches, not read by VoiceOver.
+struct SkeletonCard: View {
+    let cornerRadius: CGFloat
+    /// The shimmer moves (not under Reduce Motion).
+    let sweeps: Bool
+    /// One sweep across the card, in seconds.
+    let period: TimeInterval
+    /// Where the sweep is now: -1 at the left edge, 1 at the right.
+    @State private var sweep: CGFloat = -1
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                Rectangle().fill(Theme.surface)
+                if sweeps {
+                    GhostShimmerBand()
+                        .frame(width: proxy.size.width * 0.4, height: proxy.size.height * 1.6)
+                        .rotationEffect(.degrees(20))
+                        .offset(x: sweep * proxy.size.width * 0.8)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1)
+            }
+        }
+        .onAppear {
+            guard sweeps else {
+                return
+            }
+            withAnimation(.linear(duration: period).repeatForever(autoreverses: false)) {
+                sweep = 1
+            }
+        }
+    }
+}
+
+/// The grain of a bag's silhouette while its look is made (M14-T64): a tile of speckles in `Theme.ghostGrainColour` over
+/// the tint, so the silhouette looks alive. It drifts sideways slowly and goes back and forth; with `drifts` false (Reduce
+/// Motion) it stays still. The tile is drawn one drift wider than the bag and centred, so it covers the bag at every
+/// point of the drift. Here, not in the bag view, because colours are named in the theme only. Decorative.
+struct GhostGrain: View {
+    let width: CGFloat
+    let height: CGFloat
+    /// The grain drifts (not under Reduce Motion).
+    let drifts: Bool
+    /// Where the drift is now: 0 at its start, `Theme.ghostGrainDrift` at its end.
+    @State private var drift: CGFloat = 0
+
+    var body: some View {
+        let extra = Theme.ghostGrainDrift
+        Image(decorative: Theme.Art.ghostGrain)
+            .resizable(resizingMode: .tile)
+            .renderingMode(.template)
+            .foregroundStyle(Theme.ghostGrainColour)
+            .frame(width: width + extra, height: height)
+            .offset(x: drift - extra / 2)
+            .allowsHitTesting(false)
+            .onAppear {
+                guard drifts else {
+                    return
+                }
+                withAnimation(.linear(duration: Theme.ghostGrainDriftDuration).repeatForever(autoreverses: true)) {
+                    drift = extra
+                }
+            }
+    }
+}
+
+/// The soft shadow under a nearby tile's cream text (M14-T65, `nearbyTextShadow()`): two stacked shadows on the text only. Here, not in the tile, because colours are named in the theme only (`scripts/check-ios-colours.mjs`).
+struct NearbyTextShadow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .shadow(color: .black.opacity(Theme.nearbyTextShadowNearOpacity), radius: Theme.nearbyTextShadowNearRadius)
+            .shadow(color: .black.opacity(Theme.nearbyTextShadowFarOpacity), radius: Theme.nearbyTextShadowFarRadius)
     }
 }
 
@@ -251,6 +414,11 @@ extension View {
         modifier(MarblePlate(cornerRadius: cornerRadius))
     }
 
+    /// The soft shadow under a nearby tile's cream text, over the roast photo (M14-T65).
+    func nearbyTextShadow() -> some View {
+        modifier(NearbyTextShadow())
+    }
+
     /// A note, a footer or a plain header of a form or list section (M2-T79): small cream text on a
     /// marble plate, never `TextSecondary` on the bare marble. For the text inside a `Section`'s
     /// `header:` or `footer:` closure.
@@ -267,81 +435,67 @@ extension View {
 
 // MARK: - The bag screen's backdrop (M2-T145)
 
-/// The colour a bag has on the title screen's shelf, with the strength of its layer.
-enum BagTint: CaseIterable, Sendable {
-    case kraft
-    case black
-    case cream
-
-    /// The tint of a bag picture of the shelf (`HomeBagArt.name(for:)`); nil for any other name.
-    init?(art: String) {
-        switch art {
-        case Theme.Art.bagKraft: self = .kraft
-        case Theme.Art.bagBlack: self = .black
-        case Theme.Art.bagCream: self = .cream
-        default: return nil
-        }
-    }
-
-    var colour: Color {
-        switch self {
-        case .kraft: Theme.bagTintKraft
-        case .black: Theme.bagTintBlack
-        case .cream: Theme.bagTintCream
-        }
-    }
-
-    var opacity: Double {
-        switch self {
-        case .kraft: Theme.bagTintKraftOpacity
-        case .black: Theme.bagTintBlackOpacity
-        case .cream: Theme.bagTintCreamOpacity
-        }
-    }
-
+/// When the layer behind a bag's screen is drawn at all. (Until M2-T177 the layer was a flat tint in the bag's shelf
+/// colour, `BagTint`; the colours and their strengths went with M2-T196.)
+enum BagBackdropRule {
     /// With Reduce Transparency or Increase Contrast there is no layer: the screen is as plain as every other.
     static func isShown(reduceTransparency: Bool, increasedContrast: Bool) -> Bool {
         !reduceTransparency && !increasedContrast
     }
 }
 
-/// What lies between the screen background and the content of a bag's screen: the soft blur of its package
-/// (M2-T156), else an almost transparent layer of its shelf colour (M2-T145). With Reduce Transparency or Increase
-/// Contrast neither. Decorative: hidden from VoiceOver, and it takes no touches.
+/// What lies between the screen background and the content of a bag's screen: a soft blur of the bag graphic as it sits
+/// on the shelf (M2-T177, owner 2026-12-07): the generated look once it exists, else the stock art, dimmed by a fixed
+/// amount (`Theme.bagBackdropDimOpacity`) so cream text keeps its contrast on any bag. Never the photo taken. With Reduce Transparency or Increase Contrast there is
+/// nothing. Decorative: hidden from VoiceOver, and it takes no touches.
 private struct BagBackdrop: ViewModifier {
-    let tint: BagTint?
-    let picture: CGImage?
+    let choice: BagGraphicChoice?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
+    /// The blur and the dimming of the layer, in one place for the audits.
+    static let blurRadius: CGFloat = 40
+    static let dimOpacity = Theme.bagBackdropDimOpacity
+    static let zoom: CGFloat = 2.4
+
     func body(content: Content) -> some View {
         content.background {
-            if BagTint.isShown(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased) {
-                if let picture {
-                    // Stretched to the screen, so the colours stay where they are on the package.
-                    Image(decorative: picture, scale: 1)
-                        .resizable()
-                        .interpolation(.medium)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                } else if let tint {
-                    tint.colour
-                        .opacity(tint.opacity)
-                        .ignoresSafeArea()
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+            if let choice, BagBackdropRule.isShown(reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased) {
+                ZStack {
+                    picture(of: choice)
+                        // Only the middle of the bag, which is all package, so no see-through edge of the cut-out shows.
+                        .scaleEffect(BagBackdrop.zoom)
+                        .blur(radius: BagBackdrop.blurRadius, opaque: false)
+                    Theme.espresso.opacity(BagBackdrop.dimOpacity)
                 }
+                .ignoresSafeArea()
+                .clipped()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
         }
+    }
+
+    /// The bag as the shelf draws it, label included (`BagFigure`, M7-T108), stretched to the screen, so the colours
+    /// stay where they are on the bag.
+    private func picture(of choice: BagGraphicChoice) -> some View {
+        GeometryReader { proxy in
+            let layout = HomeSceneLayout(bagWidth: proxy.size.width)
+            if layout.bagHeight > 0 {
+                BagFigure(choice: choice, layout: layout)
+                    .scaleEffect(x: 1, y: proxy.size.height / layout.bagHeight, anchor: .top)
+                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
+            }
+        }
+        .allowsHitTesting(false)
     }
 }
 
 extension View {
-    /// The layer of a bag behind this screen (M2-T145, M2-T156). Put it before `marbleScreen()`, so it lies
-    /// between the marble and the content; both nil adds none.
-    func bagBackdrop(_ tint: BagTint?, picture: CGImage? = nil) -> some View {
-        modifier(BagBackdrop(tint: tint, picture: picture))
+    /// The layer of a bag behind this screen (M2-T145, M2-T156, M2-T177). Put it before `marbleScreen()`, so it lies
+    /// between the marble and the content; nil adds none.
+    func bagBackdrop(_ choice: BagGraphicChoice?) -> some View {
+        modifier(BagBackdrop(choice: choice))
     }
 }
 
@@ -377,10 +531,6 @@ enum TitlePillMetrics {
     static let minimumHeight: CGFloat = 56
     /// The icon scales with the text up to this side.
     static let maximumIconSide: CGFloat = 44
-
-    static func iconSide(scaled: CGFloat) -> CGFloat {
-        min(scaled, maximumIconSide)
-    }
 }
 
 /// The picture of a pill, drawn behind the label of a `TitlePillButtonStyle`. The 700 by 180 art
@@ -415,30 +565,52 @@ struct TitlePillArt: View {
 }
 
 /// The label of a title pill: the icon and the text next to it, as one group in the middle of the
-/// pill. The text wraps to two lines and then scales down (`TitlePillMetrics`).
+/// pill. The text wraps to two lines and then scales down (`TitlePillMetrics`). `detail` is a smaller
+/// second line under the title (M14-T3: the bag Add Brew is for): one line that shrinks and then cuts off
+/// at its end, in the pill's colour; it is untrusted text, shown verbatim.
 struct TitlePillLabel: View {
     let kind: TitlePillKind
-    /// A name of `Theme.Art`; the icons are one-colour pictures, drawn here in the pill's colour.
-    let icon: String
+    /// One of the one-colour icons, or an SF Symbol, drawn here in the pill's colour (`ThemeIcon`, control family).
+    let source: ThemeIcon.Source
     let title: LocalizedStringKey
-    @ScaledMetric(relativeTo: .headline) private var scaledIcon: CGFloat = 30
+    var detail: String?
+
+    init(kind: TitlePillKind, icon: Theme.Icon, title: LocalizedStringKey, detail: String? = nil) {
+        self.kind = kind
+        self.source = .art(icon)
+        self.title = title
+        self.detail = detail
+    }
+
+    init(kind: TitlePillKind, systemImage: String, title: LocalizedStringKey, detail: String? = nil) {
+        self.kind = kind
+        self.source = .system(systemImage)
+        self.title = title
+        self.detail = detail
+    }
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(decorative: icon)
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: TitlePillMetrics.iconSide(scaled: scaledIcon), height: TitlePillMetrics.iconSide(scaled: scaledIcon))
-                .foregroundStyle(kind.contentColour)
-                .allowsHitTesting(false)
-            Text(title)
-                .font(.headline)
-                .foregroundStyle(kind.contentColour)
-                .multilineTextAlignment(.leading)
-                .lineLimit(TitlePillMetrics.lineLimit)
-                .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+            ThemeIcon(source, family: .control(.pill))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .font(.headline)
+                    .foregroundStyle(kind.contentColour)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(TitlePillMetrics.lineLimit)
+                    .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+                if let detail {
+                    Text(verbatim: detail)
+                        .font(.footnote)
+                        .foregroundStyle(kind.contentColour)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .minimumScaleFactor(TitlePillMetrics.minimumScaleFactor)
+                }
+            }
         }
+        // The icon takes the colour of the pill's text (`ThemeIcon`, control family).
+        .foregroundStyle(kind.contentColour)
         .frame(maxWidth: .infinity)
     }
 }
@@ -447,13 +619,16 @@ struct TitlePillLabel: View {
 /// offered; put a `TitlePillLabel` in it. The whole capsule is the tap area.
 struct TitlePillButtonStyle: ButtonStyle {
     let kind: TitlePillKind
+    /// The pill takes the height it is offered (M14-T35): for pills that stand together and must be equally high
+    /// (`EqualHeightPills`). Off, the pill is as high as its label needs.
+    var fillsHeight = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, minHeight: TitlePillMetrics.minimumHeight)
+            .frame(maxWidth: .infinity, minHeight: TitlePillMetrics.minimumHeight, maxHeight: fillsHeight ? .infinity : nil)
             .background {
                 TitlePillArt(kind: kind)
             }
@@ -466,6 +641,75 @@ extension ButtonStyle where Self == TitlePillButtonStyle {
     /// `.buttonStyle(.titlePill(.amber))`.
     static func titlePill(_ kind: TitlePillKind) -> TitlePillButtonStyle {
         TitlePillButtonStyle(kind: kind)
+    }
+
+    /// `.buttonStyle(.titlePill(.amber, fillsHeight: true))`: inside `EqualHeightPills`.
+    static func titlePill(_ kind: TitlePillKind, fillsHeight: Bool) -> TitlePillButtonStyle {
+        TitlePillButtonStyle(kind: kind, fillsHeight: fillsHeight)
+    }
+}
+
+/// Pills that stand together are equally high (M14-T35, owner 2026-12-08: on a small phone Brew Shot was lower than
+/// Add Brew with its second line): every pill gets the height of the one that needs the most, side by side in equal
+/// widths, or one under the other (`stacked`, at accessibility text sizes). The pills use
+/// `.titlePill(kind, fillsHeight: true)`. One pill alone has the whole width and its own height.
+struct EqualHeightPills: Layout {
+    var stacked = false
+    var spacing: CGFloat = 12
+
+    /// The frames of `count` pills in a row or a column of `width`, each `height` high. Pure, so it is tested.
+    static func frames(count: Int, width: CGFloat, height: CGFloat, stacked: Bool, spacing: CGFloat) -> [CGRect] {
+        guard count > 0 else {
+            return []
+        }
+        if stacked {
+            return (0..<count).map { index in
+                CGRect(x: 0, y: CGFloat(index) * (height + spacing), width: width, height: height)
+            }
+        }
+        let each = Self.pillWidth(count: count, width: width, stacked: false, spacing: spacing)
+        return (0..<count).map { index in
+            CGRect(x: CGFloat(index) * (each + spacing), y: 0, width: each, height: height)
+        }
+    }
+
+    static func pillWidth(count: Int, width: CGFloat, stacked: Bool, spacing: CGFloat) -> CGFloat {
+        guard count > 0, !stacked else {
+            return width
+        }
+        return max(0, (width - spacing * CGFloat(count - 1)) / CGFloat(count))
+    }
+
+    /// The height every pill gets: the most any of them needs at its width.
+    private func commonHeight(_ subviews: Subviews, width: CGFloat) -> CGFloat {
+        let each = Self.pillWidth(count: subviews.count, width: width, stacked: stacked, spacing: spacing)
+        var height: CGFloat = 0
+        for subview in subviews {
+            height = max(height, subview.sizeThatFits(ProposedViewSize(width: each, height: nil)).height)
+        }
+        return height
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else {
+            return .zero
+        }
+        let width = proposal.width ?? 320
+        let height = commonHeight(subviews, width: width)
+        let frames = Self.frames(count: subviews.count, width: width, height: height, stacked: stacked, spacing: spacing)
+        return CGSize(width: width, height: frames.last?.maxY ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let height = commonHeight(subviews, width: bounds.width)
+        let frames = Self.frames(count: subviews.count, width: bounds.width, height: height, stacked: stacked, spacing: spacing)
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(
+                at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: frame.width, height: frame.height)
+            )
+        }
     }
 }
 
@@ -500,10 +744,13 @@ struct ThemeSectionHeader<Trailing: View>: View {
     let singleLine: Bool
     /// The title only is hidden from VoiceOver (the navigation title says it, M2-T81); a trailing icon stays.
     let hidesTitleFromVoiceOver: Bool
+    /// The plate's corner radius; 22 unless a screen asks for another (the title screen's column, M14-T40).
+    let cornerRadius: CGFloat
     private let trailing: Trailing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, @ViewBuilder trailing: () -> Trailing) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, cornerRadius: CGFloat = 22, @ViewBuilder trailing: () -> Trailing) {
+        self.cornerRadius = cornerRadius
         self.title = title
         self.titleStyle = titleStyle
         self.singleLine = singleLine
@@ -541,13 +788,13 @@ struct ThemeSectionHeader<Trailing: View>: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .marblePlate()
+        .marblePlate(cornerRadius: cornerRadius)
     }
 }
 
 extension ThemeSectionHeader where Trailing == EmptyView {
-    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false) {
-        self.init(title: title, titleStyle: titleStyle, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver) {
+    init(title: LocalizedStringKey, titleStyle: Font.TextStyle = .title2, singleLine: Bool = true, hidesTitleFromVoiceOver: Bool = false, cornerRadius: CGFloat = 22) {
+        self.init(title: title, titleStyle: titleStyle, singleLine: singleLine, hidesTitleFromVoiceOver: hidesTitleFromVoiceOver, cornerRadius: cornerRadius) {
             EmptyView()
         }
     }

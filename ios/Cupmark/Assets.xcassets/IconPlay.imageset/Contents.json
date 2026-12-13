@@ -1,12 +1,16 @@
 {
-  "images" : [
+  "images": [
     {
-      "filename" : "icon-play.png",
-      "idiom" : "universal"
+      "filename": "IconPlay.svg",
+      "idiom": "universal"
     }
   ],
-  "info" : {
-    "author" : "xcode",
-    "version" : 1
+  "info": {
+    "author": "xcode",
+    "version": 1
+  },
+  "properties": {
+    "preserves-vector-representation": true,
+    "template-rendering-intent": "template"
   }
 }

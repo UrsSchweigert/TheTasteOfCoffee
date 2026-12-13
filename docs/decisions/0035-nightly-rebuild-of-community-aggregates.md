@@ -3,6 +3,7 @@
 - Status: accepted
 - Date: 2026-11-26
 - Decided by: owner for the four points of Decision 1 (2026-11-26); lead (ADR 0014) for everything else. The Scan cost of about 3 USD a month at 50,000 users is accepted by the owner; no fixed-fee resource is added.
+- 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
 
 ## Context
 

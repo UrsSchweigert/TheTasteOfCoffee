@@ -10,24 +10,24 @@ final class LabelPhotoEncoderTests: XCTestCase {
 
     // MARK: - Size
 
-    func testATwelveMegapixelCaptureKeepsItsSize() throws {
-        let photo = try LabelPhotoEncoder.encode(try Self.quadrantImage(width: 4032, height: 3024), orientation: .up)
+    func testACaptureWithinTheLimitKeepsItsSize() throws {
+        let photo = try LabelPhotoEncoder.encode(try Self.quadrantImage(width: 2016, height: 1512), orientation: .up)
 
-        XCTAssertEqual(photo.pixelWidth, 4032)
-        XCTAssertEqual(photo.pixelHeight, 3024)
+        XCTAssertEqual(photo.pixelWidth, 2016)
+        XCTAssertEqual(photo.pixelHeight, 1512)
         let decoded = try Self.decode(photo.data)
-        XCTAssertEqual(decoded.width, 4032)
-        XCTAssertEqual(decoded.height, 3024)
+        XCTAssertEqual(decoded.width, 2016)
+        XCTAssertEqual(decoded.height, 1512)
     }
 
-    func testALargerImageIsScaledTo4096OnItsLongestSide() throws {
+    func testALargerImageIsScaledTo2048OnItsLongestSide() throws {
         let photo = try LabelPhotoEncoder.encode(try Self.quadrantImage(width: 5000, height: 3000), orientation: .up)
 
-        XCTAssertEqual(photo.pixelWidth, 4096)
-        XCTAssertEqual(photo.pixelHeight, 2458) // 3000 × 4096 / 5000 = 2457.6
+        XCTAssertEqual(photo.pixelWidth, 2048)
+        XCTAssertEqual(photo.pixelHeight, 1229) // 3000 × 2048 / 5000 = 1228.8
         let decoded = try Self.decode(photo.data)
-        XCTAssertEqual(decoded.width, 4096)
-        XCTAssertEqual(decoded.height, 2458)
+        XCTAssertEqual(decoded.width, 2048)
+        XCTAssertEqual(decoded.height, 1229)
     }
 
     func testOutputSizeSwapsForATurnedOrientationAndNeverScalesUp() {
@@ -51,7 +51,7 @@ final class LabelPhotoEncoderTests: XCTestCase {
     // MARK: - File
 
     func testTheOutputIsAJPEGOfAtMostEightMiB() throws {
-        let photo = try LabelPhotoEncoder.encode(try Self.quadrantImage(width: 4032, height: 3024), orientation: .up)
+        let photo = try LabelPhotoEncoder.encode(try Self.quadrantImage(width: 2016, height: 1512), orientation: .up)
 
         XCTAssertEqual(Array(photo.data.prefix(2)), [0xFF, 0xD8])
         XCTAssertEqual(Array(photo.data.suffix(2)), [0xFF, 0xD9])
@@ -70,8 +70,8 @@ final class LabelPhotoEncoderTests: XCTestCase {
 
         XCTAssertEqual(shape.frameMarkers, [0xC0], "exactly one baseline frame")
         XCTAssertEqual(shape.precision, 8)
-        XCTAssertEqual(shape.width, 4096)
-        XCTAssertEqual(shape.height, 2458)
+        XCTAssertEqual(shape.width, 2048)
+        XCTAssertEqual(shape.height, 1229)
         XCTAssertEqual(shape.components, 3)
         XCTAssertTrue(shape.samplingAndTablesValid)
         XCTAssertTrue(shape.tablesValid, "DQT or DHT is malformed")
@@ -267,16 +267,16 @@ final class LabelPhotoEncoderTests: XCTestCase {
         }
     }
 
-    /// Noise in every pixel and channel is close to the worst case for JPEG: at the highest
-    /// quality this 4096 × 4096 picture is above 8 MiB, so the loop has to step down to fit.
-    func testALargeNoisyImageIsBroughtUnderEightMiB() throws {
+    /// Noise in every pixel and channel is close to the worst case for JPEG: the result still keeps the limits of
+    /// M2-T174, by a lower quality and, where that is not enough, a smaller picture.
+    func testALargeNoisyImageIsBroughtUnderOneMiB() throws {
         let image = try Self.noiseImage(width: 4096, height: 4096, seed: 42)
 
         let photo = try LabelPhotoEncoder.encode(image, orientation: .up)
 
-        XCTAssertLessThanOrEqual(photo.data.count, eightMiB)
+        XCTAssertLessThanOrEqual(photo.data.count, LabelPhotoEncoder.Limits.upload.maxBytes)
+        XCTAssertLessThanOrEqual(max(photo.pixelWidth, photo.pixelHeight), 2048)
         XCTAssertLessThan(photo.quality, try XCTUnwrap(LabelPhotoEncoder.Limits.upload.qualities.first), "the loop never stepped down")
-        XCTAssertEqual(photo.pixelWidth, 4096)
         XCTAssertEqual(try JPEGShape(photo.data).frameMarkers, [0xC0])
     }
 

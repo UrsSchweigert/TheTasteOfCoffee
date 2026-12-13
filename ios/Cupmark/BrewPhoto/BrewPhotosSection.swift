@@ -81,7 +81,7 @@ struct BrewPhotosSection: View {
                 Text(BrewPhotosSection.message(for: failure))
                     .font(.footnote)
             } icon: {
-                ThemeGlyph(Theme.Art.iconWarning, side: 16, relativeTo: .footnote)
+                ThemeGlyph(Theme.Icon.warning, relativeTo: .footnote)
                     .accessibilityHidden(true)
             }
             .foregroundStyle(Theme.errorText)
@@ -342,7 +342,7 @@ private struct BrewPhotoRow: View {
                 Label {
                     Text(L10n.brewPhotosDeleteShort)
                 } icon: {
-                    ThemeGlyph(Theme.Art.iconTrash)
+                    ThemeGlyph(Theme.Icon.trash)
                         .accessibilityHidden(true)
                 }
                 .minimumTapTarget()

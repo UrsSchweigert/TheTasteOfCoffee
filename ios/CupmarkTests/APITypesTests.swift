@@ -191,11 +191,15 @@ final class APITypesTests: XCTestCase {
             coffeedbUrl: coffeeUrl
         )
         let coffeePage = API.CatalogueCoffeePage(items: [coffee], nextCursor: "page_7")
-        let dailyItem = API.CatalogueDailyItem(coffee: coffee, roaster: roasterSummary)
+        let candidate = API.HighlightLookCandidate(catalogueCoffeeId: id(1), imageId: id(2))
+        let dailyItem = API.CatalogueDailyItem(coffee: coffee, roaster: roasterSummary, lookUnchecked: true)
         let daily = API.CatalogueDaily(
             date: try day("2026-12-08"),
             nextChangeAt: try timestamp("2026-12-09T00:00:00.000Z"),
-            coffees: [dailyItem]
+            coffees: [dailyItem],
+            countryId: id(3),
+            isDefaultList: false,
+            lookCandidates: [candidate]
         )
         let coffeeDetail = API.CatalogueCoffeeDetail(
             catalogueCoffeeId: id(9),
@@ -205,7 +209,8 @@ final class APITypesTests: XCTestCase {
             prefillAttributes: attributes,
             imageId: id(1),
             coffeedbUrl: coffeeUrl,
-            beanId: id(2)
+            beanId: id(2),
+            roasterDescription: "A made-up description.\nIts second line."
         )
         let fields = API.LabelPhotoUploadFields(
             key: "uploads/\(id(3)).jpg",
@@ -389,6 +394,8 @@ final class APITypesTests: XCTestCase {
         all.append(coffee)
         all.append(coffeePage)
         all.append(dailyItem)
+        all.append(candidate)
+        all.append(API.LookResultReport(result: .good))
         all.append(daily)
         all.append(coffeeDetail)
         all.append(curated)
@@ -483,7 +490,7 @@ final class APITypesTests: XCTestCase {
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
             API.CatalogueCoffee.self, API.CatalogueCoffeePage.self, API.CatalogueCoffeeDetail.self,
-            API.CatalogueDailyItem.self, API.CatalogueDaily.self,
+            API.CatalogueDailyItem.self, API.CatalogueDaily.self, API.HighlightLookCandidate.self, API.LookResultReport.self,
             API.BeanCurated.self, API.CuratedMaker.self, API.CuratedMakerPage.self, API.CuratedCoffeePage.self,
             API.ContributorStatus.self, API.ContributorConsent.self,
             API.ContributionInput.self, API.Contribution.self, API.ContributionPage.self,
@@ -742,6 +749,28 @@ final class APITypesTests: XCTestCase {
     }
 
     // MARK: - Community and rankings (M4-T3, ADR 0046)
+
+    /// An app built on 0.27.0 has no `roasterDescription` (M7-T115). `API.CatalogueCoffee` has no such property either,
+    /// and is decoded by the same synthesised code, so it stands in for the older detail type.
+    func testADetailWithARoasterDescriptionDecodesIntoATypeWithoutIt() throws {
+        let detail = API.CatalogueCoffeeDetail(
+            catalogueCoffeeId: id(9),
+            name: "Example coffee",
+            available: true,
+            vocabularyVersion: Vocabulary.version,
+            prefillAttributes: API.BeanAttributes(),
+            coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000",
+            roasterDescription: "A made-up description.\nIts second line."
+        )
+        let data = try encoder().encode(detail)
+        XCTAssertTrue(String(decoding: data, as: UTF8.self).contains("\"roaster_description\""))
+
+        let older = try JSONDecoder().decode(API.CatalogueCoffee.self, from: data)
+
+        XCTAssertEqual(older.catalogueCoffeeId, detail.catalogueCoffeeId)
+        XCTAssertEqual(older.name, detail.name)
+        XCTAssertFalse(API.CatalogueCoffee.propertyNames.contains("roaster_description"))
+    }
 
     func testTheCommunityAnswersDecodeWithOnlyTheirStatusAndTheRoutesAreGetsWithAPaid403() throws {
         let none = try JSONDecoder().decode(API.Community.self, from: Data(#"{"status":"not_enough_ratings"}"#.utf8))

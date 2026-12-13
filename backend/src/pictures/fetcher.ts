@@ -12,7 +12,7 @@
 //   every redirect target.
 // - At most MAX_REDIRECTS redirects, each one https and each checked again.
 // - One deadline of 3 s over the whole exchange (all hops, headers and body).
-// - At most 3 MB of body, counted as it streams; a declared length over the
+// - At most 8 MiB of body (M7-T109; shops serve PNGs of 4 to 6 MB), counted as it streams; a declared length over the
 //   limit stops before any byte is read. No content encoding is asked for.
 // - The type is not decided here: the bytes are (image.ts). The Content-Type
 //   header is never used.
@@ -27,7 +27,7 @@ import { parseImageUrl } from '../coffeedb/schemas.ts';
 import { withDeadline } from '../openfoodfacts/fetching.ts';
 import { isPublicAddress } from './address.ts';
 
-export const MAX_PICTURE_BYTES = 3 * 1024 * 1024;
+export const MAX_PICTURE_BYTES = 8 * 1024 * 1024;
 export const PICTURE_TIMEOUT_MS = 3_000;
 export const MAX_REDIRECTS = 2;
 
