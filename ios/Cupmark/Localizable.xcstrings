@@ -16781,13 +16781,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cafés anzeigen"
+            "value" : "Cafés"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Show cafés"
+            "value" : "Cafés"
           }
         }
       }

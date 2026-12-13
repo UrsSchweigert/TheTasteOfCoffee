@@ -128,19 +128,36 @@ struct RoastersNearMeScreen: View {
                 .pickerStyle(.segmented)
                 .accessibilityLabel(Text(L10n.nearMeSortLabel))
                 .accessibilityIdentifier("near-me-sort")
-                Toggle(isOn: Binding(
-                    get: { model.includesCafes },
-                    set: { model.setIncludesCafes($0) }
-                )) {
-                    Text(L10n.nearMeCafesToggle)
+                // The filter field and the cafés switch share a row, so the list keeps its room; at large text sizes the
+                // switch goes under the field.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        NearMeSearchField(text: $query)
+                            .frame(minWidth: 140)
+                        cafesSwitch
+                            .fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        NearMeSearchField(text: $query)
+                        cafesSwitch
+                    }
                 }
-                .tint(Theme.accent)
-                .accessibilityHint(Text(L10n.nearMeCafesHint))
-                .accessibilityIdentifier("near-me-cafes")
-                NearMeSearchField(text: $query)
             }
             .marbleRow(horizontal: 16, top: 6, bottom: 6)
         }
+    }
+
+    /// The switch that adds coffee houses to the list; off by default (owner, 2026-12-13).
+    private var cafesSwitch: some View {
+        Toggle(isOn: Binding(
+            get: { model.includesCafes },
+            set: { model.setIncludesCafes($0) }
+        )) {
+            Text(L10n.nearMeCafesToggle)
+        }
+        .tint(Theme.accent)
+        .accessibilityHint(Text(L10n.nearMeCafesHint))
+        .accessibilityIdentifier("near-me-cafes")
     }
 
     private var distanceText: String {
