@@ -395,11 +395,7 @@ final class BagScreenUITests: XCTestCase {
             return false
         }
         item.tap()
-        let deadline = Date().addingTimeInterval(10)
-        while !picked(identifier, in: app).contains(choice), Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.3)
-        }
-        return picked(identifier, in: app).contains(choice)
+        return UITestKit.poll(timeout: 10, interval: 0.3) { picked(identifier, in: app).contains(choice) }
     }
 
     /// Bag size and price band are picked in the collapsed "Details" and kept after reopening the bag (M2-T179). The

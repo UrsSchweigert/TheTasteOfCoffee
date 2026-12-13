@@ -193,7 +193,7 @@ final class SmallPhoneLayoutUITests: XCTestCase {
             let scroll = app.scrollViews.containing(.staticText, identifier: "\(identifier)-text").firstMatch
             XCTAssertTrue(scroll.exists, "\(identifier): the text is not in a scroll view")
             // The popover settles before it is measured.
-            Thread.sleep(forTimeInterval: 1)
+            UITestKit.waitUntilSettled(text)
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "popover-\(identifier)"
             shot.lifetime = .keepAlways

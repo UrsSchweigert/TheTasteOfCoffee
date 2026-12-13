@@ -34,6 +34,10 @@
 #   --ui           run the lighter suite (everything but scripts/ci/pr-skipped-ui-tests.txt,
 #                  about three quarters of the full time); implies --ios. Kept for a change
 #                  that is wide but does not need the full run
+#   --ui-workers N run the full (or --ui) suite on N simulators at once (parallel testing,
+#                  N from 1 to 4; default 1, or CUPMARK_UI_WORKERS). N above 1 needs about
+#                  8 GB of memory per simulator and 10 GB of disk for the clones; the clones
+#                  are deleted afterwards. The smoke set always runs on one simulator
 #   --no-ui        do not run the UI tests even when the change touches a screen (prints a
 #                  WARNING line; the result must say so in the pull request)
 #   --only <group> run only this group (repeatable): scripts contracts backend infra ios
@@ -49,6 +53,7 @@
 # Environment:
 #   CUPMARK_SIM_DESTINATION  the xcodebuild destination; default: an iPhone on the newest
 #                            installed iOS runtime (a booted one first)
+#   CUPMARK_UI_WORKERS       the default of --ui-workers (1)
 #   CUPMARK_DERIVED_DATA     default ios/DerivedData (ignored by git)
 #   LOCAL_CHECK_LOG_DIR      where each step's full output goes (default: a folder per
 #                            checkout under ${TMPDIR:-/tmp}/cupmark-local-check)
@@ -72,6 +77,7 @@ list_only=0
 verbose=0
 base_ref=origin/main
 only=""
+ui_workers="${CUPMARK_UI_WORKERS:-1}"
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --ios) ios_mode=yes ;;
@@ -80,6 +86,9 @@ while [ "$#" -gt 0 ]; do
     --ui-smoke) ui_flags=$((ui_flags + 1)); ui_mode=smoke ;;
     --ui-full) ui_flags=$((ui_flags + 1)); ui_mode=full ;;
     --no-ui) no_ui=1 ;;
+    --ui-workers)
+      [ "$#" -ge 2 ] || { echo "local-check: --ui-workers needs a number" >&2; exit 2; }
+      ui_workers="$2"; shift ;;
     --list) list_only=1 ;;
     --verbose) verbose=1 ;;
     --base)
@@ -92,11 +101,15 @@ while [ "$#" -gt 0 ]; do
         *) echo "local-check: unknown group $2 (scripts contracts backend infra ios)" >&2; exit 2 ;;
       esac
       shift ;;
-    -h|--help) sed -n '2,61p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
+    -h|--help) sed -n '2,67p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
     *) echo "local-check: unknown option $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
 done
+case "$ui_workers" in
+  1|2|3|4) ;;
+  *) echo "local-check: the UI worker count must be 1, 2, 3 or 4 (got \"$ui_workers\")" >&2; exit 2 ;;
+esac
 if [ "$no_ui" = 1 ] && [ "$ui_mode" != none ]; then
   echo "local-check: --no-ui contradicts --ui, --ui-smoke and --ui-full" >&2
   exit 2
@@ -412,7 +425,24 @@ if [ "$run_ios" = 1 ]; then
         fi
       fi
     else
-      step ios ios "xcodebuild test-without-building $xc_args -only-testing:CupmarkUITests -skip-testing:CupmarkUITests/AccessibilityAuditTests$skip_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
+      parallel_args=""
+      if [ "$ui_workers" -gt 1 ]; then
+        # M14-T50: xcodebuild clones the simulator once per worker ("Clone 1 of <name>"). The
+        # clones are this run's own: they are deleted afterwards, whatever the result.
+        parallel_args=" -parallel-testing-enabled YES -parallel-testing-worker-count $ui_workers"
+        if [ "$list_only" != 1 ]; then
+          clone_base="$(xcrun simctl list devices | grep -F "${SIM_DESTINATION##*id=}" | head -1 | sed -E 's/^ +(.*) \([0-9A-Fa-f-]{36}\).*$/\1/' || true)"
+          delete_clones() {
+            [ -n "$clone_base" ] || return 0
+            xcrun simctl list devices | sed -nE "s/^ +(Clone [0-9]+ of ${clone_base}) \(([0-9A-Fa-f-]{36})\).*\$/\2/p" | while read -r clone; do
+              xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
+              xcrun simctl delete "$clone" > /dev/null 2>&1 || true
+            done
+          }
+          trap delete_clones EXIT
+        fi
+      fi
+      step ios ios "xcodebuild test-without-building $xc_args -only-testing:CupmarkUITests -skip-testing:CupmarkUITests/AccessibilityAuditTests$skip_args$parallel_args $ui_timeouts CODE_SIGNING_ALLOWED=NO"
     fi
   fi
 elif [ "$list_only" != 1 ]; then

@@ -41,6 +41,7 @@
 #                                  the one this script is in)
 #   CUPMARK_NIGHTLY_REF            what to test (default origin/main)
 #   CUPMARK_NIGHTLY_DEVICE         the simulator model (default "iPhone 18 Pro")
+#   CUPMARK_UI_WORKERS             simulators at once for the UI suite, 1 to 4 (default 1; passed on to local-check.sh)
 #   CUPMARK_NIGHTLY_MIN_FREE_GB    default 30
 #   CUPMARK_NIGHTLY_KEEP_DAYS      logs and summaries older than this are deleted (default 14)
 #   CUPMARK_NIGHTLY_MAX_AGE_HOURS  a finished run older than this is a missed night (default 36)
@@ -57,7 +58,7 @@ case "${1:-}" in
   '') ;;
   --status) mode=status ;;
   --dry-run) mode=dry ;;
-  -h|--help) sed -n '2,51p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
+  -h|--help) sed -n '2,52p' "$0" | sed -E 's/^# ?//'; exit 0 ;;
   *) echo "nightly: unknown option $1 (see --help)" >&2; exit 2 ;;
 esac
 [ "$#" -le 1 ] || { echo "nightly: one option at most" >&2; exit 2; }

@@ -101,7 +101,7 @@ final class ShelfSwipeUITests: XCTestCase {
         XCTAssertTrue(waitForPage("2 of 2", of: pages), "the arrow stopped working")
         app.buttons["home-carousel-previous"].tap()
         XCTAssertTrue(waitForPage("1 of 2", of: pages))
-        Thread.sleep(forTimeInterval: 0.5)
+        UITestKit.waitUntilSettled(bag)
         bag.tap()
         XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 15), "a tap after the swipes did not open the bag")
         XCTAssertFalse(app.buttons["home-bag-menu-more"].exists, "the tile's menu is gone")

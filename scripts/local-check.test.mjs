@@ -157,6 +157,22 @@ test('the UI tests are Mac-only: no CI job runs CupmarkUITests, the local check 
   assert.ok(list(['--only', 'ios', '--ui-full']).steps.some((s) => s.cmd.includes('-only-testing:CupmarkUITests')));
 });
 
+test('M14-T50: the full suite uses one simulator unless a worker count above 1 is asked for', () => {
+  const find = (args, env) => list(['--only', 'ios', ...args], { env }).steps.find((s) => s.cmd.includes('-only-testing:CupmarkUITests'));
+  assert.doesNotMatch(find(['--ui-full']).cmd, /parallel-testing/, 'the safe default is one simulator');
+  assert.doesNotMatch(find(['--ui-full', '--ui-workers', '1']).cmd, /parallel-testing/);
+  assert.match(find(['--ui-full', '--ui-workers', '2']).cmd, / -parallel-testing-enabled YES -parallel-testing-worker-count 2 /);
+  assert.match(find(['--ui-full'], { CUPMARK_UI_WORKERS: '2' }).cmd, /-parallel-testing-worker-count 2 /, 'the environment sets the default');
+  assert.match(find(['--ui-full', '--ui-workers', '2']).cmd, /-skip-testing:CupmarkUITests\/AccessibilityAuditTests/, 'no coverage is dropped');
+  assert.doesNotMatch(find(['--ui-smoke', '--ui-workers', '2']).cmd, /parallel-testing/, 'the smoke set stays on one simulator');
+  for (const bad of ['0', '5', 'two', '']) {
+    const r = list(['--only', 'ios', '--ui-full', '--ui-workers', bad]);
+    assert.equal(r.status, 2, `--ui-workers ${bad}`);
+    assert.equal(r.steps.length, 0);
+  }
+  assert.equal(list(['--ui-full', '--ui-workers']).status, 2);
+});
+
 test('usage errors exit 2 and run nothing', () => {
   for (const args of [['--nope'], ['--only', 'everything'], ['--only'], ['--base'], ['--ui', '--no-ios'], ['--ui', '--no-ui'], ['--ui-smoke', '--no-ui'], ['--ui-smoke', '--no-ios'], ['--ui-smoke', '--ui-full'], ['--ui', '--ui-smoke']]) {
     const r = list(args);
