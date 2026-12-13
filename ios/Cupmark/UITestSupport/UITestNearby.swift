@@ -87,7 +87,8 @@ struct FakeNearbySearch: NearbyPlaceSearching {
     /// (the default radius is 50 km) and 150 / 700 / 400 for the coffee shops (default 1 km).
     static let fixture = FakeNearbySearch(places: [
         .roaster: [
-            place(.roaster, "Fixture Roastery B", 20_000),
+            // Carries a website (M14-T71): the list shows its link row, the one a UI test taps.
+            place(.roaster, "Fixture Roastery B", 20_000, website: URL(string: "https://roastery.example/fixture")),
             place(.roaster, "Fixture Roastery A", 1_200),
             place(.roaster, "Fixture Roastery C", 8_000),
         ],
@@ -141,7 +142,7 @@ struct FakeNearbySearch: NearbyPlaceSearching {
         ],
     ], error: nil)
 
-    fileprivate static func place(_ kind: NearbyKind, _ name: String, _ distance: Double, city: String = "Fixture City") -> NearbyPlace {
+    fileprivate static func place(_ kind: NearbyKind, _ name: String, _ distance: Double, city: String = "Fixture City", website: URL? = nil) -> NearbyPlace {
         NearbyPlace(
             id: name,
             kind: kind,
@@ -151,7 +152,8 @@ struct FakeNearbySearch: NearbyPlaceSearching {
             coordinate: NearbyCoordinate(latitude: 52.52, longitude: 13.405),
             distanceMeters: distance,
             // A raw `MKMapItem.Identifier`-shaped value, so the tile opens its sheet with the note row (M4-T20).
-            mapItemIdentifier: "FIXTURE" + name.filter { character in character.isLetter || character.isNumber }
+            mapItemIdentifier: "FIXTURE" + name.filter { character in character.isLetter || character.isNumber },
+            website: website
         )
     }
 }

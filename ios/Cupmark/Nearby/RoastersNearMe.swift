@@ -47,6 +47,12 @@ struct NearMeContent: Equatable, Sendable {
     /// A country's list was cut at the server's 1,000-result cap.
     let isIncomplete: Bool
     var note: NearMeNote? = nil
+
+    /// The same content with coffee houses mixed in (M14-T72), nearest first like the rest.
+    func adding(_ cafes: [NearbyRoasterEntry]) -> NearMeContent {
+        guard !cafes.isEmpty else { return self }
+        return NearMeContent(within: (within + cafes).sorted(by: NearbyRoasterEntry.isBefore), unrecognised: unrecognised, isIncomplete: isIncomplete, note: note)
+    }
 }
 
 /// One town to place: the roaster's own town text and its country code. Nothing about the person.
@@ -307,6 +313,11 @@ final class RoastersNearMeModel {
     private var held: (catalogue: Catalogue, position: NearbyCoordinate, resolved: [String: NearbyCoordinate])?
     /// The Apple Maps search of each radius, in metres: each is made at most once per opening.
     private var appleSearches: [Int: Task<[NearbyPlace]?, Never>] = [:]
+    /// The coffee house searches of each radius (M14-T72), made only once cafés are switched on, at most once per opening.
+    private var cafeSearches: [Int: Task<[NearbyPlace]?, Never>] = [:]
+    /// Whether the list also shows coffee houses. Off by default (owner, 2026-12-13: the list is otherwise too long); kept
+    /// in memory for the screen only, like the sort.
+    private(set) var includesCafes = false
 
     init(
         makeLocation: @escaping @MainActor () -> NearbyLocationProviding,
@@ -381,9 +392,26 @@ final class RoastersNearMeModel {
         }
     }
 
+    /// The filter's switch for coffee houses: on adds them to the list (searching once when they were not asked yet), off
+    /// takes them out again. No new position and no list is read.
+    func setIncludesCafes(_ on: Bool) {
+        guard on != includesCafes else {
+            return
+        }
+        includesCafes = on
+        guard held != nil, case .loaded = phase else {
+            return
+        }
+        arrangeTask?.cancel()
+        arrangeTask = Task { [weak self] in
+            await self?.show()
+        }
+    }
+
     /// "Try Again".
     func retry() {
         appleSearches = [:]
+        cafeSearches = [:]
         start()
     }
 
@@ -469,6 +497,30 @@ final class RoastersNearMeModel {
         return made
     }
 
+    private func cafeSearch(_ radius: Int, around position: NearbyCoordinate) -> Task<[NearbyPlace]?, Never>? {
+        guard let search else { return nil }
+        if let made = cafeSearches[radius] {
+            return made
+        }
+        let made = Task { () -> [NearbyPlace]? in
+            try? await search.search(kind: .coffeeShop, around: position, radiusMeters: radius)
+        }
+        cafeSearches[radius] = made
+        return made
+    }
+
+    /// The coffee houses to add to the list: within the distance on, not a place the roaster search found too.
+    private func cafes(around position: NearbyCoordinate, distance shown: Vocabulary.RoasterRadius, excluding roasterPlaces: [NearbyPlace]) async -> [NearbyPlace] {
+        guard includesCafes else { return [] }
+        var found: [NearbyPlace] = []
+        var seen = Set(roasterPlaces.map(\.id))
+        for radius in radii(for: shown) {
+            guard let search = cafeSearch(radius, around: position), let places = await search.value else { continue }
+            found += places.filter { seen.insert($0.id).inserted }
+        }
+        return NearbyRules.arranged(found, radiusMeters: shown.meters, limit: Int.max)
+    }
+
     /// Arranges what is held for the distance on now.
     private func show() async {
         guard let held else { return }
@@ -488,6 +540,9 @@ final class RoastersNearMeModel {
         }
         if Task.isCancelled || distance != shown { return }
         let appleOK = succeeded > 0
+        let cafePlaces = await cafes(around: held.position, distance: shown, excluding: places)
+        if Task.isCancelled || distance != shown { return }
+        let cafeEntries = cafePlaces.map(NearbyRoasterEntry.apple)
         let radius = Double(shown.meters)
         let position = held.position
         let resolved = held.resolved
@@ -498,18 +553,19 @@ final class RoastersNearMeModel {
                 NearMeRules.arrange(reads: reads, table: table, position: position, ownCountryCode: own, radiusMeters: radius, resolved: resolved, apple: places)
             }.value
             content.note = failed > 0 ? .appleFailed : nil
+            content = content.adding(cafeEntries)
         case .off:
             guard appleOK else {
                 phase = search == nil ? .unavailable : .failed(.search)
                 return
             }
-            content = NearMeContent(within: NearbyRules.arranged(places, radiusMeters: shown.meters, limit: Int.max).map(NearbyRoasterEntry.apple), unrecognised: [], isIncomplete: false, note: .catalogueOff)
+            content = NearMeContent(within: NearbyRules.arranged(places, radiusMeters: shown.meters, limit: Int.max).map(NearbyRoasterEntry.apple), unrecognised: [], isIncomplete: false, note: .catalogueOff).adding(cafeEntries)
         case .failed(let problem):
             guard appleOK else {
                 phase = .failed(.lists(problem))
                 return
             }
-            content = NearMeContent(within: NearbyRules.arranged(places, radiusMeters: shown.meters, limit: Int.max).map(NearbyRoasterEntry.apple), unrecognised: [], isIncomplete: false, note: .catalogueFailed)
+            content = NearMeContent(within: NearbyRules.arranged(places, radiusMeters: shown.meters, limit: Int.max).map(NearbyRoasterEntry.apple), unrecognised: [], isIncomplete: false, note: .catalogueFailed).adding(cafeEntries)
         }
         if Task.isCancelled || distance != shown { return }
         phase = .loaded(content)

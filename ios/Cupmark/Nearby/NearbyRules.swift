@@ -142,6 +142,24 @@ enum NearbyRules {
         return number(miles, decimals: miles < 10 ? 1 : 0) + nonBreaking + "mi"
     }
 
+    /// A website the person may open: https with a host, without a user or a password, nil otherwise (M14-T71). The
+    /// link opens in Safari when tapped; nothing is loaded from it.
+    static func httpsWebsite(_ url: URL?) -> URL? {
+        guard let url, url.scheme?.lowercased() == "https", url.user == nil, url.password == nil,
+              let host = url.host(percentEncoded: false), !host.isEmpty else {
+            return nil
+        }
+        return url
+    }
+
+    /// The host of a website as the short text a link shows: "example.com" (a leading "www." is left out); nil without one.
+    static func websiteHost(_ url: URL?) -> String? {
+        guard let host = url?.host(percentEncoded: false), !host.isEmpty else {
+            return nil
+        }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
     /// The parts that are there, separated by commas.
     static func joined(_ parts: [String]) -> String {
         parts.filter { !$0.isEmpty }.joined(separator: ", ")

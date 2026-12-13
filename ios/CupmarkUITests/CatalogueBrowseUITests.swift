@@ -170,6 +170,10 @@ final class CatalogueBrowseUITests: XCTestCase {
 
         XCTAssertTrue(element("catalogue-coffee-page-name", in: app).waitForExistence(timeout: 15), "the coffee page did not open")
         XCTAssertTrue(UITestKit.coffeePageCreditShown(in: app), "Data by coffeeDB")
+        // "Buy now" (M14-T73): a link to the coffee's CoffeeDB page, shown for the fixture's https coffeedb.pro URL.
+        let buy = app.links["catalogue-coffee-page-buy"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(buy, in: app), "Buy now is on the coffee page")
+        XCTAssertEqual(buy.label, "Buy now, Cupmark Pick Lot")
         let add = app.buttons["catalogue-coffee-page-add"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(add, in: app), "Add to shelf at the end of the page")
         add.tap()

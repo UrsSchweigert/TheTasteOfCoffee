@@ -150,6 +150,12 @@
       "date": "2026-12-13",
       "tasks": ["M14-T78"],
       "lines": ["whats_new.r25.line1", "whats_new.r25.line2"]
+    },
+    {
+      "release": 26,
+      "date": "2026-12-13",
+      "tasks": ["M14-T70", "M14-T71", "M14-T72", "M14-T73"],
+      "lines": ["whats_new.r26.line1", "whats_new.r26.line2", "whats_new.r26.line3"]
     }
   ]
 }

@@ -119,3 +119,4 @@ What this costs, what it rules out, when to revisit.
 - [0093 CoffeeDB behind the subscription; curated deals for everyone (Awin, built dark)](0093-coffeedb-behind-the-subscription-and-curated-deals.md) (amends ADR 0046, 0053, 0067, 0070, 0072, 0073, 0076, 0081, 0083)
 - [0094 The companion site is hosted with the Cupmark resources](0094-companion-site-hosted-with-the-cupmark-resources.md) (the certificate in us-east-1 is a proposed invariant 6 exception, owner to decide)
 - [0096 The public name is Mokiva; the internal name stays Cupmark](0096-public-name-mokiva-internal-name-cupmark.md) (M7-T129, M14-T51: the signature for the name as a title, the status word Trial or Premium on Home; the keep-list)
+- [0097 Nearby search field: a typed filter that stays on the phone](0097-nearby-filter-typed-on-the-phone.md) (M14-T72: the ninth exception to invariant 1, proposed wording in the ADR; CLAUDE.md is the lead's to edit)

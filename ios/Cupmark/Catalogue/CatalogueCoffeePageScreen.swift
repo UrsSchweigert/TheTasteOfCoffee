@@ -130,10 +130,11 @@ struct CatalogueCoffeeRowButtons: View {
                 learnButton
             }
         } else {
+            // "Add to shelf" sits at the trailing edge (M14-T73); "Learn more" at the leading one.
             HStack(spacing: 8) {
                 learnButton
-                addButton
                 Spacer(minLength: 0)
+                addButton
             }
         }
     }
@@ -219,6 +220,7 @@ struct CatalogueCoffeePageScreen: View {
             nameSection
             factsSection
             creditSection
+            buySection
             addSection
         }
         .marbleScreen()
@@ -238,6 +240,11 @@ struct CatalogueCoffeePageScreen: View {
     /// "Add to shelf, <coffee>" for VoiceOver.
     private var spokenAdd: String {
         L10n.catalogueCoffeeAddToShelfSpoken(coffee.name)
+    }
+
+    /// "Buy now, <coffee>" for VoiceOver (M14-T73).
+    private var spokenBuy: String {
+        L10n.catalogueCoffeeBuyNowSpoken(coffee.name)
     }
 
     /// The bag at the top (M7-T111, owner 2026-12-08): the bag of a "New today" card, bigger, in place of the plain
@@ -368,6 +375,32 @@ struct CatalogueCoffeePageScreen: View {
         if shownDescription == nil, let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
             Section {
                 CataloguePickCredit(url: url, hint: L10n.catalogueCoffeeCreditHint, identifier: "catalogue-coffee-page-credit")
+            }
+            .surfaceRow()
+        }
+    }
+
+    /// "Buy now" (M14-T73): the coffee's own CoffeeDB page, https on coffeedb.pro only (`CatalogueRecord.creditURL`), with no
+    /// tag added to the link. Nothing is bought in the app; the link opens Safari when tapped.
+    @ViewBuilder
+    private var buySection: some View {
+        if let url = CatalogueRecord.creditURL(coffee.coffeedbUrl) {
+            Section {
+                Link(destination: url) {
+                    Label {
+                        Text(L10n.catalogueCoffeeBuyNow)
+                    } icon: {
+                        Image(systemName: "cart")
+                            .accessibilityHidden(true)
+                    }
+                    .accentText()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text(verbatim: spokenBuy))
+                .accessibilityHint(Text(L10n.catalogueCoffeeBuyNowHint))
+                .accessibilityIdentifier("catalogue-coffee-page-buy")
             }
             .surfaceRow()
         }
