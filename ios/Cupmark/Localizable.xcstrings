@@ -18436,7 +18436,7 @@
         }
       }
     },
-    "whats_new.r25.line1" : {
+    "whats_new.r26.line1" : {
       "comment" : "What's new, release 22, line 1 (M14-T70 to T73).",
       "extractionState" : "manual",
       "localizations" : {
@@ -18454,7 +18454,7 @@
         }
       }
     },
-    "whats_new.r25.line2" : {
+    "whats_new.r26.line2" : {
       "comment" : "What's new, release 22, line 2 (M14-T70 to T73).",
       "extractionState" : "manual",
       "localizations" : {
@@ -18472,7 +18472,7 @@
         }
       }
     },
-    "whats_new.r25.line3" : {
+    "whats_new.r26.line3" : {
       "comment" : "What's new, release 22, line 3 (M14-T70 to T73).",
       "extractionState" : "manual",
       "localizations" : {
