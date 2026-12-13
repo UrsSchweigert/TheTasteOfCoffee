@@ -168,6 +168,12 @@
       "date": "2026-12-13",
       "tasks": ["M14-T80"],
       "lines": ["whats_new.r28.line1", "whats_new.r28.line2"]
+    },
+    {
+      "release": 29,
+      "date": "2026-12-13",
+      "tasks": ["M14-T79"],
+      "lines": ["whats_new.r29.line1", "whats_new.r29.line2"]
     }
   ]
 }

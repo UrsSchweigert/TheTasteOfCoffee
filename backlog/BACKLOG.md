@@ -10310,7 +10310,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Release note 22.
 
 ### M14-T79 iOS: the drawer's wood is light, not dark
-- status: needs-mac-verification (branch `task/m14-t79-light-wood`). No What's new line.
+- status: needs-mac-verification (branch `task/m14-t79-light-wood`). What's new release 29 (birch).
 - owner: ios-engineer
 - depends: M14-T69 (the brew drawer, done)
 - implements: the owner's request of 2026-12-13, "the dark wood for the drawer is too dark. let's try a light wood."
