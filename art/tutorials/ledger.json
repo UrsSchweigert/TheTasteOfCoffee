@@ -32,6 +32,38 @@
       "calls": 1,
       "failed": 0,
       "cost_usd": 0.03
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "step-all",
+      "cap_usd": 8,
+      "calls": 84,
+      "failed": 0,
+      "cost_usd": 2.52
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "step-all",
+      "cap_usd": 8,
+      "calls": 19,
+      "failed": 0,
+      "cost_usd": 0.57
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "step-all",
+      "cap_usd": 8,
+      "calls": 7,
+      "failed": 0,
+      "cost_usd": 0.21
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "step-all",
+      "cap_usd": 8,
+      "calls": 6,
+      "failed": 0,
+      "cost_usd": 0.18
     }
   ]
 }
