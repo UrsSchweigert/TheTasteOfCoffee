@@ -17,6 +17,11 @@ final class BrewDrawerUITests: XCTestCase {
         addBrew.tap()
         let save = app.buttons["brew-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 15), "the brew form did not open")
+        Thread.sleep(forTimeInterval: 1)
+        let opened = XCTAttachment(screenshot: app.screenshot())
+        opened.name = "brew-drawer-open"
+        opened.lifetime = .keepAlways
+        add(opened)
 
         // The target row: open the wheel of the target and pick one minute.
         let target = UITestKit.element("brew-timer-target", in: app)
