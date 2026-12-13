@@ -193,7 +193,8 @@ export function describeOperations(doc, excluded = EXCLUDED_OPERATIONS) {
       }
 
       const errorStatuses = Object.keys(op.responses ?? {})
-        .filter((c) => !/^2[0-9][0-9]$/.test(c))
+        // 304 (GET /tutorials, ADR 0092) is "not modified", not an error: no body, so no type; the client reads it from the status.
+        .filter((c) => !/^2[0-9][0-9]$/.test(c) && c !== '304')
         .map((c) => {
           if (!/^[45][0-9][0-9]$/.test(c)) throw new Error(`${where}: response ${c} is not a 2xx, 4xx or 5xx status`);
           return Number(c);

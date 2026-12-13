@@ -74,14 +74,14 @@ const ANNOTATIONS = new Set([
 
 /** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
-const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'pack_reading']);
+const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'pack_reading']);
 /**
  * Request-only typed text, by marker, with the lengths it may have
  * (contracts/lib/openapi.mjs, TYPED_TEXT_FIELDS): the feedback message and the
  * curated name and maker. Where each may sit is the contract lint's job.
  */
 const FEEDBACK_KEYWORD = 'x-free-text';
-const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60] };
+const TYPED_TEXT_LENGTHS: Readonly<Record<string, readonly number[]>> = { feedback: [1000], curated: [80, 60], tutorial: [160] };
 
 const KEYWORDS_BY_TYPE: Record<string, ReadonlySet<string>> = {
   string: new Set(['type', 'enum', 'pattern', 'format', 'minLength', 'maxLength', 'readOnly', FREE_TEXT_KEYWORD, FEEDBACK_KEYWORD]),

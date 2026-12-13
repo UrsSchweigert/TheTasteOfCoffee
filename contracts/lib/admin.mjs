@@ -1,5 +1,5 @@
 // Checks of contracts/admin.openapi.yaml (the operator API, ADR 0048, task
-// M4-T34) and of contracts/audit/v5/audit.json (its closed lists). Like the
+// M4-T34) and of contracts/audit/v6/audit.json (its closed lists). Like the
 // other libs, every check is a pure function that returns a list of problem
 // strings (empty means ok), so tests can feed broken in-memory documents to
 // the same code that guards the real files.
@@ -13,6 +13,10 @@
 //     curated` on the schemas of ADMIN_CURATED_TEXT, taken only by the maker
 //     and entry writes and returned only by the listed reads
 //     (checkAdminCuratedText);
+//   - the tutorial step texts the operator types (ADR 0092, since 0.9.0) are marked
+//     `x-free-text: tutorial` on the one schema TutorialText, taken only by the save-step
+//     route and returned only by the tutorial reads and draft writes
+//     (checkAdminTutorialText); the limit is read from reference/tutorial-rules.v1.json;
 //   - one route answers a JPEG (ADMIN_RAW_RESPONSES), every other one JSON;
 //   - catalogue text (`x-free-text-from`, ADR 0053 point 6) is response-only
 //     and lives in the fields of ADMIN_CATALOGUE_TEXT only
@@ -28,6 +32,7 @@ import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { CONTRACTS_DIR, ID_PATTERN } from './vocabulary.mjs';
 import { REASON_IDS } from './aggregation.mjs';
+import { loadTutorialRules } from './tutorials.mjs';
 import {
   API_ENUMS, API_ENUM_KEYWORD, CURATED_MARKER, FREE_TEXT_KEYWORD, FREE_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkResponseOnlyFields, findRequestFreeText,
   forEachSchema, lintSchemas, loadVocabularyContext, parseOpenApi, resolveRef,
@@ -42,7 +47,7 @@ export const ADMIN_OPENAPI_FILE = join(CONTRACTS_DIR, 'admin.openapi.yaml');
 export const ADMIN_RESPONSE_ONLY_FIELDS = { country_code: 'CountryCode', coffeedb_url: 'CoffeeDbRoasterUrl' };
 export const AUDIT_DIR = join(CONTRACTS_DIR, 'audit');
 /** The audit lists the admin contract binds. */
-export const AUDIT_VERSION = 5;
+export const AUDIT_VERSION = 6;
 
 /** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
 export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
@@ -70,6 +75,24 @@ export const ADMIN_CURATED_TEXT = [
     responses: ['adminListContributions', 'adminListCuratedMakers'],
   },
 ];
+
+/**
+ * The typed tutorial text of the admin API (ADR 0092, since 0.9.0): one component string schema marked
+ * `x-free-text: tutorial`. The limit is read from the rules file, not copied. Only the save-step request
+ * reaches it as a request; the listed operations return it; every property that holds it is text_en or
+ * text_de (checkAdminTutorialText).
+ */
+export const TUTORIAL_MARKER = 'tutorial';
+export const ADMIN_TUTORIAL_TEXT = {
+  schema: 'TutorialText',
+  maxLength: loadTutorialRules().max_length,
+  requests: ['adminSaveTutorialStep'],
+  responses: [
+    'adminGetTutorial', 'adminSaveTutorialStep', 'adminDiscardTutorialDraft', 'adminCompleteTutorialPhoto',
+    'adminRemoveTutorialStepPhoto', 'adminRemoveTutorialHeroPhoto',
+  ],
+  properties: ['text_en', 'text_de'],
+};
 
 /** The one admin route that answers something other than JSON: a stored JPEG (ADR 0069 point 6). */
 export const ADMIN_RAW_RESPONSES = { adminGetPhoto: 'image/jpeg' };
@@ -142,6 +165,8 @@ export const ADMIN_ENUMS = {
   highlight_quality: ['good', 'poor'],
   highlight_quality_source: ['operator', 'phones'],
   proposal_attribute: ['process', 'roast_level', 'origin', 'species', 'variety'],
+  // Since admin 0.9.0 (M10-T12): the reasons of the tutorial rules file, ids and order, read from it.
+  tutorial_text_reason: loadTutorialRules().reasons,
 };
 
 /**
@@ -162,6 +187,13 @@ export const ADMIN_OWN_RECORD_WRITES = {
   adminDeleteCapturePhoto: { method: 'delete', route: '/admin/captures/{capture_id}/photos/{photo_id}', body: false, reason: 'deletes one photo of the operator\'s own capture; not audited separately' },
   adminSetHighlightQuality: { method: 'put', route: '/admin/highlight_pool/{coffee_id}', body: true, reason: 'sets one flag of one catalogue coffee (ADR 0095); reversible, changes no other record, not audited separately' },
   adminDeleteCapture: { method: 'delete', route: '/admin/captures/{capture_id}', body: false, reason: 'deletes the operator\'s own bag and its photos; audited as capture_deleted' },
+  // Since admin 0.9.0 (M10-T12, ADR 0092): they change only the operator's draft of one method, which no app route reads until publish; publish is the dry-run pair.
+  adminSaveTutorialStep: { method: 'put', route: '/admin/tutorials/{method_id}/steps/{step_id}', body: true, reason: 'writes the operator\'s own draft of one method; the app reads only published state; audited as tutorial_draft_saved' },
+  adminDiscardTutorialDraft: { method: 'delete', route: '/admin/tutorials/{method_id}/draft', body: false, reason: 'drops the operator\'s own draft of one method; the published state is unchanged; audited as tutorial_draft_discarded' },
+  adminCreateTutorialPhoto: { method: 'post', route: '/admin/tutorials/{method_id}/photos', body: true, reason: 'issues an upload target for one new photo; stores nothing until complete' },
+  adminCompleteTutorialPhoto: { method: 'post', route: '/admin/tutorials/{method_id}/photos/{photo_id}/complete', body: false, reason: 'sets the uploaded photo in the operator\'s own draft; repeating it changes nothing; audited as tutorial_photo_set' },
+  adminRemoveTutorialStepPhoto: { method: 'delete', route: '/admin/tutorials/{method_id}/steps/{step_id}/photo', body: false, reason: 'unlinks a photo in the operator\'s own draft; the object stays; audited as tutorial_photo_removed' },
+  adminRemoveTutorialHeroPhoto: { method: 'delete', route: '/admin/tutorials/{method_id}/hero_photo', body: false, reason: 'unlinks the hero picture in the operator\'s own draft; the object stays; audited as tutorial_photo_removed' },
 };
 
 /**
@@ -577,7 +609,7 @@ function markedNodes(doc) {
   const walk = (node, path) => {
     if (Array.isArray(node)) node.forEach((child, i) => walk(child, [...path, i]));
     else if (isMap(node)) {
-      if (ADMIN_FREE_TEXT_KEYWORD in node && node[ADMIN_FREE_TEXT_KEYWORD] !== CURATED_MARKER) found.push({ node, path });
+      if (ADMIN_FREE_TEXT_KEYWORD in node && node[ADMIN_FREE_TEXT_KEYWORD] !== CURATED_MARKER && node[ADMIN_FREE_TEXT_KEYWORD] !== TUTORIAL_MARKER) found.push({ node, path });
       for (const [key, child] of Object.entries(node)) walk(child, [...path, key]);
     }
   };
@@ -746,6 +778,68 @@ export function checkAdminCuratedText(doc) {
 }
 
 /**
+ * The typed tutorial text (ADR 0092). Fails if
+ * - `x-free-text: tutorial` sits anywhere but on ADMIN_TUTORIAL_TEXT.schema, or that schema lacks it, is not a
+ *   string with minLength 1 and the maxLength of the rules file, or has enum, pattern, format, readOnly,
+ *   `x-free-text-from` or contentMediaType;
+ * - a `$ref` to it sits on any property but text_en or text_de, or such a property is not exactly that `$ref`;
+ * - a request body of any operation not in `requests` reaches it, or any parameter, callback or
+ *   components.requestBodies/parameters/callbacks entry;
+ * - a response of any operation not in `responses` reaches it, or a components.responses entry does.
+ */
+export function checkAdminTutorialText(doc, maxLength = ADMIN_TUTORIAL_TEXT.maxLength) {
+  const problems = [];
+  const { schema: name, requests, responses, properties } = ADMIN_TUTORIAL_TEXT;
+  const own = `components/schemas/${name}`;
+  const scan = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => scan(child, [...path, i]));
+    else if (isMap(node)) {
+      if (node[ADMIN_FREE_TEXT_KEYWORD] === TUTORIAL_MARKER && path.join('/') !== own) {
+        problems.push(`#/${path.join('/')}: ${ADMIN_FREE_TEXT_KEYWORD}: ${TUTORIAL_MARKER} is allowed only on #/${own}`);
+      }
+      if (node.$ref === SCHEMAS_PREFIX + name) {
+        const holder = path[path.length - 1];
+        if (!properties.includes(holder) || path[path.length - 2] !== 'properties' || Object.keys(node).some((k) => !['$ref', 'description'].includes(k))) {
+          problems.push(`#/${path.join('/')}: ${name} is referenced only as exactly the property ${properties.join(' or ')}`);
+        }
+      }
+      for (const [key, child] of Object.entries(node)) scan(child, [...path, key]);
+    }
+  };
+  scan(doc, []);
+  const schema = doc?.components?.schemas?.[name];
+  const where = `#/${own}`;
+  if (!isMap(schema)) problems.push(`${where}: missing (the typed tutorial text of ADR 0092)`);
+  else {
+    if (schema[ADMIN_FREE_TEXT_KEYWORD] !== TUTORIAL_MARKER) problems.push(`${where}: must carry ${ADMIN_FREE_TEXT_KEYWORD}: ${TUTORIAL_MARKER}`);
+    if (schema.type !== 'string') problems.push(`${where}: tutorial text is a string`);
+    if (schema.maxLength !== maxLength) problems.push(`${where}: tutorial text needs maxLength ${maxLength} (the limit of tutorial-rules.v1.json)`);
+    if (schema.minLength !== 1) problems.push(`${where}: tutorial text needs minLength 1`);
+    for (const key of ['enum', 'pattern', 'format', 'readOnly', FREE_TEXT_KEYWORD, 'contentMediaType']) {
+      if (key in schema) problems.push(`${where}: tutorial text takes no ${key}`);
+    }
+  }
+  const reaches = (node) => reachableSchemas(doc, node).has(name);
+  for (const { op, where: at } of operations(doc)) {
+    if (op.requestBody !== undefined && reaches(op.requestBody) && !requests.includes(op.operationId)) {
+      problems.push(`${at}: its request body reaches ${name}; only ${requests.join(', ')} take it`);
+    }
+    for (const key of ['parameters', 'callbacks']) {
+      if (op[key] !== undefined && reaches(op[key])) problems.push(`${at}: its ${key} reach ${name}`);
+    }
+    if (op.responses !== undefined && reaches(op.responses) && !responses.includes(op.operationId)) {
+      problems.push(`${at}: its responses reach ${name}; only ${responses.join(', ')} return it`);
+    }
+  }
+  for (const kind of ['requestBodies', 'parameters', 'callbacks', 'responses']) {
+    for (const [entry, value] of Object.entries(isMap(doc?.components?.[kind]) ? doc.components[kind] : {})) {
+      if (reaches(value)) problems.push(`components.${kind}.${entry}: reaches ${name}`);
+    }
+  }
+  return [...new Set(problems)];
+}
+
+/**
  * The generic schema lint of lib/openapi.mjs on the admin document. The one
  * valid free-text node is rewritten to the shape that lint already accepts
  * (checkAdminFreeText proves it is the right node), and the audit keywords are
@@ -773,6 +867,7 @@ export function lintAdminSchemas(doc) {
   walk(copy);
   // The typed curated text: lintSchemas' own table, with the admin's schemas.
   const typedText = Object.fromEntries(ADMIN_CURATED_TEXT.map((f) => [SCHEMAS_PREFIX + f.schema, { marker: CURATED_MARKER, maxLength: f.maxLength, label: 'curated text' }]));
+  typedText[SCHEMAS_PREFIX + ADMIN_TUTORIAL_TEXT.schema] = { marker: TUTORIAL_MARKER, maxLength: ADMIN_TUTORIAL_TEXT.maxLength, label: 'tutorial text' };
   return lintSchemas(copy, typedText, [...FREE_TEXT_SOURCES, ADMIN_PACK_READING_SOURCE]);
 }
 
@@ -898,6 +993,7 @@ export function checkAdminOpenApi(doc, audit, languages, vocabulary = undefined)
     ...checkAdminStructure(doc),
     ...checkAdminFreeText(doc),
     ...checkAdminCuratedText(doc),
+    ...checkAdminTutorialText(doc),
     ...checkAdminCatalogueText(doc),
     ...lintAdminSchemas(doc),
     ...checkAdminBindings(doc, audit, languages, vocabulary),

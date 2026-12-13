@@ -1,0 +1,467 @@
+{
+ "kind": "tutorial_text_cases",
+ "version": 1,
+ "note": "Cases of the shared tutorial text checker (lib/tutorial-check.mjs, rules in reference/tutorial-rules.v1.json). The lint test runs them; the backend (M10-T13) and the admin page (M10-T20) run the same file and must get the same reason ids. Test data, not content: never shipped.",
+ "cases": [
+  {
+   "name": "plain text passes (en)",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Rinse the paper filter with hot water and empty the carafe.",
+   "reasons": []
+  },
+  {
+   "name": "plain text passes (de)",
+   "method": "v60",
+   "lang": "de",
+   "safety": false,
+   "text": "Spüle den Papierfilter mit heißem Wasser und leere die Karaffe.",
+   "reasons": []
+  },
+  {
+   "name": "a range inside the typical range passes (en)",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Add 13 to 30 g of coffee.",
+   "reasons": []
+  },
+  {
+   "name": "a range inside the typical range passes (de, minutes)",
+   "method": "french_press",
+   "lang": "de",
+   "safety": false,
+   "text": "Warte 5 bis 10 Minuten.",
+   "reasons": []
+  },
+  {
+   "name": "a decimal comma is a point",
+   "method": "v60",
+   "lang": "de",
+   "safety": false,
+   "text": "Gib 13,5 bis 30 g Kaffee dazu.",
+   "reasons": []
+  },
+  {
+   "name": "an allow-listed number phrase passes",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Pour in two or three rounds.",
+   "reasons": []
+  },
+  {
+   "name": "a safety step with a safety word passes (en)",
+   "method": "moka_pot",
+   "lang": "en",
+   "safety": true,
+   "text": "Do not unscrew the pot while it is hot.",
+   "reasons": []
+  },
+  {
+   "name": "a safety step with a safety word passes (de, inflected)",
+   "method": "moka_pot",
+   "lang": "de",
+   "safety": true,
+   "text": "Schraube den Kocher nicht auf, solange er heiß ist.",
+   "reasons": []
+  },
+  {
+   "name": "exactly 160 code points pass",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "reasons": []
+  },
+  {
+   "name": "161 code points are too long",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "reasons": [
+    "too_long"
+   ]
+  },
+  {
+   "name": "160 code points of two UTF-16 units each pass",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+   "reasons": []
+  },
+  {
+   "name": "an empty text",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "",
+   "reasons": [
+    "empty"
+   ]
+  },
+  {
+   "name": "only white space is empty",
+   "method": "v60",
+   "lang": "de",
+   "safety": false,
+   "text": "   ",
+   "reasons": [
+    "empty"
+   ]
+  },
+  {
+   "name": "not a string is empty",
+   "method": "v60",
+   "lang": "de",
+   "safety": false,
+   "text": null,
+   "reasons": [
+    "empty"
+   ]
+  },
+  {
+   "name": "a link",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "See https://example.org for more.",
+   "reasons": [
+    "forbidden_pattern"
+   ]
+  },
+  {
+   "name": "a www address",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Visit WWW.example.org today.",
+   "reasons": [
+    "forbidden_pattern"
+   ]
+  },
+  {
+   "name": "an at sign",
+   "method": "v60",
+   "lang": "de",
+   "safety": false,
+   "text": "Schreib an name@example.org bitte.",
+   "reasons": [
+    "forbidden_pattern"
+   ]
+  },
+  {
+   "name": "markup (less than)",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Pour <b>slowly</b> now.",
+   "reasons": [
+    "forbidden_pattern"
+   ]
+  },
+  {
+   "name": "a line break",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Pour slowly.\nThen wait.",
+   "reasons": [
+    "line_break"
+   ]
+  },
+  {
+   "name": "a carriage return",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Pour slowly.\rThen wait.",
+   "reasons": [
+    "line_break"
+   ]
+  },
+  {
+   "name": "a unicode line separator",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Pour slowly. Then wait.",
+   "reasons": [
+    "line_break"
+   ]
+  },
+  {
+   "name": "a control character",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Pour\u0007 slowly.",
+   "reasons": [
+    "control_character"
+   ]
+  },
+  {
+   "name": "a tab",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Pour\tslowly.",
+   "reasons": [
+    "control_character"
+   ]
+  },
+  {
+   "name": "a bidirectional control",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Pour ‮slowly.",
+   "reasons": [
+    "bidi_control"
+   ]
+  },
+  {
+   "name": "not trimmed",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": " Pour slowly.",
+   "reasons": [
+    "not_trimmed"
+   ]
+  },
+  {
+   "name": "two spaces in a row",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Pour  slowly.",
+   "reasons": [
+    "stray_space"
+   ]
+  },
+  {
+   "name": "not in normal form NFC",
+   "method": "v60",
+   "lang": "de",
+   "safety": false,
+   "text": "Spüle den Filter.",
+   "reasons": [
+    "not_nfc"
+   ]
+  },
+  {
+   "name": "a range below the typical range",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Add 12 to 30 g of coffee.",
+   "reasons": [
+    "number_range"
+   ]
+  },
+  {
+   "name": "a range above the typical range",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Add 13 to 31 g of coffee.",
+   "reasons": [
+    "number_range"
+   ]
+  },
+  {
+   "name": "a range in the wrong unit",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Wait 130 to 240 g of coffee.",
+   "reasons": [
+    "number_range"
+   ]
+  },
+  {
+   "name": "a range that does not grow",
+   "method": "espresso",
+   "lang": "en",
+   "safety": false,
+   "text": "Add 18 to 18 g of coffee.",
+   "reasons": [
+    "number_range"
+   ]
+  },
+  {
+   "name": "a single number",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Use 20 g of coffee.",
+   "reasons": [
+    "number_shape"
+   ]
+  },
+  {
+   "name": "a gram range that names neither coffee nor water",
+   "method": "aeropress",
+   "lang": "en",
+   "safety": false,
+   "text": "Add 14 to 24 g of something.",
+   "reasons": [
+    "number_unit_unclear"
+   ]
+  },
+  {
+   "name": "a number word",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "Wait five more moments.",
+   "reasons": [
+    "number_word"
+   ]
+  },
+  {
+   "name": "a number word (de)",
+   "method": "v60",
+   "lang": "de",
+   "safety": false,
+   "text": "Warte zehn Minuten.",
+   "reasons": [
+    "number_word"
+   ]
+  },
+  {
+   "name": "a method without numbers refuses a range",
+   "method": "fully_automatic",
+   "lang": "en",
+   "safety": false,
+   "text": "Use 10 to 20 g of coffee.",
+   "reasons": [
+    "number_range"
+   ]
+  },
+  {
+   "name": "a safety step without a safety word (en)",
+   "method": "v60",
+   "lang": "en",
+   "safety": true,
+   "text": "Serve the coffee.",
+   "reasons": [
+    "safety_word_missing"
+   ]
+  },
+  {
+   "name": "a safety step without a safety word (de)",
+   "method": "v60",
+   "lang": "de",
+   "safety": true,
+   "text": "Serviere den Kaffee.",
+   "reasons": [
+    "safety_word_missing"
+   ]
+  },
+  {
+   "name": "a safety word inside another word does not count (en)",
+   "method": "v60",
+   "lang": "en",
+   "safety": true,
+   "text": "A hotel and a reheated pot.",
+   "reasons": [
+    "safety_word_missing"
+   ]
+  },
+  {
+   "name": "a safety step that says there is no hazard (en)",
+   "method": "v60",
+   "lang": "en",
+   "safety": true,
+   "text": "There is no heat here.",
+   "reasons": [
+    "safety_negated"
+   ]
+  },
+  {
+   "name": "a safety step that says there is no hazard (de)",
+   "method": "v60",
+   "lang": "de",
+   "safety": true,
+   "text": "Hier gibt es keine Hitze.",
+   "reasons": [
+    "safety_negated"
+   ]
+  },
+  {
+   "name": "a non-safety step may say nothing about heat",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": "There is no heat here.",
+   "reasons": []
+  },
+  {
+   "name": "several reasons are listed in the order of the rules file",
+   "method": "v60",
+   "lang": "en",
+   "safety": false,
+   "text": " Add 12 to 30 g of coffee, see www.example.org",
+   "reasons": [
+    "not_trimmed",
+    "forbidden_pattern",
+    "number_range"
+   ]
+  }
+ ],
+ "pairs": [
+  {
+   "name": "the same range in both languages",
+   "method": "v60",
+   "safety": false,
+   "en": "Add 13 to 30 g of coffee.",
+   "de": "Gib 13 bis 30 g Kaffee dazu.",
+   "en_reasons": [],
+   "de_reasons": [],
+   "pair_reasons": []
+  },
+  {
+   "name": "ranges that differ between the languages",
+   "method": "v60",
+   "safety": false,
+   "en": "Add 13 to 30 g of coffee.",
+   "de": "Gib 14 bis 30 g Kaffee dazu.",
+   "en_reasons": [],
+   "de_reasons": [],
+   "pair_reasons": [
+    "ranges_differ"
+   ]
+  },
+  {
+   "name": "an empty language",
+   "method": "v60",
+   "safety": false,
+   "en": "Pour slowly.",
+   "de": "",
+   "en_reasons": [],
+   "de_reasons": [
+    "empty"
+   ],
+   "pair_reasons": []
+  },
+  {
+   "name": "both languages empty",
+   "method": "v60",
+   "safety": false,
+   "en": "",
+   "de": "",
+   "en_reasons": [
+    "empty"
+   ],
+   "de_reasons": [
+    "empty"
+   ],
+   "pair_reasons": []
+  }
+ ]
+}

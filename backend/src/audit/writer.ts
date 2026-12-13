@@ -53,6 +53,8 @@ const SUBJECT_ID: Readonly<Record<AuditSubjectKind, (value: string) => boolean>>
   // Server-generated ids of the operator capture (ADR 0088).
   visit: (value) => ULID.test(value),
   capture: (value) => ULID.test(value),
+  // The method id of the tutorial (ADR 0092), a vocabulary id: the SubjectId pattern of the admin contract.
+  tutorial_method: (value) => PLACEMENT_ID.test(value),
 };
 
 const countShape = Object.fromEntries(AUDIT_COUNT_KEYS.map((key) => [key, z.number().int().min(0).max(MAX_COUNT).optional()])) as Record<

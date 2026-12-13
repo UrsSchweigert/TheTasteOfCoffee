@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.33.0
+  version: 0.34.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -41,7 +41,11 @@ info:
     The curated makers and their coffees (the browse path without a barcode)
     and the trusted contributor routes are in since 0.23.0 (M8-T1, ADR 0069).
     The entitlement and subscription routes (M4-T2) and the community and rankings routes (M4-T3) and the top recipes route (M4-T5) and the feedback and placement counter routes (M4-T6) are in; the
-    other paid and aggregate routes are not part of this document yet. Rules for this file, including the x-vocabulary
+    other paid and aggregate routes are not part of this document yet. Since 0.34.0 (M10-T12, ADR 0092) two
+    read-only routes serve the brew tutorials: GET /tutorials, with the step texts the operator wrote on the
+    admin page (en and de, at most 160 characters, response only, marked x-free-text-from: tutorial on
+    TutorialStep.text_en and text_de and nowhere else, never accepted from the app), and GET
+    /tutorial_pictures/{picture_id}. Rules for this file, including the x-vocabulary
     extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -969,6 +973,84 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           description: The copy cannot be made now (the picture could not be fetched or shrunk, or pictures are off). No body; try again later or show the placeholder.
+
+  /tutorials:
+    get:
+      operationId: getTutorials
+      summary: The published brew tutorials, texts and picture ids (ADR 0092 point 7).
+      description: >-
+        Since 0.34.0 (M10-T12). Every published method as one small answer:
+        steps in order, each with text_en and text_de (the operator's texts,
+        response-only free text, x-free-text-from: tutorial, shown as plain
+        text), an optional photo_id and an optional hero_photo_id per method.
+        The same content for every signed-in user; the token only limits the
+        rate and no user field exists. revision is the global revision of the
+        tutorials and is also sent as the ETag header; a request with the same
+        value in If-None-Match gets 304 and no body. contract_version is the
+        version of the step list the server knows (reference/tutorials);
+        an app that does not know that step list ignores the answer and keeps
+        its shipped texts. available false means the feature is switched off:
+        no other field is present and the app shows its shipped content. A
+        method that was never published is not in methods (the app keeps its
+        shipped texts for it). The app asks at most once an hour, only when a
+        tutorial is opened, and shows its shipped or cached content at once.
+        No request body. Answers are Cache-Control private.
+      parameters:
+        - $ref: '#/components/parameters/IfNoneMatch'
+      responses:
+        '200':
+          description: The tutorials, or available false.
+          headers:
+            ETag:
+              $ref: '#/components/headers/TutorialETag'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tutorials'
+        '304':
+          description: The revision in If-None-Match is the current one. No body.
+          headers:
+            ETag:
+              $ref: '#/components/headers/TutorialETag'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /tutorial_pictures/{picture_id}:
+    get:
+      operationId: getTutorialPicture
+      summary: The photo of a published tutorial step, or a method's hero picture (ADR 0092 point 7).
+      description: >-
+        Since 0.34.0 (M10-T12). picture_id is a photo_id or hero_photo_id of
+        GET /tutorials. The server returns the stripped JPEG of a published
+        picture only: a picture that is only in a draft, was never uploaded or
+        is unknown is 404, so a draft never shows. A picture id names one
+        picture forever, so the answer carries immutable cache headers like
+        GET /catalogue_images/{image_id} (Cache-Control private, max-age
+        31536000, immutable; X-Content-Type-Options nosniff). The picture is the
+        operator's own photograph, shared product content and tied to no user.
+        No request body.
+      parameters:
+        - $ref: '#/components/parameters/PictureIdPath'
+      responses:
+        '200':
+          description: The stored JPEG, metadata stripped.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                contentMediaType: image/jpeg
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: The id is unknown, or the picture is not published.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 
   /label_photos/{photo_id}/complete:
     post:
@@ -1924,6 +2006,13 @@ components:
         the caller has no rated brew of the bean). No body, and nothing about
         whether data exists.
 
+  headers:
+    TutorialETag:
+      description: The global tutorial revision in quotes, for example "12". Sent on 200 and 304 of GET /tutorials.
+      required: true
+      schema:
+        $ref: '#/components/schemas/TutorialETag'
+
   parameters:
     BarcodePath:
       name: barcode
@@ -1969,6 +2058,19 @@ components:
         $ref: '#/components/schemas/Id'
     ImageIdPath:
       name: image_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/Id'
+    IfNoneMatch:
+      name: If-None-Match
+      in: header
+      required: false
+      description: The revision of the tutorials the app already holds, as sent in the ETag of the last answer. A match is 304.
+      schema:
+        $ref: '#/components/schemas/TutorialETag'
+    PictureIdPath:
+      name: picture_id
       in: path
       required: true
       schema:
@@ -4145,3 +4247,100 @@ components:
             $ref: '#/components/schemas/RankingItem'
         next_cursor:
           $ref: '#/components/schemas/Cursor'
+
+    # ---- Tutorials (M10-T12, ADR 0092; API 0.34.0) ----
+
+    TutorialETag:
+      description: The tutorial revision in double quotes, as an ETag or If-None-Match value.
+      type: string
+      maxLength: 9
+      pattern: '^"[0-9]{1,7}"$'
+
+    TutorialRevision:
+      description: The global revision of the published tutorials; every publish adds one. 0 is never sent for a published method.
+      type: integer
+      minimum: 0
+      maximum: 1000000
+
+    TutorialContractVersion:
+      description: The version of the step list file (contracts/reference/tutorials) the server knows.
+      type: integer
+      minimum: 1
+      maximum: 1000
+
+    TutorialStepId:
+      description: A step id of contracts/reference/tutorials.v1.json (lowercase snake_case). The step list is fixed; the operator cannot add one.
+      type: string
+      maxLength: 40
+      pattern: '^[a-z][a-z0-9_]{1,39}$'
+
+    TutorialText:
+      description: >-
+        One step text in one language, written by the operator on the admin
+        page (ADR 0092, the seventh exception of invariant 1). 1 to 160 Unicode
+        code points, one line, plain text (never markup), response only. The
+        limit is that of contracts/reference/tutorial-rules.v1.json.
+      type: string
+      readOnly: true
+      minLength: 1
+      maxLength: 160
+      x-free-text-from: tutorial
+
+    TutorialStep:
+      type: object
+      additionalProperties: false
+      required: [step_id, text_en, text_de]
+      properties:
+        step_id:
+          $ref: '#/components/schemas/TutorialStepId'
+        text_en:
+          $ref: '#/components/schemas/TutorialText'
+        text_de:
+          $ref: '#/components/schemas/TutorialText'
+        photo_id:
+          description: The published photo of this step; absent when the step has none (the app shows no photo then). Fetch it with GET /tutorial_pictures/{picture_id}.
+          $ref: '#/components/schemas/Id'
+
+    TutorialMethod:
+      type: object
+      additionalProperties: false
+      required: [method_id, revision, steps]
+      properties:
+        method_id:
+          $ref: '#/components/schemas/Method'
+        revision:
+          description: The global revision at which this method was last published.
+          $ref: '#/components/schemas/TutorialRevision'
+        hero_photo_id:
+          description: The operator's hero picture of the method; absent when the method keeps the picture shipped in the app.
+          $ref: '#/components/schemas/Id'
+        steps:
+          description: The steps in the order of the step list.
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/TutorialStep'
+
+    Tutorials:
+      description: >-
+        The published tutorials. available false (feature off) carries no other
+        field. Otherwise contract_version, revision (the global revision, also the
+        ETag) and methods are present; methods lists only methods that were
+        published.
+      type: object
+      additionalProperties: false
+      required: [available]
+      properties:
+        available:
+          type: boolean
+        contract_version:
+          $ref: '#/components/schemas/TutorialContractVersion'
+        revision:
+          $ref: '#/components/schemas/TutorialRevision'
+        methods:
+          type: array
+          maxItems: 13
+          items:
+            $ref: '#/components/schemas/TutorialMethod'
+

@@ -6791,7 +6791,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - ADR 0092 decides where texts and photo ids live, how the app reads and caches them, how photos are stored, the admin section and draft and publish, the contract changes, the validation rules, cost, the invariant checks and privacy; ADR 0082 carries the amendment; `docs/decisions/README.md` lists it. The lead writes the seventh exception into CLAUDE.md.
 
 ### M10-T11 Contract: tutorial rules file, shared checker and audit v6
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M10-T2, M10-T10
@@ -6802,7 +6802,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - `contracts/audit/v6/audit.json`, additive to v5 (v1 to v5 unchanged): process `tutorials`, subject kind `tutorial_method`, decision ids for draft saved, photo set, photo removed, draft discarded, published. A test pins the lists.
 
 ### M10-T12 Contract: the admin and app routes for tutorials
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M10-T11

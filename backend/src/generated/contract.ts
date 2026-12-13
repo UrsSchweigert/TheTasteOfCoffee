@@ -965,6 +965,45 @@ export const RankingPageSchema = z.strictObject({
 });
 export type RankingPage = z.infer<typeof RankingPageSchema>;
 
+export const TutorialETagSchema = z.string().regex(new RegExp('^"[0-9]{1,7}"$', 'u')).refine((value) => codePointLength(value) <= 9, { error: 'Too long' });
+export type TutorialETag = z.infer<typeof TutorialETagSchema>;
+
+export const TutorialRevisionSchema = z.int().min(0).max(1000000);
+export type TutorialRevision = z.infer<typeof TutorialRevisionSchema>;
+
+export const TutorialContractVersionSchema = z.int().min(1).max(1000);
+export type TutorialContractVersion = z.infer<typeof TutorialContractVersionSchema>;
+
+export const TutorialStepIdSchema = z.string().regex(new RegExp('^[a-z][a-z0-9_]{1,39}$', 'u')).refine((value) => codePointLength(value) <= 40, { error: 'Too long' });
+export type TutorialStepId = z.infer<typeof TutorialStepIdSchema>;
+
+export const TutorialTextSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 160, { error: 'Too long' });
+export type TutorialText = z.infer<typeof TutorialTextSchema>;
+
+export const TutorialStepSchema = z.strictObject({
+  step_id: TutorialStepIdSchema,
+  text_en: TutorialTextSchema,
+  text_de: TutorialTextSchema,
+  photo_id: IdSchema.optional(),
+});
+export type TutorialStep = z.infer<typeof TutorialStepSchema>;
+
+export const TutorialMethodSchema = z.strictObject({
+  method_id: MethodSchema,
+  revision: TutorialRevisionSchema,
+  hero_photo_id: IdSchema.optional(),
+  steps: z.array(TutorialStepSchema).min(1).max(8),
+});
+export type TutorialMethod = z.infer<typeof TutorialMethodSchema>;
+
+export const TutorialsSchema = z.strictObject({
+  available: z.boolean(),
+  contract_version: TutorialContractVersionSchema.optional(),
+  revision: TutorialRevisionSchema.optional(),
+  methods: z.array(TutorialMethodSchema).max(13).optional(),
+});
+export type Tutorials = z.infer<typeof TutorialsSchema>;
+
 /** Every component schema of contracts/openapi.yaml, by name. */
 export const componentSchemas = {
   Id: IdSchema,
@@ -1092,4 +1131,12 @@ export const componentSchemas = {
   RankingStatus: RankingStatusSchema,
   RankingItem: RankingItemSchema,
   RankingPage: RankingPageSchema,
+  TutorialETag: TutorialETagSchema,
+  TutorialRevision: TutorialRevisionSchema,
+  TutorialContractVersion: TutorialContractVersionSchema,
+  TutorialStepId: TutorialStepIdSchema,
+  TutorialText: TutorialTextSchema,
+  TutorialStep: TutorialStepSchema,
+  TutorialMethod: TutorialMethodSchema,
+  Tutorials: TutorialsSchema,
 } as const;
