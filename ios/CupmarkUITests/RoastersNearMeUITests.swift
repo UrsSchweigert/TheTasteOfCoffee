@@ -128,7 +128,7 @@ final class RoastersNearMeUITests: XCTestCase {
 
         flip(toggle)
         XCTAssertTrue(failed.waitForExistence(timeout: 5), "the failure is said under the switch")
-        XCTAssertEqual(failed.label, "Cafés could not be loaded. Try again.")
+        XCTAssertEqual(failed.label, "Cafés could not be loaded. Turn Cafés off and on again.")
         XCTAssertEqual(cafes.count, 0, "no café is listed after the failed search")
 
         flip(toggle)
@@ -151,7 +151,7 @@ final class RoastersNearMeUITests: XCTestCase {
         flip(toggle)
         let none = UITestKit.element("near-me-cafes-none", in: app)
         XCTAssertTrue(none.waitForExistence(timeout: 5), "the line says no café was found")
-        XCTAssertEqual(none.label, "No cafés found in this distance.")
+        XCTAssertEqual(none.label, "No cafés found near you.")
     }
 
     /// Sort (M14-T72): by distance is the default (the fixture's roasters at 1.2, 8 and 20 km are A, C, B); by name puts

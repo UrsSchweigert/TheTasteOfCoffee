@@ -18522,13 +18522,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cafés konnten nicht geladen werden. Versuch es noch einmal."
+            "value" : "Cafés konnten nicht geladen werden. Schalte Cafés aus und wieder ein."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cafés could not be loaded. Try again."
+            "value" : "Cafés could not be loaded. Turn Cafés off and on again."
           }
         }
       }
@@ -18540,13 +18540,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In dieser Entfernung wurden keine Cafés gefunden."
+            "value" : "In deiner Nähe wurden keine Cafés gefunden."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No cafés found in this distance."
+            "value" : "No cafés found near you."
           }
         }
       }
