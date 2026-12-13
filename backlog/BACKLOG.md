@@ -6813,7 +6813,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - The contract lint allows exactly the named text fields; `scripts/check-no-free-text.sh` passes without a general allowance; generated zod schemas and Swift types are regenerated; contract tests pass. No handler is written here.
 
 ### M10-T13 Backend: the tutorial store and the text validation
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: alone (store: it fixes the item layout for T14 to T17)
 - depends: M10-T11, M10-T12
