@@ -1,0 +1,86 @@
+{
+  "kind": "tutorial_rules",
+  "version": 1,
+  "note": "The one definition of what a tutorial step text may be (ADR 0092 point 4, ADR 0082). Read by contracts/lib/tutorials.mjs (the lint of the shipped texts), by contracts/lib/tutorial-check.mjs (the pure checker the backend and the admin page share) and by nobody else: no copy of a limit or a word list may live elsewhere. A change to a rule is a new version of this file.",
+  "max_length": 160,
+  "length_unit": "unicode_code_points",
+  "form": {
+    "note": "One line, trimmed, NFC, single spaces. Refused, never silently cleaned. Code points as [from, to], both included. The line break check runs before the control check.",
+    "line_break": [[10, 10], [13, 13], [133, 133], [8232, 8233]],
+    "control": [[0, 31], [127, 159]],
+    "bidi": [[1564, 1564], [8206, 8207], [8234, 8238], [8294, 8297]]
+  },
+  "forbidden_patterns": ["://", "www.", "@", "<", ">"],
+  "numbers": {
+    "note": "A number is only allowed inside a range '<from> <joiner> <to> <unit>' with the 10th to 90th percentile of the matching field of reference/recipes.v1.json for the method. A decimal comma counts as a point. Minutes are turned into seconds by the factor. A gram range must name coffee or water in the window after it.",
+    "joiners": ["to", "bis", "and", "und"],
+    "units": {
+      "g": { "fields": ["dose_g", "water_g"], "factor": 1, "canonical": "g" },
+      "°C": { "fields": ["water_temp_c"], "factor": 1, "canonical": "°C" },
+      "seconds": { "fields": ["brew_time_s"], "factor": 1, "canonical": "seconds" },
+      "Sekunden": { "fields": ["brew_time_s"], "factor": 1, "canonical": "seconds" },
+      "minutes": { "fields": ["brew_time_s"], "factor": 60, "canonical": "minutes" },
+      "Minuten": { "fields": ["brew_time_s"], "factor": 60, "canonical": "minutes" }
+    },
+    "gram_window": 40,
+    "gram_words": {
+      "dose_g": ["coffee", "grounds", "kaffee", "pulver"],
+      "water_g": ["water", "wasser", "cup", "tasse"]
+    },
+    "number_words": {
+      "en": ["one hundred", "hundred", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "twenty", "thirty", "forty", "fifty", "sixty"],
+      "de": ["hundert", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf", "zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig"]
+    },
+    "number_word_allow_list": ["two or three rounds", "three layers", "zwei oder drei Runden", "drei Lagen"]
+  },
+  "safety": {
+    "note": "A step with safety true keeps a hot, steam, flame, heat or pressure word in each language. 'whole' words must stand alone; 'prefix' words may continue (German inflection). Matching ignores case.",
+    "words": {
+      "en": {
+        "whole": ["hot", "steam", "flame", "flames", "heat", "heater", "boil", "boils", "boiling", "burn", "burns", "pressure", "squirt", "squirts"],
+        "prefix": []
+      },
+      "de": {
+        "whole": [],
+        "prefix": ["heiß", "dampf", "flamme", "hitze", "brenner", "verbrenn", "koch", "druck", "spritz"]
+      }
+    },
+    "negated": {
+      "note": "A safety line that says there is no hazard is refused: '<before> <after>' or a phrase.",
+      "en": {
+        "before": { "whole": ["no", "without", "never"], "prefix": [] },
+        "after": { "whole": ["hot", "heat", "steam", "flame", "pressure"], "prefix": [] },
+        "phrases": { "whole": ["not hot"], "prefix": [] }
+      },
+      "de": {
+        "before": { "whole": ["ohne"], "prefix": ["kein"] },
+        "after": { "whole": [], "prefix": ["druck", "wärme", "hitze", "dampf", "flamme", "heiß"] },
+        "phrases": { "whole": [], "prefix": ["nicht heiß"] }
+      }
+    }
+  },
+  "structure": {
+    "note": "Rules of the shipped step lists (the lint of tutorials.v1.json), not of a typed text.",
+    "min_steps": 5,
+    "max_steps": 8,
+    "no_hot_water_methods": ["cold_brew"]
+  },
+  "reasons": [
+    "empty",
+    "too_long",
+    "not_nfc",
+    "not_trimmed",
+    "stray_space",
+    "line_break",
+    "control_character",
+    "bidi_control",
+    "forbidden_pattern",
+    "number_shape",
+    "number_range",
+    "number_unit_unclear",
+    "number_word",
+    "ranges_differ",
+    "safety_word_missing",
+    "safety_negated"
+  ]
+}
