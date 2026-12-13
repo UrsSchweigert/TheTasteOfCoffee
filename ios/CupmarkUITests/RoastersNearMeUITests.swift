@@ -25,6 +25,59 @@ final class RoastersNearMeUITests: XCTestCase {
         row.tap()
     }
 
+    /// The filter (M14-T72, ADR 0097): typing keeps the rows whose name or town matches, the sort by name follows it, and the
+    /// filter is gone when the screen is left and opened again. The fixture's Berlin rows are "in or near Berlin";
+    /// "Potsdam" keeps the Potsdam roaster only.
+    @MainActor
+    func testTheFilterFiltersTheListAndIsNotKept() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        let berlin = app.buttons["near-me-roaster-\(berlinRoaster)"]
+        XCTAssertTrue(berlin.waitForExistence(timeout: 20), "the list did not appear")
+        let potsdam = app.buttons["near-me-roaster-\(potsdamRoaster)"]
+        XCTAssertTrue(potsdam.exists)
+
+        let field = app.textFields["near-me-search"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app), "the filter is in reach")
+        field.tap()
+        field.typeText("potsdam")
+        XCTAssertTrue(potsdam.waitForExistence(timeout: 5), "the Potsdam roaster stays")
+        XCTAssertFalse(berlin.exists, "the Berlin roaster is filtered out")
+
+        // By name: the sort control is kept with the filter.
+        let sort = app.segmentedControls["near-me-sort"]
+        XCTAssertTrue(sort.exists, "the sort control is on the list")
+        XCTAssertTrue(app.buttons["near-me-search-clear"].exists, "a clear button while there is a filter")
+
+        // A filter that keeps nothing says so.
+        field.typeText("zzz")
+        XCTAssertTrue(UITestKit.element("near-me-no-match", in: app).waitForExistence(timeout: 5))
+
+        // Leave the screen and open it again: the filter is empty and every roaster is back.
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        openNearMe(app)
+        let again = app.buttons["near-me-roaster-\(berlinRoaster)"]
+        XCTAssertTrue(again.waitForExistence(timeout: 20), "the list came back")
+        let emptyField = app.textFields["near-me-search"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(emptyField, in: app))
+        // An empty field reports either no value or its placeholder, depending on the system.
+        let value = emptyField.value as? String ?? ""
+        XCTAssertTrue(value.isEmpty || value == "Filter roasters", "the filter is empty again, '\(value)'")
+        XCTAssertFalse(app.buttons["near-me-search-clear"].exists, "no clear button without a filter")
+    }
+
+    /// The website of an Apple place (M14-T71): a "Website" link row with the host, opening in Safari when tapped (the
+    /// fixture's Fixture Roastery B has `https://roastery.example/fixture`).
+    @MainActor
+    func testAnApplePlaceShowsItsWebsiteLink() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        let link = app.links.matching(NSPredicate(format: "identifier BEGINSWITH %@", "near-me-apple-website-")).firstMatch
+        XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the website link is in reach")
+        XCTAssertEqual(link.label, "Website")
+        XCTAssertEqual(link.value as? String, "roastery.example")
+    }
+
     @MainActor
     func testNearMeListsMatchedRoastersByDistanceAndTheUnrecognisedApart() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
@@ -56,7 +109,7 @@ final class RoastersNearMeUITests: XCTestCase {
         let honest = UITestKit.element("near-me-honest", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(honest, in: app))
         XCTAssertEqual(honest.label, "Apple Maps shows only some places, and not all of them need be roasters.")
-        XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
+        XCTAssertEqual(app.textFields.count, 1, "the only typed control is the filter of the list (ADR 0097)")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "near-me-list"
         screenshot.lifetime = .keepAlways
@@ -92,7 +145,8 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertTrue(apple.exists)
         XCTAssertGreaterThan(markPixels(in: apple, white: false), 15, "the Apple Maps row has no roaster icon")
         XCTAssertEqual(markPixels(in: apple, white: true), 0, "the Apple Maps row shows the coffeeDB mark")
-        XCTAssertTrue(apple.label.contains("Apple Maps"), "the credit is in the row: '\(apple.label)'")
+        XCTAssertFalse(apple.label.contains("Apple Maps"), "the credit is not read as part of the name: '\(apple.label)'")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "near-me-apple-credit-")).firstMatch.exists, "the Apple Maps credit is in the row (M14-T72)")
         let unrecognisedHeader = UITestKit.element("near-me-unrecognised-header", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(unrecognisedHeader, in: app))
         let cityless = app.buttons["near-me-roaster-\(citylessRoaster)"]
@@ -232,7 +286,7 @@ final class RoastersNearMeUITests: XCTestCase {
         openNearMe(app)
         XCTAssertTrue(app.buttons["near-me-roaster-\(potsdamRoaster)"].waitForExistence(timeout: 20))
         XCTAssertEqual(app.buttons.matching(identifier: "near-me-apple").count, 1)
-        XCTAssertTrue(app.buttons["near-me-apple"].label.contains("Apple Maps"), "the source: '\(app.buttons["near-me-apple"].label)'")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "near-me-apple-credit-")).firstMatch.exists, "the source is the Apple Maps credit of the row (M14-T72)")
         let list = XCTAttachment(screenshot: app.screenshot())
         list.name = "more-artisans-mixed"
         list.lifetime = .keepAlways

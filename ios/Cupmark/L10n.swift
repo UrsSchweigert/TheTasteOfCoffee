@@ -947,6 +947,9 @@ enum L10n {
     static var whatsNewR20Line2: LocalizedStringKey { "whats_new.r20.line2" }
     static var whatsNewR21Line1: LocalizedStringKey { "whats_new.r21.line1" }
     static var whatsNewR21Line2: LocalizedStringKey { "whats_new.r21.line2" }
+    static var whatsNewR24Line1: LocalizedStringKey { "whats_new.r22.line1" }
+    static var whatsNewR24Line2: LocalizedStringKey { "whats_new.r22.line2" }
+    static var whatsNewR24Line3: LocalizedStringKey { "whats_new.r22.line3" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
@@ -982,6 +985,11 @@ enum L10n {
     static var nearbyTileHintSheet: LocalizedStringKey { "nearby.tile.hint_sheet" }
     /// The fixed roaster search phrase in the app's language (not typed by the user).
     static func nearbyRoasterPhrase(bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_phrase", bundle: bundle) }
+    /// The second fixed roaster phrase (M14-T70); searched in both languages, never typed.
+    static func nearbyRoasterPhraseAlt(bundle: Bundle = .main) -> String { String(localized: "nearby.roaster_phrase_alt", bundle: bundle) }
+    /// The website link row of a nearby place (M14-T71): its label and hint.
+    static var nearbyWebsiteLabel: LocalizedStringKey { "nearby.website.label" }
+    static var nearbyWebsiteHint: LocalizedStringKey { "nearby.website.hint" }
     /// Settings > Brewing methods (M9-T5, ADR 0071): the row and title, the master switch and what it means.
     static var settingsMethodsTitle: LocalizedStringKey { "settings.methods.title" }
     static var settingsMethodsAllAdvanced: LocalizedStringKey { "settings.methods.all_advanced" }
@@ -1052,6 +1060,10 @@ enum L10n {
     static var catalogueCoffeeAddToShelfHint: LocalizedStringKey { "catalogue.coffee.add_to_shelf.hint" }
     static func catalogueCoffeeLearnMoreSpoken(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.coffee.learn_more_spoken \(coffee)", bundle: bundle) }
     static func catalogueCoffeeAddToShelfSpoken(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.coffee.add_to_shelf_spoken \(coffee)", bundle: bundle) }
+    /// "Buy now" on a coffee's page (M14-T73): the button, its hint and its VoiceOver label with the coffee's name.
+    static var catalogueCoffeeBuyNow: LocalizedStringKey { "catalogue.coffee.buy_now" }
+    static var catalogueCoffeeBuyNowHint: LocalizedStringKey { "catalogue.coffee.buy_now.hint" }
+    static func catalogueCoffeeBuyNowSpoken(_ coffee: String, bundle: Bundle = .main) -> String { String(localized: "catalogue.coffee.buy_now_spoken \(coffee)", bundle: bundle) }
     static var cataloguePickNoRoasters: LocalizedStringKey { "catalogue_pick.no_roasters" }
     static var cataloguePickNoCoffees: LocalizedStringKey { "catalogue_pick.no_coffees" }
     static var noteEditorTitle: LocalizedStringKey { "note.editor.title" }
@@ -1192,6 +1204,15 @@ enum L10n {
     static func nearMeRowSpoken(_ name: String, _ city: String, _ distance: String, bundle: Bundle = .main) -> String { String(localized: "near.row.spoken \(name) \(city) \(distance)", bundle: bundle) }
     static func nearMeRowSpokenClose(_ name: String, _ city: String, bundle: Bundle = .main) -> String { String(localized: "near.row.spoken_close \(name) \(city)", bundle: bundle) }
     static func nearMeSourceApple(bundle: Bundle = .main) -> String { String(localized: "near.source.apple", bundle: bundle) }
+    /// The sort control, the filter field and its clear button, and the "no match" line (M14-T72, ADR 0097).
+    static var nearMeSortLabel: LocalizedStringKey { "near.sort.label" }
+    static var nearMeSortDistance: LocalizedStringKey { "near.sort.distance" }
+    static var nearMeSortName: LocalizedStringKey { "near.sort.name" }
+    static var nearMeSearchLabel: LocalizedStringKey { "near.search.label" }
+    static var nearMeSearchHint: LocalizedStringKey { "near.search.hint" }
+    static var nearMeSearchClear: LocalizedStringKey { "near.search.clear" }
+    static var nearMeNoMatch: LocalizedStringKey { "near.no_match" }
+    static var nearMeAppleCreditHint: LocalizedStringKey { "near.apple.credit_hint" }
     static var nearMeNoteCatalogueOff: LocalizedStringKey { "near.note.catalogue_off" }
     static var nearMeNoteCatalogueFailed: LocalizedStringKey { "near.note.catalogue_failed" }
     static var nearMeNoteAppleFailed: LocalizedStringKey { "near.note.apple_failed" }

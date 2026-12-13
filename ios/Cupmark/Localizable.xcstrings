@@ -11897,6 +11897,60 @@
         }
       }
     },
+    "nearby.roaster_phrase_alt" : {
+      "comment" : "The second fixed search phrase for roasters on the nearby lists, never typed by the user (M14-T70). Searched with the first phrase in both languages.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rösterei"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "roastery"
+          }
+        }
+      }
+    },
+    "nearby.website.label" : {
+      "comment" : "VoiceOver label of the website link row of a nearby place (M14-T71).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webseite"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Website"
+          }
+        }
+      }
+    },
+    "nearby.website.hint" : {
+      "comment" : "VoiceOver hint of the website link row: it opens in Safari (M14-T71).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Webseite in Safari."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the website in Safari."
+          }
+        }
+      }
+    },
     "nearby.roaster_phrase" : {
       "comment" : "The fixed search phrase for roasters, never typed by the user.",
       "extractionState" : "manual",
@@ -16145,6 +16199,60 @@
         }
       }
     },
+    "catalogue.coffee.buy_now" : {
+      "comment" : "Button on a coffee's page: opens the coffee's page on coffeeDB in Safari (M14-T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt kaufen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy now"
+          }
+        }
+      }
+    },
+    "catalogue.coffee.buy_now.hint" : {
+      "comment" : "VoiceOver hint of Buy now: it opens the coffee's CoffeeDB page, nothing is bought in the app (M14-T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet die Seite dieses Kaffees bei coffeeDB in Safari."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens this coffee's page on coffeeDB in Safari."
+          }
+        }
+      }
+    },
+    "catalogue.coffee.buy_now_spoken %@" : {
+      "comment" : "VoiceOver label of Buy now; the argument is the coffee name (M14-T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jetzt kaufen, %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buy now, %@"
+          }
+        }
+      }
+    },
     "catalogue.coffee.add_to_shelf_spoken %@" : {
       "comment" : "VoiceOver label of Add to shelf; the argument is the coffee name (M7-T95).",
       "extractionState" : "manual",
@@ -16626,6 +16734,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Community"
+          }
+        }
+      }
+    },
+    "near.sort.label" : {
+      "comment" : "Label of the sort control of Roasters near you (M14-T72).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sortieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sort"
+          }
+        }
+      }
+    },
+    "near.sort.distance" : {
+      "comment" : "Sort control: nearest first (M14-T72).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Entfernung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By distance"
+          }
+        }
+      }
+    },
+    "near.sort.name" : {
+      "comment" : "Sort control: A to Z by name (M14-T72).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Name"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By name"
+          }
+        }
+      }
+    },
+    "near.search.label" : {
+      "comment" : "Placeholder and VoiceOver label of the filter field of Roasters near you: it filters the list on the phone only (M14-T72, ADR 0097).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röster filtern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter roasters"
+          }
+        }
+      }
+    },
+    "near.search.hint" : {
+      "comment" : "VoiceOver hint of the filter field: nothing typed is sent or saved (M14-T72, ADR 0097).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtert die Liste auf diesem Telefon. Nichts wird gesendet oder gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filters the list on this phone. Nothing is sent or saved."
+          }
+        }
+      }
+    },
+    "near.search.clear" : {
+      "comment" : "VoiceOver label of the button that empties the filter field (M14-T72).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filter löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear filter"
+          }
+        }
+      }
+    },
+    "near.no_match" : {
+      "comment" : "Shown when the filter keeps no roaster of the list (M14-T72).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein Röster passt zu diesem Filter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No roaster matches this filter."
+          }
+        }
+      }
+    },
+    "near.apple.credit_hint" : {
+      "comment" : "VoiceOver hint of the Apple Maps attribution of a place: it opens the place in Apple Maps (M14-T72).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet den Ort in Apple Karten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the place in Apple Maps."
           }
         }
       }
@@ -18126,6 +18378,60 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "When the look is ready, the bag appears all at once, with one flash of light."
+          }
+        }
+      }
+    },
+    "whats_new.r22.line1" : {
+      "comment" : "What's new, release 22, line 1 (M14-T70 to T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Röster in deiner Nähe: nach Entfernung oder Name sortieren und die Liste mit ein paar Buchstaben filtern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Roasters near you: sort by distance or by name, and filter the list by typing a few letters."
+          }
+        }
+      }
+    },
+    "whats_new.r22.line2" : {
+      "comment" : "What's new, release 22, line 2 (M14-T70 to T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orte aus Apple Karten zeigen ihre eigene Webseite, und es werden mehr Röster in deiner Nähe gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Places from Apple Maps show their own website, and more roasters are found near you."
+          }
+        }
+      }
+    },
+    "whats_new.r22.line3" : {
+      "comment" : "What's new, release 22, line 3 (M14-T70 to T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Seite eines Kaffees hat einen Link Jetzt kaufen, und Zum Regal hinzufügen steht rechts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A coffee's page has a Buy now link, and Add to shelf sits on the right."
           }
         }
       }
