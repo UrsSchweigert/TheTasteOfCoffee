@@ -393,7 +393,7 @@ struct PlaceNoteButton: View {
     }
 }
 
-/// A CoffeeDB roaster as a tile of the strip (M7-T122): the roaster mark, name and town on the same photo and plate as an
+/// A CoffeeDB roaster as a tile of the strip (M7-T122): the roaster mark, name and town on the same full-colour photo as an
 /// Apple tile, and "Data by coffeeDB" linked to the record, its own target. A tap on the rest opens the roaster's page.
 struct NearbyCatalogueTile: View {
     let row: NearMeRow
@@ -485,7 +485,7 @@ struct NearbyCatalogueTile: View {
 }
 
 /// One place as a card (M2-T89): the source tile (the bean), the name and the city, on one of 50 roast photos chosen from the name,
-/// on an espresso plate; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
+/// as cream text under a soft shadow on the full-colour photo; a tap opens it in Apple Maps. The distance and the address are not on the tile; VoiceOver
 /// reads them. The strings are untrusted map text, shown verbatim.
 struct NearbyTile: View {
     let place: NearbyPlace
