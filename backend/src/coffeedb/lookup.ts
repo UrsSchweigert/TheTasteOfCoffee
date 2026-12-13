@@ -110,6 +110,8 @@ export interface LookupRoasterSummary {
   readonly name: string;
   readonly city: string | undefined;
   readonly coffeedbUrl: string;
+  /** The stored record's website, untrusted text (never logged); the API keeps it only if it is https (M14-T77). */
+  readonly website?: string | undefined;
 }
 
 /** One roaster, with what the one-roaster read adds. */
@@ -335,7 +337,7 @@ function pauseMs(retryAfterSeconds: number | undefined): number {
 }
 
 function roasterSummaryOf(roaster: CoffeeDbRoaster): LookupRoasterSummary {
-  return { roasterId: roasterId(roaster.slug), name: roaster.name, city: roaster.city, coffeedbUrl: roasterCoffeeDbUrl(roaster.slug) };
+  return { roasterId: roasterId(roaster.slug), name: roaster.name, city: roaster.city, coffeedbUrl: roasterCoffeeDbUrl(roaster.slug), website: roaster.website };
 }
 
 function roasterOf(roaster: CoffeeDbRoaster): LookupRoaster {

@@ -339,8 +339,8 @@ describe('the way back (M7-T75)', () => {
       kind: 'ok',
       value: {
         items: [
-          { roasterId: ROASTER_OUR_ID, name: 'Example Roasters', city: 'Exampletown', coffeedbUrl: `https://coffeedb.pro/roasters/${ROASTER_SLUG}` },
-          { roasterId: roasterId(OTHER_ROASTER_SLUG), name: 'Other Roasters', city: 'Exampletown', coffeedbUrl: `https://coffeedb.pro/roasters/${OTHER_ROASTER_SLUG}` },
+          { roasterId: ROASTER_OUR_ID, name: 'Example Roasters', city: 'Exampletown', coffeedbUrl: `https://coffeedb.pro/roasters/${ROASTER_SLUG}`, website: 'https://roaster.example' },
+          { roasterId: roasterId(OTHER_ROASTER_SLUG), name: 'Other Roasters', city: 'Exampletown', coffeedbUrl: `https://coffeedb.pro/roasters/${OTHER_ROASTER_SLUG}`, website: 'https://roaster.example' },
         ],
         hasMore: true,
       },

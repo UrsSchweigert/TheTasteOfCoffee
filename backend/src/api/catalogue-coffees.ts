@@ -185,8 +185,33 @@ function refused(found: { readonly kind: 'not_reachable' } | { readonly kind: 'c
 
 // ---- the answers' records ----
 
-export function roasterSummaryOf(roaster: { readonly roasterId: string; readonly name: string; readonly city: string | undefined; readonly coffeedbUrl: string }): RoasterSummary {
-  return { roaster_id: roaster.roasterId, name: roaster.name, ...(roaster.city === undefined ? {} : { city: roaster.city }), coffeedb_url: roaster.coffeedbUrl };
+const SUMMARY_WEBSITE_MAX = 200;
+
+/** M14-T77: the website of a list item, only if, trimmed and at most 200 characters (a longer one is dropped, never cut: a cut URL is another URL), it is an https URL with a host and no user or password. Never logged. */
+export function httpsWebsiteOf(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const text = value.trim();
+  if (Array.from(text).length > SUMMARY_WEBSITE_MAX) return undefined;
+  if (!/^https:\/\//i.test(text)) return undefined;
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== 'https:' || url.hostname === '' || url.username !== '' || url.password !== '') return undefined;
+  return text;
+}
+
+export function roasterSummaryOf(roaster: { readonly roasterId: string; readonly name: string; readonly city: string | undefined; readonly coffeedbUrl: string; readonly website?: string | undefined }): RoasterSummary {
+  const website = httpsWebsiteOf(roaster.website);
+  return {
+    roaster_id: roaster.roasterId,
+    name: roaster.name,
+    ...(roaster.city === undefined ? {} : { city: roaster.city }),
+    ...(website === undefined ? {} : { website }),
+    coffeedb_url: roaster.coffeedbUrl,
+  };
 }
 
 /** Offered: on sale and not archived. The source is asked for offered coffees only; this is the second check. */
