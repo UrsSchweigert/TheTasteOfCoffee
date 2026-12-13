@@ -47,3 +47,18 @@ Filled in with the first run (2026-12-12). Original: 1024 x 768 pixels, in `hero
 | cezve | watch_foam | `tutorial_cezve_watch_foam` | `tutorial_cezve_watch_foam.jpg` | 32,316 |
 | siphon | draw_down | `tutorial_siphon_draw_down` | `tutorial_siphon_draw_down.jpg` | 37,498 |
 | **Total** | | | | **487,725** |
+
+## Step picture test (M10-T81)
+
+A small test, made on 2026-12-13, whether AI step pictures made from a reference picture are good enough. Nothing ships; the images stay out of the repo.
+
+- Method: V60 (7 steps). Reference image: its hero picture `tutorial_v60_pour_slowly.jpg` (sent as a data URI).
+- Endpoint: `fal-ai/bytedance/seedream/v4/edit`. Price on the model page: 0.03 USD per image. Input: `prompt`, `image_urls` (list, up to 10), `image_size` (object, at least 921,600 pixels in total; we used 1280 x 960), `seed`, `num_images`, `sync_mode`.
+- Tool: `scripts/art/tutorials/make-step-pictures-test.mjs` (dry run by default; `--run --out <dir>`; `--only`, `--seed-add`, `--style-v1`). The key comes from `FAL_KEY` only. Every call is counted in `ledger.json` (mode `step-test`) before it is sent.
+- Prompt: a fixed style text plus one sentence per step (the sentences are in the script, `STEPS`). Round 1 style (`--style-v1`) named a dark brown background and "same kettle, dripper, cup"; round 2 (default) says "same light warm amber background as the reference" and names the hero's objects (copper tray, dark brown gooseneck kettle, clear glass server with black handle, small conical dripper).
+- Seeds: round 1, 81000 to 81006 (heat_water to serve); round 2, 81100 to 81106 (same order, pour_slowly 81104).
+- Cost: round 1, 7 pictures 0.21 USD; round 2, 7 pictures 0.21 USD (all steps again after the style fix; heat_water to serve and pour_slowly were run in two calls, 6 + 1). Total 0.42 USD for 14 pictures, no failed call, under the 0.60 USD cap.
+
+Verdict (honest). Round 1 was weak: the model followed the prompt's dark background instead of the reference's light amber, and the cup, server and kettle changed from step to step. Round 2 is much better: all seven keep the flat style, the amber background, the copper tray, the brown gooseneck kettle and the glass server. Every step shows its action (kettle on heater with steam, filter rinse, scoop of grounds, blooming mound, spiral pour, dripping with a clock, finished cup). Weak points: the scale and the camera jump between steps (step 1 and 3 are large with a wide tray, the rest are small); the dripper and the server are sometimes merged or swapped in shape (step 3 shows a cone that looks like a server, step 6 has an extra small beaker); the kettle design drifts a little (lid, spout length); step 2 shows a stray extra paper cone; in the pour step the arrow is not a spiral. No person, text or brand appeared and no call failed. It is usable as a placeholder look, not as precise instructions; about one picture in three would need a repeat or a hand-picked seed. The contact sheet is in the lead's scratchpad.
+
+For all 84 pictures (13 methods) the estimate is 84 x 0.03 = 2.52 USD for one pass, about 4 to 5 USD with one repeat for a third of them, in the 15 USD milestone cap. Better results would need per-method hero references, a step prompt that fixes size and camera ("same size, same camera distance as the reference"), and the previous good step as a second reference image (`image_urls` takes several).
