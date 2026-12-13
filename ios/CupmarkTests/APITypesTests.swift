@@ -177,6 +177,7 @@ final class APITypesTests: XCTestCase {
             roasterId: id(7),
             name: "Example roaster",
             city: "Example city",
+            website: "https://roaster.example",
             coffeedbUrl: "https://coffeedb.pro/roasters/example-roaster"
         )
         let roasterPage = API.RoasterPage(items: [roasterSummary], nextCursor: "page_6")
