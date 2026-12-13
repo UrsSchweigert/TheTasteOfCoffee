@@ -18515,6 +18515,42 @@
         }
       }
     },
+    "near.cafes.failed" : {
+      "comment" : "One calm line under the cafés switch when the café search failed; switching it off and on again tries once more (M14-T80).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés konnten nicht geladen werden. Versuch es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés could not be loaded. Try again."
+          }
+        }
+      }
+    },
+    "near.cafes.none" : {
+      "comment" : "One line under the cafés switch when the café search found none within the chosen distance (M14-T80).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In dieser Entfernung wurden keine Cafés gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cafés found in this distance."
+          }
+        }
+      }
+    },
     "near.cafe.kind" : {
       "comment" : "Spoken kind of a coffee house row (M14-T72).",
       "extractionState" : "manual",

@@ -1247,6 +1247,9 @@ enum L10n {
     static var nearMeCafesToggle: LocalizedStringKey { "near.cafes.toggle" }
     static var nearMeCafesHint: LocalizedStringKey { "near.cafes.hint" }
     static var nearMeCafeKind: LocalizedStringKey { "near.cafe.kind" }
+    /// The line under the cafés switch when their search failed or found none (M14-T80).
+    static var nearMeCafesFailed: LocalizedStringKey { "near.cafes.failed" }
+    static var nearMeCafesNone: LocalizedStringKey { "near.cafes.none" }
     static var nearMeAppleCreditHint: LocalizedStringKey { "near.apple.credit_hint" }
     static var nearMeNoteCatalogueOff: LocalizedStringKey { "near.note.catalogue_off" }
     static var nearMeNoteCatalogueFailed: LocalizedStringKey { "near.note.catalogue_failed" }

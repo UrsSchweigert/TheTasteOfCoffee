@@ -113,6 +113,47 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertTrue(waitUntil { cafes.count == 0 }, "the cafés go away when the switch is off")
     }
 
+    /// A café search that fails (M14-T80, the bug of build 127): the switch shows one calm line instead of doing nothing, and
+    /// switching it off and on again searches once more and lists the cafés (`-CupmarkUITestNearby cafes-flaky`: the first
+    /// café search of this screen fails, the next answers).
+    @MainActor
+    func testAFailedCafeSearchSaysSoAndTheNextSwitchListsTheCafes() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "cafes-flaky", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        XCTAssertTrue(app.buttons["near-me-roaster-\(berlinRoaster)"].waitForExistence(timeout: 20), "the list did not appear")
+        let toggle = app.switches["near-me-cafes"]
+        let cafes = app.buttons.matching(identifier: "near-me-cafe")
+        let failed = UITestKit.element("near-me-cafes-failed", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app), "the cafés switch is in reach")
+
+        flip(toggle)
+        XCTAssertTrue(failed.waitForExistence(timeout: 5), "the failure is said under the switch")
+        XCTAssertEqual(failed.label, "Cafés could not be loaded. Try again.")
+        XCTAssertEqual(cafes.count, 0, "no café is listed after the failed search")
+
+        flip(toggle)
+        XCTAssertTrue(waitUntil { toggle.value as? String == "0" }, "the switch is off")
+        XCTAssertTrue(waitUntil { !failed.exists }, "switching off clears the line")
+        flip(toggle)
+        XCTAssertTrue(waitUntil { toggle.value as? String == "1" }, "the switch is on again")
+        XCTAssertTrue(UITestKit.scrollUntilHittable(cafes.firstMatch, in: app), "the cafés appear on the second try")
+        XCTAssertFalse(failed.exists, "no failure line once the cafés are listed")
+    }
+
+    /// No café nearby (`roasters-only`): the switch says so in one line.
+    @MainActor
+    func testNoCafeNearbySaysSo() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "roasters-only", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        XCTAssertTrue(app.buttons["near-me-roaster-\(berlinRoaster)"].waitForExistence(timeout: 20), "the list did not appear")
+        let toggle = app.switches["near-me-cafes"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app), "the cafés switch is in reach")
+        flip(toggle)
+        let none = UITestKit.element("near-me-cafes-none", in: app)
+        XCTAssertTrue(none.waitForExistence(timeout: 5), "the line says no café was found")
+        XCTAssertEqual(none.label, "No cafés found in this distance.")
+    }
+
     /// Sort (M14-T72): by distance is the default (the fixture's roasters at 1.2, 8 and 20 km are A, C, B); by name puts
     /// them A, B, C; the sort rules for cafés are in `NearMeCafesTests`.
     @MainActor
