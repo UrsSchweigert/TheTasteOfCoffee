@@ -18506,7 +18506,7 @@
         }
       }
     },
-    "whats_new.r22.line1" : {
+    "whats_new.r24.line1" : {
       "comment" : "What's new, line 1 of release 22 (M14-T69): the brew form is a wooden drawer that slides up.",
       "extractionState" : "manual",
       "localizations" : {
@@ -18524,7 +18524,7 @@
         }
       }
     },
-    "whats_new.r22.line2" : {
+    "whats_new.r24.line2" : {
       "comment" : "What's new, line 2 of release 22 (M14-T66, M14-T68): Add Brew always uses the main bag, and the timer counts down from a time the person picks.",
       "extractionState" : "manual",
       "localizations" : {
@@ -18542,7 +18542,7 @@
         }
       }
     },
-    "whats_new.r22.line3" : {
+    "whats_new.r24.line3" : {
       "comment" : "What's new, line 3 of release 22 (M14-T67): choosing another bag for a brew shows the labelled bags, as on the shelf.",
       "extractionState" : "manual",
       "localizations" : {
