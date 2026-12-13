@@ -122,7 +122,9 @@ describe('the look candidates when the source refuses a page (M7-T156)', () => {
     const before = b.calls.length;
     const again = await b.service.get(new Date(T0), { lookLimit: 100 });
     expect(b.calls.slice(before).filter((url) => url.pathname.endsWith('/coffee-lots'))).toHaveLength(0);
-    expect(b.lines[1]).toMatchObject({ outcome: 'ok', pages_read: 5 });
+    // The second request reads the day's kept candidates (M7-T165): no page is read at all.
+    expect(b.lines[1]).toMatchObject({ outcome: 'ok', pages_read: 0, returned: 100 });
+    expect(b.daily.at(-1)).toMatchObject({ candidates_from_cache: true });
     if (first.kind === 'ok' && again.kind === 'ok') expect(again.lookCandidates).toStrictEqual(first.lookCandidates);
   });
 

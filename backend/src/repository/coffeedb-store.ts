@@ -47,6 +47,7 @@ import {
   coffeeDbCountriesBuildKey,
   coffeeDbCountriesKey,
   coffeeDbDailyJobKey,
+  coffeeDbDailyLookKey,
   coffeeDbDailyPickKey,
   coffeeDbDailyPoolKey,
   coffeeDbHighlightFlagKey,
@@ -83,7 +84,7 @@ export const COFFEEDB_LOOKUP_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60;
 const REF_WRITE_CONCURRENCY = 25;
 
 const SOURCE = 'coffeedb';
-const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY', lookReportDaily: 'LOOK_REPORT_DAILY', daily: 'CDB_DAILY', job: 'CDB_JOB', highlightFlag: 'CDB_HIGHLIGHT', highlightList: 'CDB_HIGHLIGHT_LIST', highlightDay: 'CDB_HIGHLIGHT_DAY' } as const;
+const ITEM = { cache: 'CDB_CACHE', ref: 'CDB_REF', kept: 'CDB_KEPT', build: 'CDB_BUILD', budget: 'CDB_BUDGET', pause: 'CDB_PAUSE', lookups: 'CDB_LOOKUPS', picture: 'CDB_PICTURE', pictureDaily: 'PICTURE_DAILY', lookReportDaily: 'LOOK_REPORT_DAILY', daily: 'CDB_DAILY', job: 'CDB_JOB', highlightFlag: 'CDB_HIGHLIGHT', highlightList: 'CDB_HIGHLIGHT_LIST', highlightDay: 'CDB_HIGHLIGHT_DAY', dailyLook: 'CDB_DAILY_LOOK' } as const;
 
 export type CachedLookup<T> = { readonly kind: 'ok'; readonly value: T } | { readonly kind: 'not_found' };
 
@@ -138,6 +139,25 @@ export interface DailyPickEntry {
   readonly coffeeId: string;
   readonly roasterSlug: string;
 }
+
+/** One look candidate kept for the day (M7-T165): our ids and a picture's id only; no name, no address. */
+export interface DailyLookEntry {
+  readonly catalogueCoffeeId: string;
+  readonly coffeeId: string;
+  readonly roasterSlug: string;
+  readonly imageId: string;
+}
+
+/** The day's look candidates as they were computed (M7-T165). `limit` is the look limit they were computed for; `complete` is false when the time budget or a read stopped them short. */
+export interface DailyLookCache {
+  readonly entries: readonly DailyLookEntry[];
+  readonly limit: number;
+  readonly complete: boolean;
+  readonly computedAt: Date;
+}
+
+/** The most look candidates kept for a day (the contract's look_limit maximum, LOOK_CANDIDATE_MAX in coffeedb/daily.ts). */
+export const DAILY_LOOK_MAX = 300;
 
 /** The attribute names of a daily pick item: a test pins that nothing else is written. */
 export const DAILY_PICK_ATTRIBUTES = ['pk', 'sk', 'type', 'source', 'country', 'date', 'picks', 'built_at', 'expires_at'] as const;
@@ -353,6 +373,19 @@ const roasterPageValue = z.object({ items: z.array(roasterValue), hasMore: z.boo
 const coffeePageValue = z.object({ items: z.array(coffeeValue), hasMore: z.boolean() }).strict();
 
 const epochSeconds = z.number().int().nonnegative();
+const dailyLookItem = z.object({
+  type: z.literal(ITEM.dailyLook),
+  source: z.literal(SOURCE),
+  date: z.string(),
+  limit: z.number().int().min(1).max(DAILY_LOOK_MAX),
+  complete: z.boolean(),
+  computed_at: epochSeconds,
+  expires_at: epochSeconds,
+  entries: z
+    .array(z.object({ catalogue_coffee_id: IdSchema, coffee_id: z.string().regex(COFFEEDB_UUID), roaster_slug: z.string().regex(ROASTER_SLUG), image_id: IdSchema }).strict())
+    .max(DAILY_LOOK_MAX),
+});
+
 const dailyPickItem = z.object({
   type: z.enum([ITEM.daily, ITEM.highlightList]),
   source: z.literal(SOURCE),
@@ -829,6 +862,47 @@ export class CoffeeDbStore {
 
   public async writeDailyPool(date: string, offset: number, result: CachedLookup<CachedPage<CoffeeDbPoolLot>>, fetchedAt: Date): Promise<void> {
     await this.#putCache(coffeeDbDailyPoolKey(date, offset), result, fetchedAt);
+  }
+
+  /** The day's look candidates as they were computed, while the item lives (its TTL is the end of the day); undefined when there is none, it is for another day, or it does not decode. */
+  public async readDailyLook(date: string): Promise<DailyLookCache | undefined> {
+    const parsed = dailyLookItem.safeParse(await this.#get(coffeeDbDailyLookKey(date)));
+    if (!parsed.success || parsed.data.date !== date || !this.#fresh(parsed.data.expires_at) || parsed.data.expires_at > dayEndSeconds(date)) return undefined;
+    const item = parsed.data;
+    return {
+      entries: item.entries.map((e) => ({ catalogueCoffeeId: e.catalogue_coffee_id, coffeeId: e.coffee_id, roasterSlug: e.roaster_slug, imageId: e.image_id })),
+      limit: item.limit,
+      complete: item.complete,
+      computedAt: new Date(item.computed_at * 1000),
+    };
+  }
+
+  /** Overwrites the day's look candidates (an unconditional put: the last computation of the day wins). Ids only; TTL the end of the day. */
+  public async writeDailyLook(date: string, value: DailyLookCache): Promise<void> {
+    if (value.entries.length > DAILY_LOOK_MAX || !Number.isInteger(value.limit) || value.limit < 1 || value.limit > DAILY_LOOK_MAX) {
+      throw new InvalidValuesError('invalid look candidates');
+    }
+    if (utcOf(value.computedAt, 'compute time').slice(0, 10) !== date) throw new InvalidValuesError('invalid look candidates');
+    const entries = value.entries.map((e) => {
+      if (!IdSchema.safeParse(e.catalogueCoffeeId).success || !IdSchema.safeParse(e.imageId).success) throw new InvalidValuesError('invalid look candidates');
+      return { catalogue_coffee_id: e.catalogueCoffeeId, coffee_id: checked(COFFEEDB_UUID, e.coffeeId), roaster_slug: checked(ROASTER_SLUG, e.roasterSlug), image_id: e.imageId };
+    });
+    await this.#client.send(
+      new PutCommand({
+        TableName: this.#table,
+        Item: {
+          ...coffeeDbDailyLookKey(date),
+          type: ITEM.dailyLook,
+          source: SOURCE,
+          date,
+          limit: value.limit,
+          complete: value.complete,
+          computed_at: toEpochSeconds(value.computedAt),
+          expires_at: dayEndSeconds(date),
+          entries,
+        },
+      }),
+    );
   }
 
   /** The stored pick of `date`, while it lives (compared with the clock: the TTL delete comes later); undefined when there is none, it is for another day, or it does not decode. */

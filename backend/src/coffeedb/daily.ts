@@ -27,11 +27,17 @@
 //    the list is topped up with candidates marked `look_unchecked`; the phone
 //    tests their look and reports it.
 //
+// Time (M7-T165): the request has REQUEST_BUDGET_MS from its start. The list (steps 2 to 4) always comes first and its reads are
+// never cut; the fill, the candidates and the top-up get what is left (the candidates at most CANDIDATES_BUDGET_MS). The candidates
+// are kept per UTC day in the store for CANDIDATES_CACHE_MS, so a request reads them from there (no page, no flag query, no seed)
+// unless the cache is old, was cut short and holds fewer than asked, or was made for a smaller look limit. The first request of the
+// day reads its coffees, roasters and list pages together.
+//
 // Every source call is a candidate read's or a display read's own, counted
 // against the shared hour and the job's cap (lookup.ts), never a user. The user
 // is not read here at all. One log line per request with counts and fixed
 // words only.
-import type { CoffeeDbStore, DailyPickEntry } from '../repository/coffeedb-store.ts';
+import type { CoffeeDbStore, DailyLookCache, DailyLookEntry, DailyPickEntry } from '../repository/coffeedb-store.ts';
 import { GLOBAL_LIST_SCOPE, buildDayListsIfMissing, highlightOrder } from './highlight.ts';
 import type { HighlightJobStore } from './highlight.ts';
 import type { DailyLot, DailySource, JobResult, LookupCoffee, LookupPage, LookupRoaster } from './lookup.ts';
@@ -57,6 +63,13 @@ export const LOOK_CANDIDATE_MAX = 300;
  * has (fewer than asked, 200, never a 500 for being slow). The seeds already written stay, so the next call goes on from there.
  */
 export const CANDIDATES_BUDGET_MS = 7000;
+/**
+ * The time budget of one request, in milliseconds, from its start (M7-T165). The list is always read in full; the optional parts
+ * (fill, candidates, top-up) are skipped or cut once it is spent. The API function times out at 10 s.
+ */
+export const REQUEST_BUDGET_MS = 6500;
+/** How long a computed set of look candidates is used before it is computed again (M7-T165). */
+export const CANDIDATES_CACHE_MS = 15 * 60 * 1000;
 /** How many other good flags are tried, at most, to fill a list whose coffees are dead (M7-T160). Cached dead coffees cost nothing; the job's cap bounds the rest. */
 export const FILL_ATTEMPTS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -131,7 +144,19 @@ export interface DailyLogLine {
   readonly dropped: number;
   /** The name of the error that stopped the day's build from the flags (outcome build_failed); no list is served from the flags then. */
   readonly error?: string;
+  /** Wall time of the whole request in milliseconds (M7-T165): a number only. */
+  readonly duration_ms: number;
+  /** The first stage that found the request's time budget spent (M7-T165): none, list, fill, candidates or top_up. */
+  readonly budget_stage: BudgetStage;
+  /** True when the look candidates were read from the day's cache (M7-T165), not computed by this request. */
+  readonly candidates_from_cache: boolean;
 }
+
+/** The stages of a request that the time budget can stop (M7-T165); `none` when nothing was cut. */
+export type BudgetStage = 'none' | 'list' | 'fill' | 'candidates' | 'top_up';
+
+/** One look candidate as the service keeps it (M7-T165): our ids and a picture's id only. */
+export type LookEntry = DailyLookEntry;
 
 /**
  * How the look candidates were read (M7-T156): `ok` (every page up to the list's end or the limit was read), `partial` (a later
@@ -162,7 +187,7 @@ export interface CandidatesLogLine {
 }
 
 /** The store of the service: the flags and the job's lists (which the request builds for a day that has none yet), and the lists' read. */
-export type DailyPickStore = HighlightJobStore & Pick<CoffeeDbStore, 'readPreparedList'>;
+export type DailyPickStore = HighlightJobStore & Pick<CoffeeDbStore, 'readPreparedList' | 'readDailyLook' | 'writeDailyLook'>;
 
 export interface DailyServiceOptions {
   readonly source: DailySource;
@@ -250,35 +275,50 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   const elapsedMs = (startedAt: number): number => Math.round(clock() - startedAt);
   const unavailable: DailyOutcome = { kind: 'unavailable' };
 
+  /** One page's read: the source's answer, or the name of the error it threw. */
+  type PageRead = { readonly page: JobResult<LookupPage<DailyLot>> } | { readonly failed: string };
+
   /**
    * The offered lots of every country of the newest pages (CANDIDATE_POOL_OFFSETS), for the look candidates (ADR 0095 addendum;
    * M7-T150, M7-T153, M7-T156). A page that cannot be read ends the read, and the lots of the pages read before it are kept: a
    * refused page 800 (the job's cap of calls spent) must not empty a list of 600 lots. Never throws.
+   *
+   * Two waves (M7-T165): page 0 alone, then the other pages together, and only when page 0 says the pool goes on. A short pool
+   * therefore costs one call, as before, while a cold day's pages come in one round instead of five. The time budget (M7-T164) is
+   * asked before the second wave; a wave that runs past it keeps its pages (and seeds nothing, see candidatesFor).
    */
   async function readCandidatePages(
     date: string,
     spent: () => boolean,
   ): Promise<{ readonly lots: readonly DailyLot[]; readonly pagesRead: number; readonly outcome: CandidateOutcome; readonly budgetSpent: boolean; readonly error?: string }> {
+    if (spent()) return { lots: [], pagesRead: 0, outcome: 'not_reachable', budgetSpent: true };
+    const readPage = async (offset: number): Promise<PageRead> => {
+      try {
+        return { page: await source.newestOfferedLots(date, offset) };
+      } catch (caught) {
+        return { failed: nameOf(caught) };
+      }
+    };
+    const laterOffsets = CANDIDATE_POOL_OFFSETS.slice(1);
+    const reads: PageRead[] = [await readPage(CANDIDATE_POOL_OFFSETS[0])];
+    const first = reads[0];
+    const poolGoesOn = first !== undefined && 'page' in first && first.page.kind === 'ok' && first.page.value.hasMore && first.page.value.items.length > 0;
+    let cutByBudget = false;
+    if (poolGoesOn) {
+      if (spent()) cutByBudget = true;
+      else reads.push(...(await Promise.all(laterOffsets.map(readPage))));
+    }
     const lots = new Map<string, DailyLot>();
     let pagesRead = 0;
     let outcome: CandidateOutcome = 'ok';
-    let budgetSpent = false;
     let error: string | undefined;
-    for (const offset of CANDIDATE_POOL_OFFSETS) {
-      // The time budget (M7-T164) is asked before each page: a spent budget keeps the pages read so far (partial).
-      if (spent()) {
-        budgetSpent = true;
-        outcome = pagesRead > 0 ? 'partial' : 'not_reachable';
-        break;
-      }
-      let page: JobResult<LookupPage<DailyLot>>;
-      try {
-        page = await source.newestOfferedLots(date, offset);
-      } catch (caught) {
-        error = nameOf(caught);
+    for (const read of reads) {
+      if ('failed' in read) {
+        error = read.failed;
         outcome = pagesRead === 0 ? 'error' : 'partial';
         break;
       }
+      const page = read.page;
       if (page.kind === 'not_found') break;
       if (page.kind !== 'ok') {
         outcome = pagesRead > 0 ? 'partial' : page.kind === 'not_available' ? 'unavailable' : 'not_reachable';
@@ -288,63 +328,143 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       for (const lot of page.value.items) if (lot.offered) lots.set(lot.catalogueCoffeeId, lot);
       if (!page.value.hasMore || page.value.items.length === 0) break;
     }
-    return { lots: [...lots.values()], pagesRead, outcome, budgetSpent, ...(error === undefined ? {} : { error }) };
+    if (cutByBudget && outcome === 'ok') outcome = 'partial';
+    return { lots: [...lots.values()], pagesRead, outcome, budgetSpent: cutByBudget || spent(), ...(error === undefined ? {} : { error }) };
+  }
+
+  /**
+   * The day's look candidates kept by an earlier request (M7-T165): usable while it is younger than CANDIDATES_CACHE_MS, was made for
+   * at least `limit` (a larger limit is computed again), and is complete or holds `limit` lots (a list cut short by the budget is
+   * read on by the next request, as M7-T164 intends). Undefined on a miss or a failed read.
+   */
+  async function cachedLook(date: string, limit: number, now: Date): Promise<readonly LookEntry[] | undefined> {
+    let stored: DailyLookCache | undefined;
+    try {
+      stored = await store.readDailyLook(date);
+    } catch {
+      return undefined;
+    }
+    if (stored === undefined) return undefined;
+    const age = now.getTime() - stored.computedAt.getTime();
+    if (age < 0 || age >= CANDIDATES_CACHE_MS || limit > stored.limit) return undefined;
+    if (!stored.complete && stored.entries.length < limit) return undefined;
+    return stored.entries;
+  }
+
+  /** Keeps the computed candidates for the rest of the day. A failed write changes nothing for this answer; the next request computes again. */
+  async function keepLook(date: string, value: DailyLookCache): Promise<void> {
+    try {
+      await store.writeDailyLook(date, value);
+    } catch {
+      // Nothing is logged: the write has no id or name to report, and the answer does not depend on it.
+    }
   }
 
   /**
    * The look candidates of the day (M7-T150, M7-T153, M7-T156): coffees of all countries with a picture and no flag, newest release
    * first, ties by our id, at most `limit`. Each one is seeded on its own (a lot that cannot be seeded is left out, and the others
    * stay), so the phone can fetch its picture and a report can find the coffee. A failed flag read gives none (the error name is
-   * logged). Never throws. The one log line of the candidates is returned, counts and names only.
+   * logged). Never throws. A cached set of the day is used when cachedLook allows it (M7-T165); the computed one is kept otherwise.
+   * `budgetMs` is the time this call may take (M7-T165: at most CANDIDATES_BUDGET_MS, less what the list took).
    */
-  async function candidatesFor(date: string, limit: number): Promise<{ readonly lots: readonly DailyLot[]; readonly line: CandidatesLogLine }> {
+  async function candidatesFor(
+    date: string,
+    limit: number,
+    now: Date,
+    budgetMs: number,
+  ): Promise<{ readonly entries: readonly LookEntry[]; readonly line: CandidatesLogLine; readonly fromCache: boolean }> {
     const startedAt = clock();
+    const cached = await cachedLook(date, limit, now);
+    // A coffee flagged since the day's candidates were kept is no candidate any more: the flags are read again (one query).
+    const flaggedNow = cached === undefined ? undefined : await flaggedIds().catch(() => undefined);
+    if (cached !== undefined && flaggedNow !== undefined) {
+      const entries = cached.filter((entry) => !flaggedNow.has(entry.catalogueCoffeeId)).slice(0, limit);
+      return {
+        entries,
+        fromCache: true,
+        line: { operation: 'coffeedb-candidates', outcome: 'ok', pages_read: 0, lots: 0, unflagged: 0, returned: entries.length, duration_ms: elapsedMs(startedAt), budget_spent: false },
+      };
+    }
     // One budget for the whole call (M7-T164): the pages and the seeds stop starting once it is spent.
-    const spent = (): boolean => clock() - startedAt >= CANDIDATES_BUDGET_MS;
+    const spent = (): boolean => clock() - startedAt >= budgetMs;
     const read = await readCandidatePages(date, spent);
     const base = { operation: 'coffeedb-candidates' as const, pages_read: read.pagesRead, lots: read.lots.length };
     let flagged: ReadonlySet<string>;
     try {
-      flagged = new Set((await store.listHighlightFlags()).map((flag) => flag.catalogueCoffeeId));
+      flagged = await flaggedIds();
     } catch (caught) {
-      return { lots: [], line: { ...base, outcome: 'error', unflagged: 0, returned: 0, error: nameOf(caught), duration_ms: elapsedMs(startedAt), budget_spent: read.budgetSpent } };
+      return {
+        entries: [],
+        fromCache: false,
+        line: { ...base, outcome: 'error', unflagged: 0, returned: 0, error: nameOf(caught), duration_ms: elapsedMs(startedAt), budget_spent: read.budgetSpent },
+      };
     }
     const unflagged = read.lots
-      .filter((lot) => lot.imageId !== undefined && !flagged.has(lot.catalogueCoffeeId))
-      .sort((a, b) => releasedDesc(a, b) || byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId));
+      .flatMap((lot) => (lot.imageId === undefined || flagged.has(lot.catalogueCoffeeId) ? [] : [{ lot, imageId: lot.imageId }]))
+      .sort((a, b) => releasedDesc(a.lot, b.lot) || byCodeUnits(a.lot.catalogueCoffeeId, b.lot.catalogueCoffeeId));
     // Only a lot the source wrote is a candidate: a lot the cache could not take (its page has run out) is left out.
     // The lots are seeded in groups (M7-T162 review), each lot on its own: one failure does not drop the others. No group starts
     // once the budget is spent (M7-T164); the lots written so far are the answer.
-    const seeded = await seedInGroups(unflagged, limit, async (lot) => (await source.seed([lot])).length === 1, SEED_GROUP_SIZE, spent);
-    const chosen = seeded.written;
+    const seeded = await seedInGroups(unflagged, limit, async (item) => (await source.seed([item.lot])).length === 1, SEED_GROUP_SIZE, spent);
+    const entries: LookEntry[] = seeded.written.map(({ lot, imageId }) => ({
+      catalogueCoffeeId: lot.catalogueCoffeeId,
+      coffeeId: lot.coffeeId,
+      roasterSlug: lot.roasterSlug,
+      imageId,
+    }));
     const error = read.error ?? seeded.error;
+    const budgetSpent = read.budgetSpent || seeded.stopped;
+    // Kept for the rest of the day when the reads worked (a failed read is not kept: the next request tries again).
+    if (read.outcome === 'ok' || read.outcome === 'partial') {
+      await keepLook(date, { entries, limit, complete: read.outcome === 'ok' && !budgetSpent, computedAt: now });
+    }
     const line: CandidatesLogLine = {
       ...base,
       outcome: read.outcome,
       unflagged: unflagged.length,
-      returned: chosen.length,
+      returned: entries.length,
       ...(error === undefined ? {} : { error }),
       duration_ms: elapsedMs(startedAt),
-      budget_spent: read.budgetSpent || seeded.stopped,
+      budget_spent: budgetSpent,
     };
-    return { lots: chosen, line };
+    return { entries, fromCache: false, line };
   }
 
-  const entryOf = (lot: DailyLot): DailyPickEntry => ({ catalogueCoffeeId: lot.catalogueCoffeeId, coffeeId: lot.coffeeId, roasterSlug: lot.roasterSlug });
+  /** The ids of every flagged coffee now (M7-T165: one query on the flag partition). Throws when the read fails. */
+  async function flaggedIds(): Promise<ReadonlySet<string>> {
+    return new Set((await store.listHighlightFlags()).map((flag) => flag.catalogueCoffeeId));
+  }
 
-  /** The day's prepared lists: the asked country's (when it has one) and the global one. Both are read every time: one read each. */
+  /** The day's prepared lists: the asked country's (when it has one) and the global one. Both are read every time: one read each, together. */
   async function readLists(asked: string | undefined, date: string): Promise<{ readonly own: readonly DailyPickEntry[] | undefined; readonly global: readonly DailyPickEntry[] | undefined }> {
-    const own = asked === undefined ? undefined : await store.readPreparedList(asked, date);
-    const global = await store.readPreparedList(GLOBAL_LIST_SCOPE, date);
+    const [own, global] = await Promise.all([asked === undefined ? undefined : store.readPreparedList(asked, date), store.readPreparedList(GLOBAL_LIST_SCOPE, date)]);
     return { own, global };
   }
 
   return {
     async get(now, request) {
+      // The request's own clock (M7-T165): every stage below is measured from here.
+      const started = clock();
       const date = now.toISOString().slice(0, 10);
       const counts = { picked: 0, shown: 0, dropped: 0 };
+      let budgetStage: BudgetStage = 'none';
+      let candidatesFromCache = false;
+      /** True when the request's budget is spent; records the stage as the one that found it so (the first one only). */
+      const cut = (stage: BudgetStage): boolean => {
+        if (clock() - started < REQUEST_BUDGET_MS) return false;
+        if (budgetStage === 'none') budgetStage = stage;
+        return true;
+      };
       const line = (outcome: string, error?: string): void => {
-        log({ operation: 'coffeedb-daily', outcome, ...counts, ...(error === undefined ? {} : { error }) });
+        log({
+          operation: 'coffeedb-daily',
+          outcome,
+          ...counts,
+          budget_stage: budgetStage,
+          duration_ms: elapsedMs(started),
+          candidates_from_cache: candidatesFromCache,
+          ...(error === undefined ? {} : { error }),
+        });
       };
 
       if (!(await options.dailyOn())) {
@@ -372,40 +492,54 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         }
       }
 
-      // The shown coffees: the list's live ones, in order. A dead coffee (not offered, archived, not found) is dropped; a coffee that
-      // cannot be read now makes the answer unreachable for the rest (M7-T156).
-      const shown = { items: [] as DailyItem[], ids: new Set<string>(), slugs: new Set<string>() };
+      // The shown coffees, in order. A dead coffee (not offered, archived, not found) is dropped; a coffee that cannot be read now
+      // makes the answer unreachable for the rest (M7-T156). The reads of one list go together (M7-T165); they are never cut.
+      const shown: DailyItem[] = [];
+      const shownIds = new Set<string>();
+      const shownSlugs = new Set<string>();
       // Every coffee read this request, shown or not: a dead one is not read (and counted) twice.
       const read = new Set<string>();
       // A read that could not be made (CoffeeDB or the job's cap): the answer is served shorter, or 503 when nothing is shown.
       const reach = { unreachable: false };
-      const readEntry = async (entry: DailyPickEntry): Promise<'shown' | 'dropped' | 'unreachable'> => {
+      interface StepRead {
+        readonly outcome: 'shown' | 'dropped' | 'unreachable';
+        readonly item?: DailyItem;
+      }
+      // Read through functions: the flags are set inside the helpers below, which the control flow does not follow (M7-T165 lint).
+      const isUnreachable = (): boolean => reach.unreachable;
+      const stageSoFar = (): BudgetStage => budgetStage;
+      const readEntry = async (entry: DailyPickEntry): Promise<StepRead> => {
         read.add(entry.catalogueCoffeeId);
         const coffee = await source.coffee(entry);
         if (coffee.kind === 'not_available' || coffee.kind === 'not_reachable') {
           counts.dropped += 1;
-          return 'unreachable';
+          return { outcome: 'unreachable' };
         }
         if (coffee.kind === 'not_found' || !coffee.value.available || coffee.value.archived) {
           counts.dropped += 1;
-          return 'dropped';
+          return { outcome: 'dropped' };
         }
         const roaster = await source.roaster(entry.roasterSlug);
         if (roaster.kind === 'not_available' || roaster.kind === 'not_reachable') {
           counts.dropped += 1;
-          return 'unreachable';
+          return { outcome: 'unreachable' };
         }
         if (roaster.kind === 'not_found') {
           counts.dropped += 1;
-          return 'dropped';
+          return { outcome: 'dropped' };
         }
-        shown.items.push({ coffee: coffee.value, roaster: roaster.value });
-        shown.ids.add(entry.catalogueCoffeeId);
-        shown.slugs.add(entry.roasterSlug);
-        return 'shown';
+        return { outcome: 'shown', item: { coffee: coffee.value, roaster: roaster.value } };
+      };
+      const accept = (entry: DailyPickEntry, result: StepRead): void => {
+        if (result.outcome === 'unreachable') reach.unreachable = true;
+        if (result.item === undefined) return;
+        shown.push(result.item);
+        shownIds.add(entry.catalogueCoffeeId);
+        shownSlugs.add(entry.roasterSlug);
       };
       const readList = async (entries: readonly DailyPickEntry[]): Promise<void> => {
-        for (const entry of entries) if ((await readEntry(entry)) === 'unreachable') reach.unreachable = true;
+        const results = await Promise.all(entries.map(async (entry) => ({ entry, result: await readEntry(entry) })));
+        for (const { entry, result } of results) accept(entry, result);
       };
 
       const ownServed = lists.own !== undefined;
@@ -413,20 +547,22 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       counts.picked = entries.length;
       await readList(entries);
       // A country list that shows nothing once its dead coffees are dropped gives way to the global list (M7-T160).
-      const countryFellBack = ownServed && shown.items.length === 0 && lists.global !== undefined;
+      const countryFellBack = ownServed && shown.length === 0 && lists.global !== undefined;
       if (countryFellBack) await readList(lists.global ?? []);
+      cut('list');
 
       // Still short: the other good flags fill the list, in the job's order, one per roaster (flags are persistent and all count).
-      if (shown.items.length < PICK_SIZE && !reach.unreachable) {
+      if (shown.length < PICK_SIZE && !isUnreachable()) {
         try {
-          const good = (await store.listHighlightFlags()).filter((flag) => flag.quality === 'good' && !read.has(flag.catalogueCoffeeId) && !shown.slugs.has(flag.roasterSlug));
+          const good = (await store.listHighlightFlags()).filter((flag) => flag.quality === 'good' && !read.has(flag.catalogueCoffeeId) && !shownSlugs.has(flag.roasterSlug));
           let attempts = 0;
           for (const flag of highlightOrder(good, GLOBAL_LIST_SCOPE, date)) {
-            if (shown.items.length >= PICK_SIZE || attempts >= FILL_ATTEMPTS || reach.unreachable) break;
-            if (shown.slugs.has(flag.roasterSlug) || read.has(flag.catalogueCoffeeId)) continue;
+            if (shown.length >= PICK_SIZE || attempts >= FILL_ATTEMPTS || isUnreachable()) break;
+            if (shownSlugs.has(flag.roasterSlug) || read.has(flag.catalogueCoffeeId)) continue;
+            if (cut('fill')) break;
             attempts += 1;
-            const outcome = await readEntry(entryOfFlag(flag));
-            if (outcome === 'unreachable') reach.unreachable = true;
+            const entry = entryOfFlag(flag);
+            accept(entry, await readEntry(entry));
           }
         } catch (caught) {
           // A flag read that fails fills nothing: no checked coffee beyond the list (fail closed), and the top-up below still runs.
@@ -434,24 +570,28 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         }
       }
 
-      // Candidates for the phones' look test (all countries); with fewer than three coffees the list is topped up with unflagged ones.
-      const found = await candidatesFor(date, lookLimitOf(request?.lookLimit));
+      // Candidates for the phones' look test (all countries) within what the request has left (M7-T165); with fewer than three
+      // coffees the list is topped up from them with unflagged ones.
+      const candidateBudget = Math.min(CANDIDATES_BUDGET_MS, Math.max(0, REQUEST_BUDGET_MS - (clock() - started)));
+      const found = await candidatesFor(date, lookLimitOf(request?.lookLimit), now, candidateBudget);
+      candidatesFromCache = found.fromCache;
       logCandidates(found.line);
-      const candidates = found.lots;
-      for (const lot of candidates) {
-        if (shown.items.length >= PICK_SIZE) break;
-        if (shown.ids.has(lot.catalogueCoffeeId)) continue;
-        const coffee = await source.coffee(entryOf(lot));
+      if (found.line.budget_spent && stageSoFar() === 'none') budgetStage = 'candidates';
+      for (const entry of found.entries) {
+        if (shown.length >= PICK_SIZE) break;
+        if (shownIds.has(entry.catalogueCoffeeId)) continue;
+        if (cut('top_up')) break;
+        const coffee = await source.coffee(entry);
         if (coffee.kind !== 'ok' || !coffee.value.available || coffee.value.archived) continue;
-        const roaster = await source.roaster(lot.roasterSlug);
+        const roaster = await source.roaster(entry.roasterSlug);
         if (roaster.kind !== 'ok') continue;
-        shown.items.push({ coffee: coffee.value, roaster: roaster.value, lookUnchecked: true });
-        shown.ids.add(lot.catalogueCoffeeId);
+        shown.push({ coffee: coffee.value, roaster: roaster.value, lookUnchecked: true });
+        shownIds.add(entry.catalogueCoffeeId);
       }
-      const items = shown.items;
+      const items = shown;
       counts.shown = items.length;
       const checked = items.filter((item) => item.lookUnchecked !== true).length;
-      const lookCandidates = candidates.flatMap((lot) => (lot.imageId === undefined ? [] : [{ catalogueCoffeeId: lot.catalogueCoffeeId, imageId: lot.imageId }]));
+      const lookCandidates = found.entries.map((entry) => ({ catalogueCoffeeId: entry.catalogueCoffeeId, imageId: entry.imageId }));
       if (items.length === 0 && lookCandidates.length === 0 && (reach.unreachable || found.line.outcome === 'not_reachable')) {
         line('not_reachable', buildError);
         return unavailable;
