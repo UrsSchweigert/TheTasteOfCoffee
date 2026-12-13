@@ -6,6 +6,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
+import { TUTORIAL_OPERATIONS } from '../../src/admin/tutorial-api.ts';
 import { WRITE_OPERATIONS } from '../../src/admin/write-api.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
@@ -139,13 +140,12 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminStartAnalysisDryRun',
       'adminDecideCaptureProposal',
       'adminDecideCaptureProposalDryRun',
-      // M10-T12 (ADR 0092): the tutorial photo routes and the publish pair wait for M10-T14 to M10-T17.
+      // M10-T12 (ADR 0092): the tutorial photo routes wait for M10-T16.
       'adminCreateTutorialPhoto',
       'adminCompleteTutorialPhoto',
-      'adminPublishTutorial',
-      'adminPublishTutorialDryRun',
     ]);
-    const open = posts.map((post) => post.id).filter((id) => !WRITE_OPERATIONS.includes(id) && !later.has(id));
+    // The tutorial routes (M10-T14) are served by their own Lambda (src/admin/tutorial-api.ts), like the capture routes.
+    const open = posts.map((post) => post.id).filter((id) => !WRITE_OPERATIONS.includes(id) && !later.has(id) && !TUTORIAL_OPERATIONS.includes(id));
     expect(open).toEqual([]);
   });
 });

@@ -6824,7 +6824,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests (Vitest, with the repo's DynamoDB test double or DynamoDB Local like the other stores): the fixture file of M10-T11, concurrent publish conflict, publish writes exactly one history copy and bumps the counter once, a published method never loses a step, no text in any audit record, the seed is the fallback, `readAggregate` is untouched.
 
 ### M10-T14 Backend: the admin routes for tutorial texts
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: backend-tutorials
 - depends: M10-T13
