@@ -31,6 +31,16 @@ struct NewTodaySection: View {
                 HomePlaceholder(height: layout(.bags(NewTodayModel.maximumCards)).boardHeight)
                     .homeRow(above: .item, horizontal: 0)
             }
+        } else if model.state == .loading || model.state == .waiting {
+            // Never silently empty (M14-T78): the board's place carries a skeleton while the day's coffees are fetched,
+            // and a calm line when every try failed; the same height as the board, so the coffees replace it without a
+            // jump.
+            Section {
+                HomeSectionHead(title: L10n.homeNewTodayHeader, identifier: "home-new-today-header")
+                    .homeRow(above: .block)
+                HighlightPlaceholderBoard(layout: layout(.bags(NewTodayModel.maximumCards)), isWaiting: model.state == .waiting)
+                    .homeRow(above: .item, horizontal: 0)
+            }
         } else if !cards.isEmpty {
             Section {
                 HomeSectionHead(title: L10n.homeNewTodayHeader, identifier: "home-new-today-header")
@@ -80,6 +90,39 @@ struct NewTodaySection: View {
         return { imageID in
             await pictures.data(for: imageID)
         }
+    }
+}
+
+/// The Highlight's place while its coffees are fetched (a skeleton: three bag shapes) or when every try failed (a calm
+/// line), as high as the board (M14-T78). Identifiers: `home-new-today-skeleton`, `home-new-today-waiting`.
+struct HighlightPlaceholderBoard: View {
+    let layout: HomeShelfBoardLayout
+    let isWaiting: Bool
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            ForEach(0..<NewTodayModel.maximumCards, id: \.self) { index in
+                let frame = layout.bagFrame(index: index)
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(Theme.surface.opacity(isWaiting ? 0.35 : 0.6))
+                    .frame(width: frame.width, height: frame.height)
+                    .offset(x: frame.minX, y: frame.minY)
+            }
+            if isWaiting {
+                Text(L10n.homeNewTodayWaiting)
+                    .font(.subheadline)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(Theme.textSecondary)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: layout.bagHeight)
+                    .padding(.horizontal, HomeColumn.inset)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .frame(height: layout.boardHeight, alignment: .top)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(isWaiting ? Text(L10n.homeNewTodayWaiting) : Text(L10n.homeNewTodayLoading))
+        .accessibilityIdentifier(isWaiting ? "home-new-today-waiting" : "home-new-today-skeleton")
     }
 }
 

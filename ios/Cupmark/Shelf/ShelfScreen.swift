@@ -140,7 +140,9 @@ struct ShelfScreen: View {
     /// What of the roaster row shows (M7-T85, M7-T124): the globe follows the CoffeeDB lookup's answer.
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
-    @State private var newToday = NewTodayModel()
+    @State private var newToday = NewTodayModel(keeper: HighlightKeeper.forProcess)
+    /// What the Highlight last reported (its state and cards), so a report is made once per change (M14-T78).
+    @State private var highlightSignature = ""
     /// The Highlight's reports of looks and its idle tests (M7-T146); the day's counts live in `UserDefaults`.
     @State private var highlightReports: HighlightLookReporter?
     @State private var highlightTests: Task<Void, Never>?
@@ -268,11 +270,26 @@ struct ShelfScreen: View {
     /// its look is tried in the background and the card drops out when the look settles as unusable. The section is
     /// observable, so it fills and empties as looks settle; nothing waits for them.
     private func loadHighlight() async {
+        // The kept list is on the first frame; one shared load follows (also when the app comes back to the front: that
+        // call waits for the load under way and makes no request of its own, M14-T78).
+        if apiClient != nil {
+            newToday.showKept()
+            highlightChanged()
+        }
         await loadNewToday()
+        highlightChanged()
+    }
+
+    /// The Highlight's state or cards changed (the kept list, the answer, a failure): tell the gate and start the looks'
+    /// tests. Once per change; the section is never reported as empty while a load runs or a calm line is shown.
+    private func highlightChanged() {
+        let state = newToday.state
         let cards = newToday.cards
-        guard !Task.isCancelled else {
+        let signature = "\(state)|" + cards.map(\.id).joined(separator: ",") + "|\(newToday.lookCandidates.count)"
+        guard signature != highlightSignature else {
             return
         }
+        highlightSignature = signature
         let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
         let reporter = highlightReporter
         for card in cards {
@@ -283,9 +300,10 @@ struct ShelfScreen: View {
         looks.onSettled = { imageID, good in
             reporter.settled(imageID: imageID, good: good)
         }
-        gate.report(.highlight, cards.isEmpty ? .empty : .ready, value: cards.map(\.id).hashValue)
-        let unchecked = cards.filter(\.lookUnchecked).map(\.imageID)
-        startHighlightTests(testingFirst: unchecked)
+        gate.report(.highlight, state == .unavailable ? .empty : .ready, value: signature.hashValue)
+        if !cards.isEmpty {
+            startHighlightTests(testingFirst: cards.filter(\.lookUnchecked).map(\.imageID))
+        }
     }
 
     /// Tries the unchecked cards' looks, then, in idle time, the day's random candidates (M7-T146). Restarted when the Home
@@ -702,6 +720,12 @@ struct ShelfScreen: View {
                 return
             }
             gate.timeOut()
+        }
+        .onChange(of: newToday.state) { _, _ in
+            highlightChanged()
+        }
+        .onChange(of: newToday.cards) { _, _ in
+            highlightChanged()
         }
         .onChange(of: gate.isOpen) { _, isOpen in
             if isOpen {

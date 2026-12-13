@@ -81,6 +81,34 @@ enum UITestFixtures {
     /// test sees "Highlight of the day" come after the loading gate's time limit.
     static let slowDailyArgument = "-CupmarkUITestSlowDaily"
 
+    /// Launch argument (M14-T78), followed by a number: the first that many `GET /catalogue_daily` requests of the launch
+    /// fail with 503, the next ones are answered as the pick mode says, so a test sees the retry replace the placeholder.
+    static let dailyFailFirstArgument = "-CupmarkUITestDailyFailFirst"
+
+    private static let dailyRequests = DailyRequestCounter()
+
+    /// Whether this `GET /catalogue_daily` request is one of the first that `dailyFailFirstArgument` fails.
+    static func failsDaily(path: String) -> Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard path == "/catalogue_daily", let index = arguments.firstIndex(of: dailyFailFirstArgument), index + 1 < arguments.endIndex,
+              let count = Int(arguments[index + 1]) else {
+            return false
+        }
+        return dailyRequests.next() <= count
+    }
+
+    private final class DailyRequestCounter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var count = 0
+
+        func next() -> Int {
+            lock.lock()
+            defer { lock.unlock() }
+            count += 1
+            return count
+        }
+    }
+
     /// How long the stub waits before it answers `path`: the seconds of `slowDailyArgument` for the day's coffees,
     /// nothing for every other request.
     static func answerDelay(path: String) -> TimeInterval {

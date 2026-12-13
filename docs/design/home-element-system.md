@@ -75,6 +75,8 @@ State cards (searching, a note, the trial banner, the permission tile) are kind 
 
 **Loading (M14-T48).** A section that a read fills in after the first draw is held behind an empty place of its final height (no spinner) and the held sections below the top appear together, once (`HomeLoadGate`). The gaps above are unchanged: a held place carries the same `homeRow(above:)` gaps as its content.
 
+**Highlight of the day while it loads (M14-T78, ADR 0095 addendum 2026-12-13).** The Highlight is not held back by the gate: its head and a board-high place are there from the first draw. The place holds the kept list of the last start (shown at once), or a skeleton of three bag shapes while the day's coffees are fetched, or, when four tries failed and nothing is kept, the calm line "Highlights will appear shortly" over the same shapes. The place always has the board's height, so the coffees replace the skeleton or the line with no jump and nothing below moves. Identifiers: `home-new-today-skeleton`, `home-new-today-waiting`.
+
 ### What each thing becomes
 
 | # | Today | Becomes | Change |

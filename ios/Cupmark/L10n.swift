@@ -442,6 +442,8 @@ enum L10n {
     // The New today section of the title screen (M7-T102).
     static var homeNewTodayGone: LocalizedStringKey { "home.new_today.gone" }
     static var homeNewTodayHeader: LocalizedStringKey { "home.new_today.header" }
+    static var homeNewTodayWaiting: LocalizedStringKey { "home.new_today.waiting" }
+    static var homeNewTodayLoading: LocalizedStringKey { "home.new_today.loading" }
     static var homeShelfSpoken: LocalizedStringKey { "home.shelf.spoken" }
     static func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String { String(localized: "home.new_today.spoken \(coffee) \(roaster)", bundle: bundle) }
     // The roaster row and "Community" on the title screen (M7-T85, M7-T124).
@@ -949,6 +951,8 @@ enum L10n {
     static var whatsNewR21Line2: LocalizedStringKey { "whats_new.r21.line2" }
     static var whatsNewR22Line1: LocalizedStringKey { "whats_new.r22.line1" }
     static var whatsNewR22Line2: LocalizedStringKey { "whats_new.r22.line2" }
+    static var whatsNewR23Line1: LocalizedStringKey { "whats_new.r23.line1" }
+    static var whatsNewR23Line2: LocalizedStringKey { "whats_new.r23.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
