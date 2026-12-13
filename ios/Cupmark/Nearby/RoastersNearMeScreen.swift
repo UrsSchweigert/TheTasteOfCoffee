@@ -6,7 +6,7 @@ import UIKit
 /// top switches the distance (M7-T105); the choice is kept on the phone only (`NearbySettings`). Rows are dense: one
 /// compact row per roaster. Identifiers: `near-me-distance` (the control), `near-me-permission`, `near-me-permission-button`,
 /// `near-me-locating`, `near-me-loading`, `near-me-problem`, `near-me-within-header`, `near-me-roaster-<id>`,
-/// `near-me-apple`, `near-me-note`,
+/// `near-me-apple`, `near-me-cafe` (a coffee house row), `near-me-cafes` (the switch, off by default), `near-me-note`,
 /// `near-me-none`, `near-me-centre`, `near-me-unrecognised-header`, `near-me-honest`, `near-me-incomplete`.
 struct RoastersNearMeScreen: View {
     let context: CatalogueListContext
@@ -128,6 +128,15 @@ struct RoastersNearMeScreen: View {
                 .pickerStyle(.segmented)
                 .accessibilityLabel(Text(L10n.nearMeSortLabel))
                 .accessibilityIdentifier("near-me-sort")
+                Toggle(isOn: Binding(
+                    get: { model.includesCafes },
+                    set: { model.setIncludesCafes($0) }
+                )) {
+                    Text(L10n.nearMeCafesToggle)
+                }
+                .tint(Theme.accent)
+                .accessibilityHint(Text(L10n.nearMeCafesHint))
+                .accessibilityIdentifier("near-me-cafes")
                 NearMeSearchField(text: $query)
             }
             .marbleRow(horizontal: 16, top: 6, bottom: 6)
@@ -325,7 +334,7 @@ struct RoastersNearMeScreen: View {
                     }
                 } label: {
                     HStack(spacing: 8) {
-                        CatalogueRowSourceMark(source: .appleMaps)
+                        PlaceSourceMark(kind: PlaceMarkKind(place.kind))
                         VStack(alignment: .leading, spacing: 0) {
                             Text(verbatim: place.name)
                                 .foregroundStyle(Theme.textPrimary)
@@ -344,8 +353,9 @@ struct RoastersNearMeScreen: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityElement(children: .combine)
+                .accessibilityValue(place.kind == .coffeeShop ? Text(L10n.nearMeCafeKind) : Text(verbatim: String()))
                 .accessibilityHint(Text(opensSheet ? L10n.nearbyTileHintSheet : L10n.nearbyTileHint))
-                .accessibilityIdentifier("near-me-apple")
+                .accessibilityIdentifier(place.kind == .coffeeShop ? "near-me-cafe" : "near-me-apple")
                 NearbyAppleCredit(action: { NearbyMaps.open(place) }, identifier: "near-me-apple-credit-\(place.id)")
             }
             if let website = place.website {

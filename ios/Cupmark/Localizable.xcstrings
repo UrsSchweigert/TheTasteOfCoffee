@@ -16774,6 +16774,60 @@
         }
       }
     },
+    "near.cafes.toggle" : {
+      "comment" : "Switch in the list controls: also show coffee houses (off by default, M14-T72).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show cafés"
+          }
+        }
+      }
+    },
+    "near.cafes.hint" : {
+      "comment" : "Hint of the cafés switch (M14-T72).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügt Cafés in der Nähe zur Liste hinzu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adds coffee houses nearby to the list."
+          }
+        }
+      }
+    },
+    "near.cafe.kind" : {
+      "comment" : "Spoken kind of a coffee house row (M14-T72).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Café"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Café"
+          }
+        }
+      }
+    },
     "near.sort.name" : {
       "comment" : "Sort control: A to Z by name (M14-T72).",
       "extractionState" : "manual",
@@ -18382,25 +18436,25 @@
         }
       }
     },
-    "whats_new.r22.line1" : {
+    "whats_new.r25.line1" : {
       "comment" : "What's new, release 22, line 1 (M14-T70 to T73).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Röster in deiner Nähe: nach Entfernung oder Name sortieren und die Liste mit ein paar Buchstaben filtern."
+            "value" : "Röster in deiner Nähe: nach Entfernung oder Name sortieren, mit ein paar Buchstaben filtern und Cafés zuschalten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Roasters near you: sort by distance or by name, and filter the list by typing a few letters."
+            "value" : "Roasters near you: sort by distance or name, filter by typing a few letters, and switch cafés on."
           }
         }
       }
     },
-    "whats_new.r22.line2" : {
+    "whats_new.r25.line2" : {
       "comment" : "What's new, release 22, line 2 (M14-T70 to T73).",
       "extractionState" : "manual",
       "localizations" : {
@@ -18418,7 +18472,7 @@
         }
       }
     },
-    "whats_new.r22.line3" : {
+    "whats_new.r25.line3" : {
       "comment" : "What's new, release 22, line 3 (M14-T70 to T73).",
       "extractionState" : "manual",
       "localizations" : {
@@ -18468,6 +18522,78 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A bag whose look is still being made does not stay a dark silhouette: after a while it shows as a plain bag."
+          }
+        }
+      }
+    },
+    "whats_new.r22.line1" : {
+      "comment" : "What's new, line 1 of release 22 (M14-T65): the roaster and coffee shop tiles on Home show their roasting photos in full colour again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf der Startseite zeigen die Kacheln der Röstereien und Cafés ihre Röstfotos wieder in voller Farbe."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Home, the roaster and coffee shop tiles show their roasting photos in full colour again."
+          }
+        }
+      }
+    },
+    "whats_new.r22.line2" : {
+      "comment" : "What's new, line 2 of release 22 (M14-T65): the name and the town have a soft shadow, so they stay easy to read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name und Ort haben einen weichen Schatten, damit sie gut lesbar bleiben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name and the town have a soft shadow, so they stay easy to read."
+          }
+        }
+      }
+    },
+    "whats_new.r23.line1" : {
+      "comment" : "What's new, line 1 of release 23 (M14-T74): a bag set as the first one on its screen moves to the first place on the title screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzt du eine Tüte an die erste Stelle, rutscht sie auf „Start“ dorthin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a bag as the first one, and Home slides it into the first place."
+          }
+        }
+      }
+    },
+    "whats_new.r23.line2" : {
+      "comment" : "What's new, line 2 of release 23 (M14-T75, M14-T76): long bag names wrap to two lines and shrink to fit; the title screen shows grey placeholders while it loads.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Tütennamen passen in zwei Zeilen, und „Start“ zeigt beim Laden graue Platzhalter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long bag names fit on two lines, and Home shows grey placeholders while it loads."
           }
         }
       }
@@ -18718,6 +18844,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your week. No brews this week yet. Start one."
+          }
+        }
+      }
+    },
+    "brew.timer.announce.ended" : {
+      "comment" : "VoiceOver announcement when the countdown of the brew timer reaches zero (M14-T68). Announced only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit ist um."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time is up."
+          }
+        }
+      }
+    },
+    "brew.timer.target" : {
+      "comment" : "The countdown's target time of the brew timer: its row, the wheel's title and its VoiceOver label (M14-T68).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zielzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target time"
+          }
+        }
+      }
+    },
+    "brew.timer.target.hint" : {
+      "comment" : "VoiceOver hint of the countdown's target row: it opens a wheel of times (M14-T68).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet ein Rad, mit dem die Zeit gewählt wird, ab der heruntergezählt wird."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens a wheel to choose the time the countdown starts from."
+          }
+        }
+      }
+    },
+    "brew.timer.value.remaining %@" : {
+      "comment" : "VoiceOver value of the brew timer while it counts down: the time left, for example \"2 minutes, 30 seconds left\". %@ is the spoken time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        }
+      }
+    },
+    "brew.timer.value.target %@" : {
+      "comment" : "VoiceOver value of the countdown's target before the start, for example \"Target 3 minutes\". %@ is the spoken time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zielzeit %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target %@"
+          }
+        }
+      }
+    },
+    "whats_new.r24.line1" : {
+      "comment" : "What's new, line 1 of release 22 (M14-T69): the brew form is a wooden drawer that slides up.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Brauformular ist jetzt eine Holzschublade, die nach oben gleitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brew form is now a wooden drawer that slides up."
+          }
+        }
+      }
+    },
+    "whats_new.r24.line2" : {
+      "comment" : "What's new, line 2 of release 22 (M14-T66, M14-T68): Add Brew always uses the main bag, and the timer counts down from a time the person picks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew hinzufügen nutzt immer deine Hauptpackung. Der Timer zählt ab der Zeit herunter, die du wählst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Brew always uses your main bag, and the timer counts down from a time you pick."
+          }
+        }
+      }
+    },
+    "whats_new.r24.line3" : {
+      "comment" : "What's new, line 3 of release 22 (M14-T67): choosing another bag for a brew shows the labelled bags, as on the shelf.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Wechseln der Packung siehst du jetzt beschriftete Packungen, wie im Regal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choosing another bag now shows the labelled bags, as on the shelf."
           }
         }
       }

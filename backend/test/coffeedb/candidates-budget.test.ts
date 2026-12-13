@@ -116,15 +116,27 @@ describe('the look candidates within their time budget (M7-T164)', () => {
     expect(typeof b.lines[0]?.duration_ms).toBe('number');
   });
 
-  it('spent while reading pages: no further page is read, the call answers outcome partial with no seed (the budget is gone)', async () => {
-    // 3 s a page: page 0 ends at 3 s, page 200 at 6 s, page 400 at 9 s; the check before page 600 sees 9 s (spent), so the
-    // budget stops the reads. Seeding then starts at once spent: this call has no candidates (the next call reads the cached pages
-    // again, reads page 600 only, and has the rest of the budget for its seeds).
+  it('spent before the second wave of pages: no further page is read, the call answers outcome partial with no seed', async () => {
+    // 8 s for page 0 (M7-T165: the pages come in two waves, page 0 alone, then the rest together): the budget is spent before the
+    // second wave, so only page 0 is read, and seeding starts at once spent. No candidates; the next call reads the rest.
+    const b = build(lotsOf(), { pageMs: 8000 });
+    const outcome = await b.service.get(new Date(T0), { lookLimit: 300 });
+    expect(outcome.kind).toBe('ok');
+    expect(b.pageOffsets).toStrictEqual([0]);
+    expect(b.lines[0]).toMatchObject({ outcome: 'partial', pages_read: 1, returned: 0, budget_spent: true });
+    expect(b.seededIds.size).toBe(0);
+    if (outcome.kind !== 'ok') return;
+    expect(outcome.lookCandidates).toStrictEqual([]);
+  });
+
+  it('a second wave that runs past the budget keeps its pages and seeds nothing (the call answers, outcome ok, budget_spent true)', async () => {
+    // 3 s a page: page 0 ends at 3 s (not spent, so the second wave starts); the four pages of the wave together end at 15 s, past
+    // the budget, so no seed starts. The pages are kept: the next call reads none of them again.
     const b = build(lotsOf(), { pageMs: 3000 });
     const outcome = await b.service.get(new Date(T0), { lookLimit: 300 });
     expect(outcome.kind).toBe('ok');
-    expect(b.pageOffsets).toStrictEqual([0, 200, 400]);
-    expect(b.lines[0]).toMatchObject({ outcome: 'partial', pages_read: 3, returned: 0, budget_spent: true });
+    expect(b.pageOffsets).toStrictEqual([0, 200, 400, 600, 800]);
+    expect(b.lines[0]).toMatchObject({ outcome: 'ok', pages_read: 5, returned: 0, budget_spent: true });
     expect(b.seededIds.size).toBe(0);
     if (outcome.kind !== 'ok') return;
     expect(outcome.lookCandidates).toStrictEqual([]);

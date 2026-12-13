@@ -93,3 +93,10 @@ Decided by the lead (ADR 0014; no cloud cost), on the owner's feedback of 2026-1
   (`scripts/check-ios-colours.mjs`, `busyGraphics`; `ThemeColourTests`). It is not checked on kraft (about 1.7:1): a
   light teal cannot reach 3:1 on espresso and on cream at once, so the ghost is drawn over a dark fill.
 - Other spinners and loading indicators keep their colours for now; moving them to `Busy` is a follow-up.
+
+## Addendum 2026-12-13 (M14-T69): the brew drawer, dark roast wood
+
+- The Add Brew form is a wooden drawer that slides up (`Theme/ThemeDrawer.swift`). Its background is the dark roast wood `DrawerWood` (Assets `DrawerWood.imageset`, 1024x1024, a seamless oak tile made with fal.ai `fal-ai/flux/dev`: three candidates at 0.03 USD each at the list price, about 0.09 USD in all; the chosen one is cross-faded at its edges so that it tiles without a seam), in a frame of the same wood darkened with `Theme.espresso` (`Theme.Drawer.frameShade`), with a cream hairline where the panel meets the frame.
+- The sheet's detent is 90 % of the screen; the band above it is transparent and the title screen shows through it. Reduce Transparency changes nothing in the drawer: its picture and plates are opaque, as before.
+- Text on the wood sits on the espresso note plate of `marblePlate` (Espresso at `marblePlateOpacity` over the wood). Cream on it, at the wood's lightest pixel, and cream on the bare wood are both checked at 4.5:1 or more in both appearances (`scripts/check-ios-colours.mjs`, `IMAGES.drawerWood` and the two pairings in `imagePairings`). The drawer's navigation bar is solid espresso with light text.
+- The rating after the save keeps its sheet; the number and countdown sheets on top keep the marble. No colour or art name outside `Theme`.

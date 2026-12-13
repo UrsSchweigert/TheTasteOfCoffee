@@ -78,6 +78,104 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertEqual(link.value as? String, "roastery.example")
     }
 
+    /// The names of the Apple Maps rows on screen (roasters and coffee houses), in the order they are listed.
+    @MainActor
+    private func appleRowNames(_ app: XCUIApplication) -> [String] {
+        let rows = app.buttons.matching(NSPredicate(format: "identifier == %@ OR identifier == %@", "near-me-apple", "near-me-cafe"))
+        return rows.allElementsBoundByIndex.map(\.label)
+    }
+
+    /// Coffee houses (M14-T72, owner 2026-12-13): off by default because the list would be too long; the switch adds them,
+    /// each with the café's own icon and spoken kind, and takes them out again. The fixture has three coffee shops.
+    @MainActor
+    func testCoffeeHousesAreFilteredOutUntilTheSwitchIsOn() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        XCTAssertTrue(app.buttons["near-me-roaster-\(berlinRoaster)"].waitForExistence(timeout: 20), "the list did not appear")
+        let cafes = app.buttons.matching(identifier: "near-me-cafe")
+        let toggle = app.switches["near-me-cafes"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app), "the cafés switch is in reach")
+        XCTAssertEqual(toggle.value as? String, "0", "cafés are off by default")
+        XCTAssertEqual(cafes.count, 0, "no café is listed by default")
+        XCTAssertFalse(appleRowNames(app).contains { $0.contains("Fixture Cafe") })
+
+        toggle.tap()
+        let first = cafes.firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 10), "the cafés appear when the switch is on")
+        XCTAssertEqual(cafes.count, 3)
+        XCTAssertEqual(first.value as? String, "Café", "a café row says what it is")
+        XCTAssertGreaterThan(markPixels(in: first, white: false), 15, "a café row has no cup icon")
+        XCTAssertEqual(markPixels(in: first, white: true), 0)
+
+        toggle.tap()
+        XCTAssertTrue(waitUntil { cafes.count == 0 }, "the cafés go away when the switch is off")
+    }
+
+    /// Sort (M14-T72): by distance is the default (the fixture's roasters at 1.2, 8 and 20 km are A, C, B); by name puts
+    /// them A, B, C; the sort applies to the cafés too (distance 150, 400, 700 m are A, C, B).
+    @MainActor
+    func testTheListSortsByDistanceOrByName() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        XCTAssertTrue(app.buttons["near-me-roaster-\(berlinRoaster)"].waitForExistence(timeout: 20), "the list did not appear")
+        let toggle = app.switches["near-me-cafes"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app))
+        toggle.tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "near-me-cafe").firstMatch.waitForExistence(timeout: 10))
+
+        func order(_ prefix: String) -> [String] {
+            appleRowNames(app).compactMap { label in
+                ["A", "B", "C"].first { label.hasPrefix("\(prefix) \($0)") }
+            }
+        }
+        XCTAssertEqual(order("Fixture Cafe"), ["A", "C", "B"], "by distance by default")
+        XCTAssertEqual(order("Fixture Roastery"), ["A", "C", "B"], "by distance by default")
+
+        let sort = app.segmentedControls["near-me-sort"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(sort, in: app))
+        sort.buttons.element(boundBy: 1).tap()
+        XCTAssertTrue(waitUntil { orderIsByName(app) }, "by name after the switch")
+        sort.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(waitUntil { order("Fixture Roastery") == ["A", "C", "B"] }, "back to distance")
+    }
+
+    @MainActor
+    private func orderIsByName(_ app: XCUIApplication) -> Bool {
+        let names = appleRowNames(app)
+        func letters(_ prefix: String) -> [String] {
+            names.compactMap { label in ["A", "B", "C"].first { label.hasPrefix("\(prefix) \($0)") } }
+        }
+        return letters("Fixture Cafe") == ["A", "B", "C"] && letters("Fixture Roastery") == ["A", "B", "C"]
+    }
+
+    @MainActor
+    private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return true }
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        return condition()
+    }
+
+    /// The typed search also finds a café once cafés are on, and none while they are off (M14-T72, M14-T72).
+    @MainActor
+    func testTheSearchFieldFindsACafeOnlyWhenCafesAreOn() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        XCTAssertTrue(app.buttons["near-me-roaster-\(berlinRoaster)"].waitForExistence(timeout: 20), "the list did not appear")
+        let field = app.textFields["near-me-search"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(field, in: app))
+        field.tap()
+        field.typeText("Cafe B")
+        XCTAssertTrue(UITestKit.element("near-me-no-match", in: app).waitForExistence(timeout: 5), "cafés are off: nothing matches")
+        let toggle = app.switches["near-me-cafes"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(toggle, in: app))
+        toggle.tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "near-me-cafe").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.buttons.matching(identifier: "near-me-cafe").count, 1, "only Fixture Cafe B matches")
+    }
+
     @MainActor
     func testNearMeListsMatchedRoastersByDistanceAndTheUnrecognisedApart() throws {
         let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
@@ -164,7 +262,8 @@ final class RoastersNearMeUITests: XCTestCase {
         let berlin = app.buttons["nearby-roaster-\(berlinRoaster)"]
         XCTAssertTrue(UITestKit.scrollUntilHittable(berlin, in: app, attempts: 25), "the CoffeeDB tile")
         XCTAssertGreaterThan(markPixels(in: berlin, white: true), 15, "the coffeeDB roaster's tile has coffeeDB's mark")
-        XCTAssertEqual(markPixels(in: berlin, white: false), 0, "not the drum")
+        // No pixel count for "not the drum" on the coffeeDB tile: since M14-T65 the photo is in full colour behind the
+        // tile, and its pale pixels reach the drum's cream range (348 on this tile, against 694 for the drum itself).
         let roaster = app.buttons.matching(identifier: "nearby-tile").matching(NSPredicate(format: "label BEGINSWITH %@", "Fixture Roastery")).firstMatch
         XCTAssertTrue(roaster.exists, "an Apple Maps roaster")
         XCTAssertGreaterThan(markPixels(in: roaster, white: false, leading: 10), 15, "the Apple Maps roaster has the drum")

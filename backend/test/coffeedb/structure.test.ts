@@ -50,6 +50,7 @@ const COFFEEDB_BUILDERS: Readonly<Record<string, () => Key>> = {
   coffeeDbDailyPickKey: () => keys.coffeeDbDailyPickKey('de', '2026-12-07'),
   coffeeDbDailyPoolKey: () => keys.coffeeDbDailyPoolKey('2026-12-07', 200),
   coffeeDbDailyJobKey: () => keys.coffeeDbDailyJobKey('2026-12-07'),
+  coffeeDbDailyLookKey: () => keys.coffeeDbDailyLookKey('2026-12-07'),
   coffeeDbHighlightFlagKey: () => keys.coffeeDbHighlightFlagKey(COFFEE),
   coffeeDbHighlightListKey: () => keys.coffeeDbHighlightListKey('de', '2026-12-07'),
   coffeeDbHighlightDayKey: () => keys.coffeeDbHighlightDayKey('2026-12-07'),
@@ -88,6 +89,7 @@ describe('CoffeeDB keys', () => {
     ['a highlight list of an upper-case country', () => keys.coffeeDbHighlightListKey('DE', '2026-12-07')],
     ['a highlight flag of the source UUID', () => keys.coffeeDbHighlightFlagKey(COFFEE_ID)],
     ['a daily job counter of a day that is no date', () => keys.coffeeDbDailyJobKey('today')],
+    ['a look candidate cache of a day that is no date', () => keys.coffeeDbDailyLookKey('today')],
   ])('refuses %s', (_name, build) => {
     expect(build).toThrow(InvalidKeyError);
   });

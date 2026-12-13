@@ -98,6 +98,12 @@ extension BrewDraft {
 @Observable
 final class BrewTimerModel {
     private(set) var timer = BrewTimer()
+    /// The time the countdown counts down from, in seconds, chosen by the person (M14-T68); nil until they choose one.
+    private(set) var chosenTarget: Int?
+    /// The countdown's default for the method of the brew (`BrewCountdown.defaultSeconds`), set by the form.
+    private(set) var defaultTarget = BrewCountdown.defaultSeconds
+    /// Whether "time is up" was announced in this run. Not observed: it is read on each redraw of the running readout.
+    @ObservationIgnored private var announcedEnd = false
 
     private let now: @MainActor () -> ContinuousClock.Instant
     private let announce: @MainActor (String) -> Void
@@ -114,9 +120,52 @@ final class BrewTimerModel {
         timer.isRunning
     }
 
+    /// The countdown's target now: the person's choice, else the method's default.
+    var targetSeconds: Int {
+        chosenTarget ?? defaultTarget
+    }
+
     /// The running time now, zero while the timer is not running.
     func elapsed() -> Duration {
         timer.elapsed(at: now())
+    }
+
+    /// The time left of the countdown now: the target less the running time, zero once it is over. The timer keeps
+    /// running after that; the brew time it stops with is still the elapsed time (`stop`).
+    func remaining() -> Duration {
+        let left = Duration.seconds(targetSeconds) - elapsed()
+        return left > .zero ? left : .zero
+    }
+
+    /// The seconds left, rounded up, so the readout shows the full target at the start and zero only when it is over.
+    func remainingSeconds() -> Int {
+        Int(remaining().secondsWithFraction.rounded(.up))
+    }
+
+    /// Sets the countdown's default for the method (`BrewCountdown.defaultSeconds`). A time the person chose stays.
+    func setDefaultTarget(_ seconds: Int) {
+        defaultTarget = BrewCountdown.snapped(Double(seconds))
+    }
+
+    /// Chooses the countdown's target, one of `BrewCountdown.steps`. Nothing changes while the timer runs: the target is
+    /// set before the start. Returns whether it changed.
+    @discardableResult
+    func chooseTarget(_ seconds: Int) -> Bool {
+        guard !timer.isRunning, BrewCountdown.steps.contains(seconds) else {
+            return false
+        }
+        chosenTarget = seconds
+        return true
+    }
+
+    /// Announces "time is up" once in a run, when the countdown has reached zero. Called on each redraw of the running
+    /// readout, so it is in time to the second; nothing is played or felt (the app has no such pattern).
+    func announceEndIfDue() {
+        guard timer.isRunning, !announcedEnd, elapsed() >= Duration.seconds(targetSeconds) else {
+            return
+        }
+        announcedEnd = true
+        announce(L10n.brewTimerAnnounceEnded)
     }
 
     /// Starts the timer, if it is not running, and announces it.
@@ -124,6 +173,7 @@ final class BrewTimerModel {
         guard timer.start(at: now()) else {
             return
         }
+        announcedEnd = false
         announce(L10n.brewTimerAnnounceStarted)
     }
 
@@ -167,5 +217,15 @@ enum BrewTimerFormat {
     static func spoken(_ seconds: Int, locale: Locale = .current) -> String {
         let style = Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes, .seconds], width: .wide).locale(locale)
         return style.format(.seconds(max(seconds, 0)))
+    }
+
+    /// What VoiceOver reads for the time left of a running countdown: the spoken time and "left" (M14-T68).
+    static func remainingSpoken(_ time: String) -> String {
+        L10n.brewTimerValueRemaining(time: time)
+    }
+
+    /// What VoiceOver reads for a countdown's target before the start: the spoken time with "Target" (M14-T68).
+    static func targetSpoken(_ time: String) -> String {
+        L10n.brewTimerValueTarget(time: time)
     }
 }
