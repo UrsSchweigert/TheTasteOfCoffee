@@ -981,6 +981,14 @@ enum L10n {
     static var whatsNewR26Line3: LocalizedStringKey { "whats_new.r26.line3" }
     static var whatsNewR27Line1: LocalizedStringKey { "whats_new.r27.line1" }
     static var whatsNewR27Line2: LocalizedStringKey { "whats_new.r27.line2" }
+    static var whatsNewR28Line1: LocalizedStringKey { "whats_new.r28.line1" }
+    static var whatsNewR28Line2: LocalizedStringKey { "whats_new.r28.line2" }
+    static var whatsNewR29Line1: LocalizedStringKey { "whats_new.r29.line1" }
+    static var whatsNewR29Line2: LocalizedStringKey { "whats_new.r29.line2" }
+    static var whatsNewR30Line1: LocalizedStringKey { "whats_new.r30.line1" }
+    static var whatsNewR30Line2: LocalizedStringKey { "whats_new.r30.line2" }
+    static var whatsNewR31Line1: LocalizedStringKey { "whats_new.r31.line1" }
+    static var whatsNewR31Line2: LocalizedStringKey { "whats_new.r31.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
@@ -1247,6 +1255,9 @@ enum L10n {
     static var nearMeCafesToggle: LocalizedStringKey { "near.cafes.toggle" }
     static var nearMeCafesHint: LocalizedStringKey { "near.cafes.hint" }
     static var nearMeCafeKind: LocalizedStringKey { "near.cafe.kind" }
+    /// The line under the cafés switch when their search failed or found none (M14-T80).
+    static var nearMeCafesFailed: LocalizedStringKey { "near.cafes.failed" }
+    static var nearMeCafesNone: LocalizedStringKey { "near.cafes.none" }
     static var nearMeAppleCreditHint: LocalizedStringKey { "near.apple.credit_hint" }
     static var nearMeNoteCatalogueOff: LocalizedStringKey { "near.note.catalogue_off" }
     static var nearMeNoteCatalogueFailed: LocalizedStringKey { "near.note.catalogue_failed" }

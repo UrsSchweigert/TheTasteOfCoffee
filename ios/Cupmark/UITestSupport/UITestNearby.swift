@@ -20,6 +20,8 @@ enum UITestNearbyMode: String, CaseIterable, Sendable {
     case uneven
     /// Location allowed; the searches fail (offline).
     case error
+    /// Location allowed; as `places`, but the first café search fails (offline) and every later one answers (M14-T80).
+    case cafesFlaky = "cafes-flaky"
     /// Location refused: the permission tile.
     case denied
     /// Location not asked yet and the app has not asked: the permission tile, and no prompt until its button is
@@ -68,6 +70,32 @@ final class FakeNearbyLocation: NearbyLocationProviding {
             throw NearbySearchError.failure(.unavailable)
         }
         return coordinate
+    }
+}
+
+/// The fixture, except that the first café search of "Roasters near you" fails (offline) and every later one answers
+/// (M14-T80): the cafés switch shows its failure line and the next switch on lists the cafés. That screen asks for cafés
+/// farther than the home strip's largest distance (2 km), so the home strip's own café search does not use up the failure.
+final class FlakyCafeSearch: NearbyPlaceSearching, @unchecked Sendable {
+    private let lock = NSLock()
+    private var cafeSearches = 0
+    private let answers: FakeNearbySearch
+
+    init(answers: FakeNearbySearch = .fixture) {
+        self.answers = answers
+    }
+
+    func search(kind: NearbyKind, around: NearbyCoordinate, radiusMeters: Int) async throws -> [NearbyPlace] {
+        if kind == .coffeeShop, radiusMeters > 2000 {
+            let first = lock.withLock { () -> Bool in
+                cafeSearches += 1
+                return cafeSearches == 1
+            }
+            if first {
+                throw NearbySearchError.failure(.offline)
+            }
+        }
+        return try await answers.search(kind: kind, around: around, radiusMeters: radiusMeters)
     }
 }
 
@@ -165,6 +193,13 @@ extension NearbyServices {
         let settings = NearbySettingsModel(settings: UITestFixtures.nearbySettings(shown: mode != nil))
         let search: FakeNearbySearch
         let authorization: NearbyAuthorization
+        if mode == .cafesFlaky {
+            return NearbyServices(
+                settings: settings,
+                makeLocation: { FakeNearbyLocation(authorization: .allowed, grantsOnRequest: true) },
+                search: FlakyCafeSearch()
+            )
+        }
         switch mode {
         case .places, .none:
             search = .fixture
@@ -186,6 +221,10 @@ extension NearbyServices {
             authorization = .allowed
         case .error:
             search = FakeNearbySearch(places: [:], error: .failure(.offline))
+            authorization = .allowed
+        case .cafesFlaky:
+            // Returned above with its own search.
+            search = .fixture
             authorization = .allowed
         case .denied:
             search = .fixture

@@ -18515,6 +18515,42 @@
         }
       }
     },
+    "near.cafes.failed" : {
+      "comment" : "One calm line under the cafés switch when the café search failed; switching it off and on again tries once more (M14-T80).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés konnten nicht geladen werden. Schalte Cafés aus und wieder ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés could not be loaded. Turn Cafés off and on again."
+          }
+        }
+      }
+    },
+    "near.cafes.none" : {
+      "comment" : "One line under the cafés switch when the café search found none within the chosen distance (M14-T80).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In deiner Nähe wurden keine Cafés gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cafés found near you."
+          }
+        }
+      }
+    },
     "near.cafe.kind" : {
       "comment" : "Spoken kind of a coffee house row (M14-T72).",
       "extractionState" : "manual",
@@ -21311,6 +21347,150 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Each guide starts with a picture. The guides are free for everyone."
+          }
+        }
+      }
+    },
+    "whats_new.r28.line1" : {
+      "comment" : "What's new, line 1 of release 28 (M14-T80): the Cafés switch works and says when it cannot load.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Café-Schalter bei „Röster in deiner Nähe“ funktioniert wieder und sagt dir, wenn er nicht laden kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Cafés switch on Roasters near you works again and tells you when it cannot load."
+          }
+        }
+      }
+    },
+    "whats_new.r28.line2" : {
+      "comment" : "What's new, line 2 of release 28 (M14-T80): cafés are shown near the person.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés zeigt die App im Umkreis von etwa 2 km um dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés are shown within about 2 km around you."
+          }
+        }
+      }
+    },
+    "whats_new.r29.line1" : {
+      "comment" : "What's new, line 1 of release 29 (M14-T79): the Add Brew drawer is light birch wood.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Brüh-Schublade hat jetzt helles Birkenholz statt dunklem Holz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Add Brew drawer now has light birch wood instead of dark wood."
+          }
+        }
+      }
+    },
+    "whats_new.r29.line2" : {
+      "comment" : "What's new, line 2 of release 29 (M14-T79): text stays easy to read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schrift darauf bleibt gut lesbar, im hellen und im dunklen Modus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text on it stays easy to read, in light and dark mode."
+          }
+        }
+      }
+    },
+    "whats_new.r30.line1" : {
+      "comment" : "What's new, line 1 of release 30 (M10-T82): every step of the brewing guides has a picture.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Schritt der Brühanleitungen hat jetzt ein Bild."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every step of the brewing guides now has a picture."
+          }
+        }
+      }
+    },
+    "whats_new.r30.line2" : {
+      "comment" : "What's new, line 2 of release 30 (M10-T82): the pictures are in the app and work offline.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Bilder sind in der App und funktionieren auch ohne Internet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pictures are in the app and work without internet."
+          }
+        }
+      }
+    },
+    "whats_new.r31.line1" : {
+      "comment" : "What's new, line 1 of release 31 (M14-T84): the Cancel and Save buttons of Add Brew can be read at the top.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen und Speichern in „Brühung hinzufügen“ sind jetzt auch ganz oben gut lesbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel and Save in Add Brew are now easy to read at the top, too."
+          }
+        }
+      }
+    },
+    "whats_new.r31.line2" : {
+      "comment" : "What's new, line 2 of release 31 (M14-T84): the top bar of the brew drawer is calmer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die dunkle Leiste oben wirkt jetzt ruhiger."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dark bar at the top looks calmer now."
           }
         }
       }

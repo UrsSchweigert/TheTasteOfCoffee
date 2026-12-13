@@ -6731,7 +6731,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - `scripts/art/README.md` and `art/tutorials/README.md` (rights statement) updated.
 
 ### M10-T4 Pictures: the first sample for the owner, then the 13 heroes
-- status: blocked (needs the owner's look at the sample; the budget cap is no longer open: 15 USD confirmed in ADR 0084, and only 13 pictures are rendered, about 1 USD with repeats, ADR 0092 point 11)
+- status: done (2026-12-13: the owner looked at the 13 finished heroes in the app and said they look good; the licence terms of the picture model are still an open owner item, see `art/tutorials/README.md`). Earlier text: the budget cap is no longer open: 15 USD confirmed in ADR 0084, and only 13 pictures are rendered, about 1 USD with repeats, ADR 0092 point 11)
 - owner: human
 - depends: M10-T2, M10-T3
 - needs: human. Look at the sample contact sheet (three heroes, for example one basic, one filter and one machine method) and say whether the style is right. Then the lead runs the 13 heroes under the cap (ADR 0054 does not apply; this is the art tool, not AWS) and the owner looks at the full contact sheet; pictures that are wrong (a wrong gadget) are made again. No cap question is left.
@@ -6952,6 +6952,14 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
 - needs: human. Sign in to the admin page (the operator account of M11-T18), open Tutorials, upload a photo for two or three steps and one hero, rewrite one text in English and German, check the preview, publish; then on a phone with the new build open the tutorial: the new text and photo appear, other steps still show no photo, offline shows the old content. Also say which stage the closed testers' builds read (open question 2 of ADR 0092) and whether the hero should show on every step without a photo (question 1). A `human` issue holds the checklist when T21 is done.
 - acceptance:
   - The owner reports the checklist done or lists what failed; the lead records the answers in ADR 0092.
+
+### M10-T82 iOS: a picture for every tutorial step in the app bundle
+- status: needs-mac-verification (built 2026-12-13; the Mac run of the unit tests and the tutorial UI tests is pending)
+- owner: ios-engineer
+- depends: M10-T7
+- implements: ADR 0092 addendum of 2026-12-13 (owner approved the AI step pictures that day)
+- acceptance:
+  - All 97 steps of `tutorials.v1.json` have a HEIC image set (long edge 960 px, quality 60) in the asset catalogue, made by `scripts/art/tutorials/build-step-assets.mjs`; the 13 hero image sets keep their names and are the final heroes; the total is under 3 MB. Every card shows its step picture (the hero on the first card as before); a step with no asset shows no picture and reserves no space; the picture is decorative for VoiceOver; no network. Tests: every step has an asset (Node and XCTest), a UI test that a card shows a picture, the accessibility audit at both text sizes. What's new release 30.
 
 ## M11 Operator shop capture and AI proposals
 
@@ -10169,7 +10177,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - batch: ios-nearby-1
 - depends: M14-T70, ADR 0097 (the owner's decision of 2026-12-13: typing for the filter only)
 - implements: the owner asked for the Apple Maps attribution where the CoffeeDB credit stands, a sort by name and by distance, and a search field to filter the list.
-- notes: (1) the attribution "Apple Maps" moved out of the subtitle into the trailing edge of the row, where a CoffeeDB row has "Data by coffeeDB"; a tap opens the place in Apple Maps (`NearbyAppleCredit`). (2) The sort is a segmented control under the distance switch: "By distance" (default) or "By name" (`NearMeSort`, `NearMeListOptions.arrange`). (3) The filter is the one typed control of the nearby screens (ADR 0097): a short single line of up to 40 characters, used only to pick the rows on the screen by name and town (`NearMeListOptions.matches`), never stored, never restored, never sent, logged or exported, cleared when the screen closes. It lives in `ios/Cupmark/Nearby/NearMeSearchField.swift`, the one file of that folder allowed a TextField (`scripts/check-no-free-text.sh`, tests in `scripts/check-no-free-text.test.mjs`). (4) When the filter keeps nothing, the line "No roaster matches this filter." shows; the unrecognised group is filtered too. (5) VoiceOver: the field, the clear button (44 pt), the sort control and the attribution each have a label and a hint. (6) Cafés (owner, 2026-12-13): the list also shows coffee houses with the cup icon (`PlaceMarkKind.coffeeHouse`, spoken kind "Café"), filtered out by default by the switch "Cafés" beside the filter field (`near-me-cafes`; it shares the field's row so the list keeps its room, and drops under the field at large text sizes). The café search (`MKLocalPointsOfInterestRequest`, `cafe` category, already in `MapKitNearbySearch`) runs only once the switch is turned on, once per radius per opening (`RoastersNearMeModel.setIncludesCafes`); cafés are mixed in as Apple entries, so the sort, the typed filter and the distance apply to them, and a café that the roaster search found too stays once. The switch is kept for the screen only, like the sort. Release note 26.
+- notes: (1) the attribution "Apple Maps" moved out of the subtitle into the trailing edge of the row, where a CoffeeDB row has "Data by coffeeDB"; a tap opens the place in Apple Maps (`NearbyAppleCredit`). (2) The sort is a segmented control under the distance switch: "By distance" (default) or "By name" (`NearMeSort`, `NearMeListOptions.arrange`). (3) The filter is the one typed control of the nearby screens (ADR 0097): a short single line of up to 40 characters, used only to pick the rows on the screen by name and town (`NearMeListOptions.matches`), never stored, never restored, never sent, logged or exported, cleared when the screen closes. It lives in `ios/Cupmark/Nearby/NearMeSearchField.swift`, the one file of that folder allowed a TextField (`scripts/check-no-free-text.sh`, tests in `scripts/check-no-free-text.test.mjs`). (4) When the filter keeps nothing, the line "No roaster matches this filter." shows; the unrecognised group is filtered too. (5) VoiceOver: the field, the clear button (44 pt), the sort control and the attribution each have a label and a hint. (6) Cafés (owner, 2026-12-13): the list also shows coffee houses with the cup icon (`PlaceMarkKind.coffeeHouse`, spoken kind "Café"), filtered out by default by the switch "Cafés" beside the filter field (`near-me-cafes`; it shares the field's row so the list keeps its room, and drops under the field at large text sizes). The café search (`MKLocalPointsOfInterestRequest`, `cafe` category, already in `MapKitNearbySearch`) runs only once the switch is turned on, once per radius per opening (`RoastersNearMeModel.setIncludesCafes`; changed by M14-T80: one search per opening, a failed one is not kept); cafés are mixed in as Apple entries, so the sort, the typed filter and the distance apply to them, and a café that the roaster search found too stays once. The switch is kept for the screen only, like the sort. Release note 26.
 - acceptance:
   - sorting: by distance (default, nearest first) and by name (A to Z, folded): `NearMeListOptionsTests`.
   - the filter: matches name and town, case and diacritics folded, empty matches all, clipped to 40 characters: `NearMeListOptionsTests`.
@@ -10309,6 +10317,17 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Design note: ADR 0032 addendum 2026-12-13 and `docs/design/home-element-system.md` addendum (the drawer).
   - Release note 22.
 
+### M14-T79 iOS: the drawer's wood is light, not dark
+- status: needs-mac-verification (branch `task/m14-t79-light-wood`). What's new release 29 (birch).
+- owner: ios-engineer
+- depends: M14-T69 (the brew drawer, done)
+- implements: the owner's request of 2026-12-13, "the dark wood for the drawer is too dark. let's try a light wood."
+- notes: `DrawerWood` is a new light birch plank tile (the owner chose birch from three candidates, birch, maple and ash, with `fal-ai/flux/dev`, about 0.09 USD; one plank cut from the birch picture and repeated three times down the tile, joined sideways with `scripts/art/drawer/seamless.py`; `scripts/art/README.md`). The wood's extreme pixels and the pairings in `scripts/check-ios-colours.mjs` follow: cream on the espresso note plate over the lightest pixel, espresso on the bare wood's darkest pixel (the plank joint) (the count stays 78). The hairline between panel and frame is espresso at low strength (cream did not show on light wood). ADR 0032 has a dated note.
+- acceptance:
+  - The drawer shows light wood in a readable wooden frame in both appearances (screenshots in the scratchpad: `BrewDrawerUITests`, attachment `brew-drawer-open`).
+  - Contrast at 4.5:1 or more in both appearances and with Reduce Transparency: `scripts/check-ios-colours.mjs`, `scripts/ios-colours.test.mjs`; `DrawerThemeTests.testTheDrawerWoodIsLight` keeps the picture and the hard-coded extremes in step.
+  - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes.
+
 ### M14-T78 iOS: Highlight of the day always shows something: the kept list first, one shared load, retries, a calm placeholder
 - status: needs-mac-verification (branch `task/m14-t78-highlights-robust`). Release note 25 (23 and 24 are the shelf and brew batches).
 - owner: ios-engineer
@@ -10324,6 +10343,35 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Unit tests (`NewTodayTests`: the kept list first, the retry schedule with an injected clock, the failure state, the shared load) and UI tests (`NewTodayUITests`: the first load fails and the second succeeds; the kept list on a warm start; the calm line; `HomeLoadUITests`: the skeleton).
   - Release note 25 in English and German; `scripts/check-whats-new.mjs` passes; `scripts/check-no-free-text.sh` passes.
 
+### M14-T80 iOS: the "Cafés" switch on "Roasters near you" changes the list (bug of TestFlight build 127)
+- status: needs-mac-verification (branch `task/m14-t80-cafes-switch`; unit and UI tests run on a Mac simulator, see acceptance; the real-phone check is the owner's).
+- owner: ios-engineer
+- depends: M14-T72 (the switch, batch ios-nearby-1)
+- implements: the owner's report on build 127 (main at fe7188f0): turning "Cafés" on did not change the list, although there are cafés nearby.
+- cause: (1) the café search asked Apple's points-of-interest request (`MKLocalPointsOfInterestRequest`) for a radius of 50 or 100 km, while Apple documents a maximum of 2,000 m (`MKLocalPointsOfInterestRequest.maxRadius`, read on the Mac: 2000.0). The iOS 27.2 simulator answers such a request anyway (about 50 cafés, all within 500 m, in Zurich and Berlin), so the simulator and the stubbed UI tests could not show the fault; the owner's phone runs iOS 26.7. (2) Whatever made the request fail there (the out-of-range radius, a network error, or Apple's rate limit: on the Mac the 51st natural-language search within a minute was refused with `loadingThrottled`, and "Roasters near you" makes 4 or 8 phrase searches plus up to 20 town lookups on top of the title screen's), the failure was swallowed (`try?`) and the nil answer was kept for the whole opening, so every later switch reused it and the list never changed, with no word on screen. (3) A second, smaller fault: an older arranging (the run's own, after the towns were placed) could finish after the switch's arranging and put back a list without the cafés.
+- fix: the café request is asked at most at Apple's maximum (`MapKitNearbySearch.pointsOfInterestRadius`); one café search per opening serves both distances (Apple answers with the nearest cafés only); a failed café search is kept in the model as a failure, is not cached, and the next switch on asks again; a calm line under the switch says "Cafés could not be loaded. Try again." or "No cafés found in this distance." (English and German, `near.cafes.failed`, `near.cafes.none`); only the newest arranging writes the list (`showGeneration`); `os.Logger` (subsystem Cupmark, category NearMe) logs the café search's start, its counts and its failure as one word (no names, no positions).
+- acceptance:
+  - A failed café search is shown and tried again on the next switch; on, off, on keeps an answered search; none found says so; one search serves both distances; the request radius never exceeds 2 km: `NearMeCafesTests`.
+  - UI: `RoastersNearMeUITests.testAFailedCafeSearchSaysSoAndTheNextSwitchListsTheCafes` (`-CupmarkUITestNearby cafes-flaky`: the first café search fails, the next answers) and `testNoCafeNearbySaysSo`.
+  - Strings in the catalogue in English and German (du style); Theme colours only; `scripts/check-no-free-text.sh` passes.
+  - Not verified on a real phone: whether iOS 26.7 refuses the 50 km request (the likely cause); the owner checks on the next build that the switch lists cafés.
+
+### M14-T83 UI tests: the five failures of the full UI run on main fe7188f0 (2026-12-13)
+- status: done (test-only change; run on a Mac simulator 2026-12-13, see acceptance)
+- owner: ios-engineer
+- depends: M14-T69 (the drawer), M14-T78 (the Highlight's placeholder)
+- implements: the lead's full UI run on fe7188f0 failed 5 of 298 tests. All five passed in the nightly run on ce9b2331, and all five failed again one by one on a fresh build of main 9cb325f4 (not flaky).
+- cause: no app regression. The tests did not follow two intended layout changes from today's merges.
+  - (1) `BrewNumberSheetUITests.testTheSheetShowsTheWheelWithoutADrag`: the brew form is a drawer with a 0.9 detent since M14-T69, so it opens about 90 pt lower. The dose row started at 0.707 of the window, just below the test's band (0.15 to 0.7). The test's loop only swiped up, so the swipes carried the row past the band and above the window, where the list no longer builds it ("no element brew-dose").
+  - (2), (3) `BrewShotUITests` (one and three recent brews): since M14-T78 the Highlight keeps its place with a placeholder or the calm line while its request fails. The `shelf` fixture answers `GET /catalogue_daily` with 503; before, the section collapsed. So the title screen is about 225 pt longer. Back from the gallery the list stays scrolled to the gallery link, and the Brew Shot pill sat under the status bar. XCTest counted it as hittable, but the tap went to the status bar (the list scrolled to the top, as the run's video shows), and neither the camera nor the choice opened.
+  - (4) `ExploreUITests.testTheTitleScreenRowOpensExplore`: for the same reason the Community row starts below the window and the list does not build it. The test waited for it without scrolling.
+  - (5) `FinishedBagsUITests.testAFinishedBagLeavesTheSceneAndIsListedUnderFinishedAndCanBePutBack`: back from "All bags" the title screen is still scrolled to its end, and the scene with `shelf-scan` is above the window and not built.
+- fix (tests only): (1) the dose row is brought into the band from either direction (slow drags near it, a drag back down when it went past). Only its middle counts, as before (at the largest text the stepper does not report hittable). (2), (3) the pill helper goes to the top of the list first (`scrollToTop` until `shelf-scan`) and wants the pill between 0.15 and 0.85 of the window. (4) wait for the Community header, then scroll the row into reach. (5) `backToTitleScreen` waits for the title, then scrolls to the top until `shelf-scan`. What each test guards is unchanged.
+- acceptance:
+  - The five tests fail on a fresh build of main 9cb325f4 and pass with the fix (each alone, own simulator, iPhone 18 Pro, iOS 27.2).
+  - Their whole classes pass: `BrewNumberSheetUITests` 4 of 4, `BrewShotUITests` 2 of 2, `ExploreUITests` 7 of 7, `FinishedBagsUITests` 2 of 2.
+  - `check-ios-colours`, `check-ios-strings`, `check-whats-new` and `check-no-free-text` pass; `node --test scripts/ios-scripts.test.mjs scripts/check-whats-new.test.mjs scripts/ios-colours.test.mjs` passes 193 of 193. No app change, so no What's new line.
+
 ### M14-T61 Explore a trophy and achievement system for engagement and learning (research and design, no code)
 - status: todo (added 2026-12-11, owner request: "explore a trophy and achievement system to motivate engagement and learning around the app and coffee")
 - owner: planner first (scope and questions), then an Opus design agent for the note; contract-keeper, ios-engineer and backend-engineer only after the owner has chosen a direction (a later task builds it)
@@ -10336,3 +10384,10 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The note says in plain words what is free and what is paid per option, and lists the lawyer-checklist items if any.
   - The planner then splits the chosen option into small tasks in this file (a later step, after the owner's decision); this task ends with the note and the owner's choice recorded in an ADR.
   - `scripts/check-no-free-text.sh` passes; no code changes.
+
+### M14-T84 Add Brew: the Cancel and Save buttons are unreadable at the top (owner, 2026-12-13)
+- status: needs-mac-verification
+- owner: ios-engineer
+- depends: M14-T69
+- implements: on iOS 26 the two bar buttons of the brew drawer sit on a light glass pill over the dark espresso bar; caramel text on it cannot be read while the list is scrolled to the top (the owner's phone, build 129). Fix: `drawerBarButton()` hides the pill on iOS 26 (guarded by `#if compiler(>=6.2)` because the CI Xcode 16.4 has no such API). What's new release 31.
+- acceptance: the buttons read well at the top and scrolled (owner's phone); the brew UI tests pass.

@@ -41,7 +41,12 @@ final class BrewShotUITests: XCTestCase {
     private func brewShotPill(_ app: XCUIApplication) -> XCUIElement {
         let pill = app.buttons["home-cup-shot"]
         XCTAssertTrue(pill.waitForExistence(timeout: 30), "a brew of the last 20 minutes exists: the Brew Shot pill is missing")
-        XCTAssertTrue(UITestKit.scrollUntilHittable(pill, in: app), "the Brew Shot pill is not in reach")
+        // Back from the gallery the title screen is still scrolled down to the gallery link. Since the Highlight keeps its
+        // place while it loads (M14-T78) the list is longer, and the pill then sits under the status bar: it counts as
+        // hittable, but a tap there is the status bar's (the list scrolls to the top) and not the pill's. The pill is
+        // right under the scene, so go to the top of the list first.
+        UITestKit.scrollToTop(app, until: app.buttons["shelf-scan"])
+        XCTAssertTrue(UITestKit.scrollToMiddle(pill, in: app, band: 0.15...0.85), "the Brew Shot pill is not in reach")
         XCTAssertTrue(pill.isEnabled, "the stand-in camera is there: the pill is on")
         return pill
     }

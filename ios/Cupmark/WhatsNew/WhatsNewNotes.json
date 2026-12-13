@@ -162,6 +162,30 @@
       "date": "2026-12-13",
       "tasks": ["M10-T5", "M10-T6", "M10-T7", "M10-T8"],
       "lines": ["whats_new.r27.line1", "whats_new.r27.line2"]
+    },
+    {
+      "release": 28,
+      "date": "2026-12-13",
+      "tasks": ["M14-T80"],
+      "lines": ["whats_new.r28.line1", "whats_new.r28.line2"]
+    },
+    {
+      "release": 29,
+      "date": "2026-12-13",
+      "tasks": ["M14-T79"],
+      "lines": ["whats_new.r29.line1", "whats_new.r29.line2"]
+    },
+    {
+      "release": 30,
+      "date": "2026-12-13",
+      "tasks": ["M10-T82"],
+      "lines": ["whats_new.r30.line1", "whats_new.r30.line2"]
+    },
+    {
+      "release": 31,
+      "date": "2026-12-13",
+      "tasks": ["M14-T84"],
+      "lines": ["whats_new.r31.line1", "whats_new.r31.line2"]
     }
   ]
 }

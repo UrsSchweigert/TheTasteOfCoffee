@@ -5,7 +5,7 @@ import Foundation
 // scripts/art/tutorials/heroes.v1.json. Do not edit. Run `node scripts/generate-ios-tutorials.mjs` after a change.
 
 /// One step of a tutorial as shipped (ADR 0082, as amended by ADR 0092): its id, the String Catalog key of its text,
-/// the name of its picture (only a hero is shipped, ADR 0092 point 7) and whether its text carries a safety line.
+/// the name of its picture (every step ships one in the asset catalogue, ADR 0092 addendum of 2026-12-13) and whether its text carries a safety line.
 struct TutorialStepSpec: Equatable, Sendable {
     let id: String
     let textKey: String
