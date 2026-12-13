@@ -119,7 +119,8 @@ struct BrewFormScreen: View {
         }
         .listSectionSpacing(.compact)
         .bagTypeHierarchy()
-        .marbleScreen()
+        // The drawer (M14-T69): the wood of the sheet shows through the form; the rows keep their cards.
+        .drawerScreen()
         .sheet(item: $numberSheet) { route in
             BrewNumberSheet(
                 field: route.field,

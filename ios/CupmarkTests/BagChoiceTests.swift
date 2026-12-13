@@ -105,7 +105,7 @@ final class BagChoiceTests: XCTestCase {
 
         model.update(bagIDs: [first, third])
         XCTAssertEqual(model.selection, .bag(third), "the bag that now stands at its place")
-        XCTAssertEqual(model.brewTargetBagID, third)
+        XCTAssertEqual(model.brewTargetBagID, first, "Add Brew stays on the primary bag (M14-T66)")
 
         model.update(bagIDs: [first])
         XCTAssertEqual(model.selection, .bag(first), "no bag at its place any more: the last one")

@@ -1,0 +1,61 @@
+import SwiftUI
+
+/// The brew drawer (M14-T69, ADR 0032 addendum 2026-12-13): the Add Brew form slides up as a wooden drawer. Its sheet has
+/// a background of dark roast wood (`Theme.Art.drawerWood`) in a wooden frame. The sheet's detent leaves a band at the very
+/// top, transparent, through which the title screen shows. Colours, gradients and art names of the drawer live here only.
+extension Theme {
+    enum Drawer {
+        /// The share of the screen the drawer covers at its smaller detent; the band above it is transparent.
+        static let detentFraction: CGFloat = 0.9
+        /// The corner radius of the drawer's top corners and of its frame.
+        static let cornerRadius: CGFloat = 22
+        /// The width of the wooden frame at the drawer's edges.
+        static let frameWidth: CGFloat = 14
+        /// How much the frame is darkened over the wood, so the frame reads as a second piece of wood.
+        static let frameShade: Double = 0.35
+        /// The hairline where the panel meets the frame: cream at a low strength, a highlight and not text.
+        static let edgeHighlight: Double = 0.16
+    }
+}
+
+/// The background of the brew drawer's sheet: the dark roast wood, its frame and the edge highlight. Decorative: the
+/// form on it has the text, on the plates of the theme. The picture is opaque, so Reduce Transparency changes nothing here.
+struct DrawerWoodBackground: View {
+    var body: some View {
+        ZStack {
+            // The panel: the dark roast wood, filling the drawer.
+            Image(decorative: Theme.Art.drawerWood)
+                .resizable()
+                .scaledToFill()
+            // The frame: the same wood in a band along the edges, darkened, so it reads as a second piece of wood.
+            Image(decorative: Theme.Art.drawerWood)
+                .resizable()
+                .scaledToFill()
+                .overlay(Theme.espresso.opacity(Theme.Drawer.frameShade))
+                .mask {
+                    RoundedRectangle(cornerRadius: Theme.Drawer.cornerRadius, style: .continuous)
+                        .strokeBorder(Color.black, lineWidth: Theme.Drawer.frameWidth)
+                }
+            // The hairline where the panel meets the frame.
+            RoundedRectangle(cornerRadius: Theme.Drawer.cornerRadius, style: .continuous)
+                .inset(by: Theme.Drawer.frameWidth)
+                .strokeBorder(Theme.cream.opacity(Theme.Drawer.edgeHighlight), lineWidth: 1)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+}
+
+extension View {
+    /// A form or list on the brew drawer (M14-T69): no background of its own, so the drawer's wood shows, and a solid
+    /// espresso navigation bar with light text, as the plates have. Pair with `DrawerWoodBackground` as the sheet's
+    /// presentation background.
+    func drawerScreen() -> some View {
+        scrollContentBackground(.hidden)
+            .toolbarBackground(Theme.espresso, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+}
