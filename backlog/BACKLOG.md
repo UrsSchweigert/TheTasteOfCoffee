@@ -10122,6 +10122,20 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The grain is in the silhouette, drifts with an endless animation and stays still under Reduce Motion; no colour literal outside `Theme.swift` (`scripts/check-ios-colours.mjs`); `ThemeArtTests` counts the grain in the art sizes.
   - Release note 21 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
 
+### M14-T65 iOS: bring the colour back into the roast photos of the 'Roasters near you' and coffee shop tiles on Home
+- status: needs-mac-verification (branch `task/m14-t65-nearby-colour`, PR 607). On the Mac on 2026-12-13, on a dedicated simulator: `NearbyUITests`, `RoastersNearMeUITests` and `HomeColumnUITests` 24 of 24 passed; `CupmarkTests` 2587 executed, 5 skipped, 0 failures, with `StoreKitTestSessionTests` skipped (it hung in an earlier run). The smoke set and the device check remain. Release note 22.
+- owner: ios-engineer
+- batch: none (own branch; it changes the tile every Home strip draws)
+- depends: M2-T89 (the tiles and their photos, done), M14-T42 (the source mark, done)
+- implements: the owner's report on the Home screen: the tile photos are dark and nearly colourless ("try something and bring colour back in the background tiles"). Cause: the espresso scrim of 72 % to 90 % over the roast photos. ADR 0045 addendum 2026-12-12.
+- decisions of 2026-12-12: the owner asked for the photo to keep its colour, with no brown plate and no brown scrim, the tiles at their size, and the logo smaller. The soft text shadow is the lead's choice of the same day, not the owner's. The Reduce Transparency special case is removed: the tile always shows its photo.
+- notes: (1) The photo has no scrim and no plate. The cream name and town carry a soft dark shadow (`nearbyTextShadow()`, `Theme.swift`: black 60 % radius 3 and black 35 % radius 8). (2) The bean or roaster icon on a nearby tile is 70 % of its former size (`ThemeIcon.nearbyTileShare`, passed by `CatalogueSourceMark(tileShare:)` and `NearbyPlaceMark`); the whole tile scales, so the clear space holds; the touch area is the whole tile; the lists and page headers keep the usual size. (3) The tile size and text positions do not change. (4) An earlier plate version (espresso at 75 % behind the text, about 6:1 over a white pixel) was built, tested and taken out. (5) `scripts/check-ios-colours.mjs` does not compute text over a photo, so no pairing is listed for it (the count of pairings dropped by the two nearby pairings); the legibility is judged on the device. (6) The 50 roast photos are not grey (median mean chroma about 0.16); none was regenerated and no tint is added. (7) The full 'Roasters near you' screen (`RoastersNearMeScreen`) does not draw these tiles, so it is unchanged.
+- acceptance:
+  - The tile photo keeps its colour (no scrim, no plate); the cream text carries the two-shadow modifier; a before and after screenshot in the report.
+  - The tile keeps its size and its text keeps its place; the existing `NearbyUITests`, `RoastersNearMeUITests` and `HomeColumnUITests` frame checks pass (equal heights, the column start, the 44 pt target).
+  - Colours and shadows only in `Theme.swift`; no colour literal in `Nearby/` (`scripts/check-ios-colours.mjs`).
+  - Release note 22 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
+
 ### M14-T61 Explore a trophy and achievement system for engagement and learning (research and design, no code)
 - status: todo (added 2026-12-11, owner request: "explore a trophy and achievement system to motivate engagement and learning around the app and coffee")
 - owner: planner first (scope and questions), then an Opus design agent for the note; contract-keeper, ios-engineer and backend-engineer only after the owner has chosen a direction (a later task builds it)
