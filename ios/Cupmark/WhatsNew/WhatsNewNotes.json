@@ -180,6 +180,12 @@
       "date": "2026-12-13",
       "tasks": ["M10-T82"],
       "lines": ["whats_new.r30.line1", "whats_new.r30.line2"]
+    },
+    {
+      "release": 31,
+      "date": "2026-12-13",
+      "tasks": ["M14-T84"],
+      "lines": ["whats_new.r31.line1", "whats_new.r31.line2"]
     }
   ]
 }

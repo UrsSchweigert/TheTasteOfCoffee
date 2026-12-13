@@ -21458,6 +21458,42 @@
           }
         }
       }
+    },
+    "whats_new.r31.line1" : {
+      "comment" : "What's new, line 1 of release 31 (M14-T84): the Cancel and Save buttons of Add Brew can be read at the top.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abbrechen und Speichern in „Brühung hinzufügen“ sind jetzt auch ganz oben gut lesbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel and Save in Add Brew are now easy to read at the top, too."
+          }
+        }
+      }
+    },
+    "whats_new.r31.line2" : {
+      "comment" : "What's new, line 2 of release 31 (M14-T84): the top bar of the brew drawer is calmer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die dunkle Leiste oben wirkt jetzt ruhiger."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The dark bar at the top looks calmer now."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

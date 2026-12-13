@@ -152,6 +152,7 @@ struct BrewFormScreen: View {
                 .tint(Theme.accent)
                 .accessibilityIdentifier("brew-cancel")
             }
+            .drawerBarButton()
             ToolbarItem(placement: .confirmationAction) {
                 Button {
                     save()
@@ -162,6 +163,7 @@ struct BrewFormScreen: View {
                 .disabled(!model.canSave)
                 .accessibilityIdentifier("brew-save")
             }
+            .drawerBarButton()
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: model.store)) { _ in
             // A pull may have removed the entry or changed its roast date meanwhile.
