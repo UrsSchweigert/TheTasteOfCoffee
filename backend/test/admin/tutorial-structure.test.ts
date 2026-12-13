@@ -27,7 +27,7 @@ describe('the admin tutorial code', () => {
   });
 
   it('only the tutorials entry builds the store, and the app\'s router and handler know nothing of the admin tutorials', () => {
-    expect(files.filter((f) => /new TutorialStore\b/.test(code(f))).map(rel).sort()).toEqual(['handlers/admin-tutorials.ts']);
+    expect(files.filter((f) => /new TutorialStore\b/.test(code(f))).map(rel).sort()).toEqual(['handlers/admin-tutorials.ts', 'handlers/tutorials-read.ts']);
     for (const name of ['api/router.ts', 'handlers/api.ts', 'handlers/admin-read.ts', 'handlers/admin-write.ts']) expect(code(join(SRC, name)), name).not.toMatch(/admin\/tutorial-api|tutorial-store|TutorialStore/);
   });
 

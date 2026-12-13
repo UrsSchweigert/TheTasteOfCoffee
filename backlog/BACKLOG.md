@@ -6834,7 +6834,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests: 401 without a token, refusal of an app-pool token, validation errors as 400 with reason ids, 409 on a stale base revision, the dry run writes nothing, publish bumps the revision, every write has exactly one audit record, a markup string is stored and returned as plain text.
 
 ### M10-T15 Backend: the app read route for tutorials and the switch
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: backend-tutorials
 - depends: M10-T13

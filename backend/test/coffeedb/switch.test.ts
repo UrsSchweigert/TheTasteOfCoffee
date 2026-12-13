@@ -1,7 +1,7 @@
 // The CoffeeDB switch (M7-T74), with a fake SSM client and a fake clock.
 import type { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
 import { describe, expect, it } from 'vitest';
-import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, DESCRIPTIONS_SWITCH_PARAMETER_ENV, descriptionsSwitch, COFFEEDB_SWITCH_PARAMETER_ENV, PICTURES_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, coffeeDbSwitch, dailySwitch, picturesSwitch } from '../../src/coffeedb/switch.ts';
+import { COFFEEDB_DAILY_SWITCH_PARAMETER_ENV, DESCRIPTIONS_SWITCH_PARAMETER_ENV, descriptionsSwitch, COFFEEDB_SWITCH_PARAMETER_ENV, PICTURES_SWITCH_PARAMETER_ENV, SWITCH_REFRESH_MS, TUTORIALS_SWITCH_PARAMETER_ENV, coffeeDbSwitch, dailySwitch, picturesSwitch, tutorialsSwitch } from '../../src/coffeedb/switch.ts';
 
 const NAME = '/cupmark/dev/coffeedb-enabled';
 
@@ -194,5 +194,42 @@ describe('the "New today" switch (M7-T100)', () => {
     }
     // The lookup switch does not accept the daily name.
     expect(await coffeeDbSwitch({ parameterName: name, client: ssm(() => value('on')).client })()).toBe(false);
+  });
+});
+
+describe('tutorials switch (M10-T15; ADR 0092 point 9)', () => {
+  const TUTORIALS = '/cupmark/dev/tutorials-enabled';
+
+  it('names its environment variable, and is on only for exactly "on"', async () => {
+    expect(TUTORIALS_SWITCH_PARAMETER_ENV).toBe('TUTORIALS_SWITCH_PARAMETER');
+    const stub = ssm(() => value('on'));
+    expect(await tutorialsSwitch({ parameterName: TUTORIALS, client: stub.client })()).toBe(true);
+    expect(stub.sent).toEqual([{ Name: TUTORIALS }]);
+    for (const text of ['off', 'ON', ' on', 'true', '1', '']) {
+      expect(await tutorialsSwitch({ parameterName: TUTORIALS, client: ssm(() => value(text)).client })()).toBe(false);
+    }
+  });
+
+  it('is off, without a read, for no name, another name or another stage', async () => {
+    for (const name of [undefined, '', '/cupmark/dev/coffeedb-enabled', '/other/dev/tutorials-enabled', '/cupmark/test/tutorials-enabled']) {
+      const stub = ssm(() => value('on'));
+      expect(await tutorialsSwitch({ parameterName: name, client: stub.client })()).toBe(false);
+      expect(stub.sent).toEqual([]);
+    }
+  });
+
+  it('is off when the parameter is missing or unreadable, and is read again after a minute', async () => {
+    expect(await tutorialsSwitch({ parameterName: TUTORIALS, client: ssm(() => Promise.reject(new Error('ParameterNotFound'))).client })()).toBe(false);
+    let text = 'on';
+    let now = 1_000;
+    const stub = ssm(() => value(text));
+    const reader = tutorialsSwitch({ parameterName: TUTORIALS, client: stub.client, now: () => now });
+    expect(await reader()).toBe(true);
+    text = 'off';
+    now += SWITCH_REFRESH_MS - 1;
+    expect(await reader()).toBe(true);
+    now += 1;
+    expect(await reader()).toBe(false);
+    expect(stub.sent).toHaveLength(2);
   });
 });
