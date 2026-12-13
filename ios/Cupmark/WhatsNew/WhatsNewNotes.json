@@ -170,6 +170,12 @@
       "lines": ["whats_new.r28.line1", "whats_new.r28.line2"]
     },
     {
+      "release": 29,
+      "date": "2026-12-13",
+      "tasks": ["M14-T79"],
+      "lines": ["whats_new.r29.line1", "whats_new.r29.line2"]
+    },
+    {
       "release": 30,
       "date": "2026-12-13",
       "tasks": ["M10-T82"],

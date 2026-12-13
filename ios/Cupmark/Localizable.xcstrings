@@ -21387,6 +21387,42 @@
         }
       }
     },
+    "whats_new.r29.line1" : {
+      "comment" : "What's new, line 1 of release 29 (M14-T79): the Add Brew drawer is light birch wood.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Brüh-Schublade hat jetzt helles Birkenholz statt dunklem Holz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Add Brew drawer now has light birch wood instead of dark wood."
+          }
+        }
+      }
+    },
+    "whats_new.r29.line2" : {
+      "comment" : "What's new, line 2 of release 29 (M14-T79): text stays easy to read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Schrift darauf bleibt gut lesbar, im hellen und im dunklen Modus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Text on it stays easy to read, in light and dark mode."
+          }
+        }
+      }
+    },
     "whats_new.r30.line1" : {
       "comment" : "What's new, line 1 of release 30 (M10-T82): every step of the brewing guides has a picture.",
       "extractionState" : "manual",
