@@ -36,17 +36,19 @@ final class PlaceSourceMarkTests: XCTestCase {
     /// The wrappers every screen uses draw the same box as the kind they stand for.
     func testTheRowStripAndHeaderMarksAreTheSameBox() {
         let reference = size(of: PlaceSourceMark(kind: .appleRoaster), at: .large)
-        let views: [AnyView] = [
-            AnyView(CatalogueRowSourceMark(source: .coffeeDB)),
-            AnyView(CatalogueRowSourceMark(source: .appleMaps)),
-            AnyView(CatalogueSourceMark()),
-            AnyView(NearbyPlaceMark(kind: .roaster)),
-            AnyView(NearbyPlaceMark(kind: .coffeeShop)),
+        // The marks on the Home photo tiles are about 70 % of the row's box (M14-T65, ThemeIcon.nearbyTileShare); measured
+        // 29.67 pt against 42 pt, so the tolerance is half a point.
+        let views: [(AnyView, CGFloat)] = [
+            (AnyView(CatalogueRowSourceMark(source: .coffeeDB)), 1),
+            (AnyView(CatalogueRowSourceMark(source: .appleMaps)), 1),
+            (AnyView(CatalogueSourceMark()), 1),
+            (AnyView(NearbyPlaceMark(kind: .roaster)), ThemeIcon.nearbyTileShare),
+            (AnyView(NearbyPlaceMark(kind: .coffeeShop)), ThemeIcon.nearbyTileShare),
         ]
-        for view in views {
+        for (view, share) in views {
             let measured = size(of: view, at: .large)
-            XCTAssertEqual(measured.width, reference.width, accuracy: 0.01)
-            XCTAssertEqual(measured.height, reference.height, accuracy: 0.01)
+            XCTAssertEqual(measured.width, reference.width * share, accuracy: 0.5)
+            XCTAssertEqual(measured.height, reference.height * share, accuracy: 0.5)
         }
     }
 

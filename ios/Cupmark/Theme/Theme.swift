@@ -96,11 +96,13 @@ enum Theme {
     /// `scripts/check-ios-colours.mjs` recomputes it from the committed picture.
     static let marblePlateOpacity = 0.75
 
-    /// The espresso scrim over a nearby tile's roast photo (M2-T89), at its weakest end. Cream text on a pure
-    /// white pixel under it is above 5:1 and the amber bean above 3:1; `scripts/check-ios-colours.mjs` recomputes both.
-    static let nearbyScrimOpacity = 0.72
-    /// The scrim's stronger end (the trailing edge of the tile).
-    static let nearbyScrimEndOpacity = 0.9
+    /// The soft shadow under a nearby tile's cream text (M14-T65, the lead's choice of 2026-12-12): two stacked shadows,
+    /// black at `nearbyTextShadowNearOpacity` with `nearbyTextShadowNearRadius`, and at `nearbyTextShadowFarOpacity` with
+    /// `nearbyTextShadowFarRadius`. There is no plate: legibility on a bright photo relies on this shadow.
+    static let nearbyTextShadowNearOpacity = 0.6
+    static let nearbyTextShadowNearRadius: CGFloat = 3
+    static let nearbyTextShadowFarOpacity = 0.35
+    static let nearbyTextShadowFarRadius: CGFloat = 8
 
     /// The reference band on a bar (M2-T92, ADR 0050): `textSecondary` at this opacity, a lower-key colour than
     /// the accent bar, over the bar's track on `Surface`. It is a graphic, not text; its edge and median tick are
@@ -307,6 +309,46 @@ struct GhostShimmerBand: View {
     }
 }
 
+/// A placeholder card of a title-screen section that is still loading (M14-T76): a `Surface` card in the final size of the
+/// section, with a `Theme.busy` shimmer sweeping across it once every `period` seconds. With `sweeps` false (Reduce
+/// Motion) it stays still. Loading only, never decoration (ADR 0032 amendment); no text, no touches, not read by VoiceOver.
+struct SkeletonCard: View {
+    let cornerRadius: CGFloat
+    /// The shimmer moves (not under Reduce Motion).
+    let sweeps: Bool
+    /// One sweep across the card, in seconds.
+    let period: TimeInterval
+    /// Where the sweep is now: -1 at the left edge, 1 at the right.
+    @State private var sweep: CGFloat = -1
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                Rectangle().fill(Theme.surface)
+                if sweeps {
+                    GhostShimmerBand()
+                        .frame(width: proxy.size.width * 0.4, height: proxy.size.height * 1.6)
+                        .rotationEffect(.degrees(20))
+                        .offset(x: sweep * proxy.size.width * 0.8)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1)
+            }
+        }
+        .onAppear {
+            guard sweeps else {
+                return
+            }
+            withAnimation(.linear(duration: period).repeatForever(autoreverses: false)) {
+                sweep = 1
+            }
+        }
+    }
+}
+
 /// The grain of a bag's silhouette while its look is made (M14-T64): a tile of speckles in `Theme.ghostGrainColour` over
 /// the tint, so the silhouette looks alive. It drifts sideways slowly and goes back and forth; with `drifts` false (Reduce
 /// Motion) it stays still. The tile is drawn one drift wider than the bag and centred, so it covers the bag at every
@@ -339,20 +381,12 @@ struct GhostGrain: View {
     }
 }
 
-/// The espresso scrim over a nearby tile's roast photo (M2-T89): `Theme.nearbyScrimOpacity` at the leading edge, where
-/// the text starts, to `Theme.nearbyScrimEndOpacity` at the trailing edge. Here, not in the tile, because colours and
-/// gradients are named in the theme only (`scripts/check-ios-colours.mjs`). Decorative.
-struct NearbyScrim: View {
-    var body: some View {
-        LinearGradient(
-            colors: [
-                Theme.espresso.opacity(Theme.nearbyScrimOpacity),
-                Theme.espresso.opacity(Theme.nearbyScrimEndOpacity)
-            ],
-            startPoint: .leading,
-            endPoint: .trailing
-        )
-        .allowsHitTesting(false)
+/// The soft shadow under a nearby tile's cream text (M14-T65, `nearbyTextShadow()`): two stacked shadows on the text only. Here, not in the tile, because colours are named in the theme only (`scripts/check-ios-colours.mjs`).
+struct NearbyTextShadow: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .shadow(color: .black.opacity(Theme.nearbyTextShadowNearOpacity), radius: Theme.nearbyTextShadowNearRadius)
+            .shadow(color: .black.opacity(Theme.nearbyTextShadowFarOpacity), radius: Theme.nearbyTextShadowFarRadius)
     }
 }
 
@@ -378,6 +412,11 @@ extension View {
     /// A plate for cream text that sits on the marble.
     func marblePlate(cornerRadius: CGFloat = 22) -> some View {
         modifier(MarblePlate(cornerRadius: cornerRadius))
+    }
+
+    /// The soft shadow under a nearby tile's cream text, over the roast photo (M14-T65).
+    func nearbyTextShadow() -> some View {
+        modifier(NearbyTextShadow())
     }
 
     /// A note, a footer or a plain header of a form or list section (M2-T79): small cream text on a

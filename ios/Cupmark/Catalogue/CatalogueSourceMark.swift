@@ -65,9 +65,11 @@ enum PlaceMarkKind: CaseIterable, Equatable, Sendable {
 /// Decoration: hidden from VoiceOver; the credit is in the row's or tile's label and text.
 struct PlaceSourceMark: View {
     let kind: PlaceMarkKind
+    /// The tile's share of its usual size (`ThemeIcon.tileShare`); 1 on the lists and the page headers.
+    var tileShare: CGFloat = 1
 
     var body: some View {
-        ThemeIcon(kind.source, family: .source(kind.origin))
+        ThemeIcon(kind.source, family: .source(kind.origin), tileShare: tileShare)
     }
 }
 
@@ -85,8 +87,11 @@ struct CatalogueRowSourceMark: View {
 /// source tile with coffeeDB's mark, as on the rows of the lists (`CatalogueRowSource.markCoversStripTilesAndPageHeader`).
 /// Decoration: the credit is the text "Data by coffeeDB" next to each record and "Powered by coffeeDB" on the Sources page.
 struct CatalogueSourceMark: View {
+    /// 1 on the list and the header; `ThemeIcon.nearbyTileShare` on a photo tile (M14-T65).
+    var tileShare: CGFloat = 1
+
     var body: some View {
-        PlaceSourceMark(kind: .coffeeDBOnStripAndHeader)
+        PlaceSourceMark(kind: .coffeeDBOnStripAndHeader, tileShare: tileShare)
     }
 }
 
@@ -96,6 +101,6 @@ struct NearbyPlaceMark: View {
     let kind: NearbyKind
 
     var body: some View {
-        PlaceSourceMark(kind: PlaceMarkKind(kind))
+        PlaceSourceMark(kind: PlaceMarkKind(kind), tileShare: ThemeIcon.nearbyTileShare)
     }
 }

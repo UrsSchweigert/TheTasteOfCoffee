@@ -743,6 +743,14 @@ export function coffeeDbDailyPoolKey(utcDay: string, offset: number): Key {
   return { pk: `${PREFIX.coffeeDb}DAILYPOOL#${calendarDate(utcDay, 'daily day')}`, sk: `NEWEST#${pagePart(offset)}` };
 }
 
+/**
+ * `CDB#DAILYLOOK#<date>` / `CANDIDATES`: the look candidates of one UTC day, computed once and kept for a short time by the daily
+ * service (M7-T165; ADR 0095 addendum): our ids and a picture's id only, TTL the end of that day.
+ */
+export function coffeeDbDailyLookKey(utcDay: string): Key {
+  return { pk: `${PREFIX.coffeeDb}DAILYLOOK#${calendarDate(utcDay, 'daily day')}`, sk: 'CANDIDATES' };
+}
+
 /** `CDB#LIMIT` / `DAILYJOB#<date>`: the source calls and picture copies the "New today" job made that UTC day (its own cap, not a user's). */
 export function coffeeDbDailyJobKey(utcDay: string): Key {
   return { pk: COFFEEDB_LIMIT_PK, sk: `DAILYJOB#${calendarDate(utcDay, 'daily day')}` };

@@ -175,7 +175,7 @@ test('colour sets: the contrast check fails when a value is changed to a failing
 test('the title screen art: text on the plates, the pills and the bag labels passes 4.5:1 on the most extreme pixels (M2-T59)', () => {
   const sets = colours.readColourSets();
   const opacities = colours.readOpacities();
-  assert.deepEqual(opacities, { marblePlateOpacity: 0.75, nearbyScrimOpacity: 0.72, bagBackdropDimOpacity: 0.45, seeThroughCardOpacity: 0.62 });
+  assert.deepEqual(opacities, { marblePlateOpacity: 0.75, bagBackdropDimOpacity: 0.45, seeThroughCardOpacity: 0.62 });
   // M7-T130 adds five text colours over the see-through card on two backgrounds in two appearances (twenty).
   assert.deepEqual(colours.imageProblems(sets, opacities), []);
   const pairings = colours.imagePairings(sets, opacities);
@@ -188,7 +188,8 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream default-bag star')).length, 4);
   // M2-T80 adds the function icons: on the cards (the pill icons share the text pairings), and the accent, the secondary and the
   // error colours on the cards and the form background (two each per appearance, the error colour on two plates).
-  // M2-T89 adds the nearby tile's cream text on the scrim over a white pixel (one per appearance).
+  // M2-T89 added the nearby tile's cream text on the scrim over a white pixel (one per appearance); M14-T65 removed the scrim
+  // and the plate, so the photo's text is not computed (no pairing for it).
   // M2-T145 added the plate over the marble under each of three flat bag tints (twelve). Since M2-T177 the bag screen
   // draws the blurred bag graphic under a fixed layer of Espresso instead, and M2-T196 checks what is drawn: the
   // plate over that layer on a white bag pixel, the worst case (one per appearance).
@@ -199,8 +200,8 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   // M14-T51 adds the white signature on the marble plate over the lightest and darkest pixels (four).
   // M14-T69 adds the brew drawer's dark roast wood: cream on the note plate over its lightest pixel, and cream on the bare
   // wood (two each per appearance, four).
-  assert.equal(pairings.length, 80);
-  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the nearby tile scrim')).length, 2);
+  assert.equal(pairings.length, 78);
+  assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the nearby tile')).length, 0);
   // (the icons on the two pills are the pill text pairings: no second entry)
   assert.equal(pairings.filter(({ label }) => label.includes('function icon on the')).length, 0);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Accent function icon')).length, 2);

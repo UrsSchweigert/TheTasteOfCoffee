@@ -1,5 +1,19 @@
 import Observation
+import OSLog
 import SwiftUI
+
+/// Timing of the title screen's cold start (M14-T76): when each section is in, when the group opens. Written to the
+/// unified log (category `HomeLoad`) at the info level, so a run can be read with `log show`; nothing is stored or sent.
+enum HomeLoadTiming {
+    static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Cupmark", category: "HomeLoad")
+
+    /// The milliseconds from `start` to now, for the log line.
+    static func milliseconds(since start: ContinuousClock.Instant) -> Int {
+        let elapsed = start.duration(to: ContinuousClock.now)
+        let parts = elapsed.components
+        return Int(parts.seconds) * 1000 + Int(parts.attoseconds / 1_000_000_000_000_000)
+    }
+}
 
 /// A part of the title screen whose content is filled in after the screen is first drawn (M14-T48): by a store read,
 /// a read of the cached entitlement, a search or a fetch. The list of what changes after the first draw is in the
@@ -86,6 +100,8 @@ final class HomeLoadGate {
     private(set) var lateSections: Set<HomeHeldSection> = []
     /// What each section last showed, so the same value again changes nothing.
     @ObservationIgnored private var values: [HomeHeldSection: Int] = [:]
+    /// When the gate was made: the start of the cold start that `HomeLoadTiming` measures.
+    @ObservationIgnored private let startedAt = ContinuousClock.now
 
     init(sections: [HomeHeldSection] = HomeHeldSection.allCases) {
         loads = Dictionary(uniqueKeysWithValues: sections.map { ($0, HomeSectionLoad.held) })
@@ -139,8 +155,12 @@ final class HomeLoadGate {
         loads[section] = load
         values[section] = value
         if !before.isSettled {
+            let sinceStart = HomeLoadTiming.milliseconds(since: startedAt)
+            HomeLoadTiming.logger.info("section \(section.rawValue, privacy: .public) \(String(describing: load), privacy: .public) after \(sinceStart, privacy: .public) ms")
             if !isOpen, loads.values.allSatisfy(\.isSettled) {
                 isOpen = true
+                let sinceStart = HomeLoadTiming.milliseconds(since: startedAt)
+                HomeLoadTiming.logger.info("group open, all settled, after \(sinceStart, privacy: .public) ms")
                 return .reveal
             }
             // A late section after the time limit fills its own placeholder; one that waited with the group appears
@@ -165,6 +185,8 @@ final class HomeLoadGate {
         timedOut = true
         isOpen = true
         lateSections = Set(loads.filter { !$0.value.isSettled }.map(\.key))
+        let sinceStart = HomeLoadTiming.milliseconds(since: startedAt)
+        HomeLoadTiming.logger.info("group open at the time limit, \(self.lateSections.count, privacy: .public) late, after \(sinceStart, privacy: .public) ms")
         return .reveal
     }
 
@@ -241,15 +263,22 @@ extension View {
     }
 }
 
-/// An empty row that keeps `height` points for a held section (M14-T48): nothing to see, touch or read, and no spinner.
+/// The place of a held section (M14-T48), in its final size, so nothing moves when it fills in. Since M14-T76 it is a
+/// placeholder card with the loading shimmer (`SkeletonCard`), not an empty row, so the person sees that the section is
+/// coming; with Reduce Motion it stays still. Nothing to touch or read.
 struct HomePlaceholder: View {
     let height: CGFloat
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
 
     var body: some View {
-        Color.clear
-            .frame(maxWidth: .infinity)
-            .frame(height: max(0, height))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+        SkeletonCard(
+            cornerRadius: 14,
+            sweeps: !HomeReveal.reduceMotion(system: systemReduceMotion),
+            period: BagPopInTiming.shimmerPeriod
+        )
+        .frame(maxWidth: .infinity)
+        .frame(height: max(0, height))
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

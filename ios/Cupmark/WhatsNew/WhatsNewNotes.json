@@ -128,6 +128,18 @@
       "lines": ["whats_new.r21.line1", "whats_new.r21.line2"]
     },
     {
+      "release": 22,
+      "date": "2026-12-12",
+      "tasks": ["M14-T65"],
+      "lines": ["whats_new.r22.line1", "whats_new.r22.line2"]
+    },
+    {
+      "release": 23,
+      "date": "2026-12-13",
+      "tasks": ["M14-T74", "M14-T75", "M14-T76"],
+      "lines": ["whats_new.r23.line1", "whats_new.r23.line2"]
+    },
+    {
       "release": 24,
       "date": "2026-12-13",
       "tasks": ["M14-T66", "M14-T67", "M14-T68", "M14-T69"],
