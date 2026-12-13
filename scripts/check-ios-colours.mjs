@@ -180,7 +180,7 @@ export const IMAGES = {
 /** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
 export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
 /** The opacities `Theme.swift` declares, by constant name. */
-export const OPACITY_NAMES = ['marblePlateOpacity', 'nearbyPlateOpacity', 'bagBackdropDimOpacity', 'seeThroughCardOpacity'];
+export const OPACITY_NAMES = ['marblePlateOpacity', 'bagBackdropDimOpacity', 'seeThroughCardOpacity'];
 /**
  * What the bag screen really draws behind its plates (M2-T177, M2-T196): a blurred picture of the bag as the
  * shelf draws it (the stock art or the look made from the person's photo, so any colour), under a layer of
@@ -272,11 +272,9 @@ export function imagePairings(sets, opacities = readOpacities()) {
         ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], sets[background][mode], opacities.marblePlateOpacity)),
       });
     }
-    // The nearby tile (M2-T89, M14-T65): cream name and city on an espresso plate at `nearbyPlateOpacity` over the roast
-    // photo, the photo at full colour with no scrim. The photo is not measured; the worst case is a pure white pixel
-    // under the plate, so any photo passes (the plate's text is the only text on the tile). The amber bean beside the
-    // text sits in the source tile of opaque espresso (cream or white on it, `ICON_FAMILIES`).
-    out.push({ label: `Cream on the nearby tile plate over a white pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], [1, 1, 1], opacities.nearbyPlateOpacity)) });
+    // The nearby tiles (M2-T89, M14-T65): the roast photo keeps its colour with no scrim and no plate. The cream text sits
+    // on the photo under a soft shadow (`nearbyTextShadow()`, the lead's choice of 2026-12-12). Text over a photo cannot be
+    // computed from the pixels here, so no pairing is listed for it; the legibility is judged on the device.
   }
   return out;
 }

@@ -413,17 +413,19 @@ struct NearbyCatalogueTile: View {
                 open()
             } label: {
                 HStack(spacing: 8) {
-                    CatalogueSourceMark()
+                    CatalogueSourceMark(tileShare: ThemeIcon.nearbyTileShare)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: row.roaster.name)
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(Theme.cream)
+                            .nearbyTextShadow()
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         if let city = row.city {
                             Text(verbatim: city)
                                 .font(.caption2)
                                 .foregroundStyle(Theme.cream)
+                                .nearbyTextShadow()
                                 .lineLimit(1)
                         }
                     }
@@ -445,6 +447,7 @@ struct NearbyCatalogueTile: View {
                             .font(.caption2)
                             .underline()
                             .foregroundStyle(Theme.cream)
+                            .nearbyTextShadow()
                             .multilineTextAlignment(.leading)
                             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                             .contentShape(Rectangle())
@@ -453,11 +456,9 @@ struct NearbyCatalogueTile: View {
                     .accessibilityIdentifier("nearby-roaster-\(row.id)-credit")
                 }
                 PlaceNoteButton(noted: noted, identifier: "nearby-roaster-\(row.id)-note", tint: Theme.cream, open: openNote)
+                    .nearbyTextShadow()
             }
         }
-        // The plate round the name, the town and the credit and note row (M14-T65): 6 pt past the content into the tile's
-        // 10 pt side padding; its text rows are 44 pt high already, so no vertical reach and the tile keeps its height.
-        .nearbyPlate(horizontal: 6)
         .frame(width: width, alignment: .leading)
         .padding(.horizontal, 10)
         .padding(.top, 8)
@@ -509,19 +510,18 @@ struct NearbyTile: View {
                     Text(verbatim: place.name)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(Theme.cream)
+                        .nearbyTextShadow()
                         .lineLimit(2)
                         .multilineTextAlignment(.leading)
                     if !place.city.isEmpty {
                         Text(verbatim: place.city)
                             .font(.caption2)
                             .foregroundStyle(Theme.cream)
+                            .nearbyTextShadow()
                             .lineLimit(1)
                     }
                 }
             }
-            // The plate hugs the icon and the text and reaches 6 pt past them into the tile's 10 pt padding (M14-T65), so
-            // the text and the tile keep their places and sizes; the photo shows round the plate.
-            .nearbyPlate(horizontal: 6, vertical: 6)
             .frame(width: width, alignment: .leading)
             .padding(10)
             // The natural height is measured here, before the tile is stretched to the tallest one.
@@ -548,30 +548,23 @@ struct NearbyTile: View {
 }
 
 /// The background of a tile: the roast photo of the name (`NearbyRules.backgroundIndex`) filling the tile, at its own
-/// colour (M14-T65: no scrim). The text sits on its own plate (`nearbyPlate()`, `Theme.nearbyPlateOpacity`,
-/// `scripts/check-ios-colours.mjs`). The photo is sized by the tile, never the tile by the photo. With Reduce
-/// Transparency: a solid espresso plate, no photo. Decorative: no touches, hidden from VoiceOver.
+/// colour, always (M14-T65: no scrim, no plate, and no Reduce Transparency special case). The cream text carries a soft
+/// shadow (`nearbyTextShadow()`, the lead's choice of 2026-12-12); `scripts/check-ios-colours.mjs` does not measure text
+/// over a photo. The photo is sized by the tile, never the tile by the photo. Decorative: no touches, hidden from VoiceOver.
 struct NearbyTileBackground: View {
     let name: String
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        Group {
-            if reduceTransparency {
-                Theme.espresso
-            } else {
-                // Sized by the clear colour (the tile); the scaled-to-fill photo overflows it and is clipped.
-                Color.clear
-                    .overlay {
-                        Image(decorative: Theme.Art.nearbyRoast(NearbyRules.backgroundIndex(forName: name)))
-                            .resizable()
-                            .scaledToFill()
-                    }
-                    .clipped()
+        // Sized by the clear colour (the tile); the scaled-to-fill photo overflows it and is clipped.
+        Color.clear
+            .overlay {
+                Image(decorative: Theme.Art.nearbyRoast(NearbyRules.backgroundIndex(forName: name)))
+                    .resizable()
+                    .scaledToFill()
             }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

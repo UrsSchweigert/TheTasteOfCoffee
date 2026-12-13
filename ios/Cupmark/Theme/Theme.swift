@@ -96,10 +96,13 @@ enum Theme {
     /// `scripts/check-ios-colours.mjs` recomputes it from the committed picture.
     static let marblePlateOpacity = 0.75
 
-    /// The espresso plate behind a nearby tile's name, town and bean icon (M2-T89, M14-T65): `espresso` at this opacity
-    /// over the roast photo, which keeps its colour around the plate; opaque with Reduce Transparency. Cream text on a
-    /// pure white pixel under it is about 6:1; `scripts/check-ios-colours.mjs` recomputes it.
-    static let nearbyPlateOpacity = 0.75
+    /// The soft shadow under a nearby tile's cream text (M14-T65, the lead's choice of 2026-12-12): two stacked shadows,
+    /// black at `nearbyTextShadowNearOpacity` with `nearbyTextShadowNearRadius`, and at `nearbyTextShadowFarOpacity` with
+    /// `nearbyTextShadowFarRadius`. There is no plate: legibility on a bright photo relies on this shadow.
+    static let nearbyTextShadowNearOpacity = 0.6
+    static let nearbyTextShadowNearRadius: CGFloat = 3
+    static let nearbyTextShadowFarOpacity = 0.35
+    static let nearbyTextShadowFarRadius: CGFloat = 8
 
     /// The reference band on a bar (M2-T92, ADR 0050): `textSecondary` at this opacity, a lower-key colour than
     /// the accent bar, over the bar's track on `Surface`. It is a graphic, not text; its edge and median tick are
@@ -338,23 +341,12 @@ struct GhostGrain: View {
     }
 }
 
-/// The plate behind a nearby tile's text and icon (M14-T65): `Theme.espresso` at `Theme.nearbyPlateOpacity`, opaque with
-/// Reduce Transparency. The plate reaches `horizontal` and `vertical` beyond the content into the tile's own padding, so
-/// the content keeps its place and the tile keeps its size. The photo keeps its colour around it. Colours are named in
-/// the theme only (`scripts/check-ios-colours.mjs`), so the modifier lives here.
-private struct NearbyPlate: ViewModifier {
-    let cornerRadius: CGFloat
-    let horizontal: CGFloat
-    let vertical: CGFloat
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
+/// The soft shadow under a nearby tile's cream text (M14-T65, `nearbyTextShadow()`): two stacked shadows on the text only. Here, not in the tile, because colours are named in the theme only (`scripts/check-ios-colours.mjs`).
+struct NearbyTextShadow: ViewModifier {
     func body(content: Content) -> some View {
-        content.background {
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(Theme.espresso.opacity(reduceTransparency ? 1 : Theme.nearbyPlateOpacity))
-                .padding(.horizontal, -horizontal)
-                .padding(.vertical, -vertical)
-        }
+        content
+            .shadow(color: .black.opacity(Theme.nearbyTextShadowNearOpacity), radius: Theme.nearbyTextShadowNearRadius)
+            .shadow(color: .black.opacity(Theme.nearbyTextShadowFarOpacity), radius: Theme.nearbyTextShadowFarRadius)
     }
 }
 
@@ -382,10 +374,9 @@ extension View {
         modifier(MarblePlate(cornerRadius: cornerRadius))
     }
 
-    /// The plate behind a nearby tile's text and icon, over the roast photo (M14-T65); it reaches `horizontal` and
-    /// `vertical` beyond the content, into the tile's padding.
-    func nearbyPlate(cornerRadius: CGFloat = 12, horizontal: CGFloat = 0, vertical: CGFloat = 0) -> some View {
-        modifier(NearbyPlate(cornerRadius: cornerRadius, horizontal: horizontal, vertical: vertical))
+    /// The soft shadow under a nearby tile's cream text, over the roast photo (M14-T65).
+    func nearbyTextShadow() -> some View {
+        modifier(NearbyTextShadow())
     }
 
     /// A note, a footer or a plain header of a form or list section (M2-T79): small cream text on a
