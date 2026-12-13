@@ -4032,5 +4032,60 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
         "ref": "Cursor"
       }
     }
+  },
+  "TutorialETag": {},
+  "TutorialRevision": {},
+  "TutorialContractVersion": {},
+  "TutorialStepId": {},
+  "TutorialText": {},
+  "TutorialStep": {
+    "properties": {
+      "step_id": {
+        "ref": "TutorialStepId"
+      },
+      "text_en": {
+        "ref": "TutorialText"
+      },
+      "text_de": {
+        "ref": "TutorialText"
+      },
+      "photo_id": {
+        "ref": "Id"
+      }
+    }
+  },
+  "TutorialMethod": {
+    "properties": {
+      "method_id": {
+        "ref": "Method"
+      },
+      "revision": {
+        "ref": "TutorialRevision"
+      },
+      "hero_photo_id": {
+        "ref": "Id"
+      },
+      "steps": {
+        "items": {
+          "ref": "TutorialStep"
+        }
+      }
+    }
+  },
+  "Tutorials": {
+    "properties": {
+      "available": {},
+      "contract_version": {
+        "ref": "TutorialContractVersion"
+      },
+      "revision": {
+        "ref": "TutorialRevision"
+      },
+      "methods": {
+        "items": {
+          "ref": "TutorialMethod"
+        }
+      }
+    }
   }
 };

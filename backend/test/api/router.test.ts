@@ -43,6 +43,9 @@ const CONTRACT_ONLY_PATHS: string[] = [
   '/contributions',
   '/contributions/{contribution_id}',
   '/contributions/{contribution_id}/photos',
+  // M10-T12 (ADR 0092): the tutorial reads wait for M10-T15 and M10-T16.
+  '/tutorials',
+  '/tutorial_pictures/{picture_id}',
 ];
 
 describe('routes', () => {

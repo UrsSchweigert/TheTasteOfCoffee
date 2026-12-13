@@ -119,6 +119,8 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'GET /admin/nearby_shops', 'GET /admin/runs/{run_id}', 'GET /admin/capture_proposals',
     // M7-T146, ADR 0095.
     'GET /admin/highlight_pool',
+    // M10-T12, ADR 0092.
+    'GET /admin/tutorials', 'GET /admin/tutorials/{method_id}',
   ];
   const writes = [
     '/admin/placements', '/admin/thresholds', '/admin/bean_states', '/admin/proposal_decisions', '/admin/overrides', '/admin/brands/{brand_id}/roaster_link',
@@ -133,9 +135,13 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
     'POST /admin/curated_entries/{entry_id}/capture_picture', 'POST /admin/curated_entries/{entry_id}/capture_picture/dry_run',
     'DELETE /admin/curated_entries/{entry_id}/capture_picture',
     'PUT /admin/highlight_pool/{coffee_id}',
+    // M10-T12, ADR 0092: the tutorial draft writes and photos (own-record) and the publish pair, below.
+    'PUT /admin/tutorials/{method_id}/steps/{step_id}', 'DELETE /admin/tutorials/{method_id}/draft',
+    'POST /admin/tutorials/{method_id}/photos', 'POST /admin/tutorials/{method_id}/photos/{photo_id}/complete',
+    'DELETE /admin/tutorials/{method_id}/steps/{step_id}/photo', 'DELETE /admin/tutorials/{method_id}/hero_photo',
   ];
   // M11-T4: the analysis start and the proposal decision are ordinary dry-run pairs.
-  const analysisPairs = ['/admin/visits/{visit_id}/analysis', '/admin/capture_proposals/{proposal_id}/decision'];
+  const analysisPairs = ['/admin/visits/{visit_id}/analysis', '/admin/capture_proposals/{proposal_id}/decision', '/admin/tutorials/{method_id}/publication'];
   assert.deepEqual(
     found.filter((r) => !r.startsWith('GET')).sort(),
     [...[...writes, ...analysisPairs].flatMap((route) => [`POST ${route}`, `POST ${route}/dry_run`]), ...captureWrites].sort(),
@@ -146,10 +152,10 @@ test('the routes of ADR 0048 and task M4-T34, read first, are all there', () => 
 });
 
 test('every write route requires a confirmation_id returned by a dry-run route', () => {
-  // The 13 pairs of ADR 0048 and ADR 0088 (11 plus the analysis start and the proposal decision, M11-T4); the capture writes are tested below (ADMIN_OWN_RECORD_WRITES, ADMIN_SHARED_DRY_RUNS).
+  // The 14 pairs of ADR 0048, ADR 0088 and ADR 0092 (11 plus the analysis start and the proposal decision, M11-T4, and the tutorial publish, M10-T12); the capture writes are tested below (ADMIN_OWN_RECORD_WRITES, ADMIN_SHARED_DRY_RUNS).
   const own = Object.keys(ADMIN_OWN_RECORD_WRITES);
   const writes = ops(doc).filter(({ method, route, op }) => method !== 'get' && !route.endsWith('/dry_run') && !own.includes(op.operationId) && !route.includes('/capture_picture'));
-  assert.equal(writes.length, 13);
+  assert.equal(writes.length, 14);
   for (const { route, op } of writes) {
     const body = schemas(doc)[op.requestBody.content['application/json'].schema.$ref.split('/').pop()];
     assert.ok(body.required.includes('confirmation_id'), route);
@@ -177,7 +183,8 @@ test('the feedback message is the only free-text field, read only, and only GET 
   // The curated text (ADR 0069) carries the same keyword with the value curated; see its own tests.
   const marked = JSON.stringify(doc).split('"x-free-text":"feedback"').length - 1;
   assert.equal(marked, 1);
-  assert.equal(JSON.stringify(doc).split('"x-free-text"').length - 1, 1 + ADMIN_CURATED_TEXT.length);
+  // feedback, the curated texts and (since 0.9.0, ADR 0092) the tutorial text.
+  assert.equal(JSON.stringify(doc).split('"x-free-text"').length - 1, 1 + ADMIN_CURATED_TEXT.length + 1);
   const returning = ops(doc).filter(({ op }) => JSON.stringify(op.responses).includes('FeedbackPage') || JSON.stringify(op.responses).includes('FeedbackItem'));
   assert.deepEqual(returning.map(({ op }) => op.operationId), [FEEDBACK_OPERATION]);
 });
@@ -341,7 +348,7 @@ test('the marked message is the only string the generic lint lets through withou
 
 test('bindings fail: an enum that differs from its list, without a binding, or from an unknown list', () => {
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.push('delete_user'); }), audit), 'not in the list delete_user');
-  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing proposed_vocabulary_value');
+  assertProblem(checkAdminBindings(broken((d) => { schemas(d).Decision.enum.pop(); }), audit), 'missing tutorial_published');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Mode.enum.reverse(); }), audit), 'order differs');
   assertProblem(checkAdminBindings(broken((d) => { delete schemas(d).Actor['x-audit-list']; }), audit), 'enum without x-audit-list');
   assertProblem(checkAdminBindings(broken((d) => { schemas(d).Actor['x-audit-list'] = 'users'; }), audit), 'is not a list of audit.json');
@@ -459,12 +466,12 @@ test('audit/v3 is untouched: v2 plus exactly the ids of M8-T1 (ADR 0069)', () =>
 });
 
 test('succession fails: an id removed, renamed or reordered, or a skipped version', () => {
-  const v4 = loadAudit(4);
-  assertProblem(checkAuditSuccession(v4, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 5 does not start');
-  assertProblem(checkAuditSuccession(v4, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 5');
-  assertProblem(checkAuditSuccession(v4, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 5');
-  assertProblem(checkAuditSuccession(v4, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 5');
-  assertProblem(checkAuditSuccession(v4, brokenAudit((a) => { a.version = 6; })), 'does not follow');
+  const v5 = loadAudit(5);
+  assertProblem(checkAuditSuccession(v5, brokenAudit((a) => { a.lists.processes.shift(); })), 'processes: version 6 does not start');
+  assertProblem(checkAuditSuccession(v5, brokenAudit((a) => { a.lists.decisions[0].id = 'renamed'; })), 'decisions: version 6');
+  assertProblem(checkAuditSuccession(v5, brokenAudit((a) => { a.lists.actors.reverse(); })), 'actors: version 6');
+  assertProblem(checkAuditSuccession(v5, brokenAudit((a) => { delete a.lists.modes; })), 'modes: version 6');
+  assertProblem(checkAuditSuccession(v5, brokenAudit((a) => { a.version = 7; })), 'does not follow');
 });
 
 test('brand and roaster schemas: ids, catalogue text and bounded values only', () => {
@@ -580,8 +587,8 @@ test('the credit link is response-only in the admin contract too, in its roaster
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
-test('admin 0.8.0: the version is pinned (0.7.0 plus the flag source, M7-T146, ADR 0095 addendum; additive)', () => {
-  assert.equal(doc.info.version, '0.8.0');
+test('admin 0.9.0: the version is pinned (0.8.0 plus the tutorial routes, M10-T12, ADR 0092; additive)', () => {
+  assert.equal(doc.info.version, '0.9.0');
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {
@@ -732,6 +739,7 @@ const CAPTURE_ROUTES = {
   'DELETE /admin/captures/{capture_id}/photos/{photo_id}': 'adminDeleteCapturePhoto',
   'DELETE /admin/captures/{capture_id}': 'adminDeleteCapture',
 };
+const TUTORIAL_OWN_WRITES = ['adminSaveTutorialStep', 'adminDiscardTutorialDraft', 'adminCreateTutorialPhoto', 'adminCompleteTutorialPhoto', 'adminRemoveTutorialStepPhoto', 'adminRemoveTutorialHeroPhoto'];
 const opAt = (key) => { const [method, route] = key.split(' '); return doc.paths[route]?.[method.toLowerCase()]; };
 
 test('audit/v4 is untouched: v3 plus exactly the ids of M11-T3 and M11-T21 (ADR 0088), v3 unchanged', () => {
@@ -777,7 +785,7 @@ test('the closed capture lists are pinned: angle, bag state, photo state', () =>
 
 test('the capture routes exist with their operation ids, in the contract order read first', () => {
   for (const [key, operationId] of Object.entries(CAPTURE_ROUTES)) assert.equal(opAt(key)?.operationId, operationId, key);
-  assert.deepEqual(Object.keys(ADMIN_OWN_RECORD_WRITES).filter((name) => !Object.values(CAPTURE_ROUTES).includes(name)), ['adminSetCaptureEan', 'adminSetHighlightQuality']);
+  assert.deepEqual(Object.keys(ADMIN_OWN_RECORD_WRITES).filter((name) => !Object.values(CAPTURE_ROUTES).includes(name)), ['adminSetCaptureEan', 'adminSetHighlightQuality', ...TUTORIAL_OWN_WRITES]);
   assert.deepEqual(checkAdminStructure(doc), []);
 });
 
@@ -1040,14 +1048,15 @@ test('the entry read shows capture_image_id, response only; the app contract has
 
 const CHAINS = ['aldi', 'lidl', 'rewe', 'edeka', 'kaufland', 'penny', 'netto', 'dm', 'rossmann', 'tegut', 'denns', 'alnatura', 'globus', 'real', 'marktkauf', 'nahkauf', 'budni', 'mueller', 'other'];
 
-test('audit/v5 is the bound version: v4 plus exactly the ids of M11-T4 and the chains of M11-T32, v4 unchanged', () => {
-  assert.equal(AUDIT_VERSION, 5);
-  assert.equal(audit.version, 5);
+test('audit/v5 is v4 plus exactly the ids of M11-T4 and the chains of M11-T32, v4 unchanged (v6 is the bound version since admin 0.9.0)', () => {
+  assert.equal(AUDIT_VERSION, 6);
+  assert.equal(audit.version, 6);
   const v4 = loadAudit(4);
-  assert.deepEqual(validateAudit(audit, auditSchema), []);
-  assert.deepEqual(checkAuditSuccession(v4, audit), []);
-  assert.deepEqual(checkAuditLists(audit), []);
-  assert.deepEqual(addedIds(v4, audit), {
+  const audit5 = loadAudit(5);
+  assert.deepEqual(validateAudit(audit5, auditSchema), []);
+  assert.deepEqual(checkAuditSuccession(v4, audit5), []);
+  assert.deepEqual(checkAuditLists(audit5), []);
+  assert.deepEqual(addedIds(v4, audit5), {
     processes: ['capture_analysis'],
     decisions: ['proposed_catalogue_entry', 'proposed_vocabulary_value'],
     reasons: ['read_from_pack', 'no_barcode_found', 'unknown_value', 'person_in_photo', 'model_unreadable', 'budget_stopped'],

@@ -42,9 +42,10 @@ test('texts carry no brand name and no link', () => {
   for (const lang of LANGUAGES) for (const [key, text] of Object.entries(texts[lang])) assert.ok(!banned.test(text), `${lang} ${key}`);
 });
 
-test('the texts file is fixed content: not in the API and not in any vocabulary version', () => {
+test('the texts file is fixed content: not in any vocabulary version, and no step text in the API', () => {
   const api = readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8');
-  assert.ok(!api.includes('tutorial'));
+  // Since 0.34.0 (ADR 0092) the app API serves the operator's texts, but never the shipped seed file's.
+  for (const text of Object.values(texts.en).slice(0, 5)) assert.ok(!api.includes(text));
   for (const version of listVersions()) assert.ok(!JSON.stringify(loadVocabulary(version)).includes('tutorial'));
 });
 

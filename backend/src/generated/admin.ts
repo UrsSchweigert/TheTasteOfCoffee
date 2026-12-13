@@ -80,6 +80,7 @@ export const ProcessSchema = z.enum([
   'brand_roaster_matching',
   'capture',
   'capture_analysis',
+  'tutorials',
 ]);
 export type Process = z.infer<typeof ProcessSchema>;
 
@@ -95,6 +96,7 @@ export const SubjectKindSchema = z.enum([
   'contribution',
   'visit',
   'capture',
+  'tutorial_method',
 ]);
 export type SubjectKind = z.infer<typeof SubjectKindSchema>;
 
@@ -140,6 +142,11 @@ export const DecisionSchema = z.enum([
   'capture_picture_removed',
   'proposed_catalogue_entry',
   'proposed_vocabulary_value',
+  'tutorial_draft_saved',
+  'tutorial_photo_set',
+  'tutorial_photo_removed',
+  'tutorial_draft_discarded',
+  'tutorial_published',
 ]);
 export type Decision = z.infer<typeof DecisionSchema>;
 
@@ -424,6 +431,9 @@ export const EffectSchema = z.strictObject({
   cost_low: CostSchema.optional(),
   cost_high: CostSchema.optional(),
   month_cap_exceeded: z.boolean().optional(),
+  texts_changed: CounterSchema.optional(),
+  photos_changed: CounterSchema.optional(),
+  heroes_changed: CounterSchema.optional(),
 });
 export type Effect = z.infer<typeof EffectSchema>;
 
@@ -1213,6 +1223,155 @@ export const CaptureProposalDecisionConfirmedSchema = z.strictObject({
 });
 export type CaptureProposalDecisionConfirmed = z.infer<typeof CaptureProposalDecisionConfirmedSchema>;
 
+export const TutorialMethodIdSchema = z.enum([
+  'espresso',
+  'moka_pot',
+  'v60',
+  'chemex',
+  'kalita',
+  'batch_filter',
+  'aeropress',
+  'french_press',
+  'cold_brew',
+  'cezve',
+  'siphon',
+  'fully_automatic',
+  'pod_machine',
+]);
+export type TutorialMethodId = z.infer<typeof TutorialMethodIdSchema>;
+
+export const TutorialStepIdSchema = z.string().regex(new RegExp('^[a-z][a-z0-9_]{1,39}$', 'u')).refine((value) => codePointLength(value) <= 40, { error: 'Too long' });
+export type TutorialStepId = z.infer<typeof TutorialStepIdSchema>;
+
+export const TutorialRevisionSchema = z.int().min(0).max(1000000);
+export type TutorialRevision = z.infer<typeof TutorialRevisionSchema>;
+
+export const TutorialTextSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 160, { error: 'Too long' });
+export type TutorialText = z.infer<typeof TutorialTextSchema>;
+
+export const TutorialTextReasonSchema = z.enum([
+  'empty',
+  'too_long',
+  'not_nfc',
+  'not_trimmed',
+  'stray_space',
+  'line_break',
+  'control_character',
+  'bidi_control',
+  'forbidden_pattern',
+  'number_shape',
+  'number_range',
+  'number_unit_unclear',
+  'number_word',
+  'ranges_differ',
+  'safety_word_missing',
+  'safety_negated',
+]);
+export type TutorialTextReason = z.infer<typeof TutorialTextReasonSchema>;
+
+export const TutorialTextRefusalSchema = z.strictObject({
+  en: z.array(TutorialTextReasonSchema).max(16),
+  de: z.array(TutorialTextReasonSchema).max(16),
+  pair: z.array(TutorialTextReasonSchema).max(16),
+});
+export type TutorialTextRefusal = z.infer<typeof TutorialTextRefusalSchema>;
+
+export const TutorialStepSaveSchema = z.strictObject({
+  base_revision: TutorialRevisionSchema,
+  text_en: TutorialTextSchema,
+  text_de: TutorialTextSchema,
+});
+export type TutorialStepSave = z.infer<typeof TutorialStepSaveSchema>;
+
+export const TutorialPhotoRequestSchema = z.strictObject({
+  step_id: TutorialStepIdSchema.optional(),
+  photo_id: IdSchema.optional(),
+});
+export type TutorialPhotoRequest = z.infer<typeof TutorialPhotoRequestSchema>;
+
+export const TutorialPublicationSchema = z.strictObject({
+  expected_revision: TutorialRevisionSchema,
+});
+export type TutorialPublication = z.infer<typeof TutorialPublicationSchema>;
+
+export const TutorialPublicationConfirmedSchema = z.strictObject({
+  expected_revision: TutorialRevisionSchema,
+  confirmation_id: ConfirmationIdSchema,
+});
+export type TutorialPublicationConfirmed = z.infer<typeof TutorialPublicationConfirmedSchema>;
+
+export const AdminTutorialSeedStepSchema = z.strictObject({
+  step_id: TutorialStepIdSchema,
+  safety: z.boolean(),
+  text_en: TutorialTextSchema,
+  text_de: TutorialTextSchema,
+});
+export type AdminTutorialSeedStep = z.infer<typeof AdminTutorialSeedStepSchema>;
+
+export const AdminTutorialStepSchema = z.strictObject({
+  step_id: TutorialStepIdSchema,
+  text_en: TutorialTextSchema,
+  text_de: TutorialTextSchema,
+  photo_id: IdSchema.optional(),
+});
+export type AdminTutorialStep = z.infer<typeof AdminTutorialStepSchema>;
+
+export const AdminTutorialPublishedSchema = z.strictObject({
+  revision: TutorialRevisionSchema,
+  published_at: TimestampSchema,
+  hero_photo_id: IdSchema.optional(),
+  steps: z.array(AdminTutorialStepSchema).min(1).max(8),
+});
+export type AdminTutorialPublished = z.infer<typeof AdminTutorialPublishedSchema>;
+
+export const AdminTutorialDraftSchema = z.strictObject({
+  base_revision: TutorialRevisionSchema,
+  hero_photo_id: IdSchema.optional(),
+  steps: z.array(AdminTutorialStepSchema).min(1).max(8),
+});
+export type AdminTutorialDraft = z.infer<typeof AdminTutorialDraftSchema>;
+
+export const AdminTutorialMethodSchema = z.strictObject({
+  method_id: TutorialMethodIdSchema,
+  seed: z.array(AdminTutorialSeedStepSchema).min(1).max(8),
+  published: AdminTutorialPublishedSchema.optional(),
+  draft: AdminTutorialDraftSchema.optional(),
+});
+export type AdminTutorialMethod = z.infer<typeof AdminTutorialMethodSchema>;
+
+export const AdminTutorialStepStatusSchema = z.strictObject({
+  step_id: TutorialStepIdSchema,
+  text_edited: z.boolean(),
+  photo_present: z.boolean(),
+});
+export type AdminTutorialStepStatus = z.infer<typeof AdminTutorialStepStatusSchema>;
+
+export const AdminTutorialMethodStatusSchema = z.strictObject({
+  method_id: TutorialMethodIdSchema,
+  revision: TutorialRevisionSchema,
+  unpublished_changes: z.boolean(),
+  hero_present: z.boolean(),
+  steps: z.array(AdminTutorialStepStatusSchema).min(1).max(8),
+});
+export type AdminTutorialMethodStatus = z.infer<typeof AdminTutorialMethodStatusSchema>;
+
+export const AdminTutorialTotalsSchema = z.strictObject({
+  methods: CounterSchema,
+  methods_with_changes: CounterSchema,
+  steps: CounterSchema,
+  steps_text_edited: CounterSchema,
+  steps_with_photo: CounterSchema,
+  heroes: CounterSchema,
+});
+export type AdminTutorialTotals = z.infer<typeof AdminTutorialTotalsSchema>;
+
+export const AdminTutorialListSchema = z.strictObject({
+  revision: TutorialRevisionSchema,
+  totals: AdminTutorialTotalsSchema,
+  methods: z.array(AdminTutorialMethodStatusSchema).max(13),
+});
+export type AdminTutorialList = z.infer<typeof AdminTutorialListSchema>;
+
 /** Every component schema of contracts/admin.openapi.yaml, by name. */
 export const componentSchemas = {
   Id: IdSchema,
@@ -1374,4 +1533,23 @@ export const componentSchemas = {
   AdminCaptureProposalPage: AdminCaptureProposalPageSchema,
   CaptureProposalDecision: CaptureProposalDecisionSchema,
   CaptureProposalDecisionConfirmed: CaptureProposalDecisionConfirmedSchema,
+  TutorialMethodId: TutorialMethodIdSchema,
+  TutorialStepId: TutorialStepIdSchema,
+  TutorialRevision: TutorialRevisionSchema,
+  TutorialText: TutorialTextSchema,
+  TutorialTextReason: TutorialTextReasonSchema,
+  TutorialTextRefusal: TutorialTextRefusalSchema,
+  TutorialStepSave: TutorialStepSaveSchema,
+  TutorialPhotoRequest: TutorialPhotoRequestSchema,
+  TutorialPublication: TutorialPublicationSchema,
+  TutorialPublicationConfirmed: TutorialPublicationConfirmedSchema,
+  AdminTutorialSeedStep: AdminTutorialSeedStepSchema,
+  AdminTutorialStep: AdminTutorialStepSchema,
+  AdminTutorialPublished: AdminTutorialPublishedSchema,
+  AdminTutorialDraft: AdminTutorialDraftSchema,
+  AdminTutorialMethod: AdminTutorialMethodSchema,
+  AdminTutorialStepStatus: AdminTutorialStepStatusSchema,
+  AdminTutorialMethodStatus: AdminTutorialMethodStatusSchema,
+  AdminTutorialTotals: AdminTutorialTotalsSchema,
+  AdminTutorialList: AdminTutorialListSchema,
 } as const;

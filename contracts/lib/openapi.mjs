@@ -61,7 +61,9 @@ export const FREE_TEXT_KEYWORD = 'x-free-text-from';
 // `curated` since 0.23.0 (ADR 0060, ADR 0069): a published curated entry's
 // name and maker, typed by an admin or a trusted contributor and published by
 // an admin. Only on the fields of CURATED_PUBLISHED_TEXT (checkCuratedText).
-export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated'];
+// `tutorial` since 0.34.0 (M10-T12, ADR 0092): a tutorial step text the operator wrote on the admin page.
+// Only on TUTORIAL_TEXT (checkTutorialTexts).
+export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated', 'tutorial'];
 export const FREE_TEXT_MAX_LENGTH = 200;
 /**
  * The one response-only text longer than FREE_TEXT_MAX_LENGTH (since 0.28.0,
@@ -1990,6 +1992,96 @@ export function checkRoasterDescription(doc) {
   return problems;
 }
 
+/**
+ * 5. Tutorial step texts (ADR 0092, since 0.34.0): the operator writes them on the
+ *    admin page; the app only reads them. Response-only free text with
+ *    `x-free-text-from: tutorial`, on exactly one component string schema,
+ *    TutorialText, whose maxLength is the limit of contracts/reference/tutorial-rules.v1.json
+ *    (read from there, not copied). It is referenced only by TutorialStep.text_en and
+ *    TutorialStep.text_de, and only the answer of GET /tutorials reaches it.
+ *    checkTutorialTexts fails if the marker value sits anywhere else, if a property
+ *    of those names sits anywhere else, or if anything else reaches the schema.
+ */
+export const TUTORIAL_TEXT = {
+  schema: 'TutorialText',
+  source: 'tutorial',
+  holder: 'TutorialStep',
+  properties: ['text_en', 'text_de'],
+  route: '/tutorials',
+  operationId: 'getTutorials',
+};
+export const loadTutorialMaxLength = () => JSON.parse(readFileSync(join(CONTRACTS_DIR, 'reference', 'tutorial-rules.v1.json'), 'utf8')).max_length;
+
+export function checkTutorialTexts(doc, maxLength = loadTutorialMaxLength()) {
+  const problems = [];
+  const { schema: name, source, holder, properties, route, operationId } = TUTORIAL_TEXT;
+  const own = `#/components/schemas/${name}`;
+  const holderPath = `#/components/schemas/${holder}`;
+  const node = doc?.components?.schemas?.[name];
+  const expected = { type: 'string', minLength: 1, maxLength, readOnly: true, [FREE_TEXT_KEYWORD]: source };
+  if (!isMap(node) || Object.entries(expected).some(([key, value]) => node[key] !== value) ||
+      Object.keys(node).some((key) => key !== 'description' && !(key in expected))) {
+    problems.push(`${own}: must be a string with ${JSON.stringify(expected)} (the limit is the one of tutorial-rules.v1.json)`);
+  }
+  const holderSchema = doc?.components?.schemas?.[holder];
+  for (const property of properties) {
+    const child = holderSchema?.properties?.[property];
+    if (!isMap(child) || child.$ref !== SCHEMAS_PREFIX + name || Object.keys(child).some((key) => !['$ref', 'description'].includes(key))) {
+      problems.push(`${holderPath}/properties/${property}: must be exactly a $ref to ${own}`);
+    }
+    if (!(holderSchema?.required ?? []).includes(property)) problems.push(`${holderPath}: ${property} must be required`);
+  }
+  const walk = (value, path) => {
+    if (Array.isArray(value)) value.forEach((child, i) => walk(child, [...path, i]));
+    if (!isMap(value)) return;
+    const at = pointerOf(path);
+    if (value[FREE_TEXT_KEYWORD] === source && at !== own) problems.push(`${at}: ${FREE_TEXT_KEYWORD}: ${source} is only allowed on ${own}`);
+    if (value.$ref === SCHEMAS_PREFIX + name && !properties.some((property) => at === `${holderPath}/properties/${property}`)) {
+      problems.push(`${at}: ${name} is referenced only by ${holder}.${properties.join(' and ')}`);
+    }
+    if (isMap(value.properties)) {
+      for (const property of Object.keys(value.properties)) {
+        if (properties.includes(property) && at !== holderPath) problems.push(`${at}: the property ${property} is allowed only on ${holder}`);
+      }
+    }
+    for (const [key, child] of Object.entries(value)) walk(child, [...path, key]);
+  };
+  walk(doc, []);
+  // Only the answer of GET /tutorials reaches the text.
+  const reaches = (start) => {
+    const seen = new Set();
+    let found = false;
+    const visit = (value) => {
+      if (Array.isArray(value)) value.forEach(visit);
+      else if (isMap(value)) {
+        for (const [key, child] of Object.entries(value)) {
+          if (key === '$ref' && typeof child === 'string') {
+            if (child === SCHEMAS_PREFIX + name) found = true;
+            if (seen.has(child)) continue;
+            seen.add(child);
+            const target = resolveRef(doc, child);
+            if (target !== undefined) visit(target);
+          } else visit(child);
+        }
+      }
+    };
+    visit(start);
+    return found;
+  };
+  for (const [path, item] of Object.entries(isMap(doc?.paths) ? doc.paths : {})) {
+    for (const method of HTTP_METHODS) {
+      const op = item?.[method];
+      if (!isMap(op)) continue;
+      const allowed = path === route && method === 'get' && op.operationId === operationId;
+      if (!allowed && op.responses !== undefined && reaches(op.responses)) problems.push(`${method.toUpperCase()} ${path}: its responses reach ${name}; only GET ${route} (${operationId}) may return it`);
+    }
+  }
+  for (const [responseName, value] of Object.entries(isMap(doc?.components?.responses) ? doc.components.responses : {})) {
+    if (reaches(value)) problems.push(`components.responses.${responseName}: reaches ${name}`);
+  }
+  return [...new Set(problems)];
+}
+
 /** All checks together, as used by bin/lint-openapi.mjs. */
 export function checkOpenApi(doc, context) {
   const problems = [
@@ -2002,6 +2094,7 @@ export function checkOpenApi(doc, context) {
     ...checkFeedbackText(doc),
     ...checkCuratedText(doc),
     ...checkRoasterDescription(doc),
+    ...checkTutorialTexts(doc),
     ...findIdentityFields(doc),
     ...findAggregateCounters(doc),
     ...checkVocabularyBindings(doc, context),

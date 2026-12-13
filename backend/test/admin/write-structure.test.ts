@@ -139,6 +139,11 @@ describe('the routes are those of the admin contract, and only those this task o
       'adminStartAnalysisDryRun',
       'adminDecideCaptureProposal',
       'adminDecideCaptureProposalDryRun',
+      // M10-T12 (ADR 0092): the tutorial photo routes and the publish pair wait for M10-T14 to M10-T17.
+      'adminCreateTutorialPhoto',
+      'adminCompleteTutorialPhoto',
+      'adminPublishTutorial',
+      'adminPublishTutorialDryRun',
     ]);
     const open = posts.map((post) => post.id).filter((id) => !WRITE_OPERATIONS.includes(id) && !later.has(id));
     expect(open).toEqual([]);

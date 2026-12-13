@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.8.0
+  version: 0.9.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -25,8 +25,13 @@ info:
     on GET /admin/brands, a roaster's name and city from CoffeeDB on GET
     /admin/brands and GET /admin/roasters; ADR 0053 points 3 and 6), and, since 0.6.0, the product name and maker the analysis read off a pack, read only, on GET /admin/capture_proposals only (ADR 0088 point 12). One
     route, GET /admin/photos/{photo_id}, answers a JPEG; every other answer
-    is JSON. Every other string is an id
-    from contracts/audit/v5/audit.json (or an API enum of contracts/openapi.yaml,
+    is JSON. Since 0.9.0 (M10-T12, ADR 0092) the operator manages the brew tutorials here: the
+    list, read, save-draft, discard, publish (with its dry run) and photo routes under
+    /admin/tutorials. The step texts the operator types are the seventh exception of invariant 1,
+    marked x-free-text: tutorial on the one schema TutorialText (at most 160 characters, the limit
+    of contracts/reference/tutorial-rules.v1.json), taken only by the save-step route and returned
+    only to the operator; a refused text is 422 with reason ids and is never cleaned. Every other string is an id
+    from contracts/audit/v6/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
     timestamp. Rules for this file are in contracts/README.md, "The admin API".
@@ -426,13 +431,17 @@ paths:
   /admin/photos/{photo_id}:
     get:
       operationId: adminGetPhoto
-      summary: The JPEG of a submission's photo, of a label photo of an unverified bean, or of a curated picture.
+      summary: The JPEG of a submission's photo, of a label photo of an unverified bean, of a curated picture, or of a tutorial photo.
       description: >-
         The stored, metadata-stripped copy (ADR 0016, ADR 0069 points 5 and
         6), by its server id: a contributor's photo of a submission that is
         still stored, a label photo of a bean that is still in the review
         queue (GET /admin/unverified_beans; ADR 0016 keeps these for the
-        admins' private review), or a curated picture. A label photo is
+        admins' private review), a curated picture, or, since 0.9.0 (M10-T12,
+        ADR 0092 point 5), a tutorial photo or hero picture under the prefix
+        tutorial/ whether it is only in a draft or already published (the
+        operator previews drafts here; the app route serves published pictures
+        only). A label photo is
         review material only and is never promoted to a curated picture.
         Label photos of verified beans, and photos already deleted, are 404.
         The one admin route whose answer is not JSON.
@@ -997,6 +1006,67 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  # ---- Tutorial reads (admin 0.9.0, M10-T12, ADR 0092) ----
+
+  /admin/tutorials:
+    get:
+      operationId: adminListTutorials
+      summary: The methods with the status of every step, and the totals (ADR 0092 point 6a).
+      description: >-
+        One entry per method of the vocabulary, in the order of the vocabulary.
+        Per step: text_edited (the text shown, draft over published over seed,
+        differs from the shipped seed text in either language) and photo_present.
+        Per method: the revision it was last published at (0 when it never was
+        and the seed texts show), unpublished_changes (a draft exists that
+        differs from the published state) and hero_present (an operator hero
+        picture is set; false means the picture shipped in the app). The totals
+        feed lines such as "37 of 97 steps with a photo". Ids, flags and counts
+        only: no text.
+      responses:
+        '200':
+          description: Every method with its steps' status, and the totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTutorialList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/tutorials/{method_id}:
+    get:
+      operationId: adminGetTutorial
+      summary: One method with its seed, its published state and its draft (ADR 0092 points 2 and 6b).
+      description: >-
+        seed is the shipped text of every step with its safety flag (read from
+        the reference file; the page cannot change the flag). published is the
+        state the app gets (absent until the method is first published). draft
+        is the operator's unpublished working copy (absent when there is none),
+        with the revision it was based on. The texts are the operator's own
+        (x-free-text: tutorial). A method id outside the vocabulary is 404.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+      responses:
+        '200':
+          description: The method.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTutorialMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -2020,6 +2090,313 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  # ---- Tutorials (admin 0.9.0, M10-T12, ADR 0092) ----
+
+  /admin/tutorials/{method_id}/steps/{step_id}:
+    put:
+      operationId: adminSaveTutorialStep
+      summary: Save the English and German text of one step into the method's draft (ADR 0092 points 3 and 4).
+      description: >-
+        Both languages are sent together. The server checks each text with the
+        shared checker of contracts/lib/tutorial-check.mjs against
+        contracts/reference/tutorial-rules.v1.json (length, one line, no link,
+        number shape and range, safety word per language); a refused text is
+        422 with the reason ids per language and nothing is changed or cleaned.
+        The first save of a method starts its draft as a copy of the published
+        state, or of the seed. base_revision is the published revision the page
+        saw (0 when never published); if the method was published since, or the
+        draft is based on an older revision, the answer is 409 and nothing
+        changes. "Reset to shipped text" is the page sending the seed text; no
+        route does it. A step id that is not in the method's step list is 404.
+        Own-record write: no dry run (ADMIN_OWN_RECORD_WRITES). Audit: subject
+        kind tutorial_method, decision tutorial_draft_saved, ids only, never the
+        text.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+        - $ref: '#/components/parameters/TutorialStepPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorialStepSave'
+      responses:
+        '200':
+          description: The method as it is now, draft included.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTutorialMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The method was published since base_revision, or the draft is based on an older revision. Nothing was changed.
+        '422':
+          description: A text is refused. The reason ids per language; nothing was changed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TutorialTextRefusal'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/tutorials/{method_id}/draft:
+    delete:
+      operationId: adminDiscardTutorialDraft
+      summary: Throw away the method's draft (ADR 0092 point 3).
+      description: >-
+        Removes the draft; the published state (or the seed) shows again.
+        Photo objects stay in storage (only the link is dropped). Idempotent:
+        no draft is a plain 200 with the unchanged method. Own-record write: no
+        dry run (ADMIN_OWN_RECORD_WRITES). Audit: tutorial_draft_discarded.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+      responses:
+        '200':
+          description: The method without a draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTutorialMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/tutorials/{method_id}/photos:
+    post:
+      operationId: adminCreateTutorialPhoto
+      summary: A presigned POST for one tutorial photo of a step or the hero (ADR 0092 point 5).
+      description: >-
+        Like POST /admin/captures/{capture_id}/photos: a server-generated
+        photo_id (a new ULID for every upload) and a presigned S3 POST for one
+        JPEG, exact key uploads/operator/<photo_id>.jpg, Content-Type
+        image/jpeg, size 1 byte to 8 MiB, enforced by the POST policy
+        (multipart/form-data); the target expires after 10 minutes. The page has
+        already resized the picture to a long edge of at most 1600 pixels.
+        step_id names the step the photo is for; left out, it is the method's
+        hero picture. A retry of the same upload sends the photo_id issued
+        before and gets a new target for it. Own-record write: no dry run
+        (ADMIN_OWN_RECORD_WRITES); stores nothing until complete.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorialPhotoRequest'
+      responses:
+        '201':
+          description: The photo id and the presigned POST for its upload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CapturePhotoUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The photo_id belongs to a photo that is already complete.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/tutorials/{method_id}/photos/{photo_id}/complete:
+    post:
+      operationId: adminCompleteTutorialPhoto
+      summary: Finish a tutorial photo upload and set it in the draft (ADR 0092 point 5).
+      description: >-
+        Call after the presigned POST. The server checks that the object exists,
+        is a JPEG of at most 2048 pixels a side and within 8 MiB, strips all
+        metadata (EXIF, GPS, maker notes) with the existing rewriter and writes
+        the stripped copy under tutorial/<photo_id>.jpg (never the raw object);
+        only then it sets the photo id on the step or hero the target was issued
+        for, in the method's draft (created if needed). A repeat changes
+        nothing. Takes no body. Own-record write: no dry run
+        (ADMIN_OWN_RECORD_WRITES). Audit: tutorial_photo_set. The draft picture
+        is read by the operator through GET /admin/photos/{photo_id}.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+        - $ref: '#/components/parameters/PhotoIdPath'
+      responses:
+        '200':
+          description: The method as it is now, draft included.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTutorialMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: There is no uploaded object for this photo, it is not a JPEG, it is over the size limit, or the draft is based on an older revision.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/tutorials/{method_id}/steps/{step_id}/photo:
+    delete:
+      operationId: adminRemoveTutorialStepPhoto
+      summary: Unlink the photo of a step in the method's draft (ADR 0092 point 5).
+      description: >-
+        Only unlinks the photo id in the draft; the object stays in storage (no
+        delete). The published state is unchanged until publish. Idempotent: a
+        step with no photo is a plain 200. Own-record write: no dry run
+        (ADMIN_OWN_RECORD_WRITES). Audit: tutorial_photo_removed.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+        - $ref: '#/components/parameters/TutorialStepPath'
+      responses:
+        '200':
+          description: The method as it is now, draft included.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTutorialMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The draft is based on an older revision. Nothing was changed.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/tutorials/{method_id}/hero_photo:
+    delete:
+      operationId: adminRemoveTutorialHeroPhoto
+      summary: Unlink the hero picture of a method in its draft, so the picture shipped in the app shows again (ADR 0092 point 5).
+      description: >-
+        Only unlinks the hero photo id in the draft; the object stays in storage.
+        Idempotent. Own-record write: no dry run (ADMIN_OWN_RECORD_WRITES).
+        Audit: tutorial_photo_removed.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+      responses:
+        '200':
+          description: The method as it is now, draft included.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminTutorialMethod'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The draft is based on an older revision. Nothing was changed.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/tutorials/{method_id}/publication:
+    post:
+      operationId: adminPublishTutorial
+      summary: Publish the method's draft as its next revision, confirmed by a dry run (ADR 0092 point 3).
+      description: >-
+        One conditional write: the draft becomes the next published revision of
+        the method, a copy of the revision is kept as history, and the global
+        revision of GET /tutorials goes up by one. expected_revision is the
+        published revision the operator saw (0 when never published); it must
+        equal the method's revision (409 otherwise), so an operator publishes
+        what they saw. 409 also when there is no draft, a step lacks a text in
+        either language, or the confirmation is refused (see
+        ConfirmationRefused). Audit: tutorial_published.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorialPublicationConfirmed'
+      responses:
+        '200':
+          description: Applied; the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: >-
+            The confirmation is refused (see ConfirmationRefused), the revision is stale, there is no draft, or a text is missing. Nothing was changed.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/tutorials/{method_id}/publication/dry_run:
+    post:
+      operationId: adminPublishTutorialDryRun
+      summary: Dry run of a publish; changes nothing (ADR 0051).
+      description: >-
+        The effect is counts only, never text: items_affected (steps whose text
+        or photo differs from the published state, or from the seed when never
+        published), texts_changed (texts, counted per language), photos_changed,
+        heroes_changed (0 or 1) and to_revision (the revision the method would
+        have). The page shows them before the operator confirms.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorialPublication'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The revision is stale, there is no draft, or a text is missing.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2145,6 +2522,18 @@ components:
       required: true
       schema:
         $ref: '#/components/schemas/Id'
+    TutorialMethodPath:
+      name: method_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/TutorialMethodId'
+    TutorialStepPath:
+      name: step_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/TutorialStepId'
 
     ContributorCodePath:
       name: contributor_code
@@ -2255,8 +2644,9 @@ components:
     SubjectId:
       description: >-
         What a record is about, by its kind: an opaque account id (user), a
-        ULID (bean, run, brand, roaster), a placement id (placement) or a
-        setting id (setting).
+        ULID (bean, run, brand, roaster), a placement id (placement), a
+        setting id (setting) or a method id of the vocabulary (tutorial_method,
+        since 0.9.0).
         Never a brew id.
       type: string
       pattern: '^([0-9A-HJKMNP-TV-Z]{26}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z][a-z0-9_]{2,39})$'
@@ -2305,7 +2695,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v5/audit.json settings, and the server answers
+        its own bounds in audit/v6/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -2350,7 +2740,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v5/audit.json actors.
+      description: Closed list audit/v6/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -2361,7 +2751,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v5/audit.json processes.
+      description: Closed list audit/v6/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -2377,9 +2767,10 @@ components:
         - brand_roaster_matching
         - capture
         - capture_analysis
+        - tutorials
 
     SubjectKind:
-      description: Closed list audit/v5/audit.json subject_kinds.
+      description: Closed list audit/v6/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -2394,9 +2785,10 @@ components:
         - contribution
         - visit
         - capture
+        - tutorial_method
 
     Mode:
-      description: Closed list audit/v5/audit.json modes.
+      description: Closed list audit/v6/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -2404,7 +2796,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v5/audit.json decisions.
+      description: Closed list audit/v6/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -2446,9 +2838,14 @@ components:
         - capture_picture_removed
         - proposed_catalogue_entry
         - proposed_vocabulary_value
+        - tutorial_draft_saved
+        - tutorial_photo_set
+        - tutorial_photo_removed
+        - tutorial_draft_discarded
+        - tutorial_published
 
     Reason:
-      description: Closed list audit/v5/audit.json reasons.
+      description: Closed list audit/v6/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -2486,7 +2883,7 @@ components:
         - budget_stopped
 
     BeanState:
-      description: Closed list audit/v5/audit.json bean_states.
+      description: Closed list audit/v6/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -2495,7 +2892,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v5/audit.json placement_kinds.
+      description: Closed list audit/v6/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -2503,7 +2900,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v5/audit.json feedback_topics.
+      description: Closed list audit/v6/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -2513,7 +2910,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v5/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v6/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -2525,7 +2922,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v5/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v6/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -2917,6 +3314,15 @@ components:
         month_cap_exceeded:
           description: 'Analysis dry run: true if the high end would take the month past its cap (the run would then be refused).'
           type: boolean
+        texts_changed:
+          description: 'Tutorial publish dry run: the step texts that differ from the published state (or the seed), counted per language. Counts only, never text.'
+          $ref: '#/components/schemas/Counter'
+        photos_changed:
+          description: 'Tutorial publish dry run: the step photos that differ.'
+          $ref: '#/components/schemas/Counter'
+        heroes_changed:
+          description: 'Tutorial publish dry run: 1 if the hero picture differs, else 0.'
+          $ref: '#/components/schemas/Counter'
 
     DryRun:
       description: The answer of every dry-run route.
@@ -3867,7 +4273,7 @@ components:
     # ---- Shop capture (ADR 0088, M11-T3, M11-T25) ----
 
     ShopKind:
-      description: Closed list audit/v5/audit.json shop_kinds. The kind of shop; never a name, address or place.
+      description: Closed list audit/v6/audit.json shop_kinds. The kind of shop; never a name, address or place.
       type: string
       x-audit-list: shop_kinds
       enum:
@@ -4226,7 +4632,7 @@ components:
           $ref: '#/components/schemas/ConfirmationId'
 
     ChainId:
-      description: Closed list audit/v5/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
+      description: Closed list audit/v6/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
       type: string
       x-audit-list: chains
       enum:
@@ -4506,3 +4912,289 @@ components:
           $ref: '#/components/schemas/Reason'
         confirmation_id:
           $ref: '#/components/schemas/ConfirmationId'
+
+    # ---- Tutorials (admin 0.9.0, M10-T12, ADR 0092) ----
+
+    TutorialMethodId:
+      description: A method of the vocabulary list methods (the same ids as Method in contracts/openapi.yaml). The operator cannot add or rename one.
+      type: string
+      enum: [espresso, moka_pot, v60, chemex, kalita, batch_filter, aeropress, french_press, cold_brew, cezve, siphon, fully_automatic, pod_machine]
+      x-vocabulary: methods
+
+    TutorialStepId:
+      description: A step id of contracts/reference/tutorials.v1.json (lowercase snake_case). The step list is fixed; the operator cannot add one.
+      type: string
+      maxLength: 40
+      pattern: '^[a-z][a-z0-9_]{1,39}$'
+
+    TutorialRevision:
+      description: A tutorial revision. 0 means a method that was never published (the seed shows).
+      type: integer
+      minimum: 0
+      maximum: 1000000
+
+    TutorialText:
+      description: >-
+        One step text in one language, typed by the operator on the admin page
+        (ADR 0092, the seventh exception of invariant 1) and returned to the
+        operator. 1 to 160 Unicode code points, one line, plain text; the
+        server checks it with contracts/lib/tutorial-check.mjs and refuses
+        rather than cleans. The limit is that of
+        contracts/reference/tutorial-rules.v1.json. Taken only by
+        PUT /admin/tutorials/{method_id}/steps/{step_id}.
+      type: string
+      minLength: 1
+      maxLength: 160
+      x-free-text: tutorial
+
+    TutorialTextReason:
+      description: Why a text is refused; the closed list `reasons` of contracts/reference/tutorial-rules.v1.json.
+      type: string
+      x-admin-enum: tutorial_text_reason
+      enum:
+        - empty
+        - too_long
+        - not_nfc
+        - not_trimmed
+        - stray_space
+        - line_break
+        - control_character
+        - bidi_control
+        - forbidden_pattern
+        - number_shape
+        - number_range
+        - number_unit_unclear
+        - number_word
+        - ranges_differ
+        - safety_word_missing
+        - safety_negated
+
+    TutorialTextRefusal:
+      description: >-
+        The 422 answer of a refused save: the reason ids of each language and of
+        the pair (ranges_differ). A list is empty when that part is fine. No
+        text is returned.
+      type: object
+      additionalProperties: false
+      required: [en, de, pair]
+      properties:
+        en:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/TutorialTextReason'
+        de:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/TutorialTextReason'
+        pair:
+          type: array
+          maxItems: 16
+          items:
+            $ref: '#/components/schemas/TutorialTextReason'
+
+    TutorialStepSave:
+      description: The texts of one step in both languages, and the published revision the page saw.
+      type: object
+      additionalProperties: false
+      required: [base_revision, text_en, text_de]
+      properties:
+        base_revision:
+          $ref: '#/components/schemas/TutorialRevision'
+        text_en:
+          $ref: '#/components/schemas/TutorialText'
+        text_de:
+          $ref: '#/components/schemas/TutorialText'
+
+    TutorialPhotoRequest:
+      description: Asks for an upload target for one photo.
+      type: object
+      additionalProperties: false
+      properties:
+        step_id:
+          description: The step the photo is for; left out, the photo is the method's hero picture.
+          $ref: '#/components/schemas/TutorialStepId'
+        photo_id:
+          description: The photo_id the server issued earlier for this upload, to retry it; absent for a new photo.
+          $ref: '#/components/schemas/Id'
+
+    TutorialPublication:
+      description: Publish the draft of the method named in the path.
+      type: object
+      additionalProperties: false
+      required: [expected_revision]
+      properties:
+        expected_revision:
+          $ref: '#/components/schemas/TutorialRevision'
+
+    TutorialPublicationConfirmed:
+      description: Publish the draft of the method named in the path. With the dry run's confirmation_id.
+      type: object
+      additionalProperties: false
+      required: [expected_revision, confirmation_id]
+      properties:
+        expected_revision:
+          $ref: '#/components/schemas/TutorialRevision'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    AdminTutorialSeedStep:
+      description: The shipped text and flag of one step (the seed and the offline fallback).
+      type: object
+      additionalProperties: false
+      required: [step_id, safety, text_en, text_de]
+      properties:
+        step_id:
+          $ref: '#/components/schemas/TutorialStepId'
+        safety:
+          description: Whether the step needs a safety word in each language. Read from the reference file; the operator cannot change it.
+          type: boolean
+        text_en:
+          $ref: '#/components/schemas/TutorialText'
+        text_de:
+          $ref: '#/components/schemas/TutorialText'
+
+    AdminTutorialStep:
+      type: object
+      additionalProperties: false
+      required: [step_id, text_en, text_de]
+      properties:
+        step_id:
+          $ref: '#/components/schemas/TutorialStepId'
+        text_en:
+          $ref: '#/components/schemas/TutorialText'
+        text_de:
+          $ref: '#/components/schemas/TutorialText'
+        photo_id:
+          description: The photo of this step; absent when it has none. A draft photo is read with GET /admin/photos/{photo_id}.
+          $ref: '#/components/schemas/Id'
+
+    AdminTutorialPublished:
+      description: The published state of a method, as GET /tutorials serves it.
+      type: object
+      additionalProperties: false
+      required: [revision, published_at, steps]
+      properties:
+        revision:
+          $ref: '#/components/schemas/TutorialRevision'
+        published_at:
+          $ref: '#/components/schemas/Timestamp'
+        hero_photo_id:
+          description: The operator's hero picture; absent when the picture shipped in the app shows.
+          $ref: '#/components/schemas/Id'
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/AdminTutorialStep'
+
+    AdminTutorialDraft:
+      description: The operator's unpublished working copy of a method, with the published revision it was based on.
+      type: object
+      additionalProperties: false
+      required: [base_revision, steps]
+      properties:
+        base_revision:
+          $ref: '#/components/schemas/TutorialRevision'
+        hero_photo_id:
+          description: The hero picture in the draft; absent when the draft has none.
+          $ref: '#/components/schemas/Id'
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/AdminTutorialStep'
+
+    AdminTutorialMethod:
+      type: object
+      additionalProperties: false
+      required: [method_id, seed]
+      properties:
+        method_id:
+          $ref: '#/components/schemas/TutorialMethodId'
+        seed:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/AdminTutorialSeedStep'
+        published:
+          $ref: '#/components/schemas/AdminTutorialPublished'
+        draft:
+          $ref: '#/components/schemas/AdminTutorialDraft'
+
+    AdminTutorialStepStatus:
+      type: object
+      additionalProperties: false
+      required: [step_id, text_edited, photo_present]
+      properties:
+        step_id:
+          $ref: '#/components/schemas/TutorialStepId'
+        text_edited:
+          description: The text shown (draft over published over seed) differs from the shipped seed text in either language.
+          type: boolean
+        photo_present:
+          description: The state shown has a photo for this step.
+          type: boolean
+
+    AdminTutorialMethodStatus:
+      type: object
+      additionalProperties: false
+      required: [method_id, revision, unpublished_changes, hero_present, steps]
+      properties:
+        method_id:
+          $ref: '#/components/schemas/TutorialMethodId'
+        revision:
+          description: The revision the method was last published at; 0 when never published.
+          $ref: '#/components/schemas/TutorialRevision'
+        unpublished_changes:
+          description: A draft exists and differs from the published state (or from the seed when never published).
+          type: boolean
+        hero_present:
+          description: An operator hero picture is set in the state shown; false means the picture shipped in the app.
+          type: boolean
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/AdminTutorialStepStatus'
+
+    AdminTutorialTotals:
+      type: object
+      additionalProperties: false
+      required: [methods, methods_with_changes, steps, steps_text_edited, steps_with_photo, heroes]
+      properties:
+        methods:
+          $ref: '#/components/schemas/Counter'
+        methods_with_changes:
+          description: Methods with unpublished changes.
+          $ref: '#/components/schemas/Counter'
+        steps:
+          $ref: '#/components/schemas/Counter'
+        steps_text_edited:
+          $ref: '#/components/schemas/Counter'
+        steps_with_photo:
+          $ref: '#/components/schemas/Counter'
+        heroes:
+          description: Methods with an operator hero picture.
+          $ref: '#/components/schemas/Counter'
+
+    AdminTutorialList:
+      type: object
+      additionalProperties: false
+      required: [revision, totals, methods]
+      properties:
+        revision:
+          description: The global revision of the published tutorials (the ETag of GET /tutorials in the app contract).
+          $ref: '#/components/schemas/TutorialRevision'
+        totals:
+          $ref: '#/components/schemas/AdminTutorialTotals'
+        methods:
+          type: array
+          maxItems: 13
+          items:
+            $ref: '#/components/schemas/AdminTutorialMethodStatus'
