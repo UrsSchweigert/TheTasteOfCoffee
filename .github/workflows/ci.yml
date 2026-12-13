@@ -82,6 +82,8 @@ jobs:
             scripts/generate-ios-tutorials.mjs
             scripts/art/tutorials/heroes.v1.json
             contracts/lib/tutorials.mjs
+            contracts/lib/tutorial-check.mjs
+            contracts/reference/tutorial-rules.v1.json
             contracts/reference/recipes.v1.json
             contracts/reference/tutorials.v1.json
             contracts/reference/tutorial-texts.v1.json

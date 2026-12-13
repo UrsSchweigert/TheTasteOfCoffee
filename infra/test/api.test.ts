@@ -53,6 +53,9 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
+  // The tutorial routes of contract 0.34.0 (M10-T12) wait for M10-T18, which wires them (switch dark) and removes these two lines.
+  'GET /tutorials',
+  'GET /tutorial_pictures/{picture_id}',
 ];
 
 function contractOperations(): ContractOperation[] {
