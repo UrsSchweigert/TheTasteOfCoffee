@@ -6878,6 +6878,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
 
 ### M10-T19 Admin page: the Tutorials view, texts
 - status: todo
+- note (lead, 2026-12-14, from the T13 to T17 review): a refused publish is a bare 409 with no reason; the page must check the seed-in-one-language rule live and say why, and the contract text of the publish 409 should list that rule and "nothing to publish".
 - owner: backend-engineer (plain HTML and TypeScript, no framework or third-party script, invariant 7)
 - batch: admin-tutorials
 - depends: M10-T12, M10-T14, M11-T12
@@ -10404,3 +10405,10 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - the three buttons use `.buttonStyle(.prominent)`; the tap targets stay at least 44 pt and the UI tests that tap them still find them (same accessibility ids).
   - a contrast check or test pins that no non-destructive `.borderedProminent` is left in `ios/Cupmark` (an existing script check may be extended).
   - a What's new entry (next free release number).
+
+### M10-T26a Backend and admin: withdraw a published tutorial picture (follow-up of the T13 to T17 review)
+- status: todo (lead, 2026-12-14)
+- owner: backend-engineer
+- batch: with the admin page photos (M10-T20) if it fits
+- why: a picture that a later revision dropped keeps answering 200 on GET /tutorial_pictures/{id} (the pointer item stays, a test pins it, M10-T17). If a photo must come down at once (a face or a brand by mistake), the only take-down today is the global switch, which hides everything.
+- acceptance: an operator-only admin route deletes the pointer item of one picture (no S3 delete needed), audited with the tutorials audit ids; the app route then answers 404 for that id; contract first (admin openapi minor), tests for both.
