@@ -55,17 +55,11 @@ final class TutorialUITests: XCTestCase {
             let app = UITestKit.launch(screen: "shelf", extraArguments: ["-UIPreferredContentSizeCategoryName", size])
             openTheTutorialOfEspresso(in: app)
             try app.performAccessibilityAudit { issue in
-                let element = issue.element
-                print(
-                    "AUDIT-ISSUE tutorial size=\(size)",
-                    "type=\(issue.auditType.rawValue)",
-                    "detail=\(issue.detailedDescription)",
-                    "element=\(element?.elementType.rawValue ?? 0)",
-                    "id=\(element?.identifier ?? "-")",
-                    "label=\(element?.label ?? "-")",
-                    "frame=\(element?.frame ?? .zero)"
-                )
-                return true
+                // Returning true ignores an issue; anything else fails the audit. Only contrast reported on an element
+                // without a frame (SwiftUI's own zero-size nodes, seen on the sheet) is ignored. Every other issue of a
+                // real type fails, including contrast on an element that has a frame.
+                let hasNoFrame = issue.element?.frame == .zero
+                return issue.auditType.contains(.contrast) && hasNoFrame
             }
             app.terminate()
         }

@@ -28,7 +28,6 @@ struct TutorialScreen: View {
                     .font(.headline)
                     .multilineTextAlignment(.center)
                     .padding(.top, 8)
-                    .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("tutorial-method")
                 TabView(selection: pageSelection) {
                     ForEach(Array(content.steps.enumerated()), id: \.offset) { index, step in
@@ -65,8 +64,8 @@ struct TutorialScreen: View {
     /// The step counter (read by VoiceOver) and the dots (hidden from it).
     private var progress: some View {
         VStack(spacing: 6) {
-            let number = String(position.index + 1)
-            let total = String(content.stepCount)
+            let number = (position.index + 1).formatted()
+            let total = content.stepCount.formatted()
             Text(verbatim: L10n.howToStepOf(number, total))
                 .font(.footnote)
                 .secondaryText()

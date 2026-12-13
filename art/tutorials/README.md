@@ -7,7 +7,7 @@ and `scripts/art/README.md`. The AI renders only one placeholder picture per met
 ## Rights statement
 
 The pictures are AI-generated for this project with fal.ai models (`fal-ai/flux/dev`, `fal-ai/flux-pro/kontext`), then resized and
-compressed with Pillow. The prompt asks for no person, no brand or logo and no text; the owner looks at every picture before it ships
+compressed with Pillow for this folder. The app copy in the asset catalogue is resized and compressed with `sips`, not Pillow. The prompt asks for no person, no brand or logo and no text; the owner looks at every picture before it ships
 (M10-T4), and one that shows a person, a brand, a logo or readable text is made again. No third-party work is used as an input image. The
 app draws every word of a tutorial; the pictures contain none.
 

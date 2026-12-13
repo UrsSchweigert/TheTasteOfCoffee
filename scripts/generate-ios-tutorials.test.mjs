@@ -1,7 +1,9 @@
 // Tests of scripts/generate-ios-tutorials.mjs (M10-T7): the hero rule, the catalogue edit and that the committed files are current.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { buildModel, buildOutputs, catalogueEntries, insertTutorialEntries, renderSwift, CATALOG_FILE, HEROES_FILE, SWIFT_FILE } from './generate-ios-tutorials.mjs';
 import { checkTutorials, loadRecipes, loadTutorials, loadTutorialTexts } from '../contracts/lib/tutorials.mjs';
 import { loadVocabulary } from '../contracts/lib/vocabulary.mjs';
@@ -49,6 +51,18 @@ test('the Swift file lists every step key once and the hero of every method', ()
   assert.equal(keys.length, new Set(keys).size);
   assert.equal(keys.length, model.reduce((sum, m) => sum + m.steps.length, 0));
   for (const m of model) assert.ok(swift.includes(`"${m.method}": "${m.hero}"`), m.method);
+});
+
+test('every hero has its imageset with a catalogue entry and a JPG in the asset catalogue', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const assets = join(root, 'ios', 'Cupmark', 'Assets.xcassets');
+  const model = buildModel({ file, texts, vocabulary, recipes, heroes });
+  assert.equal(model.length, 13);
+  for (const m of model) {
+    const set = join(assets, `${m.hero}.imageset`);
+    assert.ok(existsSync(join(set, 'Contents.json')), `${m.hero}: Contents.json`);
+    assert.ok(existsSync(join(set, `${m.hero}.jpg`)), `${m.hero}: jpg`);
+  }
 });
 
 test('the committed Swift file and the catalogue entries are up to date', () => {
