@@ -6845,7 +6845,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests: draft not visible, 304, switch off, a method never published is absent (the app falls back to its shipped content), no per-user value in logs, response size for 13 methods of 8 steps in 160-character texts stays under 50 KB.
 
 ### M10-T16 Backend: the admin routes for tutorial photos
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: backend-tutorials
 - depends: M10-T13

@@ -18,7 +18,22 @@ const only = (pattern: RegExp, allowed: readonly string[]): void => {
 
 describe('the tutorial store', () => {
   it('is the only module that builds a tutorial item key (and the key builders)', () => {
-    only(/\btutorial(?:Published|Draft|Revision|Counter|Picture|Confirmation|Upload)Key\b/, ['repository/keys.ts', 'repository/tutorial-store.ts']);
+    only(/\btutorial(?:Published|Draft|Revision|Counter|Picture|Confirmation)Key\b/, ['repository/keys.ts', 'repository/tutorial-store.ts']);
+    // The one read of an upload item (does the photo exist and is it complete) is for the operator's photo route.
+    only(/\btutorialUploadKey\b/, ['repository/keys.ts', 'repository/tutorial-photo-read.ts', 'repository/tutorial-store.ts']);
+  });
+
+  it('only the tutorial photo store and the operator\'s photo reader know the tutorial/ prefix; no app route reads it except the published-only picture route', () => {
+    only(/\btutorialPhotoKey\b|\bTUTORIAL_PREFIX\b|['"`]tutorial\//, ['images/admin-photo-store.ts', 'images/tutorial-photo-store.ts']);
+    for (const name of ['api/router.ts', 'handlers/api.ts', 'handlers/pictures.ts', 'api/catalogue-images.ts', 'api/catalogue-pictures.ts', 'handlers/admin-read.ts', 'handlers/admin-write.ts', 'handlers/admin-capture.ts']) {
+      expect(code(join(SRC, name)), name).not.toMatch(/tutorial-photo-store|TutorialPhotoStore|TutorialPictureReader|getTutorialPhoto/);
+    }
+  });
+
+  it('the operator\'s read Lambda reads the upload item only: no tutorial write code in its files', () => {
+    for (const name of ['repository/tutorial-photo-read.ts', 'handlers/admin-read.ts']) {
+      expect(code(join(SRC, name)), name).not.toMatch(/PutCommand|UpdateCommand|DeleteCommand|TransactWriteCommand|BatchWriteCommand|tutorial-store|TutorialStore/);
+    }
   });
 
   it('reads the limits, the safety words and the step lists from contracts/ and keeps no list of its own', () => {

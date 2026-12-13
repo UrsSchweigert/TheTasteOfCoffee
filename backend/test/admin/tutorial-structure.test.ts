@@ -5,7 +5,7 @@ import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { describe, expect, it } from 'vitest';
-import { TUTORIAL_OPERATIONS } from '../../src/admin/tutorial-api.ts';
+import { TUTORIAL_OPERATIONS, TUTORIAL_ROUTES } from '../../src/admin/tutorial-api.ts';
 
 const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'src');
 const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
@@ -60,10 +60,21 @@ describe('the routes are those of the admin contract', () => {
     Object.entries(item).flatMap(([method, operation]) => (operation.operationId === undefined ? [] : [{ path, method: method.toUpperCase(), id: operation.operationId }])),
   );
 
-  it('serves exactly the tutorial operations of the contract that have landed, each under its path and method', () => {
-    for (const id of TUTORIAL_OPERATIONS) expect(operations.find((operation) => operation.id === id), id).toBeDefined();
-    const declared = operations.filter((operation) => operation.path.startsWith('/admin/tutorials')).map((operation) => operation.id);
-    const later = ['adminCreateTutorialPhoto', 'adminCompleteTutorialPhoto', 'adminRemoveTutorialStepPhoto', 'adminRemoveTutorialHeroPhoto'];
-    expect([...TUTORIAL_OPERATIONS, ...later].sort()).toEqual([...declared].sort());
+  it('serves exactly the tutorial operations of the contract, each under its own path and method', () => {
+    const declared = operations.filter((operation) => operation.path.startsWith('/admin/tutorials'));
+    expect([...TUTORIAL_OPERATIONS].sort()).toEqual(declared.map((operation) => operation.id).sort());
+    for (const route of TUTORIAL_ROUTES) {
+      const found = declared.find((operation) => operation.id === route.operation);
+      expect(found?.method, route.operation).toBe(route.method);
+      // The contract's path template as the route's pattern: every {parameter} is one path part.
+      const template = (found?.path ?? '').replace(/\{[a-z_]+\}/g, '([^/]{1,64})');
+      expect(route.pattern.source.replace(/\\\//g, '/'), route.operation).toBe(`^${template}$`);
+    }
+  });
+
+  it('every route that changes something is behind the operator check and says so in the contract (own-record writes have no dry run, publish has one)', () => {
+    const writes = operations.filter((operation) => operation.path.startsWith('/admin/tutorials') && operation.method !== 'GET').map((operation) => operation.id);
+    expect(writes).toHaveLength(8);
+    expect(operations.filter((operation) => operation.id.endsWith('DryRun') && operation.path.startsWith('/admin/tutorials')).map((operation) => operation.id)).toEqual(['adminPublishTutorialDryRun']);
   });
 });

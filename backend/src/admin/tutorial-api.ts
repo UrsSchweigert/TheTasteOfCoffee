@@ -8,6 +8,14 @@
 //   DELETE /admin/tutorials/{method_id}/draft                     throw the draft away
 //   POST   /admin/tutorials/{method_id}/publication/dry_run       what a publish would change (counts only)
 //   POST   /admin/tutorials/{method_id}/publication               publish the draft as the next revision, with the dry run's confirmation
+//   POST   /admin/tutorials/{method_id}/photos                    a presigned POST for one photo of a step, or of the hero (no step_id)
+//   POST   /admin/tutorials/{method_id}/photos/{photo_id}/complete check, strip, store under tutorial/, set in the draft
+//   DELETE /admin/tutorials/{method_id}/steps/{step_id}/photo     unlink a step's photo in the draft (no object is deleted)
+//   DELETE /admin/tutorials/{method_id}/hero_photo                unlink the hero picture in the draft
+//
+// A photo goes to the staging key by the page's own presigned POST; on `complete` the server reads that object, checks that it
+// is a JPEG of at most 2048 pixels a side, strips all metadata with images/jpeg.ts, writes only the stripped copy to
+// `tutorial/<photo_id>.jpg` (never the raw object) and only then sets the id in the draft. Nothing here deletes an object.
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
@@ -29,23 +37,31 @@ import {
   AdminTutorialListSchema,
   AdminTutorialMethodSchema,
   AppliedSchema,
+  CapturePhotoUploadSchema,
   DryRunSchema,
+  IdSchema,
+  TutorialPhotoRequestSchema,
   TutorialPublicationConfirmedSchema,
   TutorialPublicationSchema,
   TutorialRevisionSchema,
   TutorialStepIdSchema,
   TutorialTextRefusalSchema,
 } from '../generated/admin.ts';
+import { jpegDimensions, stripJpeg } from '../images/jpeg.ts';
+import { MAX_TUTORIAL_PHOTO_EDGE, MAX_TUTORIAL_PICTURE_BYTES } from '../images/tutorial-photo-store.ts';
+import type { TutorialPhotoStore } from '../images/tutorial-photo-store.ts';
 import type { TutorialStore } from '../repository/tutorial-store.ts';
 import type { MethodTutorial } from '../tutorials/state.ts';
 import { baselineOf, differenceOf, hasDifference, seedSteps, shownOf } from '../tutorials/state.ts';
 import { operatorFromEvent } from './operator.ts';
 
 /** What the routes need of the table: the admin side of the tutorial store. A fake of it is enough for the route tests. */
-export type TutorialAdminStore = Pick<TutorialStore, 'readMethod' | 'listMethods' | 'saveStep' | 'discardDraft' | 'dryRunPublish' | 'publish'>;
+export type TutorialAdminStore = Pick<TutorialStore, 'readMethod' | 'listMethods' | 'saveStep' | 'discardDraft' | 'dryRunPublish' | 'publish' | 'clearPhoto' | 'issueUpload' | 'findUpload' | 'completeUpload'>;
 
 export interface AdminTutorialDependencies {
   readonly store: TutorialAdminStore;
+  /** The photo bucket. Absent: the photo routes answer 500 (the text routes work). */
+  readonly photos?: TutorialPhotoStore | undefined;
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
   /** One structured line per request. */
@@ -210,6 +226,74 @@ async function publish({ event, deps, operator, params }: RouteContext): Promise
   return reply(AppliedSchema, { audit_id: result.auditId });
 }
 
+// ---- photos (M10-T16) ----
+
+const photoIdParam = (value: string | undefined): string | undefined => {
+  const parsed = IdSchema.safeParse(value);
+  return parsed.success ? parsed.data : undefined;
+};
+
+async function createPhoto({ event, deps, params }: RouteContext): Promise<Outcome> {
+  const method = methodParam(params[0]);
+  if (method === undefined || parseQuery(event, []) === undefined) return bad();
+  const body = parseJsonBody(event, TutorialPhotoRequestSchema);
+  if (body === undefined) return bad();
+  const { photos } = deps;
+  if (photos === undefined) return { result: empty(500), error: 'PhotoBucketNotConfigured' };
+  const issued = await deps.store.issueUpload(method, { stepId: body.step_id, photoId: body.photo_id }, (photoId, issuedAt) => photos.presignUpload(photoId, issuedAt));
+  if (issued.kind === 'not_found') return notFound();
+  if (issued.kind === 'refused') return conflict('TutorialPhotoComplete');
+  if (issued.kind === 'unavailable') return { result: empty(500), error: 'UploadTargetInvalid' };
+  const parsed = CapturePhotoUploadSchema.safeParse(issued.value);
+  return parsed.success ? { result: json(201, parsed.data) } : { result: empty(500), error: 'ResponseInvalid' };
+}
+
+async function completePhoto({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
+  const method = methodParam(params[0]);
+  const photoId = photoIdParam(params[1]);
+  if (method === undefined || photoId === undefined || parseQuery(event, []) === undefined || !hasNoBody(event)) return bad();
+  const { photos } = deps;
+  if (photos === undefined) return { result: empty(500), error: 'PhotoBucketNotConfigured' };
+  const found = await deps.store.findUpload(method, photoId);
+  if (found.kind === 'not_found') return notFound();
+  // A repeat of a finished completion changes nothing and answers the method as it is.
+  if (found.state === 'complete') {
+    const current = await deps.store.readMethod(method);
+    return current === undefined ? notFound() : reply(AdminTutorialMethodSchema, methodBody(current));
+  }
+  const upload = await photos.getUpload(photoId);
+  if (upload.kind === 'missing') return conflict('UploadMissing');
+  if (upload.kind === 'too_large') return conflict('UploadTooLarge');
+  // The stripped copy is the only thing written under tutorial/; a file that is not an acceptable JPEG writes nothing.
+  const stripped = stripJpeg(upload.bytes);
+  if (stripped === undefined) return conflict('UploadNotJpeg');
+  const size = jpegDimensions(stripped);
+  if (size === undefined || Math.max(size.width, size.height) > MAX_TUTORIAL_PHOTO_EDGE) return conflict('UploadTooBig');
+  if (stripped.byteLength > MAX_TUTORIAL_PICTURE_BYTES) return conflict('UploadTooLarge');
+  await photos.putTutorialPhoto(photoId, stripped);
+  const written = await deps.store.completeUpload(operator, method, photoId);
+  if (written.kind === 'not_found') return notFound();
+  if (written.kind !== 'ok') return conflict('TutorialRevisionStale');
+  return reply(AdminTutorialMethodSchema, methodBody(written.method));
+}
+
+async function removeStepPhoto({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
+  const method = methodParam(params[0]);
+  const step = stepParam(params[1]);
+  if (method === undefined || step === undefined || parseQuery(event, []) === undefined || !hasNoBody(event)) return bad();
+  const written = await deps.store.clearPhoto(operator, method, { stepId: step });
+  if (written.kind === 'not_found') return notFound();
+  return written.kind === 'ok' ? reply(AdminTutorialMethodSchema, methodBody(written.method)) : conflict('TutorialRevisionStale');
+}
+
+async function removeHeroPhoto({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
+  const method = methodParam(params[0]);
+  if (method === undefined || parseQuery(event, []) === undefined || !hasNoBody(event)) return bad();
+  const written = await deps.store.clearPhoto(operator, method, {});
+  if (written.kind === 'not_found') return notFound();
+  return written.kind === 'ok' ? reply(AdminTutorialMethodSchema, methodBody(written.method)) : conflict('TutorialRevisionStale');
+}
+
 interface Route {
   readonly operation: string;
   readonly method: 'GET' | 'PUT' | 'POST' | 'DELETE';
@@ -226,10 +310,17 @@ const ROUTES: readonly Route[] = [
   { operation: 'adminDiscardTutorialDraft', method: 'DELETE', pattern: new RegExp(`^/admin/tutorials/${PART}/draft$`), handle: discardDraft },
   { operation: 'adminPublishTutorialDryRun', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/publication/dry_run$`), handle: dryRun },
   { operation: 'adminPublishTutorial', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/publication$`), handle: publish },
+  { operation: 'adminCreateTutorialPhoto', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/photos$`), handle: createPhoto },
+  { operation: 'adminCompleteTutorialPhoto', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/photos/${PART}/complete$`), handle: completePhoto },
+  { operation: 'adminRemoveTutorialStepPhoto', method: 'DELETE', pattern: new RegExp(`^/admin/tutorials/${PART}/steps/${PART}/photo$`), handle: removeStepPhoto },
+  { operation: 'adminRemoveTutorialHeroPhoto', method: 'DELETE', pattern: new RegExp(`^/admin/tutorials/${PART}/hero_photo$`), handle: removeHeroPhoto },
 ];
 
 /** The routes' operation ids, for the structural tests. */
 export const TUTORIAL_OPERATIONS: readonly string[] = ROUTES.map((route) => route.operation);
+
+/** Each route's operation id, method and path pattern, for the structural tests (they are compared with the contract's paths). */
+export const TUTORIAL_ROUTES: readonly { readonly operation: string; readonly method: string; readonly pattern: RegExp }[] = ROUTES;
 
 function errorName(error: unknown): string {
   return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';

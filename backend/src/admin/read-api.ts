@@ -81,6 +81,8 @@ export interface AdminReadDependencies {
   readonly curated?: CuratedReadStore | undefined;
   /** The photo bucket, for `GET /admin/photos/{photo_id}` (M8-T10). */
   readonly photos?: AdminPhotoReader | undefined;
+  /** Whether a tutorial photo exists, so `GET /admin/photos/{photo_id}` also reads `tutorial/` (M10-T16; ADR 0092 point 5). Absent: tutorial photos are not served. */
+  readonly tutorials?: { readonly hasUploadedPhoto: (photoId: string) => Promise<boolean> } | undefined;
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
   /** One structured line per request. */
@@ -332,15 +334,17 @@ async function listCuratedEntries(context: RouteContext): Promise<Outcome> {
   return ok(AdminCuratedEntryPageSchema, pageBody(await curated.listEntries({ ...paging, makerId })));
 }
 
-/** The stored, stripped JPEG of a submission's photo, of a label photo of a bean still in review, or of a curated picture. */
+/** The stored, stripped JPEG of a submission's photo, of a label photo of a bean still in review, of a curated picture, or of a tutorial photo (draft or published). */
 async function getPhoto(context: RouteContext): Promise<Outcome> {
-  const { curated, photos } = context.deps;
-  if (curated === undefined || photos === undefined) return { result: empty(404) };
+  const { curated, photos, tutorials } = context.deps;
+  if (photos === undefined || (curated === undefined && tutorials === undefined)) return { result: empty(404) };
   const photoId = parseParam(IdSchema, context.param);
   if (photoId === undefined || parseQuery(context.event, []) === undefined) return bad();
-  const found = await curated.findPhoto(photoId);
-  if (found === undefined) return { result: empty(404) };
-  const read = await photos.read(found.kind, photoId);
+  // A submission's, a label or a curated picture first; then a tutorial photo that was uploaded and completed, draft or published.
+  const found = await curated?.findPhoto(photoId);
+  const kind = found?.kind ?? ((await tutorials?.hasUploadedPhoto(photoId)) === true ? 'tutorial' : undefined);
+  if (kind === undefined) return { result: empty(404) };
+  const read = await photos.read(kind, photoId);
   if (read.kind === 'missing') return { result: empty(404) };
   if (read.kind === 'too_large') return { result: empty(404), error: 'AdminPhotoTooLarge' };
   const bytes = read.bytes;

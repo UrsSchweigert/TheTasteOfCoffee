@@ -5,11 +5,13 @@
 // API. TABLE_NAME names the table, OPERATOR_CLIENT_ID is the operator app client; without either, every request fails closed
 // (500 and 403). The infra wiring and the role are a follow-up task (M10-T18).
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { S3Client } from '@aws-sdk/client-s3';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import type { APIGatewayProxyEventV2WithJWTAuthorizer, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { empty } from '../api/http.ts';
 import { OPERATOR_CLIENT_ENV } from '../admin/operator.ts';
 import { createAdminTutorialApi } from '../admin/tutorial-api.ts';
+import { s3TutorialPhotoStore } from '../images/tutorial-photo-store.ts';
 import { TutorialStore } from '../repository/tutorial-store.ts';
 
 /** The same variable name as the API's (src/api/config.ts, not imported: that file pulls the SSM client into this bundle). */
@@ -23,6 +25,7 @@ function build(): typeof api {
   const client = DynamoDBDocumentClient.from(new DynamoDBClient({}));
   return createAdminTutorialApi({
     store: new TutorialStore({ client, tableName }),
+    photos: s3TutorialPhotoStore(new S3Client({}), process.env.PHOTO_BUCKET),
     operatorClientId: process.env[OPERATOR_CLIENT_ENV],
     log: (entry) => {
       console.log(JSON.stringify(entry));

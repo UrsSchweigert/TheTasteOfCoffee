@@ -4,7 +4,7 @@
 // - Keys are built here from a validated ULID only, never from a request:
 //   `contributions/<photoId>.jpg` (a trusted contributor's stripped photo; the lifecycle rule of M8-T15
 //   expires it after 180 days as a backstop), `labels/<photoId>.jpg` (a label photo, ADR 0016) and
-//   `catalogue/<imageId>.jpg` (a curated picture, ADR 0011).
+//   `catalogue/<imageId>.jpg` (a curated picture, ADR 0011) and `tutorial/<photoId>.jpg` (a tutorial photo, ADR 0092; read only).
 // - Writing is one thing only: a promoted photo's stripped bytes under a new image id in `catalogue/` (M8-T11). infra's
 //   admin write function needs PutObject on `catalogue/*` for it (M8-T15).
 // - Reading is by kind, which the caller found out from the table: a label photo is read only when its
@@ -20,6 +20,7 @@ import { IdSchema } from '../generated/contract.ts';
 import { catalogueImageKey, isOwnBucketName, MAX_CATALOGUE_IMAGE_BYTES } from './catalogue-store.ts';
 import { labelKey } from './label-photo-store.ts';
 import { deleteAllVersionsOf } from './photo-deletion-store.ts';
+import { tutorialPhotoKey } from './tutorial-photo-store.ts';
 
 /** Prefix of a contributor's stripped photos; equal to infra's lifecycle rule and grants. */
 export const CONTRIBUTION_PREFIX = 'contributions/';
@@ -28,7 +29,8 @@ export const MAX_ADMIN_PHOTO_BYTES = 4 * 1024 * 1024;
 /** Deadline of reading one photo. */
 export const ADMIN_PHOTO_READ_TIMEOUT_MS = 4000;
 
-export type PhotoKind = 'contribution' | 'label' | 'curated';
+/** `tutorial`: a tutorial photo or hero picture, in a draft or published (ADR 0092 point 5; stripped copy under `tutorial/`). */
+export type PhotoKind = 'contribution' | 'label' | 'curated' | 'tutorial';
 
 export class CuratedPictureTooLargeError extends Error {
   public override readonly name = 'CuratedPictureTooLargeError';
@@ -76,6 +78,8 @@ function keyOf(kind: PhotoKind, photoId: string): string {
       return labelKey(photoId);
     case 'curated':
       return catalogueImageKey(photoId);
+    case 'tutorial':
+      return tutorialPhotoKey(photoId);
   }
 }
 

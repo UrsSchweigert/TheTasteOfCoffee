@@ -15,6 +15,7 @@ import { createAdminReadApi } from '../admin/read-api.ts';
 import { adminPhotoStoreFromEnvironment } from '../images/admin-photo-store.ts';
 import { AdminRepository } from '../repository/admin-repository.ts';
 import { CuratedStore } from '../repository/curated-store.ts';
+import { hasUploadedTutorialPhoto } from '../repository/tutorial-photo-read.ts';
 import { listUnverifiedBeans } from '../repository/unverified-beans-read.ts';
 
 /** The same variable name as the API's (src/api/config.ts, not imported: that file pulls the SSM client into this bundle). */
@@ -37,6 +38,8 @@ function build(): typeof api {
       listUnverifiedBeans: (options) => listUnverifiedBeans(client, tableName, options),
     },
     photos: adminPhotoStoreFromEnvironment(process.env.PHOTO_BUCKET),
+    // Tutorial photos of the operator, draft or published (M10-T16): a read of the upload item only.
+    tutorials: { hasUploadedPhoto: (photoId) => hasUploadedTutorialPhoto(client, tableName, photoId) },
     operatorClientId: process.env[OPERATOR_CLIENT_ENV],
     log: (entry) => {
       console.log(JSON.stringify(entry));
