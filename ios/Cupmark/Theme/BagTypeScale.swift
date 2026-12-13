@@ -15,6 +15,10 @@ enum BagTypeScale {
     static let uiStyles: (name: UIFont.TextStyle, sectionTitle: UIFont.TextStyle, text: UIFont.TextStyle) = (.title1, .title3, .subheadline)
 
     static var name: Font { Theme.titleFont(nameStyle) }
+    /// The longest bag name fits in two lines: the name shrinks to this share of its size before it would be cut (M14-T75).
+    /// Dynamic Type still sets the size; the floor keeps it readable.
+    static let nameLineLimit = 2
+    static let nameMinimumScale: CGFloat = 0.6
     static var text: Font { .system(textStyle) }
 
     /// A header's title style: its own, else the screen's (`bagTypeHierarchy()`), else `.title2`.

@@ -124,16 +124,20 @@ struct BagScreen: View {
     @State private var neighbours = BagNeighbours()
     @State private var motion = BagTurnMotion()
     @State private var screenSize: CGSize = .zero
+    /// A bag is about to be made primary on this screen (M14-T74); the title screen holds its order until it is back.
+    private let onMakingPrimary: @MainActor (UUID) -> Void
 
     init(
         store: AccountStore,
         bag: UUID,
         vocabulary: VocabularyStore,
-        language: VocabularyLanguage
+        language: VocabularyLanguage,
+        onMakingPrimary: @escaping @MainActor (UUID) -> Void = { _ in }
     ) {
         self.store = store
         self.vocabulary = vocabulary
         self.language = language
+        self.onMakingPrimary = onMakingPrimary
         _bag = State(initialValue: bag)
     }
 
@@ -146,7 +150,8 @@ struct BagScreen: View {
                     mode: .edit(page),
                     vocabulary: vocabulary,
                     language: language,
-                    paging: BagPaging(neighbours: neighbours, isShown: page == bag, screen: screenSize, motion: motion, turn: turn)
+                    paging: BagPaging(neighbours: neighbours, isShown: page == bag, screen: screenSize, motion: motion, turn: turn),
+                    onMakingPrimary: onMakingPrimary
                 )
                 .modifier(BagPagePlace(motion: motion, isShown: page == bag))
             }

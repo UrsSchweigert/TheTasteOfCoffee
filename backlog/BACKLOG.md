@@ -10136,6 +10136,45 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The grain is in the silhouette, drifts with an endless animation and stays still under Reduce Motion; no colour literal outside `Theme.swift` (`scripts/check-ios-colours.mjs`); `ThemeArtTests` counts the grain in the art sizes.
   - Release note 21 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
 
+### M14-T74 iOS: a bag set as primary on its own screen moves to the first place on the title screen
+- status: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; the Mac run on the merged tree (with `origin/main` efa1aeaf): build, `CupmarkTests` 2587 passed (StoreKitTestSessionTests skipped: it hangs, two minutes each), UI classes of the Home, Shelf and bag screens 70 passed, 0 failed; waits for the reviewer and the owner's phone check). Release note 23.
+- owner: ios-engineer
+- batch: ios-shelf-2
+- depends: M2-T178 (the bag screen's "Set as primary"), M2-T153 (the carousel goes to the first page), M14-T64 (the select and scroll mechanism)
+- implements: owner's phone finding of 2026-12-12/13: after "Set as primary" on the bag screen, the screen closed and the title screen already showed the bag in the first place, with no movement.
+- notes: (1) Cause: the store's save reloads the title screen while the bag screen is still on top (`reloadHome`), so the carousel's reorder ran unseen behind it. (2) `ShelfEntryEditorScreen` tells its `BagScreen` owner (`onMakingPrimary`) before the write; `ShelfScreen.holdHomeOrder` keeps the rows the carousel showed (`PrimaryHold`), and `reloadHome` does not update the carousel while the hold is set. The carousel shows the held rows. (3) On return (`isOnScreen` true), `releasePrimaryHold`: when the bag is first now (`HomeCarouselModel.isMoved`), the shelf scrolls into view (`BagBurst.scrollDuration`, at once under Reduce Motion), then `HomeCarouselModel.showPrimary` and `update` move the tile (or the page slides there from another page, without a second motion, as `makePrimary`). The selection follows the bag, so the carousel is on page 0. No burst and no haptic on this path. (4) Without a move (the write failed, or the bag was first already) the hold is only released. (5) The order itself (`ShelfOrder`, `moveShelfEntry(_:to: 0)`) is unchanged.
+- acceptance:
+  - A bag made primary on its screen is the first tile when the title screen is back, and Add Brew opens with it: UI test `BagOrderUITests.testSetAsPrimaryInTheTopBoxMakesTheBagTheFirstOne` (extended in this batch only where needed).
+  - From the first page the tile slides (`reorderCount` +1); from another page the page slides and the tiles do not reorder on top: `HomeScreenTests` (`testAPrimaryBagOnTheFirstPageSlidesItsTile`, `testAPrimaryBagFromAnotherPageSlidesThePageWithoutAReorder`, `testAMovedBagIsOneThatIsFirstNowAndWasNot`).
+  - Reduce Motion: the move is at once, no scroll animation (code path; the animation itself is not asserted by a test).
+  - Not verified on a Mac: the animation's look on the phone (owner's check).
+
+### M14-T75 iOS: a long bag name fits in two lines (it shrinks before it is cut)
+- status: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; `BagTitleFitUITests` passed on the Mac after the fixture fix; waits for the reviewer and the owner's phone check). Release note 23.
+- owner: ios-engineer
+- batch: ios-shelf-2
+- depends: none
+- implements: owner's phone finding of 2026-12-12/13: a long bag name ran on over many lines on the bag screen.
+- notes: `BagTypeScale.nameLineLimit` (2) and `BagTypeScale.nameMinimumScale` (0.6). The bag screen's name (`BagHeader`) and the photo viewer's title (`BrewPhotoViewerScreen`) use `lineLimit` and `minimumScaleFactor`, and no longer `fixedSize`, so the text shrinks to fit two lines before it is cut. Dynamic Type still sets the size; the floor is 60 % of it. VoiceOver reads the full name (the label is unchanged). The Home bag labels already wrapped to two lines with a scale (`BagFigure`, M14-T60 era) and are unchanged. The fixture `-CupmarkUITestLongBagName` gives the first bag the longest own name the app takes, 39 characters (`UITestFixtures.longBagName`; the limit of an own name is 40, `BagTextRules.maxCharacters`; a longer fixture was refused by the store and the shelf never loaded).
+- acceptance:
+  - Constants and the two uses in the source: `BagTypeScaleTests` (`testALongNameIsTwoLinesAndShrinksToAFloorBeforeItIsCut`, `testTheBagNameAndTheViewerTitleUseTheTwoLineRule`).
+  - UI test `BagTitleFitUITests.testALongBagNameStaysInTwoLinesOnTheBagScreen`: the name's frame is at most 2.5 title lines high at the default size, and its label is the whole name.
+  - Not verified on a Mac in this session unless run; the owner's check at the largest Dynamic Type sizes.
+
+### M14-T76 iOS: the title screen's cold start: placeholder cards with a shimmer, no wait for pictures, and the cold start timed in the log
+- status: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; measurements in the notes; waits for the reviewer and the owner's phone check). Release note 23.
+- owner: ios-engineer
+- batch: ios-shelf-2
+- depends: M14-T48 (the loading gate), M14-T60 (the pop-in of a bag whose look is made after it is shown)
+- implements: owner's phone finding of 2026-12-12/13: on a cold start the parts of the title screen load one after another and leave empty space.
+- notes: (1) Reading (the awaits before the first draw): the top waits for the store read (synchronous in `onAppear`) and the cached entitlement (`trialBanner.reload`); the group (nearby, "New today", the community strip) waits for every section or the 1.5 s time limit (`HomeLoadGate`). Community waited for the picture reads and the looks of its bags before it reported (`preloadLooks`); it now reports once its bags are in, and the looks are made behind them (`Task`, the pop-in of M14-T60 shows each look when it is ready). (2) Placeholders: `HomePlaceholder` was an empty row of the section's final height; it is now `SkeletonCard` (`Theme.swift`), a `Surface` card of that height with a `Theme.busy` shimmer sweeping across it every `BagPopInTiming.shimmerPeriod` (1.6 s). Still under Reduce Motion (no sweep). Only while a section is loading (the phase `placeholder`); a collapsed or empty section shows nothing. Decorative, hidden from VoiceOver. (3) Timing: `HomeLoadTiming` (unified log, category `HomeLoad`, info level): each section's first answer and the group's opening, in milliseconds from the gate's creation (the cold start of the title screen). Nothing is stored or sent. Read with `xcrun simctl spawn booted log show --predicate 'category == "HomeLoad"'` on a simulator run.
+- measurements: not captured in this session. The `HomeLoad` lines were written by the simulator runs of `HomeLoadUITests` (passed), but `log show` on the Mac and in the simulator returned no lines for the category, so no numbers are reported. To read them: Console.app on a run, or `log show --info --predicate 'category == "HomeLoad"'` on the Mac while a simulator run is up. Open for the next run.
+- acceptance:
+  - The community section does not wait for its pictures: `HomeScreenTests`/`HomeLoadGateTests` unchanged (the gate's own rules are unchanged); the code path is in `ShelfScreen.loadCommunity`.
+  - The gate's rules (held, together, time limit, late sections) are unchanged: `HomeLoadGateTests`.
+  - UI tests `HomeLoadUITests` (the sections appear together and stay still) keep passing on the Mac.
+  - Reduce Motion: a still placeholder card, no movement (code path, `HomePlaceholder`).
+
 ### M14-T65 iOS: bring the colour back into the roast photos of the 'Roasters near you' and coffee shop tiles on Home
 - status: needs-mac-verification (branch `task/m14-t65-nearby-colour`, PR 607). On the Mac on 2026-12-13, on a dedicated simulator: `NearbyUITests`, `RoastersNearMeUITests` and `HomeColumnUITests` 24 of 24 passed; `CupmarkTests` 2587 executed, 5 skipped, 0 failures, with `StoreKitTestSessionTests` skipped (it hung in an earlier run). The smoke set and the device check remain. Release note 22.
 - owner: ios-engineer
@@ -10149,9 +10188,64 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The tile keeps its size and its text keeps its place; the existing `NearbyUITests`, `RoastersNearMeUITests` and `HomeColumnUITests` frame checks pass (equal heights, the column start, the 44 pt target).
   - Colours and shadows only in `Theme.swift`; no colour literal in `Nearby/` (`scripts/check-ios-colours.mjs`).
   - Release note 22 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
+### M14-T66 BUG iOS: Add Brew always uses the primary coffee, not the bag at the first place of the scrolled page
+- status: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; the unit tests of `HomeScreenTests`, `BagChoiceTests` and the brew UI tests are run in the batch's Mac run). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: none
+- implements: owner's phone check 2026-12-12: the title screen's "Add Brew" brewed on the bag at the first place of the page the carousel showed, not on the primary coffee (the first bag of the shelf, "Set as primary").
+- notes: (1) Cause: `HomeCarouselModel.brewTargetBagID` returned the selected tile first (ADR 0074 a and ADR 0041: "a bag the user scrolled to stays the one Add Brew uses"), then the first bag. The selected page's first bag won. (2) Fix (owner's decision, 2026-12-13, addendum to ADR 0074 a and ADR 0041): Add Brew always uses the primary bag, the first bag of the shelf; scrolling the carousel only moves the tiles. The Add Brew pill's second line and its VoiceOver label name that same bag, so the pill and the form agree. (3) The repeat-brew path keeps its taps: Add Brew, Save, last rating, Save (4 taps, ADR 0074 a). (4) `BrewBagChoiceScreen` is for the brew, not the carousel; "Set as primary" is unchanged.
+- acceptance:
+  - With a primary bag that is not on the selected page, Add Brew (and its label) names the primary bag: `HomeScreenTests.testAddBrewIsForThePrimaryBagWhenItIsNotTheFirstTileOnItsPage`, `testAddBrewIsAlwaysForThePrimaryBagNotTheScrolledToOne`, `testAddBrewStaysOnThePrimaryBagOnEveryPage`.
+  - The bag choice and the reorder tests keep their meaning under the new rule: `BagChoiceTests` (one assertion updated to the primary bag), `ShelfOrderTests` and `HomeShelfGesturesTests` (unchanged, still hold).
+  - No tap is added to the repeat-brew path: `BrewPathUITests.testAddBrewSaveLastRatingSaveIsFourTapsAndStoresTheEarlierNumbers` stays green.
+  - A UI test on a shelf with more than three tiles (a second carousel page) is not in this batch: the `shelf` fixture has two bags, so it needs a new fixture (follow-up). The unit tests cover the paged rule.
+  - Release note 22.
+
+### M14-T67 iOS: the bag choice of a brew draws the labelled bags, as on the shelf
+- status: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; the unit tests `BrewBagChoiceFigureTests` and the `FinishedBagsUITests` choice tests are run in the batch's Mac run). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: M14-T60, M14-T63 (the bag pop-in, done as needs-mac-verification), M14-T59 (the look cache)
+- implements: owner's phone check 2026-12-12: "choose another bag" on the Add Brew screen listed plain bags with no label and no photo.
+- notes: (1) Each card is `BagGraphicView` (the shelf's `BagFigure`, with `title` and `score`), at a bag width of 104 pt (scaled with the text, at most 128 pt), with the look, the whole picture and the pop-in of the bag from `store.bagLookLibrary` (`look(of:)`, `photo(of:)`, `popIn(of:marker:)`). Nothing is made again: the looks already in memory are drawn at once. (2) A bag with no look yet is made by `refresh(_:client:first:)` on appear, as the shelf does, so the pop-in ghost applies. (3) Pure helper `BrewBagChoiceFigure.choice(for:look:)`; the card keeps its button, its VoiceOver label (name and score), its selected trait and `brew-bag-choice`. (4) The card's bag is decorative; the label is read from the button.
+- acceptance:
+  - A bag with a look in memory is drawn as that look, and a bag without one as the shelf's stock art for its id: `BrewBagChoiceFigureTests`.
+  - The label and picture are the shelf's layers for the same look (`BagFigureComposition` equal): `testTheLabelOfALookWithAFrontAndAScoreIsThePhotoLabelAsOnTheShelf`.
+  - The cards draw `BagGraphicView` from the library and make missing looks: `testTheCardsDrawTheShelfsBagFromTheLibrary`.
+  - No plain stock image on the cards.
+
+### M14-T68 iOS: the brew timer is a countdown with a target time picked from a wheel
+- status: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; `BrewCountdownTests`, `BrewTimerTests`, the brew UI tests and `AccessibilityAuditTests` (timer) run in the batch's Mac run). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: M2-T21 (the brew timer), M14-T7 (the timer's ticks)
+- implements: owner's request: the Add Brew timer counts down from a target time, with a default for the method and a pick list of times, not a stopwatch.
+- notes: (1) `BrewCountdown` (`Brew/BrewCountdown.swift`): the wheel's steps (every 5 s to 10 min, then every 15 min to 24 h, a closed list, never typed), `snapped`, the default per method: the median brew time of the method's reference recipes (`ReferenceRange.brewTimeS`) on the nearest step, else a fixed default of the method's class (espresso 30 s, machines 60 s, aeropress and siphon 2 min, moka pot, cezve and french press 4 min, filter brewers 3 min, cold brew 12 h), exhaustive over `Vocabulary.Method`. (2) `BrewTimerModel`: `targetSeconds` (the chosen one, else the method's default; `setDefaultTarget` from `BrewFormModel` at init and on every method change), `chooseTarget` (only before the start), `remaining()` and `remainingSeconds()` (rounded up: the full target at the start, zero when over), `announceEndIfDue()` (VoiceOver "Time is up.", once per run). (3) The stored brew time is still the ELAPSED time the timer ran (`stop`), not the target. The timer keeps running after zero until Stop. (4) No haptic or sound at zero: the app has no such pattern (its haptics are for start, stop, save, primary bag and rating); the VoiceOver announcement is the signal. (5) `BrewTimerRow`: the readout counts down; before the start it shows the target in secondary colour; a "Target time" row (`brew-timer-target`) opens `BrewCountdownSheet` (one wheel, `brew-countdown-wheel`, Done `brew-countdown-done`); the row is disabled while the timer runs. Reset keeps the target. Identifiers `brew-timer-readout`, `brew-timer-start`, `brew-timer-stop`, `brew-timer-reset` are unchanged. (6) Strings: `brew.timer.target`, `.target.hint`, `.announce.ended`, `.value.remaining`, `.value.target` (en and de).
+- acceptance:
+  - The countdown starts at the default for the method (or at the chosen target), counts down, stops at zero for the readout and announces the end once: `BrewCountdownTests`.
+  - The stored brew time is the elapsed time, unchanged by the countdown: `testTheRemainingTimeIsZeroWhenItIsOverAndTheStoredTimeIsStillTheElapsedOne`, and `BrewTimerTests` (unchanged, green).
+  - The default follows the method and is on the wheel; a chosen target is kept when the method changes; the target changes only before the start: `testAChosenTargetWinsOverTheDefaultAndCanOnlyChangeBeforeTheStart`.
+  - The wheel has only steps, nothing typed (`check-no-free-text.sh`); VoiceOver reads the readout as "Brew time" with the time left; Dynamic Type: the readout and the target row stack at the largest sizes; Reduce Motion: no added motion.
+  - The accessibility audit of the timer (`AccessibilityAuditTests`) stays green.
+
+### M14-T69 iOS: the Add Brew form is a wooden drawer that slides up (dark roast wood, a frame, a transparent band at the top)
+- status: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; the screenshot of the result is in the scratchpad, the phone check is the owner's). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: M14-T45 (the home element system), M14-T46 (the tall sheets)
+- implements: owner's request: the Add Brew screen as a wooden drawer that slides up, with a wooden frame and a dark roast wood texture as background; the top of the sheet is transparent, so the title screen shows through.
+- notes: (1) Art: `DrawerWood` (`Assets.xcassets/DrawerWood.imageset/drawer-wood.jpg`, 1024x1024), a seamless dark roast oak made with fal.ai `fal-ai/flux/dev` (three candidates, 0.03 USD list each; the candidate with the least grain and the most even dark tone was taken, and its edges were cross-faded so it tiles without a seam). Its extreme pixels are measured in `scripts/check-ios-colours.mjs` (`IMAGES.drawerWood`). (2) `Theme/ThemeDrawer.swift`: `Theme.Drawer` (detent 0.9, corner radius 22, frame 14 pt, frame shade, edge highlight), `DrawerWoodBackground` (the panel, the frame as the same wood darkened with the espresso of the theme, a cream hairline), and `drawerScreen()` (no list background, an espresso navigation bar with light text). Art names and colours only in Theme. (3) `BrewSheet` shows the drawer only while the form is open (`BrewDrawerPresentation`): detent `fraction 0.9` (the band above is transparent, the title screen shows through) and `.large`, the wood as the sheet's presentation background; the rating after the save keeps its sheet. (4) `BrewFormScreen` and `BrewBagChoiceScreen` use `drawerScreen()`; the form's cards (Surface) and its note plates stay as they are. Number and countdown sheets on top keep their own marble. (5) Contrast: cream on the espresso note plate over the wood's lightest pixel and cream on the bare wood are added to `imagePairings` (`scripts/check-ios-colours.mjs`), both at or above 4.5:1. (6) Reduce Transparency: the drawer's picture is opaque and the plates are opaque (as before); the transparent band is the system's dim of the title screen, which the owner asked to keep. (7) No tap count changes: the repeat path is the same.
+- acceptance:
+  - The Add Brew sheet is a drawer: the wood background and frame, a transparent band at the top of the screen, a detent below the full height: `BrewSheet` (code), the screenshot `after.png`.
+  - Text on the wood sits on a plate of the theme, 4.5:1 or more in both appearances: `scripts/check-ios-colours.mjs` (`Cream on the espresso note plate over the drawer wood`, `Cream on the bare drawer wood`).
+  - The wood is a seamless tile (wrap difference of the same order as a neighbouring-pixel difference, measured when the asset was made).
+  - Dynamic Type: the form scrolls at the largest size inside the drawer; no tap count changes (`BrewPathUITests`).
+  - Design note: ADR 0032 addendum 2026-12-13 and `docs/design/home-element-system.md` addendum (the drawer).
+  - Release note 22.
 
 ### M14-T78 iOS: Highlight of the day always shows something: the kept list first, one shared load, retries, a calm placeholder
-- status: needs-mac-verification (branch `task/m14-t78-highlights-robust`). Release note 23 (the lead renumbers at merge if another batch took 23).
+- status: needs-mac-verification (branch `task/m14-t78-highlights-robust`). Release note 25 (23 and 24 are the shelf and brew batches).
 - owner: ios-engineer
 - depends: M7-T165 (the server answers within its budget, done), M14-T48 (the load gate, done), M14-T49 (the shelf boards, done)
 - implements: the owner's report of 2026-12-13, "still no highlights on cold start and on warm start"; ADR 0095 addendum 2026-12-13 (M14-T78).
@@ -10163,7 +10257,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Never hidden silently: skeleton while loading, a calm line "Highlights will appear shortly" (English and German, du style) when all tries failed and nothing is kept; a later success replaces it with no jump (same height as the board).
   - Each try is logged on `os.Logger` category `HomeLoad` (outcome word, try number, duration; no id, no text).
   - Unit tests (`NewTodayTests`: the kept list first, the retry schedule with an injected clock, the failure state, the shared load) and UI tests (`NewTodayUITests`: the first load fails and the second succeeds; the kept list on a warm start; the calm line; `HomeLoadUITests`: the skeleton).
-  - Release note 23 in English and German; `scripts/check-whats-new.mjs` passes; `scripts/check-no-free-text.sh` passes.
+  - Release note 25 in English and German; `scripts/check-whats-new.mjs` passes; `scripts/check-no-free-text.sh` passes.
 
 ### M14-T61 Explore a trophy and achievement system for engagement and learning (research and design, no code)
 - status: todo (added 2026-12-11, owner request: "explore a trophy and achievement system to motivate engagement and learning around the app and coffee")

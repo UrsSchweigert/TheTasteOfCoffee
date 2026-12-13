@@ -106,6 +106,9 @@ struct BrewPhotoViewerScreen: View {
                 Text(verbatim: content.title)
                     .font(BagTypeScale.name)
                     .foregroundStyle(Theme.textPrimary)
+                    // Two lines at most; a long name shrinks to fit them (M14-T75).
+                    .lineLimit(BagTypeScale.nameLineLimit)
+                    .minimumScaleFactor(BagTypeScale.nameMinimumScale)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("gallery-viewer-title")
                 Text(verbatim: content.caption)

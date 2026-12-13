@@ -6,6 +6,13 @@ struct ShelfEntryRoute: Hashable {
     let localID: UUID
 }
 
+/// A bag made primary on its own screen (M14-T74): the bag, and the title screen's shelf as it was shown before, so the
+/// move is animated from that order when the screen is back.
+struct PrimaryHold {
+    let bagID: UUID
+    let rows: [ShelfRow]
+}
+
 /// The signed-in root (M2-T18): the shelf of `account`'s local store, once `SyncHost` has
 /// opened it. A store that cannot be opened shows an error instead of an empty shelf.
 struct ShelfRoot: View {
@@ -112,6 +119,9 @@ struct ShelfScreen: View {
     /// The bag that was just added by the scan flow (M2-T101): the shelf scene shows the particle burst for it,
     /// the announcement says so, and it clears itself once the effect is over.
     @State private var addedBag: BagBurst?
+    /// A bag was made primary on its own screen (M14-T74): the title screen keeps the order it showed, so the bag can
+    /// move to the first place when the screen is back. Nil otherwise.
+    @State private var primaryHold: PrimaryHold?
     /// The shelf entry whose brew form is open (M2-T19).
     @State private var brewing: BrewRoute?
     /// The Open Food Facts hits of pending beans waiting for the user (M2-T25).
@@ -347,7 +357,12 @@ struct ShelfScreen: View {
     private func loadCommunity() async {
         await loadCommunityShelf()
         let bags = communityShelf.bags
-        await preloadLooks(bags.map(\.imageID))
+        // The looks are made behind the bags, which show their pop-in as each one is ready (M14-T60); the section is
+        // in with its bags and does not wait for the pictures (M14-T76).
+        let imageIDs = bags.map(\.imageID)
+        Task { @MainActor in
+            await preloadLooks(imageIDs)
+        }
         guard !Task.isCancelled else {
             return
         }
@@ -458,6 +473,15 @@ struct ShelfScreen: View {
                         await scrollToShelf(scroll)
                     }
                 }
+                // Back on the title screen after a bag was made primary (M14-T74).
+                .onChange(of: isOnScreen) { _, onScreen in
+                    guard onScreen, primaryHold != nil else {
+                        return
+                    }
+                    Task {
+                        await releasePrimaryHold(scroll)
+                    }
+                }
             }
         }
         // Off while a screen is pushed over the Home: its bags start no new looks (M14-T56).
@@ -543,7 +567,7 @@ struct ShelfScreen: View {
         }
         .navigationDestination(for: ShelfEntryRoute.self) { route in
             // One screen for the bag, which a swipe on its title turns to the neighbouring one (M2-T144).
-            BagScreen(store: store, bag: route.localID, vocabulary: vocabulary, language: language)
+            BagScreen(store: store, bag: route.localID, vocabulary: vocabulary, language: language, onMakingPrimary: holdHomeOrder)
         }
         // The brew list of a shelf entry and the rating a brew opens (M2-T40), at the root too.
         .brewNavigationDestinations(store: store, vocabulary: vocabulary, language: language)
@@ -818,7 +842,8 @@ struct ShelfScreen: View {
         Section {
             HomeCarouselView(
                 model: carousel,
-                rows: model.sceneRows,
+                // While a bag is made primary on its screen, the order it showed (M14-T74).
+                rows: primaryHold?.rows ?? model.sceneRows,
                 vocabulary: vocabulary,
                 language: language,
                 screenHeight: screenHeight,
@@ -1027,8 +1052,11 @@ struct ShelfScreen: View {
     /// tiles, the brews and the camera for the Cup Shot, and the last photos.
     private func reloadHome() {
         model.reload()
-        // The scene follows the user's order of the bags (M2-T78); its first bag is the default.
-        carousel.update(bagIDs: model.sceneRows.map(\.id))
+        // The scene follows the user's order of the bags (M2-T78); its first bag is the default. While a bag is made
+        // primary on its screen the order is held (M14-T74): it moves when the Home screen is back.
+        if primaryHold == nil {
+            carousel.update(bagIDs: model.sceneRows.map(\.id))
+        }
         cupShot.reload()
         yourWeek.reload()
         refreshLooks()
@@ -1052,6 +1080,41 @@ struct ShelfScreen: View {
                 scroll.scrollTo(Self.shelfScrollID, anchor: .top)
             }
         }
+    }
+
+    /// A bag's screen is about to make it primary (M14-T74): the title screen's order is kept from now until it is shown
+    /// again. The order it showed is the one the carousel animates from.
+    private func holdHomeOrder(_ bagID: UUID) {
+        guard primaryHold == nil else {
+            return
+        }
+        primaryHold = PrimaryHold(bagID: bagID, rows: model.sceneRows)
+    }
+
+    /// The title screen is shown again after a bag was made primary (M14-T74): the shelf is scrolled into view, then the
+    /// carousel goes to the bag and its tile moves into the first place. Under Reduce Motion nothing is animated and the
+    /// move is at once. Without a move (the write failed, or the bag was first already) only the held order is released.
+    private func releasePrimaryHold(_ scroll: ScrollViewProxy) async {
+        guard let hold = primaryHold else {
+            return
+        }
+        let moved = HomeCarouselModel.isMoved(bagID: hold.bagID, before: hold.rows.map(\.id), after: model.sceneRows.map(\.id))
+        if moved {
+            if systemReduceMotion {
+                scroll.scrollTo(Self.shelfScrollID, anchor: .top)
+            } else {
+                withAnimation(.easeInOut(duration: BagBurst.scrollDuration)) {
+                    scroll.scrollTo(Self.shelfScrollID, anchor: .top)
+                }
+                try? await Task.sleep(for: .seconds(BagBurst.scrollDuration))
+            }
+        }
+        // Never cancelled: the hold must always be released, or the carousel would keep its old order.
+        primaryHold = nil
+        if moved {
+            carousel.showPrimary(hold.bagID)
+        }
+        carousel.update(bagIDs: model.sceneRows.map(\.id))
     }
 
     /// Reads or makes the looks of the shelf's bags (M2-T156), off the main actor; nothing for a photo already done.
