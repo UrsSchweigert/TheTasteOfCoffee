@@ -17,7 +17,7 @@ final class BrewDrawerUITests: XCTestCase {
         addBrew.tap()
         let save = app.buttons["brew-save"]
         XCTAssertTrue(save.waitForExistence(timeout: 15), "the brew form did not open")
-        Thread.sleep(forTimeInterval: 1)
+        UITestKit.waitUntilSettled(save)
         let opened = XCTAttachment(screenshot: app.screenshot())
         opened.name = "brew-drawer-open"
         opened.lifetime = .keepAlways
@@ -46,7 +46,8 @@ final class BrewDrawerUITests: XCTestCase {
         XCTAssertTrue(stop.waitForExistence(timeout: 10), "the timer did not start")
         let readout = UITestKit.element("brew-timer-readout", in: app)
         XCTAssertTrue((readout.value as? String ?? "").contains("left"), "the readout counts down: \(String(describing: readout.value))")
-        Thread.sleep(forTimeInterval: 3)
+        let started = readout.value as? String
+        XCTAssertTrue(UITestKit.poll(timeout: 10, interval: 0.5) { (readout.value as? String) != started }, "the readout did not count down")
         let drawer = XCTAttachment(screenshot: app.screenshot())
         drawer.name = "brew-drawer-counting-down"
         drawer.lifetime = .keepAlways

@@ -69,7 +69,7 @@ final class RatingReferenceUITests: XCTestCase {
         // The row's own value says it is set; then there must still be no reference.
         for _ in 0..<3 where (row.value as? String ?? "").contains("Not rated") {
             AccessibilityVoiceOverTests.tap(bean: 4, of: row)
-            Thread.sleep(forTimeInterval: 1)
+            UITestKit.poll(timeout: 3, interval: 0.2) { !(row.value as? String ?? "").contains("Not rated") }
         }
         XCTAssertFalse((row.value as? String ?? "Not rated").contains("Not rated"), "sweetness was not set")
         XCTAssertFalse(element("rating-reference-sweetness", in: app).exists, "sweetness has a reference")

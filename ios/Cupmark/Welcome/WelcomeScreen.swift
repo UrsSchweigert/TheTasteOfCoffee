@@ -150,7 +150,7 @@ struct WelcomeScreen: View {
                         .frame(maxWidth: .infinity)
                         .minimumTapTarget()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.prominent)
                 .accessibilityHint(Text(L10n.trialBannerViewPlansHint))
                 .accessibilityIdentifier("welcome-view-plans")
             }

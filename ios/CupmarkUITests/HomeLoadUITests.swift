@@ -103,7 +103,7 @@ final class HomeLoadUITests: XCTestCase {
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
         XCTAssertTrue(header.waitForExistence(timeout: 10))
-        Thread.sleep(forTimeInterval: 2)
+        UITestKit.waitUntilSettled(timeout: 4) { frames(watched, in: app) }
         XCTAssertEqual(cards.allElementsBoundByIndex.map(\.label), labels, "the same coffees")
         for (index, frame) in cardFrames.enumerated() {
             let now = cards.element(boundBy: index).frame

@@ -223,12 +223,7 @@ final class RoastersNearMeUITests: XCTestCase {
 
     @MainActor
     private func waitUntil(timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if condition() { return true }
-            Thread.sleep(forTimeInterval: 0.2)
-        }
-        return condition()
+        UITestKit.poll(timeout: timeout, interval: 0.2, until: condition)
     }
 
     /// The typed search also finds a café once cafés are on, and none while they are off (M14-T72, M14-T72).

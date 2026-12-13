@@ -21496,7 +21496,43 @@
       }
     },
     "whats_new.r32.line1" : {
-      "comment" : "What's new, line 1 of release 32 (M14-T77): a roaster from coffeeDB on Roasters near you shows its website.",
+      "comment" : "What's new, line 1 of release 32 (M14-T85): the filled buttons on Welcome, What's new and the trial banner can be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die farbigen Knöpfe auf dem Willkommensbildschirm und bei „Neu“ sind jetzt besser lesbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The coloured buttons on the welcome screen and in What's new are easier to read."
+          }
+        }
+      }
+    },
+    "whats_new.r32.line2" : {
+      "comment" : "What's new, line 2 of release 32 (M14-T85): the trial banner button too.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das gilt auch für den Knopf im Hinweis auf die Probezeit."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The same goes for the button in the free trial notice."
+          }
+        }
+      }
+    },
+    "whats_new.r33.line1" : {
+      "comment" : "What's new, line 1 of release 33 (M14-T77): a roaster from coffeeDB on Roasters near you shows its website.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21513,8 +21549,8 @@
         }
       }
     },
-    "whats_new.r32.line2" : {
-      "comment" : "What's new, line 2 of release 32 (M14-T77): the link opens only when tapped.",
+    "whats_new.r33.line2" : {
+      "comment" : "What's new, line 2 of release 33 (M14-T77): the link opens only when tapped.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {

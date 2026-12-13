@@ -65,13 +65,7 @@ final class BagOwnPhotoUITests: XCTestCase {
 
     @MainActor
     private func waitForPackageBackground(_ expected: Bool, in app: XCUIApplication) throws -> Bool {
-        let deadline = Date().addingTimeInterval(20)
-        var found = try hasPackageBackground(app)
-        while found != expected, Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.5)
-            found = try hasPackageBackground(app)
-        }
-        return found == expected
+        try UITestKit.poll(timeout: 20, interval: 0.5) { try hasPackageBackground(app) == expected }
     }
 
     @MainActor

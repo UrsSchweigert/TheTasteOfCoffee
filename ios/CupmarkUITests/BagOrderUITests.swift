@@ -26,14 +26,7 @@ final class BagOrderUITests: XCTestCase {
     /// Polls until the left-most tile's label begins with `name`.
     @MainActor
     private func waitForFirstTile(_ app: XCUIApplication, named name: String, timeout: TimeInterval = 15) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if tilesInOrder(app).first?.label.hasPrefix(name) == true {
-                return true
-            }
-            Thread.sleep(forTimeInterval: 0.5)
-        }
-        return false
+        UITestKit.poll(timeout: timeout, interval: 0.5) { tilesInOrder(app).first?.label.hasPrefix(name) == true }
     }
 
     @MainActor

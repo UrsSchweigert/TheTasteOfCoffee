@@ -24,6 +24,10 @@ Nothing in the repository installs the job. The lead installs it once, with the 
 4. It creates a new simulator named `cupmark-nightly-<date>`, runs `scripts/local-check.sh --only ios --ui-full` of that checkout on it (build, StoreKit prime, unit tests, the full UI suite), and deletes the simulator, whatever the result. It never touches another simulator.
 5. It writes the log, the summary and, on a pass, the `last-success` marker.
 
+### Two simulators at once (M14-T50)
+
+The run uses one simulator by default (the safe setting). `CUPMARK_UI_WORKERS=2` (the nightly job passes it to `scripts/local-check.sh`; by hand: `scripts/local-check.sh --ui-full --ui-workers 2`) runs the suite on two cloned simulators at once. Memory: plan about 8 GB of free memory per simulator (two simulators and the app under test need about 16 GB of the Mac's RAM, plus Xcode itself), and about 10 GB of disk for the clones. The clones (`Clone N of ...`) are deleted when the run ends, pass or fail. The disk check (30 GB free) stays as it is. Keep 1 until a comparison run on the same commit shows no more failures than the serial run (ADR 0075 follow-up); the comparison run (wall time against 6843 s) is still to be done and written into the task notes of M14-T50. The smoke set always runs on one simulator.
+
 A start that is `SKIPPED` ran no test. It is recorded apart (`last-skip`) and never replaces the summary of the newest finished run, so a skip cannot hide a failure.
 
 It never pushes, deploys, or touches AWS. Its only network use is `git fetch`.
