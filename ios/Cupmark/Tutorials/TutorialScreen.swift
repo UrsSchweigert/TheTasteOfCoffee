@@ -3,7 +3,7 @@ import SwiftUI
 /// The step-by-step tutorial of one brew method (M10-T5, ADR 0082 as amended by ADR 0092), opened from the brew form.
 ///
 /// One card per step: the step's text, and the method's hero picture on the first card only. Swipe or Next moves on,
-/// Back moves back, progress dots and "Step n of N" show where the person is, Close (in the toolbar) ends it. Nothing is
+/// Back moves back, progress dots and "Step n of N" show where the person is, Close (between Back and Next) ends it. Nothing is
 /// saved, sent or counted here. VoiceOver reads the step text; the picture is decorative. At large Dynamic Type the
 /// picture gets smaller and the text wraps and scrolls. With Reduce Motion the card changes without an animation.
 struct TutorialScreen: View {
@@ -41,19 +41,17 @@ struct TutorialScreen: View {
                 }
                 .tabViewStyle(.page(indexDisplayMode: .never))
                 .accessibilityIdentifier("tutorial-pager")
-                progress
-                controls
+                // A solid strip under the counter and the buttons: text drawn straight on the marble fails the contrast audit.
+                VStack(spacing: 0) {
+                    progress
+                    controls
+                }
+                .frame(maxWidth: .infinity)
+                .background(Theme.listBackground)
             }
             .marbleScreen()
             .navigationTitle(L10n.howToTitle)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button(L10n.howToClose) { dismiss() }
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("tutorial-close")
-                }
-            }
         }
     }
 
@@ -84,14 +82,24 @@ struct TutorialScreen: View {
 
     private var controls: some View {
         HStack {
+            // Back is left out on the first step, not greyed out: a disabled control is faded and fails the contrast audit.
+            if !position.isFirst {
+                Button {
+                    move { $0.back() }
+                } label: {
+                    Text(L10n.howToBack)
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("tutorial-back")
+            }
+            Spacer()
             Button {
-                move { $0.back() }
+                dismiss()
             } label: {
-                Text(L10n.howToBack)
+                Text(L10n.howToClose)
                     .frame(minHeight: 44)
             }
-            .disabled(position.isFirst)
-            .accessibilityIdentifier("tutorial-back")
+            .accessibilityIdentifier("tutorial-close")
             Spacer()
             if !position.isLast {
                 Button {
