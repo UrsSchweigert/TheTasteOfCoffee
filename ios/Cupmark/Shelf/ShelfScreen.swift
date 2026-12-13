@@ -150,7 +150,7 @@ struct ShelfScreen: View {
     /// What of the roaster row shows (M7-T85, M7-T124): the globe follows the CoffeeDB lookup's answer.
     @State private var exploreSection = ExploreSectionModel()
     /// The day's three coffees of "New today" (M7-T102): held in memory for the life of the title screen, never stored.
-    @State private var newToday = NewTodayModel(keeper: HighlightKeeper.forProcess)
+    @State private var newToday = NewTodayModel.forScreen()
     /// What the Highlight last reported (its state and cards), so a report is made once per change (M14-T78).
     @State private var highlightSignature = ""
     /// The Highlight's reports of looks and its idle tests (M7-T146); the day's counts live in `UserDefaults`.

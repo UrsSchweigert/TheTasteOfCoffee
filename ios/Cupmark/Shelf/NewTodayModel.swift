@@ -104,6 +104,12 @@ final class NewTodayModel {
         self.sleep = sleep
     }
 
+    /// The model of the title screen, with this launch's keeper (a function, not a stored-property expression in the
+    /// screen: Xcode 16.4's compiler crashed on that one).
+    static func forScreen() -> NewTodayModel {
+        NewTodayModel(keeper: HighlightKeeper.forProcess)
+    }
+
     /// `retryDelays`; a UI-test launch can ask for a fifth of a second each.
     static var defaultRetryDelays: [Duration] {
         #if DEBUG
