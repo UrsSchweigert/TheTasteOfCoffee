@@ -416,7 +416,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
     const budgetSpent = read.budgetSpent || seeded.stopped;
     // Kept for the rest of the day when the reads worked (a failed read is not kept: the next request tries again).
     if (read.outcome === 'ok' || read.outcome === 'partial') {
-      await keepLook(date, { entries, limit, complete: read.outcome === 'ok' && !budgetSpent, computedAt: now });
+      await keepLook(date, { entries, limit, complete: read.outcome === 'ok' && !budgetSpent && seeded.error === undefined, computedAt: now });
     }
     const line: CandidatesLogLine = {
       ...base,
