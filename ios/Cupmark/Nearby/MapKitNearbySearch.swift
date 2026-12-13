@@ -21,7 +21,7 @@ struct MapKitNearbySearch: NearbyPlaceSearching {
         let center = CLLocationCoordinate2D(latitude: around.latitude, longitude: around.longitude)
         switch kind {
         case .coffeeShop:
-            let request = MKLocalPointsOfInterestRequest(center: center, radius: CLLocationDistance(radiusMeters))
+            let request = MKLocalPointsOfInterestRequest(center: center, radius: MapKitNearbySearch.pointsOfInterestRadius(radiusMeters))
             request.pointOfInterestFilter = MKPointOfInterestFilter(including: [.cafe])
             let answer = await MapKitNearbySearch.answer(MKLocalSearch(request: request), kind: kind, around: around)
             return try answer.get()
@@ -49,6 +49,14 @@ struct MapKitNearbySearch: NearbyPlaceSearching {
             }
             return try MapKitNearbySearch.merged(answers).get()
         }
+    }
+
+    /// The radius a points-of-interest request may carry (M14-T80): never more than Apple's maximum
+    /// (`MKLocalPointsOfInterestRequest.maxRadius`, 2,000 m). "Roasters near you" asks for cafés within 50 or 100 km; a
+    /// request over the maximum is outside what MapKit documents and may be refused, so it is asked at the maximum
+    /// (Apple returns only the nearest cafés, about 50 and well inside 2 km in a town, either way).
+    static func pointsOfInterestRadius(_ radiusMeters: Int) -> CLLocationDistance {
+        min(max(CLLocationDistance(radiusMeters), 1), MKLocalPointsOfInterestRequest.maxRadius)
     }
 
     /// One search's answer: its places, or the failure the screen shows.

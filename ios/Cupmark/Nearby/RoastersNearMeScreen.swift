@@ -142,6 +142,15 @@ struct RoastersNearMeScreen: View {
                         cafesSwitch
                     }
                 }
+                if let note = model.cafeNote {
+                    // One calm line when the café search failed or found none (M14-T80).
+                    Text(note == .failed ? L10n.nearMeCafesFailed : L10n.nearMeCafesNone)
+                        .font(.footnote)
+                        .secondaryText()
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier(note == .failed ? "near-me-cafes-failed" : "near-me-cafes-none")
+                }
             }
             .marbleRow(horizontal: 16, top: 6, bottom: 6)
         }

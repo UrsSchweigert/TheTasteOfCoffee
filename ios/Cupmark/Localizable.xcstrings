@@ -18515,6 +18515,42 @@
         }
       }
     },
+    "near.cafes.failed" : {
+      "comment" : "One calm line under the cafés switch when the café search failed; switching it off and on again tries once more (M14-T80).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés konnten nicht geladen werden. Schalte Cafés aus und wieder ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés could not be loaded. Turn Cafés off and on again."
+          }
+        }
+      }
+    },
+    "near.cafes.none" : {
+      "comment" : "One line under the cafés switch when the café search found none within the chosen distance (M14-T80).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In deiner Nähe wurden keine Cafés gefunden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cafés found near you."
+          }
+        }
+      }
+    },
     "near.cafe.kind" : {
       "comment" : "Spoken kind of a coffee house row (M14-T72).",
       "extractionState" : "manual",
@@ -21311,6 +21347,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Each guide starts with a picture. The guides are free for everyone."
+          }
+        }
+      }
+    },
+    "whats_new.r28.line1" : {
+      "comment" : "What's new, line 1 of release 28 (M14-T80): the Cafés switch works and says when it cannot load.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Café-Schalter bei „Röster in deiner Nähe“ funktioniert wieder und sagt dir, wenn er nicht laden kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Cafés switch on Roasters near you works again and tells you when it cannot load."
+          }
+        }
+      }
+    },
+    "whats_new.r28.line2" : {
+      "comment" : "What's new, line 2 of release 28 (M14-T80): cafés are shown near the person.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés zeigt die App im Umkreis von etwa 2 km um dich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cafés are shown within about 2 km around you."
           }
         }
       }
