@@ -69,19 +69,17 @@ final class TutorialUITests: XCTestCase {
 
     @MainActor
     private func audit(_ app: XCUIApplication, size: String) throws {
-        do {
-            try app.performAccessibilityAudit { issue in
-                // Returning true ignores an issue; anything else fails the audit. Only contrast reported on an element
-                // without a frame (SwiftUI's own zero-size nodes, seen on the sheet) is ignored. Every other issue of a
-                // real type fails, including contrast on an element that has a frame.
-                let hasNoFrame = issue.element?.frame == .zero
-                let ignored = issue.auditType.contains(.contrast) && hasNoFrame
-                if !ignored {
-                    // Printed so a failure names the element in the log.
-                    print("AUDIT-FAIL tutorial size=\(size) detail=\(issue.detailedDescription) id=\(issue.element?.identifier ?? "-") label=\(issue.element?.label ?? "-") frame=\(issue.element?.frame ?? .zero)")
-                }
-                return ignored
+        try app.performAccessibilityAudit { issue in
+            // Returning true ignores an issue; anything else fails the audit. Only contrast reported on an element
+            // without a frame (SwiftUI's own zero-size nodes, seen on the sheet) is ignored. Every other issue of a
+            // real type fails, including contrast on an element that has a frame.
+            let hasNoFrame = issue.element?.frame == .zero
+            let ignored = issue.auditType.contains(.contrast) && hasNoFrame
+            if !ignored {
+                // Printed so a failure names the element in the log.
+                print("AUDIT-FAIL tutorial size=\(size) detail=\(issue.detailedDescription) id=\(issue.element?.identifier ?? "-") label=\(issue.element?.label ?? "-") frame=\(issue.element?.frame ?? .zero)")
             }
+            return ignored
         }
     }
 
