@@ -198,8 +198,8 @@ test('the title screen art: text on the plates, the pills and the bag labels pas
   assert.equal(backdrop.length, 2);
   for (const { label, ratio } of backdrop) assert.ok(ratio >= colours.MIN_CONTRAST, `${label}: ${ratio}`);
   // M14-T51 adds the white signature on the marble plate over the lightest and darkest pixels (four).
-  // M14-T69 adds the brew drawer's dark roast wood: cream on the note plate over its lightest pixel, and cream on the bare
-  // wood (two each per appearance, four).
+  // M14-T69 adds the brew drawer's wood: cream on the note plate over its lightest pixel, and text on the bare wood (two each
+  // per appearance, four); M14-T79 made the wood light, so the bare-wood text is espresso on its darkest pixel.
   assert.equal(pairings.length, 78);
   assert.equal(pairings.filter(({ label }) => label.startsWith('Cream on the nearby tile')).length, 0);
   // (the icons on the two pills are the pill text pairings: no second entry)

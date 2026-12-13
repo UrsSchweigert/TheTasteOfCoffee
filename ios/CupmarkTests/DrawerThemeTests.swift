@@ -13,6 +13,20 @@ final class DrawerThemeTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(wood.size.width, 512)
     }
 
+    /// M14-T79: the owner asked for a light wood. The colour checker (`scripts/check-ios-colours.mjs`, `IMAGES.drawerWood`)
+    /// holds the extreme pixels; this test fails if the picture is swapped for a dark one without updating them.
+    func testTheDrawerWoodIsLight() throws {
+        let wood = try XCTUnwrap(UIImage(named: Theme.Art.drawerWood, in: appBundle, compatibleWith: nil)?.cgImage)
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = try XCTUnwrap(CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                              space: CGColorSpaceCreateDeviceRGB(),
+                                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.interpolationQuality = .medium
+        context.draw(wood, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        let mean = (Double(pixel[0]) * 0.2126 + Double(pixel[1]) * 0.7152 + Double(pixel[2]) * 0.0722) / 255
+        XCTAssertGreaterThan(mean, 0.7, "the average of the wood is light")
+    }
+
     func testTheDetentLeavesATransparentBandAtTheTop() {
         XCTAssertGreaterThan(Theme.Drawer.detentFraction, 0.8, "most of the screen is the drawer")
         XCTAssertLessThan(Theme.Drawer.detentFraction, 1, "a band at the top stays transparent, so the title screen shows")
