@@ -6731,7 +6731,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - `scripts/art/README.md` and `art/tutorials/README.md` (rights statement) updated.
 
 ### M10-T4 Pictures: the first sample for the owner, then the 13 heroes
-- status: blocked (needs the owner's look at the sample; the budget cap is no longer open: 15 USD confirmed in ADR 0084, and only 13 pictures are rendered, about 1 USD with repeats, ADR 0092 point 11)
+- status: done (2026-12-13: the owner looked at the 13 finished heroes in the app and said they look good; the licence terms of the picture model are still an open owner item, see `art/tutorials/README.md`). Earlier text: the budget cap is no longer open: 15 USD confirmed in ADR 0084, and only 13 pictures are rendered, about 1 USD with repeats, ADR 0092 point 11)
 - owner: human
 - depends: M10-T2, M10-T3
 - needs: human. Look at the sample contact sheet (three heroes, for example one basic, one filter and one machine method) and say whether the style is right. Then the lead runs the 13 heroes under the cap (ADR 0054 does not apply; this is the art tool, not AWS) and the owner looks at the full contact sheet; pictures that are wrong (a wrong gadget) are made again. No cap question is left.
