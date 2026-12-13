@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.32.0
+  version: 0.33.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -2968,6 +2968,19 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+          readOnly: true
+          x-free-text-from: coffeedb
+        website:
+          description: >-
+            Since 0.33.0 (M14-T77, ADR 0070 addendum). The roaster's website as
+            CoffeeDB has it, the same text as Roaster.website. Left out unless
+            it is an https URL with a host: the server drops every other value
+            when it fills the list. Untrusted text, shown read-only; the app
+            opens it in Safari only when the user taps it, and only if it is
+            https. Never loaded by the app, never sent anywhere.
+          type: string
+          minLength: 1
+          maxLength: 200
           readOnly: true
           x-free-text-from: coffeedb
         coffeedb_url:
