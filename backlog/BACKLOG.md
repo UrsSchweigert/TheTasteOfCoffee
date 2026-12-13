@@ -9103,6 +9103,20 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - No contract change, no infra change, no deploy. `npm test`, `npm run lint` and `check-no-free-text.sh` pass.
 - open (not done here): a cold pool whose pages alone take the 7 s gives a call with no candidates (accepted; the next call goes on); the pick and the top-up around the candidates call are outside the budget (a request-wide deadline is a follow-up).
 
+### M7-T165 Backend: the Highlight answers fast (6.5 s request budget, the list first; the day's look candidates kept 15 minutes; pages in two waves)
+- status: in-review (2026-12-13, branch `task/m7-t165-daily-fast`, pushed, no PR, no deploy; ADR 0095 addendum M7-T165)
+- owner: backend-engineer (the lead's brief of 2026-12-13 from the dev logs of 2026-12-11 22:00 to 12-13 09:22)
+- cause: every finished request took 2.9 to 9.1 s (usually 5 to 6 s) for three coffees, because the look candidates (the pages and the seeds of 30 coffees) were redone on every request; the app gives up at 8 s and the function at 10 s, so the Highlight section was missing when a request was slow; three requests of the first of the UTC day timed out.
+- acceptance:
+  - `REQUEST_BUDGET_MS` (6500) from the start of the request. The list is read in full and first; the fill, the candidates (`min(CANDIDATES_BUDGET_MS, what is left)`) and the top-up are skipped or cut once it is spent. A slow candidate step (8 s) still returns the list (Vitest `backend/test/coffeedb/daily-deadline.test.ts`, injected clock and fake source).
+  - The day's look candidates kept in the store (`CDB#DAILYLOOK#<date>`, ids only, TTL the end of the day) and read for 15 minutes for a look limit of that size or less; a larger limit, an older set or a set cut short by the budget is computed again. A hit reads no page and seeds nothing (the flags are read once, so a flagged coffee is dropped).
+  - The first request of the day reads the list's coffees and roasters together and the pool pages in two waves (page 0, then the other four only when the pool goes on): a short pool costs one call, as before.
+  - `coffeedb-daily` line gains `duration_ms`, `budget_stage` and `candidates_from_cache`; `coffeedb-candidates` unchanged.
+  - Tests: the list within budget with slow candidates; the list served in full when it takes longer than the budget; the candidates get the rest; the fast path unchanged; the cache hit, expiry, larger limit, next day, a flag set since; failed cache read or write does not fail the answer; the store item round trip and refusals. Existing tests updated where the pages now come in two waves and a repeat request reads the kept set.
+  - ADR 0095 addendum (2026-12-13, M7-T165) and `docs/05-system-design.md` (the key table and the New today paragraph).
+  - No deploy. Not measured: the timings only show after a deploy (the owner's dev check of the Home Highlight and the logs).
+- open: the first request of a day still makes up to five CoffeeDB calls; their time is CoffeeDB's and is not reduced here.
+
 ### M7-T158 iOS: a shelf bag wears the look its coffee page made (no second read of the picture)
 - status: needs-mac-verification (added 2026-12-11, owner's build 110 screenshots: the coffee page's bag had the package's label, the shelf bag added from that page had the stock bag with only its text; branch `task/m7-t158-shelf-bag-photo`, no PR)
 - owner: ios-engineer (lead's investigation, ADR 0095 addendum M7-T158)
