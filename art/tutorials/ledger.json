@@ -8,6 +8,30 @@
       "calls": 13,
       "failed": 0,
       "cost_usd": 0.325
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "steps (first set, 97 pictures, seedream edit, retries counted)",
+      "cap_usd": 15,
+      "calls": 0,
+      "failed": 0,
+      "cost_usd": 3.48
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "steps (redo, 39 pictures incl. 4 new heroes, seedream edit)",
+      "cap_usd": 15,
+      "calls": 0,
+      "failed": 0,
+      "cost_usd": 1.29
+    },
+    {
+      "date": "2026-12-13",
+      "mode": "new heroes (21 candidates, flux/dev)",
+      "cap_usd": 15,
+      "calls": 21,
+      "failed": 0,
+      "cost_usd": 0.525
     }
   ]
 }

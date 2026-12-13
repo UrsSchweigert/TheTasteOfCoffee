@@ -54,6 +54,19 @@ final class TutorialUITests: XCTestCase {
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = UITestKit.launch(screen: "shelf", extraArguments: ["-UIPreferredContentSizeCategoryName", size])
             openTheTutorialOfEspresso(in: app)
+            // Card 1 shows the hero; the audit runs on card 2 as well, which shows its own step picture (M10-T82).
+            try audit(app, size: size)
+            XCTAssertTrue(waitForNextToBeHittable(in: app), "no Next on step 1")
+            app.buttons["tutorial-next"].tap()
+            XCTAssertTrue(waitForStepCount("Step 2 of 7", in: app), "the tutorial did not reach step 2")
+            try audit(app, size: size)
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    private func audit(_ app: XCUIApplication, size: String) throws {
+        do {
             try app.performAccessibilityAudit { issue in
                 // Returning true ignores an issue; anything else fails the audit. Only contrast reported on an element
                 // without a frame (SwiftUI's own zero-size nodes, seen on the sheet) is ignored. Every other issue of a
@@ -66,7 +79,25 @@ final class TutorialUITests: XCTestCase {
                 }
                 return ignored
             }
-            app.terminate()
+        }
+    }
+
+    /// Every card shows a picture above its text (M10-T82): the picture is decorative for VoiceOver, so it is not in the
+    /// accessibility tree; its space is seen as the text starting well below the top of the pager.
+    @MainActor
+    func testEveryCardShowsAPictureAboveItsText() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        openTheTutorialOfEspresso(in: app)
+        let pager = UITestKit.element("tutorial-pager", in: app)
+        for step in 1...3 {
+            let text = UITestKit.element("tutorial-step-text", in: app)
+            XCTAssertTrue(text.waitForExistence(timeout: 10), "no step text on step \(step)")
+            XCTAssertGreaterThan(text.frame.minY - pager.frame.minY, 150, "no picture above the text of step \(step)")
+            XCTAssertFalse(app.images["tutorial-picture"].exists, "the picture must be decorative for VoiceOver")
+            guard step < 3 else { break }
+            XCTAssertTrue(waitForNextToBeHittable(in: app), "no Next on step \(step)")
+            app.buttons["tutorial-next"].tap()
+            XCTAssertTrue(waitForStepCount("Step \(step + 1) of 7", in: app))
         }
     }
 

@@ -53,7 +53,7 @@ test('the Swift file lists every step key once and the hero of every method', ()
   for (const m of model) assert.ok(swift.includes(`"${m.method}": "${m.hero}"`), m.method);
 });
 
-test('every hero has its imageset with a catalogue entry and a JPG in the asset catalogue', () => {
+test('every hero has its imageset with a catalogue entry and a HEIC in the asset catalogue', () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const assets = join(root, 'ios', 'Cupmark', 'Assets.xcassets');
   const model = buildModel({ file, texts, vocabulary, recipes, heroes });
@@ -61,7 +61,7 @@ test('every hero has its imageset with a catalogue entry and a JPG in the asset 
   for (const m of model) {
     const set = join(assets, `${m.hero}.imageset`);
     assert.ok(existsSync(join(set, 'Contents.json')), `${m.hero}: Contents.json`);
-    assert.ok(existsSync(join(set, `${m.hero}.jpg`)), `${m.hero}: jpg`);
+    assert.ok(existsSync(join(set, `${m.hero}.heic`)), `${m.hero}: heic`);
   }
 });
 
@@ -69,4 +69,37 @@ test('the committed Swift file and the catalogue entries are up to date', () => 
   const outputs = buildOutputs({ file, texts, vocabulary, recipes, heroes, catalogText });
   assert.equal(readFileSync(SWIFT_FILE, 'utf8'), outputs.swift, 'run node scripts/generate-ios-tutorials.mjs');
   assert.equal(catalogText, outputs.catalog, 'run node scripts/generate-ios-tutorials.mjs');
+});
+
+// M10-T82: every step ships a HEIC picture in the asset catalogue (ADR 0092 addendum of 2026-12-13).
+test('every step of tutorials.v1.json has its HEIC image set in the asset catalogue, within the size limit', async () => {
+  const { ASSETS_DIR, MAX_TOTAL_BYTES, stepRows, totalBytes } = await import('./art/tutorials/build-step-assets.mjs');
+  const rows = stepRows(file);
+  assert.equal(rows.length, 97);
+  for (const row of rows) {
+    const dir = join(ASSETS_DIR, `${row.name}.imageset`);
+    const contents = JSON.parse(readFileSync(join(dir, 'Contents.json'), 'utf8'));
+    assert.equal(contents.images.length, 1, `${row.name}: one image`);
+    assert.equal(contents.images[0].idiom, 'universal');
+    assert.equal(contents.images[0].filename, `${row.name}.heic`);
+    assert.ok(existsSync(join(dir, `${row.name}.heic`)), `${row.name}: no .heic`);
+    assert.ok(!existsSync(join(dir, `${row.name}.jpg`)), `${row.name}: a stale .jpg`);
+  }
+  assert.ok(totalBytes(rows.map((r) => r.name)) <= MAX_TOTAL_BYTES);
+});
+
+test('every hero imageset is the image set of a step of its method', () => {
+  const model = buildModel({ file, texts, vocabulary, recipes, heroes });
+  for (const entry of model) {
+    assert.ok(entry.steps.some((s) => s.picture === entry.hero), `${entry.method}: hero ${entry.hero}`);
+  }
+});
+
+test('the source of a step is the new-steps picture when there is one, else the first set', async () => {
+  const { sourceOf } = await import('./art/tutorials/build-step-assets.mjs');
+  const has = new Set(['/p/new-steps/a/x.jpg', '/p/a/x.jpg', '/p/a/y.jpg']);
+  const exists = (path) => has.has(path);
+  assert.equal(sourceOf('/p', 'a', 'x', exists), '/p/new-steps/a/x.jpg');
+  assert.equal(sourceOf('/p', 'a', 'y', exists), '/p/a/y.jpg');
+  assert.equal(sourceOf('/p', 'a', 'z', exists), null);
 });

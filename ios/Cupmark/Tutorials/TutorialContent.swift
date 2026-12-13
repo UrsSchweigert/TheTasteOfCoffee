@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 
 // The brew tutorials (M10-T5, ADR 0082 as amended by ADR 0092). The steps of a method come from the generated data
 // (`Generated/Tutorials.swift`, from contracts/reference/tutorials.v1.json); the texts are String Catalog entries, the
@@ -34,10 +35,18 @@ struct TutorialContent: Equatable, Sendable {
         steps.indices.contains(index) ? steps[index] : nil
     }
 
-    /// The picture of the card at `index`: the hero on the first card only (ADR 0092 point 7). No other step has a
-    /// shipped picture yet, so a card without the hero draws no picture and keeps no space for one.
-    func picture(forStepAt index: Int) -> String? {
-        index == 0 ? heroPicture : nil
+    /// Whether the app bundle holds an image with this name.
+    static func bundleHasPicture(_ name: String) -> Bool {
+        UIImage(named: name) != nil
+    }
+
+    /// The picture of the card at `index` (ADR 0092 point 7 and its addendum of 2026-12-13): the method's hero on the
+    /// first card; every other card shows the picture of its own step from the bundle. A card whose step has no asset
+    /// shows no picture and keeps no space for one. Nothing here uses the network.
+    func picture(forStepAt index: Int, exists: (String) -> Bool = TutorialContent.bundleHasPicture) -> String? {
+        guard let step = step(at: index) else { return nil }
+        if index == 0, let heroPicture { return heroPicture }
+        return exists(step.picture) ? step.picture : nil
     }
 }
 

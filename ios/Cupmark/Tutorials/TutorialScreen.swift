@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The step-by-step tutorial of one brew method (M10-T5, ADR 0082 as amended by ADR 0092), opened from the brew form.
 ///
-/// One card per step: the step's text, and the method's hero picture on the first card only. Swipe or Next moves on,
+/// One card per step: the step's text, and above it a picture: the method's hero on the first card, the step's own picture from the app bundle on the others (a step without one shows none). Swipe or Next moves on,
 /// Back moves back, progress dots and "Step n of N" show where the person is, Close (between Back and Next) ends it. Nothing is
 /// saved, sent or counted here. VoiceOver reads the step text; the picture is decorative. At large Dynamic Type the
 /// picture gets smaller and the text wraps and scrolls. With Reduce Motion the card changes without an animation.
@@ -187,7 +187,7 @@ private struct TutorialCard: View {
                     .frame(maxWidth: .infinity)
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                     .accessibilityHidden(true)
-                    .accessibilityIdentifier("tutorial-hero")
+                    .accessibilityIdentifier("tutorial-picture")
             }
             Text(LocalizedStringKey(step.textKey))
                 .font(.title3)
