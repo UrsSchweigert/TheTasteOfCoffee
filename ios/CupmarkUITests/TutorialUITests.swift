@@ -54,19 +54,51 @@ final class TutorialUITests: XCTestCase {
         for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
             let app = UITestKit.launch(screen: "shelf", extraArguments: ["-UIPreferredContentSizeCategoryName", size])
             openTheTutorialOfEspresso(in: app)
-            try app.performAccessibilityAudit { issue in
-                // Returning true ignores an issue; anything else fails the audit. Only contrast reported on an element
-                // without a frame (SwiftUI's own zero-size nodes, seen on the sheet) is ignored. Every other issue of a
-                // real type fails, including contrast on an element that has a frame.
-                let hasNoFrame = issue.element?.frame == .zero
-                let ignored = issue.auditType.contains(.contrast) && hasNoFrame
-                if !ignored {
-                    // Printed so a failure names the element in the log.
-                    print("AUDIT-FAIL tutorial size=\(size) detail=\(issue.detailedDescription) id=\(issue.element?.identifier ?? "-") label=\(issue.element?.label ?? "-") frame=\(issue.element?.frame ?? .zero)")
-                }
-                return ignored
-            }
+            // Card 1 shows the hero; the audit runs on card 2 as well, which shows its own step picture (M10-T82).
+            try audit(app, size: size)
+            // At the accessibility sizes the buttons scroll with the card, so Next may need a scroll first.
+            let next = app.buttons["tutorial-next"]
+            XCTAssertTrue(next.waitForExistence(timeout: 10), "no Next on step 1 at \(size)")
+            XCTAssertTrue(UITestKit.scrollUntilHittable(next, in: app), "Next is not in reach on step 1 at \(size)")
+            next.tap()
+            XCTAssertTrue(waitForStepCount("Step 2 of 7", in: app), "the tutorial did not reach step 2")
+            try audit(app, size: size)
             app.terminate()
+        }
+    }
+
+    @MainActor
+    private func audit(_ app: XCUIApplication, size: String) throws {
+        try app.performAccessibilityAudit { issue in
+            // Returning true ignores an issue; anything else fails the audit. Only contrast reported on an element
+            // without a frame (SwiftUI's own zero-size nodes, seen on the sheet) is ignored. Every other issue of a
+            // real type fails, including contrast on an element that has a frame.
+            let hasNoFrame = issue.element?.frame == .zero
+            let ignored = issue.auditType.contains(.contrast) && hasNoFrame
+            if !ignored {
+                // Printed so a failure names the element in the log.
+                print("AUDIT-FAIL tutorial size=\(size) detail=\(issue.detailedDescription) id=\(issue.element?.identifier ?? "-") label=\(issue.element?.label ?? "-") frame=\(issue.element?.frame ?? .zero)")
+            }
+            return ignored
+        }
+    }
+
+    /// Every card shows a picture above its text (M10-T82): the picture is decorative for VoiceOver, so it is not in the
+    /// accessibility tree; its space is seen as the text starting well below the top of the pager.
+    @MainActor
+    func testEveryCardShowsAPictureAboveItsText() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        openTheTutorialOfEspresso(in: app)
+        let pager = UITestKit.element("tutorial-pager", in: app)
+        for step in 1...3 {
+            let text = UITestKit.element("tutorial-step-text", in: app)
+            XCTAssertTrue(text.waitForExistence(timeout: 10), "no step text on step \(step)")
+            XCTAssertGreaterThan(text.frame.minY - pager.frame.minY, 150, "no picture above the text of step \(step)")
+            XCTAssertFalse(app.images["tutorial-picture"].exists, "the picture must be decorative for VoiceOver")
+            guard step < 3 else { break }
+            XCTAssertTrue(waitForNextToBeHittable(in: app), "no Next on step \(step)")
+            app.buttons["tutorial-next"].tap()
+            XCTAssertTrue(waitForStepCount("Step \(step + 1) of 7", in: app))
         }
     }
 

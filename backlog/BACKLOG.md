@@ -6953,6 +6953,14 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
 - acceptance:
   - The owner reports the checklist done or lists what failed; the lead records the answers in ADR 0092.
 
+### M10-T82 iOS: a picture for every tutorial step in the app bundle
+- status: needs-mac-verification (built 2026-12-13; the Mac run of the unit tests and the tutorial UI tests is pending)
+- owner: ios-engineer
+- depends: M10-T7
+- implements: ADR 0092 addendum of 2026-12-13 (owner approved the AI step pictures that day)
+- acceptance:
+  - All 97 steps of `tutorials.v1.json` have a HEIC image set (long edge 960 px, quality 60) in the asset catalogue, made by `scripts/art/tutorials/build-step-assets.mjs`; the 13 hero image sets keep their names and are the final heroes; the total is under 3 MB. Every card shows its step picture (the hero on the first card as before); a step with no asset shows no picture and reserves no space; the picture is decorative for VoiceOver; no network. Tests: every step has an asset (Node and XCTest), a UI test that a card shows a picture, the accessibility audit at both text sizes. What's new release 30.
+
 ## M11 Operator shop capture and AI proposals
 
 Goal (owner request, 2026-12-07, verbatim): "for the admin panel: i want to be able to walk through the supermarket and photograph all bags and a button that makes use of claude to start agents to search the web to fill in information on the products." The operator walks through a shop, photographs many coffee bags in a row on the phone-first admin page (M4-T40), and presses one button that starts a server-side job: a Claude model reads each photo and, if the owner allows web search, looks the product up; the result is a set of proposals for the operator to review. Nothing is published automatically.

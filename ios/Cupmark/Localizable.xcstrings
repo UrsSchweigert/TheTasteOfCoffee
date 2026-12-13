@@ -21422,6 +21422,42 @@
           }
         }
       }
+    },
+    "whats_new.r30.line1" : {
+      "comment" : "What's new, line 1 of release 30 (M10-T82): every step of the brewing guides has a picture.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeder Schritt der Brühanleitungen hat jetzt ein Bild."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every step of the brewing guides now has a picture."
+          }
+        }
+      }
+    },
+    "whats_new.r30.line2" : {
+      "comment" : "What's new, line 2 of release 30 (M10-T82): the pictures are in the app and work offline.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Bilder sind in der App und funktionieren auch ohne Internet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pictures are in the app and work without internet."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
