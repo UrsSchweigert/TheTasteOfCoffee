@@ -20407,7 +20407,7 @@
         }
       }
     },
-    "whats_new.r25.line1" : {
+    "whats_new.r27.line1" : {
       "comment" : "What's new, line 1 of release 25 (M10-T6): the How to brew button. Plain words, no technical terms.",
       "extractionState" : "manual",
       "localizations" : {
@@ -20425,7 +20425,7 @@
         }
       }
     },
-    "whats_new.r25.line2" : {
+    "whats_new.r27.line2" : {
       "comment" : "What's new, line 2 of release 25 (M10-T7): every method has a guide with a picture. Plain words.",
       "extractionState" : "manual",
       "localizations" : {

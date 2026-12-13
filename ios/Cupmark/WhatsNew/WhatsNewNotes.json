@@ -146,10 +146,10 @@
       "lines": ["whats_new.r24.line1", "whats_new.r24.line2", "whats_new.r24.line3"]
     },
     {
-      "release": 25,
+      "release": 27,
       "date": "2026-12-13",
       "tasks": ["M10-T5", "M10-T6", "M10-T7", "M10-T8"],
-      "lines": ["whats_new.r25.line1", "whats_new.r25.line2"]
+      "lines": ["whats_new.r27.line1", "whats_new.r27.line2"]
     }
   ]
 }
