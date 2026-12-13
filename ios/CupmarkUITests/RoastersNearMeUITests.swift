@@ -78,6 +78,20 @@ final class RoastersNearMeUITests: XCTestCase {
         XCTAssertEqual(link.value as? String, "roastery.example")
     }
 
+    /// The website of a CoffeeDB roaster (M14-T77): the Berlin roaster's summary has an https website, so its row has the
+    /// same "Website" link with the host; a roaster without one has no link.
+    @MainActor
+    func testACoffeeDBRoasterShowsItsWebsiteLink() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "places", "-CupmarkUITestCataloguePick", "ok"])
+        openNearMe(app)
+        XCTAssertTrue(app.buttons["near-me-roaster-\(berlinRoaster)"].waitForExistence(timeout: 20), "the list did not appear")
+        let link = app.links["near-me-roaster-website-\(berlinRoaster)"]
+        XCTAssertTrue(UITestKit.scrollUntilHittable(link, in: app), "the website link is in reach")
+        XCTAssertEqual(link.label, "Website")
+        XCTAssertEqual(link.value as? String, "pick-roasters.example")
+        XCTAssertFalse(app.links["near-me-roaster-website-01JD00000000000000000000R7"].exists, "a roaster without a website has no link")
+    }
+
     /// The names of the Apple Maps rows on screen (roasters and coffee houses), in the order they are listed.
     @MainActor
     private func appleRowNames(_ app: XCUIApplication) -> [String] {

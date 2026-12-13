@@ -10200,7 +10200,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - all strings in the String Catalog in English and German; no colour literal outside `Theme.swift`.
 
 ### M14-T77 Website of a CoffeeDB roaster on the nearby list (follow-up of M14-T71): contract, backend and app
-- status: in-progress (backend part done 2026-12-13 on branch `task/m14-t77-roaster-website`: `GET /roasters` fills `website` from the stored record, https only, tests in `backend/test/api/catalogue-coffees.test.ts`; app part todo)
+- status: needs-mac-verification (backend part done 2026-12-13 on branch `task/m14-t77-roaster-website`: `GET /roasters` fills `website` from the stored record, https only, tests in `backend/test/api/catalogue-coffees.test.ts`; app part built 2026-12-13, release note 32 (renumber at merge if taken))
 - owner: contract-keeper (contract first), then backend-engineer, then ios-engineer
 - batch: none yet (contract change, so on its own; ADR 0070 addendum on the roaster summary)
 - depends: M14-T71 (the app side for Apple places is done)

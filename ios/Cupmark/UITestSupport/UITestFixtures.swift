@@ -649,7 +649,7 @@ enum UITestFixtures {
             API.RoasterSummary(roasterId: nearMeLeipzigRoasterID, name: "Cupmark Leipzig Roastery", city: "Leipzig", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-leipzig-roastery"),
             API.RoasterSummary(roasterId: nearMeUnplacedRoasterID, name: nearMeUnplacedRoasterName, city: catalogueRoasterCity, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-unplaced-roastery"),
             API.RoasterSummary(roasterId: nearMeCitylessRoasterID, name: nearMeCitylessRoasterName, coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-cityless-roastery"),
-            API.RoasterSummary(roasterId: pickRoasterID, name: pickRoasterName, city: "Berlin", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-pick-roasters"),
+            API.RoasterSummary(roasterId: pickRoasterID, name: pickRoasterName, city: "Berlin", website: "https://pick-roasters.example/shop", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-pick-roasters"),
         ])
     }
 
