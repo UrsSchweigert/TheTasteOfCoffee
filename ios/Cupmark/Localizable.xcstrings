@@ -12304,42 +12304,6 @@
         }
       }
     },
-    "whats_new.r22.line1" : {
-      "comment" : "What's new, line 1 of release 22 (M10-T6): the How to brew button. Plain words, no technical terms.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neu: „So brühst du es“ im Brühformular öffnet eine kurze Schritt-für-Schritt-Anleitung für deine Methode."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "New: How to brew in the brew form opens a short step-by-step guide for your brewing method."
-          }
-        }
-      }
-    },
-    "whats_new.r22.line2" : {
-      "comment" : "What's new, line 2 of release 22 (M10-T7): every method has a guide with a picture. Plain words.",
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jede Anleitung beginnt mit einem Bild. Die Anleitungen sind für alle kostenlos."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Each guide starts with a picture. The guides are free for everyone."
-          }
-        }
-      }
-    },
     "viewer.delete.failed" : {
       "comment" : "Shown in the photo viewer when deleting did not work.",
       "extractionState" : "manual",
@@ -19977,6 +19941,78 @@
         }
       }
     },
+    "whats_new.r22.line1" : {
+      "comment" : "What's new, line 1 of release 22 (M14-T65): the roaster and coffee shop tiles on Home show their roasting photos in full colour again.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf der Startseite zeigen die Kacheln der Röstereien und Cafés ihre Röstfotos wieder in voller Farbe."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On Home, the roaster and coffee shop tiles show their roasting photos in full colour again."
+          }
+        }
+      }
+    },
+    "whats_new.r22.line2" : {
+      "comment" : "What's new, line 2 of release 22 (M14-T65): the name and the town have a soft shadow, so they stay easy to read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Name und Ort haben einen weichen Schatten, damit sie gut lesbar bleiben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name and the town have a soft shadow, so they stay easy to read."
+          }
+        }
+      }
+    },
+    "whats_new.r23.line1" : {
+      "comment" : "What's new, line 1 of release 23 (M14-T74): a bag set as the first one on its screen moves to the first place on the title screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setzt du eine Tüte an die erste Stelle, rutscht sie auf „Start“ dorthin."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Set a bag as the first one, and Home slides it into the first place."
+          }
+        }
+      }
+    },
+    "whats_new.r23.line2" : {
+      "comment" : "What's new, line 2 of release 23 (M14-T75, M14-T76): long bag names wrap to two lines and shrink to fit; the title screen shows grey placeholders while it loads.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Tütennamen passen in zwei Zeilen, und „Start“ zeigt beim Laden graue Platzhalter."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long bag names fit on two lines, and Home shows grey placeholders while it loads."
+          }
+        }
+      }
+    },
     "whats_new.r10.line1" : {
       "comment" : "What's new, line 1 of release 10 (M7-T154): a Highlight card whose package photo gives no good bag is left out; an unreadable photo is tried again.",
       "extractionState" : "manual",
@@ -20223,6 +20259,186 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Your week. No brews this week yet. Start one."
+          }
+        }
+      }
+    },
+    "brew.timer.announce.ended" : {
+      "comment" : "VoiceOver announcement when the countdown of the brew timer reaches zero (M14-T68). Announced only.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeit ist um."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time is up."
+          }
+        }
+      }
+    },
+    "brew.timer.target" : {
+      "comment" : "The countdown's target time of the brew timer: its row, the wheel's title and its VoiceOver label (M14-T68).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zielzeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target time"
+          }
+        }
+      }
+    },
+    "brew.timer.target.hint" : {
+      "comment" : "VoiceOver hint of the countdown's target row: it opens a wheel of times (M14-T68).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet ein Rad, mit dem die Zeit gewählt wird, ab der heruntergezählt wird."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens a wheel to choose the time the countdown starts from."
+          }
+        }
+      }
+    },
+    "brew.timer.value.remaining %@" : {
+      "comment" : "VoiceOver value of the brew timer while it counts down: the time left, for example \"2 minutes, 30 seconds left\". %@ is the spoken time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "noch %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ left"
+          }
+        }
+      }
+    },
+    "brew.timer.value.target %@" : {
+      "comment" : "VoiceOver value of the countdown's target before the start, for example \"Target 3 minutes\". %@ is the spoken time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zielzeit %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target %@"
+          }
+        }
+      }
+    },
+    "whats_new.r24.line1" : {
+      "comment" : "What's new, line 1 of release 22 (M14-T69): the brew form is a wooden drawer that slides up.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Brauformular ist jetzt eine Holzschublade, die nach oben gleitet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The brew form is now a wooden drawer that slides up."
+          }
+        }
+      }
+    },
+    "whats_new.r24.line2" : {
+      "comment" : "What's new, line 2 of release 22 (M14-T66, M14-T68): Add Brew always uses the main bag, and the timer counts down from a time the person picks.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brew hinzufügen nutzt immer deine Hauptpackung. Der Timer zählt ab der Zeit herunter, die du wählst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add Brew always uses your main bag, and the timer counts down from a time you pick."
+          }
+        }
+      }
+    },
+    "whats_new.r24.line3" : {
+      "comment" : "What's new, line 3 of release 22 (M14-T67): choosing another bag for a brew shows the labelled bags, as on the shelf.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Wechseln der Packung siehst du jetzt beschriftete Packungen, wie im Regal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choosing another bag now shows the labelled bags, as on the shelf."
+          }
+        }
+      }
+    },
+    "whats_new.r25.line1" : {
+      "comment" : "What's new, line 1 of release 25 (M10-T6): the How to brew button. Plain words, no technical terms.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu: „So brühst du es“ im Brühformular öffnet eine kurze Schritt-für-Schritt-Anleitung für deine Methode."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New: How to brew in the brew form opens a short step-by-step guide for your brewing method."
+          }
+        }
+      }
+    },
+    "whats_new.r25.line2" : {
+      "comment" : "What's new, line 2 of release 25 (M10-T7): every method has a guide with a picture. Plain words.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jede Anleitung beginnt mit einem Bild. Die Anleitungen sind für alle kostenlos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each guide starts with a picture. The guides are free for everyone."
           }
         }
       }

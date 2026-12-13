@@ -314,6 +314,15 @@ enum L10n {
     /// The stop announcement with the brew time in words; the catalog value places `%@`.
     static func brewTimerAnnounceStopped(time: String) -> String { String(localized: "brew.timer.announce.stopped_with_time \(time)") }
     static var brewTimerAnnounceReset: String { String(localized: "brew.timer.announce.reset") }
+    /// "Time is up": the countdown reached zero (M14-T68). Announced only; no sound or haptic is played for it.
+    static var brewTimerAnnounceEnded: String { String(localized: "brew.timer.announce.ended") }
+    /// The time left of a running countdown, read as "2 minutes, 30 seconds left" (M14-T68); the catalog value places `%@`.
+    static func brewTimerValueRemaining(time: String) -> String { String(localized: "brew.timer.value.remaining \(time)") }
+    /// The countdown's target before the start, read as "Target 3 minutes" (M14-T68); the catalog value places `%@`.
+    static func brewTimerValueTarget(time: String) -> String { String(localized: "brew.timer.value.target \(time)") }
+    /// The countdown's target: its row, its wheel's title and its VoiceOver label (M14-T68).
+    static var brewTimerTarget: LocalizedStringKey { "brew.timer.target" }
+    static var brewTimerTargetHint: LocalizedStringKey { "brew.timer.target.hint" }
     // Brew list and rating (M2-T20).
     static var brewListTitle: LocalizedStringKey { "brew_list.title" }
     static var brewListEmpty: LocalizedStringKey { "brew_list.empty" }
@@ -958,6 +967,13 @@ enum L10n {
     static var whatsNewR21Line2: LocalizedStringKey { "whats_new.r21.line2" }
     static var whatsNewR22Line1: LocalizedStringKey { "whats_new.r22.line1" }
     static var whatsNewR22Line2: LocalizedStringKey { "whats_new.r22.line2" }
+    static var whatsNewR23Line1: LocalizedStringKey { "whats_new.r23.line1" }
+    static var whatsNewR23Line2: LocalizedStringKey { "whats_new.r23.line2" }
+    static var whatsNewR24Line1: LocalizedStringKey { "whats_new.r24.line1" }
+    static var whatsNewR24Line2: LocalizedStringKey { "whats_new.r24.line2" }
+    static var whatsNewR24Line3: LocalizedStringKey { "whats_new.r24.line3" }
+    static var whatsNewR25Line1: LocalizedStringKey { "whats_new.r25.line1" }
+    static var whatsNewR25Line2: LocalizedStringKey { "whats_new.r25.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }

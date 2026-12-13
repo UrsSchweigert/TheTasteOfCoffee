@@ -48,7 +48,7 @@ Notes:
 | Row of five beans (tap a bean, tap again for a half, or drag across; VoiceOver swipes up and down by a half) | Rating criteria (ADR 0057) |
 | Segmented scale | Roast level |
 | Stepper or wheel | Dose, water, temperature, grind setting. A tap on the label or the value of dose, water, temperature or grind (not the grind setting of a grinder) opens a tall sheet (the large detent: value, chips and wheel in view together, also on the smallest phone; at the largest text size the wheel comes first, value and wheel are in view and the chips follow below) with a wheel over the steps of the field's range and chips of values the published reference recipes of the method use (for example 18 g of espresso dose); the stepper stays for fine changes; the value of the row is a pill, a rounded plate with small up and down chevrons as the Method picker shows its value, so the tap target is visible (M14-T15, M14-T46) |
-| Timer | Brew time |
+| Timer | Brew time: a countdown from a target time (the method's default, or a time picked on a wheel of steps, M14-T68, 2026-12-13); the value saved is the elapsed time the timer ran |
 | Date picker | Roast date, purchase date |
 | Toggle | Buy again |
 
@@ -103,7 +103,7 @@ A brew references a bean on the shelf and a method. Fields depend on the method;
 | Dose | Stepper | 5.0 to 100.0 g in 0.1 steps |
 | Water ("In the cup" / "In der Tasse" for espresso, where it is the yield) | Stepper | 10 to 1,500 g |
 | Water temperature | Stepper | 80 to 100 °C, or "cold" |
-| Brew time | Timer | Seconds |
+| Brew time | Timer (countdown, M14-T68) | Seconds; the timer counts down from the target and stores the elapsed time |
 | Water type | Pick list | Tap, filtered, bottled, remineralised |
 | Milk | Pick list | None, dairy, oat, soy, almond, cashew, hazelnut, macadamia, coconut, rice, pea, other plant (see ADR 0003) |
 

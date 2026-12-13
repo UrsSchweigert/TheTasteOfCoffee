@@ -66,7 +66,7 @@ final class HomeCarouselModelTests: XCTestCase {
             model.goNext()
         }
         XCTAssertEqual(seen, model.items)
-        XCTAssertEqual(model.brewTargetBagID, third, "Add Brew follows the last tile")
+        XCTAssertEqual(model.brewTargetBagID, first, "Add Brew stays on the primary bag, whichever tile is selected (M14-T66)")
         XCTAssertEqual(model.dots.last?.index, 3)
     }
 
@@ -79,11 +79,22 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertEqual(model.selectedIndex, 1)
     }
 
-    func testAddBrewIsForTheSelectedBagElseTheNewest() {
+    func testAddBrewIsAlwaysForThePrimaryBagNotTheScrolledToOne() {
         let model = HomeCarouselModel(bagIDs: [first, second])
-        XCTAssertEqual(model.brewTargetBagID, first, "the scan tile is selected: the newest bag")
+        XCTAssertEqual(model.brewTargetBagID, first, "the scan tile is selected: the primary bag")
         model.select(index: 2)
-        XCTAssertEqual(model.brewTargetBagID, second)
+        XCTAssertEqual(model.selection, .bag(second))
+        XCTAssertEqual(model.brewTargetBagID, first, "scrolling to another bag does not change Add Brew's bag (M14-T66)")
+    }
+
+    func testAddBrewIsForThePrimaryBagWhenItIsNotTheFirstTileOnItsPage() {
+        // Seven bags and the scan tile: page 2 of three tiles starts with the sixth bag, not the primary one.
+        let ids = (0..<7).map { _ in UUID() }
+        let model = HomeCarouselModel(bagIDs: ids)
+        model.tilesPerPage = 3
+        model.select(page: 2)
+        XCTAssertEqual(model.selectedPageBagIDs.first, ids[5], "the page starts with a later bag")
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "Add Brew is for the primary bag, not the first bag of this page (M14-T66)")
     }
 
     func testUpdateKeepsASelectionThatIsStillThereAndMovesToAValidTileOtherwise() {
@@ -266,14 +277,14 @@ final class HomeCarouselModelTests: XCTestCase {
         XCTAssertEqual(many.tilesPerPage, 1)
     }
 
-    func testAddBrewStaysOnTheDefaultBagOnTheFirstPageAndOnTheFirstBagOfAnotherPage() {
+    func testAddBrewStaysOnThePrimaryBagOnEveryPage() {
         let ids = (0..<6).map { _ in UUID() }
         let model = HomeCarouselModel(bagIDs: ids)
         model.tilesPerPage = 4
-        XCTAssertEqual(model.brewTargetBagID, ids[0], "the page starts with the scan tile: the default bag")
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "the page starts with the scan tile: the primary bag")
         model.goNext()
         XCTAssertEqual(model.selection, .bag(ids[3]))
-        XCTAssertEqual(model.brewTargetBagID, ids[3], "the first bag of the page")
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "the first bag of another page is not the target (M14-T66)")
         model.goPrevious()
         XCTAssertEqual(model.brewTargetBagID, ids[0])
     }
@@ -290,7 +301,7 @@ final class HomeCarouselModelTests: XCTestCase {
         model.update(bagIDs: Array(ids.prefix(2)))
         XCTAssertEqual(model.selection, .scan)
         XCTAssertFalse(model.isPaged)
-        XCTAssertEqual(model.brewTargetBagID, ids[0], "Add Brew goes back to the default bag")
+        XCTAssertEqual(model.brewTargetBagID, ids[0], "Add Brew is for the primary bag")
 
         // [S, b1, b2, b3, b4] with two per page, on page 2 (starts at b2); b4 made the default.
         let bags = (0..<4).map { _ in UUID() }
@@ -408,6 +419,47 @@ final class HomeCarouselModelTests: XCTestCase {
         model.select(page: 0)
         model.update(bagIDs: [added, first, second])
         XCTAssertEqual(model.selection, .scan, "a later update does not move the selection again")
+    }
+
+    /// M14-T74: a bag made primary on the first page is animated: its tile is the reorder, and the carousel stays on page 0.
+    func testAPrimaryBagOnTheFirstPageSlidesItsTile() {
+        let model = HomeCarouselModel(bagIDs: [first, second, third])
+        model.tilesPerPage = 3
+        model.select(index: 2)
+        XCTAssertEqual(model.selection, .bag(second))
+        let before = model.reorderCount
+        model.showPrimary(second)
+        model.update(bagIDs: [second, first, third])
+        XCTAssertEqual(model.items, [.scan, .bag(second), .bag(first), .bag(third)])
+        XCTAssertEqual(model.reorderCount, before + 1, "the tile slides into the first place")
+        // A selected page starts with its first tile (`alignToPage`): the page is the one to check, and Add Brew opens with the bag.
+        XCTAssertEqual(model.selectedPage, 0)
+        XCTAssertEqual(model.brewTargetBagID, second, "Add Brew opens with the bag now first")
+    }
+
+    /// M14-T74: from another page the page slides there, and the tiles do not also reorder on top of it (as `makePrimary`).
+    func testAPrimaryBagFromAnotherPageSlidesThePageWithoutAReorder() {
+        let fourth = UUID()
+        let model = HomeCarouselModel(bagIDs: [first, second, third, fourth])
+        model.tilesPerPage = 3
+        model.select(index: 4)
+        XCTAssertEqual(model.selectedPage, 1, "the fourth bag is on the second page")
+        let before = model.reorderCount
+        model.showPrimary(fourth)
+        model.update(bagIDs: [fourth, first, second, third])
+        XCTAssertEqual(model.reorderCount, before, "no reorder animation on top of the page slide")
+        XCTAssertEqual(model.selectedPage, 0, "the page of the bag now")
+        XCTAssertEqual(model.brewTargetBagID, fourth, "Add Brew opens with the bag now first")
+    }
+
+    /// M14-T74: a bag is moved when it stood elsewhere and is the first one now; a bag already first, a bag that did not
+    /// move and a bag not on the shelf are not.
+    func testAMovedBagIsOneThatIsFirstNowAndWasNot() {
+        XCTAssertTrue(HomeCarouselModel.isMoved(bagID: second, before: [first, second, third], after: [second, first, third]))
+        XCTAssertFalse(HomeCarouselModel.isMoved(bagID: first, before: [first, second], after: [first, second]), "first already")
+        XCTAssertFalse(HomeCarouselModel.isMoved(bagID: third, before: [first, second, third], after: [first, second, third]))
+        XCTAssertFalse(HomeCarouselModel.isMoved(bagID: third, before: [first, second], after: [third, first, second]), "not on the shelf before")
+        XCTAssertFalse(HomeCarouselModel.isMoved(bagID: second, before: [first, second], after: []))
     }
 }
 

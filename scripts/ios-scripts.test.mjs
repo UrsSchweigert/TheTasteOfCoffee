@@ -2740,7 +2740,8 @@ test('the bag screen, brew form, rating and brew list use the shared blocks and 
   assert.doesNotMatch(form, /header:|ThemeBeanFormHeader|ThemeFormHeader|ThemeSectionHeader/, 'the brew form has no section headers (M2-T119)');
   assert.match(form, /startSection\s+methodSection[\s\S]*amountsSection[\s\S]*grindSection[\s\S]*waterSection[\s\S]*timerSection[\s\S]*milkSection\s*\}\s*recipeSection\s+savePillSection/, 'the order of a brew (M2-T119)');
   assert.match(form, /\.buttonStyle\(\.titlePill\(\.amber\)\)/, 'Save is a pill');
-  assert.match(form, /\.marbleScreen\(\)/);
+  // The brew form is the drawer, the wood of its sheet, not the marble (M14-T69, ADR 0032 addendum 2026-12-13).
+  assert.match(form, /\.drawerScreen\(\)/);
   assert.match(read('Rating/RatingScreen.swift'), /rating-header-score/, 'the score header card');
   assert.match(read('Rating/RatingScreen.swift'), /\.marbleScreen\(\)/);
   const list = read('Brew/BrewListScreen.swift');
@@ -2766,7 +2767,8 @@ test('layout rules at accessibility text sizes: the summary card stacks and wrap
   // M2-T130: one size for the whole row, never a caption shrinking on its own.
   assert.match(header, /\.font\(\.system\(size: captionSize, weight: \.semibold\)\)/, 'every caption has the row\'s size');
   assert.match(header, /\.environment\(\\\.bagCaptionSize, size\)/, 'the row sets it');
-  assert.doesNotMatch(header, /minimumScaleFactor/, 'no caption shrinks by itself');
+  // The name of the bag shrinks to two lines (M14-T75); the captions of the action row never shrink by themselves.
+  assert.doesNotMatch(header.slice(header.indexOf('struct BagActionTile')), /minimumScaleFactor/, 'no caption shrinks by itself');
   // M2-T140: the rating's scores are rows of beans; each bean is a 44-point target and the row keeps that width.
   const rating = read('Rating/RatingScreen.swift');
   assert.match(rating, /RatingBeanRow\(/);
@@ -3063,8 +3065,9 @@ const MARBLE_EXEMPT = {
 };
 
 const MARBLE_PLAIN_MODIFIERS = /\.(formBackground|listBackground|screenBackground)\(\)/;
-// Only a real call counts as the marble; a ThemeMessageCard fallback inside a screen does not.
-const MARBLE_CALL = /\.(marbleScreen|marbleBackground)\(\)/;
+// Only a real call counts as the marble; a ThemeMessageCard fallback inside a screen does not. `drawerScreen()` is the
+// brew drawer's background (M14-T69, ADR 0032 addendum 2026-12-13): the wood of the drawer's sheet, in place of the marble.
+const MARBLE_CALL = /\.(marbleScreen|marbleBackground|drawerScreen)\(\)/;
 // A file that looks like a screen: a body with a navigation stack, a link or a navigation title.
 const SCREEN_FILE_MARKERS = /NavigationStack|NavigationLink|\.navigationTitle\(/;
 const DECLARATION_START = /^(?=(?:@\w+(?:\([^)]*\))?\s+|(?:private|fileprivate|public|internal|final)\s+)*(?:struct|enum|extension|class|protocol) \w+)/m;
@@ -3088,6 +3091,8 @@ const SCREEN_STRUCTS = {
   'BeanEntry/BeanEntryScreen.swift': ['BeanEntryScreen'],
   'BeanEntry/PickListViews.swift': ['IndexedPickList'],
   'Brew/BrewBagChoiceScreen.swift': ['BrewBagChoiceScreen'],
+  // M14-T68: the wheel of the countdown's target, a sheet over the brew drawer on the marble, as the number sheet is.
+  'Brew/BrewCountdownSheet.swift': ['BrewCountdownSheet'],
   'Brew/BrewFormScreen.swift': ['BrewFormScreen'],
   'Brew/BrewListScreen.swift': ['BrewListScreen'],
   'Brew/RecipeDetail.swift': ['RecipeDetailScreen'],
