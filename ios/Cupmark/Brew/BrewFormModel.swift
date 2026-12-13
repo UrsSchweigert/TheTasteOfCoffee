@@ -140,7 +140,14 @@ final class BrewFormModel {
             copiedBrewID = nil
             failure = .notFound
         }
+        updateCountdownDefault()
         updateCanChangeBag()
+    }
+
+    /// The countdown's default follows the method of the brew (M14-T68): the method's typical brew time, else its
+    /// class's fixed default. A time the person chose on the wheel stays (`BrewTimerModel.chosenTarget`).
+    private func updateCountdownDefault() {
+        timer.setDefaultTarget(BrewCountdown.defaultSeconds(method: draft.method, typical: draft.method.flatMap { method in referenceRecipes.typicalRange(for: method) }))
     }
 
     /// The methods the picker offers (M9-T5, ADR 0071 point 2), by the vocabulary's `order`: the basic ones, the
@@ -273,6 +280,7 @@ final class BrewFormModel {
             }
             draft.method = newValue
             seedFromReference()
+            updateCountdownDefault()
         }
     }
 
@@ -611,6 +619,7 @@ final class BrewFormModel {
             if draft == BrewFormModel.blankDraft(method: previousMethod, recipes: referenceRecipes, appVersion: appVersion), let method = entry.liveBrewsNewestFirst.first?.method {
                 draft = BrewFormModel.blankDraft(method: method, recipes: referenceRecipes, appVersion: appVersion)
                 touchedFields = []
+                updateCountdownDefault()
             }
         }
         shelfEntryLocalID = localID

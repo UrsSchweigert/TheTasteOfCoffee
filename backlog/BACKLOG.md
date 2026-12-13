@@ -10188,6 +10188,61 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The tile keeps its size and its text keeps its place; the existing `NearbyUITests`, `RoastersNearMeUITests` and `HomeColumnUITests` frame checks pass (equal heights, the column start, the 44 pt target).
   - Colours and shadows only in `Theme.swift`; no colour literal in `Nearby/` (`scripts/check-ios-colours.mjs`).
   - Release note 22 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
+### M14-T66 BUG iOS: Add Brew always uses the primary coffee, not the bag at the first place of the scrolled page
+- status: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; the unit tests of `HomeScreenTests`, `BagChoiceTests` and the brew UI tests are run in the batch's Mac run). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: none
+- implements: owner's phone check 2026-12-12: the title screen's "Add Brew" brewed on the bag at the first place of the page the carousel showed, not on the primary coffee (the first bag of the shelf, "Set as primary").
+- notes: (1) Cause: `HomeCarouselModel.brewTargetBagID` returned the selected tile first (ADR 0074 a and ADR 0041: "a bag the user scrolled to stays the one Add Brew uses"), then the first bag. The selected page's first bag won. (2) Fix (owner's decision, 2026-12-13, addendum to ADR 0074 a and ADR 0041): Add Brew always uses the primary bag, the first bag of the shelf; scrolling the carousel only moves the tiles. The Add Brew pill's second line and its VoiceOver label name that same bag, so the pill and the form agree. (3) The repeat-brew path keeps its taps: Add Brew, Save, last rating, Save (4 taps, ADR 0074 a). (4) `BrewBagChoiceScreen` is for the brew, not the carousel; "Set as primary" is unchanged.
+- acceptance:
+  - With a primary bag that is not on the selected page, Add Brew (and its label) names the primary bag: `HomeScreenTests.testAddBrewIsForThePrimaryBagWhenItIsNotTheFirstTileOnItsPage`, `testAddBrewIsAlwaysForThePrimaryBagNotTheScrolledToOne`, `testAddBrewStaysOnThePrimaryBagOnEveryPage`.
+  - The bag choice and the reorder tests keep their meaning under the new rule: `BagChoiceTests` (one assertion updated to the primary bag), `ShelfOrderTests` and `HomeShelfGesturesTests` (unchanged, still hold).
+  - No tap is added to the repeat-brew path: `BrewPathUITests.testAddBrewSaveLastRatingSaveIsFourTapsAndStoresTheEarlierNumbers` stays green.
+  - A UI test on a shelf with more than three tiles (a second carousel page) is not in this batch: the `shelf` fixture has two bags, so it needs a new fixture (follow-up). The unit tests cover the paged rule.
+  - Release note 22.
+
+### M14-T67 iOS: the bag choice of a brew draws the labelled bags, as on the shelf
+- status: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; the unit tests `BrewBagChoiceFigureTests` and the `FinishedBagsUITests` choice tests are run in the batch's Mac run). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: M14-T60, M14-T63 (the bag pop-in, done as needs-mac-verification), M14-T59 (the look cache)
+- implements: owner's phone check 2026-12-12: "choose another bag" on the Add Brew screen listed plain bags with no label and no photo.
+- notes: (1) Each card is `BagGraphicView` (the shelf's `BagFigure`, with `title` and `score`), at a bag width of 104 pt (scaled with the text, at most 128 pt), with the look, the whole picture and the pop-in of the bag from `store.bagLookLibrary` (`look(of:)`, `photo(of:)`, `popIn(of:marker:)`). Nothing is made again: the looks already in memory are drawn at once. (2) A bag with no look yet is made by `refresh(_:client:first:)` on appear, as the shelf does, so the pop-in ghost applies. (3) Pure helper `BrewBagChoiceFigure.choice(for:look:)`; the card keeps its button, its VoiceOver label (name and score), its selected trait and `brew-bag-choice`. (4) The card's bag is decorative; the label is read from the button.
+- acceptance:
+  - A bag with a look in memory is drawn as that look, and a bag without one as the shelf's stock art for its id: `BrewBagChoiceFigureTests`.
+  - The label and picture are the shelf's layers for the same look (`BagFigureComposition` equal): `testTheLabelOfALookWithAFrontAndAScoreIsThePhotoLabelAsOnTheShelf`.
+  - The cards draw `BagGraphicView` from the library and make missing looks: `testTheCardsDrawTheShelfsBagFromTheLibrary`.
+  - No plain stock image on the cards.
+
+### M14-T68 iOS: the brew timer is a countdown with a target time picked from a wheel
+- status: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; `BrewCountdownTests`, `BrewTimerTests`, the brew UI tests and `AccessibilityAuditTests` (timer) run in the batch's Mac run). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: M2-T21 (the brew timer), M14-T7 (the timer's ticks)
+- implements: owner's request: the Add Brew timer counts down from a target time, with a default for the method and a pick list of times, not a stopwatch.
+- notes: (1) `BrewCountdown` (`Brew/BrewCountdown.swift`): the wheel's steps (every 5 s to 10 min, then every 15 min to 24 h, a closed list, never typed), `snapped`, the default per method: the median brew time of the method's reference recipes (`ReferenceRange.brewTimeS`) on the nearest step, else a fixed default of the method's class (espresso 30 s, machines 60 s, aeropress and siphon 2 min, moka pot, cezve and french press 4 min, filter brewers 3 min, cold brew 12 h), exhaustive over `Vocabulary.Method`. (2) `BrewTimerModel`: `targetSeconds` (the chosen one, else the method's default; `setDefaultTarget` from `BrewFormModel` at init and on every method change), `chooseTarget` (only before the start), `remaining()` and `remainingSeconds()` (rounded up: the full target at the start, zero when over), `announceEndIfDue()` (VoiceOver "Time is up.", once per run). (3) The stored brew time is still the ELAPSED time the timer ran (`stop`), not the target. The timer keeps running after zero until Stop. (4) No haptic or sound at zero: the app has no such pattern (its haptics are for start, stop, save, primary bag and rating); the VoiceOver announcement is the signal. (5) `BrewTimerRow`: the readout counts down; before the start it shows the target in secondary colour; a "Target time" row (`brew-timer-target`) opens `BrewCountdownSheet` (one wheel, `brew-countdown-wheel`, Done `brew-countdown-done`); the row is disabled while the timer runs. Reset keeps the target. Identifiers `brew-timer-readout`, `brew-timer-start`, `brew-timer-stop`, `brew-timer-reset` are unchanged. (6) Strings: `brew.timer.target`, `.target.hint`, `.announce.ended`, `.value.remaining`, `.value.target` (en and de).
+- acceptance:
+  - The countdown starts at the default for the method (or at the chosen target), counts down, stops at zero for the readout and announces the end once: `BrewCountdownTests`.
+  - The stored brew time is the elapsed time, unchanged by the countdown: `testTheRemainingTimeIsZeroWhenItIsOverAndTheStoredTimeIsStillTheElapsedOne`, and `BrewTimerTests` (unchanged, green).
+  - The default follows the method and is on the wheel; a chosen target is kept when the method changes; the target changes only before the start: `testAChosenTargetWinsOverTheDefaultAndCanOnlyChangeBeforeTheStart`.
+  - The wheel has only steps, nothing typed (`check-no-free-text.sh`); VoiceOver reads the readout as "Brew time" with the time left; Dynamic Type: the readout and the target row stack at the largest sizes; Reduce Motion: no added motion.
+  - The accessibility audit of the timer (`AccessibilityAuditTests`) stays green.
+
+### M14-T69 iOS: the Add Brew form is a wooden drawer that slides up (dark roast wood, a frame, a transparent band at the top)
+- status: needs-mac-verification (built on branch `task/m14-t66-brew-screen`, batch `ios-brew-1`; the screenshot of the result is in the scratchpad, the phone check is the owner's). Release note 22.
+- owner: ios-engineer
+- batch: ios-brew-1
+- depends: M14-T45 (the home element system), M14-T46 (the tall sheets)
+- implements: owner's request: the Add Brew screen as a wooden drawer that slides up, with a wooden frame and a dark roast wood texture as background; the top of the sheet is transparent, so the title screen shows through.
+- notes: (1) Art: `DrawerWood` (`Assets.xcassets/DrawerWood.imageset/drawer-wood.jpg`, 1024x1024), a seamless dark roast oak made with fal.ai `fal-ai/flux/dev` (three candidates, 0.03 USD list each; the candidate with the least grain and the most even dark tone was taken, and its edges were cross-faded so it tiles without a seam). Its extreme pixels are measured in `scripts/check-ios-colours.mjs` (`IMAGES.drawerWood`). (2) `Theme/ThemeDrawer.swift`: `Theme.Drawer` (detent 0.9, corner radius 22, frame 14 pt, frame shade, edge highlight), `DrawerWoodBackground` (the panel, the frame as the same wood darkened with the espresso of the theme, a cream hairline), and `drawerScreen()` (no list background, an espresso navigation bar with light text). Art names and colours only in Theme. (3) `BrewSheet` shows the drawer only while the form is open (`BrewDrawerPresentation`): detent `fraction 0.9` (the band above is transparent, the title screen shows through) and `.large`, the wood as the sheet's presentation background; the rating after the save keeps its sheet. (4) `BrewFormScreen` and `BrewBagChoiceScreen` use `drawerScreen()`; the form's cards (Surface) and its note plates stay as they are. Number and countdown sheets on top keep their own marble. (5) Contrast: cream on the espresso note plate over the wood's lightest pixel and cream on the bare wood are added to `imagePairings` (`scripts/check-ios-colours.mjs`), both at or above 4.5:1. (6) Reduce Transparency: the drawer's picture is opaque and the plates are opaque (as before); the transparent band is the system's dim of the title screen, which the owner asked to keep. (7) No tap count changes: the repeat path is the same.
+- acceptance:
+  - The Add Brew sheet is a drawer: the wood background and frame, a transparent band at the top of the screen, a detent below the full height: `BrewSheet` (code), the screenshot `after.png`.
+  - Text on the wood sits on a plate of the theme, 4.5:1 or more in both appearances: `scripts/check-ios-colours.mjs` (`Cream on the espresso note plate over the drawer wood`, `Cream on the bare drawer wood`).
+  - The wood is a seamless tile (wrap difference of the same order as a neighbouring-pixel difference, measured when the asset was made).
+  - Dynamic Type: the form scrolls at the largest size inside the drawer; no tap count changes (`BrewPathUITests`).
+  - Design note: ADR 0032 addendum 2026-12-13 and `docs/design/home-element-system.md` addendum (the drawer).
+  - Release note 22.
 
 ### M14-T61 Explore a trophy and achievement system for engagement and learning (research and design, no code)
 - status: todo (added 2026-12-11, owner request: "explore a trophy and achievement system to motivate engagement and learning around the app and coffee")
