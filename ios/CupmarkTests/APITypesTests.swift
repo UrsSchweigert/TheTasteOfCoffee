@@ -181,6 +181,19 @@ final class APITypesTests: XCTestCase {
             coffeedbUrl: "https://coffeedb.pro/roasters/example-roaster"
         )
         let roasterPage = API.RoasterPage(items: [roasterSummary], nextCursor: "page_6")
+        let tutorialStep = API.TutorialStep(
+            stepId: "step_1",
+            textEn: "Rinse the filter.",
+            textDe: "Spüle den Filter.",
+            photoId: id(7)
+        )
+        let tutorialMethod = try API.TutorialMethod(
+            methodId: first(Vocabulary.Method.self),
+            revision: 3,
+            heroPhotoId: id(8),
+            steps: [tutorialStep]
+        )
+        let tutorials = API.Tutorials(available: true, contractVersion: 1, revision: 5, methods: [tutorialMethod])
         let coffeeUrl = "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
         let coffee = API.CatalogueCoffee(
             catalogueCoffeeId: id(9),
@@ -392,6 +405,9 @@ final class APITypesTests: XCTestCase {
         all.append(roasterCountries)
         all.append(roasterSummary)
         all.append(roasterPage)
+        all.append(tutorialStep)
+        all.append(tutorialMethod)
+        all.append(tutorials)
         all.append(coffee)
         all.append(coffeePage)
         all.append(dailyItem)
@@ -490,6 +506,7 @@ final class APITypesTests: XCTestCase {
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
+            API.TutorialStep.self, API.TutorialMethod.self, API.Tutorials.self,
             API.CatalogueCoffee.self, API.CatalogueCoffeePage.self, API.CatalogueCoffeeDetail.self,
             API.CatalogueDailyItem.self, API.CatalogueDaily.self, API.HighlightLookCandidate.self, API.LookResultReport.self,
             API.BeanCurated.self, API.CuratedMaker.self, API.CuratedMakerPage.self, API.CuratedCoffeePage.self,
