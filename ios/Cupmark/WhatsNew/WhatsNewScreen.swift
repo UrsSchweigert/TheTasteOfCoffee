@@ -48,7 +48,7 @@ struct WhatsNewScreen: View {
                             .frame(maxWidth: .infinity)
                             .minimumTapTarget()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.prominent)
                     .tint(Theme.accent)
                     .padding(.top, 8)
                     .accessibilityIdentifier("whats-new-close")

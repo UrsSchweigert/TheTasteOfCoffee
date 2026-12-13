@@ -186,6 +186,12 @@
       "date": "2026-12-13",
       "tasks": ["M14-T84"],
       "lines": ["whats_new.r31.line1", "whats_new.r31.line2"]
+    },
+    {
+      "release": 32,
+      "date": "2026-12-13",
+      "tasks": ["M14-T85"],
+      "lines": ["whats_new.r32.line1", "whats_new.r32.line2"]
     }
   ]
 }
