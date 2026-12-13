@@ -246,7 +246,10 @@ export class TutorialStore implements TutorialAdminStore, TutorialReadStore {
 
   public async readPublished(): Promise<{ revision: number; methods: (PublishedTutorial & { methodId: string })[] }> {
     // Published items only: a draft is never read for the app.
-    const [revision, methods] = await Promise.all([this.#counter(), Promise.all(TUTORIAL_METHODS.map(async (method) => ({ method, published: await this.#published(method, seedOf(method)) })))]);
+    // The revision (and so the ETag) is the highest revision among the items actually read, never a separate counter read, so
+    // the number can not run ahead of the content it labels.
+    const methods = await Promise.all(TUTORIAL_METHODS.map(async (method) => ({ method, published: await this.#published(method, seedOf(method)) })));
+    const revision = methods.reduce((highest, { published }) => Math.max(highest, published?.revision ?? 0), 0);
     return { revision, methods: methods.flatMap(({ method, published }) => (published === undefined ? [] : [{ ...published, methodId: method }])) };
   }
 
@@ -447,7 +450,8 @@ export class TutorialStore implements TutorialAdminStore, TutorialReadStore {
           Update: {
             TableName: this.#table,
             Key: tutorialUploadKey(photoId),
-            UpdateExpression: 'SET #state = :complete',
+            // The TTL of a pending target ends with it: a completed upload is kept (the operator's preview reads it).
+            UpdateExpression: 'SET #state = :complete REMOVE expires_at',
             ConditionExpression: '#state = :pending',
             ExpressionAttributeNames: { '#state': 'state' },
             ExpressionAttributeValues: { ':complete': 'complete', ':pending': 'pending' },
@@ -578,7 +582,7 @@ export class TutorialStore implements TutorialAdminStore, TutorialReadStore {
         },
         // The reverse pointer of each picture first published here.
         ...pictures.map((photoId) => ({
-          Put: { TableName: this.#table, Item: { ...tutorialPictureKey(photoId), type: ITEM_TYPE.picture, photo_id: photoId, method_id: method, revision }, ConditionExpression: 'attribute_not_exists(pk)' },
+          Put: { TableName: this.#table, Item: { ...tutorialPictureKey(photoId), type: ITEM_TYPE.picture, photo_id: photoId, method_id: method, revision } },
         })),
         ...this.#auditPuts(record),
       ];

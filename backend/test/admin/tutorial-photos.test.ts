@@ -254,6 +254,23 @@ describe('the operator\'s read of a tutorial photo (GET /admin/photos/{photo_id}
     expect((await w.read(`/admin/photos/${id}`, undefined)).statusCode).toBe(403);
   });
 
+  it('keeps a completed photo after 30 days: only a pending target carries a TTL, so a TTL sweep never removes it', async () => {
+    const w = photoWorld();
+    const pendingId = await w.target('v60', { step_id: STEP });
+    const id = await w.target('v60', { step_id: OTHER_STEP });
+    w.upload(id, jpegWithMetadata());
+    expect((await complete(w, 'v60', id)).statusCode).toBe(200);
+    const upload = (photoId: string) => [...w.table.items.values()].find((item) => item.pk === `TUTORIAL_UPLOAD#${photoId}`);
+    expect(upload(pendingId)?.expires_at).toBeTypeOf('number');
+    expect(upload(id)).toMatchObject({ state: 'complete' });
+    expect(upload(id)?.expires_at).toBeUndefined();
+    // What DynamoDB's TTL would do 31 days on: delete every item whose expires_at has passed.
+    const later = Math.floor(w.now.getTime() / 1000) + 31 * 86400;
+    for (const [key, item] of [...w.table.items]) if (typeof item.expires_at === 'number' && item.expires_at < later) w.table.items.delete(key);
+    expect(upload(pendingId)).toBeUndefined();
+    expect((await w.read(`/admin/photos/${id}`)).statusCode).toBe(200);
+  });
+
   it('is 404 for a target that was issued but not completed, for an unknown id, and does not read the staging object', async () => {
     const w = photoWorld();
     const id = await w.target('v60', { step_id: STEP });

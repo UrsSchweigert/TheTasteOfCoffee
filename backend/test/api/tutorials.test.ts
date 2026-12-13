@@ -86,9 +86,9 @@ describe('the answer', () => {
     expect((await h.call('GET', '/tutorials', { headers: { 'if-none-match': '"2"' } })).status).toBe(304);
   });
 
-  it('is 400 for an If-None-Match that is not a quoted revision, a query or a body', async () => {
+  it('treats an If-None-Match that is not one quoted revision as no match (200), and a query or a body as 400', async () => {
     const h = appWith(tutorialWorld());
-    for (const value of ['1', 'W/"1"', '*', '"1", "2"', '""', '"12345678"', '"a"']) expect((await h.call('GET', '/tutorials', { headers: { 'if-none-match': value } })).status, value).toBe(400);
+    for (const value of ['1', 'W/"1"', '*', '"1", "2"', '""', '"12345678"', '"a"']) expect((await h.call('GET', '/tutorials', { headers: { 'if-none-match': value } })).status, value).toBe(200);
     expect((await h.call('GET', '/tutorials', { query: 'revision=1' })).status).toBe(400);
     expect((await h.call('GET', '/tutorials', { body: '{}' })).status).toBe(400);
   });
@@ -117,8 +117,20 @@ describe('the answer', () => {
   });
 });
 
+describe('the revision', () => {
+  it('is the highest revision of the items read, not the counter, so the ETag never runs ahead of the content', async () => {
+    const w = tutorialWorld();
+    await published(w, 'v60');
+    // The counter is ahead of every published item (for example a publish that is half visible).
+    w.table.put({ pk: 'TUTORIALS', sk: 'REVISION', type: 'TUTORIAL_COUNTER', value: 9 });
+    const response = await appWith(w).call('GET', '/tutorials');
+    expect(response.result.headers?.etag).toBe('"1"');
+    expect(TutorialsSchema.parse(response.body)).toMatchObject({ revision: 1 });
+  });
+});
+
 describe('the switch', () => {
-  it('off answers available false with nothing else, no ETag, and reads no tutorial item', async () => {
+  it('off answers available false with nothing else, the ETag "0", and reads no tutorial item', async () => {
     const w = tutorialWorld();
     await published(w, 'v60');
     let reads = 0;
@@ -133,7 +145,7 @@ describe('the switch', () => {
     const response = await h.call('GET', '/tutorials');
     expect(response.status).toBe(200);
     expect(response.body).toEqual({ available: false });
-    expect(response.result.headers?.etag).toBeUndefined();
+    expect(response.result.headers?.etag).toBe('"0"');
     expect(reads).toBe(0);
     // A matching If-None-Match does not turn "off" into 304.
     expect((await h.call('GET', '/tutorials', { headers: { 'if-none-match': '"1"' } })).body).toEqual({ available: false });

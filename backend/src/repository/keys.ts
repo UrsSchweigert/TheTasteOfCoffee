@@ -1062,7 +1062,7 @@ export function tutorialPictureKey(photoId: string): Key {
   return { pk: `${PREFIX.tutorialPicture}${id(photoId, 'photo id')}`, sk: 'META' };
 }
 
-/** `TUTORIAL_UPLOAD#<photoId>` / `META`: the method and step an upload target was issued for, and whether it was completed. */
+/** `TUTORIAL_UPLOAD#<photoId>` / `META`: the method and step an upload target was issued for, and whether it was completed. Built by the tutorial store and read by the operator's photo reader (repository/tutorial-photo-read.ts). */
 export function tutorialUploadKey(photoId: string): Key {
   return { pk: `${PREFIX.tutorialUpload}${id(photoId, 'photo id')}`, sk: 'META' };
 }

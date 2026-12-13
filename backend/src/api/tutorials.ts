@@ -45,19 +45,18 @@ const answer = (body: unknown, etag?: string): TutorialsOutcome => {
 /** A request header by its lower-case name; the event may lack headers at run time. */
 const headerOf = (headers: Readonly<Record<string, string | undefined>> | undefined, name: string): string | undefined => headers?.[name];
 
-/** The If-None-Match value; undefined when the header is absent, null when it is not a quoted revision (400). */
-function ifNoneMatch(event: ApiEvent): string | null | undefined {
+/** The If-None-Match value when it is exactly one quoted revision; anything else (weak, a list, junk) is no match, never an error. */
+function ifNoneMatch(event: ApiEvent): string | undefined {
   const value = headerOf(event.headers, 'if-none-match');
   const parsed = value === undefined ? undefined : TutorialETagSchema.safeParse(value);
-  return parsed === undefined ? undefined : parsed.success ? parsed.data : null;
+  return parsed?.success === true ? parsed.data : undefined;
 }
 
 /** The answer of GET /tutorials. `deps` absent: the feature is not configured, which reads as off. */
 export async function getTutorials(deps: TutorialsDependencies | undefined, event: ApiEvent): Promise<TutorialsOutcome> {
   const known = ifNoneMatch(event);
-  if (known === null) return { result: empty(400) };
-  if (deps === undefined) return answer({ available: false });
-  if (!(await deps.enabled())) return answer({ available: false });
+  if (deps === undefined) return answer({ available: false }, '"0"');
+  if (!(await deps.enabled())) return answer({ available: false }, '"0"');
   const { revision, methods } = await deps.store.readPublished();
   const etag = `"${String(revision)}"`;
   if (known === etag) return { result: { statusCode: 304, headers: { etag, 'cache-control': PRIVATE } } };
