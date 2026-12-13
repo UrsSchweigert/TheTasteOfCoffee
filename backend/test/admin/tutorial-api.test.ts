@@ -289,10 +289,10 @@ describe('what is logged and recorded', () => {
   it('logs the operation, status and request id only: no text, no id from the path or body, no token', async () => {
     const w = tutorialWorld();
     await save(w, 'v60', PLAIN_STEP('v60'), { base_revision: 0, text_en: NEW_EN, text_de: NEW_DE });
-    await save(w, 'v60', PLAIN_STEP('v60'), { base_revision: 0, text_en: 'See https://x.org', text_de: NEW_DE });
+    await save(w, 'v60', PLAIN_STEP('v60'), { base_revision: 0, text_en: 'See https://link.example.org', text_de: NEW_DE });
     await w.call('GET', '/admin/tutorials/v60');
     const lines = JSON.stringify(w.logs);
-    for (const secret of [NEW_EN, NEW_DE, 'x.org', OPERATOR_CLAIMS.sub, OPERATOR_CLIENT, PLAIN_STEP('v60')]) expect(lines).not.toContain(secret);
+    for (const secret of [NEW_EN, NEW_DE, 'link.example.org', OPERATOR_CLAIMS.sub, OPERATOR_CLIENT, PLAIN_STEP('v60')]) expect(lines).not.toContain(secret);
     expect(w.logs.map((entry) => Object.keys(entry).filter((key) => !['operation', 'status', 'request_id', 'error'].includes(key)))).toEqual([[], [], []]);
     expect(w.logs.map((entry) => entry.status)).toEqual([200, 422, 200]);
   });
