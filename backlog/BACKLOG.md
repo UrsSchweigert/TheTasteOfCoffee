@@ -10391,3 +10391,15 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - depends: M14-T69
 - implements: on iOS 26 the two bar buttons of the brew drawer sit on a light glass pill over the dark espresso bar; caramel text on it cannot be read while the list is scrolled to the top (the owner's phone, build 129). Fix: `drawerBarButton()` hides the pill on iOS 26 (guarded by `#if compiler(>=6.2)` because the CI Xcode 16.4 has no such API). What's new release 31.
 - acceptance: the buttons read well at the top and scrolled (owner's phone); the brew UI tests pass.
+
+### M14-T85 iOS: the filled buttons on Welcome, What's new and the trial banner use the app's own style (lead, 2026-12-13)
+- status: todo
+- owner: ios-engineer
+- batch: ios-small-1, with M14-T50
+- depends: none
+- implements: ADR 0032 (OnAccent on the accent); `.borderedProminent` writes white on the caramel accent, about 2:1
+- notes: `WelcomeScreen.swift`, `WhatsNewScreen.swift`, `TrialBannerSection.swift` use `.buttonStyle(.borderedProminent)`; `ProminentButtonStyle` (`.prominent`, `Theme.swift`) already exists. Destructive buttons keep `.borderedProminent`.
+- acceptance:
+  - the three buttons use `.buttonStyle(.prominent)`; the tap targets stay at least 44 pt and the UI tests that tap them still find them (same accessibility ids).
+  - a contrast check or test pins that no non-destructive `.borderedProminent` is left in `ios/Cupmark` (an existing script check may be extended).
+  - a What's new entry (next free release number).
