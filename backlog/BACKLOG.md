@@ -10137,7 +10137,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Release note 21 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
 
 ### M14-T74 iOS: a bag set as primary on its own screen moves to the first place on the title screen
-- status: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; the Mac run of the batch: build, `CupmarkTests` 2587 passed (StoreKitTestSessionTests skipped: it hangs, two minutes each), UI classes of the Home, Shelf and bag screens 69 passed; waits for the reviewer and the owner's phone check). Release note 23.
+- status: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; the Mac run on the merged tree (with `origin/main` efa1aeaf): build, `CupmarkTests` 2587 passed (StoreKitTestSessionTests skipped: it hangs, two minutes each), UI classes of the Home, Shelf and bag screens 70 passed, 0 failed; waits for the reviewer and the owner's phone check). Release note 23.
 - owner: ios-engineer
 - batch: ios-shelf-2
 - depends: M2-T178 (the bag screen's "Set as primary"), M2-T153 (the carousel goes to the first page), M14-T64 (the select and scroll mechanism)
