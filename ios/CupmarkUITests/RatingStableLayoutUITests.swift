@@ -50,15 +50,8 @@ final class RatingStableLayoutUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, band: band), "\(context): the \(criterion) row did not scroll into view")
         XCTAssertTrue((row.value as? String ?? "").contains("Not rated"), "\(context): \(criterion) has a score already")
         // The list has come to rest: two readings a moment apart are the same.
-        var before = frames(app)
-        for _ in 0..<5 {
-            Thread.sleep(forTimeInterval: 0.5)
-            let again = frames(app)
-            if again == before {
-                break
-            }
-            before = again
-        }
+        UITestKit.waitUntilSettled(timeout: 3) { frames(app) }
+        let before = frames(app)
         XCTAssertNotNil(before["rating-save-pill"], "\(context): the Save pill is missing")
         // A row below the tapped one is on the screen: it is the one that jumped before M14-T35.
         let top = row.frame.minY
@@ -71,7 +64,7 @@ final class RatingStableLayoutUITests: XCTestCase {
         let scored = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT (value CONTAINS %@)", "Not rated"), object: row)
         XCTAssertEqual(XCTWaiter().wait(for: [scored], timeout: 10), .completed, "\(context): the tap did not set \(criterion)")
         // Past any animation of the list.
-        Thread.sleep(forTimeInterval: 1)
+        UITestKit.waitUntilSettled(timeout: 3) { frames(app) }
         let after = frames(app)
         attach(app, "\(context): after the first tap on \(criterion)")
 
@@ -103,7 +96,7 @@ final class RatingStableLayoutUITests: XCTestCase {
         // A second tap on the same row: still nothing moves (it was always so; kept as the comparison).
         let before = frames(app)
         AccessibilityVoiceOverTests.tap(bean: 2, of: UITestKit.element("rating-score-aroma", in: app))
-        Thread.sleep(forTimeInterval: 1)
+        UITestKit.waitUntilSettled(timeout: 3) { frames(app) }
         XCTAssertEqual(frames(app), before, "a later tap moved something")
         // Overall is the one exception (M7-T138): while it has no score it leads the first section with no header above
         // it. Its row keeps its place and identity; the first value brings the score header in above it, so the rows
@@ -144,7 +137,7 @@ final class RatingStableLayoutUITests: XCTestCase {
             useLast.tap()
             let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Save"), object: pill)
             XCTAssertEqual(XCTWaiter().wait(for: [ready], timeout: 10), .completed, "\(size): the count did not go")
-            Thread.sleep(forTimeInterval: 0.5)
+            UITestKit.waitUntilSettled(pill, timeout: 3)
             XCTAssertEqual(pill.frame.minY, before.minY, accuracy: 0.5, "\(size): the pill moved")
             XCTAssertEqual(pill.frame.height, before.height, accuracy: 0.5, "\(size): the pill changed its height")
             XCTAssertGreaterThanOrEqual(pill.frame.height, 44 - 0.01)

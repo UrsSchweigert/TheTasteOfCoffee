@@ -487,4 +487,40 @@ enum UITestKit {
         onMissing("missing: the confirmation button \(title)")
         return nil
     }
+
+    // MARK: Waits on real state (M14-T50): no fixed pauses
+
+    /// Polls `condition` until it holds or `timeout` passes; the run loop turns between the looks, there is no fixed pause.
+    @MainActor
+    @discardableResult
+    static func poll(timeout: TimeInterval, interval: TimeInterval = 0.1, until condition: () throws -> Bool) rethrows -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if try condition() { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(interval))
+        }
+        return try condition()
+    }
+
+    /// Waits until `reading` gives the same value for `calmReadings` looks in a row (an animation or a spring-back is over).
+    /// Returns whether it came to rest within `timeout`.
+    @MainActor
+    @discardableResult
+    static func waitUntilSettled<Value: Equatable>(timeout: TimeInterval = 5, calmReadings: Int = 3, _ reading: () -> Value) -> Bool {
+        var last = reading()
+        var calm = 1
+        return poll(timeout: timeout, interval: 0.1) {
+            let now = reading()
+            calm = now == last ? calm + 1 : 1
+            last = now
+            return calm >= calmReadings
+        }
+    }
+
+    /// Waits until the element's frame stands still.
+    @MainActor
+    @discardableResult
+    static func waitUntilSettled(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
+        waitUntilSettled(timeout: timeout) { element.frame }
+    }
 }

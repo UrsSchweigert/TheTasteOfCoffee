@@ -25,12 +25,7 @@ final class BrewMethodsUITests: XCTestCase {
             openMenu(identifier, in: app)
             let button = app.buttons[choice].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 10), "the menu of \(identifier) does not offer \(choice)")
-            var frame = button.frame
-            for _ in 0..<10 {
-                Thread.sleep(forTimeInterval: 0.2)
-                if button.frame == frame { break }
-                frame = button.frame
-            }
+            UITestKit.waitUntilSettled(button, timeout: 2)
             button.tap()
             if waitForValue(choice, of: identifier, in: app, timeout: 4) { return }
         }

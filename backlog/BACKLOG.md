@@ -9958,7 +9958,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - notes (2026-12-10): decisions in `docs/design/home-shelf-boards.md`. Two sections get a board (the Highlight's three cards and the community strip of up to five bags; the nearby strips hold places, not bags, and keep their tiles). The title shelf's `TitleShelfBack` and `TitleShelfFront` are reused as is at the title scene's scale (no board cut, no new art); a board wider than the column (scrolling) stretches the art along its length. Three bags on the Highlight's board (the title shelf's bag size; the board is as high as the title scene), four on the community's (240 of 1200 px, 72 %); fewer keep their size, more scroll sideways with the board; at accessibility sizes the bags are 1.3 times larger and the board scrolls and grows. Every bag has the title shelf's label (the name; the community score on the community bags; no score on the Highlight); a bag with a front shows the photo label with the name on its strip, a bag with only the whole picture shows it above the same strip (new composition `pictureStrip`), a bag without a picture is the stock bag with the name. Nothing is written under the bags any more (the roaster and the maker stay in VoiceOver's label). The board is one container VoiceOver names once ("On a shelf" / "Im Regal", one new string); bags keep their identifiers and labels. Empty: no board. Locked (ADR 0093): the layout model has the state (three stock bags, no data); the teaser view is M12-T62's. The Highlight had no "Data by coffeeDB" credit on the title screen before (it is on the coffee page a tap away) and has none now: for the owner to say whether the board should carry one.
 
 ### M14-T50 iOS tests: a faster full UI run (two simulators at once, no fixed pauses)
-- status: todo (added 2026-12-10, owner yes after the full UI run of that day took 6843 s for 268 tests and a Haiku read of the result bundle)
+- status: needs-mac-verification (built 2026-12-13 on `task/m14-t50-ios-small-1`, batch ios-small-1. Done: `--ui-workers N` / `CUPMARK_UI_WORKERS` (1 to 4, default 1; N above 1 adds `-parallel-testing-enabled YES -parallel-testing-worker-count N` to the full and `--ui` suites, the smoke set stays serial; the clones are deleted when the run ends), script tests, the memory and disk note in `scripts/nightly/README.md`, and the fixed pauses replaced by `UITestKit.poll` / `UITestKit.waitUntilSettled` in 15 UI test classes (the old count of 13 was stale; the 10 left are windows that watch for something NOT to happen, plus the marketing screenshot pause, pinned by a script test). STILL TO DO by hand: the comparison run of acceptance (a), about 2 h, `scripts/local-check.sh --ui-full --ui-workers 2` against a serial run on the same commit (wall time against 6843 s, failures); until it shows no more failures the default stays 1 (d).) (added 2026-12-10, owner yes after the full UI run of that day took 6843 s for 268 tests and a Haiku read of the result bundle)
 - owner: ios-engineer
 - batch: alone (test tooling, no app code)
 - depends: none
@@ -10391,3 +10391,15 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - depends: M14-T69
 - implements: on iOS 26 the two bar buttons of the brew drawer sit on a light glass pill over the dark espresso bar; caramel text on it cannot be read while the list is scrolled to the top (the owner's phone, build 129). Fix: `drawerBarButton()` hides the pill on iOS 26 (guarded by `#if compiler(>=6.2)` because the CI Xcode 16.4 has no such API). What's new release 31.
 - acceptance: the buttons read well at the top and scrolled (owner's phone); the brew UI tests pass.
+
+### M14-T85 iOS: the filled buttons on Welcome, What's new and the trial banner use the app's own style (lead, 2026-12-13)
+- status: needs-mac-verification (built 2026-12-13 on `task/m14-t50-ios-small-1`, batch ios-small-1; What's new release 32; `scripts/ios-scripts.test.mjs` pins no non-destructive `.borderedProminent`)
+- owner: ios-engineer
+- batch: ios-small-1, with M14-T50
+- depends: none
+- implements: ADR 0032 (OnAccent on the accent); `.borderedProminent` writes white on the caramel accent, about 2:1
+- notes: `WelcomeScreen.swift`, `WhatsNewScreen.swift`, `TrialBannerSection.swift` use `.buttonStyle(.borderedProminent)`; `ProminentButtonStyle` (`.prominent`, `Theme.swift`) already exists. Destructive buttons keep `.borderedProminent`.
+- acceptance:
+  - the three buttons use `.buttonStyle(.prominent)`; the tap targets stay at least 44 pt and the UI tests that tap them still find them (same accessibility ids).
+  - a contrast check or test pins that no non-destructive `.borderedProminent` is left in `ios/Cupmark` (an existing script check may be extended).
+  - a What's new entry (next free release number).

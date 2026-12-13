@@ -117,7 +117,7 @@ struct TrialBannerSection: View {
                         .frame(maxWidth: .infinity)
                         .minimumTapTarget()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.prominent)
                 .accessibilityHint(Text(L10n.trialBannerViewPlansHint))
                 .accessibilityIdentifier("trial-banner-view-plans")
                 Button {

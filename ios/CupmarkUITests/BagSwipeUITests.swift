@@ -53,12 +53,12 @@ final class BagSwipeUITests: XCTestCase {
 
         // No bag before the first one: the area springs back.
         drag(name, x: 160)
-        Thread.sleep(forTimeInterval: 1)
+        UITestKit.waitUntilSettled(name)
         XCTAssertEqual(name.label, first, "a swipe before the first bag changed the bag or left the screen")
         XCTAssertTrue(app.buttons["shelf-entry-brew"].exists)
         // Nor does a quick flick leave the screen (iOS 26 and later also go back on a swipe in the content).
         name.swipeRight(velocity: .fast)
-        Thread.sleep(forTimeInterval: 1)
+        UITestKit.waitUntilSettled(name)
         XCTAssertTrue(app.buttons["shelf-entry-brew"].exists, "a flick to the right on the first bag left the screen")
         XCTAssertEqual(name.label, first)
 
@@ -70,7 +70,7 @@ final class BagSwipeUITests: XCTestCase {
 
         // No wrap-around at the end.
         drag(name, x: -160)
-        Thread.sleep(forTimeInterval: 1)
+        UITestKit.waitUntilSettled(name)
         XCTAssertEqual(name.label, second, "a swipe past the last bag changed the bag")
 
         drag(name, x: 160)
@@ -116,7 +116,7 @@ final class BagSwipeUITests: XCTestCase {
 
         UITestKit.scrollToTop(app, until: name, swipes: 12)
         XCTAssertTrue(name.isHittable)
-        Thread.sleep(forTimeInterval: 1)
+        UITestKit.waitUntilSettled(name)
         drag(name, x: -160)
         XCTAssertTrue(waitForName(first, is: false, in: app), "the swipe did not turn after a change")
         XCTAssertFalse(app.staticTexts["bag-swipe-unsaved-text"].exists, "no hint about unsaved changes")

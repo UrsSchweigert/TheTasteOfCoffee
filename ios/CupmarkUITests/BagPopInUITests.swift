@@ -29,7 +29,7 @@ final class BagPopInUITests: XCTestCase {
 
         // The app goes to the background and comes back: the finished bags show no ghost again, and nothing is replayed.
         XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: 10) || app.wait(for: .runningBackground, timeout: 10))
         app.activate()
         XCTAssertTrue(first.waitForExistence(timeout: 30), "the Home is not back after the return")
         XCTAssertTrue(waitForNoGhost(app, seconds: 3, timeout: 15), "a ghost came back after the app returned")

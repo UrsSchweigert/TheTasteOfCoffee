@@ -62,12 +62,7 @@ final class BagLookUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf", extraArguments: BagLookUITests.lookArguments)
         let first = tiles(app).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 30), "the shelf has no bag")
-        let deadline = Date().addingTimeInterval(20)
-        var coloured = try hasThePackagesColour(first)
-        while !coloured, Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.5)
-            coloured = try hasThePackagesColour(first)
-        }
+        let coloured = try UITestKit.poll(timeout: 20, interval: 0.5) { try hasThePackagesColour(first) }
         keepScreenshot(app.screenshot(), "shelf-with-package-look")
         XCTAssertTrue(coloured, "the first bag did not take the package's colour")
         XCTAssertEqual(tiles(app).allElementsBoundByIndex.sorted { $0.frame.minX < $1.frame.minX }.map(\.label), labels, "VoiceOver reads the bags differently")
@@ -87,7 +82,7 @@ final class BagLookUITests: XCTestCase {
 
         XCTAssertTrue(UITestKit.openBag(fromTile: first, in: app), "the bag's menu did not open")
         XCTAssertTrue(UITestKit.element("shelf-entry-brew", in: app).waitForExistence(timeout: 10), "the bag did not open")
-        Thread.sleep(forTimeInterval: 1.5)
+        UITestKit.waitUntilSettled(UITestKit.element("shelf-entry-brew", in: app))
         let screen = app.screenshot()
         keepScreenshot(screen, "bag-screen-with-package-background")
         // The top box shows the look's bag graphic (M2-T177), in the package's colour, and no photo view.
@@ -185,10 +180,7 @@ final class BagLookUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf", extraArguments: BagLookUITests.lookArguments + [BagLookUITests.markers])
         let first = tiles(app).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 30), "the shelf has no bag")
-        let deadline = Date().addingTimeInterval(20)
-        while try !hasTheRedBand(first.screenshot().image), Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.5)
-        }
+        try UITestKit.poll(timeout: 20, interval: 0.5) { try hasTheRedBand(first.screenshot().image) }
         let shelf = first.screenshot().image
         let graphic = openFirstBag(app)
         let photo = UITestKit.element("shelf-entry-bag-label-photo", in: app)
@@ -227,12 +219,7 @@ final class BagLookUITests: XCTestCase {
         let app = UITestKit.launch(screen: "shelf", extraArguments: arguments)
         let first = tiles(app).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 30), "the shelf has no bag")
-        let deadline = Date().addingTimeInterval(20)
-        var coloured = try hasThePackagesColour(first)
-        while !coloured, Date() < deadline {
-            Thread.sleep(forTimeInterval: 0.5)
-            coloured = try hasThePackagesColour(first)
-        }
+        let coloured = try UITestKit.poll(timeout: 20, interval: 0.5) { try hasThePackagesColour(first) }
         XCTAssertTrue(coloured, "the first bag did not take the package's colour")
         // The shelf: the cream label with the name on it, at its left edge, where no letter is.
         let shelf = first.screenshot().image
@@ -366,7 +353,7 @@ final class BagLookUITests: XCTestCase {
         app.launch()
         let first = tiles(app).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 30), "the shelf has no bag")
-        Thread.sleep(forTimeInterval: 3)
+        UITestKit.waitUntilSettled(first)
         keepScreenshot(app.screenshot(), "shelf-with-package-look-de-xxxl")
         XCTAssertTrue(first.isHittable)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(first.frame), "the bag is off the screen")

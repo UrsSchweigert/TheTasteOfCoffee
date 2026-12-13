@@ -4261,3 +4261,53 @@ test('the icon preview sheet shows every new icon and states the format', () => 
   assert.match(html, /Bold Text/);
   assert.ok(!/<image\b/.test(html) && !/https?:\/\/(?!www\.w3\.org)/.test(html), 'self-contained');
 });
+
+// M14-T85: the system's `.borderedProminent` writes white on the caramel accent (about 2:1). Every filled button
+// uses the app's `.prominent` style (OnAccent, ADR 0032); only a destructive button may keep `.borderedProminent`.
+test('no non-destructive .borderedProminent is left in ios/Cupmark (M14-T85)', () => {
+  const base = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'ios', 'Cupmark');
+  const swiftFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return swiftFiles(path);
+    return entry.name.endsWith('.swift') ? [path] : [];
+  });
+  const offenders = [];
+  for (const file of swiftFiles(base)) {
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, index) => {
+      if (/^\s*\/\//.test(line) || !line.includes('.borderedProminent')) return;
+      const nearby = lines.slice(Math.max(0, index - 12), index + 1).join('\n');
+      if (!/role:\s*\.destructive/.test(nearby)) offenders.push(`${relative(base, file)}:${index + 1}`);
+    });
+  }
+  assert.deepEqual(offenders, [], 'use .buttonStyle(.prominent) for a filled, non-destructive button');
+  for (const rel of ['Welcome/WelcomeScreen.swift', 'WhatsNew/WhatsNewScreen.swift', 'Subscription/TrialBannerSection.swift']) {
+    assert.match(readFileSync(join(base, rel), 'utf8'), /\.buttonStyle\(\.prominent\)/, `${rel}: the filled button`);
+  }
+});
+
+// M14-T50: the UI tests wait on real state (UITestKit.poll, UITestKit.waitUntilSettled), not on fixed pauses. What is
+// left are windows that watch for something NOT to happen (nothing may appear or move in that time) and the pause
+// before a marketing screenshot; a new fixed pause in a UI test fails here unless it is one of those.
+test('UI tests hold no new fixed Thread.sleep pause (M14-T50)', () => {
+  const base = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'ios', 'CupmarkUITests');
+  const allowed = {
+    'MarketingScreenshotsUITests.swift': 1,
+    'CommunityBeforeRatingUITests.swift': 1,
+    'CommunityNumbersUITests.swift': 2,
+    'CatalogueBrowseUITests.swift': 1,
+    'NewTodayUITests.swift': 2,
+    'HomeLoadUITests.swift': 3,
+    'BagPopInUITests.swift': 1,
+  };
+  const found = {};
+  for (const name of readdirSync(base)) {
+    if (!name.endsWith('.swift')) continue;
+    const count = (readFileSync(join(base, name), 'utf8').match(/Thread\.sleep/g) ?? []).length;
+    if (count > 0) found[name] = count;
+  }
+  assert.deepEqual(found, allowed);
+  const kit = readFileSync(join(base, 'UITestKit.swift'), 'utf8');
+  assert.match(kit, /static func poll\(/);
+  assert.match(kit, /static func waitUntilSettled/);
+});
