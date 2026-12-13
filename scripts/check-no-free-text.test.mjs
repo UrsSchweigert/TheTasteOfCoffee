@@ -84,6 +84,39 @@ test('the allowance is that one file: another file of its directory or a similar
   }
 });
 
+const NEARBY_FILTER = 'ios/Cupmark/Nearby/NearMeSearchField.swift';
+const NEARBY_SCREEN = 'ios/Cupmark/Nearby/RoastersNearMeScreen.swift';
+
+test('a TextField in the nearby filter file passes (ADR 0097)', (t) => {
+  const r = run(t, { [NEARBY_FILTER]: field });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test('only a TextField is allowed in the nearby filter file: TextEditor, SecureField and searchable fail', (t) => {
+  for (const body of [editor, 'SecureField("p", text: $p)\n', 'List {}.searchable(text: $q)\n', 'let f = UITextField()\n']) {
+    const r = run(t, { [NEARBY_FILTER]: `${field}${body}` });
+    assert.equal(r.status, 1, body);
+    assert.match(r.stdout, /NearMeSearchField\.swift/);
+  }
+});
+
+test('the nearby allowance is that one file: another Nearby screen, or a similar path, with a TextField fails', (t) => {
+  for (const rel of [NEARBY_SCREEN, 'ios/Cupmark/Nearby/NearMeSearchFieldExtra.swift', 'ios/Cupmark/NearMeSearchField.swift', 'ios/Cupmark/Shelf/NearMeSearchField.swift']) {
+    const r = run(t, { [NEARBY_FILTER]: field, [rel]: field });
+    assert.equal(r.status, 1, rel);
+    assert.ok(r.stdout.includes(rel), rel);
+  }
+});
+
+test('the nearby filter is used only by the roaster list screen (ADR 0097)', () => {
+  const root = new URL('../ios/Cupmark/', import.meta.url);
+  const users = readdirSync(root, { recursive: true })
+    .map((rel) => rel.split('\\').join('/'))
+    .filter((rel) => rel.endsWith('.swift') && /\bNearMeSearchField\s*\(/.test(readFileSync(new URL(rel, root), 'utf8')))
+    .sort();
+  assert.deepEqual(users, [NEARBY_SCREEN.replace('ios/Cupmark/', '')]);
+});
+
 test('the bag-name input is used only by its own views, and those only by the two bag screens (ADR 0058)', () => {
   const root = new URL('../ios/Cupmark/', import.meta.url);
   const users = (pattern) => readdirSync(root, { recursive: true })

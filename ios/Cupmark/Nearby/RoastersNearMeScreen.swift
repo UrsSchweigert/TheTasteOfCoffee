@@ -6,7 +6,7 @@ import UIKit
 /// top switches the distance (M7-T105); the choice is kept on the phone only (`NearbySettings`). Rows are dense: one
 /// compact row per roaster. Identifiers: `near-me-distance` (the control), `near-me-permission`, `near-me-permission-button`,
 /// `near-me-locating`, `near-me-loading`, `near-me-problem`, `near-me-within-header`, `near-me-roaster-<id>`,
-/// `near-me-apple`, `near-me-note`,
+/// `near-me-apple`, `near-me-cafe` (a coffee house row), `near-me-cafes` (the switch, off by default), `near-me-note`,
 /// `near-me-none`, `near-me-centre`, `near-me-unrecognised-header`, `near-me-honest`, `near-me-incomplete`.
 struct RoastersNearMeScreen: View {
     let context: CatalogueListContext
@@ -16,6 +16,10 @@ struct RoastersNearMeScreen: View {
     /// The Apple place whose sheet is open (M4-T20).
     @State private var selectedPlace: NearbyPlace?
     @State private var notes = PlaceNoteStates()
+    /// The order of the rows (M14-T72), kept for the screen only.
+    @State private var sort: NearMeSort = .distance
+    /// The typed filter (M14-T72, ADR 0097): in memory for the screen, cleared when it closes; never stored or sent.
+    @State private var query = ""
     @Environment(\.noteStore) private var noteStore
     @Environment(\.locale) private var locale
     @Environment(\.openURL) private var openURL
@@ -41,6 +45,7 @@ struct RoastersNearMeScreen: View {
     var body: some View {
         List {
             distancePicker
+            listControls
             content
         }
         .denseList()
@@ -52,6 +57,8 @@ struct RoastersNearMeScreen: View {
         }
         .onDisappear {
             model.stop()
+            // The typed filter ends with the screen (ADR 0097).
+            query = ""
         }
         .placeNoteStates(of: shownPlaces, into: $notes)
         .sheet(item: $selectedPlace) { place in
@@ -102,6 +109,55 @@ struct RoastersNearMeScreen: View {
             }
             .marbleRow(horizontal: 16, top: 6, bottom: 6)
         }
+    }
+
+    /// The order (distance or name) and the typed filter, under the distance switch (M14-T72). Not while the permission is
+    /// missing: nothing to sort or filter yet.
+    @ViewBuilder
+    private var listControls: some View {
+        if case .needsPermission = model.phase {
+            EmptyView()
+        } else {
+            Section {
+                Picker(selection: $sort) {
+                    Text(L10n.nearMeSortDistance).tag(NearMeSort.distance)
+                    Text(L10n.nearMeSortName).tag(NearMeSort.name)
+                } label: {
+                    Text(L10n.nearMeSortLabel)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityLabel(Text(L10n.nearMeSortLabel))
+                .accessibilityIdentifier("near-me-sort")
+                // The filter field and the cafés switch share a row, so the list keeps its room; at large text sizes the
+                // switch goes under the field.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        NearMeSearchField(text: $query)
+                            .frame(minWidth: 140)
+                        cafesSwitch
+                            .fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        NearMeSearchField(text: $query)
+                        cafesSwitch
+                    }
+                }
+            }
+            .marbleRow(horizontal: 16, top: 6, bottom: 6)
+        }
+    }
+
+    /// The switch that adds coffee houses to the list; off by default (owner, 2026-12-13).
+    private var cafesSwitch: some View {
+        Toggle(isOn: Binding(
+            get: { model.includesCafes },
+            set: { model.setIncludesCafes($0) }
+        )) {
+            Text(L10n.nearMeCafesToggle)
+        }
+        .tint(Theme.accent)
+        .accessibilityHint(Text(L10n.nearMeCafesHint))
+        .accessibilityIdentifier("near-me-cafes")
     }
 
     private var distanceText: String {
@@ -196,6 +252,9 @@ struct RoastersNearMeScreen: View {
             }
             .surfaceRow()
         }
+        // The order and the typed filter are applied to what is held; nothing is read again (M14-T72).
+        let entries = NearMeListOptions.arrange(content.within, sort: sort, query: query)
+        let rows = NearMeListOptions.filter(content.unrecognised, query: query)
         if content.within.isEmpty {
             Section {
                 Text(verbatim: L10n.nearMeNone(distanceText))
@@ -203,9 +262,16 @@ struct RoastersNearMeScreen: View {
                     .accessibilityIdentifier("near-me-none")
             }
             .surfaceRow()
+        } else if entries.isEmpty {
+            Section {
+                Text(L10n.nearMeNoMatch)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("near-me-no-match")
+            }
+            .surfaceRow()
         } else {
             Section {
-                ForEach(content.within) { entry in
+                ForEach(entries) { entry in
                     switch entry {
                     case .catalogue(let row):
                         HStack(spacing: 4) {
@@ -227,14 +293,14 @@ struct RoastersNearMeScreen: View {
             }
             .surfaceRow()
         }
-        if !content.unrecognised.isEmpty {
+        if !rows.isEmpty {
             Section {
                 ThemeSectionHeader(title: L10n.nearMeUnrecognisedHeader, titleStyle: .title3, singleLine: true)
                     .accessibilityIdentifier("near-me-unrecognised-header")
                     .marbleRow(horizontal: 0)
             }
             Section {
-                ForEach(content.unrecognised) { row in
+                ForEach(rows) { row in
                     unrecognisedRow(row)
                 }
                 Text(L10n.nearMeUnrecognisedExplain)
@@ -268,41 +334,51 @@ struct RoastersNearMeScreen: View {
         }
     }
 
-    /// An Apple Maps place: the roaster icon, name, town, distance and its source "Apple Maps" (M7-T140); no coffeeDB credit or logo. A tap does what the strip's
-    /// tile does.
+    /// An Apple Maps place (M7-T140, M14-T72): the roaster icon, name and town with the distance; the trailing "Apple Maps"
+    /// attribution sits where a CoffeeDB row has its credit, and the place's own website (M14-T71) is a link row below.
+    /// A tap on the name does what the strip's tile does.
     private func appleRow(_ place: NearbyPlace) -> some View {
         let opensSheet = notes.sheetPlaces.contains(place.id)
         let distance = NearMeRules.wholeDistanceText(meters: place.distanceMeters, locale: locale)
-        let line = NearbyRules.joined([place.city, distance, L10n.nearMeSourceApple()])
-        return Button {
-            if opensSheet, noteStore != nil {
-                selectedPlace = place
-            } else {
-                NearbyMaps.open(place)
-            }
-        } label: {
-            HStack(spacing: 8) {
-                CatalogueRowSourceMark(source: .appleMaps)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: place.name)
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(verbatim: line)
-                        .font(.footnote)
-                        .secondaryText()
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
+        let line = NearbyRules.joined([place.city, distance])
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center, spacing: 8) {
+                Button {
+                    if opensSheet, noteStore != nil {
+                        selectedPlace = place
+                    } else {
+                        NearbyMaps.open(place)
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        PlaceSourceMark(kind: PlaceMarkKind(place.kind))
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(verbatim: place.name)
+                                .foregroundStyle(Theme.textPrimary)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Text(verbatim: line)
+                                .font(.footnote)
+                                .secondaryText()
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .buttonStyle(.borderless)
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(place.kind == .coffeeShop ? Text(L10n.nearMeCafeKind) : Text(verbatim: String()))
+                .accessibilityHint(Text(opensSheet ? L10n.nearbyTileHintSheet : L10n.nearbyTileHint))
+                .accessibilityIdentifier(place.kind == .coffeeShop ? "near-me-cafe" : "near-me-apple")
+                NearbyAppleCredit(action: { NearbyMaps.open(place) }, identifier: "near-me-apple-credit-\(place.id)")
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .minimumTapTarget()
+            if let website = place.website {
+                NearbyWebsiteLink(url: website, identifier: "near-me-apple-website-\(place.id)")
+            }
         }
-        .buttonStyle(.borderless)
-        .accessibilityElement(children: .combine)
-        .accessibilityHint(Text(opensSheet ? L10n.nearbyTileHintSheet : L10n.nearbyTileHint))
-        .accessibilityIdentifier("near-me-apple")
         .denseRowInsets()
     }
 

@@ -122,32 +122,36 @@ struct CatalogueRoasterPageScreen: View {
 
     private var header: some View {
         Section {
-            HStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 CatalogueSourceMark()
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: roaster.name)
-                        .font(.headline)
-                        .foregroundStyle(Theme.textPrimary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let place = CatalogueBrowse.place(city: roaster.city, countryCode: country.countryCode, locale: context.locale) {
-                        Text(verbatim: place)
-                            .font(.footnote)
-                            .secondaryText()
+                // The credit stands right behind the name (M14-T73): on the name's line when it fits, and wraps under it
+                // at large text sizes. The name and the town are one VoiceOver element of their own; the credit is a link.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: roaster.name)
+                            .font(.headline)
+                            .foregroundStyle(Theme.textPrimary)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
+                        if let place = CatalogueBrowse.place(city: roaster.city, countryCode: country.countryCode, locale: context.locale) {
+                            Text(verbatim: place)
+                                .font(.footnote)
+                                .secondaryText()
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(verbatim: spokenRoaster))
+                    .accessibilityIdentifier("catalogue-browse-roaster")
+                    if let url = CatalogueRecord.creditURL(roaster.coffeedbUrl) {
+                        CatalogueCompactCredit(url: url, hint: L10n.catalogueRoasterCreditHint, identifier: "catalogue-browse-roaster-credit", isInline: true)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(minHeight: 44)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: spokenRoaster))
-            .accessibilityIdentifier("catalogue-browse-roaster")
-            if let url = CatalogueRecord.creditURL(roaster.coffeedbUrl) {
-                CataloguePickCredit(url: url, hint: L10n.catalogueRoasterCreditHint, identifier: "catalogue-browse-roaster-credit")
-            }
         }
         .surfaceRow()
     }

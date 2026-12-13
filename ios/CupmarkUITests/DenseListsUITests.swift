@@ -92,7 +92,8 @@ final class DenseListsUITests: XCTestCase {
         let apple = app.buttons.matching(identifier: "near-me-apple").allElementsBoundByIndex.filter { app.windows.firstMatch.frame.contains($0.frame) }.count
         let rows = visibleRows("near-me-roaster-", in: app) + apple
         report("near-me", rows)
-        XCTAssertGreaterThanOrEqual(rows, smallest(12, compact: 8, in: app), "roasters near me on a screen")
+        // 10 since M14-T72: the sort control and the filter field (with the cafés switch) take two rows at the top.
+        XCTAssertGreaterThanOrEqual(rows, smallest(10, compact: 8, in: app), "roasters near me on a screen")
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "dense-near-me"
         screenshot.lifetime = .keepAlways
@@ -126,7 +127,8 @@ final class DenseListsUITests: XCTestCase {
         let credit = UITestKit.element("\(id)-credit", in: app)
         XCTAssertTrue(learn.exists && add.exists && credit.exists)
         let creditFrame = credit.frame
-        XCTAssertGreaterThanOrEqual(creditFrame.height, 44, "the credit keeps a 44 pt target")
+        // A hair of tolerance: the frame is a float (43.99999999999997 for a 44 pt target).
+        XCTAssertGreaterThanOrEqual(creditFrame.height, 44 - 0.01, "the credit keeps a 44 pt target")
         for (name, other) in [("Learn more", learn.frame), ("Add to shelf", add.frame), ("the name and labels", text.frame)] {
             XCTAssertFalse(creditFrame.intersects(other), "the credit \(creditFrame) overlaps \(name) \(other)")
         }

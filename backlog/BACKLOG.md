@@ -10136,6 +10136,71 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The grain is in the silhouette, drifts with an endless animation and stays still under Reduce Motion; no colour literal outside `Theme.swift` (`scripts/check-ios-colours.mjs`); `ThemeArtTests` counts the grain in the art sizes.
   - Release note 21 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
 
+### M14-T70 iOS: "Roasters near you" finds the roasters within the radius (investigated; the search asked Apple one phrase and cut the answer)
+- status: needs-mac-verification (built on branch `task/m14-t70-nearby-roasters`; the unit tests are run on the Mac before the owner's phone check; the cause below is from reading the code, not from a device)
+- owner: ios-engineer
+- batch: ios-nearby-1
+- depends: M7-T122, M2-T73b (the search, done)
+- implements: the owner's phone report of 2026-12-12/13: "Roasters near you" showed no coffee shops within 50 km, which is unlikely in a city.
+- cause (from the code): the roaster search asked Apple Maps once, with one phrase in the app's own language ("coffee roaster" in English, "Kaffeerösterei" in German), as a natural-language search in a region about 100 km wide, and got at most about 25 results ranked by how well they match the words. The region only biases that ranking, so the 25 slots could go to matches far away; the app then kept only the places within 50 km and so could keep few or none. A phone set to English searched only "coffee roaster", even in Germany, where roasters are often named "Rösterei". The empty answer then showed only the CoffeeDB sentence ("CoffeeDB lists no roaster within 50 km"), which hid that Apple had found nothing. The coffee-shop search (the `cafe` category) is not part of this list at all: it runs only for the title strip, within 250 m to 2 km.
+- fix: roaster searches run once per phrase in both languages ("coffee roaster", "roastery", "Kaffeerösterei", "Rösterei"; the catalogue keys `nearby.roaster_phrase` and `nearby.roaster_phrase_alt`, read from each language's own `.lproj`), concurrently; the answers are merged, one per place id; the searches fail only when all of them failed (`MapKitNearbySearch.merged`). The distance cut, the limit and the sort by distance are as before. Cafés are added by M14-T72 (below), off by default.
+- notes: (1) the phrases are fixed catalogue strings, never typed, sent only to Apple's map service as before (ADR 0045). (2) Four searches on open instead of one: MapKit may throttle (`loadingThrottled` is shown as the throttled message). (3) Decided by the owner on 2026-12-13: the list also shows cafés, filtered out by default (see M14-T72).
+- acceptance:
+  - both languages' phrases are searched whatever the app's language: `NearbyRoasterSearchTests.testTheRoasterPhrasesAreInBothLanguagesWhateverTheAppLanguage` (the four phrases, from the test bundle's `.lproj`).
+  - the merge keeps one place per id, fails only when every search failed, and keeps a partial answer: `NearbyRoasterSearchTests`.
+  - the existing nearby tests and the smoke set still pass.
+  - on the owner's phone: a city with roasters within 50 km lists them (phone check; the Mac can only check the code path, not Apple's answer).
+
+### M14-T71 iOS: nearby roasters link to their website (CoffeeDB record or the Apple Maps place)
+- status: needs-mac-verification (built on branch `task/m14-t70-nearby-roasters`)
+- owner: ios-engineer
+- batch: ios-nearby-1
+- depends: M14-T70 (same branch)
+- implements: the owner asked for the roaster's website on the nearby roasters.
+- notes: (1) an Apple Maps place takes its website from `MKMapItem.url`, kept in memory with the place (`NearbyPlace.website`), only when it is https with a host, no user and no password (`NearbyRules.httpsWebsite`). (2) A CoffeeDB row on "Roasters near you" has no website: the list's roaster summary (`API.RoasterSummary`) has no `website` field and there is no per-roaster read; the website is on the full roaster record, which only the bean screens read. Showing it on the list needs a contract change (`website` on the summary) and a backend change, so it is not done in this batch: follow-up M14-T77. (3) The link opens in Safari when tapped (`Link`, as the CoffeeDB credit); nothing is loaded from the site and nothing is sent to it.
+- acceptance:
+  - an Apple place with an https URL shows a "Website" link row with the host; one without a URL, or with http, shows none: `NearbyRoasterSearchTests` (`testOnlyAnHttpsWebsiteWithAHostIsShown`, `testTheWebsiteShowsItsHostWithoutAWWW`, `testAnAppleItemKeepsItsHTTPSWebsiteOnly`).
+  - the link has the label "Website", the host as its value and the hint "Opens the website in Safari.": UI test `RoastersNearMeUITests.testAnApplePlaceShowsItsWebsiteLink` (fixture with a URL).
+  - nothing is typed or sent: the link opens in Safari only on a tap.
+
+### M14-T72 iOS: "Roasters near you" list: Apple Maps attribution where the CoffeeDB credit is, sort by name or distance, and a filter field (ADR 0097)
+- status: needs-mac-verification (built on branch `task/m14-t70-nearby-roasters`)
+- owner: ios-engineer
+- batch: ios-nearby-1
+- depends: M14-T70, ADR 0097 (the owner's decision of 2026-12-13: typing for the filter only)
+- implements: the owner asked for the Apple Maps attribution where the CoffeeDB credit stands, a sort by name and by distance, and a search field to filter the list.
+- notes: (1) the attribution "Apple Maps" moved out of the subtitle into the trailing edge of the row, where a CoffeeDB row has "Data by coffeeDB"; a tap opens the place in Apple Maps (`NearbyAppleCredit`). (2) The sort is a segmented control under the distance switch: "By distance" (default) or "By name" (`NearMeSort`, `NearMeListOptions.arrange`). (3) The filter is the one typed control of the nearby screens (ADR 0097): a short single line of up to 40 characters, used only to pick the rows on the screen by name and town (`NearMeListOptions.matches`), never stored, never restored, never sent, logged or exported, cleared when the screen closes. It lives in `ios/Cupmark/Nearby/NearMeSearchField.swift`, the one file of that folder allowed a TextField (`scripts/check-no-free-text.sh`, tests in `scripts/check-no-free-text.test.mjs`). (4) When the filter keeps nothing, the line "No roaster matches this filter." shows; the unrecognised group is filtered too. (5) VoiceOver: the field, the clear button (44 pt), the sort control and the attribution each have a label and a hint. (6) Cafés (owner, 2026-12-13): the list also shows coffee houses with the cup icon (`PlaceMarkKind.coffeeHouse`, spoken kind "Café"), filtered out by default by the switch "Cafés" beside the filter field (`near-me-cafes`; it shares the field's row so the list keeps its room, and drops under the field at large text sizes). The café search (`MKLocalPointsOfInterestRequest`, `cafe` category, already in `MapKitNearbySearch`) runs only once the switch is turned on, once per radius per opening (`RoastersNearMeModel.setIncludesCafes`); cafés are mixed in as Apple entries, so the sort, the typed filter and the distance apply to them, and a café that the roaster search found too stays once. The switch is kept for the screen only, like the sort. Release note 26.
+- acceptance:
+  - sorting: by distance (default, nearest first) and by name (A to Z, folded): `NearMeListOptionsTests`.
+  - the filter: matches name and town, case and diacritics folded, empty matches all, clipped to 40 characters: `NearMeListOptionsTests`.
+  - the filter is cleared when the screen closes: UI test `RoastersNearMeUITests.testTheFilterFiltersTheListAndIsNotKept` (type, filter, leave, come back: empty field).
+  - the Apple attribution sits at the trailing edge of its row: UI test `RoastersNearMeUITests` (identifier `near-me-apple-credit-<id>`).
+  - the free-text check passes with the one allowed file: `scripts/check-no-free-text.test.mjs`.
+  - cafés are off by default and not searched; the switch mixes them in nearest first, searches once, and takes them out again; the list rules apply to them: `NearMeCafesTests`. UI: `RoastersNearMeUITests.testCoffeeHousesAreFilteredOutUntilTheSwitchIsOn` (default off, on shows three with the café icon and kind), `testTheListSortsByDistanceOrByName`, `testTheSearchFieldFindsACafeOnlyWhenCafesAreOn`.
+
+### M14-T73 iOS: CoffeeDB roaster page: credit beside the name, Add to shelf on the right, and Buy now on a coffee's page
+- status: needs-mac-verification (built on branch `task/m14-t70-nearby-roasters`)
+- owner: ios-engineer
+- batch: ios-nearby-1
+- depends: none beyond M7-T95 (the coffee rows, done)
+- implements: the owner's phone findings: the CoffeeDB credit sat far below the roaster name; "Add to shelf" sat in the middle of a coffee row; a coffee had no way to its page on CoffeeDB to buy it.
+- notes: (1) the roaster page's credit "Data by coffeeDB" stands on the roaster's name line (wraps under it at large text sizes); the name and town stay one VoiceOver element, the credit a link. (2) "Add to shelf" is the trailing button of a coffee row (Learn more on the leading side). (3) "Buy now" (en) / "Jetzt kaufen" (de) on the coffee's page opens the coffee's CoffeeDB page (`coffee.coffeedbUrl`) when it is an https coffeedb.pro link (`CatalogueRecord.creditURL`), in Safari when tapped, with no tag or parameter added. It does not sell anything in the app and is not an affiliate link. (4) The button's label is "Buy now"; the owner may want another word.
+- acceptance:
+  - the credit stands on the roaster name's line on the roaster page (`catalogue-browse-roaster-credit` beside `catalogue-browse-roaster`); the existing UI test `CatalogueBrowseUITests` covers the credit, the rows and the side-by-side buttons.
+  - "Add to shelf" is the trailing button of a coffee row (the `-add` button sits right of the `-learn` button): layout, checked on the owner's phone; no test written for it yet.
+  - "Buy now" is shown only for an https coffeedb.pro coffee URL (`CatalogueRecord.creditURL`, existing rule) and opens it in Safari: shown on the fixture's coffee page by `CatalogueBrowseUITests.testLearnMoreOpensTheCoffeePageWhichCanAddToShelf`; opening Safari is the owner's phone check. Release note 26.
+  - all strings in the String Catalog in English and German; no colour literal outside `Theme.swift`.
+
+### M14-T77 Website of a CoffeeDB roaster on the nearby list (follow-up of M14-T71): contract, backend and app
+- status: todo
+- owner: contract-keeper (contract first), then backend-engineer, then ios-engineer
+- batch: none yet (contract change, so on its own; ADR 0070 addendum on the roaster summary)
+- depends: M14-T71 (the app side for Apple places is done)
+- implements: the owner's request that a CoffeeDB roaster on "Roasters near you" links to its website, as an Apple Maps place does. Today `API.RoasterSummary` (the `GET /roasters` list item) has no `website` field, and there is no per-roaster read, so the list cannot show it.
+- scope: (1) contract: add an optional `website` (https URL pattern, `x-free-text-from: coffeedb`, the same rule as `Roaster.website`) to the `RoasterSummary` schema in `contracts/openapi.yaml`, a minor version bump; (2) backend: the list read fills `website` from the CoffeeDB record it already stores, no new request to CoffeeDB; (3) app: the CoffeeDB row of `RoastersNearMeScreen` shows `NearbyWebsiteLink` when the summary has an https website (the link view exists from M14-T71), and `CatalogueRecord.websiteURL` is the rule.
+- acceptance: the contract lint passes; the backend test returns `website` only when https; the app test shows the link row only for https and the UI test `RoastersNearMeUITests` covers one CoffeeDB row with a website; no new request is sent by the app; the free-text check passes (the website is an untrusted server text, shown read-only, opened only on a tap).
+- notes: the website is not part of the nearby search's privacy story (it is CoffeeDB data, like the name); no affiliate tag is added.
+
 ### M14-T74 iOS: a bag set as primary on its own screen moves to the first place on the title screen
 - status: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; the Mac run on the merged tree (with `origin/main` efa1aeaf): build, `CupmarkTests` 2587 passed (StoreKitTestSessionTests skipped: it hangs, two minutes each), UI classes of the Home, Shelf and bag screens 70 passed, 0 failed; waits for the reviewer and the owner's phone check). Release note 23.
 - owner: ios-engineer
@@ -10243,6 +10308,21 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Dynamic Type: the form scrolls at the largest size inside the drawer; no tap count changes (`BrewPathUITests`).
   - Design note: ADR 0032 addendum 2026-12-13 and `docs/design/home-element-system.md` addendum (the drawer).
   - Release note 22.
+
+### M14-T78 iOS: Highlight of the day always shows something: the kept list first, one shared load, retries, a calm placeholder
+- status: needs-mac-verification (branch `task/m14-t78-highlights-robust`). Release note 25 (23 and 24 are the shelf and brew batches).
+- owner: ios-engineer
+- depends: M7-T165 (the server answers within its budget, done), M14-T48 (the load gate, done), M14-T49 (the shelf boards, done)
+- implements: the owner's report of 2026-12-13, "still no highlights on cold start and on warm start"; ADR 0095 addendum 2026-12-13 (M14-T78).
+- cause (read in the code): (1) the answer was held in memory only, so every cold start began with nothing; (2) a failed read set `lastRead` and was not tried again for 60 s (`retryInterval`), so a failure at launch (the first request of a day takes about 6 s on the server, the app gave up at 8 s) left the section empty for the whole session unless the app went to the background and back after a minute; (3) the two start loads (`.task` and the scene becoming active) raced: the second call found `isReading` and returned at once with no cards, and the title screen reported the Highlight as empty (collapsed) to the load gate while the first request was still under way; (4) every failure collapsed the section with no word, so a warm start after a failure showed nothing and sent no request.
+- acceptance:
+  - The last good list (coffees only, no look candidates) is kept in a file in the Caches folder (`HighlightKeeper`), at most 24 hours; any start shows it at once and fetches behind it; the new list replaces it.
+  - One shared load: a call while a load runs waits for it and sends no request; a cancelled caller does not cancel the load.
+  - A failed request (also an empty list) is tried again after 2, 5 and 15 seconds; one request is cancelled at 12 seconds.
+  - Never hidden silently: skeleton while loading, a calm line "Highlights will appear shortly" (English and German, du style) when all tries failed and nothing is kept; a later success replaces it with no jump (same height as the board).
+  - Each try is logged on `os.Logger` category `HomeLoad` (outcome word, try number, duration; no id, no text).
+  - Unit tests (`NewTodayTests`: the kept list first, the retry schedule with an injected clock, the failure state, the shared load) and UI tests (`NewTodayUITests`: the first load fails and the second succeeds; the kept list on a warm start; the calm line; `HomeLoadUITests`: the skeleton).
+  - Release note 25 in English and German; `scripts/check-whats-new.mjs` passes; `scripts/check-no-free-text.sh` passes.
 
 ### M14-T61 Explore a trophy and achievement system for engagement and learning (research and design, no code)
 - status: todo (added 2026-12-11, owner request: "explore a trophy and achievement system to motivate engagement and learning around the app and coffee")
