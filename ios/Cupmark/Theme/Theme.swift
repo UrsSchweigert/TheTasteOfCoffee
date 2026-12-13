@@ -307,6 +307,46 @@ struct GhostShimmerBand: View {
     }
 }
 
+/// A placeholder card of a title-screen section that is still loading (M14-T76): a `Surface` card in the final size of the
+/// section, with a `Theme.busy` shimmer sweeping across it once every `period` seconds. With `sweeps` false (Reduce
+/// Motion) it stays still. Loading only, never decoration (ADR 0032 amendment); no text, no touches, not read by VoiceOver.
+struct SkeletonCard: View {
+    let cornerRadius: CGFloat
+    /// The shimmer moves (not under Reduce Motion).
+    let sweeps: Bool
+    /// One sweep across the card, in seconds.
+    let period: TimeInterval
+    /// Where the sweep is now: -1 at the left edge, 1 at the right.
+    @State private var sweep: CGFloat = -1
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                Rectangle().fill(Theme.surface)
+                if sweeps {
+                    GhostShimmerBand()
+                        .frame(width: proxy.size.width * 0.4, height: proxy.size.height * 1.6)
+                        .rotationEffect(.degrees(20))
+                        .offset(x: sweep * proxy.size.width * 0.8)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(Theme.accent.opacity(0.35), lineWidth: 1)
+            }
+        }
+        .onAppear {
+            guard sweeps else {
+                return
+            }
+            withAnimation(.linear(duration: period).repeatForever(autoreverses: false)) {
+                sweep = 1
+            }
+        }
+    }
+}
+
 /// The grain of a bag's silhouette while its look is made (M14-T64): a tile of speckles in `Theme.ghostGrainColour` over
 /// the tint, so the silhouette looks alive. It drifts sideways slowly and goes back and forth; with `drifts` false (Reduce
 /// Motion) it stays still. The tile is drawn one drift wider than the bag and centred, so it covers the bag at every

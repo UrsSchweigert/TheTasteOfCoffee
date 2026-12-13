@@ -10122,6 +10122,45 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The grain is in the silhouette, drifts with an endless animation and stays still under Reduce Motion; no colour literal outside `Theme.swift` (`scripts/check-ios-colours.mjs`); `ThemeArtTests` counts the grain in the art sizes.
   - Release note 21 in English and German, plain words, at most 140 characters; `scripts/check-whats-new.mjs` passes.
 
+### M14-T74 iOS: a bag set as primary on its own screen moves to the first place on the title screen
+- status: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; the Mac run of the batch: build, `CupmarkTests` 2587 passed (StoreKitTestSessionTests skipped: it hangs, two minutes each), UI classes of the Home, Shelf and bag screens 69 passed; waits for the reviewer and the owner's phone check). Release note 23.
+- owner: ios-engineer
+- batch: ios-shelf-2
+- depends: M2-T178 (the bag screen's "Set as primary"), M2-T153 (the carousel goes to the first page), M14-T64 (the select and scroll mechanism)
+- implements: owner's phone finding of 2026-12-12/13: after "Set as primary" on the bag screen, the screen closed and the title screen already showed the bag in the first place, with no movement.
+- notes: (1) Cause: the store's save reloads the title screen while the bag screen is still on top (`reloadHome`), so the carousel's reorder ran unseen behind it. (2) `ShelfEntryEditorScreen` tells its `BagScreen` owner (`onMakingPrimary`) before the write; `ShelfScreen.holdHomeOrder` keeps the rows the carousel showed (`PrimaryHold`), and `reloadHome` does not update the carousel while the hold is set. The carousel shows the held rows. (3) On return (`isOnScreen` true), `releasePrimaryHold`: when the bag is first now (`HomeCarouselModel.isMoved`), the shelf scrolls into view (`BagBurst.scrollDuration`, at once under Reduce Motion), then `HomeCarouselModel.showPrimary` and `update` move the tile (or the page slides there from another page, without a second motion, as `makePrimary`). The selection follows the bag, so the carousel is on page 0. No burst and no haptic on this path. (4) Without a move (the write failed, or the bag was first already) the hold is only released. (5) The order itself (`ShelfOrder`, `moveShelfEntry(_:to: 0)`) is unchanged.
+- acceptance:
+  - A bag made primary on its screen is the first tile when the title screen is back, and Add Brew opens with it: UI test `BagOrderUITests.testSetAsPrimaryInTheTopBoxMakesTheBagTheFirstOne` (extended in this batch only where needed).
+  - From the first page the tile slides (`reorderCount` +1); from another page the page slides and the tiles do not reorder on top: `HomeScreenTests` (`testAPrimaryBagOnTheFirstPageSlidesItsTile`, `testAPrimaryBagFromAnotherPageSlidesThePageWithoutAReorder`, `testAMovedBagIsOneThatIsFirstNowAndWasNot`).
+  - Reduce Motion: the move is at once, no scroll animation (code path; the animation itself is not asserted by a test).
+  - Not verified on a Mac: the animation's look on the phone (owner's check).
+
+### M14-T75 iOS: a long bag name fits in two lines (it shrinks before it is cut)
+- status: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; `BagTitleFitUITests` passed on the Mac after the fixture fix; waits for the reviewer and the owner's phone check). Release note 23.
+- owner: ios-engineer
+- batch: ios-shelf-2
+- depends: none
+- implements: owner's phone finding of 2026-12-12/13: a long bag name ran on over many lines on the bag screen.
+- notes: `BagTypeScale.nameLineLimit` (2) and `BagTypeScale.nameMinimumScale` (0.6). The bag screen's name (`BagHeader`) and the photo viewer's title (`BrewPhotoViewerScreen`) use `lineLimit` and `minimumScaleFactor`, and no longer `fixedSize`, so the text shrinks to fit two lines before it is cut. Dynamic Type still sets the size; the floor is 60 % of it. VoiceOver reads the full name (the label is unchanged). The Home bag labels already wrapped to two lines with a scale (`BagFigure`, M14-T60 era) and are unchanged. The fixture `-CupmarkUITestLongBagName` gives the first bag the longest own name the app takes, 39 characters (`UITestFixtures.longBagName`; the limit of an own name is 40, `BagTextRules.maxCharacters`; a longer fixture was refused by the store and the shelf never loaded).
+- acceptance:
+  - Constants and the two uses in the source: `BagTypeScaleTests` (`testALongNameIsTwoLinesAndShrinksToAFloorBeforeItIsCut`, `testTheBagNameAndTheViewerTitleUseTheTwoLineRule`).
+  - UI test `BagTitleFitUITests.testALongBagNameStaysInTwoLinesOnTheBagScreen`: the name's frame is at most 2.5 title lines high at the default size, and its label is the whole name.
+  - Not verified on a Mac in this session unless run; the owner's check at the largest Dynamic Type sizes.
+
+### M14-T76 iOS: the title screen's cold start: placeholder cards with a shimmer, no wait for pictures, and the cold start timed in the log
+- status: needs-mac-verification (built 2026-12-13 on branch `task/m14-t74-shelf-primary`; measurements in the notes; waits for the reviewer and the owner's phone check). Release note 23.
+- owner: ios-engineer
+- batch: ios-shelf-2
+- depends: M14-T48 (the loading gate), M14-T60 (the pop-in of a bag whose look is made after it is shown)
+- implements: owner's phone finding of 2026-12-12/13: on a cold start the parts of the title screen load one after another and leave empty space.
+- notes: (1) Reading (the awaits before the first draw): the top waits for the store read (synchronous in `onAppear`) and the cached entitlement (`trialBanner.reload`); the group (nearby, "New today", the community strip) waits for every section or the 1.5 s time limit (`HomeLoadGate`). Community waited for the picture reads and the looks of its bags before it reported (`preloadLooks`); it now reports once its bags are in, and the looks are made behind them (`Task`, the pop-in of M14-T60 shows each look when it is ready). (2) Placeholders: `HomePlaceholder` was an empty row of the section's final height; it is now `SkeletonCard` (`Theme.swift`), a `Surface` card of that height with a `Theme.busy` shimmer sweeping across it every `BagPopInTiming.shimmerPeriod` (1.6 s). Still under Reduce Motion (no sweep). Only while a section is loading (the phase `placeholder`); a collapsed or empty section shows nothing. Decorative, hidden from VoiceOver. (3) Timing: `HomeLoadTiming` (unified log, category `HomeLoad`, info level): each section's first answer and the group's opening, in milliseconds from the gate's creation (the cold start of the title screen). Nothing is stored or sent. Read with `xcrun simctl spawn booted log show --predicate 'category == "HomeLoad"'` on a simulator run.
+- measurements: not captured in this session. The `HomeLoad` lines were written by the simulator runs of `HomeLoadUITests` (passed), but `log show` on the Mac and in the simulator returned no lines for the category, so no numbers are reported. To read them: Console.app on a run, or `log show --info --predicate 'category == "HomeLoad"'` on the Mac while a simulator run is up. Open for the next run.
+- acceptance:
+  - The community section does not wait for its pictures: `HomeScreenTests`/`HomeLoadGateTests` unchanged (the gate's own rules are unchanged); the code path is in `ShelfScreen.loadCommunity`.
+  - The gate's rules (held, together, time limit, late sections) are unchanged: `HomeLoadGateTests`.
+  - UI tests `HomeLoadUITests` (the sections appear together and stay still) keep passing on the Mac.
+  - Reduce Motion: a still placeholder card, no movement (code path, `HomePlaceholder`).
+
 ### M14-T61 Explore a trophy and achievement system for engagement and learning (research and design, no code)
 - status: todo (added 2026-12-11, owner request: "explore a trophy and achievement system to motivate engagement and learning around the app and coffee")
 - owner: planner first (scope and questions), then an Opus design agent for the note; contract-keeper, ios-engineer and backend-engineer only after the owner has chosen a direction (a later task builds it)

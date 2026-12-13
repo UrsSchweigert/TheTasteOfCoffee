@@ -212,6 +212,12 @@ enum UITestFixtures {
     static let ownBagNameArgument = "-CupmarkUITestOwnBagName"
     /// The own name of the first bag with `ownBagNameArgument`.
     static let ownBagName = "Morning bag"
+    /// Launch argument (M14-T75): the first fixture bag has a long own name, `longBagName`, which must fit in two lines
+    /// on the bag screen.
+    static let longBagNameArgument = "-CupmarkUITestLongBagName"
+    /// The own name of the first bag with `longBagNameArgument`: as long as an own name may be (`BagTextRules.maxCharacters`,
+    /// 40 characters), so it needs two lines at the title size.
+    static let longBagName = "Ethiopia Yirgacheffe Washed Natural Lot"
 
     /// Launch argument (M14-T13): the `shelf` launch starts with a store that holds the profile and nothing else (no
     /// bag, no brew), the home screen of a person who has just finished onboarding. Off by default.
@@ -283,9 +289,10 @@ enum UITestFixtures {
         try store.addShelfEntry(entry, bean: catalogue, syncState: .synced)
         // With `ownBagNameArgument` (M14-T3) the first bag has the person's own name (ADR 0058: on the device only),
         // so the Add Brew pill names it. Off by default: other tests read the catalogue's name.
-        if ProcessInfo.processInfo.arguments.contains(ownBagNameArgument) {
+        if ProcessInfo.processInfo.arguments.contains(ownBagNameArgument) || ProcessInfo.processInfo.arguments.contains(longBagNameArgument) {
+            let name = ProcessInfo.processInfo.arguments.contains(longBagNameArgument) ? longBagName : ownBagName
             try store.write {
-                try store.stageOwnTexts(name: ownBagName, maker: nil, ofShelfEntry: entry.localID)
+                try store.stageOwnTexts(name: name, maker: nil, ofShelfEntry: entry.localID)
             }
         }
         // The first bag's own label photo (M2-T129), as the add flow keeps it.

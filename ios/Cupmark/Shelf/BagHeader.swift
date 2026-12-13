@@ -46,7 +46,9 @@ struct BagTitleView<Photo: View, Details: View>: View {
                     (isAwaitingName ? Text(L10n.bagNamePlaceholderTitle) : summary.nameText(vocabulary: vocabulary, language: language))
                         .font(BagTypeScale.name)
                         .foregroundStyle(Theme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        // A long name wraps to two lines and shrinks to fit them before it would be cut (M14-T75).
+                        .lineLimit(BagTypeScale.nameLineLimit)
+                        .minimumScaleFactor(BagTypeScale.nameMinimumScale)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityActions {
                             if let onPrevious {

@@ -38,6 +38,8 @@ struct ShelfEntryEditorScreen: View {
     private let isEmbedded: Bool
     /// The neighbouring bags and how to turn to them (M2-T144); nil where the screen shows one bag only.
     private let paging: BagPaging?
+    /// Told before a bag is made primary (M14-T74), so the Home screen keeps its order until it is shown again.
+    private let onMakingPrimary: @MainActor (UUID) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.apiClient) private var apiClient
     @Environment(\.locale) private var locale
@@ -81,6 +83,7 @@ struct ShelfEntryEditorScreen: View {
         language: VocabularyLanguage,
         isEmbedded: Bool = false,
         paging: BagPaging? = nil,
+        onMakingPrimary: @escaping @MainActor (UUID) -> Void = { _ in },
         onFinished: @escaping @MainActor (UUID?) -> Void = { _ in }
     ) {
         _model = State(initialValue: ShelfEntryEditorModel(mode: mode, store: store))
@@ -94,6 +97,7 @@ struct ShelfEntryEditorScreen: View {
         self.onFinished = onFinished
         self.isEmbedded = isEmbedded
         self.paging = paging
+        self.onMakingPrimary = onMakingPrimary
     }
 
     var body: some View {
@@ -533,6 +537,10 @@ struct ShelfEntryEditorScreen: View {
             Button {
                 guard swipeClock.allowsTap else {
                     return
+                }
+                // The Home keeps its order until this screen is closed, so its tile can move there (M14-T74).
+                if case .edit(let entryID) = model.mode {
+                    onMakingPrimary(entryID)
                 }
                 if model.makePrimary() == .moved {
                     // The button turns into the label: say so, so VoiceOver's focus does not drop silently.

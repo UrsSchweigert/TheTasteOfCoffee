@@ -96,6 +96,19 @@ final class HomeCarouselModel {
         applyPendingBag()
     }
 
+    /// A bag was made primary on its own screen (M14-T74), while the Home screen was away and kept its order. The next
+    /// `update(bagIDs:)` moves the carousel to the bag: its tile slides into the first place, or from another page the
+    /// page slides there (as `makePrimary`, so the two motions do not cross).
+    func showPrimary(_ id: UUID) {
+        unanimatedPrimary = selectedPage == 0 ? nil : id
+        pendingBag = id
+    }
+
+    /// True when `bagID` stood somewhere else before and is the first bag now (M14-T74): the bag was made primary.
+    static func isMoved(bagID: UUID, before: [UUID], after: [UUID]) -> Bool {
+        after.first == bagID && before.first != bagID && before.contains(bagID)
+    }
+
     /// Selects the pending bag's tile once it is among the tiles.
     private func applyPendingBag() {
         guard let pendingBag, let index = items.firstIndex(of: .bag(pendingBag)) else {
