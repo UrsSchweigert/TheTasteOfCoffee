@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The brew drawer (M14-T69, ADR 0032 addendum 2026-12-13): the Add Brew form slides up as a wooden drawer. Its sheet has
-/// a background of light maple wood (M14-T79) (`Theme.Art.drawerWood`) in a wooden frame. The sheet's detent leaves a band at the very
+/// a background of light birch wood (M14-T79) (`Theme.Art.drawerWood`) in a wooden frame. The sheet's detent leaves a band at the very
 /// top, transparent, through which the title screen shows. Colours, gradients and art names of the drawer live here only.
 extension Theme {
     enum Drawer {
@@ -19,12 +19,12 @@ extension Theme {
     }
 }
 
-/// The background of the brew drawer's sheet: the light maple wood, its frame and the edge line. Decorative: the
+/// The background of the brew drawer's sheet: the light birch wood, its frame and the edge line. Decorative: the
 /// form on it has the text, on the plates of the theme. The picture is opaque, so Reduce Transparency changes nothing here.
 struct DrawerWoodBackground: View {
     var body: some View {
         ZStack {
-            // The panel: the light maple wood, filling the drawer.
+            // The panel: the light birch wood, filling the drawer.
             Image(decorative: Theme.Art.drawerWood)
                 .resizable()
                 .scaledToFill()

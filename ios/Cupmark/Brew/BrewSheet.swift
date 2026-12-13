@@ -56,7 +56,7 @@ struct BrewSheet: View {
     }
 }
 
-/// The drawer's sheet (M14-T69): a detent that leaves a transparent band at the top, and the light maple wood in a frame as
+/// The drawer's sheet (M14-T69): a detent that leaves a transparent band at the top, and the light birch wood in a frame as
 /// the sheet's background. Applied only while the brew form shows; the rating sheet keeps the system's presentation.
 private struct BrewDrawerPresentation: ViewModifier {
     let isDrawer: Bool

@@ -176,10 +176,10 @@ export const IMAGES = {
   pillAmber: { darkest: [201, 124, 45], lightest: [252, 212, 99] },
   bagLabel: { darkest: [213, 196, 153], lightest: [244, 231, 199] },
   bagArt: { lightest: [251, 244, 218] },
-  // The brew drawer's light maple wood (M14-T69, replaced by M14-T79, ADR 0032 addendum 2026-12-13): the whole picture
+  // The brew drawer's light birch wood (M14-T69, replaced by M14-T79, ADR 0032 addendum 2026-12-13): the whole picture
   // `DrawerWood` (1024x1024), measured with numpy over every pixel of the saved JPEG (darkest and lightest by luminance).
   // Text on it sits on the espresso note plate (`marblePlate`); dark text on the bare wood is checked on its darkest pixel.
-  drawerWood: { darkest: [222, 188, 143], lightest: [247, 235, 197] },
+  drawerWood: { darkest: [163, 140, 106], lightest: [254, 235, 202] },
 };
 /** The plain backgrounds a section header's plate can sit on (M2-T56a): forms, lists and cards. */
 export const FORM_BACKGROUNDS = ['FormBackground', 'ListBackground', 'Surface'];
