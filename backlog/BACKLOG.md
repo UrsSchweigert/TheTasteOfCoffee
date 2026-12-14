@@ -10734,6 +10734,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - batch: q-backend-1
 - depends: none
 - implements: assessment C9 (counter items near `repository.ts` line 1519 conflict under load after 3 attempts and answer 500; the line was not found at that place on 2026-12-14, the task finds the code through `placementCounterKey`)
+- note: after exhaustion the route answers 503, which `contracts/openapi.yaml` does not list for `postPlacementEvents` yet; M19-T87 documents it.
 - acceptance:
   - Under concurrent increments the counter either succeeds (more attempts with jitter, or an atomic `ADD` update instead of read-modify-write) or the request is answered without error because a lost count of an event is acceptable only if docs/05 says so; the task states which and why. A test with a fake store that forces ten conflicts in a row shows no 500 and a correct total; invariant 4 counts are unchanged.
 
@@ -11319,3 +11320,12 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: owner decision 2026-12-14
 - acceptance:
   - The full UI suite is green on the merged `main`; the result and the time are noted here and in `docs/design/quality-plan-2026-12.md`; a failure becomes a GitHub issue and a fix task before any build is requested.
+
+### M19-T87 Contract: document 503 on postPlacementEvents (conflict exhaustion and invalid cap config)
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: review of M19-T24
+- acceptance:
+  - `contracts/openapi.yaml` lists a 503 (no body) for `postPlacementEvents`: a counter write that still conflicted after the repository's attempts, and an invalid placement cap setting (already answered 503 today); generated schemas and docs agree.

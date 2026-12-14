@@ -717,8 +717,9 @@ export class Repository {
     const current = await this.#shelfItem(user, shelfEntryId);
     const leaving = current !== undefined && current.beanId !== values.bean_id ? current.beanId : undefined;
     try {
-      const update = this.#shelfReplaceUpdate(key, values, leaving === undefined ? 'attribute_exists(pk)' : 'attribute_exists(pk) AND beanId = :leaving');
-      if (leaving !== undefined) update.ExpressionAttributeValues[':leaving'] = leaving;
+      // Whenever the entry was read, the write requires it to still name that bean: a bean move in between must not slip past a marker decision.
+      const update = this.#shelfReplaceUpdate(key, values, current === undefined ? 'attribute_exists(pk)' : 'attribute_exists(pk) AND beanId = :current');
+      if (current !== undefined) update.ExpressionAttributeValues[':current'] = current.beanId;
       await this.#transactAs(user, [
         { ConditionCheck: this.#beanUsable(values.bean_id) },
         // A blocked bean is not taken on by a replace either (M4-T37); an entry that already names it keeps it, below.
@@ -728,9 +729,9 @@ export class Repository {
       ]);
     } catch (error) {
       const failed = failedConditions(error);
-      // The conditions on the entry: it exists (and, if the bean moves, still names the one read).
+      // The conditions on the entry: it exists (and, if it was read, still names the bean read).
       if (failed?.includes(2)) {
-        if (leaving !== undefined && (await this.#get(key)) !== undefined) throw new WriteConflictError('the shelf entry changed its bean during the write');
+        if (current !== undefined && (await this.#get(key)) !== undefined) throw new WriteConflictError('the shelf entry changed its bean during the write');
         throw new ItemNotFoundError('no such shelf entry');
       }
       if (failed?.includes(0) || failed?.includes(1)) {
@@ -920,8 +921,10 @@ export class Repository {
       ExpressionAttributeValues: { ':old': ref.brewSk },
     };
     // The brew item must still reference the shelf entry read above, or the counts would drift.
+    // M19-T21: and it must still be as rated or unrated as read, because the marker action below follows that state.
     const brewUnchanged = {
-      ConditionExpression: 'attribute_exists(pk) AND shelfEntryId = :oldShelf',
+      ConditionExpression: `attribute_exists(pk) AND shelfEntryId = :oldShelf AND ${brew.values.rating === undefined ? 'attribute_not_exists' : 'attribute_exists'}(#values.#rating)`,
+      ExpressionAttributeNames: { '#values': 'values', '#rating': 'rating' },
       ExpressionAttributeValues: { ':oldShelf': brew.shelfEntryId },
     };
     const brewItems: TransactItems =
@@ -934,7 +937,7 @@ export class Repository {
                 Key: { pk: ref.pk, sk: ref.brewSk },
                 UpdateExpression: 'SET #values = :values, shelfEntryId = :shelf, beanId = :bean, updatedAt = :now',
                 ConditionExpression: brewUnchanged.ConditionExpression,
-                ExpressionAttributeNames: { '#values': 'values' },
+                ExpressionAttributeNames: brewUnchanged.ExpressionAttributeNames,
                 ExpressionAttributeValues: {
                   ...brewUnchanged.ExpressionAttributeValues,
                   ':values': values,
@@ -1010,7 +1013,9 @@ export class Repository {
           Delete: {
             TableName: this.#table,
             Key: { pk: ref.pk, sk: ref.brewSk },
-            ConditionExpression: 'attribute_exists(pk) AND shelfEntryId = :shelf',
+            // The rating state read decides the marker action, so it is part of the condition (M19-T21).
+            ConditionExpression: `attribute_exists(pk) AND shelfEntryId = :shelf AND ${brew.values.rating === undefined ? 'attribute_not_exists' : 'attribute_exists'}(#values.#rating)`,
+            ExpressionAttributeNames: { '#values': 'values', '#rating': 'rating' },
             ExpressionAttributeValues: { ':shelf': brew.shelfEntryId },
           },
         },
@@ -1070,7 +1075,7 @@ export class Repository {
     }
     const found = await this.#findRatedBrew(pk, bean);
     if (found === undefined) return false;
-    return this.#backfillRatedMarker(user, bean, found);
+    return this.#backfillRatedMarker(user, bean, found, true);
   }
 
   /** The old check, by Query: the sort key of a rated brew on one of the caller's shelf entries of the bean, with that entry's id. */
@@ -1107,7 +1112,7 @@ export class Repository {
    * the data changed: the answer is false. Any other failure (a concurrent transaction) leaves the marker unwritten and the answer true,
    * which the read just established; the next call tries again.
    */
-  async #backfillRatedMarker(user: UserId, bean: string, found: { brewSk: string; shelfEntryId: string }): Promise<boolean> {
+  async #backfillRatedMarker(user: UserId, bean: string, found: { brewSk: string; shelfEntryId: string }, again: boolean): Promise<boolean> {
     try {
       await this.#transactAs(user, [
         { Put: this.#ratedMarkerPut(user, bean) },
@@ -1131,7 +1136,12 @@ export class Repository {
       ]);
     } catch (error) {
       if (error instanceof AccountDeletedError) throw error;
-      if (error instanceof TransactionCanceledException && error.CancellationReasons?.some((reason) => reason.Code === 'ConditionalCheckFailed')) return false;
+      if (error instanceof TransactionCanceledException && error.CancellationReasons?.some((reason) => reason.Code === 'ConditionalCheckFailed')) {
+        // The brew may only have moved its sort key (a replace of its time): look once more before saying no.
+        if (!again) return false;
+        const later = await this.#findRatedBrew(userPk(user), bean);
+        return later === undefined ? false : this.#backfillRatedMarker(user, bean, later, false);
+      }
       if (error instanceof TransactionCanceledException || error instanceof WriteConflictError) return true;
       throw error;
     }

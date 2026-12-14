@@ -172,6 +172,70 @@ describe('the rated marker (M19-T21)', () => {
   });
 });
 
+describe('races that could leave a stale marker (M19-T21)', () => {
+  /** Lets a concurrent writer in before the next transaction: it rates the brew (item and marker, as a rated write would). */
+  const rateMeanwhile = (table: ConditionTable, bean: string): (() => void) => () => {
+    for (const [, item] of [...table.items]) {
+      if (!String(item.sk).startsWith('BREW#')) continue;
+      const values = item.values as Record<string, unknown>;
+      table.put({ ...item, values: { ...values, rating: validBrewInput().rating } });
+    }
+    table.put({ pk: userPk(ALICE), sk: `RATED#${bean}`, type: 'RATED_MARKER', beanId: bean, createdAt: 'x' });
+  };
+
+  it('a delete that read the brew unrated and met a rating meanwhile is a conflict, not a stale marker; the retry removes both', async () => {
+    const { repo, table, shelf } = setup();
+    const entry = await shelf(ALICE, BEAN_A);
+    const brew = await repo.createBrew(ALICE, brewOf(entry, false));
+    table.beforeTransaction = rateMeanwhile(table, BEAN_A);
+    await expect(repo.deleteBrew(ALICE, brew.brew_id)).rejects.toThrow(WriteConflictError);
+    expect(await repo.getBrew(ALICE, brew.brew_id)).toBeDefined();
+    await repo.deleteBrew(ALICE, brew.brew_id);
+    expect(markerOf(table, ALICE, BEAN_A)).toBeUndefined();
+    expect(await repo.hasRatedBrewOfBean(ALICE, BEAN_A)).toBe(false);
+  });
+
+  it('a replace that read the brew unrated and met a rating meanwhile is a conflict; the retry ends with a right marker', async () => {
+    const { repo, table, shelf } = setup();
+    const entry = await shelf(ALICE, BEAN_A);
+    const brew = await repo.createBrew(ALICE, brewOf(entry, false));
+    table.beforeTransaction = rateMeanwhile(table, BEAN_A);
+    await expect(repo.replaceBrew(ALICE, brew.brew_id, brewOf(entry, false))).rejects.toThrow(WriteConflictError);
+    await repo.replaceBrew(ALICE, brew.brew_id, brewOf(entry, false));
+    expect(markerOf(table, ALICE, BEAN_A)).toBeUndefined();
+    expect(await repo.hasRatedBrewOfBean(ALICE, BEAN_A)).toBe(false);
+  });
+
+  it('a shelf replace whose entry moved to another bean meanwhile (with that bean\'s marker written) is a conflict', async () => {
+    const { repo, table, shelf } = setup();
+    const entry = await shelf(ALICE, BEAN_A);
+    await repo.createBrew(ALICE, brewOf(entry, true));
+    table.beforeTransaction = () => {
+      const key = `${userPk(ALICE)}\u0000SHELF#${entry}`;
+      table.put({ ...(table.items.get(key) ?? {}), beanId: BEAN_B });
+      table.put({ pk: userPk(ALICE), sk: `RATED#${BEAN_B}`, type: 'RATED_MARKER', beanId: BEAN_B, createdAt: 'x' });
+    };
+    await expect(repo.replaceShelfEntry(ALICE, entry, { vocabulary_version: 1, bean_id: BEAN_A, purchase_date: '2026-11-20' })).rejects.toThrow(WriteConflictError);
+  });
+
+  it('the backfill looks once more when the rated brew moved its sort key between the read and the write', async () => {
+    const { repo, table, shelf } = setup();
+    const entry = await shelf(ALICE, BEAN_A);
+    const brew = await repo.createBrew(ALICE, brewOf(entry, true, '2026-11-25T07:00:00.000Z'));
+    table.items.delete(`${userPk(ALICE)}\u0000RATED#${BEAN_A}`);
+    table.beforeTransaction = () => {
+      // A replace of the brew time moves the item to a new sort key.
+      for (const [key, item] of [...table.items]) {
+        if (!String(item.sk).startsWith('BREW#')) continue;
+        table.items.delete(key);
+        table.put({ ...item, sk: `BREW#2026-11-25T09:00:00.000Z#${brew.brew_id}` });
+      }
+    };
+    expect(await repo.hasRatedBrewOfBean(ALICE, BEAN_A)).toBe(true);
+    expect(markerOf(table, ALICE, BEAN_A)).toBeDefined();
+  });
+});
+
 describe('the placement counter under concurrent transactions (M19-T24)', () => {
   const REGISTRY = { pk: 'CONFIG#PLACEMENTS', sk: 'META', placementIds: ['roaster_shelf'] };
 
