@@ -1,0 +1,475 @@
+{
+  "$schema": "./free-text-exceptions.schema.json",
+  "register_version": 1,
+  "description": "Every place where Cupmark accepts or returns a string that is not an id from the vocabulary or a server-generated id: the nine exceptions of invariant 1 in CLAUDE.md and every x-free-text and x-free-text-from marker of contracts/openapi.yaml and contracts/admin.openapi.yaml. Checked by contracts/lib/free-text-register.mjs.",
+  "entries": [
+    {
+      "id": "feedback_message",
+      "adrs": [
+        "0043"
+      ],
+      "exception_number": 1,
+      "direction": "request",
+      "status": "in_contract",
+      "subject": "The feedback message the person types on the feedback screen, sent to the one write-only route POST /feedback",
+      "limit": {
+        "max_characters": 1000,
+        "note": "The caller's own CSV export returns it in the message column (x-csv-free-text-column on the text/csv media type of GET /export, no schema property)."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/FeedbackRequest/properties/message",
+          "max_length": 1000
+        }
+      ],
+      "files": [
+        "ios/Cupmark/Feedback"
+      ],
+      "visible_to": "The person who wrote it (own export) and the operator on the admin page; no other user; never in an aggregate"
+    },
+    {
+      "id": "feedback_message_admin_view",
+      "adrs": [
+        "0043",
+        "0048"
+      ],
+      "exception_number": 1,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "The same feedback message, read by the operator in GET /admin/feedback (admin contract, read only)",
+      "limit": {
+        "max_characters": 1000
+      },
+      "contract_paths": [
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/FeedbackItem/properties/message",
+          "max_length": 1000
+        }
+      ],
+      "files": [],
+      "visible_to": "The operator on the admin page only"
+    },
+    {
+      "id": "private_notes",
+      "adrs": [
+        "0044"
+      ],
+      "exception_number": 2,
+      "direction": "local only",
+      "status": "local",
+      "subject": "Private notes on a recipe, a brew or a place, typed in the note editor (paid tier)",
+      "limit": {
+        "max_characters": 2000
+      },
+      "contract_paths": [],
+      "files": [
+        "ios/Cupmark/Notes"
+      ],
+      "visible_to": "The person only; kept in the app's local store, never sent to the API, synced or exported"
+    },
+    {
+      "id": "own_bag_name_and_maker",
+      "adrs": [
+        "0058"
+      ],
+      "exception_number": 3,
+      "direction": "local only",
+      "status": "local",
+      "subject": "A person's own name and own maker (roaster) for a bag, short single lines",
+      "limit": {
+        "max_characters": 40,
+        "note": "40 characters each, one line."
+      },
+      "contract_paths": [],
+      "files": [
+        "ios/Cupmark/BagName"
+      ],
+      "visible_to": "The person only; kept in the app's local store, never sent, synced, exported, aggregated, logged or shown to anyone else"
+    },
+    {
+      "id": "operator_text_offers",
+      "adrs": [
+        "0084",
+        "0081"
+      ],
+      "exception_number": 4,
+      "direction": "response",
+      "status": "planned",
+      "subject": "A coupon code and an editorial list's title and short text, written by the operator on the server",
+      "limit": {
+        "max_characters": null,
+        "pattern": "^[A-Z0-9]{4,20}$",
+        "note": "The pattern is for the coupon code. No contract field exists yet and the title and short text have no limit set; the contract task that adds them sets the limit and a register entry with contract paths."
+      },
+      "contract_paths": [],
+      "files": [],
+      "visible_to": "People who use the offers and editorial lists in the app; never typed by a user, never accepted from the app"
+    },
+    {
+      "id": "coach_answer_text",
+      "adrs": [
+        "0078"
+      ],
+      "exception_number": 5,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "The AI coach's generated answer text (CoachExplanation.text), written by the model from a request of ids and numbers",
+      "limit": {
+        "max_characters": 600,
+        "note": "Kept on the server only for people who switched on the coach session review, at most 30 days, without a user id."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CoachAnswerText",
+          "max_length": 600
+        }
+      ],
+      "files": [],
+      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (from ADR 0078; the admin contract has no coach schema yet, so no contract path); never in an aggregate"
+    },
+    {
+      "id": "capture_pack_reading",
+      "adrs": [
+        "0088"
+      ],
+      "exception_number": 6,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "The name and maker the capture analysis read off a bag (x-free-text-from: pack_reading, admin contract only)",
+      "limit": {
+        "max_characters": 150,
+        "note": "Kept at most 30 days."
+      },
+      "contract_paths": [
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminCaptureProposal/properties/name",
+          "max_length": 150
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminCaptureProposal/properties/maker",
+          "max_length": 150
+        }
+      ],
+      "files": [],
+      "visible_to": "The operator on the review card of the admin page only; never shown to any other user, never in an aggregate"
+    },
+    {
+      "id": "tutorial_step_text",
+      "adrs": [
+        "0082",
+        "0092"
+      ],
+      "exception_number": 7,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "The tutorial step texts (English and German) the app receives in GET /tutorials",
+      "limit": {
+        "max_characters": 160,
+        "note": "The limit is max_length in contracts/reference/tutorial-rules.v1.json. The texts shipped in the app are the seed and the offline fallback."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/TutorialText",
+          "max_length": 160
+        }
+      ],
+      "files": [],
+      "visible_to": "All users; written by the operator, never typed in the app"
+    },
+    {
+      "id": "tutorial_step_text_admin_edit",
+      "adrs": [
+        "0082",
+        "0092"
+      ],
+      "exception_number": 7,
+      "direction": "request",
+      "status": "in_contract",
+      "subject": "The tutorial step texts the operator types on the admin page (adminSaveTutorialStep) and reads back",
+      "limit": {
+        "max_characters": 160
+      },
+      "contract_paths": [
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/TutorialText",
+          "max_length": 160
+        }
+      ],
+      "files": [],
+      "visible_to": "The operator on the admin page; accepted from the operator only, never from an app user"
+    },
+    {
+      "id": "curated_deal_text",
+      "adrs": [
+        "0093"
+      ],
+      "exception_number": 8,
+      "direction": "response",
+      "status": "planned",
+      "subject": "A curated deal's shop name, title and short text, written by the operator on the admin page",
+      "limit": {
+        "max_characters": null,
+        "note": "Not in either contract yet (ADR 0093 point 11, M12-T72 and later) and no limit set; the task that adds them sets the limit and the register entry."
+      },
+      "contract_paths": [],
+      "files": [],
+      "visible_to": "People who switched offers on or opened the Deals list; never typed in the app, never accepted from an app user, never in an aggregate"
+    },
+    {
+      "id": "nearby_filter",
+      "adrs": [
+        "0097"
+      ],
+      "exception_number": 9,
+      "direction": "local only",
+      "status": "local",
+      "subject": "A filter string typed on the \"Roasters near you\" screen, used only to filter the list already on the phone",
+      "limit": {
+        "max_characters": 40,
+        "note": "One short line."
+      },
+      "contract_paths": [],
+      "files": [
+        "ios/Cupmark/Nearby/NearMeSearchField.swift"
+      ],
+      "visible_to": "The person only; never stored, restored, sent, logged, in analytics or exports, cleared when the screen closes"
+    },
+    {
+      "id": "curated_name",
+      "adrs": [
+        "0060",
+        "0069"
+      ],
+      "exception_number": null,
+      "direction": "request",
+      "status": "in_contract",
+      "subject": "The product name a trusted contributor types, accepted from the app in POST /contributions since contract 0.23.0 (the typed name field in the app is M8-T23, still todo); the admin contract types the same text on the curated entry",
+      "limit": {
+        "max_characters": 80,
+        "note": "x-free-text: curated, one line, trimmed, NFC."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CuratedName",
+          "max_length": 80
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/CuratedName",
+          "max_length": 80
+        }
+      ],
+      "files": [],
+      "visible_to": "The contributor in their own CSV export (GET /export, x-csv-curated-text-columns name and maker); the operator on the review pages; once an admin publishes it, see curated_published_text"
+    },
+    {
+      "id": "curated_maker_name",
+      "adrs": [
+        "0060",
+        "0069"
+      ],
+      "exception_number": null,
+      "direction": "request",
+      "status": "in_contract",
+      "subject": "The maker (roaster) name a trusted contributor types, accepted from the app in POST /contributions since contract 0.23.0; the admin contract types the same text on the curated maker",
+      "limit": {
+        "max_characters": 60,
+        "note": "x-free-text: curated, one line, trimmed, NFC."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CuratedMakerName",
+          "max_length": 60
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/CuratedMakerName",
+          "max_length": 60
+        }
+      ],
+      "files": [],
+      "visible_to": "The contributor in their own CSV export (GET /export, x-csv-curated-text-columns name and maker); the operator on the review pages; once an admin publishes it, see curated_published_text"
+    },
+    {
+      "id": "curated_published_text",
+      "adrs": [
+        "0060",
+        "0069"
+      ],
+      "exception_number": null,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "The name and maker of a published curated entry, returned to users (x-free-text-from: curated)",
+      "limit": {
+        "max_characters": 80,
+        "note": "Name 80, maker 60."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/BeanCurated/properties/name",
+          "max_length": 80
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/BeanCurated/properties/maker",
+          "max_length": 60
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CuratedMaker/properties/name",
+          "max_length": 60
+        }
+      ],
+      "files": [],
+      "visible_to": "All users, after an admin published it; plain text"
+    },
+    {
+      "id": "catalogue_text_open_food_facts",
+      "adrs": [
+        "0005"
+      ],
+      "exception_number": null,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "Product name and brand from Open Food Facts (x-free-text-from: open_food_facts)",
+      "limit": {
+        "max_characters": 200,
+        "note": "Per field 100 to 200, see the paths."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/OpenFoodFactsProduct/properties/name",
+          "max_length": 150
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/OpenFoodFactsProduct/properties/brand",
+          "max_length": 100
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminBrand/properties/brand",
+          "max_length": 200
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminOpenFoodFactsText/properties/name",
+          "max_length": 150
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminOpenFoodFactsText/properties/brand",
+          "max_length": 100
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminBarcodeLookup/properties/name",
+          "max_length": 150
+        }
+      ],
+      "files": [],
+      "visible_to": "The person who scanned the barcode (app); the operator (admin pages); read only, shown as plain text"
+    },
+    {
+      "id": "catalogue_text_coffeedb",
+      "adrs": [
+        "0053",
+        "0067",
+        "0076"
+      ],
+      "exception_number": null,
+      "direction": "response",
+      "status": "in_contract",
+      "subject": "Roaster and coffee names, city, website, country label and the roaster's description from CoffeeDB (x-free-text-from: coffeedb)",
+      "limit": {
+        "max_characters": 2000,
+        "note": "The description is 2000 (ADR 0076), every other field 100 to 200."
+      },
+      "contract_paths": [
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/Roaster/properties/name",
+          "max_length": 120
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/Roaster/properties/city",
+          "max_length": 100
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/Roaster/properties/website",
+          "max_length": 200
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/RoasterSummary/properties/name",
+          "max_length": 120
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/RoasterSummary/properties/city",
+          "max_length": 100
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/RoasterSummary/properties/website",
+          "max_length": 200
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/RoasterCountry/properties/label",
+          "max_length": 100
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/BeanCatalogueCoffee/properties/name",
+          "max_length": 150
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CatalogueCoffee/properties/name",
+          "max_length": 150
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CatalogueCoffeeDetail/properties/name",
+          "max_length": 150
+        },
+        {
+          "contract": "openapi",
+          "pointer": "#/components/schemas/CatalogueCoffeeDetail/properties/roaster_description",
+          "max_length": 2000
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminRoaster/properties/name",
+          "max_length": 120
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminRoaster/properties/city",
+          "max_length": 100
+        },
+        {
+          "contract": "admin",
+          "pointer": "#/components/schemas/AdminHighlightPoolItem/properties/name",
+          "max_length": 150
+        }
+      ],
+      "files": [],
+      "visible_to": "Users of the roaster and catalogue screens (paid tier since ADR 0093); the operator (admin pages); read only, shown as plain text"
+    }
+  ]
+}
