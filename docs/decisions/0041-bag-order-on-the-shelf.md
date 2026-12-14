@@ -1,6 +1,6 @@
 # 0041 The order of the bags on the shelf
 
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0074 (the M2-T70 rule that Add Brew uses the bag the carousel is on; see ADR 0074 point on the home Add Brew pill)
 - Date: 2026-11-30
 - Decided by: agent (lead), ADR 0014; costs nothing
 

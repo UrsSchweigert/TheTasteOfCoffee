@@ -284,12 +284,12 @@ jobs:
       # sets, and every text and tint pairing at 4.5:1 or better in both appearances.
       - name: iOS colours are named, and contrast holds
         run: node scripts/check-ios-colours.mjs
-      # The docs that describe the nightly rebuild stay in step with it (M3-T12), and
-      # the operator checks for the nightly job (M3-T13).
       - name: Docs checks (ADR status lines, links in docs/design)
         run: node scripts/check-docs.mjs
       - name: Docs checks tests
         run: node --test scripts/check-docs.test.mjs
+      # The docs that describe the nightly rebuild stay in step with it (M3-T12), and
+      # the operator checks for the nightly job (M3-T13).
       - name: Docs rebuild tests
         run: node --test scripts/docs-rebuild.test.mjs
       - name: Nightly checks tests

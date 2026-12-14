@@ -10523,7 +10523,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `scripts/backlog.test.mjs` (run in CI by M19-T1's rule) parses the file and fails on an unknown status value, on a `depends:` id that does not exist, on a duplicate task id, and on a task without `owner`; it reads the file through one small parser module `scripts/lib/backlog.mjs` that M19-T85 reuses.
 
 ### M19-T6 Docs: superseded decisions and stale design statements
-- status: done (2026-12-14: 16 ADRs that a later ADR replaces in part now say so in their Status line, none is replaced as a whole; docs/05 six 'built, not deployed' statements corrected, two true ones kept: the admin write routes have no infra and the admin shell has no upload job; `scripts/check-docs.mjs` fails on an ADR without a Status line)
+- status: done (2026-12-14: 21 ADRs that a later ADR replaces in part now say so in their Status line (0020, 0027, 0028, 0034, 0035, 0039, 0041, 0043, 0045, 0046, 0047, 0048, 0050, 0052, 0053, 0055, 0057, 0061, 0063, 0064, 0071; none is replaced as a whole); docs/05 six 'built, not deployed' statements corrected, two true ones kept: the admin write routes have no infra and the admin shell has no upload job; `scripts/check-docs.mjs` fails on an ADR without a Status line)
 - owner: infra-engineer
 - batch: q-docs (T6 to T9)
 - depends: none

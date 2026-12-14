@@ -3,7 +3,9 @@
 //
 // 1. Every ADR file in docs/decisions/ (NNNN-*.md) has a `Status:` line in its first ten lines.
 // 2. Every relative markdown link in docs/design/*.md points to a file or folder that exists
-//    (links to http(s), mailto and in-page anchors are not checked; a #fragment is ignored).
+//    (not checked: http(s) and mailto links, in-page anchors, the #fragment of a link, reference-style links,
+//    <autolinks>, HTML href and src attributes, links inside code spans or code blocks, links with a space or a
+//    parenthesis in the target, and links in docs outside docs/design/).
 //
 // Usage: node scripts/check-docs.mjs [repo-root]
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -26,7 +28,13 @@ export function brokenDesignLinks(root) {
     for (const m of text.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
       const target = m[1];
       if (/^(https?:|mailto:|#)/.test(target)) continue;
-      const path = decodeURIComponent(target.split('#')[0]);
+      let path;
+      try {
+        path = decodeURIComponent(target.split('#')[0]);
+      } catch {
+        problems.push(`docs/design/${f}: link with a bad escape ${target}`);
+        continue;
+      }
       if (path === '') continue;
       if (!existsSync(resolve(dir, path))) problems.push(`docs/design/${f}: link to missing file ${target}`);
     }
