@@ -67,9 +67,10 @@ test('the lint fails: unknown method, criterion, change; a duplicate; a grind ch
   assert.match(checkDialIn(broken, vocabulary).join('\n'), /which cold_brew does not have/);
 });
 
-test('the file is not part of any vocabulary version or the API', () => {
+test('the file is not part of any vocabulary version, and the API holds only its ids (the coach contract, test/coach.test.mjs)', () => {
   const api = readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8');
-  assert.ok(!api.includes('dialin') && !api.includes('grind_finer'));
+  // Since 0.35.0 (M15-T4) the coach request names the change and direction ids; the rules (which change for which criterion) stay out.
+  assert.ok(!api.includes('dialin.v1.json"') && !api.includes('"rules"') && !api.includes('x-dialin'));
   for (const version of listVersions()) {
     const text = JSON.stringify(loadVocabulary(version));
     for (const id of Object.keys(CHANGE_FIELDS)) assert.ok(!text.includes(`"${id}"`), `v${version} defines ${id}`);

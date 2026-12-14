@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.34.0
+  version: 0.35.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -45,7 +45,11 @@ info:
     read-only routes serve the brew tutorials: GET /tutorials, with the step texts the operator wrote on the
     admin page (en and de, at most 160 characters, response only, marked x-free-text-from: tutorial on
     TutorialStep.text_en and text_de and nowhere else, never accepted from the app), and GET
-    /tutorial_pictures/{picture_id}. Rules for this file, including the x-vocabulary
+    /tutorial_pictures/{picture_id}. Since 0.35.0 (M15-T4, ADR 0078 and its addendum of 2026-12-09) the AI coach has two
+    routes, POST /coach/explanations and GET /coach/status, and the profile has two optional consent
+    flags (consent.ai_coach, consent.coach_review). The coach's answer text is the fifth kind of response-only
+    text: written by the model on the server, at most 600 characters, marked x-free-text-from: model_generated
+    on CoachAnswerText and nowhere else, never in a request. Rules for this file, including the x-vocabulary
     extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -1052,6 +1056,110 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /coach/explanations:
+    post:
+      operationId: postCoachExplanation
+      summary: Explain the dial-in changes the phone chose, in plain words (ADR 0078). Paid tier, with consent.
+      description: >-
+        Since 0.35.0 (M15-T4). The phone's rule-based dial-in advisor chooses
+        the changes (ADR 0083 point e); this route only asks a model to
+        explain them. One request, one answer: no chat, no follow-up, no
+        history.
+
+        The request carries ids and bounded numbers only. Every string is an id
+        of the vocabulary, a change id or direction of
+        contracts/reference/dialin.v1.json, or the language en or de. It
+        carries no brew id, no bean id, no user id (the user is the token's
+        subject), no name, no date, no location and no free string. The
+        server refuses unknown fields, unknown ids, numbers out of range and
+        change ids that dialin.v1.json does not allow for the method and the
+        rated criteria (400).
+
+        Picture rule for any future field (ADR 0078 addendum section 5):
+        no coach request carries a picture today and this contract has no
+        picture field. A request that ever carries a picture must send exactly
+        one JPEG, its long edge at most 1,280 pixels and at most 1 MB after
+        the phone has shrunk it, and the server must refuse anything else
+        before any model call. Which request may carry a picture needs its own
+        owner decision first.
+
+        The answer is the fixed form of the addendum section 6: a topic
+        (preparation, process, tasting, or not_coffee), the change ids it
+        explains (each one of the request) and one text of at most 600
+        characters in the asked language. The text is written by a model: it
+        is marked x-free-text-from: model_generated, readOnly, never accepted
+        from a client, and the app always shows it labelled as written by AI.
+        With the topic not_coffee there is no text; the app shows its own
+        fixed line. The answer is never stored (only the session record of
+        people who switched on consent.coach_review, ADR 0078 addendum
+        section 7, kept on the server and never returned by any app route),
+        carries Cache-Control no-store, and is in no aggregate.
+
+        Every refusal is its own code in a CoachError body (the status only
+        groups them). A refused request, a model error and a dropped answer
+        are not charged to the person's monthly credits. retry_after_seconds is
+        present where waiting helps (busy, short_window_limit, day_limit).
+        No code says which global reason made the coach not available.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CoachExplanationRequest'
+      responses:
+        '200':
+          description: The explanation, or the topic not_coffee without text.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachExplanation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CoachForbidden'
+        '409':
+          $ref: '#/components/responses/CoachBusy'
+        '429':
+          $ref: '#/components/responses/CoachLimited'
+        '502':
+          $ref: '#/components/responses/CoachUnusableAnswer'
+        '503':
+          $ref: '#/components/responses/CoachNotAvailable'
+
+  /coach/status:
+    get:
+      operationId: getCoachStatus
+      summary: Whether the coach can be asked now, and the caller's credits this month (ADR 0078 addendum section 1).
+      description: >-
+        Since 0.35.0 (M15-T4). Paid tier (the trial counts). available is
+        false when the stage switch is off, the global cap is reached or the
+        error brake holds, and says nothing about which. The credits are whole
+        coaching credits, rounded down; the allowance is 500 for a paying
+        person and 150 in the trial. A caller without paid access gets 403
+        with the code not_entitled. The consent is not needed to read the
+        status. No request body, no user field.
+      responses:
+        '200':
+          description: The status.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CoachStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/CoachForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /label_photos/{photo_id}/complete:
     post:
       operationId: completeLabelPhoto
@@ -1702,7 +1810,7 @@ paths:
 
         item_types: profile,shelf_entry,brew,recipe,label_photo,feedback,contributor,contribution,contribution_photo
 
-        columns: item_type,locale,contribute_to_aggregates,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
+        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
 
         Item types:
 
@@ -1742,6 +1850,8 @@ paths:
         | `item_type` | profile, shelf_entry, brew, recipe, label_photo, feedback, contributor, contribution, contribution_photo | one of the item types |
         | `locale` | profile | Locale |
         | `contribute_to_aggregates` | profile | boolean |
+        | `ai_coach` | profile | boolean (since 0.35.0; empty when the profile has no value, which means false) |
+        | `coach_review` | profile | boolean (since 0.35.0; empty when the profile has no value, which means false) |
         | `shelf_entry_id` | shelf_entry, brew | Id. For a brew, its shelf entry. |
         | `vocabulary_version` | shelf_entry, brew, recipe, contribution | VocabularyVersion of the item |
         | `bean_id` | shelf_entry, label_photo, contribution | Id |
@@ -1829,6 +1939,8 @@ paths:
                 - item_type
                 - locale
                 - contribute_to_aggregates
+                - ai_coach
+                - coach_review
                 - shelf_entry_id
                 - vocabulary_version
                 - bean_id
@@ -2005,8 +2117,62 @@ components:
         entitlement is not trial or subscribed (and, on the community route,
         the caller has no rated brew of the bean). No body, and nothing about
         whether data exists.
+    CoachForbidden:
+      description: >-
+        The coach refuses the caller. The body is a CoachError whose code is
+        not_entitled (no paid access, trial included) or no_consent
+        (consent.ai_coach is not true). Nothing was charged.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CoachError'
+    CoachBusy:
+      description: >-
+        The code busy: a request of the caller is still in flight, or less
+        than 10 seconds have passed since the last one started.
+        retry_after_seconds says how long to wait. Nothing was charged.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CoachError'
+    CoachLimited:
+      description: >-
+        A limit of the caller. The body is a CoachError whose code is
+        short_window_limit (6 credits in 3 minutes), day_limit (60 credits in
+        a UTC day) or allowance_used_up (the month allowance is used up, or
+        too little is left for the worst case of a request). The first two
+        carry retry_after_seconds; the third does not. Nothing was charged.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CoachError'
+    CoachUnusableAnswer:
+      description: >-
+        The code unusable_answer: the model's answer did not fit the fixed
+        answer form and was dropped, or the model call failed. Not charged to
+        the month allowance. No explanation is available for this request.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CoachError'
+    CoachNotAvailable:
+      description: >-
+        The code not_available: the coach cannot be used right now. The same
+        code for the stage switch being off, the global cap and the error
+        brake; it never says which. Nothing was charged.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CoachError'
 
   headers:
+    NoStore:
+      description: Cache-Control no-store (the coach answers are never cached).
+      required: true
+      schema:
+        type: string
+        maxLength: 8
+        pattern: '^no-store$'
     TutorialETag:
       description: The global tutorial revision in quotes, for example "12". Sent on 200 and 304 of GET /tutorials.
       required: true
@@ -3780,6 +3946,23 @@ components:
             user agrees, so the app sends false until then. The aggregator
             (M3) counts only brews written while this was true.
           type: boolean
+        ai_coach:
+          description: >-
+            Since 0.35.0 (ADR 0078 point 10). Consent to send the ids and
+            numbers of a dial-in to the AI coach. Asked at the first tap on
+            the coach button, withdrawable in Settings. Absent means false; a
+            write that leaves the field out does not change a stored value
+            (for older app builds). The server checks it on every coach
+            request.
+          type: boolean
+        coach_review:
+          description: >-
+            Since 0.35.0 (ADR 0078 addendum section 7). Consent to let the
+            operator review the person's coaching sessions to improve the
+            service, a separate switch, off by default. Absent means false; a
+            write that leaves the field out does not change a stored value.
+            Setting it to false deletes the person's session records at once.
+          type: boolean
 
     ProfileInput:
       description: >-
@@ -4344,3 +4527,201 @@ components:
           items:
             $ref: '#/components/schemas/TutorialMethod'
 
+    # ---- AI coach (M15-T4, ADR 0078 and addendum of 2026-12-09; API 0.35.0) ----
+
+    DialinChange:
+      description: A change id of contracts/reference/dialin.v1.json, chosen by the phone's dial-in advisor (ADR 0083 point e). The phrases live in the app's catalogue.
+      type: string
+      enum: [grind_finer, grind_coarser, water_hotter, water_cooler, time_longer, time_shorter, dose_more, dose_less]
+      x-api-enum: dialin_change
+
+    DialinDirection:
+      description: Which way a criterion was rated off, the direction ids of contracts/reference/dialin.v1.json.
+      type: string
+      enum: [too_high, too_low]
+      x-api-enum: dialin_direction
+
+    CoachTopic:
+      description: >-
+        What the answer is about (addendum section 6). not_coffee means the
+        request was not about coffee; no text is returned then.
+      type: string
+      enum: [preparation, process, tasting, not_coffee]
+      x-api-enum: coach_topic
+
+    CoachErrorCode:
+      description: >-
+        One code per refusal. None says which global reason (switch, cap or
+        error brake) applied: all three are not_available.
+      type: string
+      enum: [not_entitled, no_consent, busy, short_window_limit, day_limit, allowance_used_up, not_available, unusable_answer]
+      x-api-enum: coach_error_code
+
+    Criterion:
+      description: A rated criterion, from vocabulary criteria.
+      type: string
+      enum: [aroma, flavour, aftertaste, acidity, body, sweetness, balance, overall]
+      x-vocabulary: criteria
+
+    IntensityDimension:
+      description: A rated intensity dimension, from vocabulary intensity_dimensions. bitterness exists only here.
+      type: string
+      enum: [acidity, body, bitterness]
+      x-vocabulary: intensity_dimensions
+
+    CoachCriterionReading:
+      description: One rated criterion of the brew, the way it was rated off and the score the person gave.
+      type: object
+      additionalProperties: false
+      required: [criterion, direction]
+      properties:
+        criterion:
+          $ref: '#/components/schemas/Criterion'
+        direction:
+          $ref: '#/components/schemas/DialinDirection'
+        score:
+          $ref: '#/components/schemas/Score'
+
+    CoachIntensityReading:
+      description: One rated intensity dimension of the brew and the way it was rated off.
+      type: object
+      additionalProperties: false
+      required: [dimension, direction]
+      properties:
+        dimension:
+          $ref: '#/components/schemas/IntensityDimension'
+        direction:
+          $ref: '#/components/schemas/DialinDirection'
+
+    DaysSinceRoast:
+      description: Whole days from the roast date to the brew. Never a date.
+      type: integer
+      minimum: 0
+      maximum: 365
+
+    CoachExplanationRequest:
+      description: >-
+        Ids and bounded numbers only: no brew id, bean id or user id, no
+        name, no date, no picture and no free string. parameters is the same
+        object as a brew's (its rules per method apply), the readings are
+        the criteria the advisor acted on, and change_ids are the changes it
+        chose (each must be allowed for the method and the readings by
+        dialin.v1.json, else 400).
+      type: object
+      additionalProperties: false
+      required: [vocabulary_version, language, parameters, change_ids]
+      properties:
+        vocabulary_version:
+          $ref: '#/components/schemas/VocabularyVersion'
+        language:
+          $ref: '#/components/schemas/Locale'
+        parameters:
+          $ref: '#/components/schemas/BrewParameters'
+        criteria:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/CoachCriterionReading'
+        intensities:
+          type: array
+          maxItems: 3
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/CoachIntensityReading'
+        change_ids:
+          type: array
+          minItems: 1
+          maxItems: 8
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/DialinChange'
+        roast_level:
+          $ref: '#/components/schemas/RoastLevel'
+        process:
+          $ref: '#/components/schemas/Process'
+        origin:
+          $ref: '#/components/schemas/Origin'
+        days_since_roast:
+          $ref: '#/components/schemas/DaysSinceRoast'
+
+    CoachAnswerText:
+      description: >-
+        The coach's explanation, written by a model on the server (ADR 0078,
+        the fifth exception of invariant 1): 1 to 600 characters, plain text
+        (no links, no markup, no control characters), in the asked language,
+        response only and never accepted from a client. The app always shows
+        it labelled as written by AI (en: "Written by AI. It can be wrong.",
+        de: "Von KI geschrieben. Kann falsch sein.").
+      type: string
+      readOnly: true
+      minLength: 1
+      maxLength: 600
+      x-free-text-from: model_generated
+
+    CoachCreditsLeft:
+      description: Whole coaching credits left this month (1 credit is 1,000 token units), rounded down. Resets with the UTC month.
+      type: integer
+      minimum: 0
+      maximum: 500
+
+    CoachCreditsAllowance:
+      description: The monthly allowance of coaching credits, 500 for a paying person and 150 in the trial.
+      type: integer
+      minimum: 150
+      maximum: 500
+      multipleOf: 50
+
+    CoachExplanation:
+      description: >-
+        The answer in the fixed form. text is absent when topic is not_coffee.
+        change_ids are change ids of the request only.
+      type: object
+      additionalProperties: false
+      required: [topic, change_ids, language, credits_left_this_month, credits_allowance_this_month]
+      properties:
+        topic:
+          $ref: '#/components/schemas/CoachTopic'
+        change_ids:
+          type: array
+          maxItems: 8
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/DialinChange'
+        text:
+          $ref: '#/components/schemas/CoachAnswerText'
+        language:
+          $ref: '#/components/schemas/Locale'
+        credits_left_this_month:
+          $ref: '#/components/schemas/CoachCreditsLeft'
+        credits_allowance_this_month:
+          $ref: '#/components/schemas/CoachCreditsAllowance'
+
+    CoachStatus:
+      type: object
+      additionalProperties: false
+      required: [available, credits_left_this_month, credits_allowance_this_month]
+      properties:
+        available:
+          type: boolean
+        credits_left_this_month:
+          $ref: '#/components/schemas/CoachCreditsLeft'
+        credits_allowance_this_month:
+          $ref: '#/components/schemas/CoachCreditsAllowance'
+
+    CoachRetryAfterSeconds:
+      description: Whole seconds to wait before asking again, at most one UTC day.
+      type: integer
+      minimum: 1
+      maximum: 86400
+
+    CoachError:
+      description: The body of every coach refusal. retry_after_seconds is present only where waiting helps.
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        code:
+          $ref: '#/components/schemas/CoachErrorCode'
+        retry_after_seconds:
+          $ref: '#/components/schemas/CoachRetryAfterSeconds'

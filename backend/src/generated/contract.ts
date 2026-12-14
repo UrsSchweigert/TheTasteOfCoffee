@@ -785,6 +785,8 @@ export type RecipePage = z.infer<typeof RecipePageSchema>;
 
 export const ConsentSchema = z.strictObject({
   contribute_to_aggregates: z.boolean(),
+  ai_coach: z.boolean().optional(),
+  coach_review: z.boolean().optional(),
 });
 export type Consent = z.infer<typeof ConsentSchema>;
 
@@ -1004,6 +1006,107 @@ export const TutorialsSchema = z.strictObject({
 });
 export type Tutorials = z.infer<typeof TutorialsSchema>;
 
+export const DialinChangeSchema = z.enum([
+  'grind_finer',
+  'grind_coarser',
+  'water_hotter',
+  'water_cooler',
+  'time_longer',
+  'time_shorter',
+  'dose_more',
+  'dose_less',
+]);
+export type DialinChange = z.infer<typeof DialinChangeSchema>;
+
+export const DialinDirectionSchema = z.enum(['too_high', 'too_low']);
+export type DialinDirection = z.infer<typeof DialinDirectionSchema>;
+
+export const CoachTopicSchema = z.enum(['preparation', 'process', 'tasting', 'not_coffee']);
+export type CoachTopic = z.infer<typeof CoachTopicSchema>;
+
+export const CoachErrorCodeSchema = z.enum([
+  'not_entitled',
+  'no_consent',
+  'busy',
+  'short_window_limit',
+  'day_limit',
+  'allowance_used_up',
+  'not_available',
+  'unusable_answer',
+]);
+export type CoachErrorCode = z.infer<typeof CoachErrorCodeSchema>;
+
+export const CriterionSchema = z.enum(['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'sweetness', 'balance', 'overall']);
+export type Criterion = z.infer<typeof CriterionSchema>;
+
+export const IntensityDimensionSchema = z.enum(['acidity', 'body', 'bitterness']);
+export type IntensityDimension = z.infer<typeof IntensityDimensionSchema>;
+
+export const CoachCriterionReadingSchema = z.strictObject({
+  criterion: CriterionSchema,
+  direction: DialinDirectionSchema,
+  score: ScoreSchema.optional(),
+});
+export type CoachCriterionReading = z.infer<typeof CoachCriterionReadingSchema>;
+
+export const CoachIntensityReadingSchema = z.strictObject({
+  dimension: IntensityDimensionSchema,
+  direction: DialinDirectionSchema,
+});
+export type CoachIntensityReading = z.infer<typeof CoachIntensityReadingSchema>;
+
+export const DaysSinceRoastSchema = z.int().min(0).max(365);
+export type DaysSinceRoast = z.infer<typeof DaysSinceRoastSchema>;
+
+export const CoachExplanationRequestSchema = z.strictObject({
+  vocabulary_version: VocabularyVersionSchema,
+  language: LocaleSchema,
+  parameters: BrewParametersSchema,
+  criteria: z.array(CoachCriterionReadingSchema).max(8).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  intensities: z.array(CoachIntensityReadingSchema).max(3).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  change_ids: z.array(DialinChangeSchema).min(1).max(8).refine(hasUniqueItems, { error: 'Items must be unique' }),
+  roast_level: RoastLevelSchema.optional(),
+  process: ProcessSchema.optional(),
+  origin: OriginSchema.optional(),
+  days_since_roast: DaysSinceRoastSchema.optional(),
+});
+export type CoachExplanationRequest = z.infer<typeof CoachExplanationRequestSchema>;
+
+export const CoachAnswerTextSchema = z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 600, { error: 'Too long' });
+export type CoachAnswerText = z.infer<typeof CoachAnswerTextSchema>;
+
+export const CoachCreditsLeftSchema = z.int().min(0).max(500);
+export type CoachCreditsLeft = z.infer<typeof CoachCreditsLeftSchema>;
+
+export const CoachCreditsAllowanceSchema = z.int().min(150).max(500).refine((value) => value % 50 === 0, { error: 'Not a multiple of 50' });
+export type CoachCreditsAllowance = z.infer<typeof CoachCreditsAllowanceSchema>;
+
+export const CoachExplanationSchema = z.strictObject({
+  topic: CoachTopicSchema,
+  change_ids: z.array(DialinChangeSchema).max(8).refine(hasUniqueItems, { error: 'Items must be unique' }),
+  text: CoachAnswerTextSchema.optional(),
+  language: LocaleSchema,
+  credits_left_this_month: CoachCreditsLeftSchema,
+  credits_allowance_this_month: CoachCreditsAllowanceSchema,
+});
+export type CoachExplanation = z.infer<typeof CoachExplanationSchema>;
+
+export const CoachStatusSchema = z.strictObject({
+  available: z.boolean(),
+  credits_left_this_month: CoachCreditsLeftSchema,
+  credits_allowance_this_month: CoachCreditsAllowanceSchema,
+});
+export type CoachStatus = z.infer<typeof CoachStatusSchema>;
+
+export const CoachRetryAfterSecondsSchema = z.int().min(1).max(86400);
+export type CoachRetryAfterSeconds = z.infer<typeof CoachRetryAfterSecondsSchema>;
+
+export const CoachErrorSchema = z.strictObject({
+  code: CoachErrorCodeSchema,
+  retry_after_seconds: CoachRetryAfterSecondsSchema.optional(),
+});
+export type CoachError = z.infer<typeof CoachErrorSchema>;
+
 /** Every component schema of contracts/openapi.yaml, by name. */
 export const componentSchemas = {
   Id: IdSchema,
@@ -1139,4 +1242,21 @@ export const componentSchemas = {
   TutorialStep: TutorialStepSchema,
   TutorialMethod: TutorialMethodSchema,
   Tutorials: TutorialsSchema,
+  DialinChange: DialinChangeSchema,
+  DialinDirection: DialinDirectionSchema,
+  CoachTopic: CoachTopicSchema,
+  CoachErrorCode: CoachErrorCodeSchema,
+  Criterion: CriterionSchema,
+  IntensityDimension: IntensityDimensionSchema,
+  CoachCriterionReading: CoachCriterionReadingSchema,
+  CoachIntensityReading: CoachIntensityReadingSchema,
+  DaysSinceRoast: DaysSinceRoastSchema,
+  CoachExplanationRequest: CoachExplanationRequestSchema,
+  CoachAnswerText: CoachAnswerTextSchema,
+  CoachCreditsLeft: CoachCreditsLeftSchema,
+  CoachCreditsAllowance: CoachCreditsAllowanceSchema,
+  CoachExplanation: CoachExplanationSchema,
+  CoachStatus: CoachStatusSchema,
+  CoachRetryAfterSeconds: CoachRetryAfterSecondsSchema,
+  CoachError: CoachErrorSchema,
 } as const;

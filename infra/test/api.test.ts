@@ -54,6 +54,9 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
+  // M15-T4 (ADR 0078): the coach routes wait for M15-T7 and the coach Lambda of M15-T8.
+  'POST /coach/explanations',
+  'GET /coach/status',
 ];
 
 function contractOperations(): ContractOperation[] {

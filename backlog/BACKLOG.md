@@ -9355,7 +9355,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - note (2026-12-09): the per-user cap changed from answer counts (recommended 30, trial 10) to coaching credits at the owner's request; the earlier recommendation is void.
 
 ### M15-T4 Contract: the coach routes, credits, the answer form and both consent fields
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M15-T3, M12-T20

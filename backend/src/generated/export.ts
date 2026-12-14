@@ -7,6 +7,8 @@ export const EXPORT_CSV_COLUMNS = [
   'item_type',
   'locale',
   'contribute_to_aggregates',
+  'ai_coach',
+  'coach_review',
   'shelf_entry_id',
   'vocabulary_version',
   'bean_id',

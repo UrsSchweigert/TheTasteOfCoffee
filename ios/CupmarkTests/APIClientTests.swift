@@ -327,6 +327,9 @@ final class APIClientTests: XCTestCase {
         // Contract 0.34.0 (M10-T12): the tutorials read, used by the app from M10-T22 on.
         .getTutorials,
         .getTutorialPicture,
+        // Contract 0.35.0 (M15-T4): the coach routes, used by the app from M15-T12 on.
+        .postCoachExplanation,
+        .getCoachStatus,
     ]
 
     func testEveryRouteIsCoveredOnce() throws {

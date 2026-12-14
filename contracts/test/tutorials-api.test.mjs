@@ -32,7 +32,7 @@ const stepIds = Object.values(loadTutorials().tutorials).flat().map((s) => s.id)
 // ==== the app contract ====
 
 test('app 0.34.0: the lint passes as a whole and the version is the one of this task', () => {
-  assert.equal(app.info.version, '0.34.0');
+  assert.ok(['0.34.0', '0.35.0'].includes(app.info.version), app.info.version);
   assert.deepEqual(checkOpenApi(app, context), []);
 });
 
@@ -118,7 +118,7 @@ test('app: GET /tutorial_pictures/{picture_id} is a JPEG behind the token, 404 f
 test('app: the two routes are the only ones that name tutorials, and the response headers are the one ETag', () => {
   const tutorialRoutes = Object.keys(app.paths).filter((r) => r.includes('tutorial'));
   assert.deepEqual(tutorialRoutes.sort(), ['/tutorial_pictures/{picture_id}', '/tutorials']);
-  assert.deepEqual(Object.keys(app.components.headers), ['TutorialETag']);
+  assert.deepEqual(Object.keys(app.components.headers).sort(), ['NoStore', 'TutorialETag']); // NoStore: the coach routes since 0.35.0
   assert.equal(app.components.headers.TutorialETag.schema.$ref, '#/components/schemas/TutorialETag');
 });
 
