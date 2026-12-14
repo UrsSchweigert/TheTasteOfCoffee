@@ -17,6 +17,8 @@ import type { FeedbackRequest } from '../generated/contract.ts';
 import type { Repository } from '../repository/index.ts';
 import { empty, parseBody } from './http.ts';
 import { retryAfterSeconds } from './retry-after.ts';
+import { BAD_REQUEST, attempt, defaultNow, jitteredDelay, outcomeOf } from './routes/kit.ts';
+import type { RouteDef } from './routes/kit.ts';
 import type { ApiEvent, ApiResult } from './http.ts';
 
 export type FeedbackStore = Pick<Repository, 'createFeedback'>;
@@ -102,4 +104,30 @@ export async function postFeedback(
     return { result: { ...result, headers: { ...result.headers, 'retry-after': String(retryAfterSeconds(now)) } }, error: 'FeedbackLimitReached' };
   }
   return { result: empty(204) };
+}
+
+/** The feedback message (M4-T14, ADR 0043). Write-only: nothing here returns a message, and nothing logs one. */
+const feedbackRoutesTable: RouteDef[] = [
+  {
+    method: 'POST',
+    path: '/feedback',
+    parameters: {},
+    operation: 'postFeedback',
+    guard: 'no_query',
+    rateLimited: true,
+    handle: async ({ event, user, deps }) => {
+      const input = parseFeedback(event);
+      if (input === undefined) return BAD_REQUEST;
+      const config = deps.feedback ?? { dailyLimit: DEFAULT_FEEDBACK_DAILY_LIMIT };
+      try {
+        return await attempt(() => postFeedback(deps.store, config, user, input, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
+      } catch (error) {
+        return outcomeOf(error);
+      }
+    },
+  },
+];
+
+export function feedbackRoutes(): readonly RouteDef[] {
+  return feedbackRoutesTable;
 }
