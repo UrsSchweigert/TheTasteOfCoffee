@@ -44,6 +44,8 @@ export const ALLOWED_HOSTS = new Set([
   'amazoncognito.com',
   'cloudfront.net',
   'code.claude.com',
+  // The header line of every vitest snapshot file (characterization tests, M19-T39 to T41).
+  'vitest.dev',
   'creativecommons.org',
   // A redirect address that the app's stage config test must reject (not a host the app uses).
   'cupmark.app',
