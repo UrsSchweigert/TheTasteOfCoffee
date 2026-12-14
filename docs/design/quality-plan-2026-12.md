@@ -69,6 +69,14 @@ Suggested start (can run in parallel on different machines): q-ci, q-docs, q-ala
 | T83 | Squash the 12 app-database versions into one before launch, which may reset the local cache on TestFlight phones? | Yes before the public launch, with a reset of the local cache only (the server data stays and is pulled again). |
 | T84 | Delete the 434 merged `task/` branches on GitHub? | Yes, after a dry-run list; open pull requests are never touched. |
 
+## Owner answers of 2026-12-14
+
+- T27: no, keep the exact counts (task dropped).
+- T28: yes, built with the switch off. T29 (raising the speed limits) stays blocked until real traffic needs it.
+- T33: yes, dev only; the restored copy is deleted after the drill.
+- Opus for the store and sync tasks (T61, T64 to T69, T76, T83): yes. Everything else, and all reviews, stay on the default model unless the owner says otherwise.
+- Still to ask: T22, T32, T84, T76 to T80 (before they run), T81/T82, T83.
+
 ## What is not planned
 
 - C10 (reviews and the Mac UI result enforced by GitHub: required review, a signed result check). The owner did not ask for it. Recommendation: not now; it adds friction for a one-person project. Revisit when a second person pushes code.

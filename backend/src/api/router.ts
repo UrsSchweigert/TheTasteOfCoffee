@@ -974,8 +974,11 @@ const placementRoutes: Route[] = [
       const store = deps.placements;
       const config = deps.placementConfig ?? { dailyCap: DEFAULT_PLACEMENT_DAILY_CAP };
       try {
-        return await attempt(() => postPlacementEvents(store, config, user, input, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
+        // No `attempt` here (M19-T24): the repository repeats the counter write itself (12 transactions, about 1.5 s of waits at most).
+        return await postPlacementEvents(store, config, user, input, (deps.now ?? defaultNow)());
       } catch (error) {
+        // Still racing after that, the event is dropped with 503, never 500.
+        if (error instanceof WriteConflictError) return { result: empty(503), error: 'WriteConflictError' };
         return outcomeOf(error);
       }
     },

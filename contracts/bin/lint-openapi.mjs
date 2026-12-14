@@ -5,12 +5,19 @@
 // Used by scripts/check-no-free-text.sh; the same checks run in `npm test`.
 
 import { checkOpenApi, loadOpenApi, loadVocabularyContext } from '../lib/openapi.mjs';
+import { loadAdminOpenApi } from '../lib/admin.mjs';
+import { checkFreeTextRegister, loadRegister } from '../lib/free-text-register.mjs';
 
 let problems;
 try {
-  problems = checkOpenApi(loadOpenApi(), loadVocabularyContext());
+  const app = loadOpenApi();
+  problems = [
+    ...checkOpenApi(app, loadVocabularyContext()),
+    // M19-T19: every free-text string of both contracts is in contracts/free-text-exceptions.json (files and ADRs are checked in test/free-text-register.test.mjs, because the harness copies contracts/ elsewhere).
+    ...checkFreeTextRegister(loadRegister(), { openapi: app, admin: loadAdminOpenApi() }, { checkFiles: false }),
+  ];
 } catch (error) {
-  problems = [`cannot read openapi.yaml: ${error.message}`];
+  problems = [`cannot read openapi.yaml, admin.openapi.yaml or free-text-exceptions.json: ${error.message}`];
 }
 if (problems.length > 0) {
   console.error('openapi lint: FAILED');

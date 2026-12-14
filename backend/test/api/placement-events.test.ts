@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_PLACEMENT_DAILY_CAP, placementCapFromEnv } from '../../src/api/placement-events.ts';
 import type { PlacementStore } from '../../src/api/placement-events.ts';
-import { CorruptItemError } from '../../src/repository/index.ts';
+import { CorruptItemError, WriteConflictError } from '../../src/repository/index.ts';
 import { ALICE_SUB, BOB_SUB, harness } from './helpers.ts';
 
 class FakePlacements implements PlacementStore {
@@ -164,5 +164,20 @@ describe('without the placement store', () => {
     const h = harness();
     expect((await h.call('POST', '/placement_events', { json: body([item('roaster_shelf')]) })).status).toBe(500);
     expect(h.logs.at(-1)?.error).toBe('PlacementsUnavailable');
+  });
+});
+
+describe('a counter write that keeps racing (M19-T24)', () => {
+  it('is 503 with the error class, never 500, and the router does not repeat it again', async () => {
+    const placements = new FakePlacements();
+    let calls = 0;
+    placements.addPlacementEvents = () => {
+      calls += 1;
+      return Promise.reject(new WriteConflictError('a concurrent transaction wrote the same item'));
+    };
+    const h = harness({ placements, retryDelayMs: () => 0 });
+    expect((await h.call('POST', '/placement_events', { json: body([item('roaster_shelf')]) })).status).toBe(503);
+    expect(calls).toBe(1);
+    expect(h.logs.at(-1)).toEqual({ operation: 'postPlacementEvents', status: 503, request_id: 'request-1', error: 'WriteConflictError' });
   });
 });

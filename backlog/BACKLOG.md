@@ -10678,7 +10678,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A test reads `contracts/openapi.yaml` and fails when a route's `paid` flag and the contract's `x-cupmark-entitlement` differ in either direction; the existing entitlement tests (`backend/test/api/entitlement.test.ts`) pass unchanged; the source-grep test at `top-recipes.test.ts` lines 379 to 380 is replaced by a behaviour test (free user gets 403 before any read). Responses are byte-identical for free and paid users (a test).
 
 ### M19-T19 Contract: one register of the free-text exceptions
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
@@ -10686,6 +10686,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - `contracts/free-text-exceptions.json` (with a JSON Schema) lists every exception: id, ADR, direction (`request`, `response`, `local only`), field or screen, length limit, file or contract path, who can see it. It contains one entry per exception of invariant 1 and per `x-free-text` marker in `contracts/openapi.yaml` and the admin contract (the task lists any it finds in one place but not the other); `CuratedName` and `CuratedMakerName` are listed as accepted from the app in `POST /contributions` since contract 0.23.0 (confirmed in `openapi.yaml` lines 13 to 23, 42; ADR 0060/0069; the typed name field is M8-T23, still todo).
   - The OpenAPI lint (`contracts/test/`) fails when a string property without `enum`, `pattern` or `format` is not covered by a register entry, and fails when a register entry matches no property. Minor version note; no change to any API field.
+- notes (2026-12-14): contract 0.39.0, `contracts/free-text-exceptions.json`, `contracts/lib/free-text-register.mjs`. Found in the contracts but not in the prose of invariant 1: the curated name and maker (ADR 0060, 0069), published curated text, Open Food Facts text (ADR 0005) and CoffeeDB text (ADR 0053); the nine exceptions of the prose are all in the register. Found in the prose but in no contract yet: ADR 0084 (coupon code, editorial list text) and ADR 0093 (deal shop name, title, short text); both are `planned`. Markers by contract: pack_reading and the typed tutorial text are admin only; the coach answer is app only (the admin session review of ADR 0078 is not in a contract yet); the other sources are in both where the admin shows them.
 
 ### M19-T20 Scripts: `check-no-free-text.sh` reads the register; invariant 1 wording proposal
 - status: todo
@@ -10699,7 +10700,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `docs/design/claude-md-proposed-changes.md` gets the exact new text of invariant 1: a short sentence plus "the full list is `contracts/free-text-exceptions.json`", with no exception dropped (a test compares the ADR numbers named in the proposal with the register).
 
 ### M19-T21 Backend: a `RATED#<beanId>` marker for the rated-brew check
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-backend-1 (T21 to T26)
 - depends: none
@@ -10729,11 +10730,12 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A test with 20,000 generated brews proves the peak retained brews never exceed one page per segment (a counter in the test double); the handler still logs the share of the timeout it used.
 
 ### M19-T24 Backend: the per-placement counter does not end in a 500
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-backend-1
 - depends: none
 - implements: assessment C9 (counter items near `repository.ts` line 1519 conflict under load after 3 attempts and answer 500; the line was not found at that place on 2026-12-14, the task finds the code through `placementCounterKey`)
+- note: after exhaustion the route answers 503, which `contracts/openapi.yaml` does not list for `postPlacementEvents` yet; M19-T87 documents it.
 - acceptance:
   - Under concurrent increments the counter either succeeds (more attempts with jitter, or an atomic `ADD` update instead of read-modify-write) or the request is answered without error because a lost count of an event is acceptable only if docs/05 says so; the task states which and why. A test with a fake store that forces ten conflicts in a row shows no 500 and a correct total; invariant 4 counts are unchanged.
 
@@ -10757,7 +10759,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - If bundled: `build.ts` stops listing the external clients, a bundle test fails when a client in `package.json` is not in the bundle or an unpinned one is, the bundle size limit test (if any) is updated, `npm test` and `cdk synth` pass; no deploy (the lead deploys dev after merge under ADR 0054).
 
 ### M19-T27 Backend: no real token units in the coach window entry
-- status: blocked (owner decision)
+- status: dropped (owner decision 2026-12-14: keep the exact token counts in the 3-minute window entry)
 - owner: backend-engineer
 - batch: alone (privacy)
 - depends: none
@@ -10767,7 +10769,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The window entry keeps no real token units: either whole credits (recommended) or only a count and a time. Tests: the entry written for a request cannot be mapped to the request's token count; the window and brake rules of M15-T6 behave the same (existing tests pass); docs/05 and the coach privacy text in `docs/` say what is kept.
 
 ### M19-T28 Backend: per-user write rate limit (off by default)
-- status: blocked (owner decision)
+- status: todo (owner yes 2026-12-14: built with the switch off; no cost until it is switched on)
 - owner: backend-engineer
 - batch: q-ratelimit (T28, T29)
 - depends: M19-T18
@@ -10816,7 +10818,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Names of other projects in files outside `docs/`, `backlog/` and `.github/` are replaced by a neutral word; `scripts/repo-domains.test.mjs` is extended to fail on the names listed in a small deny-list file kept in `docs/` (the list itself uses hashes, so it does not repeat the names). CLAUDE.md names a project too: the proposal goes to `docs/design/claude-md-proposed-changes.md`, not into CLAUDE.md.
 
 ### M19-T33 Ops: DynamoDB restore drill on dev
-- status: blocked (owner decision)
+- status: todo (owner yes 2026-12-14: dev only, restored copy deleted after the drill)
 - owner: infra-engineer
 - batch: alone (ops)
 - depends: none
@@ -11329,3 +11331,12 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: ADR 0099 "Cold start: not measured here"
 - acceptance:
   - `Init Duration` of a cold `cupmark-dev-api` and `cupmark-dev-nightly-aggregates` invocation is read from the REPORT line before (the previous deploy) and after the SDK bundle, and the numbers are written into ADR 0099; the heap of the pictures function before a picture is decoded is checked against the constant in `backend/src/pictures/image.ts`. If the api init time is more than 100 ms worse, ADR 0099 is reopened (lazy `import()` of the rarely used clients).
+
+### M19-T87 Contract: document 503 on postPlacementEvents (conflict exhaustion and invalid cap config)
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: review of M19-T24
+- acceptance:
+  - `contracts/openapi.yaml` lists a 503 (no body) for `postPlacementEvents`: a counter write that still conflicted after the repository's attempts, and an invalid placement cap setting (already answered 503 today); generated schemas and docs agree.
