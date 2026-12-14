@@ -96,9 +96,14 @@ describe('CoffeeDB keys', () => {
 
   it('every item the store writes has a key from these builders (no other prefix)', () => {
     // The store builds its keys only through keys.ts: checked on the text.
-    const store = code(join(SRC, 'repository', 'coffeedb-store.ts'));
-    expect(store).not.toMatch(/['`]CDB#/);
-    expect(store).not.toMatch(/pk:\s*['`]/);
+    // M19-T37: the store is split into files per family (coffeedb-store-*.ts); every one of them is held to this.
+    const storeFiles = sourceFiles(SRC).filter((file) => rel(file).startsWith('repository/coffeedb-store'));
+    expect(storeFiles.length).toBeGreaterThan(5);
+    for (const file of storeFiles) {
+      const store = code(file);
+      expect(store, rel(file)).not.toMatch(/['`]CDB#/);
+      expect(store, rel(file)).not.toMatch(/pk:\s*['`]/);
+    }
     expect(CoffeeDbStore).toBeDefined();
   });
 });
@@ -118,7 +123,9 @@ describe('who may touch CoffeeDB', () => {
   it('only keys.ts spells the CDB# prefix, and only the store and keys.ts use the CoffeeDB key builders', () => {
     expect(all.filter((file) => code(file).includes('CDB#')).map(rel)).toEqual(['repository/keys.ts']);
     const users = all.filter((file) => /\bcoffeeDb\w*Key\b/.test(code(file))).map(rel);
-    expect(users.sort()).toEqual(['repository/coffeedb-store.ts', 'repository/keys.ts']);
+    // M19-T37: "the store" is coffeedb-store.ts and its family files coffeedb-store-*.ts.
+    expect(users.filter((file) => !file.startsWith('repository/coffeedb-store'))).toEqual(['repository/keys.ts']);
+    expect(users.filter((file) => file.startsWith('repository/coffeedb-store')).length).toBeGreaterThan(0);
   });
 
   it('only the store writes CoffeeDB items; the lookup, the API module of the kept records and the wiring name it', () => {
@@ -133,7 +140,7 @@ describe('who may touch CoffeeDB', () => {
       'repository/coffeedb-store.ts',
     ]);
     // The kept record that the bean transaction writes is built by the store's module only.
-    expect(all.filter((file) => /\bkeptCoffeeItem\b/.test(code(file))).map(rel).sort()).toEqual(['api/catalogue-coffees.ts', 'repository/coffeedb-store.ts']);
+    expect(all.filter((file) => /\bkeptCoffeeItem\b/.test(code(file))).map(rel).sort()).toEqual(['api/catalogue-coffees.ts', 'repository/coffeedb-store-types.ts', 'repository/coffeedb-store.ts']);
   });
 });
 
