@@ -267,7 +267,7 @@ test('site: the home pages show the same pictures in the same places; the German
   const de = imgs(home.de);
   assert.equal(en.length, de.length);
   assert.ok(en.length >= 6);
-  for (const name of ['shelf', 'brew', 'rating']) {
+  for (const name of ['shelf', 'brew', 'rating', 'bag']) {
     assert.ok(en.includes(`/assets/shots/${name}-en.webp`), name);
     assert.ok(de.includes(`/assets/shots/${name}-de.webp`), name);
   }
@@ -377,16 +377,17 @@ test('site: the owner open items of the pages are still there', () => {
 });
 
 test('site: no picture of the site shows the former working name (checked by hand, recorded here)', () => {
-  // A screenshot cannot be searched for text in a unit test. The shelf shots were cropped from y=316 to y=1650 of the 1320x2868
-  // original (above the header with the old name, above the Community card with the stub names); the other four were read
-  // as images and show only pick-list texts. This test pins the crop: a shelf shot is square-ish (660 wide, about 667 high),
-  // so a taller shot, which would include the header or the card, fails.
+  // A screenshot cannot be searched for text in a unit test. The shelf shots (2026-12-14) were cropped from y=180 to y=1660
+  // of the 1320x2868 original: from the title row with the Mokiva name to below "More Artisans", above the Community shelf,
+  // whose stub test names include the former working name. The other shots were read as images and show only Mokiva,
+  // pick-list texts and the made-up bags of scripts/marketing/bags/. This test pins the crop: a shelf shot is 660 wide and
+  // at most 750 high, so a taller shot, which would include the Community shelf, fails.
   for (const lang of ['en', 'de']) {
     const b = readFileSync(join(site, 'assets', 'shots', `shelf-${lang}.webp`));
     const w = b.readUInt16LE(26) & 0x3fff;
     const h = b.readUInt16LE(28) & 0x3fff;
     assert.equal(w, 660);
-    assert.ok(h <= 680, `shelf-${lang}.webp is ${h} px high`);
+    assert.ok(h <= 750, `shelf-${lang}.webp is ${h} px high`);
   }
 });
 

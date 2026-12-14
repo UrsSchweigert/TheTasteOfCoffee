@@ -3,7 +3,8 @@
 Pictures of the companion site in `site/`. Rights statement, in the wording of `art/title-screen/README.md`:
 
 All images are AI-generated for this project, then finished with Pillow. No real person is depicted, no third-party logo or
-brand appears, and no image contains text: the bag labels are left as plain empty rectangles and the page draws every word.
+brand appears. `marble.webp` contains no text; `shelf-bags.webp` shows the made-up bags of `scripts/marketing/bags/`, whose
+printed words are those bags' made-up names, the same as in the app screenshots.
 They are ours to use as far as the terms of the model provider (fal.ai) allow. Keep this README with the images if they are reused.
 
 ## What is in this folder today
@@ -11,7 +12,7 @@ They are ours to use as far as the terms of the model provider (fal.ai) allow. K
 | File | What | Made from |
 | --- | --- | --- |
 | `marble.webp` | dark marble with caramel veins, 860x560, hero and call-to-action background | a crop of `ios/Cupmark/Assets.xcassets/TitleMarble.imageset` (our own title-screen art, M2-T58) |
-| `shelf-bags.webp` | three bags with empty labels on a wooden shelf, 860x520 | `TitleMarble`, `TitleShelfBack`, `TitleShelfFront`, `TitleBagKraft`, `TitleBagBlack`, `TitleBagCream` of the same set, composed with Pillow |
+| `shelf-bags.webp` | three made-up bags with printed fronts (Hollowpine Roasters "Sunrise Ridge", Kestrelfield Coffee "Night Orchard", Velmora Roastery "Copper Bloom") on a wooden shelf, 860x520 | `TitleMarble`, `TitleShelfBack`, `TitleShelfFront`, `TitleBagShadow`, `TitleBagCream` of the same set and the fronts `scripts/marketing/bags/bag1-3.jpg`, composed with Pillow by `scripts/art-site/make-shelf-bags.py` (2026-12-14) |
 
 These two were made without a model call: no fal key was available when the site was rebuilt (2026-12-10), so the site uses
 the title-screen art, whose models, prompts and seeds are in `scripts/art/README.md`.
@@ -36,6 +37,8 @@ before it is used; a bad one is discarded.
 
 ## The app screenshots
 
-`site/assets/shots/` holds screenshots of the app made with made-up test data (not art): the shelf shot is cropped to the band
-between the shelf and the Community header, the others are scaled to 660 px wide. They show no name other than Mokiva's own
-pick-list texts; the app's former working name and the stub names of the test data were cropped out or the shot was not used.
+`site/assets/shots/` holds screenshots of the app made with made-up test data (not art), taken with
+`scripts/marketing/take-screenshots.sh` (2026-12-14): the shelf shot is cropped to the band from the title row to below
+"More Artisans", the others are scaled to 660 px wide. The bags are the made-up bags of `scripts/marketing/bags/` (no real
+brand). They show no name other than Mokiva, its pick-list texts and those made-up bags; the stub names of the Community
+shelf, which include the app's former working name, are cropped out.
