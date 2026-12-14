@@ -90,7 +90,13 @@ A failed, timed-out or dropped call is not charged to the person, but Bedrock ma
 
 ## Break-even
 
-At 19.99 EUR a year and 15% commission, one subscriber nets about 1.20 EUR a month after 19% German VAT. Four subscribers cover AWS at 10,000 users. At 50,000 users and 3% conversion, 1,500 subscribers bring in roughly 1,800 EUR a month against 235 USD of AWS cost.
+At 29.99 EUR a year (ADR 0077) and 15% commission, one yearly subscriber nets about 1.79 EUR a month after 19% German VAT; at 3.99 EUR a month a monthly subscriber nets about 2.85 EUR. Four yearly subscribers cover AWS at 10,000 users. At 50,000 users and 3% conversion, 1,500 subscribers bring in roughly 2,700 EUR a month (all yearly) to 4,300 EUR (all monthly) against about 240 USD of AWS cost. All figures are estimates; dollars are counted as euros one to one for this rough check.
+
+- Net per yearly subscriber: 29.99 / 1.19 (VAT) = 25.20 EUR; x 0.85 (Apple keeps 15%) = 21.42 EUR a year; / 12 = 1.79 EUR a month.
+- Net per monthly subscriber: 3.99 / 1.19 = 3.35 EUR; x 0.85 = 2.85 EUR a month.
+- 10,000 users: the table's upper figure of about 6 USD / 1.79 = 3.4, rounded up to four yearly subscribers (three monthly: 6 / 2.85 = 2.1). With the coach at typical use (about 7 USD, see "Effect on the 5 USD goal") it is still four (7 / 1.79 = 3.9); with the coach at full allowance (about 22.5 USD) it is about 13 (22.5 / 1.79 = 12.6, rounded up).
+- 50,000 users: 1,500 x 1.79 = about 2,700 EUR; 1,500 x 2.85 = about 4,300 EUR. AWS of about 240 USD is covered by about 135 yearly subscribers (240 / 1.79 = 134.1, rounded up); with the coach at typical use (about 5 USD more, about 245 USD) about 137 (245 / 1.79 = 136.9, rounded up); with the coach at its prod cap of 20 USD, about 146 (260 / 1.79 = 145.3, rounded up), which is a ceiling because the cap is the most it can cost.
+- Not counted here: the Apple Developer Program fee and the other costs outside AWS above, and people in their 30-day trial, who pay nothing.
 
 ## Cost guardrails
 
