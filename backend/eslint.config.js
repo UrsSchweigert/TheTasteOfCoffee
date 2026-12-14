@@ -27,6 +27,11 @@ export default tseslint.config(
     },
   },
   {
+    // M19-T39, M19-T40: the split functions stay small. Other files are not held to this yet.
+    files: ['src/repository/curated-store.ts', 'src/admin/analysis/runner.ts'],
+    rules: { complexity: ['error', 15] },
+  },
+  {
     files: ['**/*.js'],
     ...tseslint.configs.disableTypeChecked,
   },

@@ -10874,7 +10874,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Route groups (shelf, brews, recipes, beans, account, community, photos) live in their own modules that return route entries for the table of M19-T34; `router.ts` only assembles them; every route of the contract still has one handler (the table test of M19-T34 passes); no test edits.
 
 ### M19-T39 Backend: split the curated store's `planEntrySave`
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-3 (T39 to T42)
 - depends: none
@@ -10883,7 +10883,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `planEntrySave` becomes small named steps (validate, merge, decide, build writes) with the same results; before splitting, a table-driven characterisation test pins its outputs for every branch (inputs listed in the test); ESLint complexity of each new function is at most 15 (rule added for this file only); existing tests pass.
 
 ### M19-T40 Admin runner: split `processBag`
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-3
 - depends: none
@@ -10892,7 +10892,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same rule as M19-T39 for `processBag` in the admin runner (the task names the file); characterisation test first; complexity at most 15 per function; invariant 1 sixth exception (analysis text on the operator card only) unchanged, a test pins that no text reaches a non-admin response.
 
 ### M19-T41 Admin page: split `createTutorialsView`
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-3
 - depends: none
