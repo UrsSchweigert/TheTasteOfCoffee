@@ -4,7 +4,8 @@ import XCTest
 /// the full suite and the nightly run are unaffected. Run through `scripts/marketing/take-screenshots.sh`, which passes
 /// the variables with the `TEST_RUNNER_` prefix. Every shot is attached to the result and, when `CUPMARK_SHOTS_DIR` is set,
 /// written there as a PNG. The data is the app's own made-up test data (Settings > Test data, ADR 0091), added through
-/// the screens; nothing is typed (invariant 1), no photo and no note is involved.
+/// the screens; nothing is typed (invariant 1), no note is involved; with `CUPMARK_MARKETING_BAGS_DIR` the test bags get made-up names and front photos
+/// (`MarketingBags`, Debug only).
 final class MarketingScreenshotsUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -22,6 +23,10 @@ final class MarketingScreenshotsUITests: XCTestCase {
             "-CupmarkUITestEntitlement", "subscribed", "-CupmarkUITestRankings", "ok", "-CupmarkUITestCommunity", "ok",
             UITestKit.noAnimationsArgument, "-CupmarkNoParticles",            "-AppleLanguages", "(\(language))", "-AppleLocale", locale,
         ]
+        // Made-up bags with names and front photos (ADR 0091 addendum 2026-12-14), when the script names their folder.
+        if let bags = ProcessInfo.processInfo.environment["CUPMARK_MARKETING_BAGS_DIR"], !bags.isEmpty {
+            app.launchArguments += ["-CupmarkMarketingBags", bags]
+        }
         app.launch()
         return app
     }
@@ -95,14 +100,13 @@ final class MarketingScreenshotsUITests: XCTestCase {
     private func mainFlow(language: String) {
         let app = launch(language: language)
         addTestData(app)
-        capture("01-shelf-\(language)")
+        // The bags' looks are made from their photos after the test data is added.
+        capture("01-shelf-\(language)", settle: 5)
 
         let tile = firstBagTile(app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(tile, in: app))
         XCTAssertTrue(UITestKit.openBag(fromTile: tile, in: app))
-        if language == "en" {
-            capture("05-bag-en")
-        }
+        capture("05-bag-\(language)")
 
         let brew = UITestKit.element("shelf-entry-brew", in: app)
         XCTAssertTrue(UITestKit.scrollUntilHittable(brew, in: app))
