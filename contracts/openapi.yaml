@@ -1100,6 +1100,11 @@ paths:
         are not charged to the person's monthly credits. retry_after_seconds is
         present where waiting helps (busy, short_window_limit, day_limit).
         No code says which global reason made the coach not available.
+
+        A 429 may come without a CoachError body: that is the API Gateway
+        throttle, not a coach refusal. A client reads it as busy and tries
+        again later. unusable_answer also covers a failed or timed-out model
+        call.
       requestBody:
         required: true
         content:

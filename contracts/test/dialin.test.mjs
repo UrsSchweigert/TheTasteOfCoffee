@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
 import { CHANGE_EFFECTS, CHANGE_FIELDS, checkDialIn, loadDialIn } from '../lib/dialin.mjs';
 import { listVersions, loadVocabulary } from '../lib/vocabulary.mjs';
 
@@ -70,7 +71,20 @@ test('the lint fails: unknown method, criterion, change; a duplicate; a grind ch
 test('the file is not part of any vocabulary version, and the API holds only its ids (the coach contract, test/coach.test.mjs)', () => {
   const api = readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8');
   // Since 0.35.0 (M15-T4) the coach request names the change and direction ids; the rules (which change for which criterion) stay out.
-  assert.ok(!api.includes('dialin.v1.json"') && !api.includes('"rules"') && !api.includes('x-dialin'));
+  const doc = parse(api);
+  assert.deepEqual(doc.components.schemas.DialinChange.enum, file.changes.map((c) => c.id));
+  assert.deepEqual(doc.components.schemas.DialinDirection.enum, file.directions);
+  // No schema carries a rules-shaped mapping: a property keyed by a method id or holding criterion/direction/changes together.
+  const methods = Object.keys(file.rules);
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (node === null || typeof node !== 'object') return;
+    const keys = Object.keys(node.properties ?? {});
+    assert.ok(!methods.some((m) => keys.includes(m)) || keys.length < 3, 'a schema keyed by method ids looks like the rules');
+    assert.ok(!(keys.includes('criterion') && keys.includes('direction') && keys.includes('changes')), 'a schema holds a dial-in rule');
+    Object.values(node).forEach(walk);
+  };
+  walk(doc.components.schemas);
   for (const version of listVersions()) {
     const text = JSON.stringify(loadVocabulary(version));
     for (const id of Object.keys(CHANGE_FIELDS)) assert.ok(!text.includes(`"${id}"`), `v${version} defines ${id}`);

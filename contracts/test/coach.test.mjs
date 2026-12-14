@@ -8,6 +8,7 @@ import {
   API_ENUMS, COACH_TEXT, COACH_TEXT_MAX_LENGTH, FREE_TEXT_SOURCES, checkCoachText, checkOpenApi, compileComponentSchemas, findRequestFreeText,
   lintSchemas, loadOpenApi, loadVocabularyContext,
 } from '../lib/openapi.mjs';
+import { lintAdminSchemas, loadAdminOpenApi } from '../lib/admin.mjs';
 import { CONTRACTS_DIR } from '../lib/vocabulary.mjs';
 
 const app = loadOpenApi();
@@ -37,7 +38,8 @@ const request = {
 const answer = { topic: 'preparation', change_ids: ['grind_finer'], text: 'A finer grind slows the water down.', language: 'en', credits_left_this_month: 497, credits_allowance_this_month: 500 };
 
 test('0.35.0 or later: the lint passes as a whole and the marker is a free-text source of the app contract', () => {
-  assert.ok(['0.35.0'].includes(app.info.version) || app.info.version > '0.35.0', app.info.version);
+  const [major, minor] = app.info.version.split('.').map(Number);
+  assert.ok(major > 0 || minor >= 35, app.info.version); // numeric compare, not a string compare
   assert.deepEqual(checkOpenApi(app, context), []);
   assert.ok(FREE_TEXT_SOURCES.includes(COACH_TEXT.source));
   assert.equal(COACH_TEXT_MAX_LENGTH, 600);
@@ -209,4 +211,14 @@ test('the model-generated marker exists only in the coach text: no other schema,
   const marked = Object.entries(app.components.schemas).filter(([, s]) => s['x-free-text-from'] === 'model_generated').map(([name]) => name);
   assert.deepEqual(marked, ['CoachAnswerText']);
   assert.equal(app.components.schemas.TutorialText['x-free-text-from'], 'tutorial');
+});
+
+test('the admin contract does not accept the model-generated marker by accident', () => {
+  const admin = loadAdminOpenApi();
+  assert.deepEqual(lintAdminSchemas(admin).filter((p) => p.includes('model_generated')), []);
+  const copy = structuredClone(admin);
+  const first = Object.keys(copy.components.schemas)[0];
+  copy.components.schemas.CoachText = { type: 'string', minLength: 1, maxLength: 150, readOnly: true, 'x-free-text-from': 'model_generated' };
+  assert.ok(first);
+  assertProblem(lintAdminSchemas(copy), 'model_generated is not allowed in the admin contract yet');
 });
