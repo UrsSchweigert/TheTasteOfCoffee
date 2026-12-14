@@ -341,29 +341,32 @@ final class UITestHarness {
                 )
             }
         case .settings:
-            NavigationStack {
-                // The photo backup setting is a throwaway suite, off at every launch, and the
-                // device's real photo folders are not touched.
-                SettingsScreen(
-                    account: UITestFixtures.account,
-                    store: seeded.store,
-                    backup: UITestFixtures.photoBackupSetting,
-                    folders: nil,
-                    // Off unless the launch asks for it, so the photo backup switch stays where its UI test looks.
-                    nearby: launch.nearby == nil ? nil : nearby.settings,
-                    vocabulary: vocabulary,
-                    language: language
-                )
-                // The Statistics row is a value link; the shelf registers this at its root.
-                .navigationDestination(for: StatisticsRoute.self) { _ in
-                    StatisticsScreen(
+            UITestOpenedURL {
+                NavigationStack {
+                    // The photo backup setting is a throwaway suite, off at every launch, and the
+                    // device's real photo folders are not touched.
+                    SettingsScreen(
+                        account: UITestFixtures.account,
                         store: seeded.store,
+                        backup: UITestFixtures.photoBackupSetting,
+                        folders: nil,
+                        // Off unless the launch asks for it, so the photo backup switch stays where its UI test looks.
+                        nearby: launch.nearby == nil ? nil : nearby.settings,
                         vocabulary: vocabulary,
-                        language: language,
-                        setting: UITestFixtures.statisticsMethodSetting
+                        language: language
                     )
+                    // The Statistics row is a value link; the shelf registers this at its root.
+                    .navigationDestination(for: StatisticsRoute.self) { _ in
+                        StatisticsScreen(
+                            store: seeded.store,
+                            vocabulary: vocabulary,
+                            language: language,
+                            setting: UITestFixtures.statisticsMethodSetting
+                        )
+                    }
                 }
             }
+            .environment(\.appStoreReviewURL, UITestAppReview.url())
         case .explore:
             NavigationStack {
                 exploreScreen(seeded: seeded, client: client, vocabulary: vocabulary, language: language)

@@ -62,6 +62,8 @@ enum SettingsRow: CaseIterable, Hashable, Sendable {
     case sources
     /// "Send Feedback" (M4-T27).
     case feedback
+    /// "Rate Mokiva" (M4-T58): the App Store's write-review page, for everyone; only while the app has an App Store id.
+    case rateApp
     /// "Test data" (M7-T144), only in a TestFlight, sandbox or Debug build (`TestDataGate`).
     case testData
 }
@@ -77,7 +79,7 @@ enum SettingsLayout {
         case .yourData: return [.methods, .nearby, .photoBackup, .freshnessReminders, .export, .localData, .testData]
         case .privacy: return [.consent, .notes, .signOut, .deleteAccount]
         case .subscription: return [.subscription]
-        case .about: return [.whatsNew, .explainerVideo, .sources, .feedback]
+        case .about: return [.whatsNew, .explainerVideo, .sources, .feedback, .rateApp]
         }
     }
 

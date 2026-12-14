@@ -695,7 +695,7 @@ test('the skipped class holds only the 16 audits (13 screens, the paywall of M4-
   };
   const tests = (body) => [...body.matchAll(/func (test\w+)\(/g)].map((m) => m[1]);
   const audits = tests(bodyOf('AccessibilityAuditTests'));
-  assert.equal(audits.length, 16, 'one audit per screen');
+  assert.equal(audits.length, 17, 'one audit per screen');
   assert.ok(audits.every((n) => /Audit$/.test(n)), `a test that is not an audit is in the skipped class: ${audits}`);
   assert.match(bodyOf('AccessibilityAuditTests'), /performAccessibilityAudit\(for: types\)/);
   const gating = tests(bodyOf('AccessibilityVoiceOverTests'));

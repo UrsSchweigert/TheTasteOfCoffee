@@ -33,6 +33,9 @@ struct SettingsScreen: View {
     @Environment(\.subscriptionStore) private var subscriptions
     /// The explainer video (M2-T124); nil until the owner has published it.
     @Environment(\.explainerVideoURL) private var explainerVideoURL
+    /// The App Store's write-review page (M4-T58); nil until the app has an App Store id.
+    @Environment(\.appStoreReviewURL) private var appStoreReviewURL
+    @Environment(\.openURL) private var openURL
 
     /// `account` is the signed-in account; without it the export and local data sections are
     /// left out and the consent still works. `backup` and `folders` are the device's brew photo
@@ -124,6 +127,7 @@ struct SettingsScreen: View {
         case .explainerVideo: explainerVideoRows
         case .sources: sourcesRows
         case .feedback: feedbackRows
+        case .rateApp: rateAppRows
         }
     }
 
@@ -214,6 +218,29 @@ struct SettingsScreen: View {
                     .font(.footnote)
                     .secondaryText()
             }
+        }
+    }
+
+    /// "Rate Mokiva" (M4-T58): for everyone, so the store does not only hear from happy people. Opens the App Store's
+    /// write-review page; nothing is sent to our API. Left out while the app has no App Store id.
+    @ViewBuilder
+    private var rateAppRows: some View {
+        if let appStoreReviewURL {
+            Button {
+                openURL(appStoreReviewURL)
+            } label: {
+                Label {
+                    Text(L10n.settingsRateRow)
+                } icon: {
+                    ThemeIcon(.system("hand.thumbsup"), family: .row)
+                }
+                .foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .minimumTapTarget()
+            .accessibilityHint(Text(L10n.settingsRateHint))
+            .accessibilityIdentifier("settings-rate-app")
         }
     }
 

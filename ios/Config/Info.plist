@@ -18,6 +18,8 @@
 	<string>$(CUPMARK_TERMS_URL)</string>
 	<key>CupmarkExplainerVideoURL</key>
 	<string>$(CUPMARK_EXPLAINER_VIDEO_URL)</string>
+	<key>CupmarkAppStoreID</key>
+	<string>$(CUPMARK_APP_STORE_ID)</string>
 	<key>CupmarkStage</key>
 	<string>$(CUPMARK_STAGE)</string>
 	<key>UIUserInterfaceStyle</key>
