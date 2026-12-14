@@ -79,13 +79,13 @@ TABLE="$P-main"
 
 # The stage's flags come from the one place that sets them.
 CONFIG="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/infra/src/config.ts"
-line="$(grep -E "^[[:space:]]*$STAGE: \{ failureAlarms: \{ enabled: (true|false) \}, nightlyScheduleEnabled: (true|false) \}" "$CONFIG" 2>/dev/null || true)"
+line="$(grep -E "^[[:space:]]*$STAGE: \{ failureAlarms: \{ enabled: (true|false) \}, nightlyScheduleEnabled: (true|false)[,} ]" "$CONFIG" 2>/dev/null || true)"
 if [[ -z "$line" ]]; then
   echo "Cannot read the $STAGE flags (failureAlarms, nightlyScheduleEnabled) from infra/src/config.ts." >&2
   exit 2
 fi
 ALARMS_ON="$(sed -E 's/.*failureAlarms: \{ enabled: (true|false) \}.*/\1/' <<<"$line")"
-SCHEDULE_ON="$(sed -E 's/.*nightlyScheduleEnabled: (true|false) \}.*/\1/' <<<"$line")"
+SCHEDULE_ON="$(sed -E 's/.*nightlyScheduleEnabled: (true|false)[,} ].*/\1/' <<<"$line")"
 if [[ "$SCHEDULE_ON" == "true" ]]; then EXPECTED_STATE="ENABLED"; else EXPECTED_STATE="DISABLED"; fi
 
 tmp="$(mktemp -d)"
