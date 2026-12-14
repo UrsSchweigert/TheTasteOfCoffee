@@ -10758,7 +10758,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - If bundled: `build.ts` stops listing the external clients, a bundle test fails when a client in `package.json` is not in the bundle or an unpinned one is, the bundle size limit test (if any) is updated, `npm test` and `cdk synth` pass; no deploy (the lead deploys dev after merge under ADR 0054).
 
 ### M19-T27 Backend: no real token units in the coach window entry
-- status: blocked (owner decision)
+- status: dropped (owner decision 2026-12-14: keep the exact token counts in the 3-minute window entry)
 - owner: backend-engineer
 - batch: alone (privacy)
 - depends: none
@@ -10768,7 +10768,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The window entry keeps no real token units: either whole credits (recommended) or only a count and a time. Tests: the entry written for a request cannot be mapped to the request's token count; the window and brake rules of M15-T6 behave the same (existing tests pass); docs/05 and the coach privacy text in `docs/` say what is kept.
 
 ### M19-T28 Backend: per-user write rate limit (off by default)
-- status: blocked (owner decision)
+- status: todo (owner yes 2026-12-14: built with the switch off; no cost until it is switched on)
 - owner: backend-engineer
 - batch: q-ratelimit (T28, T29)
 - depends: M19-T18
@@ -10817,7 +10817,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Names of other projects in files outside `docs/`, `backlog/` and `.github/` are replaced by a neutral word; `scripts/repo-domains.test.mjs` is extended to fail on the names listed in a small deny-list file kept in `docs/` (the list itself uses hashes, so it does not repeat the names). CLAUDE.md names a project too: the proposal goes to `docs/design/claude-md-proposed-changes.md`, not into CLAUDE.md.
 
 ### M19-T33 Ops: DynamoDB restore drill on dev
-- status: blocked (owner decision)
+- status: todo (owner yes 2026-12-14: dev only, restored copy deleted after the drill)
 - owner: infra-engineer
 - batch: alone (ops)
 - depends: none
