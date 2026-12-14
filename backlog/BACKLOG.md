@@ -10920,7 +10920,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - result: `scripts/ci/steps.json` (27 shared steps, with allowlists that carry a reason) is read by `ci.yml` (`node scripts/ci/steps.mjs run <id>`) and by `local-check.sh` (`steps.mjs list <group>`); `scripts/ci/steps.test.mjs` fails on drift in either direction. The macOS steps stay local-only (out of scope of the list).
 
 ### M19-T44 CI: composite action for the duplicated deploy jobs and the iOS steps
-- status: done
+- status: in-progress
 - owner: infra-engineer
 - batch: q-tests
 - depends: M19-T43
