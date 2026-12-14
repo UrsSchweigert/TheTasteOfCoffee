@@ -66,6 +66,8 @@ import type { AdminPhotoReader } from '../images/admin-photo-store.ts';
 import type { UnverifiedBeanPage } from '../repository/unverified-beans-read.ts';
 import { empty, hasNoBody, json, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
+import { ADMIN_PART, routeMatcher } from '../api/route-table.ts';
+import type { PathRoute } from '../api/route-table.ts';
 import type { LogEntry } from '../api/router.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { operatorFromEvent } from './operator.ts';
@@ -362,32 +364,31 @@ async function getPhoto(context: RouteContext): Promise<Outcome> {
   };
 }
 
-interface Route {
+export interface Route extends PathRoute {
   readonly operation: string;
-  readonly pattern: RegExp;
   readonly handle: (context: RouteContext) => Promise<Outcome>;
 }
 
-const ID_PART = '([^/]{1,64})';
-
-/** GET routes only. A path with a parameter keeps it as the one capture group; it is validated by its handler. */
-const ROUTES: readonly Route[] = [
-  { operation: 'adminListPlacements', pattern: /^\/admin\/placements$/, handle: listPlacements },
-  { operation: 'adminListPlacementCounters', pattern: /^\/admin\/placement_counters$/, handle: listCounters },
-  { operation: 'adminListFeedback', pattern: /^\/admin\/feedback$/, handle: listFeedback },
-  { operation: 'adminGetSubscription', pattern: new RegExp(`^/admin/subscriptions/${ID_PART}$`), handle: getSubscription },
-  { operation: 'adminGetDataRequests', pattern: new RegExp(`^/admin/data_requests/${ID_PART}$`), handle: getDataRequests },
-  { operation: 'adminGetRebuildStatus', pattern: /^\/admin\/rebuild_status$/, handle: getRebuildStatus },
-  { operation: 'adminListAudit', pattern: /^\/admin\/audit$/, handle: listAudit },
-  { operation: 'adminListProposals', pattern: /^\/admin\/proposals$/, handle: listProposals },
-  { operation: 'adminListModeratedBeans', pattern: /^\/admin\/moderated_beans$/, handle: listModeratedBeans },
-  { operation: 'adminListThresholds', pattern: /^\/admin\/thresholds$/, handle: getThresholds },
-  { operation: 'adminListContributions', pattern: /^\/admin\/contributions$/, handle: listContributions },
-  { operation: 'adminListUnverifiedBeans', pattern: /^\/admin\/unverified_beans$/, handle: listUnverifiedBeans },
-  { operation: 'adminGetPhoto', pattern: new RegExp(`^/admin/photos/${ID_PART}$`), handle: getPhoto },
-  { operation: 'adminListCuratedMakers', pattern: /^\/admin\/curated_makers$/, handle: listCuratedMakers },
-  { operation: 'adminListCuratedEntries', pattern: /^\/admin\/curated_entries$/, handle: listCuratedEntries },
+/** GET routes only. A path with a parameter passes it as the one value; it is validated by its handler. */
+export const READ_ROUTES: readonly Route[] = [
+  { operation: 'adminListPlacements', method: 'GET', path: '/admin/placements', handle: listPlacements },
+  { operation: 'adminListPlacementCounters', method: 'GET', path: '/admin/placement_counters', handle: listCounters },
+  { operation: 'adminListFeedback', method: 'GET', path: '/admin/feedback', handle: listFeedback },
+  { operation: 'adminGetSubscription', method: 'GET', path: '/admin/subscriptions/{lookup_id}', handle: getSubscription },
+  { operation: 'adminGetDataRequests', method: 'GET', path: '/admin/data_requests/{lookup_id}', handle: getDataRequests },
+  { operation: 'adminGetRebuildStatus', method: 'GET', path: '/admin/rebuild_status', handle: getRebuildStatus },
+  { operation: 'adminListAudit', method: 'GET', path: '/admin/audit', handle: listAudit },
+  { operation: 'adminListProposals', method: 'GET', path: '/admin/proposals', handle: listProposals },
+  { operation: 'adminListModeratedBeans', method: 'GET', path: '/admin/moderated_beans', handle: listModeratedBeans },
+  { operation: 'adminListThresholds', method: 'GET', path: '/admin/thresholds', handle: getThresholds },
+  { operation: 'adminListContributions', method: 'GET', path: '/admin/contributions', handle: listContributions },
+  { operation: 'adminListUnverifiedBeans', method: 'GET', path: '/admin/unverified_beans', handle: listUnverifiedBeans },
+  { operation: 'adminGetPhoto', method: 'GET', path: '/admin/photos/{photo_id}', handle: getPhoto },
+  { operation: 'adminListCuratedMakers', method: 'GET', path: '/admin/curated_makers', handle: listCuratedMakers },
+  { operation: 'adminListCuratedEntries', method: 'GET', path: '/admin/curated_entries', handle: listCuratedEntries },
 ];
+
+const matchRoute = routeMatcher(READ_ROUTES, ADMIN_PART);
 
 function errorName(error: unknown): string {
   return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';
@@ -406,15 +407,11 @@ export function createAdminReadApi(deps: AdminReadDependencies): (event: ApiEven
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const method = event.requestContext?.http?.method;
     const path = event.rawPath;
-    let matched: { route: Route; param: string | undefined } | undefined;
-    if (method === 'GET') {
-      for (const route of ROUTES) {
-        const found = route.pattern.exec(path);
-        if (found !== null) matched = { route, param: found[1] };
-      }
-    }
+    // Belt and braces: the read Lambda answers GET only, whatever its table holds (structure.test.ts reads this line).
+    const matched = method === 'GET' ? matchRoute(method, path) : undefined;
     if (matched === undefined) return finish('adminNoRoute', { result: empty(404) });
-    const { route, param } = matched;
+    const { route } = matched;
+    const param = matched.values[0];
     try {
       if (operatorFromEvent(event, deps.operatorClientId) === undefined) {
         return finish(route.operation, { result: empty(403), ...(deps.operatorClientId === undefined || deps.operatorClientId === '' ? { error: 'OperatorClientMissing' } : {}) });

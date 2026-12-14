@@ -10829,7 +10829,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `infra/README.md` and `docs/design/restore-drill.md` give the steps, the exact commands (profile `cupmark-operator`, dev only, restored table named `cupmark-dev-restore-<date>`), and measured timings for point-in-time restore and for restore from an export, plus the deletion-log replay (checked: user deletion survives a restore); the lead runs it on dev with the owner's yes and the timings are written into the document. The restored table is deleted only after the owner confirms it is the restored one and empty of anything needed.
 
 ### M19-T34 Backend: one shared route table and matcher for the app API
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-1 (T34, T35)
 - depends: M19-T18
@@ -10838,7 +10838,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A module `backend/src/api/route-table.ts` holds the route type, the matcher and the shared guards (query allowed or not, body allowed or not, content type), used by the app router; the 15 repeated guard lines are gone from it; behaviour is unchanged: the existing router tests pass without edits and a table test enumerates every route of `contracts/openapi.yaml` and checks method, path, auth and guard flags match (also for unknown paths: 404, wrong method: 405 as today).
 
 ### M19-T35 Backend: the five admin routers use the same table
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-1
 - depends: M19-T34
@@ -10874,7 +10874,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Route groups (shelf, brews, recipes, beans, account, community, photos) live in their own modules that return route entries for the table of M19-T34; `router.ts` only assembles them; every route of the contract still has one handler (the table test of M19-T34 passes); no test edits.
 
 ### M19-T39 Backend: split the curated store's `planEntrySave`
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-3 (T39 to T42)
 - depends: none
@@ -10883,7 +10883,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `planEntrySave` becomes small named steps (validate, merge, decide, build writes) with the same results; before splitting, a table-driven characterisation test pins its outputs for every branch (inputs listed in the test); ESLint complexity of each new function is at most 15 (rule added for this file only); existing tests pass.
 
 ### M19-T40 Admin runner: split `processBag`
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-3
 - depends: none
@@ -10892,7 +10892,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same rule as M19-T39 for `processBag` in the admin runner (the task names the file); characterisation test first; complexity at most 15 per function; invariant 1 sixth exception (analysis text on the operator card only) unchanged, a test pins that no text reaches a non-admin response.
 
 ### M19-T41 Admin page: split `createTutorialsView`
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-3
 - depends: none
@@ -11345,7 +11345,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `Init Duration` of a cold `cupmark-dev-api` and `cupmark-dev-nightly-aggregates` invocation is read from the REPORT line before (the previous deploy) and after the SDK bundle, and the numbers are written into ADR 0099; the heap of the pictures function before a picture is decoded is checked against the constant in `backend/src/pictures/image.ts`. If the api init time is more than 100 ms worse, ADR 0099 is reopened (lazy `import()` of the rarely used clients).
 
 ### M19-T87 Contract: document 503 on postPlacementEvents (conflict exhaustion and invalid cap config)
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none

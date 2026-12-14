@@ -35,6 +35,8 @@
 import { z } from 'zod';
 import { empty, hasNoBody, json, parseJsonBody, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
+import { ADMIN_PART, patternOf, routeMatcher } from '../api/route-table.ts';
+import type { PathRoute } from '../api/route-table.ts';
 import type { LogEntry } from '../api/router.ts';
 import {
   AdminTutorialListSchema,
@@ -328,35 +330,38 @@ async function withdraw({ event, deps, operator, params }: RouteContext): Promis
   return reply(AppliedSchema, { audit_id: result.auditId });
 }
 
-interface Route {
+interface Route extends PathRoute {
   readonly operation: string;
-  readonly method: 'GET' | 'PUT' | 'POST' | 'DELETE';
-  readonly pattern: RegExp;
   readonly handle: (context: RouteContext) => Promise<Outcome>;
 }
 
-const PART = '([^/]{1,64})';
-
 const ROUTES: readonly Route[] = [
-  { operation: 'adminListTutorials', method: 'GET', pattern: /^\/admin\/tutorials$/, handle: list },
-  { operation: 'adminGetTutorial', method: 'GET', pattern: new RegExp(`^/admin/tutorials/${PART}$`), handle: read },
-  { operation: 'adminSaveTutorialStep', method: 'PUT', pattern: new RegExp(`^/admin/tutorials/${PART}/steps/${PART}$`), handle: saveStep },
-  { operation: 'adminDiscardTutorialDraft', method: 'DELETE', pattern: new RegExp(`^/admin/tutorials/${PART}/draft$`), handle: discardDraft },
-  { operation: 'adminPublishTutorialDryRun', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/publication/dry_run$`), handle: dryRun },
-  { operation: 'adminPublishTutorial', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/publication$`), handle: publish },
-  { operation: 'adminCreateTutorialPhoto', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/photos$`), handle: createPhoto },
-  { operation: 'adminCompleteTutorialPhoto', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/photos/${PART}/complete$`), handle: completePhoto },
-  { operation: 'adminRemoveTutorialStepPhoto', method: 'DELETE', pattern: new RegExp(`^/admin/tutorials/${PART}/steps/${PART}/photo$`), handle: removeStepPhoto },
-  { operation: 'adminRemoveTutorialHeroPhoto', method: 'DELETE', pattern: new RegExp(`^/admin/tutorials/${PART}/hero_photo$`), handle: removeHeroPhoto },
-  { operation: 'adminWithdrawTutorialPictureDryRun', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/pictures/${PART}/withdrawal/dry_run$`), handle: withdrawDryRun },
-  { operation: 'adminWithdrawTutorialPicture', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/pictures/${PART}/withdrawal$`), handle: withdraw },
+  { operation: 'adminListTutorials', method: 'GET', path: '/admin/tutorials', handle: list },
+  { operation: 'adminGetTutorial', method: 'GET', path: '/admin/tutorials/{method_id}', handle: read },
+  { operation: 'adminSaveTutorialStep', method: 'PUT', path: '/admin/tutorials/{method_id}/steps/{step_id}', handle: saveStep },
+  { operation: 'adminDiscardTutorialDraft', method: 'DELETE', path: '/admin/tutorials/{method_id}/draft', handle: discardDraft },
+  { operation: 'adminPublishTutorialDryRun', method: 'POST', path: '/admin/tutorials/{method_id}/publication/dry_run', handle: dryRun },
+  { operation: 'adminPublishTutorial', method: 'POST', path: '/admin/tutorials/{method_id}/publication', handle: publish },
+  { operation: 'adminCreateTutorialPhoto', method: 'POST', path: '/admin/tutorials/{method_id}/photos', handle: createPhoto },
+  { operation: 'adminCompleteTutorialPhoto', method: 'POST', path: '/admin/tutorials/{method_id}/photos/{photo_id}/complete', handle: completePhoto },
+  { operation: 'adminRemoveTutorialStepPhoto', method: 'DELETE', path: '/admin/tutorials/{method_id}/steps/{step_id}/photo', handle: removeStepPhoto },
+  { operation: 'adminRemoveTutorialHeroPhoto', method: 'DELETE', path: '/admin/tutorials/{method_id}/hero_photo', handle: removeHeroPhoto },
+  { operation: 'adminWithdrawTutorialPictureDryRun', method: 'POST', path: '/admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal/dry_run', handle: withdrawDryRun },
+  { operation: 'adminWithdrawTutorialPicture', method: 'POST', path: '/admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal', handle: withdraw },
 ];
 
 /** The routes' operation ids, for the structural tests. */
 export const TUTORIAL_OPERATIONS: readonly string[] = ROUTES.map((route) => route.operation);
 
 /** Each route's operation id, method and path pattern, for the structural tests (they are compared with the contract's paths). */
-export const TUTORIAL_ROUTES: readonly { readonly operation: string; readonly method: string; readonly pattern: RegExp }[] = ROUTES;
+export const TUTORIAL_ROUTES: readonly { readonly operation: string; readonly method: string; readonly path: string; readonly pattern: RegExp }[] = ROUTES.map((route) => ({
+  operation: route.operation,
+  method: route.method,
+  path: route.path,
+  pattern: patternOf(route.path, ADMIN_PART),
+}));
+
+const matchRoute = routeMatcher(ROUTES, ADMIN_PART);
 
 function errorName(error: unknown): string {
   return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';
@@ -374,17 +379,9 @@ export function createAdminTutorialApi(deps: AdminTutorialDependencies): (event:
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const method = event.requestContext?.http?.method;
-    let matched: { route: Route; params: string[] } | undefined;
-    for (const route of ROUTES) {
-      if (route.method !== method) continue;
-      const found = route.pattern.exec(event.rawPath);
-      if (found !== null) {
-        matched = { route, params: found.slice(1) };
-        break;
-      }
-    }
+    const matched = matchRoute(method, event.rawPath);
     if (matched === undefined) return finish('adminNoRoute', notFound());
-    const { route, params } = matched;
+    const { route, values: params } = matched;
     try {
       const operator = operatorFromEvent(event, deps.operatorClientId);
       if (operator === undefined) {
