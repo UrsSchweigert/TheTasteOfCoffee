@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.9.0
+  version: 0.10.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -2327,9 +2327,10 @@ paths:
         revision of GET /tutorials goes up by one. expected_revision is the
         published revision the operator saw (0 when never published); it must
         equal the method's revision (409 otherwise), so an operator publishes
-        what they saw. 409 also when there is no draft, a step lacks a text in
-        either language, or the confirmation is refused (see
-        ConfirmationRefused). Audit: tutorial_published.
+        what they saw. 409 also for the other reasons listed at the 409
+        below (no draft, a missing or refused text, the shipped text kept in
+        one language only, nothing to publish, a refused confirmation).
+        Audit: tutorial_published.
       parameters:
         - $ref: '#/components/parameters/TutorialMethodPath'
       requestBody:
@@ -2355,7 +2356,21 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: >-
-            The confirmation is refused (see ConfirmationRefused), the revision is stale, there is no draft, or a text is missing. Nothing was changed.
+            Refused; nothing was changed and the body is empty. The reasons
+            (since 0.10.0, M10-T27; one status for all of them, the same as the
+            dry run's plus the confirmation): (1) the confirmation is refused
+            (see ConfirmationRefused), or the draft changed after the dry run
+            that issued it; (2) the revision is stale: expected_revision is not
+            the method's published revision, or the draft was based on an older
+            one, or another publish won while this one was written; (3) there is
+            no draft; (4) the draft's steps no longer match the shipped step
+            list; (5) a step's text is missing in English or German; (6) a text
+            is refused by the shared checker of
+            contracts/reference/tutorial-rules.v1.json; (7) a step keeps the
+            shipped text in one language only (ADR 0092 point 4: the shipped
+            text is kept in both languages or in neither); (8) nothing to
+            publish: the draft does not differ from the published state, or from
+            the seed when never published.
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -2393,7 +2408,19 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The revision is stale, there is no draft, or a text is missing.
+          description: >-
+            Refused; nothing was changed, no confirmation_id was issued and the
+            body is empty. The reasons (since 0.10.0, M10-T27; one status for
+            all of them): (1) the revision is stale: expected_revision is not
+            the method's published revision, or the draft was based on an older
+            one; (2) there is no draft; (3) the draft's steps no longer match
+            the shipped step list; (4) a step's text is missing in English or
+            German; (5) a text is refused by the shared checker of
+            contracts/reference/tutorial-rules.v1.json; (6) a step keeps the
+            shipped text in one language only (ADR 0092 point 4: the shipped
+            text is kept in both languages or in neither); (7) nothing to
+            publish: the draft does not differ from the published state, or from
+            the seed when never published.
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
