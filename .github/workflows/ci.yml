@@ -212,11 +212,13 @@ jobs:
     name: contracts
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Full history, so the secret scan can read the commits of the pull request (M19-T3).
+          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -225,11 +227,39 @@ jobs:
       - name: Install
         working-directory: contracts
         run: npm ci
-      # Licence allowlist (M0-T10): every lockfile package against
-      # scripts/licence-policy.json. Each job checks the lockfile it installed,
-      # so no extra install is needed; the checker's tests run here.
-      - name: Licence check tests
-        run: node --test scripts/check-licences.test.mjs
+      # Secret scan (M19-T3, invariant 8): the open-source gitleaks CLI (MIT), pinned by version
+      # and sha256 in scripts/ci/gitleaks.sh, run on this runner. Nothing is uploaded; the only
+      # download is the release file from github.com. The gitleaks GitHub Action is not used: it
+      # needs a paid licence key for an organisation and reads a secret.
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          # On its own line, so a failed download or a checksum mismatch fails this step.
+          bin="$(scripts/ci/gitleaks.sh install "$RUNNER_TEMP/gitleaks")"
+          # CI uses only this pinned binary, never a gitleaks that happens to be on PATH.
+          echo "GITLEAKS_BIN=$bin" >> "$GITHUB_ENV"
+      # Python Pillow for the art-site finishing test (signed Ubuntu package); in CI that test fails when it is missing.
+      - name: Install Pillow
+        run: sudo apt-get install -y python3-pil
+      # Every Node test of the scripts, found at run time (M19-T1): a new scripts/*.test.mjs or
+      # scripts/ci/*.test.mjs file runs without a workflow edit, and scripts/check-workflows.test.mjs
+      # fails when a file is not covered (M19-T2). The tests of scripts/ci/ are timing tests: one
+      # file at a time. None needs the network, AWS credentials or a .env file.
+      - name: Script tests
+        run: node --test scripts/*.test.mjs
+      - name: CI helper script tests
+        run: node --test --test-concurrency=1 scripts/ci/*.test.mjs
+      - name: Secret scan (working tree and the commits of this change)
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          # The commit range of the change: a pull request's base to its head, a push's old tip to its new tip.
+          # A new branch (all-zero before) has none: the tree is scanned alone.
+          if [ "$EVENT_NAME" = pull_request ]; then export GITLEAKS_RANGE="$BASE_SHA..HEAD"; fi
+          if [ "$EVENT_NAME" = push ] && [ -n "${BEFORE_SHA//0/}" ]; then export GITLEAKS_RANGE="$BEFORE_SHA..HEAD"; fi
+          scripts/ci/gitleaks.sh scan
       - name: Licences
         run: node scripts/check-licences.mjs contracts
       - name: Test
@@ -237,29 +267,9 @@ jobs:
         run: npm test
       - name: No free text
         run: scripts/check-no-free-text.sh
-      # iOS checks that need no Mac (M0-T6): the generated Swift vocabulary
-      # matches contracts/, and the String Catalog has English and German.
-      - name: iOS scripts tests
-        run: node --test scripts/ios-scripts.test.mjs
-      # The companion page in site/ stays static and true to the decisions (M2-T38).
-      - name: Companion page tests
-        run: node --test scripts/site.test.mjs
-      # No file outside docs/ and backlog/ names an unknown domain; the owner's site domain
-      # reaches prod only through the environment secret SITE_DOMAIN (M18-T7, ADR 0094).
-      - name: Domain names
-        run: node --test scripts/repo-domains.test.mjs
-      # The reference recipe set stays numbers and vocabulary ids only (M2-T46).
-      - name: Reference recipe tests
-        run: node --test scripts/reference-recipes.test.mjs
-      # The taste reference set (CQI statistics and roast tendencies) stays ids and numbers only (M2-T91).
-      - name: Reference taste tests
-        run: node --test scripts/reference-taste.test.mjs
-      # The GeoNames city table and its converter (M7-T83, ADR 0070 point 3.5).
-      - name: City table tests
-        run: node --test scripts/geonames.test.mjs
-      # The coffee look (M2-T41): the colour check, and the contrast of the colour sets.
-      - name: iOS colour check tests
-        run: node --test scripts/ios-colours.test.mjs
+      # Invariant 7 (M19-T4): no Swift package, CocoaPods, Carthage, foreign framework or SDK npm package.
+      - name: No third-party SDKs
+        run: scripts/check-no-sdks.sh
       - name: iOS generated vocabulary is up to date
         run: node scripts/generate-ios-vocabulary.mjs --check
       # The Swift API types match contracts/openapi.yaml (M2-T7, ADR 0022).
@@ -267,9 +277,6 @@ jobs:
         run: node scripts/generate-ios-api.mjs --check
       - name: iOS String Catalog is complete
         run: node scripts/check-ios-strings.mjs
-      # "What's new" shows the newest release of one notes file (M14-T55): the file and its checks.
-      - name: What's new notes tests
-        run: node --test scripts/check-whats-new.test.mjs
       - name: What's new notes are complete
         run: node scripts/check-whats-new.mjs
       # The hand-written project file and scheme (M2-T33): every id defined once
@@ -284,26 +291,6 @@ jobs:
       # sets, and every text and tint pairing at 4.5:1 or better in both appearances.
       - name: iOS colours are named, and contrast holds
         run: node scripts/check-ios-colours.mjs
-      # The docs that describe the nightly rebuild stay in step with it (M3-T12), and
-      # the operator checks for the nightly job (M3-T13).
-      - name: Docs rebuild tests
-        run: node --test scripts/docs-rebuild.test.mjs
-      - name: Nightly checks tests
-        run: node --test scripts/nightly-checks.test.mjs
-      - name: Xcodebuild watchdog tests
-        run: node --test scripts/ci/xcodebuild-watchdog.test.mjs
-      - name: Bounded runner and simulator boot tests
-        run: node --test scripts/ci/bounded.test.mjs
-      - name: PR skipped UI tests list tests
-        run: node --test scripts/ci/pr-skipped-ui-tests.test.mjs
-      # ADR 0075: the smoke set of UI tests (the Mac runs it, scripts/local-check.sh
-      # --ui-smoke) and the nightly full run on the Mac (scripts/nightly/), against stubs.
-      - name: Smoke UI tests list tests
-        run: node --test scripts/ci/smoke-ui-tests.test.mjs
-      - name: Nightly full UI run script tests
-        run: node --test scripts/nightly-full-ui-run.test.mjs
-      - name: StoreKit prime and log script tests
-        run: node --test scripts/ci/prime-storekit.test.mjs
 
   # Builds the app and runs its unit tests on the iOS Simulator (M0-T6), with
   # `xcodebuild test-without-building -only-testing:CupmarkTests`. The UI tests

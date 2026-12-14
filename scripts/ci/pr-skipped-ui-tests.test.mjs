@@ -59,7 +59,8 @@ test('the file is under scripts/ci/, which is in the ios path filter, and the lo
   const iosPaths = ci.jobs.changes.steps.find((s) => s.name === 'Paths that affect the app').env.IOS_PATHS.split(/\s+/);
   assert.ok(iosPaths.includes('scripts/ci/'));
   assert.match(readFileSync(join(root, 'scripts', 'local-check.sh'), 'utf8'), /scripts\/ci\/pr-skipped-ui-tests\.txt/);
-  assert.ok(ci.jobs.contracts.steps.some((s) => /scripts\/ci\/pr-skipped-ui-tests\.test\.mjs/.test(s.run ?? '')));
+  // Run in the contracts job: by the glob over scripts/ci/ (M19-T1; scripts/check-workflows.test.mjs checks every file is covered).
+  assert.ok(ci.jobs.contracts.steps.some((s) => /node --test .*scripts\/ci\/\*\.test\.mjs/.test(s.run ?? '')));
   // ADR 0056: the UI tests are Mac-only, so no step of ci.yml runs or reads them.
   for (const job of Object.values(ci.jobs)) {
     for (const step of job.steps) assert.doesNotMatch((step.run ?? '').split('\n').filter((l) => !l.trim().startsWith('#')).join('\n'), /pr-skipped-ui-tests\.txt|-(?:only|skip)-testing:CupmarkUITests/);
