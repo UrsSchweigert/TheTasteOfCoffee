@@ -10865,7 +10865,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Split by item family into files under about 500 lines each; public exports unchanged (export-list test); all tests pass without edits.
 
 ### M19-T38 Backend: split `api/router.ts` by route group
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-2
 - depends: M19-T34

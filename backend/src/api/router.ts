@@ -17,6 +17,12 @@
 // route without a token, PUBLIC_ROUTES: matched before the caller is read, the authorizer is never used;
 // Apple's signature is the check).
 //
+// (M19-T38) The routes themselves are in routes/, one module per group (user-resources, beans, catalogue, photos,
+// community, placement, subscription, coach; the feedback route is in feedback.ts); this file holds the
+// dependencies, the account group (profile, export, account deletion: the one place that knows the coach review
+// port) and the assembly of the table. Order of the table: shelf, brews, recipes, beans, catalogue, photos, account,
+// community, feedback, placement, subscription, coach.
+//
 // (M19-T34) The route shape, the one matcher and the input guards (`guard: 'bare' | 'no_query'`) are in
 // route-table.ts, shared with the admin routers; a route's `path` is its contract template.
 //
@@ -75,97 +81,59 @@
 // (M4-T35) Export, account deletion, a consent withdrawal and the two
 // subscription routes also write an audit record (src/audit/writer.ts), after
 // the operation ran; it never changes the answer.
-import type { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { cognitoUsernameFromEvent, userIdFromEvent } from '../auth/user-id.ts';
 import { computeEntitlement } from '../entitlement/entitlement.ts';
-import { IdSchema, LookResultReportSchema, ProfileInputSchema } from '../generated/contract.ts';
+import { ProfileInputSchema } from '../generated/contract.ts';
 import type { Bean, ProfileInput } from '../generated/contract.ts';
 import type { AuditProcess } from '../generated/audit.ts';
-import { payloadDecision } from '../audit/subscription.ts';
 import { auditFailureLine } from '../audit/writer.ts';
 import type { Audit } from '../audit/writer.ts';
-import {
-  AccountDeletedError,
-  BarcodeTakenError,
-  BeanNotFoundError,
-  CatalogueCoffeeTakenError,
-  InvalidCursorError,
-  InvalidKeyError,
-  InvalidValuesError,
-  ItemNotFoundError,
-  OpenFoodFactsHitMissingError,
-  ShelfEntryInUseError,
-  ShelfEntryNotFoundError,
-  WriteConflictError,
-} from '../repository/index.ts';
+import { AccountDeletedError, WriteConflictError } from '../repository/index.ts';
 import type { DailyService } from '../coffeedb/daily.ts';
-import { getCoachStatus, postCoachExplanation } from '../coach/api.ts';
-import type { CoachDependencies, CoachLog, CoachOutcome } from '../coach/api.ts';
+import type { CoachDependencies } from '../coach/api.ts';
 import type { CoachReviewRecords } from '../coach/review.ts';
 import type { CatalogueImageStore } from '../images/catalogue-store.ts';
 import type { PictureService } from '../pictures/service.ts';
 import { deleteAccount } from './account.ts';
 import type { AccountDeletionConfig } from './account.ts';
 import { csvResponse, exportCsv } from './export.ts';
-import { getBeanCommunity } from './community.ts';
 import type { CommunityReader } from './community.ts';
-import { RANKING_QUERY, listRankings } from './rankings.ts';
-import { TOP_RECIPES_QUERY, getBeanTopRecipes } from './top-recipes.ts';
 import type { TopRecipesReader } from './top-recipes.ts';
 import type { RankingReader } from './rankings.ts';
-import { DEFAULT_FEEDBACK_DAILY_LIMIT, parseFeedback, postFeedback } from './feedback.ts';
+import { feedbackRoutes } from './feedback.ts';
 import type { FeedbackConfig } from './feedback.ts';
-import { DEFAULT_PLACEMENT_DAILY_CAP, parsePlacementEvents, postPlacementEvents } from './placement-events.ts';
 import type { PlacementConfig, PlacementStore } from './placement-events.ts';
-import {
-  DEFAULT_ENVIRONMENTS,
-  PLACEHOLDER_PRODUCTS,
-  parseNotificationRequest,
-  parseTransactionRequest,
-  postAppleNotification,
-  postSubscriptionTransaction,
-} from './subscription.ts';
-import type { SubscriptionConfig, SubscriptionOutcome, SubscriptionStore } from './subscription.ts';
-import { BarcodeParameterSchema, createBean, getBean, getBeanRecord, lookupBarcode, parseBeanCreate } from './catalogue.ts';
-import {
-  CoffeeDbCallerCapError,
-  CoffeeDbNotReachableError,
-  ROASTERS_QUERY,
-  ROASTER_COFFEES_QUERY,
-  getCatalogueCoffee,
-  listRoasterCoffees,
-  listRoasterCountries,
-  listRoasters,
-  withCatalogueCoffee,
-} from './catalogue-coffees.ts';
-import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
-import { getCatalogueDaily } from './catalogue-daily.ts';
-import { LOOK_CANDIDATE_DEFAULT, LOOK_CANDIDATE_MAX } from '../coffeedb/daily.ts';
-import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
-import { putLookResult } from './look-result.ts';
+import type { SubscriptionConfig, SubscriptionStore } from './subscription.ts';
+import type { CoffeeDbDependencies } from './catalogue-coffees.ts';
+import { fingerprintFields } from '../log/fingerprint.ts';
 import { ENTITLEMENT_REQUIRED, requirePaid } from './paid.ts';
 import { writeRateRetryAfter } from './write-rate-limit.ts';
 import type { WriteRateLimit } from './write-rate-limit.ts';
 import type { LookResultStore } from './look-result.ts';
-import { getCatalogueImage } from './catalogue-images.ts';
-import { getTutorialPicture, getTutorials } from './tutorials.ts';
 import type { TutorialsDependencies } from './tutorials.ts';
-import { getCataloguePicture } from './catalogue-pictures.ts';
-import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
-import type { LabelPhotoConfig, LabelPhotoOutcome } from './label-photos.ts';
-import { lookupOpenFoodFacts } from './open-food-facts.ts';
-import type { LookupResult, OpenFoodFactsLookupConfig } from './open-food-facts.ts';
+import type { LabelPhotoConfig } from './label-photos.ts';
+import type { OpenFoodFactsLookupConfig } from './open-food-facts.ts';
 import type { CursorSigner } from './cursor.ts';
-import { empty, hasNoBody, json, parseBody, parseJsonBody, parseLimit, parseQuery, privateJson } from './http.ts';
+import { empty, json, parseJsonBody } from './http.ts';
 import { APP_PART, refusedByGuard, routeMatcher } from './route-table.ts';
-import type { InputGuard, PathRoute } from './route-table.ts';
+import type { PathRoute } from './route-table.ts';
 import type { ApiEvent, ApiResult } from './http.ts';
 import { brewResource, recipeResource, shelfResource } from './resources.ts';
-import type { ApiStore, Resource } from './resources.ts';
+import type { ApiStore } from './resources.ts';
+import { beanRoutes } from './routes/beans.ts';
+import { catalogueRoutes } from './routes/catalogue.ts';
+import { coachRoutes } from './routes/coach.ts';
+import { communityRoutes, rankingRoutes } from './routes/community.ts';
+import { BAD_REQUEST, NOT_FOUND, WRITE_ATTEMPTS, attempt, defaultNow, failed, jitteredDelay, run } from './routes/kit.ts';
+import type { Outcome, RouteDef } from './routes/kit.ts';
+import { photoRoutes } from './routes/photos.ts';
+import { placementRoutes } from './routes/placement.ts';
+import { publicRoutes, subscriptionRoutes } from './routes/subscription.ts';
+import type { PublicRouteDef } from './routes/subscription.ts';
+import { routesOf } from './routes/user-resources.ts';
 
-/** The contract's LookLimitQuery (M7-T150): the look candidates of GET /catalogue_daily. */
-const LOOK_LIMIT_QUERY = { minimum: 1, maximum: LOOK_CANDIDATE_MAX, default: LOOK_CANDIDATE_DEFAULT } as const;
+export { WRITE_ATTEMPTS };
 
 export interface LogEntry {
   readonly operation: string;
@@ -255,145 +223,6 @@ export interface ApiDependencies {
   readonly retryDelayMs?: (retry: number) => number;
 }
 
-function defaultNow(): Date {
-  return new Date();
-}
-
-/** A write that raced (WriteConflictError) is tried this many times in total. */
-export const WRITE_ATTEMPTS = 3;
-
-function jitteredDelay(retry: number): number {
-  return retry * (10 + Math.random() * 40);
-}
-
-interface Call {
-  readonly event: ApiEvent;
-  readonly user: UserId;
-  /** Path parameters, already checked against the contract pattern. */
-  readonly params: Readonly<Record<string, string>>;
-  readonly deps: ApiDependencies;
-  /** The bean `beforePaid` found (community routes); undefined elsewhere. */
-  readonly bean?: Bean;
-  /**
-   * True when the caller has paid access (trial or subscribed) or the route is not paid. False only when
-   * the route's `paidUnless` let a free caller in; the handler then serves the reduced answer.
-   */
-  readonly entitled: boolean;
-}
-
-/** What an operation returns: the response, and the error class name for the log if it failed. */
-interface Outcome {
-  readonly result: ApiResult;
-  readonly error?: string;
-  readonly reason?: string;
-  readonly image?: string;
-  readonly dropped?: number;
-  readonly coach?: CoachLog;
-  /** Set on a 500 that was thrown (M19-T25). */
-  readonly fingerprint?: string;
-}
-
-interface RouteDef extends PathRoute {
-  /** Path template as in contracts/openapi.yaml (the matcher is route-table.ts). */
-  readonly path: string;
-  /**
-   * What the request may carry (route-table.ts): `bare` is no query and no body, `no_query` no query with the body
-   * checked by the handler. Checked once by `createApi`, after the paid check and before the handler. Absent: the
-   * handler checks its own input (the list and filter routes, the coach routes).
-   */
-  readonly guard?: InputGuard;
-  /** The contract schema of each path parameter. */
-  readonly parameters: Readonly<Record<string, z.ZodType<string>>>;
-  readonly operation: string;
-  /**
-   * The paid tier (M19-T18): `createApi` checks the entitlement once, before the handler and before
-   * any read, and answers 403 entitlement_required for anyone else. Must equal the contract's
-   * `x-cupmark-entitlement: paid` (a test compares both ways). Handlers never call `requirePaid`.
-   */
-  readonly paid?: true;
-  /**
-   * A write route (M19-T28): when the stage has switched the write rate limit on (`deps.writeRateLimit`),
-   * `createApi` counts one write of the token's user per UTC minute before the handler and answers 429
-   * with `Retry-After` over the limit. Set on every non-GET route of the user except DELETE /account
-   * (which must always work) and the coach routes (their own brake); a test lists the exceptions.
-   */
-  readonly rateLimited?: true;
-  /**
-   * Runs before the paid check, after the path parameters. The contract answers 404 for an unknown or
-   * rejected bean before the entitlement (bean existence is public), so these routes look the bean up here
-   * once and hand it to the handler. `refuse` is the answer to return as is.
-   */
-  readonly beforePaid?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<{ readonly refuse: Outcome } | { readonly bean: Bean }>;
-  /** An exception to `paid`: a free caller for whom this is true is let in, with `entitled` false on the call. */
-  readonly paidUnless?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<boolean>;
-  /**
-   * The coach routes only: the order of their checks (switch, brake, entitlement, consent, body) and
-   * their own 403 error body are fixed by the contract, so their handler decides the entitlement itself.
-   */
-  readonly paidInHandler?: true;
-  readonly handle: (call: Call) => Promise<Outcome>;
-}
-
-/** beforePaid of the two community routes: the bean from the catalogue, or the 404 (also for a rejected bean). */
-async function knownBean({ params, deps }: Omit<Call, 'entitled' | 'bean'>): Promise<{ readonly refuse: Outcome } | { readonly bean: Bean }> {
-  const bean = await getBean(deps.store, params.bean_id ?? '');
-  return bean === undefined ? { refuse: NOT_FOUND } : { bean };
-}
-
-const BAD_REQUEST: Outcome = { result: empty(400) };
-const NOT_FOUND: Outcome = { result: empty(404) };
-
-function failed(status: number, error: unknown): Outcome {
-  return { result: empty(status), error: error instanceof Error ? error.name : 'unknown', ...(status === 500 ? { fingerprint: fingerprintOf(error) } : {}) };
-}
-
-/** Maps a repository error to its status. Messages are never used (they are safe, but the status is the answer). */
-function outcomeOf(error: unknown): Outcome {
-  if (error instanceof AccountDeletedError) return failed(401, error);
-  if (error instanceof ItemNotFoundError || error instanceof BeanNotFoundError || error instanceof ShelfEntryNotFoundError) {
-    return failed(404, error);
-  }
-  if (
-    error instanceof ShelfEntryInUseError ||
-    error instanceof BarcodeTakenError ||
-    error instanceof CatalogueCoffeeTakenError ||
-    error instanceof OpenFoodFactsHitMissingError
-  ) {
-    return failed(409, error);
-  }
-  // Only POST /beans with a catalogue coffee throws these (M7-T23); a bean read never does.
-  if (error instanceof CoffeeDbNotReachableError) return failed(503, error);
-  if (error instanceof CoffeeDbCallerCapError) return failed(429, error);
-  if (error instanceof InvalidCursorError || error instanceof InvalidKeyError || error instanceof InvalidValuesError) {
-    return failed(400, error);
-  }
-  return failed(500, error);
-}
-
-/**
- * Runs a repository call, again after a short random wait if it raced another
- * write: a failed condition that names a change in between, or a transaction
- * cancelled by a concurrent one on the same item (hot shelf entry, ADR 0012).
- * Such a write wrote nothing, so repeating it is safe.
- */
-async function attempt<T>(call: () => Promise<T>, delayMs: (retry: number) => number): Promise<T> {
-  for (let retry = 1; ; retry += 1) {
-    try {
-      return await call();
-    } catch (error) {
-      if (!(error instanceof WriteConflictError) || retry >= WRITE_ATTEMPTS) throw error;
-      await new Promise((resolve) => setTimeout(resolve, delayMs(retry)));
-    }
-  }
-}
-
-async function run(operation: () => Promise<ApiResult>): Promise<Outcome> {
-  try {
-    return { result: await operation() };
-  } catch (error) {
-    return outcomeOf(error);
-  }
-}
 
 // ---- audit records (M4-T35; ADR 0048 points 3, 4 and 7) ----
 // Written after the step ran, so they can neither gate nor change it; the writer
@@ -434,387 +263,10 @@ async function auditConsentWithdrawal(deps: ApiDependencies, user: UserId, befor
   await auditUserRequest(deps, user, 'consent_withdrawal', status === 200);
 }
 
-/**
- * What a subscription route decided about a payload. A record of an applied
- * payload is written every time; an ignored or rejected one at most once per UTC
- * day and account, because anyone can send those at will (ADR 0048 point 3).
- */
-async function auditPayload(deps: ApiDependencies, process: AuditProcess, outcome: SubscriptionOutcome, account: string | undefined): Promise<void> {
-  const decided = payloadDecision(outcome);
-  if (decided === undefined) return;
-  await deps.audit?.(
-    {
-      actor: 'payload',
-      process,
-      ...(account === undefined ? {} : { subject: { kind: 'user' as const, id: account } }),
-      ...decided,
-      at: (deps.now ?? defaultNow)(),
-    },
-    { oncePerDay: decided.decision !== 'payload_applied' },
-  );
-}
 
 function defaultAuditLog(line: string): void {
   console.log(line);
 }
-
-function routesOf<I extends { vocabulary_version: number }, O>(resource: Resource<I, O>): RouteDef[] {
-  const collection = `/${resource.collection}`;
-  const item = `${collection}/{${resource.idParam}}`;
-  // Every item id in these paths is a server-generated `Id` (contracts/openapi.yaml, *IdPath).
-  const none = {};
-  const id = { [resource.idParam]: IdSchema };
-  const idOf = (call: Call): string => call.params[resource.idParam] ?? '';
-  const body = (event: ApiEvent): I | undefined =>
-    parseBody(event, resource.inputSchema, resource.inputSchemaName, resource.accepts);
-
-  return [
-    {
-      method: 'GET',
-      path: collection,
-      parameters: none,
-      operation: resource.operations.list,
-      handle: async ({ event, user, deps }) => {
-        const query = parseQuery(event, ['cursor', 'limit']);
-        if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
-        const limit = parseLimit(query.get('limit'));
-        if (limit === undefined) return BAD_REQUEST;
-        // Fail closed: without the key no cursor is accepted or issued.
-        const signer = await deps.cursorSigner();
-        if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
-        const given = query.get('cursor');
-        const inner = given === undefined ? undefined : signer.verify(resource.collection, user, given);
-        if (given !== undefined && inner === undefined) return { result: empty(400), error: 'InvalidCursorError' };
-        return run(async () => {
-          const page = await resource.list(deps.store, user, inner === undefined ? { limit } : { limit, cursor: inner });
-          const next = page.nextCursor === undefined ? {} : { next_cursor: signer.sign(resource.collection, user, page.nextCursor) };
-          return json(200, { items: page.items, ...next });
-        });
-      },
-    },
-    {
-      method: 'POST',
-      path: collection,
-      parameters: none,
-      operation: resource.operations.create,
-      guard: 'no_query',
-      rateLimited: true,
-      handle: async ({ event, user, deps }) => {
-        const input = body(event);
-        if (input === undefined) return BAD_REQUEST;
-        return run(async () => json(201, await attempt(() => resource.create(deps.store, user, input), deps.retryDelayMs ?? jitteredDelay)));
-      },
-    },
-    {
-      method: 'GET',
-      path: item,
-      parameters: id,
-      operation: resource.operations.get,
-      guard: 'bare',
-      handle: async (call) => {
-        return run(async () => {
-          const found = await resource.get(call.deps.store, call.user, idOf(call));
-          return found === undefined ? empty(404) : json(200, found);
-        });
-      },
-    },
-    {
-      method: 'PUT',
-      path: item,
-      parameters: id,
-      operation: resource.operations.replace,
-      guard: 'no_query',
-      rateLimited: true,
-      handle: async (call) => {
-        const input = body(call.event);
-        if (input === undefined) return BAD_REQUEST;
-        return run(async () => json(200, await attempt(() => resource.replace(call.deps.store, call.user, idOf(call), input), call.deps.retryDelayMs ?? jitteredDelay)));
-      },
-    },
-    {
-      method: 'DELETE',
-      path: item,
-      parameters: id,
-      operation: resource.operations.delete,
-      guard: 'bare',
-      rateLimited: true,
-      handle: async (call) => {
-        return run(async () => {
-          await attempt(() => resource.remove(call.deps.store, call.user, idOf(call)), call.deps.retryDelayMs ?? jitteredDelay);
-          return empty(204);
-        });
-      },
-    },
-  ];
-}
-
-/** A bean answer: `private, no-store` when it carries CoffeeDB text (M7-T13). */
-function beanAnswer(status: number, bean: Bean): ApiResult {
-  return bean.catalogue_coffee === undefined ? json(status, bean) : privateJson(status, bean);
-}
-
-/** The bean catalogue (M1-T4a). Shared, not user-scoped: the caller only has to be signed in. */
-const catalogueRoutes: RouteDef[] = [
-  {
-    method: 'GET',
-    path: '/barcodes/{barcode}',
-    parameters: { barcode: BarcodeParameterSchema },
-    operation: 'lookupBarcode',
-    guard: 'bare',
-    handle: async ({ user, params, deps }) => {
-      return run(async () => {
-        const found = await lookupBarcode(deps.store, params.barcode ?? '');
-        return found === undefined ? empty(404) : beanAnswer(200, await withCatalogueCoffee(found, deps.coffeeDb, user));
-      });
-    },
-  },
-  {
-    method: 'GET',
-    path: '/barcodes/{barcode}/open_food_facts',
-    parameters: { barcode: BarcodeParameterSchema },
-    operation: 'lookupOpenFoodFacts',
-    guard: 'bare',
-    handle: async ({ user, params, deps }) => {
-      let found: LookupResult;
-      try {
-        found = await lookupOpenFoodFacts(deps.store, deps.openFoodFacts, deps.catalogueImages, user, params.barcode ?? '');
-      } catch (error) {
-        return outcomeOf(error);
-      }
-      const imageCode = found.status === 200 || found.status === 404 || found.status === 503 ? found.image : undefined;
-      const image = imageCode === undefined ? {} : { image: imageCode };
-      if (found.status === 200) return { result: json(200, found.product), ...image };
-      return {
-        result: empty(found.status),
-        ...('error' in found ? { error: found.error } : {}),
-        ...('reason' in found ? { reason: found.reason } : {}),
-        ...image,
-      };
-    },
-  },
-  {
-    method: 'POST',
-    path: '/beans',
-    parameters: {},
-    operation: 'createBean',
-    guard: 'no_query',
-    rateLimited: true,
-    handle: async ({ event, user, deps }) => {
-      const input = parseBeanCreate(event);
-      if (input === undefined) return BAD_REQUEST;
-      const now = (deps.now ?? defaultNow)();
-      return run(async () => beanAnswer(201, await attempt(() => createBean(deps.store, input, user, deps.coffeeDb, now), deps.retryDelayMs ?? jitteredDelay)));
-    },
-  },
-  {
-    method: 'GET',
-    path: '/beans/{bean_id}',
-    parameters: { bean_id: IdSchema },
-    operation: 'getBean',
-    guard: 'bare',
-    handle: async ({ user, params, deps }) => {
-      return run(async () => {
-        const found = await getBeanRecord(deps.store, params.bean_id ?? '');
-        return found === undefined ? empty(404) : beanAnswer(200, await withCatalogueCoffee(found, deps.coffeeDb, user));
-      });
-    },
-  },
-  {
-    method: 'GET',
-    path: '/catalogue_images/{image_id}',
-    // ImageIdPath: the contract's `Id`.
-    parameters: { image_id: IdSchema },
-    operation: 'getCatalogueImage',
-    guard: 'bare',
-    handle: async ({ params, deps }) => {
-      return getCatalogueImage(deps.catalogueImages, params.image_id ?? '');
-    },
-  },
-  {
-    method: 'GET',
-    path: '/tutorials',
-    parameters: {},
-    operation: 'getTutorials',
-    guard: 'bare',
-    // No caller is read: the answer is the same for every signed-in user (the token only limits the rate).
-    handle: async ({ event, deps }) => {
-      return getTutorials(deps.tutorials, event);
-    },
-  },
-  {
-    method: 'GET',
-    path: '/tutorial_pictures/{picture_id}',
-    // PictureIdPath: the contract's `Id`.
-    parameters: { picture_id: IdSchema },
-    operation: 'getTutorialPicture',
-    guard: 'bare',
-    handle: async ({ params, deps }) => {
-      return getTutorialPicture(deps.tutorials, params.picture_id ?? '');
-    },
-  },
-  {
-    method: 'GET',
-    path: '/catalogue_pictures/{image_id}',
-    // ImageIdPath: the contract's `Id`.
-    parameters: { image_id: IdSchema },
-    operation: 'getCataloguePicture',
-    guard: 'bare',
-    handle: async ({ user, params, deps }) => {
-      try {
-        // A write that raced another (the picture counter, hot when several pictures load at once) is repeated, as the
-        // other writes are (`attempt`). It wrote nothing, so repeating is safe; still racing, the picture is 503 (one
-        // picture unavailable), never 500, which would read as a failed request.
-        return await attempt(
-          () => getCataloguePicture(deps.pictures, user, params.image_id ?? '', (deps.now ?? defaultNow)()),
-          deps.retryDelayMs ?? jitteredDelay
-        );
-      } catch (error) {
-        if (error instanceof WriteConflictError) return { result: empty(503), error: 'WriteConflictError' };
-        // Only a deleted account (401) or a table failure (500) reaches here; the copy's own failures are 503 inside.
-        return outcomeOf(error);
-      }
-    },
-  },
-];
-
-async function pickFlowOutcome(operation: () => Promise<PickFlowOutcome>): Promise<Outcome> {
-  try {
-    return await operation();
-  } catch (error) {
-    return outcomeOf(error);
-  }
-}
-
-/** The pick flow (M7-T22; ADR 0067, ADR 0053 point 7). Free, shared: the caller only has to be signed in; the token's subject counts for the day cap. */
-const pickFlowRoutes: RouteDef[] = [
-  {
-    method: 'GET',
-    path: '/roaster_countries',
-    parameters: {},
-    operation: 'listRoasterCountries',
-    guard: 'bare',
-    handle: async ({ user, deps }) => {
-      return pickFlowOutcome(() => listRoasterCountries(deps.coffeeDb, user));
-    },
-  },
-  {
-    method: 'GET',
-    path: '/roasters',
-    parameters: {},
-    operation: 'listRoasters',
-    handle: async ({ event, user, deps }) => {
-      const query = parseQuery(event, ROASTERS_QUERY);
-      if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
-      // Fail closed: without the key no cursor is accepted or issued.
-      const signer = await deps.cursorSigner();
-      if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
-      return pickFlowOutcome(() => listRoasters(deps.coffeeDb, signer, user, query));
-    },
-  },
-  {
-    method: 'GET',
-    path: '/roasters/{roaster_id}/coffees',
-    // RoasterIdPath: the contract's `Id`.
-    parameters: { roaster_id: IdSchema },
-    operation: 'listRoasterCoffees',
-    handle: async ({ event, user, params, deps }) => {
-      const query = parseQuery(event, ROASTER_COFFEES_QUERY);
-      if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
-      const signer = await deps.cursorSigner();
-      if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
-      return pickFlowOutcome(() => listRoasterCoffees(deps.coffeeDb, signer, user, params.roaster_id ?? '', query));
-    },
-  },
-  {
-    method: 'GET',
-    path: '/catalogue_daily',
-    parameters: {},
-    operation: 'getCatalogueDaily',
-    paid: true,
-    handle: async ({ event, deps }) => {
-      const query = parseQuery(event, ['country_id', 'look_limit']);
-      const rawCountry = query?.get('country_id');
-      const country = rawCountry === undefined ? undefined : IdSchema.safeParse(rawCountry);
-      // look_limit: 1 to 300, default 30 (M7-T150, M7-T162: the contract's LookLimitQuery); anything else is 400.
-      const lookLimit = query === undefined ? undefined : parseLimit(query.get('look_limit'), LOOK_LIMIT_QUERY);
-      if (query === undefined || country?.success === false || lookLimit === undefined || !hasNoBody(event)) return BAD_REQUEST;
-      const now = (deps.now ?? defaultNow)();
-      // Paid since ADR 0093: the router's central check has run before this.
-      return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, now, country?.data, lookLimit));
-    },
-  },
-  {
-    method: 'PUT',
-    path: '/catalogue_coffees/{catalogue_coffee_id}/look_result',
-    parameters: { catalogue_coffee_id: IdSchema },
-    operation: 'putCatalogueCoffeeLookResult',
-    guard: 'no_query',
-    rateLimited: true,
-    paid: true,
-    handle: async ({ event, user, params, deps }) => {
-      const body = parseJsonBody(event, LookResultReportSchema);
-      if (body === undefined) return BAD_REQUEST;
-      return pickFlowOutcome(() =>
-        putLookResult(
-          deps.lookReports,
-          user,
-          params.catalogue_coffee_id ?? '',
-          body.result,
-          (deps.now ?? defaultNow)(),
-          deps.lookReportDailyCap,
-          (call) => attempt(call, deps.retryDelayMs ?? jitteredDelay),
-        ),
-      );
-    },
-  },
-  {
-    method: 'GET',
-    path: '/catalogue_coffees/{catalogue_coffee_id}',
-    // CatalogueCoffeeIdPath: the contract's `Id`.
-    parameters: { catalogue_coffee_id: IdSchema },
-    operation: 'getCatalogueCoffee',
-    guard: 'bare',
-    handle: async ({ user, params, deps }) => {
-      return pickFlowOutcome(() => getCatalogueCoffee(deps.store, deps.coffeeDb, user, params.catalogue_coffee_id ?? ''));
-    },
-  },
-];
-
-async function labelPhotoOutcome(operation: () => Promise<LabelPhotoOutcome>): Promise<Outcome> {
-  try {
-    return await operation();
-  } catch (error) {
-    return outcomeOf(error);
-  }
-}
-
-/** The label photo upload (M1-T4d, ADR 0016). User-scoped: every item is in the caller's partition. */
-const labelPhotoRoutes: RouteDef[] = [
-  {
-    method: 'POST',
-    path: '/beans/{bean_id}/label_photos',
-    parameters: { bean_id: IdSchema },
-    operation: 'createLabelPhotoUpload',
-    guard: 'bare',
-    rateLimited: true,
-    handle: async ({ user, params, deps }) => {
-      return labelPhotoOutcome(() => createLabelPhotoUpload(deps.store, deps.labelPhotos, user, params.bean_id ?? ''));
-    },
-  },
-  {
-    method: 'POST',
-    path: '/label_photos/{photo_id}/complete',
-    // PhotoIdPath: the contract's `Id`.
-    parameters: { photo_id: IdSchema },
-    operation: 'completeLabelPhoto',
-    guard: 'bare',
-    rateLimited: true,
-    handle: async ({ user, params, deps }) => {
-      const retry = <T>(call: () => Promise<T>): Promise<T> => attempt(call, deps.retryDelayMs ?? jitteredDelay);
-      return labelPhotoOutcome(() => completeLabelPhoto(deps.store, deps.labelPhotos, user, params.photo_id ?? '', retry));
-    },
-  },
-];
 
 /** The caller's profile, export and account deletion (M1-T6, ADR 0017). User-scoped. */
 const accountRoutes: RouteDef[] = [
@@ -898,152 +350,6 @@ const accountRoutes: RouteDef[] = [
   },
 ];
 
-/** The paid community numbers (M4-T11, M4-T13, ADR 0046, ADR 0047). The caller is the token's subject; nothing about the caller comes from the request. */
-const communityRoutes: RouteDef[] = [
-  {
-    method: 'GET',
-    path: '/beans/{bean_id}/community',
-    parameters: { bean_id: IdSchema },
-    operation: 'getBeanCommunity',
-    guard: 'bare',
-    paid: true,
-    beforePaid: knownBean,
-    // Give-to-get (ADR 0046): a free caller who logged a brew of this bean is let in and gets the overall only.
-    paidUnless: ({ user, params, deps }) => deps.store.hasRatedBrewOfBean(user, params.bean_id ?? ''),
-    handle: async ({ bean, deps, entitled }) => {
-      if (bean === undefined) return { result: empty(404) };
-      // Fail closed: without the aggregate store nothing is answered.
-      if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
-      const reader = deps.aggregates;
-      try {
-        return await getBeanCommunity(reader, bean, entitled);
-      } catch (error) {
-        // CorruptItemError and any store failure: 500 with no body; the log has the class name only.
-        return outcomeOf(error);
-      }
-    },
-  },
-  {
-    method: 'GET',
-    path: '/beans/{bean_id}/recipes/top',
-    parameters: { bean_id: IdSchema },
-    operation: 'getBeanTopRecipes',
-    paid: true,
-    beforePaid: knownBean,
-    handle: async ({ event, params, deps }) => {
-      const query = parseQuery(event, TOP_RECIPES_QUERY);
-      if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
-      if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
-      try {
-        return await getBeanTopRecipes(deps.aggregates, params.bean_id ?? '', query);
-      } catch (error) {
-        return outcomeOf(error);
-      }
-    },
-  },
-];
-
-/** The paid rankings (M4-T12, ADR 0046, ADR 0035 point 14): one filter at most, read through the aggregate store only. */
-const rankingRoutes: RouteDef[] = [
-  {
-    method: 'GET',
-    path: '/rankings',
-    parameters: {},
-    operation: 'listRankings',
-    paid: true,
-    handle: async ({ event, user, deps }) => {
-      const query = parseQuery(event, RANKING_QUERY);
-      if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
-      if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
-      // Fail closed: without the key no cursor is accepted or issued.
-      const signer = await deps.cursorSigner();
-      if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
-      try {
-        return await listRankings(deps.aggregates, signer, user, query);
-      } catch (error) {
-        return outcomeOf(error);
-      }
-    },
-  },
-];
-
-/** The feedback message (M4-T14, ADR 0043). Write-only: nothing here returns a message, and nothing logs one. */
-const feedbackRoutes: RouteDef[] = [
-  {
-    method: 'POST',
-    path: '/feedback',
-    parameters: {},
-    operation: 'postFeedback',
-    guard: 'no_query',
-    rateLimited: true,
-    handle: async ({ event, user, deps }) => {
-      const input = parseFeedback(event);
-      if (input === undefined) return BAD_REQUEST;
-      const config = deps.feedback ?? { dailyLimit: DEFAULT_FEEDBACK_DAILY_LIMIT };
-      try {
-        return await attempt(() => postFeedback(deps.store, config, user, input, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
-      } catch (error) {
-        return outcomeOf(error);
-      }
-    },
-  },
-];
-
-/** The anonymous placement counters (M4-T16, ADR 0043). Write-only: nothing here returns a counter. */
-const placementRoutes: RouteDef[] = [
-  {
-    method: 'POST',
-    path: '/placement_events',
-    parameters: {},
-    operation: 'postPlacementEvents',
-    guard: 'no_query',
-    rateLimited: true,
-    handle: async ({ event, user, deps }) => {
-      const input = parsePlacementEvents(event);
-      if (input === undefined) return BAD_REQUEST;
-      if (deps.placements === undefined) return { result: empty(500), error: 'PlacementsUnavailable' };
-      const store = deps.placements;
-      const config = deps.placementConfig ?? { dailyCap: DEFAULT_PLACEMENT_DAILY_CAP };
-      try {
-        // No `attempt` here (M19-T24): the repository repeats the counter write itself (12 transactions, about 1.5 s of waits at most).
-        return await postPlacementEvents(store, config, user, input, (deps.now ?? defaultNow)());
-      } catch (error) {
-        // Still racing after that, the event is dropped with 503, never 500.
-        if (error instanceof WriteConflictError) return { result: empty(503), error: 'WriteConflictError' };
-        return outcomeOf(error);
-      }
-    },
-  },
-];
-
-/** The subscription transaction (M4-T10, ADR 0046 point 7). The caller is the token's subject; the body names no user. */
-const subscriptionRoutes: RouteDef[] = [
-  {
-    method: 'POST',
-    path: '/subscription/transactions',
-    parameters: {},
-    operation: 'postSubscriptionTransaction',
-    guard: 'no_query',
-    rateLimited: true,
-    handle: async ({ event, user, deps }) => {
-      const signed = parseTransactionRequest(event);
-      if (signed === undefined) return BAD_REQUEST;
-      if (deps.subscriptions === undefined) return { result: empty(500), error: 'SubscriptionsUnavailable' };
-      const store = deps.subscriptions;
-      const config = deps.subscriptionConfig ?? DEFAULT_SUBSCRIPTION_CONFIG;
-      let outcome: SubscriptionOutcome;
-      try {
-        outcome = await attempt(() => postSubscriptionTransaction(store, config, user, signed, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
-      } catch (error) {
-        return outcomeOf(error);
-      }
-      await auditPayload(deps, 'subscription_transaction', outcome, user.value);
-      return outcome;
-    },
-  },
-];
-
-const DEFAULT_SUBSCRIPTION_CONFIG: SubscriptionConfig = { environments: DEFAULT_ENVIRONMENTS, products: PLACEHOLDER_PRODUCTS };
 
 /** A route as the tests read it: the path template also split on `/` (the structure tests compare it with the contract). */
 export type Route = RouteDef & { readonly segments: readonly string[] };
@@ -1053,86 +359,25 @@ function withSegments<R extends PathRoute>(route: R): R & { readonly segments: r
   return { ...route, segments: route.path.split('/') };
 }
 
-/** A route that needs no token: Apple calls it, and Apple's signature is the check (ADR 0046). It never reads the authorizer. */
-interface PublicCall {
-  readonly event: ApiEvent;
-  readonly deps: ApiDependencies;
-}
-
-interface PublicRouteDef extends PathRoute {
-  readonly operation: string;
-  readonly guard?: InputGuard;
-  readonly handle: (call: PublicCall) => Promise<SubscriptionOutcome>;
-}
-
-const publicRoutes: readonly PublicRouteDef[] = [
-  {
-    method: 'POST',
-    path: '/apple/notifications',
-    operation: 'postAppleNotification',
-    guard: 'no_query',
-    handle: async ({ event, deps }: PublicCall): Promise<SubscriptionOutcome> => {
-      const signed = parseNotificationRequest(event);
-      if (signed === undefined) return BAD_REQUEST;
-      if (deps.subscriptions === undefined) return { result: empty(500), error: 'SubscriptionsUnavailable' };
-      const store = deps.subscriptions;
-      const config = deps.subscriptionConfig ?? DEFAULT_SUBSCRIPTION_CONFIG;
-      let outcome: SubscriptionOutcome;
-      try {
-        outcome = await attempt(() => postAppleNotification(store, config, signed, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
-      } catch (error) {
-        return outcomeOf(error);
-      }
-      await auditPayload(deps, 'subscription_notification', outcome, outcome.account);
-      return outcome;
-    },
-  },
-];
-
-function coachOutcome(outcome: CoachOutcome): Outcome {
-  return { result: outcome.result, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...(outcome.coach === undefined ? {} : { coach: outcome.coach }) };
-}
-
-/** The AI coach (M15-T7; ADR 0078): paid and trial, with consent; the order of checks is in coach/api.ts. The user is the token's subject only. */
-const coachRoutes: RouteDef[] = [
-  {
-    method: 'POST',
-    path: '/coach/explanations',
-    parameters: {},
-    operation: 'postCoachExplanation',
-    paid: true,
-    paidInHandler: true,
-    handle: async ({ event, user, deps }) => coachOutcome(await postCoachExplanation(deps.coach, deps.store, event, user, deps.now === undefined ? {} : { now: deps.now })),
-  },
-  {
-    method: 'GET',
-    path: '/coach/status',
-    parameters: {},
-    operation: 'getCoachStatus',
-    paid: true,
-    paidInHandler: true,
-    handle: async ({ event, user, deps }) => coachOutcome(await getCoachStatus(deps.coach, deps.store, event, user, deps.now === undefined ? {} : { now: deps.now })),
-  },
-];
 
 /** The routes served without a token (exported for the router tests: they are in the contract with `security: []`). */
-export const PUBLIC_ROUTES: readonly PublicRoute[] = publicRoutes.map(withSegments);
+export const PUBLIC_ROUTES: readonly PublicRoute[] = publicRoutes().map(withSegments);
 
 /** Every route this Lambda serves. */
 export const ROUTES: readonly Route[] = ([
   ...routesOf(shelfResource),
   ...routesOf(brewResource),
   ...routesOf(recipeResource),
-  ...catalogueRoutes,
-  ...pickFlowRoutes,
-  ...labelPhotoRoutes,
+  ...beanRoutes(),
+  ...catalogueRoutes(),
+  ...photoRoutes(),
   ...accountRoutes,
-  ...communityRoutes,
-  ...rankingRoutes,
-  ...feedbackRoutes,
-  ...placementRoutes,
-  ...subscriptionRoutes,
-  ...coachRoutes,
+  ...communityRoutes(),
+  ...rankingRoutes(),
+  ...feedbackRoutes(),
+  ...placementRoutes(),
+  ...subscriptionRoutes(),
+  ...coachRoutes(),
 ] satisfies RouteDef[]).map(withSegments);
 
 const matchRoute = routeMatcher(ROUTES, APP_PART);
