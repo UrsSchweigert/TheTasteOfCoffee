@@ -6697,6 +6697,7 @@ Facts and defaults: fal.ai is already approved by the owner for the app's art (2
 | alone (deploy) | M10-T21 | dev deploy with or after M11-T17 |
 | ios-tutorials-2 | M10-T22 to T24 | read and cache with fallback, lazy photos, audits and tests (after T21) |
 | alone (docs) | M10-T25 | docs 04, 05, 06 and the admin README |
+| alone (contract) | M10-T27 | the publish 409 names its reasons |
 | alone (human) | M10-T26 | the owner's first photos and a text edit in closed testing |
 
 Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per method (13, not 97) as a placeholder; a shotlist for the owner's own photographs; a Tutorials section on the admin page to upload and manage photos and to rewrite the step texts (draft and publish); the app reads published texts and photos from a read-only route with a cache and the shipped texts as the offline fallback, and hides a step's photo until it exists. The seventh exception to invariant 1 (operator-written tutorial texts, response only) is approved by the owner; the lead writes the CLAUDE.md wording. M10-T3 to T8 keep their numbers and are re-scoped below; T10 to T26 are new.
@@ -6877,7 +6878,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - The photo bucket's CORS for the admin origin already allows the staging POST (ADR 0088); no new bucket, no CloudFront, no `sharp`. Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the existing routes, roles and pools unchanged, no resource of another project referenced. `cdk diff` is shown in the PR. `cdk synth` and `npm test` in `infra/` pass. Not deployed. docs/05 components and docs/06 cost lines (estimates) updated.
 
 ### M10-T19 Admin page: the Tutorials view, texts
-- status: done (2026-12-14: the page is built and tested; it shows on dev only once the admin hosting and API are deployed, M11-T17; the publish 409 reasons are checked live on the page. The contract text of the publish 409 should still name "the shipped text in one language only" and "nothing to publish": a contract-keeper note, not done here)
+- status: done (2026-12-14: the page is built and tested; it shows on dev only once the admin hosting and API are deployed, M11-T17; the publish 409 reasons are checked live on the page)
 - note (lead, 2026-12-14, from the T13 to T17 review): a refused publish is a bare 409 with no reason; the page must check the seed-in-one-language rule live and say why, and the contract text of the publish 409 should list that rule and "nothing to publish".
 - owner: backend-engineer (plain HTML and TypeScript, no framework or third-party script, invariant 7)
 - batch: admin-tutorials
@@ -10413,3 +10414,10 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - batch: with the admin page photos (M10-T20) if it fits
 - why: a picture that a later revision dropped keeps answering 200 on GET /tutorial_pictures/{id} (the pointer item stays, a test pins it, M10-T17). If a photo must come down at once (a face or a brand by mistake), the only take-down today is the global switch, which hides everything.
 - acceptance: an operator-only admin route deletes the pointer item of one picture (no S3 delete needed), audited with the tutorials audit ids; the app route then answers 404 for that id; contract first (admin openapi minor), tests for both.
+
+### M10-T27 Contract: the publish 409 names its reasons
+- status: todo (lead, 2026-12-14, from the M10-T19 review)
+- owner: contract-keeper
+- batch: alone (contract)
+- why: a refused publish is a bare 409. The admin contract text of the publish and dry-run 409 should name the reasons: "the shipped text kept in one language only" and "nothing to publish" (besides the stale revision, no draft and a refused text).
+- acceptance: the descriptions of the 409 of `POST /admin/tutorials/{method_id}/publication` and `.../publication/dry_run` list the reasons; admin contract minor version; the contract lint passes.

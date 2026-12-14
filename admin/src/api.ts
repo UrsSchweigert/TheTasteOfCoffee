@@ -2,6 +2,7 @@
 // address from config.json (CORS allows this page's origin only). Answers are checked against
 // the contract's shapes and closed lists before anything is shown.
 import { contractIdsOf, isId } from './labels.ts';
+import { MAX_LENGTH } from './tutorials/rules.ts';
 
 export type ReadResult<T> =
   | { readonly kind: 'ok'; readonly value: T }
@@ -381,7 +382,7 @@ export interface PublishDryRun {
 const METHOD_ID = /^[a-z][a-z0-9_]{2,39}$/;
 const STEP_ID = /^[a-z][a-z0-9_]{1,39}$/;
 /** A text of the server: at most 160 code points by contract; a longer one is not accepted. */
-const isTutorialText = (v: unknown): v is string => typeof v === 'string' && v.length >= 1 && [...v].length <= 160;
+const isTutorialText = (v: unknown): v is string => typeof v === 'string' && v.length >= 1 && [...v].length <= MAX_LENGTH;
 const isRevision = (v: unknown): v is number => isCount(v) && v <= 1000000;
 const isMethodId = (v: unknown): v is string => typeof v === 'string' && METHOD_ID.test(v);
 const isStepId = (v: unknown): v is string => typeof v === 'string' && STEP_ID.test(v);

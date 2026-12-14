@@ -275,8 +275,8 @@ describe('the Tutorials view in the built page (M10-T19, M10-T20)', () => {
   it('runs the one shared checker and its rules file (no second list of rules on the page)', () => {
     // The rules file's words are in the bundle (they come from the file); the page's sources hold no word list of their own.
     expect(js).toContain('safety_word_missing');
-    const sources = ['src/tutorials/model.ts', 'src/tutorials/rules.ts', 'src/views/tutorials.ts'].map((f) => readFileSync(join(ADMIN_DIR, f), 'utf8')).join('\n');
-    for (const needle of ['heiß', 'dampf', 'Sekunden', 'zwanzig', 'forbidden_patterns', 'max_length: 160', '160;']) expect(sources, needle).not.toContain(needle);
+    const sources = ['src/tutorials/model.ts', 'src/tutorials/rules.ts', 'src/views/tutorials.ts', 'src/api.ts'].map((f) => readFileSync(join(ADMIN_DIR, f), 'utf8')).join('\n');
+    for (const needle of ['heiß', 'dampf', 'Sekunden', 'zwanzig', 'forbidden_patterns', 'max_length: 160', '160;', '<= 160']) expect(sources, needle).not.toContain(needle);
     expect(sources).toContain('tutorial-check.mjs');
     expect(sources).toContain('tutorial-rules.v1.json');
   });

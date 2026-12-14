@@ -386,6 +386,20 @@ describe('save, discard and publish', () => {
     expect(s.root.querySelector('[role="alert"]')?.textContent).toContain('The server refused to publish');
   });
 
+  it('does not call a 409 of the dry run a stale method: only the rule message shows', async () => {
+    const s = await open();
+    await openMethod(s, 'v60');
+    await type(field(s, EDIT, 'en'), NEW_EN);
+    await type(field(s, EDIT, 'de'), NEW_DE);
+    await click(button(s, 'save-draft'));
+    s.server.failNext.push({ match: /dry_run$/, status: 409 });
+    await click(button(s, 'publish'));
+    expect(s.root.querySelector('[role="alert"]')?.textContent).toContain('The server refused to publish');
+    expect(s.root.querySelector('.stale')).toBeNull();
+    expect(s.root.querySelector('button.reload')).toBeNull();
+    expect(s.root.textContent).not.toContain('This method changed since you opened it');
+  });
+
   it('shows the sign-in again on a 401 while saving', async () => {
     const s = await open();
     await openMethod(s, 'v60');

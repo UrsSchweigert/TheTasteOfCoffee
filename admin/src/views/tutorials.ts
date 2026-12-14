@@ -625,8 +625,9 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
       const revision = revisionOf(m);
       const dry = await api.publishTutorialDryRun(m.method_id, revision);
       if (dry.kind !== 'ok') {
-        if (!writeFailed(dry)) say(tt('saveError'), true);
+        // A 409 here is the server's rule (nothing to publish, the shipped text in one language only, ...), not a stale method.
         if (dry.kind === 'conflict') say(tt('publishRefused'), true);
+        else if (!writeFailed(dry)) say(tt('saveError'), true);
         return;
       }
       say('');

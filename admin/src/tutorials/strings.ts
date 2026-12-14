@@ -1,5 +1,5 @@
 // The words of the Tutorials view, German and English. Fixed texts only. The reasons a text is refused are
-// the ids of contracts/reference/tutorial-rules.v1.json; test/tutorials-strings.test.ts fails when one has no
+// the ids of contracts/reference/tutorial-rules.v1.json; test/tutorials-check.test.ts fails when one has no
 // sentence here.
 import { language } from '../labels.ts';
 import type { Lang, Texts } from '../labels.ts';
@@ -113,7 +113,7 @@ export const REASON_TEXTS: Readonly<Record<string, Texts>> = {
 /** The names of the 13 methods; an id without an entry shows as its plain label. */
 export const METHOD_TEXTS: Readonly<Record<string, Texts>> = {
   espresso: { en: 'Espresso', de: 'Espresso' },
-  moka_pot: { en: 'Moka pot', de: 'Mokka-Kanne' },
+  moka_pot: { en: 'Moka pot', de: 'Espressokocher (Mokkakanne)' },
   v60: { en: 'V60', de: 'V60' },
   chemex: { en: 'Chemex', de: 'Chemex' },
   kalita: { en: 'Kalita', de: 'Kalita' },
