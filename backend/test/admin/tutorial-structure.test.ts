@@ -72,9 +72,9 @@ describe('the routes are those of the admin contract', () => {
     }
   });
 
-  it('every route that changes something is behind the operator check and says so in the contract (own-record writes have no dry run, publish has one)', () => {
+  it('every route that changes something is behind the operator check and says so in the contract (own-record writes have no dry run; publish and, since M10-T26a, the picture withdrawal have one)', () => {
     const writes = operations.filter((operation) => operation.path.startsWith('/admin/tutorials') && operation.method !== 'GET').map((operation) => operation.id);
-    expect(writes).toHaveLength(8);
-    expect(operations.filter((operation) => operation.id.endsWith('DryRun') && operation.path.startsWith('/admin/tutorials')).map((operation) => operation.id)).toEqual(['adminPublishTutorialDryRun']);
+    expect(writes).toHaveLength(10);
+    expect(operations.filter((operation) => operation.id.endsWith('DryRun') && operation.path.startsWith('/admin/tutorials')).map((operation) => operation.id).sort()).toEqual(['adminPublishTutorialDryRun', 'adminWithdrawTutorialPictureDryRun']);
   });
 });

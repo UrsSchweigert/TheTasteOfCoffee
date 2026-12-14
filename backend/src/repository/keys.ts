@@ -115,6 +115,8 @@ export const PREFIX = {
   coachSpend: 'COACH_SPEND#',
   /** The coach's stage-wide error brake (M15-T6; ADR 0078 addendum section 5). No user in it. */
   coachBrake: 'COACH_BRAKE',
+  /** The coach's session records of one person, filed under the random review key on the profile, never the user id (M15-T19; ADR 0078 addendum section 7). */
+  coachReview: 'COACH_REVIEW#',
 } as const;
 
 export const SORT_KEY = {
@@ -1098,4 +1100,44 @@ export function coachSpendKey(month: string): Key {
 /** `COACH_BRAKE` / `META`: the recent model failures of the stage and the brake's end. TTL `expires_at`. */
 export function coachBrakeKey(): Key {
   return { pk: PREFIX.coachBrake, sk: 'META' };
+}
+
+// ---- the coach's session records (M15-T19; ADR 0078 addendum of 2026-12-09, section 7) ----
+
+/** The attribute of the profile item that holds the person's random review key (never in `values`, never served or exported). */
+export const COACH_REVIEW_KEY_ATTRIBUTE = 'coachReviewKey';
+
+const REVIEW_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** True for a review key or a record id: a random (version 4) UUID in lower case. */
+export function isCoachReviewKey(value: unknown): value is string {
+  return typeof value === 'string' && REVIEW_KEY.test(value);
+}
+
+function reviewKeyPart(value: string, what: string): string {
+  if (!isCoachReviewKey(value)) throw new InvalidKeyError(`invalid ${what}`);
+  return value;
+}
+
+/** `COACH_REVIEW#<reviewKey>`: the partition of one person's session records. No user id in it. */
+export function coachReviewPartition(reviewKey: string): string {
+  return `${PREFIX.coachReview}${reviewKeyPart(reviewKey, 'review key')}`;
+}
+
+/** `COACH_REVIEW#<reviewKey>` / `REC#<YYYY-MM-DD>#<recordId>`: one session record. TTL `expires_at` (30 days). */
+export function coachReviewRecordKey(reviewKey: string, utcDay: string, recordId: string): Key {
+  return { pk: coachReviewPartition(reviewKey), sk: `REC#${calendarDate(utcDay, 'review day')}#${reviewKeyPart(recordId, 'record id')}` };
+}
+
+/** True for the sort key of a session record. */
+export function isCoachReviewRecordSortKey(value: string): boolean {
+  return /^REC#\d{4}-\d{2}-\d{2}#[0-9a-f-]{36}$/.test(value) && isCoachReviewKey(value.slice(-36));
+}
+
+/** The partition of the operator's list of session records in `gsi1` (M15-T20 reads it; no review key, no user id in it). */
+export const COACH_REVIEW_INDEX_PK = 'COACH_REVIEW#ALL';
+
+/** `gsi1pk` and `gsi1sk` (`<YYYY-MM-DD>#<recordId>`) of a session record: the day only, no time of day. */
+export function coachReviewIndexKey(utcDay: string, recordId: string): ReviewQueueKey {
+  return { gsi1pk: COACH_REVIEW_INDEX_PK, gsi1sk: `${calendarDate(utcDay, 'review day')}#${reviewKeyPart(recordId, 'record id')}` };
 }

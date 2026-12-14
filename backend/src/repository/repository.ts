@@ -38,6 +38,7 @@ import {
   UpdateCommand,
 } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient, QueryCommandInput, TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import {
@@ -96,6 +97,7 @@ import {
   WriteConflictError,
 } from './errors.ts';
 import {
+  COACH_REVIEW_KEY_ATTRIBUTE,
   PREFIX,
   REVIEW_QUEUE_PK,
   barcodeKey,
@@ -117,6 +119,7 @@ import {
   feedbackDailyKey,
   feedbackIndexKey,
   feedbackKey,
+  isCoachReviewKey,
   placementCapKey,
   placementCounterKey,
   moderatedBeanKey,
@@ -147,6 +150,8 @@ export interface RepositoryOptions {
   readonly newId?: (now: Date) => string;
   /** Wait before retrying unprocessed batch deletes, for tests. Default: setTimeout. */
   readonly sleep?: (ms: number) => Promise<void>;
+  /** A new coach review key, for tests. Must return a random (version 4) UUID. Default: randomUUID. */
+  readonly newReviewKey?: () => string;
 }
 
 export interface ListOptions {
@@ -541,6 +546,7 @@ export class Repository {
   readonly #now: () => Date;
   readonly #newId: (now: Date) => string;
   readonly #sleep: (ms: number) => Promise<void>;
+  readonly #newReviewKey: () => string;
 
   public constructor(options: RepositoryOptions) {
     if (options.tableName === '') throw new InvalidValuesError('a table name is required');
@@ -549,6 +555,7 @@ export class Repository {
     this.#now = options.now ?? (() => new Date());
     this.#newId = options.newId ?? ((now) => newUlid(now.getTime()));
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+    this.#newReviewKey = options.newReviewKey ?? randomUUID;
   }
 
   // ---- profile ----
@@ -607,15 +614,26 @@ export class Repository {
     }
     const values = validValues(ProfileInputSchema, { ...input, consent }, 'profile');
     const now = utcOf(this.#now());
+    // The coach review key (M15-T19; ADR 0078 addendum section 7) is created when the review flag is first set, and kept
+    // after that; only the review store replaces it (when the flag is turned off). Never in `values`, never served.
+    const reviewKey: Record<string, unknown> = {};
+    let setReviewKey = '';
+    if (values.consent.coach_review === true) {
+      const fresh = this.#newReviewKey();
+      if (!isCoachReviewKey(fresh)) throw new InvalidValuesError('a review key must be a random UUID');
+      names['#reviewKey'] = COACH_REVIEW_KEY_ATTRIBUTE;
+      reviewKey[':reviewKey'] = fresh;
+      setReviewKey = ', #reviewKey = if_not_exists(#reviewKey, :reviewKey)';
+    }
     try {
       await this.#transactAs(user, [
         {
           Update: {
             TableName: this.#table,
             Key: key,
-            UpdateExpression: 'SET #type = :type, #values = :values, updatedAt = :now, createdAt = if_not_exists(createdAt, :now)',
+            UpdateExpression: `SET #type = :type, #values = :values, updatedAt = :now, createdAt = if_not_exists(createdAt, :now)${setReviewKey}`,
             ExpressionAttributeNames: names,
-            ExpressionAttributeValues: { ':type': ITEM_TYPE.profile, ':values': values, ':now': now, ...conditionValues },
+            ExpressionAttributeValues: { ':type': ITEM_TYPE.profile, ':values': values, ':now': now, ...conditionValues, ...reviewKey },
             ...(conditions.length === 0 ? {} : { ConditionExpression: conditions.join(' AND ') }),
           },
         },

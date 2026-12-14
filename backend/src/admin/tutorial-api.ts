@@ -12,6 +12,9 @@
 //   POST   /admin/tutorials/{method_id}/photos/{photo_id}/complete check, strip, store under tutorial/, set in the draft
 //   DELETE /admin/tutorials/{method_id}/steps/{step_id}/photo     unlink a step's photo in the draft (no object is deleted)
 //   DELETE /admin/tutorials/{method_id}/hero_photo                unlink the hero picture in the draft
+//   POST   /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal/dry_run  what withdrawing a published picture would change
+//   POST   /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal          withdraw it (M10-T26a, admin 0.11.0): the pointer goes,
+//                                                                               the app's picture route is 404, the object stays
 //
 // A photo goes to the staging key by the page's own presigned POST; on `complete` the server reads that object, checks that it
 // is a JPEG of at most 2048 pixels a side, strips all metadata with images/jpeg.ts, writes only the stripped copy to
@@ -46,6 +49,8 @@ import {
   TutorialRevisionSchema,
   TutorialStepIdSchema,
   TutorialTextRefusalSchema,
+  TutorialWithdrawalConfirmedSchema,
+  TutorialWithdrawalSchema,
 } from '../generated/admin.ts';
 import { jpegDimensions, stripJpeg } from '../images/jpeg.ts';
 import { MAX_TUTORIAL_PHOTO_EDGE, MAX_TUTORIAL_PICTURE_BYTES } from '../images/tutorial-photo-store.ts';
@@ -56,7 +61,7 @@ import { baselineOf, differenceOf, hasDifference, seedSteps, shownOf } from '../
 import { operatorFromEvent } from './operator.ts';
 
 /** What the routes need of the table: the admin side of the tutorial store. A fake of it is enough for the route tests. */
-export type TutorialAdminStore = Pick<TutorialStore, 'readMethod' | 'listMethods' | 'saveStep' | 'discardDraft' | 'dryRunPublish' | 'publish' | 'clearPhoto' | 'issueUpload' | 'findUpload' | 'completeUpload'>;
+export type TutorialAdminStore = Pick<TutorialStore, 'readMethod' | 'listMethods' | 'saveStep' | 'discardDraft' | 'dryRunPublish' | 'publish' | 'clearPhoto' | 'issueUpload' | 'findUpload' | 'completeUpload' | 'dryRunWithdrawPicture' | 'withdrawPicture'>;
 
 export interface AdminTutorialDependencies {
   readonly store: TutorialAdminStore;
@@ -294,6 +299,32 @@ async function removeHeroPhoto({ event, deps, operator, params }: RouteContext):
   return written.kind === 'ok' ? reply(AdminTutorialMethodSchema, methodBody(written.method)) : conflict('TutorialRevisionStale');
 }
 
+// ---- withdrawing a published picture (M10-T26a) ----
+
+async function withdrawDryRun({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
+  const method = methodParam(params[0]);
+  const photoId = photoIdParam(params[1]);
+  if (method === undefined || photoId === undefined || parseQuery(event, []) === undefined) return bad();
+  const body = parseJsonBody(event, TutorialWithdrawalSchema);
+  if (body === undefined) return bad();
+  const result = await deps.store.dryRunWithdrawPicture(operator, method, photoId, body.expected_revision);
+  if (result.kind === 'not_found') return notFound();
+  if (result.kind === 'refused') return conflict('TutorialRevisionStale');
+  return reply(DryRunSchema, { confirmation_id: result.confirmationId, expires_at: result.expiresAt, effect: result.effect });
+}
+
+async function withdraw({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
+  const method = methodParam(params[0]);
+  const photoId = photoIdParam(params[1]);
+  if (method === undefined || photoId === undefined || parseQuery(event, []) === undefined) return bad();
+  const body = parseJsonBody(event, TutorialWithdrawalConfirmedSchema);
+  if (body === undefined) return bad();
+  const result = await deps.store.withdrawPicture(operator, method, photoId, body.expected_revision, body.confirmation_id);
+  if (result.kind === 'not_found') return notFound();
+  if (result.kind === 'refused') return conflict('TutorialWithdrawRefused');
+  return reply(AppliedSchema, { audit_id: result.auditId });
+}
+
 interface Route {
   readonly operation: string;
   readonly method: 'GET' | 'PUT' | 'POST' | 'DELETE';
@@ -314,6 +345,8 @@ const ROUTES: readonly Route[] = [
   { operation: 'adminCompleteTutorialPhoto', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/photos/${PART}/complete$`), handle: completePhoto },
   { operation: 'adminRemoveTutorialStepPhoto', method: 'DELETE', pattern: new RegExp(`^/admin/tutorials/${PART}/steps/${PART}/photo$`), handle: removeStepPhoto },
   { operation: 'adminRemoveTutorialHeroPhoto', method: 'DELETE', pattern: new RegExp(`^/admin/tutorials/${PART}/hero_photo$`), handle: removeHeroPhoto },
+  { operation: 'adminWithdrawTutorialPictureDryRun', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/pictures/${PART}/withdrawal/dry_run$`), handle: withdrawDryRun },
+  { operation: 'adminWithdrawTutorialPicture', method: 'POST', pattern: new RegExp(`^/admin/tutorials/${PART}/pictures/${PART}/withdrawal$`), handle: withdraw },
 ];
 
 /** The routes' operation ids, for the structural tests. */

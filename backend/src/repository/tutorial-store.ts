@@ -11,9 +11,11 @@
 // - `TUTORIALS` / `REVISION`: the one global counter. Every publish adds one; the method's revision is the counter value
 //   at its publish, so a method's revision names exactly one publish.
 // - `TUTORIAL_PICTURE#<photoId>` / `META`: written at publish for each picture the revision references first; the app's
-//   picture route serves only ids that have one. It is never removed (a picture a later revision dropped still answers).
+//   picture route serves only ids that have one. A picture a later revision dropped still answers, until the operator
+//   withdraws it (M10-T26a): the withdrawal deletes this item, and only the withdrawal does.
 // - `TUTORIAL_UPLOAD#<photoId>` / `META`: the method and step an upload target was issued for, and its state.
-// - `TUTORIAL_CONFIRM#<id>` / `META`: the dry run of a publish (10 minutes, single use, TTL).
+// - `TUTORIAL_CONFIRM#<id>` / `META`: the dry run of a publish or of a picture withdrawal (10 minutes, single use, TTL). A
+//   withdrawal's carries `action: withdraw_picture` and the photo id; a publish's has no action. Neither is accepted for the other.
 //
 // The methods and the steps come from contracts/reference (src/tutorials/reference.ts). A method outside that file, or
 // a step outside the method's list, has no item and no way in: the store refuses before it builds a key. A published
@@ -82,6 +84,19 @@ const UploadItem = z.looseObject({
   step_id: TutorialStepIdSchema.optional(),
   state: z.enum(['pending', 'complete']),
 });
+/** The action a withdrawal's confirmation names; a publish's confirmation names none. */
+const WITHDRAW_ACTION = 'withdraw_picture';
+const PictureItem = z.looseObject({ photo_id: IdSchema, method_id: TutorialMethodIdSchema });
+const WithdrawConfirmationItem = z.looseObject({
+  action: z.literal(WITHDRAW_ACTION),
+  operator_id: z.string(),
+  method_id: TutorialMethodIdSchema,
+  photo_id: IdSchema,
+  expected_revision: z.int().min(0),
+  /** The draft's version at the dry run; 0 when there was no draft. */
+  draft_version: z.int().min(0),
+  expires_at_ms: z.int(),
+});
 const ConfirmationItem = z.looseObject({
   operator_id: z.string(),
   method_id: TutorialMethodIdSchema,
@@ -146,6 +161,21 @@ export type PublishApplied =
   | { readonly kind: 'not_found' }
   | { readonly kind: 'refused' };
 
+/** The dry run of a picture withdrawal (M10-T26a). */
+export type WithdrawDryRun =
+  | { readonly kind: 'ok'; readonly confirmationId: string; readonly expiresAt: string; readonly effect: Effect }
+  /** An unknown method, or the picture is not a published picture of this method (never published, already withdrawn, another method's). */
+  | { readonly kind: 'not_found' }
+  /** The revision is stale. */
+  | { readonly kind: 'refused' };
+
+export type WithdrawApplied =
+  /** `revision` is the method's new published revision when the published state changed, else undefined. */
+  | { readonly kind: 'ok'; readonly auditId: string; readonly revision?: number | undefined }
+  | { readonly kind: 'not_found' }
+  /** A refused confirmation, a stale revision, or the published state or the draft changed after the dry run. */
+  | { readonly kind: 'refused' };
+
 /** What the admin tutorial routes need of the table. A fake of it is enough for the route tests. */
 export interface TutorialAdminStore {
   /** Undefined for a method that is not in the reference file. */
@@ -161,6 +191,8 @@ export interface TutorialAdminStore {
   completeUpload(operator: string, method: string, photoId: string): Promise<TutorialWrite>;
   dryRunPublish(operator: string, method: string, expectedRevision: number): Promise<PublishDryRun>;
   publish(operator: string, method: string, expectedRevision: number, confirmationId: string): Promise<PublishApplied>;
+  dryRunWithdrawPicture(operator: string, method: string, photoId: string, expectedRevision: number): Promise<WithdrawDryRun>;
+  withdrawPicture(operator: string, method: string, photoId: string, expectedRevision: number, confirmationId: string): Promise<WithdrawApplied>;
 }
 
 /** What the app routes need of the table (src/api/tutorials.ts). */
@@ -522,6 +554,8 @@ export class TutorialStore implements TutorialAdminStore, TutorialReadStore {
       if (read === undefined) return { kind: 'not_found' };
       const confirmation = await this.#get(tutorialConfirmationKey(confirmationId));
       let confirmed: z.infer<typeof ConfirmationItem> | undefined;
+      // A withdrawal's confirmation is never one of a publish.
+      if (confirmation?.action !== undefined) return { kind: 'refused' };
       if (confirmation !== undefined) {
         const parsed = ConfirmationItem.safeParse(confirmation);
         if (!parsed.success) throw new CorruptItemError('stored tutorial confirmation is invalid');
@@ -551,8 +585,8 @@ export class TutorialStore implements TutorialAdminStore, TutorialReadStore {
           Delete: {
             TableName: this.#table,
             Key: tutorialConfirmationKey(confirmationId),
-            ConditionExpression: 'attribute_exists(pk) AND #operator = :operator AND #method = :method AND #expires > :now',
-            ExpressionAttributeNames: { '#operator': 'operator_id', '#method': 'method_id', '#expires': 'expires_at_ms' },
+            ConditionExpression: 'attribute_exists(pk) AND attribute_not_exists(#action) AND #operator = :operator AND #method = :method AND #expires > :now',
+            ExpressionAttributeNames: { '#action': 'action', '#operator': 'operator_id', '#method': 'method_id', '#expires': 'expires_at_ms' },
             ExpressionAttributeValues: { ':operator': operator, ':method': method, ':now': now.getTime() },
           },
         },
@@ -589,6 +623,201 @@ export class TutorialStore implements TutorialAdminStore, TutorialReadStore {
       // A transaction that fails here either lost to another publish (the counter moved: read again) or to a change of the
       // draft or the confirmation (the next read refuses).
       if (await this.#commit(items)) return { kind: 'ok', auditId: record.audit_id, revision };
+    }
+    return { kind: 'refused' };
+  }
+
+  // ---- withdrawing a published picture (M10-T26a) ----
+
+  /** The method the picture's reverse pointer names, or undefined when there is none. */
+  async #pictureMethod(photoId: string): Promise<string | undefined> {
+    if (!IdSchema.safeParse(photoId).success) return undefined;
+    const item = await this.#get(tutorialPictureKey(photoId));
+    if (item === undefined) return undefined;
+    const parsed = PictureItem.safeParse(item);
+    if (!parsed.success || parsed.data.photo_id !== photoId) throw new CorruptItemError('stored tutorial picture is invalid');
+    return parsed.data.method_id;
+  }
+
+  /**
+   * What a withdrawal changes, from what was read: the published state and the draft without the picture (undefined when
+   * they do not show it), and the counts. Pure.
+   */
+  #withdrawalOf(read: MethodTutorial, photoId: string): {
+    readonly published?: { readonly heroPhotoId?: string; readonly steps: readonly TutorialStepState[] } | undefined;
+    readonly draft?: { readonly heroPhotoId?: string; readonly steps: readonly TutorialStepState[] } | undefined;
+    readonly photosChanged: number;
+    readonly heroChanged: number;
+    readonly references: number;
+  } {
+    const without = (state: { readonly heroPhotoId?: string; readonly steps: readonly TutorialStepState[] }): { readonly state: { readonly heroPhotoId?: string; readonly steps: readonly TutorialStepState[] }; readonly steps: number; readonly hero: number } => {
+      const steps = state.steps.filter((step) => step.photoId === photoId).length;
+      const hero = state.heroPhotoId === photoId ? 1 : 0;
+      return {
+        state: {
+          ...(state.heroPhotoId === undefined || state.heroPhotoId === photoId ? {} : { heroPhotoId: state.heroPhotoId }),
+          steps: state.steps.map((step) => (step.photoId === photoId ? { stepId: step.stepId, textEn: step.textEn, textDe: step.textDe } : step)),
+        },
+        steps,
+        hero,
+      };
+    };
+    const published = read.published === undefined ? undefined : without(read.published);
+    const draft = read.draft === undefined ? undefined : without(read.draft);
+    const publishedShows = published !== undefined && published.steps + published.hero > 0;
+    const draftShows = draft !== undefined && draft.steps + draft.hero > 0;
+    return {
+      published: publishedShows ? published.state : undefined,
+      draft: draftShows ? draft.state : undefined,
+      photosChanged: publishedShows ? published.steps : 0,
+      heroChanged: publishedShows ? published.hero : 0,
+      references: (published?.steps ?? 0) + (published?.hero ?? 0) + (draft?.steps ?? 0) + (draft?.hero ?? 0),
+    };
+  }
+
+  public async dryRunWithdrawPicture(operator: string, method: string, photoId: string, expectedRevision: number): Promise<WithdrawDryRun> {
+    const read = await this.#read(method);
+    if (read === undefined) return { kind: 'not_found' };
+    if ((await this.#pictureMethod(photoId)) !== method) return { kind: 'not_found' };
+    if (expectedRevision !== (read.published?.revision ?? 0)) return { kind: 'refused' };
+    const change = this.#withdrawalOf(read, photoId);
+    const counter = change.published === undefined ? undefined : await this.#counter();
+    const now = this.#now();
+    const confirmationId = newUlid(now.getTime());
+    const expiresAtMs = now.getTime() + TUTORIAL_CONFIRMATION_TTL_MS;
+    const item: Item = {
+      ...tutorialConfirmationKey(confirmationId),
+      type: ITEM_TYPE.confirmation,
+      action: WITHDRAW_ACTION,
+      operator_id: operator,
+      method_id: method,
+      photo_id: photoId,
+      expected_revision: expectedRevision,
+      draft_version: read.draft?.version ?? 0,
+      expires_at_ms: expiresAtMs,
+      expires_at: Math.floor(expiresAtMs / 1000) + CONFIRMATION_GRACE_SECONDS,
+    };
+    if (!(await this.#commit([{ Put: { TableName: this.#table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } }]))) throw new WriteConflictError('the confirmation id was taken');
+    return {
+      kind: 'ok',
+      confirmationId,
+      expiresAt: new Date(expiresAtMs).toISOString(),
+      // Counts only: the pointer, plus the published item and the draft when they show the picture.
+      effect: {
+        items_affected: 1 + (change.published === undefined ? 0 : 1) + (change.draft === undefined ? 0 : 1),
+        photos_changed: change.photosChanged,
+        heroes_changed: change.heroChanged,
+        ...(counter === undefined ? {} : { to_revision: counter + 1 }),
+      },
+    };
+  }
+
+  /**
+   * Withdraws one published picture in one transaction: deletes its reverse pointer (so the app's picture route is 404),
+   * writes the method's next published revision without it when the published state still shows it (a new revision copy and
+   * the counter up by one, so the ETag of GET /tutorials moves), and takes it out of the draft (moved onto the new revision
+   * when it was based on the one replaced). The object in the bucket stays. The id is never published again: the draft no
+   * longer holds it and its upload is complete, so no route can set it again.
+   */
+  public async withdrawPicture(operator: string, method: string, photoId: string, expectedRevision: number, confirmationId: string): Promise<WithdrawApplied> {
+    if (!IdSchema.safeParse(confirmationId).success) return { kind: 'refused' };
+    for (let attempt = 1; attempt <= ATTEMPTS; attempt += 1) {
+      const read = await this.#read(method);
+      if (read === undefined) return { kind: 'not_found' };
+      if ((await this.#pictureMethod(photoId)) !== method) return { kind: 'not_found' };
+      const stored = await this.#get(tutorialConfirmationKey(confirmationId));
+      const parsed = stored === undefined ? undefined : WithdrawConfirmationItem.safeParse(stored);
+      // A publish's confirmation (no action) is not one of a withdrawal.
+      if (parsed?.success !== true) return { kind: 'refused' };
+      const confirmed = parsed.data;
+      const now = this.#now();
+      const revision = read.published?.revision ?? 0;
+      const draftVersion = read.draft?.version ?? 0;
+      if (
+        confirmed.operator_id !== operator ||
+        confirmed.method_id !== method ||
+        confirmed.photo_id !== photoId ||
+        confirmed.expected_revision !== expectedRevision ||
+        confirmed.expires_at_ms <= now.getTime() ||
+        expectedRevision !== revision ||
+        confirmed.draft_version !== draftVersion
+      ) {
+        return { kind: 'refused' };
+      }
+
+      const change = this.#withdrawalOf(read, photoId);
+      const counter = change.published === undefined ? undefined : await this.#counter();
+      const next = counter === undefined ? undefined : counter + 1;
+      const record = this.#audit(operator, method, 'tutorial_picture_withdrawn', { applied: change.references });
+      const items: Item[] = [
+        {
+          Delete: {
+            TableName: this.#table,
+            Key: tutorialConfirmationKey(confirmationId),
+            ConditionExpression: 'attribute_exists(pk) AND #action = :action AND #operator = :operator AND #method = :method AND #photo = :photo AND #expires > :now',
+            ExpressionAttributeNames: { '#action': 'action', '#operator': 'operator_id', '#method': 'method_id', '#photo': 'photo_id', '#expires': 'expires_at_ms' },
+            ExpressionAttributeValues: { ':action': WITHDRAW_ACTION, ':operator': operator, ':method': method, ':photo': photoId, ':now': now.getTime() },
+          },
+        },
+        // The pointer: the app's picture route answers 404 from now on.
+        { Delete: { TableName: this.#table, Key: tutorialPictureKey(photoId), ConditionExpression: 'attribute_exists(pk) AND #method = :method', ExpressionAttributeNames: { '#method': 'method_id' }, ExpressionAttributeValues: { ':method': method } } },
+      ];
+      if (change.published === undefined || counter === undefined || next === undefined) {
+        // Only an older revision showed it: the published state must still be the one confirmed.
+        items.push(this.#publishedIs(method, revision));
+      } else {
+        const body = {
+          method_id: method,
+          revision: next,
+          published_at: now.toISOString(),
+          ...(change.published.heroPhotoId === undefined ? {} : { hero_photo_id: change.published.heroPhotoId }),
+          steps: change.published.steps.map(recordOf),
+        };
+        items.push(
+          { Put: { TableName: this.#table, Item: { ...tutorialPublishedKey(method), type: ITEM_TYPE.published, ...body }, ConditionExpression: '#revision = :revision', ExpressionAttributeNames: { '#revision': 'revision' }, ExpressionAttributeValues: { ':revision': revision } } },
+          { Put: { TableName: this.#table, Item: { ...tutorialRevisionKey(method, next), type: ITEM_TYPE.revision, ...body }, ConditionExpression: 'attribute_not_exists(pk)' } },
+          {
+            Put: {
+              TableName: this.#table,
+              Item: { ...tutorialCounterKey(), type: ITEM_TYPE.counter, value: next },
+              ...(counter === 0
+                ? { ConditionExpression: 'attribute_not_exists(pk)' }
+                : { ConditionExpression: '#value = :value', ExpressionAttributeNames: { '#value': 'value' }, ExpressionAttributeValues: { ':value': counter } }),
+            },
+          },
+        );
+      }
+      const { draft } = read;
+      const rebase = draft !== undefined && next !== undefined && draft.baseRevision === revision;
+      if (draft === undefined) {
+        items.push({ ConditionCheck: { TableName: this.#table, Key: tutorialDraftKey(method), ConditionExpression: 'attribute_not_exists(pk)' } });
+      } else if (change.draft === undefined && !rebase) {
+        items.push({ ConditionCheck: { TableName: this.#table, Key: tutorialDraftKey(method), ConditionExpression: '#version = :version', ExpressionAttributeNames: { '#version': 'version' }, ExpressionAttributeValues: { ':version': draft.version } } });
+      } else {
+        const state = change.draft ?? draft;
+        items.push({
+          Put: {
+            TableName: this.#table,
+            Item: {
+              ...tutorialDraftKey(method),
+              type: ITEM_TYPE.draft,
+              method_id: method,
+              base_revision: rebase ? next : draft.baseRevision,
+              version: draft.version + 1,
+              updated_at: record.at,
+              ...(state.heroPhotoId === undefined ? {} : { hero_photo_id: state.heroPhotoId }),
+              steps: state.steps.map(recordOf),
+            },
+            ConditionExpression: '#version = :version',
+            ExpressionAttributeNames: { '#version': 'version' },
+            ExpressionAttributeValues: { ':version': draft.version },
+          },
+        });
+      }
+      items.push(...this.#auditPuts(record));
+      // A failed transaction lost to a publish of another method (the counter moved: read again) or to a change of this
+      // method, its draft or the confirmation (the next read refuses).
+      if (await this.#commit(items)) return { kind: 'ok', auditId: record.audit_id, revision: next };
     }
     return { kind: 'refused' };
   }

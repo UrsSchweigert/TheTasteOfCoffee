@@ -147,6 +147,7 @@ export const DecisionSchema = z.enum([
   'tutorial_photo_removed',
   'tutorial_draft_discarded',
   'tutorial_published',
+  'tutorial_picture_withdrawn',
 ]);
 export type Decision = z.infer<typeof DecisionSchema>;
 
@@ -1300,6 +1301,17 @@ export const TutorialPublicationConfirmedSchema = z.strictObject({
 });
 export type TutorialPublicationConfirmed = z.infer<typeof TutorialPublicationConfirmedSchema>;
 
+export const TutorialWithdrawalSchema = z.strictObject({
+  expected_revision: TutorialRevisionSchema,
+});
+export type TutorialWithdrawal = z.infer<typeof TutorialWithdrawalSchema>;
+
+export const TutorialWithdrawalConfirmedSchema = z.strictObject({
+  expected_revision: TutorialRevisionSchema,
+  confirmation_id: ConfirmationIdSchema,
+});
+export type TutorialWithdrawalConfirmed = z.infer<typeof TutorialWithdrawalConfirmedSchema>;
+
 export const AdminTutorialSeedStepSchema = z.strictObject({
   step_id: TutorialStepIdSchema,
   safety: z.boolean(),
@@ -1543,6 +1555,8 @@ export const componentSchemas = {
   TutorialPhotoRequest: TutorialPhotoRequestSchema,
   TutorialPublication: TutorialPublicationSchema,
   TutorialPublicationConfirmed: TutorialPublicationConfirmedSchema,
+  TutorialWithdrawal: TutorialWithdrawalSchema,
+  TutorialWithdrawalConfirmed: TutorialWithdrawalConfirmedSchema,
   AdminTutorialSeedStep: AdminTutorialSeedStepSchema,
   AdminTutorialStep: AdminTutorialStepSchema,
   AdminTutorialPublished: AdminTutorialPublishedSchema,

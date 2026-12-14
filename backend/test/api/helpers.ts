@@ -8,6 +8,7 @@ import type { ApiEvent } from '../../src/api/http.ts';
 import { createApi } from '../../src/api/router.ts';
 import type { ApiDependencies, LogEntry } from '../../src/api/router.ts';
 import { userPk } from '../../src/repository/index.ts';
+import { FakeReviewRecords } from '../coach/fake-review.ts';
 import { verifiedUserId } from '../events.ts';
 import { FakeStore } from './fake-store.ts';
 
@@ -86,6 +87,7 @@ export function harness(overrides: Partial<Omit<ApiDependencies, 'store'>> & { s
     store,
     cursorSigner: () => Promise.resolve(signer),
     log: (entry) => logs.push(entry),
+    coachReview: new FakeReviewRecords(),
     ...overrides,
   });
   return {

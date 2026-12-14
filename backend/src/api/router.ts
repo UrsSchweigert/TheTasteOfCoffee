@@ -66,7 +66,8 @@
 // (M15-T7) The AI coach: POST /coach/explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
 // trial, with consent; refusals carry a CoachError body. Their log line adds the outcome code, the token counts
 // and the duration, never a prompt or an answer. A PUT /profile that sets `consent.coach_review` to false
-// deletes the session records (M15-T19's store, through `coachReview`).
+// deletes the session records and replaces the review key (M15-T19, through `coachReview`); DELETE /account
+// deletes them too.
 //
 // (M4-T35) Export, account deletion, a consent withdrawal and the two
 // subscription routes also write an audit record (src/audit/writer.ts), after
@@ -211,10 +212,10 @@ export interface ApiDependencies {
    */
   readonly coach?: CoachDependencies;
   /**
-   * The coach's session records (M15-T19): deleted when a PUT /profile sets `consent.coach_review` to false. Absent: no
-   * record store exists yet, so no record was ever written and there is nothing to delete.
+   * The coach's session records (M15-T19; ADR 0078 addendum section 7): deleted when a PUT /profile sets
+   * `consent.coach_review` to false and on DELETE /account. Required: an unwired store would silently skip a deletion.
    */
-  readonly coachReview?: CoachReviewRecords;
+  readonly coachReview: CoachReviewRecords;
   /** The label photo store in the photo bucket and its daily cap; absent without a usable PHOTO_BUCKET (both routes 500). */
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
@@ -783,7 +784,7 @@ const accountRoutes: Route[] = [
       const before = await consentBefore(deps, user, input);
       let outcome = await run(async () => json(200, await attempt(() => deps.store.putProfile(user, input), deps.retryDelayMs ?? jitteredDelay)));
       // Switching the coach review off deletes the session records at once (ADR 0078 addendum section 7; M15-T19 owns the store).
-      if (outcome.result.statusCode === 200 && input.consent.coach_review === false && deps.coachReview !== undefined) {
+      if (outcome.result.statusCode === 200 && input.consent.coach_review === false) {
         try {
           await deps.coachReview.deleteAllOf(user);
         } catch (error) {
@@ -823,7 +824,7 @@ const accountRoutes: Route[] = [
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       let outcome: Outcome;
       try {
-        outcome = await deleteAccount(deps.store, deps.accountDeletion, user, cognitoUsernameFromEvent(event));
+        outcome = await deleteAccount(deps.store, deps.accountDeletion, deps.coachReview, user, cognitoUsernameFromEvent(event));
       } catch (error) {
         outcome = failed(500, error);
       }
