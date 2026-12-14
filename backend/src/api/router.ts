@@ -1140,14 +1140,21 @@ function defaultLog(entry: LogEntry): void {
 }
 
 /**
- * Counts the request; true when it may go on. A failing counter write is logged (a fixed word, no ids
- * but the request id) and lets the request through (fail open): the limit never causes an outage.
+ * Counts the request; true when it may go on.
+ * - Over the limit: false (429).
+ * - The counter still conflicted with a parallel request of the same user after the repository's attempts
+ *   (WriteConflictError): false too. A burst of parallel requests is exactly what the limit is for, so it must
+ *   never pass uncounted; the 429 carries Retry-After and the app tries again.
+ * - A deleted account (AccountDeletedError): true, with its own fixed log word; the handler refuses it (401).
+ * - Any other failure (outage, throttling): fail open, logged as a fixed word; the limit never causes an outage.
  */
 async function countWrite(limit: WriteRateLimit, user: UserId, log: (entry: LogEntry) => void, requestId: string, operation: string): Promise<boolean> {
   try {
     return await limit.counter.countWrite(user, limit.perMinute);
   } catch (error) {
-    log({ operation, status: 0, request_id: requestId, error: error instanceof Error ? error.name : 'unknown', reason: 'write_rate_counter_failed' });
+    if (error instanceof WriteConflictError) return false;
+    const reason = error instanceof AccountDeletedError ? 'write_rate_account_deleted' : 'write_rate_counter_failed';
+    log({ operation, status: 0, request_id: requestId, error: error instanceof Error ? error.name : 'unknown', reason });
     return true;
   }
 }

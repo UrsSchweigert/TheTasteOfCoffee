@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { ROUTES } from '../../src/api/router.ts';
 import { DEFAULT_WRITE_RATE_LIMIT_PER_MINUTE, writeRateLimitFromEnv, writeRateRetryAfter } from '../../src/api/write-rate-limit.ts';
 import type { WriteRateCounter } from '../../src/api/write-rate-limit.ts';
-import { Repository, userPk } from '../../src/repository/index.ts';
+import { AccountDeletedError, Repository, WriteConflictError, userPk } from '../../src/repository/index.ts';
 import type { UserId } from '../../src/auth/user-id.ts';
 import { OPENAPI_FILE, parseOpenApi } from '../../scripts/codegen/paths.ts';
 import { verifiedUserId } from '../events.ts';
@@ -112,13 +112,39 @@ describe('write rate limit', () => {
     expect(writes).toBe(0);
   });
 
-  it('the repository repeats of a raced business write are not counted again (one counter write per request)', async () => {
+  it('a business write that raced and was repeated by the router counts once (one counter write per request)', async () => {
     const clock = { now: new Date(NOW) };
     let writes = 0;
     const counter: WriteRateCounter = { countWrite: () => ((writes += 1), Promise.resolve(true)) };
     const h = limited(100, counter, clock);
-    await h.call('POST', '/shelf', { json: shelfBody() });
+    const original = h.store.createShelfEntry.bind(h.store);
+    let raced = 0;
+    h.store.createShelfEntry = (user, input) => {
+      raced += 1;
+      return raced <= 2 ? Promise.reject(new WriteConflictError('raced')) : original(user, input);
+    };
+    const response = await h.call('POST', '/shelf', { json: shelfBody() });
+    expect(response.status).toBe(201);
+    expect(raced).toBe(3);
     expect(writes).toBe(1);
+  });
+
+  it('when the counter keeps conflicting with parallel requests the route answers 429 with Retry-After and never passes uncounted', async () => {
+    const clock = { now: new Date(NOW) };
+    const h = limited(100, { countWrite: () => Promise.reject(new WriteConflictError('conflict')) }, clock);
+    const response = await h.call('POST', '/shelf', { json: shelfBody() });
+    expect(response.status).toBe(429);
+    expect(response.result.headers?.['retry-after']).toBe('50');
+    expect(((await h.call('GET', '/shelf')).body as { items: unknown[] }).items).toHaveLength(0);
+  });
+
+  it('a deleted account is not limited and not logged as a counter failure; the handler refuses it', async () => {
+    const clock = { now: new Date(NOW) };
+    const h = limited(100, { countWrite: () => Promise.reject(new AccountDeletedError('deleted')) }, clock);
+    const response = await h.call('POST', '/shelf', { json: shelfBody() });
+    expect(response.status).not.toBe(429);
+    expect(h.logs.some((entry) => entry.reason === 'write_rate_counter_failed')).toBe(false);
+    expect(h.logs.some((entry) => entry.reason === 'write_rate_account_deleted')).toBe(true);
   });
 
   it('DELETE /account is never limited', async () => {
