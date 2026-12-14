@@ -108,8 +108,10 @@ describe('the entitlement (paid only, no give-to-get)', () => {
     expect(response.body).toEqual({ status: 'ok', items: [{ bean_id: bean(1), overall: 4.3 }] });
   });
 
-  it('a bad query is 400 before the entitlement, and an entitled call is not affected by the caller having no data of their own', async () => {
+  it('the entitlement comes before the query check (M19-T18): a free caller gets 403, a paid one 400, and nothing is read from the table', async () => {
     const w = world();
+    expect((await w.get('origin=atlantis')).status).toBe(403);
+    w.entitle('trial');
     expect((await w.get('origin=atlantis')).status).toBe(400);
     expect(w.table.queryCalls).toBe(0);
   });

@@ -3,7 +3,7 @@
 //
 // A phone reports whether the bag look of a coffee's picture worked: `good` or
 // `poor`. Order of checks:
-// 1. Paid (requirePaid, ADR 0093): 403 entitlement_required before anything else.
+// 1. Paid (ADR 0093): the router's central check (route flag `paid`) answers 403 entitlement_required before this runs.
 // 2. The coffee is known to the server (its flag, 24-hour cache or way back; no
 //    source call): 404 otherwise.
 // 3. The account's reports of the UTC day are below LOOK_REPORT_DAILY_CAP: 429
@@ -23,8 +23,6 @@ import type { HighlightQuality, HighlightStore } from '../repository/coffeedb-st
 import { WriteConflictError } from '../repository/errors.ts';
 import type { PickFlowOutcome } from './catalogue-coffees.ts';
 import { empty } from './http.ts';
-import { requirePaid } from './paid.ts';
-import type { ApiStore } from './resources.ts';
 
 /** Reports per account and UTC day by default (the contract's 30); LOOK_REPORT_DAILY_CAP sets another value (config.ts, M7-T156). */
 export const LOOK_REPORT_DAILY_CAP = 30;
@@ -39,7 +37,6 @@ export type LookResultStore = HighlightStore & {
 export type RaceRetry = <T>(call: () => Promise<T>) => Promise<T>;
 
 export async function putLookResult(
-  profiles: Pick<ApiStore, 'getProfileRecord'>,
   store: LookResultStore | undefined,
   user: UserId,
   catalogueCoffeeId: string,
@@ -48,8 +45,6 @@ export async function putLookResult(
   dailyCap: number = LOOK_REPORT_DAILY_CAP,
   retry: RaceRetry = (call) => call(),
 ): Promise<PickFlowOutcome> {
-  const denied = await requirePaid(profiles, user, now);
-  if (denied !== undefined) return denied;
   if (store === undefined) return { result: empty(404), error: 'LookReportsOff' };
   const existing = await store.readHighlightFlag(catalogueCoffeeId);
   const source = existing === undefined ? await highlightSourceOf(store, catalogueCoffeeId) : undefined;

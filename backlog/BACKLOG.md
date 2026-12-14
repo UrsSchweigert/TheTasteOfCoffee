@@ -10668,7 +10668,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - No generated code changes besides what regeneration produces; `npm test` in `contracts/` passes.
 
 ### M19-T18 Backend: a `paid` flag on each route and one central check
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: alone (backend, right after its contract task)
 - depends: M19-T17
