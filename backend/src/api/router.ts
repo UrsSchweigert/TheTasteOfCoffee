@@ -124,7 +124,6 @@ import {
   postSubscriptionTransaction,
 } from './subscription.ts';
 import type { SubscriptionConfig, SubscriptionOutcome, SubscriptionStore } from './subscription.ts';
-import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { BarcodeParameterSchema, createBean, getBean, getBeanRecord, lookupBarcode, parseBeanCreate } from './catalogue.ts';
 import {
   CoffeeDbCallerCapError,
@@ -140,6 +139,7 @@ import {
 import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
 import { getCatalogueDaily } from './catalogue-daily.ts';
 import { LOOK_CANDIDATE_DEFAULT, LOOK_CANDIDATE_MAX } from '../coffeedb/daily.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { putLookResult } from './look-result.ts';
 import { ENTITLEMENT_REQUIRED, requirePaid } from './paid.ts';
 import type { LookResultStore } from './look-result.ts';

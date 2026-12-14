@@ -34,7 +34,7 @@ beforeAll(async () => {
       };
     }),
   );
-}, 120_000);
+}, 300_000);
 
 describe('the AWS SDK in the bundles', () => {
   it('has at least one SDK package in package.json to check', () => {

@@ -72,11 +72,11 @@ import { InvalidCursorError } from '../repository/errors.ts';
 import type { AnalysisStore } from '../repository/analysis-repository.ts';
 import type { CaptureStore } from '../repository/capture-repository.ts';
 import type { Repository } from '../repository/repository.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import type { AnalysisService } from './analysis/runner.ts';
 import { checkedEan } from './gs1.ts';
 import type { NearbyShopsLookup } from './nearby-shops.ts';
 import { operatorFromEvent } from './operator.ts';
-import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 
 /** The two reads of the barcode lookup: a bean with the code, and an Open Food Facts hit already cached. Nothing else. */
 export type BarcodeCaches = Pick<Repository, 'getBeanByBarcode' | 'getOpenFoodFactsCache'>;

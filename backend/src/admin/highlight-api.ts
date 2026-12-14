@@ -29,8 +29,8 @@ import { AdminHighlightPoolItemSchema, AdminHighlightPoolPageSchema, CursorSchem
 import type { HighlightFlag, HighlightStore } from '../repository/coffeedb-store.ts';
 import { decodeCursor, encodeCursor } from '../repository/cursor.ts';
 import { InvalidCursorError } from '../repository/errors.ts';
-import { operatorFromEvent } from './operator.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
+import { operatorFromEvent } from './operator.ts';
 
 export interface AdminHighlightDependencies {
   readonly store: HighlightStore;

@@ -11319,3 +11319,13 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: owner decision 2026-12-14
 - acceptance:
   - The full UI suite is green on the merged `main`; the result and the time are noted here and in `docs/design/quality-plan-2026-12.md`; a failure becomes a GitHub issue and a fix task before any build is requested.
+
+### M19-T88 Ops: measure the cold start after the SDK bundle (ADR 0099)
+- status: todo
+- owner: lead / infra-engineer
+- batch: alone (needs a dev deploy)
+- depends: M19-T26
+- needs: a dev deploy of the merged branch (ADR 0054); no prod.
+- implements: ADR 0099 "Cold start: not measured here"
+- acceptance:
+  - `Init Duration` of a cold `cupmark-dev-api` and `cupmark-dev-nightly-aggregates` invocation is read from the REPORT line before (the previous deploy) and after the SDK bundle, and the numbers are written into ADR 0099; the heap of the pictures function before a picture is decoded is checked against the constant in `backend/src/pictures/image.ts`. If the api init time is more than 100 ms worse, ADR 0099 is reopened (lazy `import()` of the rarely used clients).

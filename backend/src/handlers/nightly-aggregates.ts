@@ -28,7 +28,7 @@ import { NIGHTLY_RULE_VERSION, createAudit } from '../audit/writer.ts';
 import type { Audit } from '../audit/writer.ts';
 import { REASON_IDS } from '../generated/aggregation.ts';
 import { AggregateRepository, AuditRepository } from '../repository/index.ts';
-import { DEFAULT_SCAN_SEGMENTS } from '../repository/scan.ts';
+import { DEFAULT_SCAN_SEGMENTS, MAX_SCAN_SEGMENTS } from '../repository/scan.ts';
 import type { ExistingAggregates, ScanAndRebuild, WriteReport } from '../repository/index.ts';
 
 /**
@@ -45,10 +45,10 @@ const TABLE_NAME_VARIABLE = 'TABLE_NAME';
 /** Environment variable with the number of parallel Scan segments (infra/src/config.ts NIGHTLY_SCAN_SEGMENTS). */
 const SEGMENTS_VARIABLE = 'SCAN_SEGMENTS';
 
-/** The segment count from the environment: a whole number from 1 to 32, else the default. */
+/** The segment count from the environment: a whole number from 1 to MAX_SCAN_SEGMENTS, else the default. */
 export function segmentsFromEnvironment(value: string | undefined): number {
   const n = value !== undefined && /^[0-9]{1,2}$/.test(value) ? Number(value) : Number.NaN;
-  return Number.isInteger(n) && n >= 1 && n <= 32 ? n : DEFAULT_SCAN_SEGMENTS;
+  return Number.isInteger(n) && n >= 1 && n <= MAX_SCAN_SEGMENTS ? n : DEFAULT_SCAN_SEGMENTS;
 }
 
 /** The SDK client of the job, with the retry attempts for throttled Scan pages. */

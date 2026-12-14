@@ -2,7 +2,7 @@
 
 - Status: accepted (lead, ADR 0014; recommended by the assessment, item C9)
 - Date: 2026-12-14
-- Decided by: lead, task M19-T26 (batch `q-backend-1b`)
+- Decided by: lead, task M19-T26 (batch `q-backend-1`)
 
 ## Context
 

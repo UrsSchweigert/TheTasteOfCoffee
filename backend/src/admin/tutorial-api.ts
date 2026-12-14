@@ -58,8 +58,8 @@ import type { TutorialPhotoStore } from '../images/tutorial-photo-store.ts';
 import type { TutorialStore } from '../repository/tutorial-store.ts';
 import type { MethodTutorial } from '../tutorials/state.ts';
 import { baselineOf, differenceOf, hasDifference, seedSteps, shownOf } from '../tutorials/state.ts';
-import { operatorFromEvent } from './operator.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
+import { operatorFromEvent } from './operator.ts';
 
 /** What the routes need of the table: the admin side of the tutorial store. A fake of it is enough for the route tests. */
 export type TutorialAdminStore = Pick<TutorialStore, 'readMethod' | 'listMethods' | 'saveStep' | 'discardDraft' | 'dryRunPublish' | 'publish' | 'clearPhoto' | 'issueUpload' | 'findUpload' | 'completeUpload' | 'dryRunWithdrawPicture' | 'withdrawPicture'>;

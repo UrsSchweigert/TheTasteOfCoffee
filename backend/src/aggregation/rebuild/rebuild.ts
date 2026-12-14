@@ -143,6 +143,7 @@ export class Rebuilder {
   readonly #methodBuilders = new Map<string, MethodBuilder>();
   readonly #bandBuilders = new Map<string, { beanId: string; band: PriceBand; builder: ItemBuilder }>();
   readonly #users = new Set<string>();
+  readonly #added = new Set<string>();
   readonly #reasons = Object.fromEntries(REASON_IDS.map((id) => [id, 0])) as Record<ReasonId, number>;
   #brewsSeen = 0;
   #brewsCounted = 0;
@@ -157,6 +158,9 @@ export class Rebuilder {
   /** Judges, weighs and adds one user. A user must be added once, with every item of the partition. */
   public addUser(user: RebuildUser): void {
     const { userId } = user;
+    // One user is one partition: added twice, the halves would each be judged alone.
+    if (this.#added.has(userId)) throw new RebuildInputError('a user was added twice');
+    this.#added.add(userId);
     const decoded: Decoded[] = user.brews.map((brew) => ({
       userId,
       brew,

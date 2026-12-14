@@ -16,10 +16,10 @@ import { IdSchema, TutorialETagSchema, TutorialsSchema } from '../generated/cont
 import type { TutorialPictureReader } from '../images/tutorial-photo-store.ts';
 import type { TutorialReadStore } from '../repository/tutorial-store.ts';
 import { TUTORIAL_CONTRACT_VERSION, TUTORIAL_METHODS } from '../tutorials/reference.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { CATALOGUE_IMAGE_HEADERS } from './catalogue-images.ts';
 import { empty } from './http.ts';
 import type { ApiEvent, ApiResult } from './http.ts';
-import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 
 export interface TutorialsDependencies {
   readonly store: TutorialReadStore;

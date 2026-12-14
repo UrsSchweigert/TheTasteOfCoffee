@@ -197,6 +197,8 @@ export async function scanForRebuild(client: DynamoDBDocumentClient, tableName: 
 
 /** Number of parallel Scan segments of the nightly job (`NIGHTLY_SCAN_SEGMENTS`, infra/src/config.ts). */
 export const DEFAULT_SCAN_SEGMENTS = 4;
+/** The most segments a run may use (the handler accepts the same range). */
+export const MAX_SCAN_SEGMENTS = 32;
 
 export interface ScanAndRebuildOptions {
   readonly pageSize?: number;
@@ -233,18 +235,19 @@ interface Partition {
  * raters, not on the number of brews.
  *
  * Fail closed: the first page error, undecodable item or rebuild error stops
- * every segment and throws; nothing is returned. A partition that shows up again
- * after it was finished (it would be counted twice) is a corrupt read and fails
- * the run.
+ * every segment and throws; nothing is returned. A partition key that is opened a second time, by the
+ * same or by another segment (it would be judged in two halves), is a corrupt read
+ * and fails the run.
  */
 export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: string, options: ScanAndRebuildOptions): Promise<ScanAndRebuild> {
   const pageSize = options.pageSize ?? SCAN_PAGE_SIZE;
   const segments = options.segments ?? DEFAULT_SCAN_SEGMENTS;
-  if (!Number.isInteger(segments) || segments < 1 || segments > 1_000_000) throw new RangeError('the number of scan segments is not valid');
+  if (!Number.isInteger(segments) || segments < 1 || segments > MAX_SCAN_SEGMENTS) throw new RangeError('the number of scan segments is not valid');
   const rebuilder = new Rebuilder(options.runTimeMs);
   const beans: Bean[] = [];
   const found = new FoundCollector();
-  const finished = new Set<string>();
+  /** Every partition key any segment has opened (open or finished). A key can be opened once: a second opening, in the same or another segment, means it would be judged in two halves. */
+  const claimed = new Set<string>();
   let itemsScanned = 0;
   let retained = 0;
   let peak = 0;
@@ -253,7 +256,6 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
   const finish = (partition: Partition): void => {
     rebuilder.addUser({ userId: partition.userId, brews: partition.brews, shelfEntries: partition.shelfEntries, consent: partition.consent });
     retained -= partition.brews.length;
-    finished.add(partition.pk);
   };
 
   const readSegment = async (segment: number): Promise<void> => {
@@ -279,7 +281,8 @@ export async function scanAndRebuild(client: DynamoDBDocumentClient, tableName: 
         let partition = current;
         if (partition?.pk !== scanned.pk) {
           if (partition !== undefined) finish(partition);
-          if (finished.has(scanned.pk)) throw new CorruptItemError('a scanned partition was read in two parts');
+          if (claimed.has(scanned.pk)) throw new CorruptItemError('a scanned partition was read in two parts');
+          claimed.add(scanned.pk);
           partition = { pk: scanned.pk, userId: userOf(scanned.pk), brews: [], shelfEntries: [], consent: undefined };
           current = partition;
         }

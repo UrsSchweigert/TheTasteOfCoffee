@@ -55,8 +55,8 @@ import {
   ThresholdChangeSchema,
 } from '../generated/admin.ts';
 import type { AdminAction, AdminWriteStore, ApplyResult, Binding, DryRunResult } from '../repository/admin-write-repository.ts';
-import { operatorFromEvent } from './operator.ts';
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
+import { operatorFromEvent } from './operator.ts';
 
 export interface AdminWriteDependencies {
   readonly store: AdminWriteStore;

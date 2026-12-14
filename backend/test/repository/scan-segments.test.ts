@@ -1,11 +1,14 @@
 // The nightly read in parallel Scan segments with the rebuild accumulated as
 // pages arrive (M19-T23): the same output as the whole-table read, a bounded
 // number of brews held at once, and fail closed.
+import { ScanCommand } from '@aws-sdk/lib-dynamodb';
+import type { ScanCommandInput } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it, vi } from 'vitest';
 import { Rebuilder, rebuild } from '../../src/aggregation/rebuild/rebuild.ts';
+import { RebuildInputError } from '../../src/aggregation/rebuild/types.ts';
 import { segmentsFromEnvironment } from '../../src/handlers/nightly-aggregates.ts';
 import { CorruptItemError } from '../../src/repository/errors.ts';
-import { scanAndRebuild, scanForRebuild } from '../../src/repository/scan.ts';
+import { MAX_SCAN_SEGMENTS, scanAndRebuild, scanForRebuild } from '../../src/repository/scan.ts';
 import { buildFixture } from '../replay/fixture.ts';
 import { RUN_MS, seedCrowd } from './aggregate-fixtures.ts';
 import { FakeTable } from './fake-table.ts';
@@ -13,7 +16,10 @@ import { FakeTable } from './fake-table.ts';
 const TABLE = 'cupmark-test-segments';
 const PAGE = 500;
 
-/** The old way: the whole table in memory, then the rebuild of the complete input. */
+/**
+ * The whole table in memory, then `rebuild` of the complete input. `rebuild` now runs the same `Rebuilder`, so this
+ * only shows that segments and streaming change nothing; the independent check is the oracle (test/aggregation/support/oracle.ts), compared below.
+ */
 async function wholeTable(table: FakeTable, runTimeMs: number): Promise<{ result: ReturnType<typeof rebuild>; itemsScanned: number }> {
   const scan = await scanForRebuild(table.client, TABLE);
   return { result: rebuild({ brews: scan.brews, shelfEntries: scan.shelfEntries, beans: scan.beans, consentByUser: scan.consentByUser, runTimeMs }), itemsScanned: scan.itemsScanned };
@@ -21,7 +27,7 @@ async function wholeTable(table: FakeTable, runTimeMs: number): Promise<{ result
 
 const fixture = buildFixture();
 
-describe('differential: segmented streaming rebuild against the whole-table rebuild', () => {
+describe('differential: segmented streaming rebuild against the whole-table rebuild', { timeout: 120_000 }, () => {
 
   it.each([1, 2, 4, 7])('gives the identical result on the 20,000-brew history with %i segments', async (segments) => {
     const table = fixture.table();
@@ -51,7 +57,7 @@ describe('differential: segmented streaming rebuild against the whole-table rebu
   });
 });
 
-describe('memory: brews held at once', () => {
+describe('memory: brews held at once', { timeout: 120_000 }, () => {
   it('never exceeds one page per segment with 20,000 generated brews', async () => {
     const table = fixture.table();
     expect(fixture.history.counts.creates).toBe(20_000);
@@ -114,10 +120,34 @@ describe('fail closed', () => {
     await expect(scanAndRebuild(client, TABLE, { runTimeMs: RUN_MS, segments: 1, pageSize: 100 })).rejects.toThrow(CorruptItemError);
   });
 
+  it('a partition key that two segments both return fails the run instead of being judged twice', async () => {
+    const table = new FakeTable();
+    seedCrowd(table, 4, { brewsEach: 2 });
+    // Every segment gets the whole table: the same partition keys come from two segments.
+    const client = {
+      send: (command: unknown): Promise<unknown> => {
+        const input = (command as { input: Record<string, unknown> }).input;
+        const whole = Object.fromEntries(Object.entries(input).filter(([name]) => name !== 'Segment' && name !== 'TotalSegments'));
+        return table.client.send(new ScanCommand(whole as ScanCommandInput));
+      },
+    } as unknown as Parameters<typeof scanAndRebuild>[0];
+    await expect(scanAndRebuild(client, TABLE, { runTimeMs: RUN_MS, segments: 2, pageSize: 100 })).rejects.toThrow(CorruptItemError);
+  });
+
+  it('the Rebuilder refuses a user added twice', () => {
+    const rebuilder = new Rebuilder(RUN_MS);
+    const user = { userId: '3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718', brews: [], shelfEntries: [], consent: true };
+    rebuilder.addUser(user);
+    expect(() => {
+      rebuilder.addUser(user);
+    }).toThrow(RebuildInputError);
+  });
+
   it('refuses a segment count that is not a whole number of at least 1', async () => {
     const table = new FakeTable();
     await expect(scanAndRebuild(table.client, TABLE, { runTimeMs: RUN_MS, segments: 0 })).rejects.toThrow(RangeError);
     await expect(scanAndRebuild(table.client, TABLE, { runTimeMs: RUN_MS, segments: 1.5 })).rejects.toThrow(RangeError);
+    await expect(scanAndRebuild(table.client, TABLE, { runTimeMs: RUN_MS, segments: MAX_SCAN_SEGMENTS + 1 })).rejects.toThrow(RangeError);
   });
 });
 

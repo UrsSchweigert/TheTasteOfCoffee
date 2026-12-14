@@ -111,7 +111,8 @@ export const NIGHTLY_MEMORY_MB = 512;
  * Parallel Scan segments of the nightly read (M19-T23). Each segment is one sequential Scan
  * of its own slice of the table, with its pages handled as they arrive. More segments read
  * faster and cost the same read units; the table is on demand. The job holds one user's
- * brews per segment at a time, so memory does not grow with the number of brews.
+ * brews per segment at a time, so the brews are never all in memory (it still keeps per-bean
+ * accumulators and one small record per counted cup). ADR 0100.
  */
 export const NIGHTLY_SCAN_SEGMENTS = 4;
 

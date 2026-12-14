@@ -36,6 +36,7 @@ import type { ProfileRecord } from '../repository/repository.ts';
 import { empty, hasNoBody, json, parseBody, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { checkAnswer } from './answer.ts';
 import type { AnswerRule } from './answer.ts';
 import { MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
@@ -49,7 +50,6 @@ import { buildCoachPrompt } from './prompt.ts';
 import type { CoachPrompt } from './prompt.ts';
 import type { CoachReview, CoachReviewEntry } from './review.ts';
 import type { CoachStore, Reservation } from './store.ts';
-import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 
 export interface CoachDependencies {
   /** The stage configuration; undefined (missing or invalid) means the coach is off. */

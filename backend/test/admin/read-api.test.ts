@@ -642,6 +642,16 @@ describe('failures and logs', () => {
     expect(h.logs).toEqual([{ operation: 'adminListFeedback', status: 500, request_id: 'request', error: 'InternalServerError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) }]);
   });
 
+  it('logs the same fingerprint for the same failing place and another for another route', async () => {
+    const h = harness();
+    h.table.broken = true;
+    await h.call('/admin/feedback');
+    await h.call('/admin/feedback');
+    expect(h.logs).toHaveLength(2);
+    expect(h.logs[0]?.fingerprint).toMatch(/^[0-9a-f]{8}$/);
+    expect(h.logs[1]?.fingerprint).toBe(h.logs[0]?.fingerprint);
+  });
+
   it('logs the operation, status and request id of every request and nothing of the request', async () => {
     const h = harness();
     h.put(feedback(ALICE, '2026-12-01T08:00:00.000Z', 'my secret message'));

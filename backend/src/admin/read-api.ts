@@ -67,9 +67,9 @@ import type { UnverifiedBeanPage } from '../repository/unverified-beans-read.ts'
 import { empty, hasNoBody, json, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import type { LogEntry } from '../api/router.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { operatorFromEvent } from './operator.ts';
 import { listThresholds } from './thresholds.ts';
-import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 
 /** The reads of the curated routes (M8-T10). Absent: those routes are 404. */
 export interface CuratedReadStore extends Pick<CuratedStore, 'listMakers' | 'listEntries' | 'listContributions' | 'findPhoto'> {
