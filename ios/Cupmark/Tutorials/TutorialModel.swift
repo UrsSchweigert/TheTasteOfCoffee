@@ -52,8 +52,9 @@ final class TutorialModel {
         let refreshed = await store.refreshIfDue()
         if Task.isCancelled { return }
         apply(refreshed)
-        if let pictures, let refreshed {
-            await pictures.retain(only: refreshed.pictureIDs)
+        // No content (switched off, another step list, nothing cached) wants no picture: the cache is emptied.
+        if let pictures {
+            await pictures.retain(only: refreshed?.pictureIDs ?? [])
         }
         await loadPictures(around: index)
     }
@@ -63,7 +64,7 @@ final class TutorialModel {
         guard let pictures else { return }
         for candidate in [index, index + 1] {
             guard let id = content.remotePictureID(forStepAt: candidate), images[id] == nil else { continue }
-            if let data = await pictures.image(for: id), let image = UIImage(data: data) {
+            if let data = await pictures.image(for: id), let image = TutorialPictureDecoding.thumbnail(from: data) {
                 images[id] = image
             }
         }

@@ -14862,6 +14862,78 @@
         }
       }
     },
+    "paywall.feature.dial_in.sentence" : {
+      "comment" : "Trial banner (M12-T19). Feature name inside a sentence: lower case in English.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellhilfe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dial-in help"
+          }
+        }
+      }
+    },
+    "paywall.feature.private_notes.sentence" : {
+      "comment" : "Trial banner (M12-T19). Feature name inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "private Notizen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "private notes"
+          }
+        }
+      }
+    },
+    "paywall.feature.community_averages.sentence" : {
+      "comment" : "Trial banner (M12-T19). Feature name inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Durchschnitte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "community averages"
+          }
+        }
+      }
+    },
+    "paywall.feature.rankings.sentence" : {
+      "comment" : "Trial banner (M12-T19). Feature name inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranglisten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rankings"
+          }
+        }
+      }
+    },
     "paywall.coverage" : {
       "comment" : "Honest note that most coffees have no community data yet (the 3-rater rule, docs/08).",
       "extractionState" : "manual",
@@ -21754,13 +21826,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nach einer Bewertung sagt dir eine Karte „Beim nächsten Mal“, was du ändern kannst. Sie gehört zum Gratismonat und zu den Abos."
+            "value" : "Nach dem Bewerten sagt dir die Karte „Beim nächsten Mal“, was du ändern kannst. Sie gehört zum Gratismonat und zu den Abos."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After you rate a brew, a Next time card says what to change to dial it in. It comes with the free month and the plans."
+            "value" : "After you rate a brew, a Next time card says what to change for a better cup. It comes with the free month and the plans."
           }
         }
       }

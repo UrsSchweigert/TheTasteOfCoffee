@@ -114,6 +114,25 @@ enum RatingResultClosing {
         close()
     }
 
+    /// The timer of the result card (M12-T22): reads the entitlement first (`onEntitlement` hands it to the card), and only
+    /// then starts the wait, so a card that shows advice waits `delayWithAdvice` and one that does not waits `delay`.
+    @MainActor
+    static func runCard(
+        changes: [String],
+        loadEntitlement: () async -> Entitlement,
+        onEntitlement: @MainActor (Entitlement) -> Void,
+        voiceOver: Bool,
+        phrase: (String) -> String? = { DialInPhrases.phrase(for: $0) },
+        sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        close: @MainActor () -> Void
+    ) async {
+        let entitlement = await loadEntitlement()
+        if Task.isCancelled { return }
+        onEntitlement(entitlement)
+        let advice = NextTimeState.state(changes: changes, entitlement: entitlement, phrase: phrase) != .hidden
+        await run(voiceOver: voiceOver, withAdvice: advice, sleep: sleep, close: close)
+    }
+
     /// With Reduce Motion the card only fades.
     static func slides(reduceMotion: Bool) -> Bool {
         !reduceMotion
@@ -160,13 +179,16 @@ struct RatingResultCard: View {
         .onTapGesture { finish() }
         .gesture(DragGesture(minimumDistance: 24).onEnded { _ in finish() })
         .accessibilityAddTraits(.isModal)
-        .task {
-            entitlement = await entitlementProvider?.current() ?? .free
-        }
-        // Not while the paywall is open: it was opened from this card, and leaving would close the screen under it.
+        // Not while the paywall is open: it was opened from this card, and leaving would close the screen under it. The
+        // wait starts only once the entitlement is known, so it knows whether advice shows.
         .task(id: isShowingPaywall) {
             guard !isShowingPaywall else { return }
-            await RatingResultClosing.run(voiceOver: voiceOver, withAdvice: nextTime != .hidden) { finish() }
+            await RatingResultClosing.runCard(
+                changes: result.nextTime,
+                loadEntitlement: { await entitlementProvider?.current() ?? .free },
+                onEntitlement: { entitlement = $0 },
+                voiceOver: voiceOver
+            ) { finish() }
         }
         .sheet(isPresented: $isShowingPaywall) {
             PaywallSheet(store: subscriptionStore)

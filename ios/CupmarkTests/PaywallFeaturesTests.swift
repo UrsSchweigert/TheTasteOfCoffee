@@ -35,11 +35,26 @@ final class PaywallFeaturesTests: XCTestCase {
 
     func testTheSentenceNamesThePersonalFeaturesBeforeTheCommunityOnes() throws {
         let sentence = PaywallFeatureList.sentence(locale: Locale(identifier: "en"))
-        let personal = try XCTUnwrap(PaywallFeature.dialIn.name)
-        let community = try XCTUnwrap(PaywallFeature.communityAverages.name)
+        let personal = try XCTUnwrap(PaywallFeature.dialIn.sentenceName)
+        let community = try XCTUnwrap(PaywallFeature.communityAverages.sentenceName)
         let personalRange = try XCTUnwrap(sentence.range(of: personal))
         let communityRange = try XCTUnwrap(sentence.range(of: community))
         XCTAssertLessThan(personalRange.lowerBound, communityRange.lowerBound)
+    }
+
+    func testTheSentenceNamesAreLowerCaseInEnglishAndGermanNounsKeepTheirCapital() throws {
+        let english = PaywallFeatureList.sentence(locale: Locale(identifier: "en"))
+        XCTAssertTrue(english.hasPrefix(try XCTUnwrap(PaywallFeature.dialIn.sentenceName)))
+        for feature in PaywallFeatureList.shown() {
+            let name = try XCTUnwrap(feature.sentenceName)
+            XCTAssertNotNil(feature.name, "\(feature)")
+            XCTAssertFalse(name.isEmpty)
+        }
+        let path = try XCTUnwrap(Bundle(for: AppBundleToken.self).path(forResource: "de", ofType: "lproj"))
+        let de = try XCTUnwrap(Bundle(path: path))
+        XCTAssertEqual(de.localizedString(forKey: "paywall.feature.private_notes.sentence", value: nil, table: nil), "private Notizen")
+        let en = try XCTUnwrap(Bundle(path: try XCTUnwrap(Bundle(for: AppBundleToken.self).path(forResource: "en", ofType: "lproj"))))
+        XCTAssertEqual(en.localizedString(forKey: "paywall.feature.dial_in.sentence", value: nil, table: nil), "dial-in help")
     }
 
     func testTheGroupsAreListedSeparately() {

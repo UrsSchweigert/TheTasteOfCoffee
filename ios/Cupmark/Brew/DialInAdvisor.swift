@@ -98,9 +98,9 @@ struct DialInAdvisor: Sendable {
     /// - A criterion is "too high" or "too low" from the intensity the person picked (`high`, `low`); a criterion without
     ///   an intensity (sweetness) is "too low" in the lowest quarter of the score scale. Medium is fine.
     /// - A change is skipped when the method's field rules do not allow its field (so a machine method never gets a grind
-    ///   change), when a change the other way was already chosen, and when it was tried before and rated no better: between
-    ///   two rated brews in a row the field moved that way and the overall score did not go up.
-    /// - With no earlier brew the answer is the reference rules' own order.
+    ///   change), when a change the other way was already chosen, and when it was tried before and rated worse: between
+    ///   two rated brews in a row (unrated brews skipped) the field moved that way and the overall score went down.
+    /// - With no earlier brew the answer follows the order of the reference rules file (dialin.v1.json), which is the reference (M12-T20, ADR 0083 point e).
     func changes(for brew: DialInBrew, earlier: [DialInBrew] = []) -> [String] {
         guard let method = Vocabulary.Method(rawValue: brew.methodID),
               let methodRules = rules.rules[brew.methodID], !methodRules.isEmpty else {
@@ -147,9 +147,10 @@ struct DialInAdvisor: Sendable {
         let timeline = (earlier.filter { $0.id != brew.id && $0.methodID == brew.methodID && $0.brewedAt <= brew.brewedAt } + [brew])
             .sorted { $0.brewedAt < $1.brewedAt }
         var failed = Set<String>()
-        for (before, after) in zip(timeline, timeline.dropFirst()) {
-            // Only a pair of rated brews says whether the change helped.
-            guard let was = before.overall, let now = after.overall, now <= was else { continue }
+        // Only rated brews judge a change: an unrated brew in between is skipped, so A is compared with C when B is unrated.
+        let rated = timeline.filter { $0.overall != nil }
+        for (before, after) in zip(rated, rated.dropFirst()) {
+            guard let was = before.overall, let now = after.overall, now < was else { continue }
             for change in rules.changes.values {
                 guard let from = before.value(of: change.field), let to = after.value(of: change.field), from != to else { continue }
                 if (to > from) == change.raises {

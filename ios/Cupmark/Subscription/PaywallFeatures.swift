@@ -54,6 +54,20 @@ enum PaywallFeature: CaseIterable, Sendable {
     }
 }
 
+extension PaywallFeature {
+    /// The name inside a sentence ("Included: dial-in help, private notes ..."): lower case in English, German nouns keep
+    /// their capital.
+    var sentenceName: String? {
+        switch self {
+        case .dialIn: return L10n.paywallFeatureDialInSentence
+        case .privateNotes: return L10n.paywallFeaturePrivateNotesSentence
+        case .communityAverages: return L10n.paywallFeatureCommunityAveragesSentence
+        case .rankings: return L10n.paywallFeatureRankingsSentence
+        case .beansLikeYours, .coffeeYear, .freshnessReminders: return nil
+        }
+    }
+}
+
 /// What the paywall and the trial banner list.
 enum PaywallFeatureList {
     /// Every feature in the order of the lists: all personal ones, then all community ones.
@@ -71,6 +85,6 @@ enum PaywallFeatureList {
     /// The names of the shown features as one sentence part, in the person's list style ("a, b and c"): the trial
     /// banner's line. Personal features come first.
     static func sentence(_ features: [PaywallFeature] = PaywallFeature.allCases, locale: Locale = .current) -> String {
-        shown(features).compactMap(\.name).formatted(.list(type: .and).locale(locale))
+        shown(features).compactMap(\.sentenceName).formatted(.list(type: .and).locale(locale))
     }
 }

@@ -6910,7 +6910,8 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - `cdk diff` of the dev stage shows only `cupmark-` changes (the two functions, their roles and routes, the switch parameter); anything else stops the task. After the deploy: the admin routes answer 401 without a token and refuse an app-pool token; `GET /tutorials` needs an app token; with the switch off it answers `available: false`; the lead sets the dev switch to `on`; a draft saved and published through the page appears in `GET /tutorials`; a published photo answers on `GET /tutorial_pictures/{id}` and an unpublished one 404. The note records the commit, the time and the result. Prod is not touched.
 
 ### M10-T22 iOS: read the tutorials from the server, cache them, fall back to the shipped texts
-- status: done (`TutorialStore`, `TutorialServerContent`, `APIClient.tutorials`; unit tests in `TutorialServerTests`)
+- status: needs-mac-verification (`TutorialStore`, `TutorialServerContent`, `APIClient.tutorials`; unit tests in `TutorialServerTests`)
+- note: not tried against a real server: M10-T21 (the dev deploy and the dev switch) is still blocked, so only the fake client and the stub were used.
 - owner: ios-engineer
 - batch: ios-tutorials-2
 - depends: M10-T21, M10-T7
@@ -6920,7 +6921,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Pure tests with a fake client: the merge, the hourly limit, 304, every failure keeps the shipped content, an old cache with an unknown step id, the tap count of the brew form unchanged. Strings through the catalogue; no force unwraps. Mac: unit tests and the smoke set.
 
 ### M10-T23 iOS: step photos fetched lazily and hidden until they exist
-- status: done (`TutorialPictureStore`, `TutorialModel`; unit tests and a UI test of the unreachable server)
+- status: needs-mac-verification (`TutorialPictureStore`, `TutorialModel`; unit tests and a UI test of the unreachable server)
 - owner: ios-engineer
 - batch: ios-tutorials-2
 - depends: M10-T22
@@ -6930,7 +6931,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Pure tests with a fake client and a temporary directory (hidden without an id, hidden on a failure, cached after the first load, no second request for a cached id, hero precedence). UI test: open a tutorial offline: the text shows and the brew can still be saved. Existing tutorial UI tests pass.
 
 ### M10-T24 iOS: audits and docs for the server-driven tutorials
-- status: done (docs/04 updated; the cache size of the 110 server pictures is an estimate until the operator has uploaded them, see the PR)
+- status: needs-mac-verification (docs/04 updated; the cache size of the 110 server pictures is an estimate until the operator has uploaded them, see the PR)
 - owner: ios-engineer
 - batch: ios-tutorials-2
 - depends: M10-T23
@@ -7648,7 +7649,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Existing community UI tests follow the new wording without weakening what they prove.
 
 ### M12-T19 iOS: the trial month and the paywall lead with personal features
-- status: done (`PaywallFeatures.swift`, `PaywallFeaturesTests`; the paywall lists only the features the app has, see the PR)
+- status: needs-mac-verification (`PaywallFeatures.swift`, `PaywallFeaturesTests`; the paywall lists only the features the app has, see the PR)
 - owner: ios-engineer
 - batch: ios-appeal-1
 - depends: M12-T17, M4-T22
@@ -7666,7 +7667,8 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - `contracts/reference/dialin.v1.json` maps a rated criterion id and a direction (for example `acidity` too high, `bitterness` too high) to ordered change ids (`grind_finer`, `grind_coarser`, `water_hotter`, `water_cooler`, `time_longer`, `time_shorter`, `dose_more`, `dose_less`) per method id, ids from the vocabulary where they exist; no text (the phrases live in the app's catalogue). A lint checks every method id and criterion id exists in the current vocabulary and every change id is listed once; no machine-method entry has a grind change (M9 machine wheels). `contracts/README.md` notes it.
 
 ### M12-T21 iOS: the dial-in model (pure)
-- status: done (`DialInRules`, `DialInAdvisor`, `DialInPhrases`; `dialin.v1.json` bundled and on the CI path list; `DialInAdvisorTests`)
+- status: needs-mac-verification (`DialInRules`, `DialInAdvisor`, `DialInPhrases`; `dialin.v1.json` bundled and on the CI path list; `DialInAdvisorTests`)
+- note: with no earlier brew the order of the rules file `contracts/reference/dialin.v1.json` is the reference (M12-T20, ADR 0083 point e); a change is skipped when tried between two rated brews and the overall score went down (unrated brews are skipped).
 - owner: ios-engineer
 - batch: ios-appeal-1
 - depends: M12-T20, M9-T6
@@ -7675,7 +7677,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A pure `DialInAdvisor`: from a rated brew and the person's earlier brews of the same bean and method it returns at most two ordered change ids from the reference file (what has already been tried and rated worse is skipped; with no earlier brew it returns the reference recipe's direction); nothing is written to a brew and nothing leaves the phone. Tests with fixed brews: too sour then finer or hotter, too bitter then coarser or cooler, a change tried before is not repeated, a method without rules returns none, a machine method never suggests a grind change.
 
 ### M12-T22 iOS: the dial-in card after a rated brew (paid)
-- status: done (`NextTimeCard.swift`, `RatingResult.nextTimeChanges`; `NextTimeCardTests`, `RatingResultUITests` trial and free; the smoke set is the lead's)
+- status: needs-mac-verification (`NextTimeCard.swift`, `RatingResult.nextTimeChanges`; `NextTimeCardTests`, `RatingResultUITests` trial and free; the smoke set is the lead's)
 - owner: ios-engineer
 - batch: ios-appeal-1
 - depends: M12-T21, M12-T19, M4-T22

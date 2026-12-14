@@ -29,7 +29,7 @@ struct TutorialServerMethod: Codable, Equatable, Sendable {
 
 /// The published tutorials as the app keeps them: by method id, with the revision they came with.
 struct TutorialServerContent: Codable, Equatable, Sendable {
-    /// The longest step text the app shows, in characters. The contract allows 160; anything longer is cut, not shown whole.
+    /// The longest step text the app shows, in characters. The contract allows 160 and the generated decoder already drops longer texts; this is only a backstop.
     static let maximumTextLength = 200
 
     var contractVersion: Int

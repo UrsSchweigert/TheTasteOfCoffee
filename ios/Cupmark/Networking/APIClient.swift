@@ -61,6 +61,12 @@ final class APIClient: Sendable {
     /// `pageLimit`, so a faulty server cannot keep it paging.
     static let maxPages = 1_000
 
+    /// The largest `GET /tutorials` answer read (512 KB; the real one is a few KB); a larger one is an error and what is
+    /// shown stays.
+    static let maximumTutorialsBytes = 512 * 1024
+    /// The largest tutorial picture read (4 MB), as for `TutorialPictureStore.maximumBytes`.
+    static let maximumTutorialPictureBytes = 4 * 1024 * 1024
+
     /// The time one picture request may take, in seconds.
     static let pictureTimeout: TimeInterval = 8
 
@@ -173,6 +179,9 @@ final class APIClient: Sendable {
         let response = try await exchange(.getTutorials, headers: headers)
         switch response.status {
         case 200:
+            guard response.data.count <= APIClient.maximumTutorialsBytes else {
+                throw APIError.invalidResponse
+            }
             return .fresh(try decode(API.Tutorials.self, from: response.data))
         case 304:
             return .notModified
@@ -186,7 +195,7 @@ final class APIClient: Sendable {
     /// Mode) and gives up after `pictureTimeout`; the caller caches the file by id.
     func tutorialPicture(_ pictureID: ResourceID) async throws -> Data {
         let data = try await send(.getTutorialPicture, path: ["picture_id": pictureID])
-        guard data.starts(with: [0xFF, 0xD8, 0xFF]) else {
+        guard data.starts(with: [0xFF, 0xD8, 0xFF]), data.count <= APIClient.maximumTutorialPictureBytes else {
             throw APIError.invalidResponse
         }
         return data

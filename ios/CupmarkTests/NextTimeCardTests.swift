@@ -73,3 +73,43 @@ final class NextTimeCardTests: XCTestCase {
         XCTAssertEqual(RatingResult.nextTimeChanges(for: brew, store: store), alone)
     }
 }
+
+/// The timer of the result card knows whether advice shows (the entitlement is read before the wait starts).
+@MainActor
+final class ResultCardTimerTests: XCTestCase {
+    private func wait(changes: [String], entitlement: Entitlement, voiceOver: Bool = false) async -> (waited: [Duration], closed: Int, seen: Entitlement?) {
+        var waited: [Duration] = []
+        var closed = 0
+        var seen: Entitlement?
+        await RatingResultClosing.runCard(
+            changes: changes,
+            loadEntitlement: { entitlement },
+            onEntitlement: { seen = $0 },
+            voiceOver: voiceOver,
+            phrase: { $0 },
+            sleep: { waited.append($0) },
+            close: { closed += 1 }
+        )
+        return (waited, closed, seen)
+    }
+
+    func testTheCardWithAdviceWaitsTenSecondsForATrialAndAFreePerson() async {
+        for state in [API.EntitlementState.trial, .subscribed, .free] {
+            let run = await wait(changes: ["grind_finer"], entitlement: Entitlement(state: state))
+            XCTAssertEqual(run.waited, [.seconds(10)], "\(state)")
+            XCTAssertEqual(run.closed, 1)
+            XCTAssertEqual(run.seen?.state, state)
+        }
+    }
+
+    func testTheCardWithoutAdviceWaitsFiveSeconds() async {
+        let run = await wait(changes: [], entitlement: Entitlement(state: .trial))
+        XCTAssertEqual(run.waited, [.seconds(5)])
+    }
+
+    func testVoiceOverNeverClosesIt() async {
+        let run = await wait(changes: ["grind_finer"], entitlement: Entitlement(state: .trial), voiceOver: true)
+        XCTAssertTrue(run.waited.isEmpty)
+        XCTAssertEqual(run.closed, 0)
+    }
+}

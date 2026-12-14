@@ -111,6 +111,21 @@ final class DialInAdvisorTests: XCTestCase {
         XCTAssertEqual(changes, ["water_hotter", "time_longer"])
     }
 
+    func testAChangeRatedTheSameIsNotRatedWorseAndMayBeTriedAgain() {
+        let first = brew(day: 0, grind: 6, intensities: ["acidity": "high"], scores: ["overall": 3.0])
+        let second = brew(day: 1, grind: 5, intensities: ["acidity": "high"], scores: ["overall": 3.0])
+        XCTAssertEqual(advisor.changes(for: second, earlier: [first]).first, "grind_finer")
+    }
+
+    func testAnUnratedBrewInBetweenIsSkippedAndTheRatedOnesAreCompared() {
+        // A (grind 6, 3.5) then B unrated (grind 5) then C (grind 5, 2.5): finer was tried between A and C and got worse.
+        let first = brew(day: 0, grind: 6, scores: ["overall": 3.5])
+        let unrated = brew(day: 1, grind: 5)
+        let third = brew(day: 2, grind: 5, intensities: ["acidity": "high"], scores: ["overall": 2.5])
+        let changes = advisor.changes(for: third, earlier: [first, unrated])
+        XCTAssertFalse(changes.contains("grind_finer"), "\(changes)")
+    }
+
     func testAChangeThatHelpedMayBeTriedAgain() {
         let first = brew(day: 0, grind: 6, intensities: ["acidity": "high"], scores: ["overall": 2.0])
         let second = brew(day: 1, grind: 5, intensities: ["acidity": "high"], scores: ["overall": 3.0])

@@ -1,4 +1,6 @@
 import Foundation
+import ImageIO
+import UIKit
 
 // The photos of the tutorial steps, fetched lazily and kept by picture id (M10-T23, ADR 0092 point 7).
 //
@@ -16,6 +18,8 @@ extension APIClient: TutorialPictureFetching {}
 actor TutorialPictureStore {
     /// How long a failed id is left alone before the next try, in seconds.
     static let retryDelay: TimeInterval = 300
+    /// The largest picture kept, in bytes; a larger answer is treated as a failure.
+    static let maximumBytes = 4 * 1024 * 1024
 
     private let client: any TutorialPictureFetching
     private let directory: URL?
@@ -57,7 +61,7 @@ actor TutorialPictureStore {
         inFlight[id.rawValue] = task
         let data = await task.value
         inFlight[id.rawValue] = nil
-        guard let data else {
+        guard let data, data.count <= TutorialPictureStore.maximumBytes else {
             if !Task.isCancelled {
                 failedUntil[id.rawValue] = now().addingTimeInterval(TutorialPictureStore.retryDelay)
             }
@@ -112,5 +116,23 @@ actor TutorialPictureStore {
         } catch {
             return
         }
+    }
+}
+
+/// Decodes a picture at the size a card needs (M10-T23): an ImageIO thumbnail, so a large file is never decoded whole.
+enum TutorialPictureDecoding {
+    /// The longest side in pixels: the card is at most 260 points high, so 960 is sharp on every phone.
+    static let maximumPixelSize = 960
+
+    static func thumbnail(from data: Data, maximumPixelSize: Int = TutorialPictureDecoding.maximumPixelSize) -> UIImage? {
+        let options: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        guard let source = CGImageSourceCreateWithData(data as CFData, options as CFDictionary) else { return nil }
+        let thumbnailOptions: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: maximumPixelSize,
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, thumbnailOptions as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
     }
 }

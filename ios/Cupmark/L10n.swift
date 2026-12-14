@@ -1140,6 +1140,10 @@ enum L10n {
     static var paywallFeaturePrivateNotes: String { String(localized: "paywall.feature.private_notes") }
     static var paywallFeatureCommunityAverages: String { String(localized: "paywall.feature.community_averages") }
     static var paywallFeatureRankings: String { String(localized: "paywall.feature.rankings") }
+    static var paywallFeatureDialInSentence: String { String(localized: "paywall.feature.dial_in.sentence") }
+    static var paywallFeaturePrivateNotesSentence: String { String(localized: "paywall.feature.private_notes.sentence") }
+    static var paywallFeatureCommunityAveragesSentence: String { String(localized: "paywall.feature.community_averages.sentence") }
+    static var paywallFeatureRankingsSentence: String { String(localized: "paywall.feature.rankings.sentence") }
     static var paywallSituationTrial: LocalizedStringKey { "paywall.situation.trial" }
     static func paywallSituationTrialDays(_ value: String) -> String { String(localized: "paywall.situation.trial_days \(value)") }
     static var paywallSituationFree: LocalizedStringKey { "paywall.situation.free" }
