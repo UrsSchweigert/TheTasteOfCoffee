@@ -46,16 +46,17 @@ function templateJson(stage: StageName): { Resources: Record<string, Resource>; 
 const list = <T>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 
 describe('the admin routes and the contract', () => {
-  it('are exactly the ten GET routes of admin API 0.4.0 that backend/src/admin/read-api.ts serves', () => {
+  it('are exactly the eleven GET routes (the ten of admin API 0.4.0 and the draft photo preview of 0.9.0) that backend/src/admin/read-api.ts serves', () => {
     const file = fileURLToPath(new URL('../../contracts/admin.openapi.yaml', import.meta.url));
     const doc = yaml.parse(readFileSync(file, 'utf8')) as { paths: Record<string, Record<string, unknown>> };
-    expect(ADMIN_READ_ROUTES).toHaveLength(10);
+    expect(ADMIN_READ_ROUTES).toHaveLength(11);
+    expect(ADMIN_READ_ROUTES).toContain('/admin/photos/{photo_id}');
     for (const path of ADMIN_READ_ROUTES) expect(doc.paths[path]?.get, `GET ${path}`).toBeDefined();
-    expect(new Set(ADMIN_READ_ROUTES).size).toBe(10);
-    // The routing table of the Lambda names the same ten paths.
+    expect(new Set(ADMIN_READ_ROUTES).size).toBe(11);
+    // The routing table of the Lambda names the same eleven paths.
     const source = readFileSync(fileURLToPath(new URL('../../backend/src/admin/read-api.ts', import.meta.url)), 'utf8');
     for (const path of ADMIN_READ_ROUTES) {
-      expect(source, path).toContain(path.replace(/\{lookup_id\}/, '').replace(/\/$/, ''));
+      expect(source, path).toContain(path.replace(/\{(lookup|photo)_id\}/, '').replace(/\/$/, ''));
     }
   });
 });
@@ -235,7 +236,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(fn.Properties.Architectures).toEqual(['arm64']);
       expect(fn.Properties.ReservedConcurrentExecutions).toBe(ADMIN_LIMITS[stage].concurrency);
       const env = (fn.Properties.Environment as { Variables: Json }).Variables;
-      expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'TABLE_NAME']);
+      expect(Object.keys(env).sort()).toEqual(['NODE_OPTIONS', 'OPERATOR_CLIENT_ID', 'PHOTO_BUCKET', 'TABLE_NAME']);
       expect(env.OPERATOR_CLIENT_ID).toEqual({ Ref: clientId });
       const group = ofType('AWS::Logs::LogGroup').find(([, g]) => g.Properties.LogGroupName === `/aws/lambda/cupmark-${stage}-admin-read`);
       expect(group?.[1].Properties.RetentionInDays).toBe(14);
@@ -246,33 +247,52 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(code.S3Key).toMatch(/\.zip$/);
     });
 
-    it('has a role that may read the table and its gsi1 and write its own logs, nothing else', () => {
+    it('has a role that may read the table and its gsi1, read tutorial photos and write its own logs, nothing else', () => {
       const role = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-admin-read`)?.[1];
       expect(role).toBeDefined();
       const policies = role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[];
       const statements = policies.flatMap((p) => p.PolicyDocument.Statement);
       const byId = Object.fromEntries(statements.map((s) => [s.Sid ?? '', s]));
-      expect(Object.keys(byId).sort()).toEqual(['FeedbackIndex', 'Logs', 'Table']);
+      expect(Object.keys(byId).sort()).toEqual(['FeedbackIndex', 'Logs', 'Table', 'TutorialPhotos']);
       expect(list(byId.Table?.Action).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:Query']);
       expect(list(byId.FeedbackIndex?.Action)).toEqual(['dynamodb:Query']);
       expect(JSON.stringify(byId.FeedbackIndex?.Resource)).toMatch(/\/index\/gsi1"/);
       expect(JSON.stringify(byId.Table?.Resource)).not.toContain('/index/');
       for (const s of statements) {
         expect(s.Effect).toBe('Allow');
-        for (const action of list(s.Action)) expect(action, action).toMatch(/^(dynamodb:(GetItem|Query)|logs:(CreateLogStream|PutLogEvents))$/);
+        for (const action of list(s.Action)) expect(action, action).toMatch(/^(dynamodb:(GetItem|Query)|s3:GetObject|logs:(CreateLogStream|PutLogEvents))$/);
         for (const resource of list(s.Resource)) expect(JSON.stringify(resource)).not.toBe('"*"');
       }
       expect(role?.Properties.PermissionsBoundary).toBeDefined();
       expect(role?.Properties.ManagedPolicyArns).toBeUndefined();
     });
 
-    it('gets no write, scan, S3, SSM, Cognito or Apple permission anywhere in the template', () => {
+    it('reads tutorial photos by one action on one prefix (ADR 0092 point 5): no list, no write, no delete, no other prefix', () => {
+      const role = ofType('AWS::IAM::Role').find(([, r]) => r.Properties.RoleName === `cupmark-${stage}-admin-read`)?.[1];
+      const statements = (role?.Properties.Policies as { PolicyDocument: { Statement: Statement[] } }[]).flatMap((p) => p.PolicyDocument.Statement);
+      const photos = statements.find((x) => x.Sid === 'TutorialPhotos');
+      expect(photos?.Effect).toBe('Allow');
+      expect(photos?.Action).toEqual('s3:GetObject');
+      // Exactly the objects of `tutorial/` in the photo bucket: one resource, no list of prefixes, no bucket-level ARN.
+      expect(photos?.Resource).toEqual({ 'Fn::Join': ['', [{ 'Fn::GetAtt': [expect.stringMatching(/^Data.*PhotoBucket/) as unknown as string, 'Arn'] }, '/tutorial/*']] });
+      expect(statements.filter((x) => JSON.stringify(x).includes('s3:'))).toHaveLength(1);
+      // The function knows the bucket, so the photo route can read it.
+      const variables = (fn.Properties.Environment as { Variables: Json }).Variables;
+      expect(JSON.stringify(variables.PHOTO_BUCKET)).toMatch(/PhotoBucket/);
+    });
+
+    it('gets no write, scan, SSM, Cognito or Apple permission anywhere in the template, and no S3 beyond the tutorial read', () => {
       const text = JSON.stringify(
         ofType('AWS::IAM::Role')
           .filter(([, r]) => r.Properties.RoleName === `cupmark-${stage}-admin-read`)
           .map(([, r]) => r.Properties.Policies),
       );
-      for (const bad of FORBIDDEN_FOR_TEST) expect(text, bad).not.toContain(bad);
+      for (const bad of FORBIDDEN_FOR_TEST.filter((x) => x !== 's3:')) expect(text, bad).not.toContain(bad);
+      for (const bad of ['s3:PutObject', 's3:DeleteObject', 's3:DeleteObjectVersion', 's3:ListBucket', 's3:ListBucketVersions', 's3:*', 's3:Get*']) expect(text, bad).not.toContain(bad);
+      expect(text).not.toContain('uploads/operator');
+      expect(text).not.toContain('contributions/');
+      expect(text).not.toContain('labels/');
+      expect(text).not.toContain('catalogue/');
     });
   });
 
