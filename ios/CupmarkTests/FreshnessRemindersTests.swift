@@ -5,8 +5,9 @@ import XCTest
 /// fake notification centre (so no test needs the permission dialog), the setting, the paywall entry and the text.
 @MainActor
 final class FreshnessRemindersTests: XCTestCase {
-    private var defaults: UserDefaults!
-    private var suiteName = ""
+    // Set in `setUp` and read by the tests on the main actor only.
+    nonisolated(unsafe) private var defaults: UserDefaults!
+    nonisolated(unsafe) private var suiteName = ""
 
     override func setUp() {
         super.setUp()

@@ -27,31 +27,32 @@ struct FreshnessReminderRows: View {
         _days = State(initialValue: setting.days)
     }
 
+    // In a List a modifier on a group of rows is copied to every row, so the reads sit on the first row of each state and
+    // the plans' sheet on the locked line alone.
     var body: some View {
-        Group {
-            if entitlement?.canAddOrEditPaidContent() == true {
-                paidRows
-            } else {
-                lockedRows
+        if entitlement?.canAddOrEditPaidContent() == true {
+            paidRows
+        } else {
+            lockedRows
+        }
+    }
+
+    /// Reads the entitlement and the setting when the row appears, again when the plans close (so a purchase from the
+    /// locked line shows the switch at once) and whenever the cached entitlement changes.
+    private func readsEntitlement<Row: View>(_ row: Row) -> some View {
+        row
+            .task(id: isShowingPaywall) {
+                guard !isShowingPaywall else { return }
+                await reload()
             }
-        }
-        // Read again when the plans close, so a purchase from the locked line shows the switch at once.
-        .task(id: isShowingPaywall) {
-            guard !isShowingPaywall else { return }
-            await reload()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
-            Task { await reload() }
-        }
-        .sheet(isPresented: $isShowingPaywall) {
-            PaywallSheet(store: subscriptionStore)
-        }
+            .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
+                Task { await reload() }
+            }
     }
 
     // MARK: - Rows
 
-    @ViewBuilder
-    private var paidRows: some View {
+    private var toggle: some View {
         Toggle(isOn: Binding(get: { isOn }, set: { value in switchChanged(to: value) })) {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
@@ -69,6 +70,11 @@ struct FreshnessReminderRows: View {
         .minimumTapTarget()
         .accessibilityHint(Text(L10n.settingsFreshnessHint))
         .accessibilityIdentifier("settings-freshness-toggle")
+    }
+
+    @ViewBuilder
+    private var paidRows: some View {
+        readsEntitlement(toggle)
         if isOn {
             MenuPickerRow(
                 title: L10n.settingsFreshnessDays,
@@ -110,16 +116,18 @@ struct FreshnessReminderRows: View {
 
     @ViewBuilder
     private var lockedRows: some View {
-        Label {
-            Text(L10n.settingsFreshnessToggle)
-        } icon: {
-            ThemeIcon(.system("bell"), family: .row)
-        }
-        .foregroundStyle(Theme.textPrimary)
-        .minimumTapTarget()
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
-        .accessibilityIdentifier("settings-freshness-title")
+        readsEntitlement(
+            Label {
+                Text(L10n.settingsFreshnessToggle)
+            } icon: {
+                ThemeIcon(.system("bell"), family: .row)
+            }
+            .foregroundStyle(Theme.textPrimary)
+            .minimumTapTarget()
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("settings-freshness-title")
+        )
         Button {
             openLocked()
         } label: {
@@ -138,6 +146,9 @@ struct FreshnessReminderRows: View {
         .buttonStyle(.plain)
         .accessibilityHint(Text(L10n.upgradeEntryHint))
         .accessibilityIdentifier("settings-freshness-locked")
+        .sheet(isPresented: $isShowingPaywall) {
+            PaywallSheet(store: subscriptionStore)
+        }
     }
 
     // MARK: - Actions
