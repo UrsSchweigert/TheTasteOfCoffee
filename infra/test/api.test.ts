@@ -22,7 +22,7 @@ import { TUTORIALS_ADMIN_ROUTES } from '../src/tutorials.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
 import { backendBundle } from '../src/functions.ts';
-import { STAGES } from '../src/config.ts';
+import { STAGES, WRITE_RATE_LIMIT } from '../src/config.ts';
 import type { StageName } from '../src/config.ts';
 import { API_ROUTES, UNAUTHENTICATED_ROUTES, routeKey } from '../src/routes.ts';
 import { testApp } from './helpers.ts';
@@ -582,12 +582,24 @@ describe.each(STAGES)('stage %s', (stage) => {
         USER_POOL_ID: { Ref: poolId },
         APPLE_ENVIRONMENTS: stage === 'prod' ? 'Sandbox,Production' : 'Sandbox',
         ...(stage === 'prod' ? {} : { PICTURE_DAILY_CAP: '1000', LOOK_REPORT_DAILY_CAP: '1000', DAILY_JOB_CALL_CAP: '40' }),
+        // M19-T28: the write rate limit is off by default in both stages (no counter write, no cost).
+        WRITE_RATE_LIMIT_ENABLED: 'false',
+        WRITE_RATE_LIMIT_PER_MINUTE: '120',
         // The owner's App Store products (M4-T30), committed in cdk.json.
         SUBSCRIPTION_PRODUCTS: 'cupmpark_explore_yearly=explore_annual,cupmpark_explore_monthly=explore_monthly',
         NODE_OPTIONS: '--enable-source-maps',
       },
     });
     expect(cursorKeyParameter(stage)).toBe(`/cupmark/${stage}/cursor-key`);
+  });
+
+  it('keeps the write rate limit off in both stages (M19-T28) with a limit the backend accepts', () => {
+    for (const stage of ['dev', 'prod'] as const) {
+      expect(WRITE_RATE_LIMIT[stage].enabled).toBe(false);
+      expect(Number.isInteger(WRITE_RATE_LIMIT[stage].perMinute) && WRITE_RATE_LIMIT[stage].perMinute >= 1 && WRITE_RATE_LIMIT[stage].perMinute <= 10_000).toBe(true);
+    }
+    const variables = (apiFn.Properties.Environment as { Variables: Record<string, unknown> }).Variables;
+    expect(variables).toHaveProperty('WRITE_RATE_LIMIT_ENABLED', 'false');
   });
 
   it('sets the subscription products from cdk.json and leaves the other optional M4 variables unset', () => {

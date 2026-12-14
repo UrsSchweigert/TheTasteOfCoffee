@@ -10770,7 +10770,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The window entry keeps no real token units: either whole credits (recommended) or only a count and a time. Tests: the entry written for a request cannot be mapped to the request's token count; the window and brake rules of M15-T6 behave the same (existing tests pass); docs/05 and the coach privacy text in `docs/` say what is kept.
 
 ### M19-T28 Backend: per-user write rate limit (off by default)
-- status: todo (owner yes 2026-12-14: built with the switch off; no cost until it is switched on)
+- status: done (owner yes 2026-12-14: built with the switch off; no cost until it is switched on)
 - owner: backend-engineer
 - batch: q-ratelimit (T28, T29)
 - depends: M19-T18

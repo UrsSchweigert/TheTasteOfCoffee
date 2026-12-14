@@ -54,6 +54,10 @@
 //   unset or invalid means the contract's 30 (lookReportCapFromEnv; 1000 on the dev stage only, ADR 0095 addendum M7-T156).
 // - DAILY_JOB_CALL_CAP: CoffeeDB source calls a day of the "New today" job and the Highlight candidates, 1 to 800; unset or
 //   invalid means 10 (the ADR 0073 rule for prod). Dev sets 40; read by coffeeDbLookupFromEnvironment in coffeedb/lookup.ts (ADR 0095 addendum, M7-T156).
+// - WRITE_RATE_LIMIT_ENABLED, WRITE_RATE_LIMIT_PER_MINUTE (M19-T28): the per-user write rate limit,
+//   off unless ENABLED is exactly `true`; the limit is a plain integer 1 to 10000 write requests per
+//   user and UTC minute (writeRateLimitFromEnv in write-rate-limit.ts). Enabled with a bad limit
+//   falls back to the default 120; it never fails the API.
 //
 // Without a usable key the list routes answer 500 and issue or accept no
 // cursor; every other route keeps working. A failed read is retried after
@@ -78,6 +82,8 @@ export const ENV = {
   subscriptionProducts: 'SUBSCRIPTION_PRODUCTS',
   pictureDailyCap: 'PICTURE_DAILY_CAP',
   lookReportDailyCap: 'LOOK_REPORT_DAILY_CAP',
+  writeRateLimitEnabled: 'WRITE_RATE_LIMIT_ENABLED',
+  writeRateLimitPerMinute: 'WRITE_RATE_LIMIT_PER_MINUTE',
 } as const;
 
 /** Open Food Facts fetches per user and UTC day when OFF_LOOKUP_CAP is not set (docs/05, Barcode lookup). */
