@@ -37,6 +37,8 @@ export const PREFIX = {
   shelf: 'SHELF#',
   brew: 'BREW#',
   brewRef: 'BREWID#',
+  /** `RATED#<beanId>`: the give-to-get marker (M19-T21), under the user's partition. */
+  rated: 'RATED#',
   recipe: 'RECIPE#',
   bean: 'BEAN#',
   barcode: 'BARCODE#',
@@ -224,6 +226,14 @@ export function brewSortKey(brewedAt: string, brewId: string): string {
 /** ADR 0010: `BREWID#<brewId>` points to the brew's sort key, for reads by id. */
 export function brewRefKey(user: UserId, brewId: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.brewRef}${id(brewId, 'brew id')}` };
+}
+
+/**
+ * `RATED#<beanId>` (M19-T21): the caller has at least one rated brew of the bean. A marker only; it holds no rating.
+ * In the caller's partition, so account deletion removes it; the export reads by prefix and never lists it.
+ */
+export function ratedMarkerKey(user: UserId, beanId: string): Key {
+  return { pk: userPk(user), sk: `${PREFIX.rated}${id(beanId, 'bean id')}` };
 }
 
 export function recipeKey(user: UserId, recipeId: string): Key {

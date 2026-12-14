@@ -2,7 +2,7 @@
 // subscription tests (M4-T10) and the CoffeeDB lookup store (M7-T74): GetItem, PutItem
 // (with a condition), Query (one partition, optional begins_with on the sort key),
 // DeleteItem, UpdateItem (with a condition), BatchWriteItem (deletes and puts) and
-// TransactWriteItems (Put, Update, ConditionCheck, all or nothing). Update grammar: `SET a = :v, b = if_not_exists(b, :v)`
+// TransactWriteItems (Put, Update, Delete, ConditionCheck, all or nothing). Update grammar: `SET a = :v, b = if_not_exists(b, :v)`
 // and `ADD c :n` (numbers). Condition grammar: attribute_exists, attribute_not_exists, contains(list, :v),
 // = <> < <= > >=, AND, OR and parentheses, with #names, :values and dotted paths.
 // Anything else throws, so a test notices a new expression shape.
@@ -157,6 +157,7 @@ export class ConditionTable {
   /** Called once before the next TransactWriteItems is evaluated: a place to let a concurrent write in. */
   public beforeTransaction: (() => void) | undefined;
   public gets = 0;
+  public queries = 0;
   /** Single PutItem calls, and puts inside BatchWriteItem calls. */
   public puts = 0;
   public batchPuts = 0;
@@ -196,8 +197,11 @@ export class ConditionTable {
     if (command instanceof QueryCommand) {
       const values = command.input.ExpressionAttributeValues ?? {};
       const prefix = values[':prefix'] as string | undefined;
+      this.queries += 1;
+      const filter = command.input.FilterExpression;
       const found = [...this.items.values()]
         .filter((item) => item.pk === values[':pk'] && (prefix === undefined || String(item.sk).startsWith(prefix)))
+        .filter((item) => filter === undefined || evaluate(filter, item, command.input.ExpressionAttributeNames, values))
         .sort((a, b) => String(a.sk).localeCompare(String(b.sk)))
         .map((item) => structuredClone(item));
       return { Items: found };
@@ -261,8 +265,9 @@ export class ConditionTable {
     this.beforeTransaction = undefined;
     hook?.();
     const staged = new Map<string, Doc>();
+    const removed = new Set<string>();
     const codes = entries.map((entry): string => {
-      const op = entry.Put ?? entry.Update ?? entry.ConditionCheck ?? fail('unexpected transaction item');
+      const op = entry.Put ?? entry.Update ?? entry.Delete ?? entry.ConditionCheck ?? fail('unexpected transaction item');
       const key = (entry.Put === undefined ? op.Key : (op.Item as Doc)) as { pk: string; sk: string };
       const current = this.items.get(id(key));
       const condition = op.ConditionExpression as string | undefined;
@@ -270,6 +275,7 @@ export class ConditionTable {
       const values = op.ExpressionAttributeValues as Values | undefined;
       if (condition !== undefined && !evaluate(condition, current, names, values)) return 'ConditionalCheckFailed';
       if (entry.Put !== undefined) staged.set(id(key), structuredClone(op.Item as Doc));
+      if (entry.Delete !== undefined) removed.add(id(key));
       if (entry.Update !== undefined) {
         const base = staged.get(id(key)) ?? current ?? { ...key };
         staged.set(id(key), applyUpdate(String(op.UpdateExpression), base, names, values));
@@ -279,6 +285,7 @@ export class ConditionTable {
     if (codes.some((code) => code !== 'None')) {
       throw new TransactionCanceledException({ message: 'cancelled', $metadata: {}, CancellationReasons: codes.map((Code) => ({ Code })) });
     }
+    for (const key of removed) this.items.delete(key);
     for (const [key, item] of staged) this.items.set(key, item);
     return {};
   }

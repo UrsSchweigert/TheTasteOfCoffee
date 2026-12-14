@@ -971,6 +971,8 @@ const placementRoutes: Route[] = [
       try {
         return await attempt(() => postPlacementEvents(store, config, user, input, (deps.now ?? defaultNow)()), deps.retryDelayMs ?? jitteredDelay);
       } catch (error) {
+        // M19-T24: the repository already repeated the counter write; still racing, the event is dropped with 503, never 500.
+        if (error instanceof WriteConflictError) return { result: empty(503), error: 'WriteConflictError' };
         return outcomeOf(error);
       }
     },

@@ -10699,7 +10699,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `docs/design/claude-md-proposed-changes.md` gets the exact new text of invariant 1: a short sentence plus "the full list is `contracts/free-text-exceptions.json`", with no exception dropped (a test compares the ADR numbers named in the proposal with the register).
 
 ### M19-T21 Backend: a `RATED#<beanId>` marker for the rated-brew check
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-backend-1 (T21 to T26)
 - depends: none
@@ -10729,7 +10729,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A test with 20,000 generated brews proves the peak retained brews never exceed one page per segment (a counter in the test double); the handler still logs the share of the timeout it used.
 
 ### M19-T24 Backend: the per-placement counter does not end in a 500
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-backend-1
 - depends: none
