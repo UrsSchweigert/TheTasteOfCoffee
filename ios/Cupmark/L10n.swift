@@ -996,6 +996,9 @@ enum L10n {
     static var whatsNewR33Line2: LocalizedStringKey { "whats_new.r33.line2" }
     static var whatsNewR34Line1: LocalizedStringKey { "whats_new.r34.line1" }
     static var whatsNewR34Line2: LocalizedStringKey { "whats_new.r34.line2" }
+    static var whatsNewR35Line1: LocalizedStringKey { "whats_new.r35.line1" }
+    static var whatsNewR35Line2: LocalizedStringKey { "whats_new.r35.line2" }
+    static var whatsNewR35Line3: LocalizedStringKey { "whats_new.r35.line3" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
@@ -1199,7 +1202,7 @@ enum L10n {
     static var shareYearTitle: String { String(localized: "share.year.title") }
     static func shareYearCups(_ cups: String) -> String { String(localized: "share.year.cups \(cups)") }
     static func shareScoreOf(_ value: String, _ maximum: String) -> String { String(localized: "share.score_of \(value) \(maximum)") }
-    static var shareRatingTitle: String { String(localized: "share.rating.title") }
+    static var shareRatingTitle: String { String(localized: "share.card.title") }
     static func shareRatedBrews(_ brews: String) -> String { String(localized: "share.rated_brews \(brews)") }
     static var shareHint: LocalizedStringKey { "share.hint" }
     static var shareMaking: LocalizedStringKey { "share.making" }

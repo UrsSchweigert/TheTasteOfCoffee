@@ -169,7 +169,7 @@ final class ShareCardsTests: XCTestCase {
         for language in ["en", "de"] {
             let path = try XCTUnwrap(Bundle(for: AppBundleToken.self).path(forResource: language, ofType: "lproj"))
             let bundle = try XCTUnwrap(Bundle(path: path))
-            for key in ["share.year.title", "share.rating.title", "share.hint", "coffee_year.share", "bag.share_rating", "share.score_of %@ %@"] {
+            for key in ["share.year.title", "share.card.title", "share.hint", "coffee_year.share", "bag.share_rating", "share.score_of %@ %@"] {
                 XCTAssertNotEqual(bundle.localizedString(forKey: key, value: key, table: nil), key, "\(key) has no \(language) text")
             }
         }

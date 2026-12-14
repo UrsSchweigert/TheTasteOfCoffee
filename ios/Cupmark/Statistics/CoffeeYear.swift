@@ -20,7 +20,7 @@ struct CoffeeYearBrew: Equatable, Sendable {
     /// The brew's bag, nil when it has none.
     let bag: CoffeeYearBag?
     /// Nil for an unrated brew; on the shown scale (`StoredBrew.shownRating`).
-    let rating: RatingValues?
+    let shownRating: RatingValues?
     /// The dose in decigrams, nil when not entered (a machine method has none).
     let doseDg: Int?
     /// The bag's price band (EUR per kilogram, the vocabulary's `price_band_basis`), nil when no price was entered.
@@ -40,7 +40,7 @@ struct CoffeeYearBrew: Equatable, Sendable {
         self.brewedAt = brewedAt
         self.method = method
         self.bag = bag
-        self.rating = rating
+        self.shownRating = rating
         self.doseDg = doseDg
         self.priceBand = priceBand
         self.isRemoved = isRemoved
@@ -111,7 +111,7 @@ extension CoffeeYear {
                 month: month,
                 start: start,
                 cups: inMonth.count,
-                means: PersonalStatistics.means(of: inMonth.compactMap(\.rating)),
+                means: PersonalStatistics.means(of: inMonth.compactMap(\.shownRating)),
                 costPerCup: costPerCup(of: inMonth)
             )
         }
@@ -157,7 +157,7 @@ extension CoffeeYear {
         Vocabulary.Method.allCases.compactMap { method in
             var bags: [UUID: CoffeeYearBag] = [:]
             let samples = brews.compactMap { brew -> (key: UUID, brewedAt: Date, overall: Double)? in
-                guard brew.method == method, let bag = brew.bag, let overall = brew.rating?.score(for: .overall) else { return nil }
+                guard brew.method == method, let bag = brew.bag, let overall = brew.shownRating?.score(for: .overall) else { return nil }
                 bags[bag.id] = bag
                 return (key: bag.id, brewedAt: brew.brewedAt, overall: overall)
             }

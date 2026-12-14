@@ -3160,6 +3160,8 @@ const SCREEN_STRUCTS = {
   'Shelf/ShelfScreen.swift': ['ShelfScreen'],
   'Shelf/SyncIssuesScreen.swift': ['SyncIssuesScreen'],
   'Statistics/StatisticsScreen.swift': ['StatisticsScreen'],
+  // M12-T24: "My coffee year", pushed from Statistics, on the marble as Statistics is.
+  'Statistics/CoffeeYearScreen.swift': ['CoffeeYearScreen'],
 };
 
 /** Source with the comments dropped, so a marble call that is only written in a comment does not count. */

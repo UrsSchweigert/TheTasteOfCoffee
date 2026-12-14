@@ -320,7 +320,6 @@ struct StatisticsScreen: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .minimumTapTarget()
                 }
-                .buttonStyle(.plain)
                 .accessibilityHint(Text(L10n.upgradeEntryHint))
                 .accessibilityIdentifier("statistics-coffee-year-locked")
             }
