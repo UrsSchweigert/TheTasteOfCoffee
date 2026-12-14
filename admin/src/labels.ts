@@ -1,7 +1,7 @@
-// Labels for ids of the closed audit lists (contracts/audit/v5/audit.json). The lists are
+// Labels for ids of the closed audit lists (contracts/audit/v6/audit.json). The lists are
 // not repeated here: the vocabulary file is bundled and is the only definition. A label is
 // the id with spaces for underscores; an id that is not in its list is not shown as an id.
-import audit from '../../contracts/audit/v5/audit.json';
+import audit from '../../contracts/audit/v6/audit.json';
 import contractIds from './contract-ids.json';
 
 export type AuditList = 'actors' | 'processes' | 'subject_kinds' | 'modes' | 'decisions' | 'reasons' | 'count_keys' | 'shop_kinds' | 'chains';
@@ -33,7 +33,7 @@ export function formatTime(iso: string): string {
 
 // ---- Language and the labels of the capture view (ADR 0088) ----
 // German and English. The ids of the lists below are defined by contracts/admin.openapi.yaml
-// (angle, capture_state, photo_state) audit v4 (shop_kinds) and audit v5 (chains); test/capture-labels.test.ts
+// (angle, capture_state, photo_state) audit v4 (shop_kinds) and audit v5 (chains) and audit v6 (tutorials); test/capture-labels.test.ts
 // compares them with the contract so a new id without a label fails.
 export type Lang = 'de' | 'en';
 let current: Lang = 'en';
@@ -115,6 +115,23 @@ export const BARCODE_SOURCE_LABELS: Readonly<Record<string, Texts>> = {
   curated: { en: 'curated entry', de: 'kuratierter Eintrag' },
   open_food_facts: { en: 'Open Food Facts', de: 'Open Food Facts' },
 };
+
+// The ids audit v6 added for the Tutorials view (ADR 0092 point 2): English and German. Any other audit id
+// keeps the plain label of `label()`; test/tutorials-labels.test.ts fails if a v6 id has no entry here.
+export const AUDIT_LABELS: Readonly<Record<string, Texts>> = {
+  tutorials: { en: 'Tutorials', de: 'Anleitungen' },
+  tutorial_method: { en: 'Tutorial method', de: 'Anleitung (Methode)' },
+  tutorial_draft_saved: { en: 'Tutorial draft saved', de: 'Entwurf der Anleitung gespeichert' },
+  tutorial_photo_set: { en: 'Tutorial photo set', de: 'Foto der Anleitung gesetzt' },
+  tutorial_photo_removed: { en: 'Tutorial photo removed', de: 'Foto der Anleitung entfernt' },
+  tutorial_draft_discarded: { en: 'Tutorial draft discarded', de: 'Entwurf der Anleitung verworfen' },
+  tutorial_published: { en: 'Tutorial published', de: 'Anleitung veröffentlicht' },
+};
+
+/** The label of an audit id: the table above in the page's language, else the plain label. */
+export function auditLabel(id: string): string {
+  return AUDIT_LABELS[id]?.[current] ?? label(id);
+}
 
 export function pick(table: Readonly<Record<string, Texts>>, id: string): string {
   return table[id]?.[current] ?? label(id);

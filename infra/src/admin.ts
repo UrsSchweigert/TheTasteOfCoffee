@@ -28,7 +28,7 @@ import type { CupmarkData } from './data.ts';
 import { REVIEW_QUEUE_INDEX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
 import { CupmarkAdminCapture } from './admin-capture.ts';
-import { CupmarkAdminTutorials } from './tutorials.ts';
+import { CupmarkAdminTutorials, TUTORIAL_PHOTO_PREFIX } from './tutorials.ts';
 import { CupmarkAdminHighlight } from './admin-highlight.ts';
 import { CupmarkAdminSite } from './admin-site.ts';
 import { ACCESS_TOKEN_VALIDITY, ID_TOKEN_VALIDITY } from './identity.ts';
@@ -49,9 +49,11 @@ export const ADMIN_GROUP_NAME = 'admins';
 /** Exactly the DynamoDB actions of backend/src/repository/admin-repository.ts (reads only). */
 export const ADMIN_READ_TABLE_ACTIONS = ['dynamodb:GetItem', 'dynamodb:Query'] as const;
 export const ADMIN_READ_INDEX_ACTIONS = ['dynamodb:Query'] as const;
+/** The one S3 action of the admin read role (ADR 0092 point 5; docs/05): a read of one object, on `tutorial/*` only. */
+export const ADMIN_READ_PHOTO_ACTIONS = ['s3:GetObject'] as const;
 
 /**
- * The GET routes of contracts/admin.openapi.yaml 0.4.0 that backend/src/admin/read-api.ts
+ * The GET routes of contracts/admin.openapi.yaml (0.4.0, and the tutorial photo preview of 0.9.0) that backend/src/admin/read-api.ts
  * serves. The admin test fails if one is missing from the contract; the contract's other
  * operations (writes, M4-T37; brands, roasters, curated and contributors, M7 and M8) get
  * their routes with their own tasks.
@@ -67,6 +69,8 @@ export const ADMIN_READ_ROUTES: readonly string[] = [
   '/admin/proposals',
   '/admin/moderated_beans',
   '/admin/thresholds',
+  // The draft picture preview of the Tutorials page (ADR 0092 point 5, M10-T20): the function reads `tutorial/*` only.
+  '/admin/photos/{photo_id}',
 ];
 
 export interface AdminLimits {
@@ -189,9 +193,17 @@ export class CupmarkAdmin extends Construct {
       environment: {
         TABLE_NAME: data.table.tableName,
         OPERATOR_CLIENT_ID: this.client.userPoolClientId,
+        PHOTO_BUCKET: data.photoBucket.bucketName,
       },
       statements: [
         new iam.PolicyStatement({ sid: 'Table', actions: [...ADMIN_READ_TABLE_ACTIONS], resources: [tableArn] }),
+        // The operator previews a draft tutorial photo through GET /admin/photos/{photo_id} (ADR 0092 point 5): read one
+        // object of the tutorial prefix. No other prefix, no list, no write, no delete.
+        new iam.PolicyStatement({
+          sid: 'TutorialPhotos',
+          actions: [...ADMIN_READ_PHOTO_ACTIONS],
+          resources: [data.photoBucket.arnForObjects(`${TUTORIAL_PHOTO_PREFIX}*`)],
+        }),
         new iam.PolicyStatement({
           sid: 'FeedbackIndex',
           actions: [...ADMIN_READ_INDEX_ACTIONS],
