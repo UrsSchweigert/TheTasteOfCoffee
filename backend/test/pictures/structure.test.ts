@@ -21,7 +21,7 @@ describe('the picture address', () => {
   it('is named only where it is parsed, kept, looked up and fetched; never in the API layer or a handler', () => {
     // Open Food Facts has its own image address (ADR 0011); this is CoffeeDB's.
     const named = files.filter((file) => !/open-?food-?facts/.test(rel(file)) && /\bimageUrl\b|\bimage_url\b/.test(code(file))).map(rel);
-    expect(named).toEqual(['coffeedb/client.ts', 'coffeedb/ids.ts', 'coffeedb/lookup.ts', 'coffeedb/schemas.ts', 'pictures/service.ts', 'repository/coffeedb-store.ts']);
+    expect(named).toEqual(['coffeedb/client.ts', 'coffeedb/ids.ts', 'coffeedb/lookup.ts', 'coffeedb/schemas.ts', 'pictures/service.ts', 'repository/coffeedb-store-core.ts', 'repository/coffeedb-store-pictures.ts', 'repository/coffeedb-store-refs.ts', 'repository/coffeedb-store-schemas.ts', 'repository/coffeedb-store-types.ts']);
   });
 
   it('the API layer builds `image_id` from the lookup\'s id only', () => {
