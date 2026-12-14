@@ -7706,7 +7706,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A "My coffee year" screen reached from Statistics (the free statistics stay as they are): how taste shifted over months (the average per criterion per month from the person's own brews), the best bag per method, cups per month and cost per cup only where a price was entered; a pure model with fixed brews tests the months, a missing price and an empty year; subscribers and the trial see it, a free person sees the title and a locked line. Everything runs on the phone; Dynamic Type, VoiceOver summaries for charts, strings en and de.
 
 ### M12-T25 iOS: the yearly review and a rating card as share images
-- status: todo
+- status: needs-mac-verification (`ShareCards.swift`: `YearReviewCard` and `RatingCard` hold only vocabulary labels, numbers and the catalogue's coffee and roaster name; `ImageRenderer` at a fixed width, cream on espresso, a small app-name mark, no link; `ShareLink` to the system share sheet on "My coffee year" and on the bag screen of a rated catalogue coffee (the rating card is free, the yearly review is inside the paid coffee year); `ShareCardsTests` (the fields of every model, the own name and maker never reach a card, a render smoke test) and `CoffeeYearUITests` (the share button) passed on the Mac simulator; no UI test opens the share sheet, and the bag's rating card has no UI test because no fixture bag is a rated catalogue coffee; the phone check is the owner's)
 - owner: ios-engineer
 - batch: ios-appeal-2
 - depends: M12-T24

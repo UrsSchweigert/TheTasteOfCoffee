@@ -2,7 +2,8 @@ import XCTest
 
 /// "My coffee year" from Statistics (M12-T24, paid): a free person sees the title and one locked line that opens the plans;
 /// a person in the trial opens the screen and sees the cups of the fixture brews, both charts with a VoiceOver summary,
-/// and the cost per cup (the fixture bag has a price). Nothing is typed (invariant 1).
+/// the cost per cup (the fixture bag has a price) and the share button of the yearly review image (M12-T25). Nothing is
+/// typed (invariant 1).
 final class CoffeeYearUITests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -40,5 +41,8 @@ final class CoffeeYearUITests: XCTestCase {
         let noCost = UITestKit.element("coffee-year-cost-none", in: app)
         _ = UITestKit.scrollUntilHittable(cost, in: app)
         XCTAssertTrue(cost.exists || noCost.exists, "the cost per cup section is missing")
+        // The yearly review image (M12-T25): the share button is offered once the image is made on the phone.
+        let share = UITestKit.element("coffee-year-share", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(share, in: app), "no share button for the yearly review")
     }
 }

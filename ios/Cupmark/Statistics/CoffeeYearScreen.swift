@@ -48,6 +48,7 @@ struct CoffeeYearScreen: View {
                     tasteSection(year)
                     bestBagsSection(year)
                     costSection(year)
+                    shareSection(year)
                 }
             } else {
                 ProgressView()
@@ -251,6 +252,23 @@ struct CoffeeYearScreen: View {
         } footer: {
             Text(L10n.coffeeYearCostFooter)
                 .sectionNotePlate()
+        }
+        .cardRow()
+    }
+
+    /// The yearly review as an image for the system share sheet (M12-T25): labels and numbers only, never an own name.
+    private func shareSection(_ year: CoffeeYear) -> some View {
+        let card = YearReviewCard.make(year, labels: ShareCardLabels(vocabulary: vocabulary, language: language))
+        let locale = locale
+        return Section {
+            ShareImageButton(
+                title: L10n.coffeeYearShare,
+                previewTitle: L10n.shareYearTitle,
+                identifier: "coffee-year-share",
+                key: card
+            ) {
+                ShareImageRenderer.image(of: YearReviewImageView(card: card, locale: locale), locale: locale)
+            }
         }
         .cardRow()
     }
