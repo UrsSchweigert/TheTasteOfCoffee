@@ -8,7 +8,6 @@ import { describe, expect, it } from 'vitest';
 import {
   ACCOUNT_DELETION_PHOTO_PREFIXES,
   API_COGNITO_ACTIONS,
-  API_INDEX_ACTIONS,
   CATALOGUE_IMAGE_PREFIX,
   NOTIFICATION_THROTTLE,
   STAGE_LIMITS,
@@ -334,119 +333,9 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(JSON.stringify(role.Properties.PermissionsBoundary)).toContain(':policy/CupmarkBoundary');
     });
 
-    it.skipIf(part === 'pictures' || part === 'tutorials-read')('grants exactly the permissions the function uses', () => {
-      const logs = {
-        Sid: 'Logs',
-        Effect: 'Allow',
-        Action: ['logs:CreateLogStream', 'logs:PutLogEvents'],
-        // Literal name, not GetAtt Arn: CloudFormation resolves that with logs:DescribeLogGroups.
-        Resource: { 'Fn::Join': ['', ['arn:aws:logs:eu-central-1:', { Ref: 'AWS::AccountId' }, `:log-group:/aws/lambda/${name}:*`]] },
-      };
-      const tableArn = { 'Fn::GetAtt': [tableId, 'Arn'] };
-      const expected =
-        part === 'health'
-          ? [logs]
-          : [
-              logs,
-              {
-                Sid: 'Table',
-                Effect: 'Allow',
-                Action: [
-                  'dynamodb:BatchGetItem',
-                  'dynamodb:BatchWriteItem',
-                  'dynamodb:ConditionCheckItem',
-                  'dynamodb:DeleteItem',
-                  'dynamodb:GetItem',
-                  'dynamodb:PutItem',
-                  'dynamodb:Query',
-                  'dynamodb:UpdateItem',
-                ],
-                Resource: tableArn,
-              },
-              {
-                Sid: 'ReviewQueueIndex',
-                Effect: 'Allow',
-                Action: API_INDEX_ACTIONS[0],
-                Resource: { 'Fn::Join': ['', [tableArn, '/index/gsi1']] },
-              },
-              {
-                Sid: 'CursorKey',
-                Effect: 'Allow',
-                Action: 'ssm:GetParameter',
-                Resource: {
-                  'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/cursor-key`]],
-                },
-              },
-              {
-                Sid: 'CoffeeDbParameters',
-                Effect: 'Allow',
-                Action: 'ssm:GetParameter',
-                // CDK sorts the resources of a statement.
-                Resource: [
-                  { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/coffeedb-api-key`]] },
-                  { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/coffeedb-enabled`]] },
-                ],
-              },
-              {
-                Sid: 'CoffeeDbDailySwitch',
-                Effect: 'Allow',
-                Action: 'ssm:GetParameter',
-                Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/coffeedb-daily-enabled`]] },
-              },
-              {
-                Sid: 'PicturesSwitch',
-                Effect: 'Allow',
-                Action: 'ssm:GetParameter',
-                Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/pictures-enabled`]] },
-              },
-              {
-                Sid: 'DescriptionsSwitch',
-                Effect: 'Allow',
-                Action: 'ssm:GetParameter',
-                Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/descriptions-enabled`]] },
-              },
-              {
-                Sid: 'CapturePicturesSwitch',
-                Effect: 'Allow',
-                Action: 'ssm:GetParameter',
-                Resource: { 'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter/cupmark/${stage}/capture-pictures-enabled`]] },
-              },
-              {
-                Sid: 'CataloguePictures',
-                Effect: 'Allow',
-                Action: ['s3:GetObject', 's3:PutObject'],
-                Resource: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [picturesBucketId, 'Arn'] }, '/*']] },
-              },
-              {
-                Sid: 'CatalogueImages',
-                Effect: 'Allow',
-                Action: ['s3:GetObject', 's3:PutObject'],
-                Resource: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [photoBucketId, 'Arn'] }, '/catalogue/*']] },
-              },
-              {
-                Sid: 'LabelPhotoUploads',
-                Effect: 'Allow',
-                Action: ['s3:GetObject', 's3:PutObject'],
-                Resource: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [photoBucketId, 'Arn'] }, '/uploads/*']] },
-              },
-              {
-                Sid: 'DenyOperatorRawUploads',
-                Effect: 'Deny',
-                Action: ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:GetObject', 's3:PutObject'],
-                Resource: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [photoBucketId, 'Arn'] }, '/uploads/operator/*']] },
-              },
-              {
-                Sid: 'LabelPhotos',
-                Effect: 'Allow',
-                Action: 's3:PutObject',
-                Resource: { 'Fn::Join': ['', [{ 'Fn::GetAtt': [photoBucketId, 'Arn'] }, '/labels/*']] },
-              },
-              ...accountDeletionStatements(),
-            ];
-      expect(role.Properties.Policies).toEqual([
-        { PolicyName: name, PolicyDocument: { Version: '2012-10-17', Statement: expected } },
-      ]);
-      // No separate policy resource adds anything.
+    // The actions of the role are compared with the SDK commands of the handler in test/iam-from-code.test.ts (M19-T30).
+    it('has one inline policy and no separate policy resource', () => {
+      expect((role.Properties.Policies as { PolicyName: string }[]).map((p) => p.PolicyName)).toEqual([name]);
       expect(resources(template, 'AWS::IAM::Policy')).toEqual([]);
     });
   });

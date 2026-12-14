@@ -10790,7 +10790,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Prod throttle rate, burst and the API function's concurrency come from `config.ts` with new values chosen with the owner (recommended start: rate 50, burst 100, concurrency 20, ESTIMATE) and a note of the worst case cost in docs/06 (no provisioned concurrency, invariant 5); a test pins the values; the 429 alarm of M19-T10 is on in prod. No deploy by this task.
 
 ### M19-T30 Infra: IAM test from the code instead of a hand-copied list
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: q-infra-1 (T30 to T33)
 - depends: none
@@ -10799,7 +10799,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A test finds the AWS SDK commands each Lambda handler can reach (static scan of the bundle entry's import graph for `*Command` classes, per function) and compares them with the actions of that function's role in the synthesised template; it fails on a command without an action and on an action without a command (an allowlist with a reason per exception). Pictures and tutorials-read are covered. The old hand list is deleted.
 
 ### M19-T31 Infra: `dynamodb:LeadingKeys` on the admin read role
-- status: todo
+- status: done (code and tests; the dev deploy and the admin smoke test by the lead are still to run, result to be noted here)
 - owner: infra-engineer
 - batch: q-infra-1
 - depends: M19-T30
