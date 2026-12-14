@@ -104,7 +104,7 @@ describe.skipIf(!local.reachable)('GET /beans/{bean_id}/community on DynamoDB Lo
     expect(await call('GET', '/beans/01ARZ3NDEKTSV4RRFFQ69G5FAV/community', { sub: CAROL_SUB })).toEqual({ status: 404, body: undefined });
     await put({ ...aggregateAllKey(beanId), type: 'AGGREGATE', raters: 'many' });
     expect(await call('GET', `/beans/${beanId}/community`, { sub: DAVE_SUB })).toEqual({ status: 500, body: undefined });
-    expect(logs.at(-1)).toEqual({ operation: 'getBeanCommunity', status: 500, request_id: 'request-1', error: 'CorruptItemError' });
+    expect(logs.at(-1)).toEqual({ operation: 'getBeanCommunity', status: 500, request_id: 'request-1', error: 'CorruptItemError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) });
     const text = JSON.stringify(logs);
     for (const leaked of [CAROL_SUB, DAVE_SUB, beanId]) expect(text).not.toContain(leaked);
   });

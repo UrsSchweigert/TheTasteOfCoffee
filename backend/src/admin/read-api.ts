@@ -69,6 +69,7 @@ import type { ApiEvent, ApiResult } from '../api/http.ts';
 import type { LogEntry } from '../api/router.ts';
 import { operatorFromEvent } from './operator.ts';
 import { listThresholds } from './thresholds.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 
 /** The reads of the curated routes (M8-T10). Absent: those routes are 404. */
 export interface CuratedReadStore extends Pick<CuratedStore, 'listMakers' | 'listEntries' | 'listContributions' | 'findPhoto'> {
@@ -113,6 +114,8 @@ interface RouteContext {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 const bad = (): Outcome => ({ result: empty(400) });
@@ -397,7 +400,7 @@ export function createAdminReadApi(deps: AdminReadDependencies): (event: ApiEven
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const requestId = event.requestContext?.requestId ?? '';
     const finish = (operation: string, outcome: Outcome): ApiResult => {
-      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...fingerprintFields(outcome.result.statusCode ?? 0, outcome) });
       return outcome.result;
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
@@ -420,7 +423,7 @@ export function createAdminReadApi(deps: AdminReadDependencies): (event: ApiEven
       return finish(route.operation, await route.handle({ event, deps, now: deps.now?.() ?? new Date(), param }));
     } catch (error) {
       if (error instanceof InvalidCursorError) return finish(route.operation, { result: empty(400), error: errorName(error) });
-      return finish(route.operation, { result: empty(500), error: errorName(error) });
+      return finish(route.operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }

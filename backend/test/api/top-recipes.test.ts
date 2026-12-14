@@ -341,7 +341,7 @@ describe('failures', () => {
     const response = await w.get();
     expect(response.status).toBe(500);
     expect(response.result.body).toBeUndefined();
-    expect(w.logs).toEqual([{ operation: 'getBeanTopRecipes', status: 500, request_id: 'request-1', error: 'CorruptItemError' }]);
+    expect(w.logs).toEqual([{ operation: 'getBeanTopRecipes', status: 500, request_id: 'request-1', error: 'CorruptItemError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) }]);
     expect(JSON.stringify(w.logs)).not.toContain(BEAN);
   });
 

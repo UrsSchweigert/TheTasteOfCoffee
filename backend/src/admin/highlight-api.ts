@@ -30,6 +30,7 @@ import type { HighlightFlag, HighlightStore } from '../repository/coffeedb-store
 import { decodeCursor, encodeCursor } from '../repository/cursor.ts';
 import { InvalidCursorError } from '../repository/errors.ts';
 import { operatorFromEvent } from './operator.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 
 export interface AdminHighlightDependencies {
   readonly store: HighlightStore;
@@ -44,6 +45,8 @@ export interface AdminHighlightDependencies {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 const bad = (): Outcome => ({ result: empty(400) });
@@ -136,7 +139,7 @@ export function createAdminHighlightApi(deps: AdminHighlightDependencies): (even
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const requestId = event.requestContext?.requestId ?? '';
     const finish = (operation: string, outcome: Outcome): ApiResult => {
-      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...fingerprintFields(outcome.result.statusCode ?? 0, outcome) });
       return outcome.result;
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
@@ -152,7 +155,7 @@ export function createAdminHighlightApi(deps: AdminHighlightDependencies): (even
       return finish(operation, operation === 'adminListHighlightPool' ? await list(event, deps) : await set(event, deps, setId));
     } catch (error) {
       if (error instanceof InvalidCursorError) return finish(operation, { result: empty(400), error: errorName(error) });
-      return finish(operation, { result: empty(500), error: errorName(error) });
+      return finish(operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }

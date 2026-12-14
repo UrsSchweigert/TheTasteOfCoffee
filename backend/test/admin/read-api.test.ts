@@ -639,7 +639,7 @@ describe('failures and logs', () => {
     const result = await h.call('/admin/feedback');
     expect(result.statusCode).toBe(500);
     expect(result.body).toBeUndefined();
-    expect(h.logs).toEqual([{ operation: 'adminListFeedback', status: 500, request_id: 'request', error: 'InternalServerError' }]);
+    expect(h.logs).toEqual([{ operation: 'adminListFeedback', status: 500, request_id: 'request', error: 'InternalServerError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) }]);
   });
 
   it('logs the operation, status and request id of every request and nothing of the request', async () => {

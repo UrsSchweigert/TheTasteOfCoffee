@@ -549,7 +549,7 @@ describe('errors and logs', () => {
     expect(response.result.body).toBeUndefined();
     expect(delays).toEqual([1, 2]);
     expect(tries).toBe(6);
-    expect(h.logs.at(-1)).toEqual({ operation: 'createRecipe', status: 500, request_id: 'request-1', error: 'WriteConflictError' });
+    expect(h.logs.at(-1)).toEqual({ operation: 'createRecipe', status: 500, request_id: 'request-1', error: 'WriteConflictError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) });
   });
 
   it('replace and delete are retried the same way; other errors are not retried', async () => {

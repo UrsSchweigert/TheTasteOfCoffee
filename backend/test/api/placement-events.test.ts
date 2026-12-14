@@ -154,7 +154,7 @@ describe('a corrupt registry', () => {
     placements.registeredPlacementIds = () => Promise.reject(new CorruptItemError('stored placement registry is invalid'));
     const h = harness({ placements });
     expect((await h.call('POST', '/placement_events', { json: body([item('roaster_shelf')]) })).status).toBe(500);
-    expect(h.logs.at(-1)).toEqual({ operation: 'postPlacementEvents', status: 500, request_id: 'request-1', error: 'CorruptItemError' });
+    expect(h.logs.at(-1)).toEqual({ operation: 'postPlacementEvents', status: 500, request_id: 'request-1', error: 'CorruptItemError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) });
     expect(placements.writes).toEqual([]);
   });
 });

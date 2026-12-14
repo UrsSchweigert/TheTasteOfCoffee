@@ -99,7 +99,7 @@ describe('GET /barcodes/{barcode}', () => {
     const response = await h.call('GET', `/barcodes/${EAN13}`);
     expect(response.status).toBe(500);
     expectNoBody(response);
-    expect(h.logs.at(-1)).toEqual({ operation: 'lookupBarcode', status: 500, request_id: 'request-1', error: 'CorruptItemError' });
+    expect(h.logs.at(-1)).toEqual({ operation: 'lookupBarcode', status: 500, request_id: 'request-1', error: 'CorruptItemError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) });
   });
 });
 

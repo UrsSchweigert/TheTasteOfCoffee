@@ -76,6 +76,7 @@ import type { AnalysisService } from './analysis/runner.ts';
 import { checkedEan } from './gs1.ts';
 import type { NearbyShopsLookup } from './nearby-shops.ts';
 import { operatorFromEvent } from './operator.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 
 /** The two reads of the barcode lookup: a bean with the code, and an Open Food Facts hit already cached. Nothing else. */
 export type BarcodeCaches = Pick<Repository, 'getBeanByBarcode' | 'getOpenFoodFactsCache'>;
@@ -98,6 +99,8 @@ export interface AdminCaptureDependencies {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 interface RouteContext {
@@ -391,7 +394,7 @@ export function createAdminCaptureApi(deps: AdminCaptureDependencies): (event: A
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const requestId = event.requestContext?.requestId ?? '';
     const finish = (operation: string, outcome: Outcome): ApiResult => {
-      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...fingerprintFields(outcome.result.statusCode ?? 0, outcome) });
       return outcome.result;
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
@@ -414,7 +417,7 @@ export function createAdminCaptureApi(deps: AdminCaptureDependencies): (event: A
       return finish(route.operation, await route.handle({ event, deps, operator, params }));
     } catch (error) {
       if (error instanceof InvalidCursorError) return finish(route.operation, { result: empty(400), error: errorName(error) });
-      return finish(route.operation, { result: empty(500), error: errorName(error) });
+      return finish(route.operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }
