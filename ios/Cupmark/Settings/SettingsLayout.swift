@@ -38,6 +38,8 @@ enum SettingsRow: CaseIterable, Hashable, Sendable {
     case nearby
     /// Brew photos in the device backup (M2-T45).
     case photoBackup
+    /// The freshness reminders' switch and days (M12-T26, paid).
+    case freshnessReminders
     /// CSV export (M2-T30).
     case export
     /// Removal of other accounts' data on this device (M2-T30).
@@ -72,7 +74,7 @@ enum SettingsLayout {
     /// The rows of `group`, top to bottom.
     static func rows(in group: SettingsGroup) -> [SettingsRow] {
         switch group {
-        case .yourData: return [.methods, .nearby, .photoBackup, .export, .localData, .testData]
+        case .yourData: return [.methods, .nearby, .photoBackup, .freshnessReminders, .export, .localData, .testData]
         case .privacy: return [.consent, .notes, .signOut, .deleteAccount]
         case .subscription: return [.subscription]
         case .about: return [.whatsNew, .explainerVideo, .sources, .feedback]
