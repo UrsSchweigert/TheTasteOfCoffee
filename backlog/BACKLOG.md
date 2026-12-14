@@ -9370,7 +9370,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - `scripts/check-no-free-text.sh` learns the model-generated, response-only marker (ADR 0078 addendum section 4: response only, never in a request schema, at most 600 characters) and its tests (`scripts/check-no-free-text.test.mjs` and the contract lint tests) pass on the real contract and fail on test copies with the marker on a request field, without a length limit, and with a free request string; contract lint and generated zod and Swift types build.
 
 ### M15-T5 Backend: the prompt builder, the model client and the answer form
-- status: todo
+- status: done (2026-12-14; batch coach-backend)
 - owner: backend-engineer
 - batch: coach-backend
 - depends: M15-T4
@@ -9382,7 +9382,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - A test that captures all log output shows neither prompt nor answer, also on errors.
 
 ### M15-T6 Backend: the switch, credits, windows, the lock, the brake and the global cap
-- status: todo
+- status: done (2026-12-14; batch coach-backend)
 - owner: backend-engineer
 - batch: coach-backend
 - depends: M15-T4
@@ -9396,7 +9396,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The user's counters and lock are removed by account deletion; all counters expire by TTL.
 
 ### M15-T7 Backend: the coach routes
-- status: todo
+- status: done (2026-12-14; batch coach-backend; the session record deletion calls a port that M15-T19 connects)
 - owner: backend-engineer
 - batch: coach-backend
 - depends: M15-T5, M15-T6, M4-T8

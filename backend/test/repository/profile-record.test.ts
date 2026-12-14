@@ -3,7 +3,8 @@
 // touch them.
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { describe, expect, it } from 'vitest';
-import { CorruptItemError, Repository, profileKey, userPk } from '../../src/repository/index.ts';
+import { CorruptItemError, Repository, WriteConflictError, profileKey, userPk } from '../../src/repository/index.ts';
+import { ConditionTable } from './condition-table.ts';
 import { verifiedUserId } from '../events.ts';
 
 const ALICE = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
@@ -55,5 +56,48 @@ describe('putProfile', () => {
     const update = (sent.find((entry) => entry.name === 'TransactWriteCommand')?.input.TransactItems as { Update?: { UpdateExpression: string } }[])[0]?.Update;
     expect(update?.UpdateExpression).toBe('SET #type = :type, #values = :values, updatedAt = :now, createdAt = if_not_exists(createdAt, :now)');
     expect(update?.UpdateExpression).not.toMatch(/subscription|REMOVE|DELETE/);
+  });
+});
+
+describe('putProfile keeps the coach consent flags a write leaves out (M15-T7; ADR 0078)', () => {
+  const repoOn = (table: ConditionTable): Repository => new Repository({ client: table.client, tableName: 'cupmark-test-main', now: () => new Date(NOW) });
+  const stored = (table: ConditionTable): unknown => table.get(userPk(ALICE), 'PROFILE')?.values;
+
+  it('keeps stored ai_coach and coach_review when the write has neither (an older app build)', async () => {
+    const table = new ConditionTable();
+    const repo = repoOn(table);
+    await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: true, coach_review: true } });
+    const answer = await repo.putProfile(ALICE, { locale: 'de', consent: { contribute_to_aggregates: false } });
+    expect(answer).toEqual({ locale: 'de', consent: { contribute_to_aggregates: false, ai_coach: true, coach_review: true } });
+    expect(stored(table)).toEqual(answer);
+  });
+
+  it('sets a flag that is sent, false included, and keeps only the one left out', async () => {
+    const table = new ConditionTable();
+    const repo = repoOn(table);
+    await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: true, coach_review: true } });
+    await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, coach_review: false } });
+    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: true, coach_review: false } });
+    await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: false } });
+    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: false, coach_review: false } });
+  });
+
+  it('a first write without the flags stores none (absent means false)', async () => {
+    const table = new ConditionTable();
+    await repoOn(table).putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: false } });
+    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: false } });
+  });
+
+  it('a flag changed between the read and the write is a write conflict (the API retries), never a lost change', async () => {
+    const table = new ConditionTable();
+    const repo = repoOn(table);
+    await repo.putProfile(ALICE, { locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: true } });
+    table.beforeTransaction = () => {
+      table.beforeTransaction = undefined;
+      const item = table.get(userPk(ALICE), 'PROFILE');
+      if (item !== undefined) table.put({ ...item, values: { locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: false } } });
+    };
+    await expect(repo.putProfile(ALICE, { locale: 'de', consent: { contribute_to_aggregates: true } })).rejects.toBeInstanceOf(WriteConflictError);
+    expect(stored(table)).toEqual({ locale: 'en', consent: { contribute_to_aggregates: true, ai_coach: false } });
   });
 });

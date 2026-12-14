@@ -239,7 +239,7 @@ export class CoachRepository implements CoachStore {
             ],
           }),
         );
-        return { ok: true, reservation: { lock: admission.lock, spendMonth: month, spendNano } };
+        return { ok: true, reservation: { lock: admission.lock, spendMonth: month, spendNano, monthUnits: admission.state.monthUnits } };
       } catch (error) {
         if (!(error instanceof TransactionCanceledException)) throw error;
         if (error.CancellationReasons?.[2]?.Code === 'ConditionalCheckFailed') throw new AccountDeletedError('the account is deleted', { cause: error });

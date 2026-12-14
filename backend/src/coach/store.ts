@@ -11,6 +11,8 @@ export interface Reservation {
   readonly spendMonth: string;
   /** The global spend after the reservation, nano-USD (for the warning line). */
   readonly spendNano: number;
+  /** The account's month units with the reservation (the credits shown if the settlement fails). */
+  readonly monthUnits: number;
 }
 
 export type ReserveOutcome = { readonly ok: true; readonly reservation: Reservation } | { readonly ok: false; readonly refusal: Refusal };
