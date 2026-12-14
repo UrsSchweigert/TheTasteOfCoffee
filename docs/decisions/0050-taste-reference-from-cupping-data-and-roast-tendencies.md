@@ -1,6 +1,6 @@
 # 0050 Taste reference data for scanned bags: CQI cupping statistics and roast tendencies
 
-- Status: accepted (owner statement of 2026-12-01 on the rights and the table, issue #214: see "Owner statement"; the project has not verified them)
+- Status: accepted (owner statement of 2026-12-01 on the rights and the table, issue #214: see "Owner statement"; the project has not verified them); superseded in part by ADR 0079 (see the dated lines below)
 - Date: 2026-12-01
 - Decided by: lead (ADR 0014), on the owner's request of 2026-12-01; no cloud cost (a static file bundled with the app, no backend)
 - 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.

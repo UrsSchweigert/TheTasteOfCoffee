@@ -151,7 +151,7 @@ Two collisions to avoid:
 
 ### Trial design
 
-A classic free trial fits badly: the paid value is lookup, and a week is enough to look up a whole shelf and cancel. Reported benchmarks say 55% of 3-day-trial cancellations happen on day 0 [S10] [R]. Recommended: **no free trial at launch**. Give-to-get is the permanent free sample. Use an introductory offer of the "pay up front" type instead (first year 19.99 EUR, then 29.99 EUR); Apple allows one introductory offer per subscription group and customer, in the types free trial, pay as you go and pay up front [V]. Test a 7-day free trial on the annual plan later (section 6).
+A classic free trial fits badly: the paid value is lookup, and a week is enough to look up a whole shelf and cancel. Reported benchmarks say 55% of 3-day-trial cancellations happen on day 0 [S10] [R]. Recommended: **no App Store free trial at launch**. (Decided otherwise for the app-side trial: ADR 0039 gives every new account 30 days of the paid tier without a card, and ADR 0046 settles the conflict in favour of ADR 0039; this advice now covers only an App Store introductory free trial.) Give-to-get is the permanent free sample. Use an introductory offer of the "pay up front" type instead (first year 19.99 EUR, then 29.99 EUR); Apple allows one introductory offer per subscription group and customer, in the types free trial, pay as you go and pay up front [V]. Test a 7-day free trial on the annual plan later (section 6).
 
 ### Purchase types
 
@@ -472,7 +472,7 @@ What the scenarios say:
 
 ### The primary path
 
-Consumer subscription through StoreKit 2, annual 29.99 EUR and monthly 3.99 EUR, first year 19.99 EUR as an introductory offer, no trial, no Family Sharing, paid tier switched on per storefront only when the coverage gate holds, give-to-get on own rated brews and independent of consent.
+Consumer subscription through StoreKit 2, annual 29.99 EUR and monthly 3.99 EUR, first year 19.99 EUR as an introductory offer, no App Store free trial (the app-side 30-day trial of ADR 0039 stays, ADR 0046), no Family Sharing, paid tier switched on per storefront only when the coverage gate holds, give-to-get on own rated brews and independent of consent.
 
 ### Two secondary options
 

@@ -1,6 +1,6 @@
 # 0039 Paid tier: the owner's answers of 2026-11-29 and a first-month trial
 
-- Status: accepted (the trial mechanism is the lead's recommendation under ADR 0014; revisit at M4 planning)
+- Status: accepted (the trial mechanism is the lead's recommendation under ADR 0014; revisit at M4 planning); superseded in part by ADR 0079 and ADR 0077 (see the dated lines below)
 - Date: 2026-11-29
 - Decided by: owner (price, what is paid, trial wish); lead (trial mechanism, ADR 0014); no cloud cost beyond M4's own estimate
 - 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
