@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Invariant 1 in CLAUDE.md: no free text, in the app or in the API.
 # - The iOS sources must not contain a control that accepts typed text, except
-#   TextEditor/TextField in the two files listed in allowed_text_files (ADR 0043,
-#   0044) and a TextField (no TextEditor) in the one file of the bag-name input
-#   directory (ADR 0058), and a TextField (no TextEditor) in the one file of the
-#   nearby filter, ios/Cupmark/Nearby/NearMeSearchField.swift (ADR 0097). CHECK_NO_FREE_TEXT_ROOT
-#   overrides the repo root (used by the test).
+#   in the Swift files named by the register contracts/free-text-exceptions.json
+#   (ADR 0043, 0044, 0058, 0097; the entries' `files` and `ios_controls`). The ids
+#   of the entries allowed are printed. CHECK_NO_FREE_TEXT_ROOT overrides the repo
+#   root (used by the test).
 # - contracts/openapi.yaml must not contain a string without enum, pattern
 #   or format (plus the other API lint rules, see contracts/README.md).
 #   This needs Node 22 and `npm ci` in contracts/.
@@ -28,18 +27,23 @@ ios_dir="$root/ios"
 contracts_dir="$root/contracts"
 failed=0
 
-# The only files that may hold a typed-text control (ADR 0043 feedback message,
-# ADR 0044 private notes). Paths relative to the repo root. Edit only here.
-allowed_text_files=(
-  "ios/Cupmark/Feedback/FeedbackScreen.swift"
-  "ios/Cupmark/Notes/NoteEditor.swift"
-)
-# The one-line name of a bag, kept on the device only (ADR 0058): the one input
-# file of ios/Cupmark/BagName/, and only a TextField there.
-one_line_file="ios/Cupmark/BagName/BagNameField.swift"
-# The filter of "Roasters near you" (ADR 0097): a typed string that only filters the list on the phone, kept nowhere.
-# The one input file of ios/Cupmark/Nearby/ (no other file there may hold a text field), and only a TextField there.
-nearby_filter_file="ios/Cupmark/Nearby/NearMeSearchField.swift"
+# The files that may hold a typed-text control come from the register
+# contracts/free-text-exceptions.json (entries with `files`; `ios_controls` says
+# TextField only, the default, or TextField and TextEditor). Edit only there.
+register="$contracts_dir/free-text-exceptions.json"
+allowances=""
+allowed_ids=""
+allowed_files_list=""
+if [ ! -f "$register" ]; then
+  echo "check-no-free-text: FAILED. $register is missing"
+  exit 1
+fi
+if ! allowances=$(node "$(dirname "$0")/lib-free-text-allowed.mjs" "$register"); then
+  echo "check-no-free-text: FAILED. the register could not be read"
+  exit 1
+fi
+allowed_ids=$(printf '%s\n' "$allowances" | cut -f1 | sort -u | tr '\n' ' ')
+allowed_files_list=$(printf '%s\n' "$allowances" | cut -f3 | tr '\n' ' ')
 
 # ---- iOS sources ----
 if [ ! -d "$ios_dir" ]; then
@@ -47,28 +51,27 @@ if [ ! -d "$ios_dir" ]; then
 else
   # Everywhere: any typed-text control or search field.
   pattern='\b(TextField|TextEditor|SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
-  # In an allowed file only TextEditor and TextField are tolerated.
+  # In a file of an "editor" entry only TextEditor and TextField are tolerated.
   allowed_pattern='\b(SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
-  # In the bag-name file only TextField is tolerated.
+  # In a file of a "field" entry only TextField is tolerated.
   one_line_pattern='\b(TextEditor|SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
   matches=""
   while IFS= read -r -d '' file; do
     rel="${file#"$root"/}"
     use="$pattern"
-    for allowed in "${allowed_text_files[@]}"; do
-      if [ "$rel" = "$allowed" ]; then use="$allowed_pattern"; fi
-    done
-    if [ "$rel" = "$one_line_file" ] || [ "$rel" = "$nearby_filter_file" ]; then use="$one_line_pattern"; fi
+    mode=$(printf '%s\n' "$allowances" | awk -F '\t' -v f="$rel" '$3 == f { print $2; exit }')
+    if [ "$mode" = "editor" ]; then use="$allowed_pattern"; fi
+    if [ "$mode" = "field" ]; then use="$one_line_pattern"; fi
     if found=$(grep -nE "$use" "$file"); then
       matches+="$(printf '%s\n' "$found" | sed "s|^|$rel:|")"$'\n'
     fi
   done < <(find "$ios_dir" -type f -name '*.swift' -print0 | sort -z)
   if [ -n "$matches" ]; then
-    echo "check-no-free-text: FAILED. Typed-text controls are not allowed (only TextEditor/TextField in: ${allowed_text_files[*]}; only TextField in: $one_line_file and $nearby_filter_file):"
+    echo "check-no-free-text: FAILED. Typed-text controls are not allowed (allowed only in the files of contracts/free-text-exceptions.json: ${allowed_files_list}):"
     printf '%s' "$matches"
     failed=1
   else
-    echo "check-no-free-text: ios ok"
+    echo "check-no-free-text: ios ok (register ids allowed: ${allowed_ids})"
   fi
 fi
 

@@ -24,7 +24,11 @@
         }
       ],
       "files": [
-        "ios/Cupmark/Feedback"
+        "ios/Cupmark/Feedback/FeedbackScreen.swift"
+      ],
+      "ios_controls": [
+        "TextField",
+        "TextEditor"
       ],
       "visible_to": "The person who wrote it (own export) and the operator on the admin page; no other user; never in an aggregate"
     },
@@ -65,7 +69,11 @@
       },
       "contract_paths": [],
       "files": [
-        "ios/Cupmark/Notes"
+        "ios/Cupmark/Notes/NoteEditor.swift"
+      ],
+      "ios_controls": [
+        "TextField",
+        "TextEditor"
       ],
       "visible_to": "The person only; kept in the app's local store, never sent to the API, synced or exported"
     },
@@ -84,7 +92,10 @@
       },
       "contract_paths": [],
       "files": [
-        "ios/Cupmark/BagName"
+        "ios/Cupmark/BagName/BagNameField.swift"
+      ],
+      "ios_controls": [
+        "TextField"
       ],
       "visible_to": "The person only; kept in the app's local store, never sent, synced, exported, aggregated, logged or shown to anyone else"
     },
@@ -238,6 +249,9 @@
       "contract_paths": [],
       "files": [
         "ios/Cupmark/Nearby/NearMeSearchField.swift"
+      ],
+      "ios_controls": [
+        "TextField"
       ],
       "visible_to": "The person only; never stored, restored, sent, logged, in analytics or exports, cleared when the screen closes"
     },
