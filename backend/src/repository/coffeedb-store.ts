@@ -30,6 +30,7 @@
 //   a condition that no live claim exists, so only one build runs at a time;
 //   released after a good build, kept as "failed" for a few minutes after a
 //   failed one, so neither parallel callers nor retries start more builds.
+import { CATEGORY_ORDER } from '../coffeedb/flavour.js';
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient, TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
@@ -354,7 +355,7 @@ function coffeeFrom(c: z.infer<typeof coffeeFields>): CoffeeDbCoffee {
     processId: c.processId,
     roastLevel: c.roastLevel,
     imageUrl: c.imageUrl,
-    ...(c.flavourCategories === undefined ? {} : { flavourCategories: [...new Set(c.flavourCategories)] }),
+    ...(c.flavourCategories === undefined ? {} : { flavourCategories: CATEGORY_ORDER.filter((id) => c.flavourCategories?.includes(id)) }),
   };
 }
 /** A coffee in a list or a pool page: no description can be in it. */

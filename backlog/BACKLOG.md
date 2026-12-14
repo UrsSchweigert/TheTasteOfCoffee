@@ -7702,7 +7702,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - batch: alone (contract)
 - depends: M12-T17, M7-T86 (the blocker of M12-T23)
 - acceptance:
-  - (a) An optional `flavour_notes` array of vocabulary flavour-note ids on `CatalogueCoffee` and `CatalogueCoffeeDetail`, mapped by the server through `contracts/mappings/coffeedb/v1/flavour_keywords.json`, left out when nothing maps.
+  - (a) An optional `flavour_categories` array of the 13 flavour category ids (named so because `flavour_notes` already means the 81 note ids; ADR 0053 point 5; confirmed by the lead 2026-12-14) on `CatalogueCoffee` and `CatalogueCoffeeDetail`, mapped by the server through `contracts/mappings/coffeedb/v1/flavour_keywords.json`, left out when nothing maps.
   - (b) A capped, offered-only read of candidate coffees across roasters with vocabulary-id query parameters only (origin, process, roast_level) and no score field; or, the planner's choice, the candidates are limited to the roasters of the person's best bags through the existing per-roaster route (then no new route).
   - Contract tests, server tests; no free text, no community score.
 

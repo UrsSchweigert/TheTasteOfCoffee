@@ -33,7 +33,7 @@ export const MAX_PHRASE_WORDS = 3;
 export const MAX_CATEGORIES = FlavourCategorySchema.options.length;
 
 /** The categories of the mapping's vocabulary version, in its order; only these may be answered. */
-const CATEGORY_ORDER: readonly FlavourCategory[] = (publishedVocabularies[COFFEEDB_MAPPING_VOCABULARY_VERSION]?.lists.flavour_categories ?? []).flatMap((id) => {
+export const CATEGORY_ORDER: readonly FlavourCategory[] = (publishedVocabularies[COFFEEDB_MAPPING_VOCABULARY_VERSION]?.lists.flavour_categories ?? []).flatMap((id) => {
   const parsed = FlavourCategorySchema.safeParse(id);
   return parsed.success ? [parsed.data] : [];
 });
