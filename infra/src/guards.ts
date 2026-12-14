@@ -241,12 +241,12 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
     // The policy allows schedule/cupmark-*/*: the default group would be denied.
     names: [requiredName('GroupName'), optionalName('Name')],
   },
-  'AWS::CloudWatch::Alarm': { why: 'nightly job failure alarms (ADR 0035, flag-gated)', names: [optionalName('AlarmName')] },
+  'AWS::CloudWatch::Alarm': { why: 'job failure and operational alarms (ADR 0035, M19-T10, flag-gated)', names: [optionalName('AlarmName')] },
   'AWS::SNS::Topic': { why: 'alarm notifications', names: [optionalName('TopicName')] },
   // No AWS::SNS::Subscription: the owner subscribes by hand (invariant 8, ADR 0035).
   'AWS::SNS::TopicPolicy': { why: 'only CloudWatch alarms of this account may publish', names: [] },
   'AWS::Budgets::Budget': {
-    why: 'alerts at 10, 25 and 50 USD',
+    why: 'alerts at 10, 25 and 50 USD (M19-T11, flag-gated)',
     names: [{ path: ['Budget', 'BudgetName'], prefixes: [STAGE_PREFIX], required: true }],
   },
 };

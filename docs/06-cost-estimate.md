@@ -100,7 +100,8 @@ At 29.99 EUR a year (ADR 0077) and 15% commission, one yearly subscriber nets ab
 
 ## Cost guardrails
 
-- AWS Budgets alerts at 10, 25 and 50 USD.
+- AWS Budgets alerts at 10, 25 and 50 USD (M19-T11): one budget `cupmark-<stage>-monthly` per stage, notifying the stage's SNS topic. The first two budgets of an account are free (per account, so shared with other projects in it: if they already use them, each extra budget costs a few cents a month, ESTIMATE; with dev off only the prod budget exists); this adds no fixed monthly fee (invariant 5), no budget action and no resource with a standing price.
+- Operational alarms (M19-T10): with `failureAlarms.enabled` on, a stage has 32 standard CloudWatch alarms (12 Lambda functions x Errors and Throttles = 24, 4 API Gateway alarms for the two APIs, 1 dead-letter queue alarm, and the 3 job alarms of ADR 0035 and ADR 0095). A standard alarm is about 0.10 USD a month beyond the 10 the account gets free (ESTIMATE; the free 10 are shared with every other project in the account and are used once). Prod alone: 32 alarms, about 2.20 USD a month with the free 10 still available, about 3.20 USD if none is left. Prod and dev both on: 64 alarms, about 5.40 USD. The owner approved alarms in prod on 2026-12-14 (about 2 to 4 USD); they stay off in dev and off in prod until M19-T12 turns the flag on. SNS publishing to a topic with no email subscriber, and the alarm state changes, cost nothing worth counting. The line "CloudWatch logs and alarms" in the table below already carries about 1 USD at 10,000 users; the alarms raise the prod figure by about 2 to 3 USD at any user count, which is the one change to that row once M19-T12 is deployed.
 - Log retention set to 14 days; logs contain no payloads.
 - Lambda reserved concurrency capped; API throttled per stage and per user.
 - Photo bucket lifecycle: delete label photos 90 days after the bean is verified.
