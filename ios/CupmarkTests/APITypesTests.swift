@@ -234,6 +234,7 @@ final class APITypesTests: XCTestCase {
             vocabularyVersion: Vocabulary.version,
             prefillAttributes: attributes,
             imageId: id(1),
+            flavourCategories: [.fruity, .floral],
             coffeedbUrl: coffeeUrl
         )
         let coffeePage = API.CatalogueCoffeePage(items: [coffee], nextCursor: "page_7")
@@ -254,6 +255,7 @@ final class APITypesTests: XCTestCase {
             vocabularyVersion: Vocabulary.version,
             prefillAttributes: attributes,
             imageId: id(1),
+            flavourCategories: [.citrus],
             coffeedbUrl: coffeeUrl,
             beanId: id(2),
             roasterDescription: "A made-up description.\nIts second line."
