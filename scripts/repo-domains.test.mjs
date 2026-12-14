@@ -38,6 +38,8 @@ const ALLOWED_SUFFIXES = [
 
 /** Hosts the repository already names (public services, specifications, licences, data sources). */
 export const ALLOWED_HOSTS = new Set([
+  // The App Store's public review page of the app (M4-T58); the id is set in the xcconfig, never in code.
+  'apps.apple.com',
   'amazonaws.com',
   'amazoncognito.com',
   'cloudfront.net',
