@@ -5,17 +5,16 @@ import Foundation
 ///
 /// The free tutorial is the one of the basic method (any vocabulary `tier` but `advanced`) the person brews most often among their
 /// own brews; a tie goes to the method that comes first in the vocabulary's `order`. A person with no brew of a basic
-/// method yet (a new person) has not had a first tutorial: the basic method chosen in the form is the free one then, so
-/// the first tutorial anyone opens is free. Nothing is stored or counted to decide it (ADR 0082 point 5): it is worked out
-/// from the brews on the phone each time.
+/// method yet (a new person) gets one fixed tutorial free: the first basic method in the vocabulary's `order`. The
+/// fallback never follows the method picked in the form, so switching the picker opens nothing more (review of
+/// M12-T29). Nothing is stored or counted to decide it (ADR 0082 point 5): it is worked out from the brews on the phone.
 ///
 /// Subscribers and people in the trial open every tutorial; a free person opens the free one and sees the plans for the
 /// others. The "How to brew" entry stays visible for every method that has a tutorial.
 enum TutorialAccess {
-    /// The basic method whose tutorial is free, or nil when there is none (no basic brew and no basic method chosen).
-    /// `brewMethodIDs` are the `methodID`s of the person's brews (any order, unknown ids are ignored); `chosen` is the
-    /// method chosen in the brew form now.
-    static func freeMethod(brewMethodIDs: [String], chosen: Vocabulary.Method?) -> Vocabulary.Method? {
+    /// The basic method whose tutorial is free, or nil when the vocabulary has no basic method. `brewMethodIDs` are the
+    /// `methodID`s of the person's brews (any order, unknown ids are ignored).
+    static func freeMethod(brewMethodIDs: [String]) -> Vocabulary.Method? {
         var counts: [Vocabulary.Method: Int] = [:]
         for id in brewMethodIDs {
             guard let method = Vocabulary.Method(rawValue: id), isBasic(method) else { continue }
@@ -29,10 +28,12 @@ enum TutorialAccess {
         if let mostBrewed {
             return mostBrewed.key
         }
-        if let chosen, isBasic(chosen) {
-            return chosen
-        }
-        return nil
+        return fallback
+    }
+
+    /// The free tutorial of a person with no basic brew yet: the first basic method in the vocabulary's `order`.
+    static var fallback: Vocabulary.Method? {
+        Vocabulary.Method.byOrder.first(where: isBasic)
     }
 
     /// Whether the tutorial of `method` opens for this person: always for the free method, every one for a subscriber or

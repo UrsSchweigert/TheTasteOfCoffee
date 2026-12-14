@@ -632,13 +632,13 @@ final class BrewFormModel {
         return true
     }
 
-    /// Reads the entry again (a pull may have removed it or changed its roast date).
     /// The methods of the person's brews on the phone (one id per brew), for which tutorial is free (M12-T29). A read
     /// failure gives none.
     func brewMethodIDs() -> [String] {
         ((try? store.brewsNewestFirst()) ?? []).map(\.methodID)
     }
 
+    /// Reads the entry again (a pull may have removed it or changed its roast date).
     func refresh() {
         guard savedBrewID == nil else {
             return

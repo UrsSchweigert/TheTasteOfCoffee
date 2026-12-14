@@ -146,8 +146,8 @@ struct BrewFormScreen: View {
         .task {
             entitlement = await entitlementProvider?.current() ?? .free
         }
-        .task(id: model.method) {
-            freeTutorialMethod = TutorialAccess.freeMethod(brewMethodIDs: model.brewMethodIDs(), chosen: model.method)
+        .task {
+            freeTutorialMethod = TutorialAccess.freeMethod(brewMethodIDs: model.brewMethodIDs())
         }
         .sheet(item: $numberSheet) { route in
             BrewNumberSheet(

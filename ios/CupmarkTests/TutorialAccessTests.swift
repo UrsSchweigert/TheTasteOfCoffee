@@ -3,7 +3,7 @@ import XCTest
 
 /// The first tutorial is free, the rest are paid (M12-T29, ADR 0083 point d, ADR 0084 point 3). The test pins which methods
 /// are free: the basic method brewed most often; a tie goes to the vocabulary's order; a new person gets the basic method
-/// chosen now; an advanced method is never the free one; a subscriber and the trial open everything.
+/// the first basic method in the vocabulary's order, which never follows the picker; an advanced method is never the free one; a subscriber and the trial open everything.
 final class TutorialAccessTests: XCTestCase {
     private var basics: [Vocabulary.Method] { Vocabulary.Method.byOrder.filter { !$0.isAdvanced } }
     private var advanced: [Vocabulary.Method] { Vocabulary.Method.advancedByOrder }
@@ -17,32 +17,34 @@ final class TutorialAccessTests: XCTestCase {
         let first = try XCTUnwrap(basics.first)
         let second = try XCTUnwrap(basics.dropFirst().first)
         let ids = [first.rawValue, second.rawValue, second.rawValue]
-        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: ids, chosen: first), second)
+        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: ids), second)
     }
 
     func testATieGoesToTheMethodFirstInTheVocabularysOrder() throws {
         let first = try XCTUnwrap(basics.first)
         let second = try XCTUnwrap(basics.dropFirst().first)
-        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: [second.rawValue, first.rawValue], chosen: second), first)
-        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: [first.rawValue, second.rawValue], chosen: nil), first)
+        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: [second.rawValue, first.rawValue]), first)
+        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: [first.rawValue, second.rawValue]), first)
     }
 
     func testAdvancedBrewsDoNotCountAndUnknownIdsAreIgnored() throws {
         let basic = try XCTUnwrap(basics.last)
         let advancedMethod = try XCTUnwrap(advanced.first)
         let ids = [advancedMethod.rawValue, advancedMethod.rawValue, advancedMethod.rawValue, "not_a_method", basic.rawValue]
-        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: ids, chosen: advancedMethod), basic)
+        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: ids), basic)
     }
 
-    func testANewPersonGetsTheBasicMethodChosenNow() throws {
-        let basic = try XCTUnwrap(basics.last)
-        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: [], chosen: basic), basic)
-    }
-
-    func testAnAdvancedMethodIsNeverTheFreeOne() throws {
+    func testANewPersonGetsTheFirstBasicMethodWhateverIsChosen() throws {
+        let first = try XCTUnwrap(basics.first)
+        XCTAssertEqual(TutorialAccess.fallback, first)
+        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: []), first)
+        // Advanced brews alone leave the fallback, and nothing the form picks can move it (freeMethod takes no choice).
         let advancedMethod = try XCTUnwrap(advanced.first)
-        XCTAssertNil(TutorialAccess.freeMethod(brewMethodIDs: [advancedMethod.rawValue], chosen: advancedMethod))
-        XCTAssertNil(TutorialAccess.freeMethod(brewMethodIDs: [], chosen: nil))
+        XCTAssertEqual(TutorialAccess.freeMethod(brewMethodIDs: [advancedMethod.rawValue, "not_a_method"]), first)
+        for method in basics.dropFirst() {
+            XCTAssertFalse(TutorialAccess.opens(method, freeMethod: TutorialAccess.freeMethod(brewMethodIDs: []), entitlement: .free), "\(method.rawValue) opened for a new free person")
+        }
+        XCTAssertFalse(TutorialAccess.isBasic(advancedMethod), "an advanced method is never the free one")
     }
 
     func testAFreePersonOpensOnlyTheFreeTutorial() throws {
