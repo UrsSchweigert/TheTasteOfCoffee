@@ -31,6 +31,8 @@ import { createHash } from 'node:crypto';
 import type { z } from 'zod';
 import { empty, hasNoBody, json, parseJsonBody } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
+import { ADMIN_PART, routeMatcher } from '../api/route-table.ts';
+import type { PathRoute } from '../api/route-table.ts';
 import type { LogEntry } from '../api/router.ts';
 import {
   AppliedSchema,
@@ -92,9 +94,8 @@ export function bodyHash(body: Record<string, unknown>): string {
   return createHash('sha256').update(JSON.stringify(canonical(rest))).digest('hex');
 }
 
-interface Route {
+interface Route extends PathRoute {
   readonly operation: string;
-  readonly path: string;
   readonly action: AdminAction;
   /** A dry run: `dry`; the write: `apply`. */
   readonly kind: 'dry' | 'apply';
@@ -113,14 +114,14 @@ function route<B extends Record<string, unknown>>(
   schemas: { readonly dry: z.ZodType<B>; readonly confirmed: z.ZodType<B & { confirmation_id: string }> },
   handlers: { readonly dry: Dry<B>; readonly apply: Apply<B> },
 ): Route[] {
-  const base = { action, dry: handlers.dry as Route['dry'], apply: handlers.apply as Route['apply'] };
+  const base = { method: 'POST' as const, action, dry: handlers.dry as Route['dry'], apply: handlers.apply as Route['apply'] };
   return [
     { ...base, operation: `${operation}DryRun`, path: `${path}/dry_run`, kind: 'dry', schema: schemas.dry },
     { ...base, operation, path, kind: 'apply', schema: schemas.confirmed },
   ];
 }
 
-const ROUTES: readonly Route[] = [
+export const WRITE_ROUTES: readonly Route[] = [
   ...route(
     'adminSetBeanState',
     '/admin/bean_states',
@@ -188,7 +189,7 @@ const ROUTES: readonly Route[] = [
 ];
 
 /** The routes' operation ids, for the structural tests. */
-export const WRITE_OPERATIONS: readonly string[] = ROUTES.map((entry) => entry.operation);
+export const WRITE_OPERATIONS: readonly string[] = WRITE_ROUTES.map((entry) => entry.operation);
 
 function answerOf(result: DryRunResult | ApplyResult): Outcome {
   if (result.kind === 'not_found') return { result: empty(404) };
@@ -203,6 +204,8 @@ function answerOf(result: DryRunResult | ApplyResult): Outcome {
   if (!parsed.success) return { result: empty(500), error: 'ResponseInvalid' };
   return 'photosLeft' in result ? { result: json(200, parsed.data), error: 'PhotoDeletionIncomplete' } : { result: json(200, parsed.data) };
 }
+
+const matchRoute = routeMatcher(WRITE_ROUTES, ADMIN_PART);
 
 function errorName(error: unknown): string {
   return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';
@@ -220,8 +223,9 @@ export function createAdminWriteApi(deps: AdminWriteDependencies): (event: ApiEv
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const method = event.requestContext?.http?.method;
-    const matched = method === 'POST' ? ROUTES.find((entry) => entry.path === event.rawPath) : undefined;
-    if (matched === undefined) return finish('adminNoRoute', { result: empty(404) });
+    const found = matchRoute(method, event.rawPath);
+    if (found === undefined) return finish('adminNoRoute', { result: empty(404) });
+    const matched = found.route;
     try {
       const operator = operatorFromEvent(event, deps.operatorClientId);
       if (operator === undefined) {

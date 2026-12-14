@@ -40,6 +40,8 @@ import type { z } from 'zod';
 import { lookupBarcode } from '../api/catalogue.ts';
 import { empty, hasNoBody, json, parseJsonBody, parseLimit, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
+import { ADMIN_PART, routeMatcher } from '../api/route-table.ts';
+import type { PathRoute } from '../api/route-table.ts';
 import type { LogEntry } from '../api/router.ts';
 import {
   AdminBarcodeLookupSchema,
@@ -351,37 +353,35 @@ async function listProposals({ event, deps }: RouteContext): Promise<Outcome> {
 
 // ---- routes ----
 
-interface Route {
+interface Route extends PathRoute {
   readonly operation: string;
-  readonly method: 'GET' | 'POST' | 'PUT' | 'DELETE';
-  readonly pattern: RegExp;
   /** True for the routes that take a body (the others must not). */
   readonly body: boolean;
   readonly handle: (context: RouteContext) => Promise<Outcome>;
 }
 
-const ID_PART = '([^/]{1,64})';
-
-const ROUTES: readonly Route[] = [
-  { operation: 'adminListVisits', method: 'GET', pattern: /^\/admin\/visits$/, body: false, handle: listVisits },
-  { operation: 'adminStartVisit', method: 'POST', pattern: /^\/admin\/visits$/, body: true, handle: startVisit },
-  { operation: 'adminListCaptures', method: 'GET', pattern: new RegExp(`^/admin/visits/${ID_PART}/captures$`), body: false, handle: listCaptures },
-  { operation: 'adminCreateCapture', method: 'POST', pattern: new RegExp(`^/admin/visits/${ID_PART}/captures$`), body: false, handle: createCapture },
-  { operation: 'adminCreateCapturePhoto', method: 'POST', pattern: new RegExp(`^/admin/captures/${ID_PART}/photos$`), body: true, handle: createPhoto },
-  { operation: 'adminCompleteCapturePhoto', method: 'POST', pattern: new RegExp(`^/admin/captures/${ID_PART}/photos/${ID_PART}/complete$`), body: false, handle: completePhoto },
-  { operation: 'adminDeleteCapturePhoto', method: 'DELETE', pattern: new RegExp(`^/admin/captures/${ID_PART}/photos/${ID_PART}$`), body: false, handle: deletePhoto },
-  { operation: 'adminDeleteCapture', method: 'DELETE', pattern: new RegExp(`^/admin/captures/${ID_PART}$`), body: false, handle: deleteCapture },
-  { operation: 'adminSetCaptureEan', method: 'PUT', pattern: new RegExp(`^/admin/captures/${ID_PART}/ean$`), body: true, handle: setEan },
-  { operation: 'adminStartAnalysisDryRun', method: 'POST', pattern: new RegExp(`^/admin/visits/${ID_PART}/analysis/dry_run$`), body: true, handle: analysisDryRun },
-  { operation: 'adminStartAnalysis', method: 'POST', pattern: new RegExp(`^/admin/visits/${ID_PART}/analysis$`), body: true, handle: analysisStart },
-  { operation: 'adminGetRun', method: 'GET', pattern: new RegExp(`^/admin/runs/${ID_PART}$`), body: false, handle: getRun },
-  { operation: 'adminListCaptureProposals', method: 'GET', pattern: /^\/admin\/capture_proposals$/, body: false, handle: listProposals },
-  { operation: 'adminNearbyShops', method: 'GET', pattern: /^\/admin\/nearby_shops$/, body: false, handle: nearbyShops },
-  { operation: 'adminGetBarcode', method: 'GET', pattern: new RegExp(`^/admin/barcodes/${ID_PART}$`), body: false, handle: getBarcode },
+export const CAPTURE_ROUTES: readonly Route[] = [
+  { operation: 'adminListVisits', method: 'GET', path: '/admin/visits', body: false, handle: listVisits },
+  { operation: 'adminStartVisit', method: 'POST', path: '/admin/visits', body: true, handle: startVisit },
+  { operation: 'adminListCaptures', method: 'GET', path: '/admin/visits/{visit_id}/captures', body: false, handle: listCaptures },
+  { operation: 'adminCreateCapture', method: 'POST', path: '/admin/visits/{visit_id}/captures', body: false, handle: createCapture },
+  { operation: 'adminCreateCapturePhoto', method: 'POST', path: '/admin/captures/{capture_id}/photos', body: true, handle: createPhoto },
+  { operation: 'adminCompleteCapturePhoto', method: 'POST', path: '/admin/captures/{capture_id}/photos/{photo_id}/complete', body: false, handle: completePhoto },
+  { operation: 'adminDeleteCapturePhoto', method: 'DELETE', path: '/admin/captures/{capture_id}/photos/{photo_id}', body: false, handle: deletePhoto },
+  { operation: 'adminDeleteCapture', method: 'DELETE', path: '/admin/captures/{capture_id}', body: false, handle: deleteCapture },
+  { operation: 'adminSetCaptureEan', method: 'PUT', path: '/admin/captures/{capture_id}/ean', body: true, handle: setEan },
+  { operation: 'adminStartAnalysisDryRun', method: 'POST', path: '/admin/visits/{visit_id}/analysis/dry_run', body: true, handle: analysisDryRun },
+  { operation: 'adminStartAnalysis', method: 'POST', path: '/admin/visits/{visit_id}/analysis', body: true, handle: analysisStart },
+  { operation: 'adminGetRun', method: 'GET', path: '/admin/runs/{run_id}', body: false, handle: getRun },
+  { operation: 'adminListCaptureProposals', method: 'GET', path: '/admin/capture_proposals', body: false, handle: listProposals },
+  { operation: 'adminNearbyShops', method: 'GET', path: '/admin/nearby_shops', body: false, handle: nearbyShops },
+  { operation: 'adminGetBarcode', method: 'GET', path: '/admin/barcodes/{barcode}', body: false, handle: getBarcode },
 ];
 
 /** The routes' operation ids, for the structural tests. */
-export const CAPTURE_OPERATIONS: readonly string[] = ROUTES.map((route) => route.operation);
+export const CAPTURE_OPERATIONS: readonly string[] = CAPTURE_ROUTES.map((route) => route.operation);
+
+const matchRoute = routeMatcher(CAPTURE_ROUTES, ADMIN_PART);
 
 function errorName(error: unknown): string {
   return error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error';
@@ -399,14 +399,9 @@ export function createAdminCaptureApi(deps: AdminCaptureDependencies): (event: A
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const method = event.requestContext?.http?.method;
-    let matched: { route: Route; params: string[] } | undefined;
-    for (const route of ROUTES) {
-      if (route.method !== method) continue;
-      const found = route.pattern.exec(event.rawPath);
-      if (found !== null) matched = { route, params: found.slice(1) };
-    }
+    const matched = matchRoute(method, event.rawPath);
     if (matched === undefined) return finish('adminNoRoute', { result: empty(404) });
-    const { route, params } = matched;
+    const { route, values: params } = matched;
     try {
       const operator = operatorFromEvent(event, deps.operatorClientId);
       if (operator === undefined) {
