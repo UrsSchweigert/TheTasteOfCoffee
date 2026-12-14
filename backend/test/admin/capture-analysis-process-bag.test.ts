@@ -60,11 +60,13 @@ const SCENARIOS: readonly Scenario[] = [
       const captures = new CaptureRepository({ client: a.w.table.client, tableName: TABLE, now: () => a.w.now });
       await captures.markPersonRemoved(captureIds[0] ?? '', photoIds[0]?.[0] ?? '');
     } },
-  { name: 'a second run over the same bag', sizes: [1], prepare: async ({ a, visitId }) => void (await a.run(visitId)) },
+  { name: 'a second run over the same bag', sizes: [1], prepare: async ({ a, visitId }) => {
+      await a.run(visitId);
+    } },
   { name: 'a broken audit store loses no proposal', sizes: [1], prepare: ({ a }) => { a.auditBroken = true; } },
 ];
 
-async function describeWorld(a: AnalysisWorld, outcomes: string[][]): Promise<unknown> {
+function describeWorld(a: AnalysisWorld, outcomes: string[][]): unknown {
   return {
     outcomes,
     modelImages: a.model.requests.map((request) => request.images.length),
@@ -98,7 +100,7 @@ describe('processBag, every branch (characterisation)', () => {
         for (const message of messages) outcome.push(await a.service.processBag(message.runId, message.captureId));
         outcomes.push(outcome);
       }
-      expect(await describeWorld(a, outcomes)).toMatchSnapshot();
+      expect(describeWorld(a, outcomes)).toMatchSnapshot();
     });
   }
 
@@ -115,7 +117,7 @@ describe('processBag, every branch (characterisation)', () => {
     await a.w.call('POST', `/admin/visits/${visitId}/analysis`, { body: { confirmation_id: dry.confirmation_id } });
     const outcomes: string[][] = [[], []];
     for (const round of outcomes) for (const message of a.queue.messages) round.push(await a.service.processBag(message.runId, message.captureId));
-    expect(await describeWorld(a, outcomes)).toMatchSnapshot();
+    expect(describeWorld(a, outcomes)).toMatchSnapshot();
   });
 
   it('a bag that is not in the run is gone, and nothing is written', async () => {
