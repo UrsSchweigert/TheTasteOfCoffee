@@ -77,12 +77,7 @@ extension View {
     /// The letter above a group of countries: a small plate, as low as its text allows.
     func denseSectionLetter() -> some View {
         font(.footnote.weight(.semibold))
-            .foregroundStyle(Theme.cream)
-            .textCase(nil)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .marblePlate(cornerRadius: 8)
+            .letterRowPlate()
     }
 }
 
@@ -745,7 +740,10 @@ struct CataloguePickIndex: View {
         }
         .background {
             GeometryReader { proxy in
-                Color.clear.onAppear { columnHeight = proxy.size.height }
+                // A measuring node with nothing to read: out of the accessibility tree (M19-T16).
+                Color.clear
+                    .accessibilityHidden(true)
+                    .onAppear { columnHeight = proxy.size.height }
                     .onChange(of: proxy.size.height) { _, height in columnHeight = height }
             }
         }

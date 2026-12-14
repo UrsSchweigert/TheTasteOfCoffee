@@ -347,11 +347,13 @@ final class AccountStore {
     /// discard until those models are saved (ADR 0025 Addendum M2-T37).
     func save() throws {
         var pending = PendingSave()
+        var outboxOnly = false
         do {
             try refuseSaveAfterFailedInnerWrite()
             try refuseSaveWhileNeedsReopening()
             try willSave?()
             pending = capturePendingSave()
+            outboxOnly = savesOnlyOutboxOperations()
             try context.save()
         } catch {
             finishSave(pending, succeeded: false)
@@ -362,7 +364,21 @@ final class AccountStore {
         removeBrewPhotoFilesOfSavedDeletes()
         removeBagLabelPhotosOfSavedChanges()
         onSave?()
-        NotificationCenter.default.post(name: AccountStore.didSaveNotification, object: self)
+        NotificationCenter.default.post(
+            name: AccountStore.didSaveNotification,
+            object: self,
+            userInfo: [AccountStore.outboxOnlyKey: outboxOnly]
+        )
+    }
+
+    /// Key of the notification's `userInfo`: true when the save wrote nothing but outbox operations (M19-T15), so a
+    /// screen that does not show the outbox can skip its reload. Missing or false means "something else changed".
+    static let outboxOnlyKey = "outboxOnly"
+
+    /// Whether the pending changes are outbox operations and nothing else. Call after `processPendingChanges()`.
+    private func savesOnlyOutboxOperations() -> Bool {
+        let all = context.insertedModelsArray + context.changedModelsArray + context.deletedModelsArray
+        return !all.isEmpty && all.allSatisfy { $0 is OutboxOperation }
     }
 
     /// Posted on the saving thread (the main actor in the app) after every successful
