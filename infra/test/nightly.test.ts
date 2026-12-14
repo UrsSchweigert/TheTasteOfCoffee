@@ -8,6 +8,7 @@ import {
   ERRORS_ALARM_PERIOD_SECONDS,
   MISSING_RUN_ALARM_PERIOD_HOURS,
   NIGHTLY_MEMORY_MB,
+  NIGHTLY_SCAN_SEGMENTS,
   NIGHTLY_TIMEOUT_SECONDS,
   STAGES,
   STAGE_SETTINGS,
@@ -91,13 +92,14 @@ describe.each(STAGES)('stage %s, default settings', (stage) => {
   it('is a Node 22 arm64 function with 300 s, 512 MB, no VPC and no concurrency setting', () => {
     expect(NIGHTLY_TIMEOUT_SECONDS).toBe(300);
     expect(NIGHTLY_MEMORY_MB).toBe(512);
+    expect(NIGHTLY_SCAN_SEGMENTS).toBe(4);
     expect(fn?.[1].Properties).toMatchObject({
       Runtime: 'nodejs22.x',
       Architectures: ['arm64'],
       Handler: 'index.handler',
       Timeout: 300,
       MemorySize: 512,
-      Environment: { Variables: { TABLE_NAME: { Ref: tableId }, NODE_OPTIONS: '--enable-source-maps' } },
+      Environment: { Variables: { TABLE_NAME: { Ref: tableId }, SCAN_SEGMENTS: '4', NODE_OPTIONS: '--enable-source-maps' } },
     });
     expect(fn?.[1].Properties.VpcConfig).toBeUndefined();
     expect(fn?.[1].Properties.ReservedConcurrentExecutions).toBeUndefined();

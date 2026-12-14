@@ -19,6 +19,7 @@ import {
   NIGHTLY_FLEXIBLE_WINDOW_MINUTES,
   NIGHTLY_MAX_RETRY_ATTEMPTS,
   NIGHTLY_MEMORY_MB,
+  NIGHTLY_SCAN_SEGMENTS,
   NIGHTLY_SCHEDULE,
   NIGHTLY_SCHEDULE_TIMEZONE,
   NIGHTLY_TIMEOUT_SECONDS,
@@ -82,7 +83,7 @@ export class CupmarkNightly extends Construct {
       // The Scheduler invokes asynchronously, so Lambda would retry a throwing run twice by itself
       // (up to 6 h). One retry at most overall: Lambda's are off, the Scheduler's one stays.
       retryAttempts: 0,
-      environment: { TABLE_NAME: data.table.tableName },
+      environment: { TABLE_NAME: data.table.tableName, SCAN_SEGMENTS: String(NIGHTLY_SCAN_SEGMENTS) },
       statements: [
         new iam.PolicyStatement({
           sid: 'ScanTable',

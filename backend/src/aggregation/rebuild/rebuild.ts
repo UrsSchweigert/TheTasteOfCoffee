@@ -113,151 +113,210 @@ function attributeFacets(bean: Bean | undefined): RankFacet[] {
 
 // ---- the rebuild ----
 
-export function rebuild(input: RebuildInput): RebuildResult {
-  if (!Number.isFinite(input.runTimeMs)) throw new RebuildInputError('the run time is not a number');
-  const runDay = utcDay(input.runTimeMs);
+/** Everything of one user the rebuild needs: the user's own brews and shelf entries, and the consent from the profile (absent: no profile, no consent). */
+export interface RebuildUser {
+  readonly userId: string;
+  readonly brews: readonly Brew[];
+  readonly shelfEntries: readonly ShelfEntry[];
+  readonly consent: boolean | undefined;
+}
 
-  const beans = new Map<string, Bean>();
-  for (const bean of input.beans) {
-    if (beans.has(bean.bean_id)) throw new RebuildInputError('a bean appears twice');
-    beans.set(bean.bean_id, bean);
+interface MethodBuilder {
+  readonly beanId: string;
+  readonly method: Method;
+  readonly builder: ItemBuilder;
+  /** One small record per counted cup, kept only for the top group, which needs every cup of the method at once. */
+  readonly cups: WeightedCup[];
+}
+
+/**
+ * The rebuild as an accumulator (M19-T23): every rule, weight and group size
+ * depends on one user's brews only, so a user is judged and weighed as soon as
+ * their partition has been read, and only the per-bean builders stay in memory.
+ * `rebuild` below is the same thing on a complete input. The result does not
+ * depend on the order in which users are added.
+ */
+export class Rebuilder {
+  readonly #runTimeMs: number;
+  readonly #runDay: string;
+  readonly #allBuilders = new Map<string, ItemBuilder>();
+  readonly #methodBuilders = new Map<string, MethodBuilder>();
+  readonly #bandBuilders = new Map<string, { beanId: string; band: PriceBand; builder: ItemBuilder }>();
+  readonly #users = new Set<string>();
+  readonly #reasons = Object.fromEntries(REASON_IDS.map((id) => [id, 0])) as Record<ReasonId, number>;
+  #brewsSeen = 0;
+  #brewsCounted = 0;
+  #brewsOrphaned = 0;
+
+  public constructor(runTimeMs: number) {
+    if (!Number.isFinite(runTimeMs)) throw new RebuildInputError('the run time is not a number');
+    this.#runTimeMs = runTimeMs;
+    this.#runDay = utcDay(runTimeMs);
   }
 
-  const decoded: Decoded[] = input.brews.map(({ userId, brew }) => ({
-    userId,
-    brew,
-    brewedAtMs: decodeTimestamp(brew.values.brewed_at),
-    // Converting first checks every score against the scale of the brew's own version.
-    units: brew.values.rating === undefined ? undefined : scoreUnitsOf(brew.values.rating.scores, brew.values.vocabulary_version),
-  }));
-
-  const usersSeen = new Set(decoded.map((d) => d.userId)).size;
-
-  const shelfByKey = new Map<string, ShelfEntry>();
-  const plausibilityEntries: PlausibilityShelfEntry[] = input.shelfEntries.map(({ userId, entry }) => {
-    shelfByKey.set(key(userId, entry.shelf_entry_id), entry);
-    return {
+  /** Judges, weighs and adds one user. A user must be added once, with every item of the partition. */
+  public addUser(user: RebuildUser): void {
+    const { userId } = user;
+    const decoded: Decoded[] = user.brews.map((brew) => ({
       userId,
-      shelfEntryId: entry.shelf_entry_id,
-      beanId: entry.values.bean_id,
-      roastDate: entry.values.roast_date,
-      bagGrams: bagGramsOf(entry),
-    };
-  });
-  const plausibilityBrews: PlausibilityBrew[] = decoded.map(({ userId, brew, brewedAtMs, units }) => ({
-    userId,
-    brewId: brew.brew_id,
-    shelfEntryId: brew.values.shelf_entry_id,
-    brewedAtMs,
-    doseDg: brew.values.parameters.dose_dg,
-    scores: units,
-  }));
+      brew,
+      brewedAtMs: decodeTimestamp(brew.values.brewed_at),
+      // Converting first checks every score against the scale of the brew's own version.
+      units: brew.values.rating === undefined ? undefined : scoreUnitsOf(brew.values.rating.scores, brew.values.vocabulary_version),
+    }));
+    if (decoded.length > 0) this.#users.add(userId);
 
-  const { verdicts, orphanBrews } = judgeBrews(plausibilityBrews, plausibilityEntries, input.consentByUser, input.runTimeMs);
-
-  const reasons = Object.fromEntries(REASON_IDS.map((id) => [id, 0])) as Record<ReasonId, number>;
-  const verdictOf = new Map<string, string>();
-  for (const { userId, brewId, verdict } of verdicts) {
-    verdictOf.set(key(userId, brewId), verdict);
-    if (verdict !== 'counted') reasons[verdict] += 1;
-  }
-
-  const cups: CountedCup[] = [];
-  for (const item of decoded) {
-    if (verdictOf.get(key(item.userId, item.brew.brew_id)) !== 'counted') continue;
-    const entry = shelfByKey.get(key(item.userId, item.brew.values.shelf_entry_id));
-    const { units } = item;
-    if (!entry || !units) throw new RebuildInputError('a counted brew has no shelf entry or no scores');
-    const { rating, parameters } = item.brew.values;
-    cups.push({
-      userId: item.userId,
-      beanId: entry.values.bean_id,
-      method: parameters.method,
-      day: utcDay(item.brewedAtMs),
-      priceBand: entry.values.price_band,
-      units,
-      intensities: Object.fromEntries(INTENSITY_DIMENSIONS.flatMap((d) => (rating?.intensities?.[d] === undefined ? [] : [[d, rating.intensities[d]]]))),
-      notes: rating?.flavour_notes ?? [],
-      buyAgain: rating?.buy_again,
-      buckets: bucketsOf(parameters),
+    const shelfById = new Map<string, ShelfEntry>();
+    const plausibilityEntries: PlausibilityShelfEntry[] = user.shelfEntries.map((entry) => {
+      shelfById.set(entry.shelf_entry_id, entry);
+      return {
+        userId,
+        shelfEntryId: entry.shelf_entry_id,
+        beanId: entry.values.bean_id,
+        roastDate: entry.values.roast_date,
+        bagGrams: bagGramsOf(entry),
+      };
     });
-  }
+    const plausibilityBrews: PlausibilityBrew[] = decoded.map(({ brew, brewedAtMs, units }) => ({
+      userId,
+      brewId: brew.brew_id,
+      shelfEntryId: brew.values.shelf_entry_id,
+      brewedAtMs,
+      doseDg: brew.values.parameters.dose_dg,
+      scores: units,
+    }));
 
-  // Group sizes. The cap (rule 8) is already applied, so n is at most the cap and weightOf accepts it.
-  const sizes = new Map<string, number>();
-  const count = (k: string): void => void sizes.set(k, (sizes.get(k) ?? 0) + 1);
-  const allKey = (c: CountedCup): string => key('all', c.userId, c.beanId, c.day);
-  const methodKey = (c: CountedCup): string => key('method', c.userId, c.beanId, c.method, c.day);
-  const bandKey = (c: CountedCup): string => key('band', c.userId, c.beanId, c.priceBand ?? '', c.day);
-  for (const cup of cups) {
-    count(allKey(cup));
-    count(methodKey(cup));
-    if (cup.priceBand !== undefined) count(bandKey(cup));
-  }
-  const weight = (k: string): number => weightOf(sizes.get(k) ?? 0);
+    const consentByUser = new Map<string, boolean>(user.consent === undefined ? [] : [[userId, user.consent]]);
+    const { verdicts, orphanBrews } = judgeBrews(plausibilityBrews, plausibilityEntries, consentByUser, this.#runTimeMs);
 
-  const allBuilders = new Map<string, ItemBuilder>();
-  const methodBuilders = new Map<string, { beanId: string; method: Method; builder: ItemBuilder; cups: WeightedCup[] }>();
-  const bandBuilders = new Map<string, { beanId: string; band: PriceBand; builder: ItemBuilder }>();
-  const builderFor = <T>(map: Map<string, T>, k: string, make: () => T): T => {
-    let found = map.get(k);
-    if (!found) {
-      found = make();
-      map.set(k, found);
+    const verdictOf = new Map<string, string>();
+    for (const { brewId, verdict } of verdicts) {
+      verdictOf.set(brewId, verdict);
+      if (verdict !== 'counted') this.#reasons[verdict] += 1;
     }
-    return found;
-  };
-  for (const cup of cups) {
-    builderFor(allBuilders, cup.beanId, () => new ItemBuilder()).add(cup, weight(allKey(cup)));
-    const methodWeight = weight(methodKey(cup));
-    const methodEntry = builderFor(methodBuilders, key(cup.beanId, cup.method), () => ({ beanId: cup.beanId, method: cup.method, builder: new ItemBuilder(), cups: [] as WeightedCup[] }));
-    methodEntry.builder.add(cup, methodWeight);
-    methodEntry.cups.push({ cup, weight: methodWeight });
-    if (cup.priceBand !== undefined) {
-      const band = cup.priceBand;
-      builderFor(bandBuilders, key(cup.beanId, band), () => ({ beanId: cup.beanId, band, builder: new ItemBuilder() })).builder.add(cup, weight(bandKey(cup)));
+
+    const cups: CountedCup[] = [];
+    for (const item of decoded) {
+      if (verdictOf.get(item.brew.brew_id) !== 'counted') continue;
+      const entry = shelfById.get(item.brew.values.shelf_entry_id);
+      const { units } = item;
+      if (!entry || !units) throw new RebuildInputError('a counted brew has no shelf entry or no scores');
+      const { rating, parameters } = item.brew.values;
+      cups.push({
+        userId,
+        beanId: entry.values.bean_id,
+        method: parameters.method,
+        day: utcDay(item.brewedAtMs),
+        priceBand: entry.values.price_band,
+        units,
+        intensities: Object.fromEntries(INTENSITY_DIMENSIONS.flatMap((d) => (rating?.intensities?.[d] === undefined ? [] : [[d, rating.intensities[d]]]))),
+        notes: rating?.flavour_notes ?? [],
+        buyAgain: rating?.buy_again,
+        buckets: bucketsOf(parameters),
+      });
     }
+
+    // Group sizes. The cap (rule 8) is already applied, so n is at most the cap and weightOf accepts it.
+    const sizes = new Map<string, number>();
+    const count = (k: string): void => void sizes.set(k, (sizes.get(k) ?? 0) + 1);
+    const allKey = (c: CountedCup): string => key('all', c.userId, c.beanId, c.day);
+    const methodKey = (c: CountedCup): string => key('method', c.userId, c.beanId, c.method, c.day);
+    const bandKey = (c: CountedCup): string => key('band', c.userId, c.beanId, c.priceBand ?? '', c.day);
+    for (const cup of cups) {
+      count(allKey(cup));
+      count(methodKey(cup));
+      if (cup.priceBand !== undefined) count(bandKey(cup));
+    }
+    const weight = (k: string): number => weightOf(sizes.get(k) ?? 0);
+
+    const builderFor = <T>(map: Map<string, T>, k: string, make: () => T): T => {
+      let found = map.get(k);
+      if (!found) {
+        found = make();
+        map.set(k, found);
+      }
+      return found;
+    };
+    for (const cup of cups) {
+      builderFor(this.#allBuilders, cup.beanId, () => new ItemBuilder()).add(cup, weight(allKey(cup)));
+      const methodWeight = weight(methodKey(cup));
+      const methodEntry = builderFor(this.#methodBuilders, key(cup.beanId, cup.method), () => ({ beanId: cup.beanId, method: cup.method, builder: new ItemBuilder(), cups: [] as WeightedCup[] }));
+      methodEntry.builder.add(cup, methodWeight);
+      methodEntry.cups.push({ cup: { userId: cup.userId, units: { overall: cup.units.overall }, buckets: cup.buckets }, weight: methodWeight });
+      if (cup.priceBand !== undefined) {
+        const band = cup.priceBand;
+        builderFor(this.#bandBuilders, key(cup.beanId, band), () => ({ beanId: cup.beanId, band, builder: new ItemBuilder() })).builder.add(cup, weight(bandKey(cup)));
+      }
+    }
+
+    this.#brewsSeen += decoded.length;
+    this.#brewsCounted += cups.length;
+    this.#brewsOrphaned += orphanBrews;
   }
 
-  const aggregates: AggregateItem[] = [
-    ...[...allBuilders.entries()].map(([beanId, builder]) => builder.toItem(beanId, undefined, runDay)),
-    ...[...methodBuilders.values()].map(({ beanId, method, builder }) => builder.toItem(beanId, method, runDay)),
-  ].sort((a, b) => compareText(a.bean_id, b.bean_id) || compareText(a.method ?? '', b.method ?? ''));
+  /** The complete desired set. `beans` are the bean `META` items (a repeated bean fails the run). */
+  public finish(beanItems: readonly Bean[]): RebuildResult {
+    const runDay = this.#runDay;
+    const beans = new Map<string, Bean>();
+    for (const bean of beanItems) {
+      if (beans.has(bean.bean_id)) throw new RebuildInputError('a bean appears twice');
+      beans.set(bean.bean_id, bean);
+    }
 
-  // The top group of every method with enough raters (ADR 0047), from the same cups and weights as the method item.
-  const tops: TopItem[] = [];
-  let topSkippedTie = 0;
-  for (const { beanId, method, builder, cups: methodCups } of methodBuilders.values()) {
-    if (builder.raters < TOP_MIN_METHOD_RATERS) continue;
-    const top = topGroupOf(beanId, method, methodCups, runDay);
-    if (top.kind === 'tie') topSkippedTie += 1;
-    else tops.push(top.item);
+    const aggregates: AggregateItem[] = [
+      ...[...this.#allBuilders.entries()].map(([beanId, builder]) => builder.toItem(beanId, undefined, runDay)),
+      ...[...this.#methodBuilders.values()].map(({ beanId, method, builder }) => builder.toItem(beanId, method, runDay)),
+    ].sort((a, b) => compareText(a.bean_id, b.bean_id) || compareText(a.method ?? '', b.method ?? ''));
+
+    // The top group of every method with enough raters (ADR 0047), from the same cups and weights as the method item.
+    const tops: TopItem[] = [];
+    let topSkippedTie = 0;
+    for (const { beanId, method, builder, cups: methodCups } of this.#methodBuilders.values()) {
+      if (builder.raters < TOP_MIN_METHOD_RATERS) continue;
+      const top = topGroupOf(beanId, method, methodCups, runDay);
+      if (top.kind === 'tie') topSkippedTie += 1;
+      else tops.push(top.item);
+    }
+    tops.sort((a, b) => compareText(a.bean_id, b.bean_id) || compareText(a.method, b.method));
+
+    const rankings = new Rankings();
+    for (const [beanId, builder] of this.#allBuilders) {
+      rankings.offer({ kind: 'all' }, beanId, builder);
+      for (const facet of attributeFacets(beans.get(beanId))) rankings.offer(facet, beanId, builder);
+    }
+    for (const { beanId, method, builder } of this.#methodBuilders.values()) rankings.offer({ kind: 'method', value: method }, beanId, builder);
+    for (const { beanId, band, builder } of this.#bandBuilders.values()) rankings.offer({ kind: 'price_band', value: band }, beanId, builder);
+    const rankingItems = rankings.items(runDay);
+
+    return {
+      aggregates,
+      rankings: rankingItems,
+      tops,
+      counts: {
+        users_seen: this.#users.size,
+        brews_seen: this.#brewsSeen,
+        brews_counted: this.#brewsCounted,
+        brews_orphaned: this.#brewsOrphaned,
+        reasons: { ...this.#reasons },
+        beans_with_aggregates: this.#allBuilders.size,
+        beans_ranked: new Set(rankingItems.flatMap((r) => r.bean_ids)).size,
+        top_items: tops.length,
+        top_skipped_tie: topSkippedTie,
+      },
+    };
   }
-  tops.sort((a, b) => compareText(a.bean_id, b.bean_id) || compareText(a.method, b.method));
+}
 
-  const rankings = new Rankings();
-  for (const [beanId, builder] of allBuilders) {
-    rankings.offer({ kind: 'all' }, beanId, builder);
-    for (const facet of attributeFacets(beans.get(beanId))) rankings.offer(facet, beanId, builder);
+/** The rebuild of a complete input: the users are grouped and added to a `Rebuilder`. */
+export function rebuild(input: RebuildInput): RebuildResult {
+  const rebuilder = new Rebuilder(input.runTimeMs);
+  const brews = new Map<string, Brew[]>();
+  const entries = new Map<string, ShelfEntry[]>();
+  const push = <T>(map: Map<string, T[]>, userId: string, item: T): void => void map.set(userId, [...(map.get(userId) ?? []), item]);
+  for (const { userId, brew } of input.brews) push(brews, userId, brew);
+  for (const { userId, entry } of input.shelfEntries) push(entries, userId, entry);
+  for (const userId of new Set([...brews.keys(), ...entries.keys()])) {
+    rebuilder.addUser({ userId, brews: brews.get(userId) ?? [], shelfEntries: entries.get(userId) ?? [], consent: input.consentByUser.get(userId) });
   }
-  for (const { beanId, method, builder } of methodBuilders.values()) rankings.offer({ kind: 'method', value: method }, beanId, builder);
-  for (const { beanId, band, builder } of bandBuilders.values()) rankings.offer({ kind: 'price_band', value: band }, beanId, builder);
-  const rankingItems = rankings.items(runDay);
-
-  return {
-    aggregates,
-    rankings: rankingItems,
-    tops,
-    counts: {
-      users_seen: usersSeen,
-      brews_seen: decoded.length,
-      brews_counted: cups.length,
-      brews_orphaned: orphanBrews,
-      reasons,
-      beans_with_aggregates: allBuilders.size,
-      beans_ranked: new Set(rankingItems.flatMap((r) => r.bean_ids)).size,
-      top_items: tops.length,
-      top_skipped_tie: topSkippedTie,
-    },
-  };
+  return rebuilder.finish(input.beans);
 }

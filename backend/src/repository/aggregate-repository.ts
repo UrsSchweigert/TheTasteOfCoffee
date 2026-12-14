@@ -14,7 +14,8 @@ import { replaceAggregates } from './aggregate-write.ts';
 import type { WriteReport } from './aggregate-write.ts';
 import { InvalidCursorError, InvalidValuesError } from './errors.ts';
 import type { ExistingAggregates } from './existing-aggregates.ts';
-import { scanForRebuild } from './scan.ts';
+import { scanAndRebuild, scanForRebuild } from './scan.ts';
+import type { ScanAndRebuild } from './scan.ts';
 import type { RebuildScan } from './scan.ts';
 
 export interface AggregateRepositoryOptions {
@@ -26,6 +27,8 @@ export interface AggregateRepositoryOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   /** Items per Scan page; default SCAN_PAGE_SIZE. For tests that need several pages. */
   readonly scanPageSize?: number;
+  /** Parallel Scan segments of the nightly job (default 4). */
+  readonly scanSegments?: number;
 }
 
 export class AggregateRepository {
@@ -34,6 +37,7 @@ export class AggregateRepository {
   readonly #now: () => Date;
   readonly #sleep: (ms: number) => Promise<void>;
   readonly #pageSize: number | undefined;
+  readonly #segments: number | undefined;
 
   public constructor(options: AggregateRepositoryOptions) {
     if (options.tableName === '') throw new InvalidValuesError('a table name is required');
@@ -42,11 +46,21 @@ export class AggregateRepository {
     this.#now = options.now ?? (() => new Date());
     this.#sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
     this.#pageSize = options.scanPageSize;
+    this.#segments = options.scanSegments;
   }
 
   /** The whole table in pages. Throws on any failure, and returns nothing then (ADR 0035 point 7). */
   public scanForRebuild(): Promise<RebuildScan> {
     return scanForRebuild(this.#client, this.#table, this.#pageSize);
+  }
+
+  /** The nightly read: parallel Scan segments, the rebuild accumulated as pages arrive (M19-T23). Throws on any failure and returns nothing then. */
+  public scanAndRebuild(runTimeMs: number): Promise<ScanAndRebuild> {
+    return scanAndRebuild(this.#client, this.#table, {
+      runTimeMs,
+      ...(this.#pageSize === undefined ? {} : { pageSize: this.#pageSize }),
+      ...(this.#segments === undefined ? {} : { segments: this.#segments }),
+    });
   }
 
   /**

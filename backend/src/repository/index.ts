@@ -26,8 +26,8 @@ export type { AggregateRepositoryOptions, RankedBean, RankingPageRead } from './
 export type { AggregateRead, CriterionFigures, ServedAggregate, ServedRange, TopRead } from './aggregate-read.ts';
 export { AGGREGATE_BATCH_ATTEMPTS, AGGREGATE_BATCH_CONCURRENCY, AGGREGATE_BATCH_SIZE } from './aggregate-write.ts';
 export type { WriteReport } from './aggregate-write.ts';
-export { SCAN_PAGE_SIZE } from './scan.ts';
-export type { RebuildScan } from './scan.ts';
+export { DEFAULT_SCAN_SEGMENTS, SCAN_PAGE_SIZE } from './scan.ts';
+export type { RebuildScan, ScanAndRebuild } from './scan.ts';
 export type { ExistingAggregates } from './existing-aggregates.ts';
 export { AUDIT_ONCE_TTL_SECONDS, AUDIT_RETENTION_MONTHS, AUDIT_WRITE_TIMEOUT_MS, AuditRepository } from './audit-repository.ts';
 export type { AuditRepositoryOptions } from './audit-repository.ts';

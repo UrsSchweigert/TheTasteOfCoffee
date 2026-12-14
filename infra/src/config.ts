@@ -107,6 +107,14 @@ export const NIGHTLY_TIMEOUT_SECONDS = 300;
  */
 export const NIGHTLY_MEMORY_MB = 512;
 
+/**
+ * Parallel Scan segments of the nightly read (M19-T23). Each segment is one sequential Scan
+ * of its own slice of the table, with its pages handled as they arrive. More segments read
+ * faster and cost the same read units; the table is on demand. The job holds one user's
+ * brews per segment at a time, so memory does not grow with the number of brews.
+ */
+export const NIGHTLY_SCAN_SEGMENTS = 4;
+
 /** Once a day at 02:00 UTC (the weekly export follows at 03:00 on Sundays). */
 export const NIGHTLY_SCHEDULE = 'cron(0 2 * * ? *)';
 export const NIGHTLY_SCHEDULE_TIMEZONE = 'UTC';

@@ -16,6 +16,8 @@ export class FakeTable {
   public readonly items = new Map<string, Item>();
   public readonly scanLimits: (number | undefined)[] = [];
   public scanCalls = 0;
+  /** The `Segment` of every Scan call (undefined: not a segmented Scan). */
+  public readonly scanSegments: (number | undefined)[] = [];
   public getCalls = 0;
   public queryCalls = 0;
   /** Put and delete requests that reached the table, in order. */
@@ -76,9 +78,11 @@ export class FakeTable {
     if (command instanceof ScanCommand) {
       this.scanCalls += 1;
       if (this.failScanOnCall === this.scanCalls) throw new Error('injected scan failure');
-      const { Limit, ExclusiveStartKey } = command.input;
+      const { Limit, ExclusiveStartKey, Segment, TotalSegments } = command.input;
       this.scanLimits.push(Limit);
-      const all = this.#inKeyOrder();
+      this.scanSegments.push(TotalSegments === undefined ? undefined : Segment);
+      // A segment holds whole partitions (DynamoDB hashes the partition key), each in key order.
+      const all = TotalSegments === undefined ? this.#inKeyOrder() : this.#inKeyOrder().filter((i) => segmentOf(String(i.pk), TotalSegments) === Segment);
       const after = ExclusiveStartKey === undefined ? -1 : all.findIndex((i) => order(i) === `${String(ExclusiveStartKey.pk)}\u0000${String(ExclusiveStartKey.sk)}`);
       const page = all.slice(after + 1, after + 1 + (Limit ?? all.length));
       const last = page[page.length - 1];
@@ -130,4 +134,11 @@ export class FakeTable {
     }
     throw new Error('the fake table does not implement this command');
   }
+}
+
+/** A stand-in for DynamoDB's hash of the partition key: stable, spreads partitions, keeps one partition in one segment. */
+function segmentOf(pk: string, total: number): number {
+  let hash = 0;
+  for (let i = 0; i < pk.length; i += 1) hash = (hash * 31 + pk.charCodeAt(i)) >>> 0;
+  return hash % total;
 }

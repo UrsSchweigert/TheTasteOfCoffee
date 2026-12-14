@@ -23,13 +23,13 @@
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { utcDay } from '../aggregation/age.ts';
-import { rebuild as rebuildAggregates } from '../aggregation/rebuild/rebuild.ts';
-import type { AggregateItem, RankingItem, RebuildInput, RebuildResult, TopItem } from '../aggregation/rebuild/types.ts';
+import type { AggregateItem, RankingItem, RebuildResult, TopItem } from '../aggregation/rebuild/types.ts';
 import { NIGHTLY_RULE_VERSION, createAudit } from '../audit/writer.ts';
 import type { Audit } from '../audit/writer.ts';
 import { REASON_IDS } from '../generated/aggregation.ts';
 import { AggregateRepository, AuditRepository } from '../repository/index.ts';
-import type { ExistingAggregates, RebuildScan, WriteReport } from '../repository/index.ts';
+import { DEFAULT_SCAN_SEGMENTS } from '../repository/scan.ts';
+import type { ExistingAggregates, ScanAndRebuild, WriteReport } from '../repository/index.ts';
 
 /**
  * Attempts of the SDK client per request, the first included. The Scan is the
@@ -42,6 +42,15 @@ export const SDK_MAX_ATTEMPTS = 10;
 /** Environment variable with the table name (the same name as ENV.tableName of the API; not imported, since src/api/config.ts pulls the SSM client into this bundle). */
 const TABLE_NAME_VARIABLE = 'TABLE_NAME';
 
+/** Environment variable with the number of parallel Scan segments (infra/src/config.ts NIGHTLY_SCAN_SEGMENTS). */
+const SEGMENTS_VARIABLE = 'SCAN_SEGMENTS';
+
+/** The segment count from the environment: a whole number from 1 to 32, else the default. */
+export function segmentsFromEnvironment(value: string | undefined): number {
+  const n = value !== undefined && /^[0-9]{1,2}$/.test(value) ? Number(value) : Number.NaN;
+  return Number.isInteger(n) && n >= 1 && n <= 32 ? n : DEFAULT_SCAN_SEGMENTS;
+}
+
 /** The SDK client of the job, with the retry attempts for throttled Scan pages. */
 export function newDynamoClient(): DynamoDBClient {
   return new DynamoDBClient({ maxAttempts: SDK_MAX_ATTEMPTS });
@@ -49,7 +58,8 @@ export function newDynamoClient(): DynamoDBClient {
 
 /** What the job needs from the aggregate repository (the real `AggregateRepository` fits). */
 export interface NightlyStore {
-  scanForRebuild(): Promise<RebuildScan>;
+  /** Reads the table and rebuilds as pages arrive (M19-T23); `runTimeMs` is the run's clock read. */
+  scanAndRebuild(runTimeMs: number): Promise<ScanAndRebuild>;
   replaceAggregates(
     next: { readonly aggregates: readonly AggregateItem[]; readonly rankings: readonly RankingItem[]; readonly tops: readonly TopItem[] },
     existing: ExistingAggregates,
@@ -63,8 +73,8 @@ export interface NightlyDependencies {
   readonly now: () => number;
   /** Receives the one JSON log line of the run. */
   readonly log: (line: string) => void;
-  /** The rebuild core; replaceable for tests. */
-  readonly rebuild?: (input: RebuildInput) => RebuildResult;
+  /** Called with the rebuilt set before the write (stage `rebuild`); replaceable for tests, which make it throw or measure. */
+  readonly rebuild?: (result: RebuildResult) => RebuildResult;
   /** The audit writer (M4-T35). Absent: no record. It never throws. */
   readonly audit?: Audit;
 }
@@ -89,7 +99,7 @@ function errorName(error: unknown): string {
 }
 
 export function createNightlyHandler(deps: NightlyDependencies): (event: unknown, context: NightlyContext) => Promise<void> {
-  const rebuild = deps.rebuild ?? rebuildAggregates;
+  const afterScan = deps.rebuild ?? ((built: RebuildResult): RebuildResult => built);
 
   return async (event, context) => {
     const dryRun = isDryRun(event);
@@ -104,15 +114,10 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
     };
 
     try {
-      const scan = await deps.store.scanForRebuild();
+      // The scan and the per-user part of the rebuild run together (stage `scan`): the brews are never all in memory.
+      const scan = await deps.store.scanAndRebuild(runTimeMs);
       stage = 'rebuild';
-      const result = rebuild({
-        brews: scan.brews,
-        shelfEntries: scan.shelfEntries,
-        beans: scan.beans,
-        consentByUser: scan.consentByUser,
-        runTimeMs,
-      });
+      const result = afterScan(scan.result);
       stage = 'write';
       const report = dryRun ? undefined : await deps.store.replaceAggregates(result, scan.existing, utcDay(runTimeMs));
 
@@ -149,7 +154,7 @@ export function createNightlyHandler(deps: NightlyDependencies): (event: unknown
             ...result.counts.reasons,
             brews_seen: result.counts.brews_seen,
             brews_counted: result.counts.brews_counted,
-            beans_seen: scan.beans.length,
+            beans_seen: scan.beansSeen,
             beans_with_aggregates: result.counts.beans_with_aggregates,
             beans_ranked: result.counts.beans_ranked,
             duration_s: Math.round(timed.duration_ms / 1000),
@@ -199,7 +204,7 @@ export async function handler(event: unknown, context: NightlyContext): Promise<
     }
     const client = DynamoDBDocumentClient.from(newDynamoClient());
     configured = createNightlyHandler({
-      store: new AggregateRepository({ client, tableName }),
+      store: new AggregateRepository({ client, tableName, scanSegments: segmentsFromEnvironment(process.env[SEGMENTS_VARIABLE]) }),
       audit: createAudit({
         store: new AuditRepository({ client, tableName }),
         log: (line) => {
