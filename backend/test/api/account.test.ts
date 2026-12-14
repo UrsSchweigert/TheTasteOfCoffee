@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { s3DeletionLogStore } from '../../src/account/deletion-log.ts';
 import { cognitoUserDirectory } from '../../src/account/user-pool.ts';
 import type { AccountDeletionConfig } from '../../src/api/account.ts';
+import type { UserId } from '../../src/auth/user-id.ts';
+import type { CoachReviewRecords } from '../../src/coach/review.ts';
 import { ROUTES } from '../../src/api/router.ts';
 import { ProfileSchema, RecipeSchema, ShelfEntrySchema, BrewSchema } from '../../src/generated/contract.ts';
 import { s3PhotoDeletionStore } from '../../src/images/photo-deletion-store.ts';
@@ -56,6 +58,8 @@ interface World extends Harness {
   readonly journal: string[];
   /** The label photo store of the completion route, writing to `photos`. */
   readonly labels: RacingLabels;
+  /** The coach's session records (M15-T19): journals `coachReview:deleteAllOf`. */
+  readonly review: JournalReview;
   del(options?: RequestOptions): Promise<number>;
 }
 
@@ -84,6 +88,28 @@ class RacingLabels implements LabelPhotoStore {
   }
 }
 
+/** The coach's session record store as account deletion sees it (M15-T19): one journal entry per deletion; `failNext` fails one. */
+class JournalReview implements CoachReviewRecords {
+  public failNext = false;
+  public readonly deletedFor: string[] = [];
+  readonly #journal: string[];
+  public constructor(journal: string[]) {
+    this.#journal = journal;
+  }
+  public record(): Promise<boolean> {
+    return Promise.reject(new Error('the API function writes no session record'));
+  }
+  public deleteAllOf(user: UserId): Promise<void> {
+    this.#journal.push('coachReview:deleteAllOf');
+    if (this.failNext) {
+      this.failNext = false;
+      return Promise.reject(Object.assign(new Error('x'), { name: 'DeletionIncompleteError' }));
+    }
+    this.deletedFor.push(user.value);
+    return Promise.resolve();
+  }
+}
+
 function world(options: { config?: Partial<Record<keyof AccountDeletionConfig, null>> } = {}): World {
   const store = new FakeStore();
   store.catalogue.set(BEAN, bean(BEAN, 'unverified'));
@@ -103,8 +129,10 @@ function world(options: { config?: Partial<Record<keyof AccountDeletionConfig, n
   const logStore = s3DeletionLogStore(log.client, LOG_BUCKET);
   const users = cognitoUserDirectory(pool.client, POOL);
   const labels = new RacingLabels(photos);
+  const review = new JournalReview(journal);
   const h = harness({
     store,
+    coachReview: review,
     labelPhotos: { store: labels, ...(photoStore === undefined ? {} : { cleanup: photoStore }) },
     accountDeletion: {
       ...(parts.photos === null || photoStore === undefined ? {} : { photos: photoStore }),
@@ -119,6 +147,7 @@ function world(options: { config?: Partial<Record<keyof AccountDeletionConfig, n
     pool,
     journal,
     labels,
+    review,
     async del(request: RequestOptions = {}) {
       const response = await h.call('DELETE', '/account', { username: USERNAME, ...request });
       if (response.result.body !== undefined) throw new Error('DELETE /account must have no body');
@@ -470,6 +499,10 @@ describe('DELETE /account', () => {
     expect(first('recordDeletedPhotos')).toBeLessThan(first('photos:DeleteObject'));
     expect(last('photos:DeleteObject')).toBeLessThan(first('deleteUserPartition'));
     expect(last('deleteBeanLabelPhoto')).toBeLessThan(first('deleteUserPartition'));
+    // The coach's session records (M15-T19): after the tombstone, before the partition that holds their review key.
+    expect(first('coachReview:deleteAllOf')).toBeGreaterThan(first('markAccountDeleted'));
+    expect(first('coachReview:deleteAllOf')).toBeLessThan(first('deleteUserPartition'));
+    expect(w.review.deletedFor).toEqual([ALICE_SUB]);
     expect(first('deleteUserPartition')).toBeLessThan(first('log:PutObject'));
     expect(first('log:PutObject')).toBeLessThan(first('markDeletionLogged'));
     expect(first('markDeletionLogged')).toBeLessThan(first('cognito:AdminDeleteUser'));
@@ -507,6 +540,12 @@ describe('DELETE /account', () => {
       ['deleting a version', (w: World) => (w.photos.failWith = (c) => (c.name === 'DeleteObject' ? awsError('InternalError') : undefined))],
       ['writing the log', (w: World) => (w.log.failWith = () => awsError('AccessDenied'))],
       ['deleting the Cognito user', (w: World) => (w.pool.failWith = awsError('TooManyRequestsException'))],
+      [
+        'deleting the coach session records',
+        (w: World) => {
+          w.review.failNext = true;
+        },
+      ],
       [
         'emptying the partition',
         (w: World) => {

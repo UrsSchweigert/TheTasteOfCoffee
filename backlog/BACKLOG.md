@@ -3689,7 +3689,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 
 - note (2026-12-09): `TrialBannerSection` has no chip any more; Hide calls `TrialBannerModel.hide(today:)`: before the last 5 days it writes `TrialChoice.hide` (same defaults key `trialBannerCollapsed`, so an earlier choice holds; cleared by `forgetCachedEntitlement`), in the last 5 days it sets an in-memory flag, so the banner is back at the next launch. `TrialBannerForm`, `form(collapsed:)`, `isCollapsible` and the string `trial_banner.chip.hint` are removed; `IconHourglass` stays (banner days label and the lookup limit card). Tests: `PaywallTests` (hideable for good only before the last days, per end date, model hides and remembers, last days only until the next launch, cleared at sign-out) and `PaywallUITests.testTheTrialBannerVanishesOnHideAndNoChipStaysAndViewPlansOpensThePaywall` (20 and 3 days left).
 ### M4-T45 Design: community information on the user's own coffees on the title screen, rankings for community ratings only
-- status: todo
+- status: done (2026-12-14: ADR 0098 and `docs/design/community-on-your-bags.md`; the title screen has no bag cards since ADR 0089, so the numbers are a tag under each bag of the shelf scene, read by one `GET /shelf_community`; 3 raters per ADR 0079, not 5; three owner preferences open in the ADR; ADR number 0074 was taken)
 - owner: planner
 - batch: alone (design)
 - depends: M7-T91
@@ -3704,37 +3704,42 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M4-T45
-- implements: ADR 0074
+- implements: ADR 0098 (the backlog said 0074, which is taken); `docs/design/community-on-your-bags.md` section 4
 - acceptance:
-  - Ranking rows gain the optional headline fields the ADR fixes (rater count bucket as the bean page serves it, buy-again share, up to 3 flavour note ids, a picture reference: the catalogue image id or the CoffeeDB picture address of M7-T92), each present only under the 5-rater rule; a batch read for the headline of up to 50 of the user's own bean ids (the ADR names the route; no list of other users, no per-user data); response only; API version bumped; generated types updated; the aggregate-counter lint (`findAggregateCounters`) and all tests pass.
+  - (Adjusted by M4-T45, 2026-12-14: the ranking rows gain `raters` only, no buy-again, notes or picture reference, because the ranking cards take name and picture from the bean the app already reads; the batch read takes no ids, the server derives them from the caller's shelf; 3 raters, ADR 0079.)
+  - `RankingItem` gains an optional `raters` (`RaterTotal`, minimum 3). A new route `GET /shelf_community` (`getShelfCommunity`), no parameters and no body, answers `ShelfCommunity` (`items`, at most 50 `ShelfCommunityItem`): `bean_id`, `status` (new `x-api-enum` list `shelf_community_status`: `ok`, `overall_only`, `not_enough_ratings`, `not_available`, `locked`) and, only with `ok` or `overall_only`, `overall`, `raters` and `verified`, and only with `ok` and only when that part has 3 raters, `buy_again_share` and `flavour_notes` (at most 3, unique, most picked first); with the other statuses nothing but `bean_id` and `status`. The description says: the beans are the distinct `bean_id`s of the caller's current shelf entries in shelf order, at most 50, the user from the token; never 403; `locked` is answered to a free or expired caller for a bean without a rated brew, whatever it holds; `Cache-Control: private, no-store`; responses 200, 401, 429. Response only; no user id or per-rater data; API version 0.36.0; generated types updated; the route listed in `CONTRACT_ONLY` of `infra/test/api.test.ts` until M4-T47; the aggregate-counter lint (`findAggregateCounters`), the free-text lint and all tests pass.
 
 ### M4-T47 Backend: headline numbers for the rankings and for the user's own coffees
 - status: todo
 - owner: backend-engineer
 - batch: server-community
 - depends: M4-T46, M7-T93
-- implements: ADR 0074; invariants 3, 4 and 6
+- implements: ADR 0098; `docs/design/community-on-your-bags.md` section 5; invariants 3, 4 and 6
 - acceptance:
-  - `listRankings` and the batch headline read answer the new fields from the nightly aggregates (no new scan; tests with fake aggregates for 0, 4 and 5 raters, a part below 5 raters is absent, the order of rows unchanged, the user id from the token, only bean ids the user has a bag of are answered, others are left out). docs/05 and backend README updated; backend tests pass.
+  - (Adjusted by M4-T45, 2026-12-14: 3 raters, ADR 0079; the route line in `infra/src/routes.ts` is part of this task, with infra-engineer.)
+  - `listRankings` and `getShelfCommunity` answer the new fields from the nightly aggregates (no new scan). The batch is read by a new `readAggregates` in `backend/src/repository/aggregate-read.ts` (one `BatchGetItem` of the bean items and their `AGG#ALL` items, unprocessed keys retried, the same threshold, age and per-part rules as `readAggregate`; the structural test still passes). A free or expired caller's beans without a rated, not removed brew (one `Query` of the caller's brews, the rule of `hasRatedBrewOfBean`) are `locked` and their aggregates are not read. Tests with fake aggregates for 0, 2 and 3 raters; a part below 3 raters is absent; finished bags left out; one bean on two bags answered once; 51 beans give 50; a bean no longer in the catalogue left out; too old is `not_available`; the user id from the token only; the order of ranking rows unchanged and `raters` present.
+  - `api('GET', '/shelf_community')` in `infra/src/routes.ts`, the route removed from `CONTRACT_ONLY`; no IAM, function or table change (the API role has `BatchGetItem`); infra tests and `cdk synth` pass. docs/05 and backend README updated; backend tests pass. The dev deploy follows (the lead approves).
 
 ### M4-T48 iOS: the community strip on the title screen's bag cards, and ranking cards
 - status: todo
 - owner: ios-engineer
 - batch: ios-community
 - depends: M4-T47, M7-T94
-- implements: ADR 0074
+- implements: ADR 0098; `docs/design/community-on-your-bags.md` sections 2, 3, 6, 7 and 8
 - acceptance:
-  - The bag cards of "Your bags" show the community strip and unfold in place as the ADR says (one open at a time, no push); `ExploreBeanScreen`'s content is reused as the unfolded view; the card's own tap and the Add Brew path are unchanged (tests); free-tier give-to-get and the paid gate are unchanged. One batch read per screen opening, kept for the session (test: no request per card; a request when a card unfolds).
-  - The Explore screen drops "Your coffees" and shows the rankings as cards with the picture; a tap opens the existing bean page.
-  - Pictures load by the ADR's order of sources, nothing is stored by the app, none in Low Data Mode; VoiceOver: one combined label for the strip ("overall 4.2 of 5, 23 raters") and the unfold button with its state; Dynamic Type at the largest sizes; strings en and de.
-  - Tests over the card model (which parts show for 0, 4 and 5 raters), UI tests with fixtures: a bag card unfolds and folds on the title screen with no screen pushed; the rankings card opens the bean page; the existing Explore and shelf UI tests follow the new layout without weakening what they prove. docs/04 F4 and the title screen and Explore design notes updated.
+  - (Adjusted by M4-T45, 2026-12-14: the title screen has no bag cards since ADR 0089, so the strip is a tag under each bag of the shelf scene; 3 raters, ADR 0079; the tag is itself the unfold button.)
+  - Under the shelf scene's bags one row of tags (one per bag of the visible page, paging with it; none under the scan tile; two lines high, reserved) shows the states of the design note: `4.2 (23)` for `ok` and `overall_only`, "Not enough raters yet", "Rate it to see", or an empty slot (offline, failed, `not_available`, no server bean id, local-only test bag). The row is drawn only for paid access or a rated current bag. A tap on an `ok` or `overall_only` tag unfolds the panel in place under the page controls (one open at a time, a second tap or a page turn closes it, no screen pushed); paid: head, overall, raters, buy-again and notes chips, a closed "Details" group with `ExploreBeanScreen`'s sections; free: overall and the locked outline with "View plans". The bag's own tap, its actions and Add Brew are unchanged (tests); give-to-get and the paid gate are unchanged.
+  - One `GET /shelf_community` per title screen opening, kept in memory for the session, read again only when the set of current server bean ids or the paid flag changes, a failed read at most once a minute; nothing stored or queued (tests: no request per bag; a `getBeanCommunity` read when a paid panel unfolds, kept for the session).
+  - The Explore screen drops "Your coffees" and shows the rankings as cards with the picture, rank, name, roaster and `overall (raters)`; never the person's own score; a tap opens the existing bean page. Pictures: curated, else the stored Open Food Facts picture, else the stock bag; none in Low Data Mode; no CoffeeDB picture; nothing stored.
+  - VoiceOver: each tag one element after its bag ("Community for <coffee>: 4.2 of 5, from 23 raters", a button with expanded or collapsed state where it unfolds; static text otherwise; empty slots hidden); focus moves into the panel and back. Dynamic Type at the largest sizes (tags grow, ranking picture shrinks first); a tappable tag at least 44 by 44 pt; the tag's colour pair in `scripts/check-ios-colours.mjs`; strings en and de with "du".
+  - Tests over the tag model (which state for each status; 0, 2 and 3 raters; a body with raters under 3 shows nothing), UI tests with fixtures: a tag unfolds and folds the panel on the title screen with no screen pushed; the rankings card opens the bean page; the existing Explore and shelf UI tests follow the new layout without weakening what they prove. docs/04 F4, `title-screen-look.md` and the design note's "as built" line updated.
 
 ### M4-T49 Human: check the community strip and the rankings on the phone
 - status: blocked (owner action; waits for M4-T47 deployed to dev and the ios-community batch)
 - owner: human
 - depends: M4-T48
 - acceptance:
-  - One at a time: the picture and the community strip show on a bag card of the title screen; a card unfolds in place with criteria, methods and top recipes and no extra screen opens; the card's own tap still works; a coffee with fewer than 5 raters shows no numbers; the rankings show only rankings, as cards.
+  - One at a time (adjusted by M4-T45, 2026-12-14: tags under the shelf's bags, 3 raters): a community tag shows under each bag of the title shelf; a tag unfolds the panel in place with criteria, methods and top recipes under "Details" and no extra screen opens; the bag's own tap and Add Brew still work; a coffee with fewer than 3 raters shows "Not enough raters yet" and no number; the rankings show only rankings, as cards, with no own score.
 
 ### M4-T53 Docs: the prices are 3.99 a month and 29.99 a year
 - status: todo
@@ -7645,7 +7650,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 - depends: M12-T17, M4-T23, M4-T24, M4-T48
 - implements: ADR from M12-T17 point (a); ADR 0057; CLAUDE.md invariant 4
 - acceptance:
-  - Wherever a community number would show and the server answers "not enough raters" (the community strip on the bag card, the bag screen, the bean page, rankings), the screen shows "Not enough raters yet" in plain words with the person's own rating beside it; no count, no "x of 3", no bar that fills, in any language; the server answer is never asked for a count (test: the model has no field for one).
+  - Wherever a community number would show and the server answers "not enough raters" (the community tag under a bag of the title shelf, built with the sentence by M4-T48 and only checked here; the bag screen, the bean page, rankings), the screen shows "Not enough raters yet" in plain words with the person's own rating beside it; no count, no "x of 3", no bar that fills, in any language; the server answer is never asked for a count (test: the model has no field for one).
   - Strings en and de; VoiceOver reads the sentence; a test with a fake aggregate client for 0, 1, 2 raters (all show the sentence only) and for the community threshold (ADR of M2-T184, currently 3 raters; the number shows).
   - Existing community UI tests follow the new wording without weakening what they prove.
 
@@ -9431,6 +9436,9 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The admin API's read route of M15-T20 is wired to the operator authorizer only, with read-only access to the review record items; deleting them belongs to the profile-update and account-deletion functions (M15-T19), which get delete access to those items only; no app route reads them.
   - An alarm to the existing alerts topic at 80 percent of the global cap (its cost noted). `cdk synth` succeeds. The permissions boundary and execution policy in `scripts/aws/` allow exactly this, with their tests; applying them is M15-T9.
 - note (2026-12-14, from M15-T5 to T7; ADR 0078 implementation decisions): the function is `backend/dist/coach` (handler `src/handlers/coach.ts`). Its environment: `TABLE_NAME`, `COACH_SWITCH_PARAMETER` and `COACH_CONFIG`, the JSON of `backend/src/coach/config.ts`, set per stage in code and always set (without it `GET /coach/status` answers 500; the coach is turned off with the switch, never by leaving the setting out), with `api_timeout_ms` at most 30,000 and the Lambda timeout above `model_timeout_ms`. Table access: read the profile item, the tombstone `DELETED#<sub>` as a ConditionCheck, and read and write `USER#<sub>` / `COACH#STATE`, `COACH_SPEND#<yyyy-mm>` / `META` and `COACH_BRAKE` / `META`. docs/05 (M15-T2) lands before the dev deploy of M15-T9.
+- note (2026-12-14, from M15-T19): the session records need exactly this; "delete access to those items only" is not enough.
+  - Coach function: environment `COACH_REVIEW_SWITCH_PARAMETER` = `/cupmark/<stage>/coach-review-enabled` (`ssm:GetParameter` on that one parameter); `dynamodb:TransactWriteItems` with a Put on `COACH_REVIEW#*` items and ConditionChecks on the profile item `USER#<sub>` / `PROFILE` and on the tombstone `DELETED#<sub>` / `META`; `dynamodb:UpdateItem` and strongly consistent `dynamodb:GetItem` on the profile item (the review key `coachReviewKey`).
+  - API function: strongly consistent `dynamodb:Query` on `COACH_REVIEW#*` partitions (projection `pk, sk`), `dynamodb:BatchWriteItem` deletes on `COACH_REVIEW#*` items, and `dynamodb:UpdateItem` on the profile item (it replaces the review key), for PUT /profile and DELETE /account.
 
 ### M15-T9 Human: model access, guardrails and the dev deploy
 - status: blocked (owner action; waits for M15-T8)
@@ -9529,7 +9537,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
 
 ### M15-T19 Backend: session records behind the review consent
-- status: todo
+- status: done (2026-12-14: `repository/coach-review-repository.ts` behind the `CoachReviewRecords` port, the switch `COACH_REVIEW_SWITCH_PARAMETER`, the review key `coachReviewKey` on the profile item; built dark. M15-T8 still has to set the switch variable on the coach function and grant both functions the review items; M15-T20 reads them through `gsi1` `COACH_REVIEW#ALL` and must skip records past `expires_at`)
 - owner: backend-engineer
 - batch: alone (backend, review store)
 - depends: M15-T7
@@ -9551,6 +9559,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - `contracts/admin.openapi.yaml`: `GET /admin/coach_sessions` (newest first, paged, filter by day, topic and outcome only), each item with the record's fields and its expiry date; no user id or review key in the response; the answer text marked with the model-generated response-only marker of M15-T4; the free-text check passes.
   - The admin route behind the operator authorizer only (M4-T38); the admin page gains a read-only "Coach sessions" view showing each record with the label "Written by AI" next to the text and the 30-day expiry; nothing on the page can identify or contact the person. Tests for the route (operator token only, app token refused) and the view.
   - While the review switch is off the route answers "not enabled" and the view is hidden.
+  - The list skips every record whose `expires_at` has passed (DynamoDB deletes expired items late, sometimes days later), so the 30-day promise holds as the operator sees it; a test shows an expired record that is still in the table is not listed.
 
 ### M15-T21 iOS: the coach review switch in onboarding and Settings
 - status: todo

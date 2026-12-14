@@ -12,6 +12,7 @@ import { verifiedUserId } from '../events.ts';
 import { ALICE_SUB, BOB_SUB, apiEvent, beanBody, brewBody, recipeBody, shelfBody, testSigner } from '../api/helpers.ts';
 import type { RequestOptions } from '../api/helpers.ts';
 import { connectDynamoDbLocal, createTestTable, deleteTestTable } from './dynamodb-local.ts';
+import { FakeReviewRecords } from '../coach/fake-review.ts';
 
 const local = await connectDynamoDbLocal();
 
@@ -45,7 +46,7 @@ describe.skipIf(!local.reachable)('API routes on DynamoDB Local', () => {
     // The bean route lands in another task; the catalogue entry is made directly.
     beanId = (await repository.createBean({ vocabularyVersion: 1, openFoodFactsMatch: false, pickedAttributes: {} })).bean.bean_id;
     const signer = testSigner();
-    api = createApi({ store: repository, cursorSigner: () => Promise.resolve(signer), log: (entry) => logs.push(entry) });
+    api = createApi({ store: repository, coachReview: new FakeReviewRecords(), cursorSigner: () => Promise.resolve(signer), log: (entry) => logs.push(entry) });
   });
 
   afterAll(async () => {
