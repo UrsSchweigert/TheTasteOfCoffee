@@ -15276,6 +15276,60 @@
         }
       }
     },
+    "dial_in.next_time.title" : {
+      "comment" : "Result card after a saved rating (M12-T22). Heading of the dial-in advice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim nächsten Mal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next time"
+          }
+        }
+      }
+    },
+    "dial_in.next_time.note" : {
+      "comment" : "Result card (M12-T22). Under the advice: change one thing at a time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändere immer nur eine Sache."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change one thing at a time."
+          }
+        }
+      }
+    },
+    "dial_in.next_time.locked" : {
+      "comment" : "Result card (M12-T22). One line for a free person: names the dial-in feature and opens the plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellhilfe: sieh, was du beim nächsten Mal ändern kannst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dial-in help: see what to change next time"
+          }
+        }
+      }
+    },
     "trial_banner.days %@" : {
       "comment" : "Trial banner on the title screen; the argument is the number of days left.",
       "extractionState" : "manual",
@@ -21689,6 +21743,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The page opens only when you tap the link."
+          }
+        }
+      }
+    },
+    "whats_new.r34.line1" : {
+      "comment" : "What's new, line 1 of release 34 (M12-T22): the Next time card after a rated brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach einer Bewertung sagt dir eine Karte „Beim nächsten Mal“, was du ändern kannst. Sie gehört zum Gratismonat und zu den Abos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After you rate a brew, a Next time card says what to change to dial it in. It comes with the free month and the plans."
+          }
+        }
+      }
+    },
+    "whats_new.r34.line2" : {
+      "comment" : "What's new, line 2 of release 34 (M12-T19): the paywall and the trial banner lead with personal features.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratismonat und Abos nennen jetzt zuerst die Hilfe für deine eigenen Brühen, dann die Community-Zahlen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The free month and the plans now list help for your own brews first, then the community numbers."
           }
         }
       }

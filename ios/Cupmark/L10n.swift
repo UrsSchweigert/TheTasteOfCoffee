@@ -993,6 +993,8 @@ enum L10n {
     static var whatsNewR32Line2: LocalizedStringKey { "whats_new.r32.line2" }
     static var whatsNewR33Line1: LocalizedStringKey { "whats_new.r33.line1" }
     static var whatsNewR33Line2: LocalizedStringKey { "whats_new.r33.line2" }
+    static var whatsNewR34Line1: LocalizedStringKey { "whats_new.r34.line1" }
+    static var whatsNewR34Line2: LocalizedStringKey { "whats_new.r34.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
@@ -1160,6 +1162,9 @@ enum L10n {
     static var paywallNoticeFailed: LocalizedStringKey { "paywall.notice.failed" }
     static var paywallNoticeNothingToRestore: LocalizedStringKey { "paywall.notice.nothing_to_restore" }
     static var upgradeEntryHint: LocalizedStringKey { "upgrade_entry.hint" }
+    static var dialInNextTimeTitle: LocalizedStringKey { "dial_in.next_time.title" }
+    static var dialInNextTimeNote: LocalizedStringKey { "dial_in.next_time.note" }
+    static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }
     static func trialBannerDays(_ value: String) -> String { String(localized: "trial_banner.days \(value)") }
     static func trialBannerIncluded(_ value: String) -> String { String(localized: "trial_banner.included \(value)") }
     static var trialBannerEndingTitle: LocalizedStringKey { "trial_banner.ending.title" }

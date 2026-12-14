@@ -7675,7 +7675,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A pure `DialInAdvisor`: from a rated brew and the person's earlier brews of the same bean and method it returns at most two ordered change ids from the reference file (what has already been tried and rated worse is skipped; with no earlier brew it returns the reference recipe's direction); nothing is written to a brew and nothing leaves the phone. Tests with fixed brews: too sour then finer or hotter, too bitter then coarser or cooler, a change tried before is not repeated, a method without rules returns none, a machine method never suggests a grind change.
 
 ### M12-T22 iOS: the dial-in card after a rated brew (paid)
-- status: todo
+- status: done (`NextTimeCard.swift`, `RatingResult.nextTimeChanges`; `NextTimeCardTests`, `RatingResultUITests` trial and free; the smoke set is the lead's)
 - owner: ios-engineer
 - batch: ios-appeal-1
 - depends: M12-T21, M12-T19, M4-T22
