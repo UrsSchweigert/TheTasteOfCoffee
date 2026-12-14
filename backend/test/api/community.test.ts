@@ -442,7 +442,7 @@ describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
     paid.entitle('trial');
     paid.put(aggItem({ raters: 5 }));
     await paid.get();
-    expect(paid.store.calls).toEqual(['getProfileRecord', 'getBean']);
+    expect(paid.store.calls).toEqual(['getBean', 'getProfileRecord']);
 
     const free = world();
     free.entitle('free');
@@ -454,7 +454,7 @@ describe('entitlement and give-to-get (ADR 0046 points 4 and 6)', () => {
     };
     await free.get({ sub: ALICE_SUB });
     expect(asked).toEqual({ user: ALICE.value, beanId: BEAN });
-    expect(free.store.calls).toEqual(['getProfileRecord', 'hasRatedBrewOfBean']);
+    expect(free.store.calls).toEqual(['getBean', 'getProfileRecord', 'hasRatedBrewOfBean']);
   });
 
   it('a client claim is never read: a query or a body is 400, a header changes nothing', async () => {
@@ -500,26 +500,25 @@ describe('verified and unverified beans (ADR 0046 point 3b)', () => {
   });
 });
 
-describe('the entitlement before the 404 (M19-T18), and no oracle', () => {
+describe('404 before the entitlement, and no oracle', () => {
   it.each<[string, () => World, string]>([
     ['an unknown bean', () => world(), `/beans/${UNKNOWN}/community`],
     ['a rejected bean', () => world({ status: 'rejected' }), PATH],
-  ])('%s is 404 with no body for a paid caller and 403 for a free one, before any aggregate is read', async (_name, make, path) => {
+  ])('%s is 404 with no body for a paid and a free caller, before the profile or any aggregate is read', async (_name, make, path) => {
     for (const state of ['trial', 'free'] as const) {
       const w = make();
       w.entitle(state);
       w.table.put(storedAggregate(aggItem({ bean: UNKNOWN, raters: 50 })));
       w.put(aggItem({ raters: 50 }));
       const response = await w.get({}, path);
-      expect(response.status).toBe(state === 'trial' ? 404 : 403);
+      expect(response.status).toBe(404);
       expect(response.result.body).toBeUndefined();
-      expect(w.store.calls).toEqual(state === 'trial' ? ['getProfileRecord', 'getBean'] : ['getProfileRecord', 'hasRatedBrewOfBean']);
+      // No profile read and no hasRatedBrewOfBean query for an unknown bean.
+      expect(w.store.calls).toEqual(['getBean']);
       expect(w.table.getCalls).toBe(0);
-      if (state === 'trial') {
-        // The same answer as GET /beans/{bean_id} for that bean.
-        const bean = await w.call('GET', path.replace('/community', ''));
-        expect(bean.result).toEqual(response.result);
-      }
+      // The same answer as GET /beans/{bean_id} for that bean.
+      const bean = await w.call('GET', path.replace('/community', ''));
+      expect(bean.result).toEqual(response.result);
     }
   });
 
@@ -595,7 +594,7 @@ describe('failures', () => {
     const response = await w.get();
     expect(response.status).toBe(500);
     expect(response.result.body).toBeUndefined();
-    expect(w.store.calls).toEqual(['getProfileRecord']);
+    expect(w.store.calls).toEqual(['getBean', 'getProfileRecord']);
     expect(w.logs.at(-1)?.error).toBe('AggregatesUnavailable');
   });
 });

@@ -7,6 +7,7 @@ import { ROUTES } from '../../src/api/router.ts';
 import { OPENAPI_FILE, parseOpenApi } from '../../scripts/codegen/paths.ts';
 import { FakeStore } from './fake-store.ts';
 import { ALICE_SUB, BEAN, BOB_SUB, entitled, harness } from './helpers.ts';
+import type { BeanRecord } from '../../src/repository/index.ts';
 
 interface OpenApi {
   paths: Record<string, Record<string, { operationId?: string; 'x-cupmark-entitlement'?: string }>>;
@@ -28,7 +29,7 @@ describe('the route table and the contract agree on the paid tier', () => {
   it('a route is paid exactly when its operation carries x-cupmark-entitlement: paid', () => {
     expect([...marked.values()].filter((value) => value === 'paid').length).toBeGreaterThan(0);
     for (const route of ROUTES) {
-      if (!marked.has(route.operation)) continue;
+      expect(marked.has(route.operation)).toBe(true);
       expect({ operation: route.operation, paid: route.paid === true }).toEqual({ operation: route.operation, paid: marked.get(route.operation) === 'paid' });
     }
   });
@@ -47,6 +48,18 @@ describe('the route table and the contract agree on the paid tier', () => {
   });
 });
 
+/** A store whose catalogue knows BEAN (the 404 for an unknown bean comes before the paid check). */
+function storeWithBean(...paid: string[]): FakeStore {
+  const store = entitled(new FakeStore(), ...paid);
+  const record: BeanRecord = {
+    bean: { bean_id: BEAN, vocabulary_version: 1, verified: true, open_food_facts_match: false, picked_attributes: {}, operator_attributes: {} },
+    status: 'verified',
+    createdAt: '2026-11-01T00:00:00.000Z',
+  };
+  store.catalogue.set(BEAN, record);
+  return store;
+}
+
 const IDS = '01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const REQUESTS: Record<string, { method: string; path: string; json?: unknown }> = {
   getBeanTopRecipes: { method: 'GET', path: `/beans/${BEAN}/recipes/top?method=v60` },
@@ -60,8 +73,8 @@ describe('the central check', () => {
     expect(CENTRAL.map((route) => route.operation).sort()).toEqual([...Object.keys(REQUESTS), 'getBeanCommunity'].sort());
   });
 
-  it.each(Object.entries(REQUESTS))('%s: a free caller gets 403 with no body before any read, and a body or query changes nothing', async (_operation, request) => {
-    const store = entitled(new FakeStore(), ALICE_SUB);
+  it.each(Object.entries(REQUESTS))('%s: a free caller gets 403 with no body before any aggregate read, and a body or query changes nothing', async (_operation, request) => {
+    const store = storeWithBean(ALICE_SUB);
     const reads: string[] = [];
     const getProfileRecord = store.getProfileRecord.bind(store);
     store.getProfileRecord = (user) => {
@@ -73,27 +86,29 @@ describe('the central check', () => {
     expect(free.status).toBe(403);
     expect(free.result).toEqual(empty(403));
     expect(reads).toEqual(['getProfileRecord']);
-    expect(store.calls).not.toContain('getBean');
     expect(h.logs.at(-1)).toMatchObject({ status: 403, error: 'entitlement_required' });
     // A malformed request of a free caller is the same refusal, byte for byte.
     const bad = await h.call(request.method, request.path.split('?')[0] ?? '', { sub: BOB_SUB, query: 'user=x&junk=1', json: { junk: true } });
     expect(bad.result).toEqual(free.result);
   });
 
-  it('the 403 is byte-identical for a bean that exists and one that does not, and equals the guard’s refusal', async () => {
-    const h = harness({ store: entitled(new FakeStore(), ALICE_SUB) });
-    const known = await h.call('GET', `/beans/${BEAN}/recipes/top`, { sub: BOB_SUB, query: 'method=v60' });
-    const unknown = await h.call('GET', `/beans/${IDS}/recipes/top`, { sub: BOB_SUB, query: 'method=v60' });
-    expect(JSON.stringify(known.result)).toBe(JSON.stringify(unknown.result));
-    expect(JSON.stringify(known.result)).toBe(JSON.stringify(empty(403)));
+  it('the 403 is byte-identical whatever the aggregates hold, and equals the guard’s refusal', async () => {
+    const h = harness({ store: storeWithBean(ALICE_SUB) });
+    const first = await h.call('GET', `/beans/${BEAN}/recipes/top`, { sub: BOB_SUB, query: 'method=v60' });
+    const second = await h.call('GET', `/beans/${BEAN}/recipes/top`, { sub: BOB_SUB, query: 'method=chemex' });
+    expect(JSON.stringify(first.result)).toBe(JSON.stringify(second.result));
+    expect(JSON.stringify(first.result)).toBe(JSON.stringify(empty(403)));
   });
 
-  it('paid callers get the same bytes whatever their paid state (a trial and a subscription)', async () => {
-    const store = entitled(new FakeStore(), ALICE_SUB, BOB_SUB);
+  it('the contract’s order: an unknown bean is 404 for a free caller, with no profile read and no give-to-get query', async () => {
+    const store = storeWithBean(ALICE_SUB);
     const h = harness({ store });
-    const alice = await h.call('GET', `/beans/${BEAN}/community`, { sub: ALICE_SUB });
-    const bob = await h.call('GET', `/beans/${BEAN}/community`, { sub: BOB_SUB });
-    expect(JSON.stringify(alice.result)).toBe(JSON.stringify(bob.result));
+    for (const path of [`/beans/${IDS}/community`, `/beans/${IDS}/recipes/top`]) {
+      store.calls.length = 0;
+      const free = await h.call('GET', path, { sub: BOB_SUB, query: path.endsWith('top') ? 'method=v60' : '' });
+      expect(free.status).toBe(404);
+      expect(store.calls).toEqual(['getBean']);
+    }
   });
 
   it('a store failure on the profile read is a 500, never a free pass', async () => {

@@ -24,13 +24,11 @@
 // built field by field per status and checked against the contract schema
 // before it leaves; a body that does not fit is a CorruptItemError (500).
 import { CommunityCriteriaSchema, CommunityIntensitiesSchema, CommunitySchema, FlavourNoteSchema, IntensityLevelSchema, MethodSchema } from '../generated/contract.ts';
-import type { Community, CommunityCriteria, CommunityIntensities, FlavourNote, IntensityShares, Method, MethodOverall } from '../generated/contract.ts';
+import type { Bean, Community, CommunityCriteria, CommunityIntensities, FlavourNote, IntensityShares, Method, MethodOverall } from '../generated/contract.ts';
 import { publishedVocabularies } from '../generated/vocabulary.ts';
 import { CorruptItemError } from '../repository/index.ts';
 import type { AggregateRead, ServedAggregate } from '../repository/index.ts';
-import { getBean } from './catalogue.ts';
-import type { CatalogueStore } from './catalogue.ts';
-import { empty, json } from './http.ts';
+import { json } from './http.ts';
 import type { ApiResult } from './http.ts';
 
 /** The one read path of aggregate data (AggregateRepository.readAggregate). Unit tests pass the real class on a fake table. */
@@ -39,7 +37,6 @@ export interface CommunityReader {
 }
 
 /** What the route needs from the store: the bean, the profile (entitlement) and the caller's own brews (give-to-get). */
-export type CommunityStore = Pick<CatalogueStore, 'getBean'>;
 
 /** The route's answer and, for a refused call, the fixed error code for the log. */
 export interface CommunityOutcome {
@@ -113,10 +110,8 @@ function answer(body: Community): ApiResult {
 }
 
 /** GET /beans/{bean_id}/community. The router's central check has let the caller in (route flag `paid`, option `paidUnless`); `full` is true for paid access, false for the beans-of-your-own exception (overall only). Store and reader errors propagate (the router answers 500). */
-export async function getBeanCommunity(store: CommunityStore, reader: CommunityReader, beanId: string, full: boolean): Promise<CommunityOutcome> {
-  const bean = await getBean(store, beanId);
-  if (bean === undefined) return { result: empty(404) };
-
+export async function getBeanCommunity(reader: CommunityReader, bean: Bean, full: boolean): Promise<CommunityOutcome> {
+  const beanId = bean.bean_id;
   const all = await reader.readAggregate(beanId);
   if (all.kind === 'not_enough_raters') return { result: answer({ status: 'not_enough_ratings' }) };
   if (all.kind === 'not_available') return { result: answer({ status: 'not_available' }) };

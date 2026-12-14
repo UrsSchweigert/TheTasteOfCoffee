@@ -124,7 +124,7 @@ import {
   postSubscriptionTransaction,
 } from './subscription.ts';
 import type { SubscriptionConfig, SubscriptionOutcome, SubscriptionStore } from './subscription.ts';
-import { BarcodeParameterSchema, createBean, getBeanRecord, lookupBarcode, parseBeanCreate } from './catalogue.ts';
+import { BarcodeParameterSchema, createBean, getBean, getBeanRecord, lookupBarcode, parseBeanCreate } from './catalogue.ts';
 import {
   CoffeeDbCallerCapError,
   CoffeeDbNotReachableError,
@@ -262,6 +262,8 @@ interface Call {
   /** Path parameters, already checked against the contract pattern. */
   readonly params: Readonly<Record<string, string>>;
   readonly deps: ApiDependencies;
+  /** The bean `beforePaid` found (community routes); undefined elsewhere. */
+  readonly bean?: Bean;
   /**
    * True when the caller has paid access (trial or subscribed) or the route is not paid. False only when
    * the route's `paidUnless` let a free caller in; the handler then serves the reduced answer.
@@ -293,13 +295,25 @@ interface Route {
    */
   readonly paid?: true;
   /** An exception to `paid`: a free caller for whom this is true is let in, with `entitled` false on the call. */
-  readonly paidUnless?: (call: Omit<Call, 'entitled'>) => Promise<boolean>;
+  /**
+   * Runs before the paid check, after the path parameters. The contract answers 404 for an unknown or
+   * rejected bean before the entitlement (bean existence is public), so these routes look the bean up here
+   * once and hand it to the handler. `refuse` is the answer to return as is.
+   */
+  readonly beforePaid?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<{ readonly refuse: Outcome } | { readonly bean: Bean }>;
+  readonly paidUnless?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<boolean>;
   /**
    * The coach routes only: the order of their checks (switch, brake, entitlement, consent, body) and
    * their own 403 error body are fixed by the contract, so their handler decides the entitlement itself.
    */
   readonly paidInHandler?: true;
   readonly handle: (call: Call) => Promise<Outcome>;
+}
+
+/** beforePaid of the two community routes: the bean from the catalogue, or the 404 (also for a rejected bean). */
+async function knownBean({ params, deps }: Omit<Call, 'entitled' | 'bean'>): Promise<{ readonly refuse: Outcome } | { readonly bean: Bean }> {
+  const bean = await getBean(deps.store, params.bean_id ?? '');
+  return bean === undefined ? { refuse: NOT_FOUND } : { bean };
 }
 
 const BAD_REQUEST: Outcome = { result: empty(400) };
@@ -861,14 +875,16 @@ const communityRoutes: Route[] = [
     operation: 'getBeanCommunity',
     paid: true,
     // Give-to-get (ADR 0046): a free caller who logged a brew of this bean is let in and gets the overall only.
+    beforePaid: knownBean,
     paidUnless: ({ user, params, deps }) => deps.store.hasRatedBrewOfBean(user, params.bean_id ?? ''),
-    handle: async ({ event, params, deps, entitled }) => {
+    handle: async ({ event, bean, deps, entitled }) => {
+      if (bean === undefined) return { result: empty(404) };
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       // Fail closed: without the aggregate store nothing is answered.
       if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
       const reader = deps.aggregates;
       try {
-        return await getBeanCommunity(deps.store, reader, params.bean_id ?? '', entitled);
+        return await getBeanCommunity(reader, bean, entitled);
       } catch (error) {
         // CorruptItemError and any store failure: 500 with no body; the log has the class name only.
         return outcomeOf(error);
@@ -881,12 +897,13 @@ const communityRoutes: Route[] = [
     parameters: { bean_id: IdSchema },
     operation: 'getBeanTopRecipes',
     paid: true,
+    beforePaid: knownBean,
     handle: async ({ event, params, deps }) => {
       const query = parseQuery(event, TOP_RECIPES_QUERY);
       if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
       if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
       try {
-        return await getBeanTopRecipes(deps.store, deps.aggregates, params.bean_id ?? '', query);
+        return await getBeanTopRecipes(deps.aggregates, params.bean_id ?? '', query);
       } catch (error) {
         return outcomeOf(error);
       }
@@ -1148,6 +1165,12 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
     try {
       // The central paid check (M19-T18): once, before the handler, so before any data read.
       let entitled = true;
+      let bean: Bean | undefined;
+      if (route.beforePaid !== undefined) {
+        const before = await route.beforePaid({ event, user, params, deps });
+        if ('refuse' in before) return done(route.operation, before.refuse);
+        bean = before.bean;
+      }
       if (route.paid === true && route.paidInHandler !== true) {
         const denied = await requirePaid(deps.store, user, (deps.now ?? defaultNow)());
         if (denied !== undefined) {
@@ -1156,7 +1179,7 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
           entitled = false;
         }
       }
-      return done(route.operation, await route.handle({ event, user, params, deps, entitled }));
+      return done(route.operation, await route.handle({ event, user, params, deps, entitled, ...(bean === undefined ? {} : { bean }) }));
     } catch (error) {
       return done(route.operation, failed(500, error));
     }

@@ -27,8 +27,6 @@ import type { Method, TopRecipes } from '../generated/contract.ts';
 import { MachineAmountSchema, MachineStrengthSchema, MethodSchema } from '../generated/contract.ts';
 import { CorruptItemError } from '../repository/index.ts';
 import type { TopRead } from '../repository/index.ts';
-import { getBean } from './catalogue.ts';
-import type { CatalogueStore } from './catalogue.ts';
 import type { CommunityOutcome } from './community.ts';
 import { empty, json } from './http.ts';
 
@@ -36,9 +34,6 @@ import { empty, json } from './http.ts';
 export interface TopRecipesReader {
   readTopRecipes(beanId: string, method: Method): Promise<TopRead>;
 }
-
-/** What the route needs from the store: the bean and the profile (entitlement). */
-export type TopRecipesStore = Pick<CatalogueStore, 'getBean'>;
 
 /** The query names this route accepts. */
 export const TOP_RECIPES_QUERY = ['method'] as const;
@@ -49,18 +44,14 @@ function answer(body: TopRecipes): CommunityOutcome {
   return { result: json(200, checked.data) };
 }
 
-/** GET /beans/{bean_id}/recipes/top. Paid: the router's central check has run (route flag `paid`). Store and reader errors propagate (the router answers 500). */
+/** GET /beans/{bean_id}/recipes/top. The router has already answered 404 for an unknown or rejected bean (`beforePaid`) and run the central paid check (route flag `paid`). Store and reader errors propagate (the router answers 500). */
 export async function getBeanTopRecipes(
-  store: TopRecipesStore,
   reader: TopRecipesReader,
   beanId: string,
   query: ReadonlyMap<string, string>,
 ): Promise<CommunityOutcome> {
   const method = MethodSchema.safeParse(query.get('method'));
   if (!method.success) return { result: empty(400) };
-
-  const bean = await getBean(store, beanId);
-  if (bean === undefined) return { result: empty(404) };
 
   const read = await reader.readTopRecipes(beanId, method.data);
   if (read.kind === 'not_enough_raters') return answer({ status: 'not_enough_ratings' });
