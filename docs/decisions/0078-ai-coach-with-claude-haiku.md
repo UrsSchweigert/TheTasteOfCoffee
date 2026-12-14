@@ -121,3 +121,26 @@ Pictures: the current coach requests (point 4, and M15-T16 "No photo is sent") c
 ### Tasks changed
 
 M15-T3 is done with these answers. M15-T2, T4 to T8, T10 to T15 are updated; new tasks M15-T19 (backend: session record store and deletion), M15-T20 (admin contract and page: the session review list) and M15-T21 (iOS: the review switch in onboarding and Settings); the infra for them is part of M15-T8. Still open for the owner: see the M15 section of the backlog (the picture use of section 5, the final consent wording, and the go of M15-T15).
+
+## Implementation decisions of M15-T5 to T7 (2026-12-14, lead per ADR 0014)
+
+Taken while building the coach server (batch coach-backend); none adds a cost.
+
+1. The grinder's id is never sent to the model, only its scale: a grinder id is a brand and model, and the answer must name no brand.
+2. The model must answer with a bare JSON object. A code fence or any text around it makes the answer unusable; nothing is repaired.
+3. The stage settings are one JSON value, `COACH_CONFIG`, plus the switch parameter `COACH_SWITCH_PARAMETER`. Money is counted in whole nano-USD per token (110 input and 550 output at the verified price), the global cap in US cents. A missing or invalid setting means the coach is off. Only `eu.anthropic.claude-haiku-5-5` in `eu-central-1` is accepted, also with a dated version suffix of that same profile.
+4. A dropped answer keeps its worst-case reservation on the global spend (the task's wording: the global counter keeps the reservation); only a charged answer is settled to its real cost there.
+5. A lock older than the API timeout belongs to a call that never settled: it is closed like a failed call. The person's month gets the reservation back; the 3-minute and day windows keep the worst case.
+6. The model runs at temperature 0.3. The prompt's size is estimated as its UTF-8 bytes divided by 3, which over-counts; the largest possible request is about 860 of the 1,500 tokens.
+7. A reservation that still races after 8 attempts is answered `busy` with a wait of 1 second. A deleted account gets 401 with no body (not a coach code).
+8. If saving the charge fails after a good answer, the answer is still returned, with the credits counted from the reservation, and the log line says `SettleFailed`.
+9. `GET /coach/status` without a configuration answers 500, because the allowance is unknown. So M15-T8 must always set `COACH_CONFIG` in every stage and turn the coach off with the switch, never by leaving the setting out.
+10. Only model errors, timeouts, throttles and an answer without token counts feed the error brake. A dropped answer does not.
+11. When the global spend reaches 80 percent of the cap, the log line carries `spend_warning: true`; the alarm of M15-T8 may use it.
+12. An answer may explain only some of the requested changes, or none. With the topic `not_coffee` the model's text is dropped even if it wrote one.
+13. The model call's deadline counts from the start of the request: the model timeout, cut so that the call ends 1 second before the API timeout. With less than 2 seconds left no call is made, nothing is charged and the reservation is given back everywhere.
+14. The characters the answer check bans (`` < > * _ ` # | ~ [ ] { } \ ^ = ``) are named in the system prompt, with word forms instead ("about 93 °C"). The common abbreviations z.B., e.g., i.e., etc., ca. and bzw. do not count as web addresses.
+
+Reviewer notes, to follow up:
+- How often each answer-form rule drops an answer is measured in the quality set of M15-T10; if one rule drops too many good answers, it is looked at there, not loosened silently.
+- The coach repository's tests ran against in-memory tables only (DynamoDB Local was not available). They are run once against DynamoDB Local, in particular the conditional profile write on nested paths and the conditional addition on the global spend, before the dev deploy of M15-T9.

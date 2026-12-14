@@ -330,6 +330,9 @@ export interface PendingLabelPhoto {
   readonly beanId: string;
 }
 
+/** The optional consent flags a profile write keeps when it leaves them out (ADR 0078; older app builds do not send them). */
+export const KEPT_CONSENT_FLAGS = ['ai_coach', 'coach_review'] as const;
+
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 
@@ -574,11 +577,35 @@ export class Repository {
    * so other attributes of the profile item (`createdAt`, set once here and never
    * from a request; the subscription record, M4) are kept. The values are
    * ProfileInput: the entitlement is computed on read, never stored from a request (ADR 0046).
+   *
+   * The coach's consent flags (`ai_coach`, `coach_review`; ADR 0078 point 10 and its addendum of
+   * 2026-12-09, section 7) are optional: a write that leaves one out keeps the stored value (for
+   * older app builds), so the profile is read first and the write is conditional on the flags it
+   * kept being unchanged; a write that raced is WriteConflictError, which the API retries.
    * Returns the stored values: the update sets exactly these.
    */
   public async putProfile(user: UserId, profile: ProfileInput): Promise<ProfileInput> {
     const key = profileKey(user);
-    const values = validValues(ProfileInputSchema, profile, 'profile');
+    const input = validValues(ProfileInputSchema, profile, 'profile');
+    const kept = KEPT_CONSENT_FLAGS.filter((flag) => input.consent[flag] === undefined);
+    const stored = kept.length === 0 ? undefined : (await this.getProfile(user))?.consent;
+    const consent = { ...input.consent };
+    const names: Record<string, string> = { '#type': 'type', '#values': 'values' };
+    const conditionValues: Record<string, unknown> = {};
+    const conditions: string[] = [];
+    for (const flag of kept) {
+      const value = stored?.[flag];
+      names['#consent'] = 'consent';
+      names[`#${flag}`] = flag;
+      if (value === undefined) {
+        conditions.push(`attribute_not_exists(#values.#consent.#${flag})`);
+      } else {
+        consent[flag] = value;
+        conditions.push(`#values.#consent.#${flag} = :${flag}`);
+        conditionValues[`:${flag}`] = value;
+      }
+    }
+    const values = validValues(ProfileInputSchema, { ...input, consent }, 'profile');
     const now = utcOf(this.#now());
     try {
       await this.#transactAs(user, [
@@ -587,13 +614,14 @@ export class Repository {
             TableName: this.#table,
             Key: key,
             UpdateExpression: 'SET #type = :type, #values = :values, updatedAt = :now, createdAt = if_not_exists(createdAt, :now)',
-            ExpressionAttributeNames: { '#type': 'type', '#values': 'values' },
-            ExpressionAttributeValues: { ':type': ITEM_TYPE.profile, ':values': values, ':now': now },
+            ExpressionAttributeNames: names,
+            ExpressionAttributeValues: { ':type': ITEM_TYPE.profile, ':values': values, ':now': now, ...conditionValues },
+            ...(conditions.length === 0 ? {} : { ConditionExpression: conditions.join(' AND ') }),
           },
         },
       ]);
     } catch (error) {
-      failedConditions(error);
+      if (failedConditions(error)?.includes(0)) throw new WriteConflictError('a consent flag changed during the write', { cause: error });
       throw error;
     }
     return values;

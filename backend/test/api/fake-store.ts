@@ -550,8 +550,16 @@ export class FakeStore implements ApiStore {
       // Like the repository's `if_not_exists(createdAt, :now)`; the subscription record is kept.
       const meta = this.profileMeta.get(pk) ?? {};
       this.profileMeta.set(pk, { ...meta, createdAt: meta.createdAt ?? this.now.toISOString() });
-      this.profiles.set(userPk(user), structuredClone(profile));
-      return Promise.resolve(structuredClone(profile));
+      // Like the repository: a coach consent flag the write leaves out keeps its stored value (ADR 0078).
+      const before = this.profiles.get(pk)?.consent;
+      const consent = { ...profile.consent };
+      for (const flag of ['ai_coach', 'coach_review'] as const) {
+        const kept = before?.[flag];
+        if (consent[flag] === undefined && kept !== undefined) consent[flag] = kept;
+      }
+      const values = { ...profile, consent };
+      this.profiles.set(pk, structuredClone(values));
+      return Promise.resolve(structuredClone(values));
     });
   }
 

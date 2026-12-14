@@ -24,7 +24,8 @@ describe('the capture analysis code', () => {
   });
 
   it('reaches the model through the AWS SDK in one file only, and no other service or third party', () => {
-    only(/@aws-sdk\/client-bedrock-runtime/, ['admin/analysis/bedrock-client.ts']);
+    // The AI coach (M15-T5, ADR 0078) has its own adapter; test/coach/structure.test.ts holds its rules.
+    only(/@aws-sdk\/client-bedrock-runtime/, ['admin/analysis/bedrock-client.ts', 'coach/bedrock-client.ts']);
     for (const name of analysisFiles) {
       // No network call of its own, no other vendor, no search service (ADR 0088 answer 3), no key.
       expect(code(join(SRC, name)), name).not.toMatch(/\bfetch\(|https?:\/\/|openai|deepseek|api[_-]?key|secretsmanager|client-ssm|client-sqs|process\.env/i);
