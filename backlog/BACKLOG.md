@@ -10423,7 +10423,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - acceptance: an operator-only admin route deletes the pointer item of one picture (no S3 delete needed), audited with the tutorials audit ids; the app route then answers 404 for that id; contract first (admin openapi minor), tests for both.
 
 ### M10-T27 Contract: the publish 409 names its reasons
-- status: todo (lead, 2026-12-14, from the M10-T19 review)
+- status: done (2026-12-14: admin contract 0.10.0; the 409 of the publish and dry run list the reasons of `#publishProblem` in tutorial-store.ts, plus the refused confirmation for publish; descriptions only, not breaking; a contract test pins the reasons)
 - owner: contract-keeper
 - batch: alone (contract)
 - why: a refused publish is a bare 409. The admin contract text of the publish and dry-run 409 should name the reasons: "the shipped text kept in one language only" and "nothing to publish" (besides the stale revision, no draft and a refused text).
