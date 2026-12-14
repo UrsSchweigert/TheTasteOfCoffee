@@ -22060,13 +22060,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neu in den Einstellungen: Frische-Erinnerungen. Dein iPhone sagt dir, wenn eine Packung am besten schmeckt, eine gewählte Zahl von Tagen nach dem Röstdatum."
+            "value" : "Neu in den Einstellungen: Frische-Erinnerungen. Dein iPhone sagt dir, wenn eine Packung nach der Röstung am besten schmeckt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New in Settings: freshness reminders. Your phone tells you when a bag is at its best, a chosen number of days after its roast date."
+            "value" : "New in Settings: freshness reminders. Your phone tells you when a bag is at its best, some days after its roast date."
           }
         }
       }
