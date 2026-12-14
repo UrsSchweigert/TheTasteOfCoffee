@@ -85,6 +85,7 @@ jobs:
             contracts/lib/tutorial-check.mjs
             contracts/reference/tutorial-rules.v1.json
             contracts/reference/recipes.v1.json
+            contracts/reference/dialin.v1.json
             contracts/reference/tutorials.v1.json
             contracts/reference/tutorial-texts.v1.json
             scripts/check-ios-strings.mjs

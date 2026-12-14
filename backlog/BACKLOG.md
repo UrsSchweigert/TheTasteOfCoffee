@@ -7666,7 +7666,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - `contracts/reference/dialin.v1.json` maps a rated criterion id and a direction (for example `acidity` too high, `bitterness` too high) to ordered change ids (`grind_finer`, `grind_coarser`, `water_hotter`, `water_cooler`, `time_longer`, `time_shorter`, `dose_more`, `dose_less`) per method id, ids from the vocabulary where they exist; no text (the phrases live in the app's catalogue). A lint checks every method id and criterion id exists in the current vocabulary and every change id is listed once; no machine-method entry has a grind change (M9 machine wheels). `contracts/README.md` notes it.
 
 ### M12-T21 iOS: the dial-in model (pure)
-- status: todo
+- status: done (`DialInRules`, `DialInAdvisor`, `DialInPhrases`; `dialin.v1.json` bundled and on the CI path list; `DialInAdvisorTests`)
 - owner: ios-engineer
 - batch: ios-appeal-1
 - depends: M12-T20, M9-T6

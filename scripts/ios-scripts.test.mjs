@@ -2168,6 +2168,32 @@ test('check-xcode-project: the committed project and scheme are consistent', () 
   assert.deepEqual(xcodeProject.checkXcodeProject(projectText(), schemeText()), []);
 });
 
+// M12-T21: the dial-in rules are a bundled resource, like the reference recipes, and the CI path list names the file.
+test('the app bundles the dial-in rules, the phrases cover every change id of the file, and CI watches the file', () => {
+  const project = xcodeProject.parsePbxproj(projectText());
+  const objects = project.objects;
+  const ref = Object.entries(objects).find(([, o]) => o.isa === 'PBXFileReference' && o.path === '../contracts/reference/dialin.v1.json');
+  assert.ok(ref, 'a file reference to contracts/reference/dialin.v1.json');
+  assert.equal(ref[1].sourceTree, 'SOURCE_ROOT');
+  assert.equal(ref[1].name, 'dialin.v1.json', 'bundled by its name, at the top of the bundle');
+  const app = Object.values(objects).find((o) => o.isa === 'PBXNativeTarget' && o.name === 'Cupmark');
+  const phase = app.buildPhases.map((id) => objects[id]).find((o) => o.isa === 'PBXResourcesBuildPhase');
+  assert.ok(phase.files.map((id) => objects[id].fileRef).includes(ref[0]), 'the app target copies it in its Resources phase');
+  const file = JSON.parse(readFileSync(new URL('../contracts/reference/dialin.v1.json', import.meta.url), 'utf8'));
+  assert.ok(file.vocabulary_version <= latestPublishedVersion());
+  const decoder = readFileSync(new URL('../ios/Cupmark/Brew/DialInRules.swift', import.meta.url), 'utf8');
+  assert.match(decoder, /static let resourceName = "dialin\.v1"/);
+  assert.match(decoder, new RegExp(`static let formatVersion = ${file.version}\\b`));
+  const phrases = JSON.parse(readFileSync(new URL('../ios/Cupmark/DialInPhrases.xcstrings', import.meta.url), 'utf8'));
+  assert.deepEqual(
+    Object.keys(phrases.strings).sort(),
+    file.changes.map((change) => `dialin.change.${change.id}`).sort(),
+    'one phrase per change id of the file, none left over',
+  );
+  const ci = readFileSync(new URL('../.github/workflows/ci.yml', import.meta.url), 'utf8');
+  assert.match(ci, /^\s+contracts\/reference\/dialin\.v1\.json$/m, 'a change of the dial-in file runs the ios job');
+});
+
 // M2-T47: the reference recipes are a bundled resource (option (a): the JSON itself, decoded in the app).
 test('the app bundles the reference recipes and they are made for the vocabulary the app is generated from', () => {
   const project = xcodeProject.parsePbxproj(projectText());
