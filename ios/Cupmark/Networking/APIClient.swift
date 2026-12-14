@@ -274,12 +274,6 @@ final class APIClient: Sendable {
 
     // MARK: - Pick flow (free, ADR 0053 point 7)
 
-    /// `GET /shelf_community`: the community numbers of the caller's shelf beans, one item per bean, no query and no body.
-    func getShelfCommunity() async throws -> API.ShelfCommunity {
-        let data = try await send(.getShelfCommunity)
-        return try decode(API.ShelfCommunity.self, from: data)
-    }
-
     /// `GET /roaster_countries`. Status `notAvailable` when the server holds no imported roasters.
     func listRoasterCountries() async throws -> API.RoasterCountryList {
         let data = try await send(.listRoasterCountries)

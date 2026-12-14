@@ -169,9 +169,6 @@ final class APIClientTests: XCTestCase {
             Route(endpoint: .listRankings, method: "GET", path: "/rankings", query: ["origin": origin.rawValue, "cursor": "abc_-1", "limit": "20"], requestBody: nil, response: try encoded(API.RankingPage(status: .ok, items: [API.RankingItem(beanId: b, overall: 8.5)]))) { client in
                 _ = try await client.listRankings(filter: .origin(origin), cursor: "abc_-1", limit: 20)
             },
-            Route(endpoint: .getShelfCommunity, method: "GET", path: "/shelf_community", query: [:], requestBody: nil, response: try encoded(API.ShelfCommunity(items: [API.ShelfCommunityItem(beanId: b, status: .notEnoughRatings)]))) { client in
-                _ = try await client.getShelfCommunity()
-            },
             Route(endpoint: .createLabelPhotoUpload, method: "POST", path: "/beans/\(b)/label_photos", query: [:], requestBody: nil, response: try encoded(upload)) { client in
                 _ = try await client.createLabelPhotoUpload(beanID: beanID)
             },
@@ -333,6 +330,8 @@ final class APIClientTests: XCTestCase {
         // Contract 0.35.0 (M15-T4): the coach routes, used by the app from M15-T12 on.
         .postCoachExplanation,
         .getCoachStatus,
+        // Contract 0.37.0 (M4-T46): the shelf's community numbers, used by the app from M4-T48 on.
+        .getShelfCommunity,
     ]
 
     func testEveryRouteIsCoveredOnce() throws {
