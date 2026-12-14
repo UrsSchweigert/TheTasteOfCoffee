@@ -206,7 +206,7 @@ final class APITypesTests: XCTestCase {
         )
         let coachRequest = API.CoachExplanationRequest(
             vocabularyVersion: Vocabulary.version,
-            language: try first(VocabularyLanguage.self),
+            language: .en,
             parameters: API.BrewParameters(method: try first(Vocabulary.Method.self)),
             criteria: [coachCriterion],
             intensities: [coachIntensity],
@@ -220,7 +220,7 @@ final class APITypesTests: XCTestCase {
             topic: try XCTUnwrap(API.CoachTopic.allCases.first),
             changeIds: [try XCTUnwrap(API.DialinChange.allCases.first)],
             text: "A finer grind slows the water down.",
-            language: try first(VocabularyLanguage.self),
+            language: .en,
             creditsLeftThisMonth: 497,
             creditsAllowanceThisMonth: 500
         )
