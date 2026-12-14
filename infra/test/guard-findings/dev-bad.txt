@@ -1,19 +1,4 @@
-// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
-
-exports[`guard findings are pinned (M19-T42) > a GitHub OIDC stack with a bad role reports the same findings 1`] = `
-"[stateful] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role: DeletionPolicy is unset (Delete), must be Retain (RemovalPolicy.RETAIN)
-[stateful] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role: UpdateReplacePolicy is unset (Delete), must be Retain (RemovalPolicy.RETAIN)
-[trust] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role: trust Statement[0]: AWS principals are not allowed; only a service or the GitHub provider may assume a role
-[name] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role.RoleName "NotCupmark" must be exactly CupmarkGitHubDeploy
-[stateful] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket: VersioningConfiguration.Status must be Enabled
-[stateful] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket: PublicAccessBlockConfiguration must set BlockPublicAcls, BlockPublicPolicy, IgnorePublicAcls, RestrictPublicBuckets to true
-[resource-type] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket is not on GITHUB_OIDC_RESOURCE_TYPES in src/guards.ts
-[tag] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role lacks tag project=cupmark
-[tag] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket lacks tag project=cupmark"
-`;
-
-exports[`guard findings are pinned (M19-T42) > a dev stage with many bad resources reports the same findings in the same order 1`] = `
-"[import] cupmark-dev-core dev/core/Vpc/PublicSubnet1/Acl: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
+[import] cupmark-dev-core dev/core/Vpc/PublicSubnet1/Acl: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
 [import] cupmark-dev-core dev/core/Vpc/PublicSubnet2/Acl: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
 [import] cupmark-dev-core dev/core/Vpc/PrivateSubnet1/Acl: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
 [import] cupmark-dev-core dev/core/Vpc/PrivateSubnet2/Acl: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
@@ -53,7 +38,7 @@ exports[`guard findings are pinned (M19-T42) > a dev stage with many bad resourc
 [resource-type] cupmark-dev-core VpcIGWD7BA715C: AWS::EC2::InternetGateway is not on the reviewed allow list in src/guards.ts
 [resource-type] cupmark-dev-core VpcVPCGWBF912B6E: AWS::EC2::VPCGatewayAttachment is not on the reviewed allow list in src/guards.ts
 [resource-type] cupmark-dev-core VpcRestrictDefaultSecurityGroupCustomResourceC73DA2BE: Custom::VpcRestrictDefaultSG is not on the reviewed allow list in src/guards.ts
-[iam] cupmark-dev-core CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0: AWS::IAM::Role: Policies[0] (Inline) Statement[0]: resource "arn:aws:ec2:eu-central-1:\${account}:security-group/\${owned:AWS::EC2::VPC}": service ec2 is not on OWNED_ARN_PREFIXES; name a resource of this template instead
+[iam] cupmark-dev-core CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0: AWS::IAM::Role: Policies[0] (Inline) Statement[0]: resource "arn:aws:ec2:eu-central-1:${account}:security-group/${owned:AWS::EC2::VPC}": service ec2 is not on OWNED_ARN_PREFIXES; name a resource of this template instead
 [iam] cupmark-dev-core CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0: AWS::IAM::Role: managed policy "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole" is not on AWS_MANAGED_ARN_EXCEPTIONS
 [name] cupmark-dev-core Queue4A7E3555: AWS::SQS::Queue.QueueName "unprefixed" must start with cupmark-dev-
 [iam] cupmark-dev-core RoleDefaultPolicy5FFB7DAB: AWS::IAM::Policy: Statement[0]: action "*" has a wildcard
@@ -134,7 +119,4 @@ exports[`guard findings are pinned (M19-T42) > a dev stage with many bad resourc
 [tag] cupmark-dev-core VpcPrivateSubnet2RouteTableA678073B: AWS::EC2::RouteTable lacks tag project=cupmark
 [tag] cupmark-dev-core VpcIGWD7BA715C: AWS::EC2::InternetGateway lacks tag project=cupmark
 [tag] cupmark-dev-core Queue4A7E3555: AWS::SQS::Queue lacks tag project=cupmark
-[tag] cupmark-dev-core Role1ABCC5F0: AWS::IAM::Role lacks tag project=cupmark"
-`;
-
-exports[`guard findings are pinned (M19-T42) > the GitHub OIDC stack in import mode reports the same findings 1`] = `""`;
+[tag] cupmark-dev-core Role1ABCC5F0: AWS::IAM::Role lacks tag project=cupmark

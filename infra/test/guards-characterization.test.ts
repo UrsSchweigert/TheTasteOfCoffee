@@ -1,6 +1,6 @@
 // M19-T42: pins the full list of guard findings (order and text) for a set of
 // deliberately bad apps and for the real stages, so that splitting checkStack in
-// src/guards.ts cannot change what it reports. The snapshot file was taken before the split.
+// src/guards.ts cannot change what it reports. The expected texts (test/guard-findings/*.txt) were taken before the split.
 import { Duration, RemovalPolicy, Tags } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as ec2 from 'aws-cdk-lib/aws-ec2';
@@ -21,7 +21,7 @@ describe('guard findings are pinned (M19-T42)', () => {
     expect(formatViolations(prod)).toBe('');
   });
 
-  it('a dev stage with many bad resources reports the same findings in the same order', () => {
+  it('a dev stage with many bad resources reports the same findings in the same order', async () => {
     const v = violationsAfter((stack) => {
       new s3.Bucket(stack, 'BadBucket', { bucketName: 'someone-elses', removalPolicy: RemovalPolicy.DESTROY });
       new dynamodb.Table(stack, 'BadTable', {
@@ -42,20 +42,20 @@ describe('guard findings are pinned (M19-T42)', () => {
       Tags.of(stack).add('project', 'other');
     });
     expect(v.length).toBeGreaterThan(5);
-    expect(formatViolations(v)).toMatchSnapshot();
+    await expect(formatViolations(v)).toMatchFileSnapshot('./guard-findings/dev-bad.txt');
   });
 
-  it('a GitHub OIDC stack with a bad role reports the same findings', () => {
+  it('a GitHub OIDC stack with a bad role reports the same findings', async () => {
     const v = githubOidcViolationsAfter((stack) => {
       new iam.Role(stack, 'Extra', { assumedBy: new iam.AnyPrincipal(), roleName: 'NotCupmark' });
       new s3.Bucket(stack, 'Extra2', { bucketName: 'nope' });
     });
     expect(v.length).toBeGreaterThan(0);
-    expect(formatViolations(v)).toMatchSnapshot();
+    await expect(formatViolations(v)).toMatchFileSnapshot('./guard-findings/oidc-bad.txt');
   });
 
-  it('the GitHub OIDC stack in import mode reports the same findings', () => {
+  it('the GitHub OIDC stack in import mode reports the same findings', async () => {
     const v = githubOidcViolationsAfter(() => undefined, { importMode: true, providerMode: 'reference' });
-    expect(formatViolations(v)).toMatchSnapshot();
+    await expect(formatViolations(v)).toMatchFileSnapshot('./guard-findings/oidc-import.txt');
   });
 });

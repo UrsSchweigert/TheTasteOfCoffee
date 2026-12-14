@@ -10901,7 +10901,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The closure becomes a small view factory plus separate modules (state, rendering, actions) of under about 300 lines each; the page's existing tests pass without edits and a DOM-level test of the main flows (load, edit, dry run, publish, withdraw picture) pins the behaviour before the split.
 
 ### M19-T42 Infra: split `checkStack` in `guards.ts`
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: q-refactor-3
 - depends: none
@@ -10937,7 +10937,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The task measures where the time goes (written in the pull request); the slow part is made cheaper (fewer generated cases with the same coverage, a cached fixture, or a faster comparison) so the test passes in under 15 s on the CI runner with the default timeout of the project; the timeout constant is removed; the same defects are still caught (a mutation of one aggregation rule makes the test fail).
 
 ### M19-T46 Tests: behaviour tests instead of source-grep for the site and docs scripts
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: q-tests
 - depends: M19-T1
