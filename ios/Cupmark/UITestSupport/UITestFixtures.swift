@@ -590,9 +590,9 @@ enum UITestFixtures {
 
     /// Launch argument (M14-T32), used with `-CupmarkUITestCataloguePick many`: the roaster list also has an "A" and a "Z"
     /// roaster, so its rail shows three letters.
+    static let letterRoastersArgument = "-CupmarkUITestLetterRoasters"
     /// Launch argument (M14-T32): a seeded bag was made from the pick flow's coffee (`pickCoffeeID`).
     static let recentCoffeeArgument = "-CupmarkUITestRecentCoffee"
-    static let letterRoastersArgument = "-CupmarkUITestLetterRoasters"
     static let letterFirstRoasterID = manyID("R", 90)
     static let letterLastRoasterID = manyID("R", 91)
 

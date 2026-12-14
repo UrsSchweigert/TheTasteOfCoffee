@@ -58,7 +58,7 @@ class AccessibilityUITestCase: XCTestCase {
     }
 
     @MainActor
-    fileprivate func launch(_ screen: Screen, size: TextSize) -> XCUIApplication {
+    fileprivate func launch(_ screen: Screen, size: TextSize, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-CupmarkUITestScreen", screen.rawValue,
@@ -66,7 +66,7 @@ class AccessibilityUITestCase: XCTestCase {
             "-AppleLocale", "en_US",
             // M2-T54: no animations, so no query waits for one to settle.
             UITestKit.noAnimationsArgument,
-        ]
+        ] + extraArguments
         // The default size is the simulator's own. Pinning any size, even the default one, makes
         // the audit report every text as unable to change its size.
         if size != .standard {
@@ -116,6 +116,25 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     func testShelfPassesTheAudit() throws {
         // The bag cards are audited too: "Your bags" starts collapsed (M2-T82).
         try auditAtBothSizes(.shelf, prepare: { app in _ = UITestKit.expandBags(in: app) }) { app in app.buttons["shelf-scan"] }
+    }
+
+    /// A long roaster list with its A to Z rail (M14-T32): Browse roasters, then the country with 26 roasters. Report-only
+    /// like the others; the rail's absence at the accessibility size is gated in `AccessibilityVoiceOverTests`.
+    @MainActor
+    func testTheLongRoasterListPassesTheAudit() throws {
+        try auditAtBothSizes(
+            .shelf,
+            extraArguments: ["-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLetterRoasters"],
+            prepare: { app in
+                let browse = app.buttons["home-explore-browse"]
+                try scrollUntilHittable(browse, in: app)
+                browse.tap()
+                let country = app.buttons["catalogue-country-01JD00000000000000000000K5"]
+                _ = country.waitForExistence(timeout: 15)
+                country.tap()
+                _ = app.buttons["catalogue-roaster-01JD00000000000000000000R5"].waitForExistence(timeout: 15)
+            }
+        ) { app in app.buttons["home-explore-browse"] }
     }
 
     @MainActor
@@ -200,12 +219,13 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
     private func auditAtBothSizes(
         _ screen: Screen,
         timeout: TimeInterval = 15,
+        extraArguments: [String] = [],
         prepare: (XCUIApplication) throws -> Void = { _ in },
         ready: (XCUIApplication) -> XCUIElement
     ) throws {
         for size in TextSize.allCases {
             try XCTContext.runActivity(named: "\(screen.rawValue) at \(size.rawValue)") { _ in
-                let app = launch(screen, size: size)
+                let app = launch(screen, size: size, extraArguments: extraArguments)
                 // Report, never fail: the smoke tests in AccessibilityVoiceOverTests gate on the screen appearing.
                 if !ready(app).waitForExistence(timeout: timeout) {
                     print("AUDIT-ISSUE screen=\(screen.rawValue) size=\(size.rawValue) type=none detail=screen was not shown, not audited")
@@ -279,9 +299,13 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
         case .hitRegion:
             // UIKit draws the segments of a segmented control and the buttons of a stepper at
             // its own fixed height; the app does not size them. Only these system controls.
+            // The letters of the A to Z rail (M14-T32) are small like the system's section index, so that 26 letters fit
+            // beside the list; they are also reached by dragging along the rail and by the section headings, and the
+            // rail is not drawn at accessibility text sizes.
             return [.segmentedControl, .stepper].contains(element.elementType)
                 || isInside(element, anyOf: app.segmentedControls)
                 || isInside(element, anyOf: app.steppers)
+                || element.identifier.hasPrefix("catalogue-index-")
         case .textClipped:
             // The navigation bar truncates its own inline title and back button title at the
             // largest sizes, and shows them in full in the large content viewer on a long
@@ -341,6 +365,26 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
     @MainActor
     func testLookupResultAppears() throws {
         appears(.lookupResult) { app in app.buttons["shelf-entry-save"] }
+    }
+
+    /// The A to Z rail is drawn at the default size and not at an accessibility text size (M14-T32): the letter rows remain.
+    @MainActor
+    func testTheRailIsShownAtTheDefaultSizeAndNotAtAnAccessibilitySize() throws {
+        let extra = ["-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLetterRoasters"]
+        for (size, expected) in [(TextSize.standard, true), (TextSize.largestAccessibility, false)] {
+            let app = launch(.shelf, size: size, extraArguments: extra)
+            let browse = app.buttons["home-explore-browse"]
+            XCTAssertTrue(browse.waitForExistence(timeout: 30))
+            try scrollUntilHittable(browse, in: app)
+            browse.tap()
+            let country = app.buttons["catalogue-country-01JD00000000000000000000K5"]
+            XCTAssertTrue(country.waitForExistence(timeout: 15))
+            try scrollUntilHittable(country, in: app)
+            country.tap()
+            XCTAssertTrue(app.buttons["catalogue-roaster-01JD00000000000000000000R5"].waitForExistence(timeout: 15))
+            XCTAssertEqual(UITestKit.element("catalogue-index", in: app).waitForExistence(timeout: expected ? 10 : 3), expected, "the rail at \(size.rawValue)")
+            app.terminate()
+        }
     }
 
     @MainActor

@@ -721,6 +721,9 @@ private struct CataloguePickDescribeSection: View {
 struct CataloguePickIndex: View {
     let letters: [String]
     let onLetter: @MainActor (String) -> Void
+    /// The height of the column of letters, for the drag; the letter under the finger is the one at its share of it.
+    @State private var columnHeight: CGFloat = 0
+    @State private var draggedLetter: String?
 
     var body: some View {
         VStack(spacing: 2) {
@@ -740,6 +743,28 @@ struct CataloguePickIndex: View {
                 .accessibilityIdentifier("catalogue-index-\(letter)")
             }
         }
+        .background {
+            GeometryReader { proxy in
+                Color.clear.onAppear { columnHeight = proxy.size.height }
+                    .onChange(of: proxy.size.height) { _, height in columnHeight = height }
+            }
+        }
+        // A drag along the rail jumps to the letter under the finger, as the system's index does; a tap on a letter works as before.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 6)
+                .onChanged { value in
+                    guard columnHeight > 0, !letters.isEmpty else {
+                        return
+                    }
+                    let share = min(max(value.location.y / columnHeight, 0), 0.999)
+                    let letter = letters[Int(share * Double(letters.count))]
+                    if letter != draggedLetter {
+                        draggedLetter = letter
+                        onLetter(letter)
+                    }
+                }
+                .onEnded { _ in draggedLetter = nil }
+        )
         .padding(.horizontal, 2)
         .padding(.vertical, 6)
         .marblePlate(cornerRadius: 10)

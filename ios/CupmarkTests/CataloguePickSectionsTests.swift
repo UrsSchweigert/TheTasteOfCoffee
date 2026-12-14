@@ -98,6 +98,33 @@ final class CataloguePickSectionsTests: XCTestCase {
         XCTAssertTrue(CataloguePickSections.recents(among: [Row](), recentIDs: ["c1"]).isEmpty)
     }
 
+    func testTiesInTimeAreBrokenByID() {
+        let when = Date(timeIntervalSince1970: 1_000_000)
+        XCTAssertEqual(CataloguePickSections.recentIDs(from: [(id: "b", usedAt: when), (id: "a", usedAt: when)]), ["a", "b"])
+    }
+
+    func testABagWaitingToBeDeletedAndABeanWithoutABagAreNotRecents() throws {
+        let store = try AccountStore.inMemory()
+        let base = Date(timeIntervalSince1970: 1_700_000_000)
+        func bean(_ coffee: String) throws -> StoredBean {
+            let bean = StoredBean(API.BeanCreate(vocabularyVersion: Vocabulary.version, barcode: nil, attributes: API.BeanAttributes()))
+            bean.catalogueCoffeeID = coffee
+            try store.addBean(bean)
+            return bean
+        }
+        let kept = try bean("kept")
+        let deleted = try bean("deleted")
+        _ = try bean("no-bag")
+        let keptEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        keptEntry.createdAt = base
+        try store.addShelfEntry(keptEntry, bean: kept)
+        let deletedEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        deletedEntry.createdAt = base.addingTimeInterval(100)
+        try store.addShelfEntry(deletedEntry, bean: deleted)
+        deletedEntry.syncState = .pendingDelete
+        XCTAssertEqual(store.recentCatalogueCoffeeIDs(), ["kept"])
+    }
+
     func testTheStoreGivesTheCoffeesUsedForABagNewestFirst() throws {
         let store = try AccountStore.inMemory()
         let base = Date(timeIntervalSince1970: 1_700_000_000)

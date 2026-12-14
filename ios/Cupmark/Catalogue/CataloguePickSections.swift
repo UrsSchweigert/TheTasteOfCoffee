@@ -76,7 +76,7 @@ enum CataloguePickSections {
     static func recentIDs(from uses: [(id: String, usedAt: Date)]) -> [String] {
         var seen = Set<String>()
         var ids: [String] = []
-        for use in uses.sorted(by: { lhs, rhs in lhs.usedAt > rhs.usedAt }) where seen.insert(use.id).inserted {
+        for use in uses.sorted(by: { lhs, rhs in lhs.usedAt == rhs.usedAt ? lhs.id < rhs.id : lhs.usedAt > rhs.usedAt }) where seen.insert(use.id).inserted {
             ids.append(use.id)
         }
         return ids
@@ -96,17 +96,19 @@ enum CataloguePickSections {
 
 extension AccountStore {
     /// The catalogue coffees the person used for a bag, newest first (M14-T32 a): every stored bean that was made from a
-    /// catalogue coffee, ordered by the newest shelf entry that holds it (a bean without an entry counts as oldest). Read
-    /// from the local store as it is; nothing new is kept, and nothing leaves the device.
+    /// catalogue coffee and has a live shelf entry (one not waiting to be deleted), ordered by the newest such entry. A
+    /// bean with no live entry is not a recent. Read from the local store as it is; nothing new is kept, and nothing
+    /// leaves the device.
     func recentCatalogueCoffeeIDs() -> [String] {
         let beans = (try? context.fetch(FetchDescriptor<StoredBean>(
             predicate: #Predicate<StoredBean> { bean in bean.catalogueCoffeeID != nil }
         ))) ?? []
         let uses = beans.compactMap { bean -> (id: String, usedAt: Date)? in
-            guard let id = bean.catalogueCoffeeID else {
+            let live = bean.shelfEntries.filter { entry in entry.syncState != .pendingDelete }
+            guard let id = bean.catalogueCoffeeID, let usedAt = live.map(\.createdAt).max() else {
                 return nil
             }
-            return (id, bean.shelfEntries.map(\.createdAt).max() ?? .distantPast)
+            return (id, usedAt)
         }
         return CataloguePickSections.recentIDs(from: uses)
     }
