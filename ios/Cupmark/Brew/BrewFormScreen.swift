@@ -46,6 +46,14 @@ struct BrewFormScreen: View {
     @State private var numberSheet: BrewNumberSheetRoute?
     /// The method whose tutorial is open (M10-T6). Opening it saves and sends nothing.
     @State private var tutorialMethod: Vocabulary.Method?
+    /// The plans, opened from "How to brew" of a paid tutorial by a free person (M12-T29).
+    @State private var isShowingPaywall = false
+    /// What the person may open: nil until read (the free tutorial still opens, every other one counts as locked).
+    @State private var entitlement: Entitlement?
+    /// The method whose tutorial is free for this person (M12-T29), worked out from the brews on the phone.
+    @State private var freeTutorialMethod: Vocabulary.Method?
+    @Environment(\.entitlementProvider) private var entitlementProvider
+    @Environment(\.subscriptionStore) private var subscriptionStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
 
@@ -131,6 +139,15 @@ struct BrewFormScreen: View {
                     language: language
                 )
             }
+        }
+        .sheet(isPresented: $isShowingPaywall) {
+            PaywallSheet(store: subscriptionStore)
+        }
+        .task {
+            entitlement = await entitlementProvider?.current() ?? .free
+        }
+        .task {
+            freeTutorialMethod = TutorialAccess.freeMethod(brewMethodIDs: model.brewMethodIDs())
         }
         .sheet(item: $numberSheet) { route in
             BrewNumberSheet(
@@ -243,15 +260,24 @@ struct BrewFormScreen: View {
             }
             .accessibilityIdentifier("brew-method")
             // The tutorial of the chosen method (M10-T6): hidden for a method without one; it follows the method.
+            // The first tutorial is free, the others are paid (M12-T29): the entry stays for every method; a locked one
+            // shows a lock and opens the plans for a free person.
             if let method = model.method, TutorialContent(methodID: method.rawValue) != nil {
+                let locked = TutorialAccess.isLocked(method, freeMethod: freeTutorialMethod, entitlement: entitlement)
                 Button {
-                    tutorialMethod = method
+                    openTutorial(of: method)
                 } label: {
-                    Text(L10n.howToButton)
-                        .frame(minHeight: 44, alignment: .leading)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 8) {
+                        Text(L10n.howToButton)
+                        if locked {
+                            ThemeGlyph(Theme.Icon.lock)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .accessibilityHint(Text(L10n.howToHint))
+                .accessibilityHint(Text(locked ? L10n.howToLockedHint : L10n.howToHint))
                 .accessibilityIdentifier("brew-how-to")
             }
         } footer: {
@@ -259,6 +285,24 @@ struct BrewFormScreen: View {
                 .sectionNotePlate()
         }
         .surfaceRow()
+    }
+
+    /// Opens the tutorial when it opens for this person, else the plans. The entitlement is read again if it is not known
+    /// yet, so a quick tap never shows the plans to a subscriber.
+    private func openTutorial(of method: Vocabulary.Method) {
+        if TutorialAccess.opens(method, freeMethod: freeTutorialMethod, entitlement: entitlement) {
+            tutorialMethod = method
+            return
+        }
+        Task {
+            let current = await entitlementProvider?.current() ?? .free
+            entitlement = current
+            if TutorialAccess.opens(method, freeMethod: freeTutorialMethod, entitlement: current) {
+                tutorialMethod = method
+            } else {
+                isShowingPaywall = true
+            }
+        }
     }
 
     private var amountsSection: some View {
