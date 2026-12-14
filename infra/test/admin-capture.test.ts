@@ -213,6 +213,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       for (const [, r] of ofType('AWS::IAM::Role')) {
         // The worker's own grants are pinned in admin-capture-analysis.test.ts.
         if (r.Properties.RoleName === name || r.Properties.RoleName === `${name}-worker`) continue;
+        // The tutorials function stages operator photos the same way; its grants are pinned in tutorials.test.ts.
+        if (r.Properties.RoleName === `cupmark-${stage}-admin-tutorials`) continue;
         for (const s of statements(r)) {
           const text = JSON.stringify(s.Resource);
           expect(text, String(r.Properties.RoleName)).not.toContain('operator-captures');
@@ -231,7 +233,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   describe('the fallback picture switch (M11-T29)', () => {
     it('is a name only: no parameter resource, read by the API role on exactly that parameter', () => {
-      expect(ofType('AWS::SSM::Parameter')).toEqual([]);
+      expect(ofType('AWS::SSM::Parameter').filter(([, r]) => r.Properties.Name !== `/cupmark/${stage}/tutorials-enabled`)).toEqual([]);
       const [, api] = one('AWS::IAM::Role', 'RoleName', `cupmark-${stage}-api`);
       const reads = statements(api).filter((s) => JSON.stringify(s.Resource).includes('capture-pictures-enabled'));
       expect(reads).toHaveLength(1);
@@ -265,7 +267,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(env.OVERPASS_HOST).toBe(DEFAULT_OVERPASS_HOST);
       expect(DEFAULT_OVERPASS_HOST).toBe('overpass.openstreetmap.fr');
       expect(JSON.stringify(t.Resources)).not.toContain('overpass-api.de');
-      expect(ofType('AWS::SSM::Parameter')).toEqual([]);
+      expect(ofType('AWS::SSM::Parameter').filter(([, r]) => r.Properties.Name !== `/cupmark/${stage}/tutorials-enabled`)).toEqual([]);
       expect(fn.Properties.VpcConfig).toBeUndefined();
       expect(ofType('AWS::EC2::VPC')).toEqual([]);
       expect(ofType('AWS::EC2::NatGateway')).toEqual([]);

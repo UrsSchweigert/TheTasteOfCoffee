@@ -28,6 +28,7 @@ import type { CupmarkData } from './data.ts';
 import { REVIEW_QUEUE_INDEX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
 import { CupmarkAdminCapture } from './admin-capture.ts';
+import { CupmarkAdminTutorials } from './tutorials.ts';
 import { CupmarkAdminHighlight } from './admin-highlight.ts';
 import { CupmarkAdminSite } from './admin-site.ts';
 import { ACCESS_TOKEN_VALIDITY, ID_TOKEN_VALIDITY } from './identity.ts';
@@ -101,6 +102,8 @@ export class CupmarkAdmin extends Construct {
   public readonly readFunction: lambda.Function;
   /** The shop capture routes (ADR 0088, M11-T10). */
   public readonly capture: CupmarkAdminCapture;
+  /** The tutorial routes (ADR 0092, M10-T18). */
+  public readonly tutorials: CupmarkAdminTutorials;
   /** The Highlight pool routes (ADR 0095, M7-T146). */
   public readonly highlight: CupmarkAdminHighlight;
   public readonly httpApi: apigwv2.HttpApi;
@@ -243,6 +246,15 @@ export class CupmarkAdmin extends Construct {
     }
 
     this.capture = new CupmarkAdminCapture(this, 'Capture', {
+      stage,
+      data,
+      httpApi: this.httpApi,
+      authorizer,
+      operatorClientId: this.client.userPoolClientId,
+      concurrency: limits.concurrency,
+    });
+
+    this.tutorials = new CupmarkAdminTutorials(this, 'Tutorials', {
       stage,
       data,
       httpApi: this.httpApi,

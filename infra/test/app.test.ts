@@ -9,6 +9,7 @@ import { REGION, STAGES } from '../src/config.ts';
 import { ALLOWED_RESOURCE_TYPES, DENIED_RESOURCE_TYPES, checkApp, formatViolations } from '../src/guards.ts';
 import { ADMIN_READ_ROUTES } from '../src/admin.ts';
 import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
+import { TUTORIALS_ADMIN_ROUTES } from '../src/tutorials.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { API_ROUTES } from '../src/routes.ts';
 import { FAKE_ACCOUNT, INFRA_DIR, readCdkJson, testApp } from './helpers.ts';
@@ -93,25 +94,27 @@ describe('the Cupmark app', () => {
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
-        'AWS::ApiGatewayV2::Integration': 6,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
+        'AWS::ApiGatewayV2::Integration': 8,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
         // One invoke permission per route, scoped to that route's path.
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
         // api, health, the nightly aggregates (M3-T9), the deploy-time apple-idp (ADR 0015) and the admin read (M4-T38).
         // ... and the operator shop capture (M11-T10).
-        'AWS::Lambda::Function': 10,
+        'AWS::Lambda::Function': 12,
         // The nightly function's async retries are off (M3-T9).
         'AWS::Lambda::EventInvokeConfig': 2,
         // The capture analysis queue, its dead-letter queue, their TLS-only policies and the worker's queue source (M11-T19).
         'AWS::SQS::Queue': 2,
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
-        'AWS::IAM::Role': 13,
+        'AWS::IAM::Role': 15,
+        // The tutorials switch, created off (M10-T18).
+        'AWS::SSM::Parameter': 1,
         // M3-T11 and M3-T9: one jobs group, the weekly export schedule (no Lambda) and the nightly one.
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 3,
         // Four function logs and the admin read's (M4-T38).
-        'AWS::Logs::LogGroup': 10,
+        'AWS::Logs::LogGroup': 12,
         'Custom::CupmarkAppleIdentityProvider': 1,
       });
       expect(Object.keys(template).sort()).toEqual(['Description', 'Outputs', 'Parameters', 'Resources', 'Rules']);

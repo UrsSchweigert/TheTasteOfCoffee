@@ -18,6 +18,7 @@ import {
 } from '../src/api.ts';
 import { ADMIN_READ_ROUTES } from '../src/admin.ts';
 import { HIGHLIGHT_ADMIN_ROUTES } from '../src/admin-highlight.ts';
+import { TUTORIALS_ADMIN_ROUTES } from '../src/tutorials.ts';
 import { CAPTURE_ROUTES } from '../src/admin-capture.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, UPLOAD_PHOTO_PREFIX } from '../src/data.ts';
 import { backendBundle } from '../src/functions.ts';
@@ -53,9 +54,6 @@ const CONTRACT_ONLY: string[] = [
   'POST /contributions',
   'DELETE /contributions/{contribution_id}',
   'POST /contributions/{contribution_id}/photos',
-  // The tutorial routes of contract 0.34.0 (M10-T12) wait for M10-T18, which wires them (switch dark) and removes these two lines.
-  'GET /tutorials',
-  'GET /tutorial_pictures/{picture_id}',
 ];
 
 function contractOperations(): ContractOperation[] {
@@ -120,7 +118,15 @@ describe('the route list', () => {
   });
 
   it('sends GET /health to the health function, GET /catalogue_pictures/{image_id} to the picture function and everything else to the API function', () => {
-    for (const r of API_ROUTES) expect(r.target, routeKey(r)).toBe(r.path === '/health' ? 'health' : r.path === '/catalogue_pictures/{image_id}' ? 'pictures' : 'api');
+    for (const r of API_ROUTES) expect(r.target, routeKey(r)).toBe(
+        r.path === '/health'
+          ? 'health'
+          : r.path === '/catalogue_pictures/{image_id}'
+            ? 'pictures'
+            : r.path === '/tutorials' || r.path === '/tutorial_pictures/{picture_id}'
+              ? 'tutorials'
+              : 'api',
+      );
   });
 });
 
@@ -137,6 +143,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   const [apiId, api] = only(template, 'AWS::ApiGatewayV2::Api');
   const [authorizerId, authorizer] = only(template, 'AWS::ApiGatewayV2::Authorizer');
   const [apiFnId, apiFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-api`);
+  const [tutorialsFnId, tutorialsFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-tutorials-read`);
   const [healthFnId, healthFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-health`);
   const [picturesFnId, picturesFn] = byName(template, 'AWS::Lambda::Function', 'FunctionName', `cupmark-${stage}-pictures`);
   const [tableId] = only(template, 'AWS::DynamoDB::Table');
@@ -252,7 +259,18 @@ describe.each(STAGES)('stage %s', (stage) => {
         expect(integration?.Properties, key).toMatchObject({
           IntegrationType: 'AWS_PROXY',
           PayloadFormatVersion: '2.0',
-          IntegrationUri: { 'Fn::GetAtt': [key === 'GET /health' ? healthFnId : key === 'GET /catalogue_pictures/{image_id}' ? picturesFnId : apiFnId, 'Arn'] },
+          IntegrationUri: {
+            'Fn::GetAtt': [
+              key === 'GET /health'
+                ? healthFnId
+                : key === 'GET /catalogue_pictures/{image_id}'
+                  ? picturesFnId
+                  : key === 'GET /tutorials' || key === 'GET /tutorial_pictures/{picture_id}'
+                    ? tutorialsFnId
+                    : apiFnId,
+              'Arn',
+            ],
+          },
         });
       }
     });
@@ -272,8 +290,10 @@ describe.each(STAGES)('stage %s', (stage) => {
     ['api', 256, 10, () => STAGE_LIMITS[stage].apiConcurrency],
     ['health', 128, 3, () => STAGE_LIMITS[stage].healthConcurrency],
     ['pictures', 1024, 20, () => STAGE_LIMITS[stage].picturesConcurrency],
+    ['tutorials-read', 256, 10, () => STAGE_LIMITS[stage].tutorialsConcurrency],
   ] as const)('the %s function', (part, memory, timeout, concurrency) => {
-    const [, fn] = part === 'api' ? [apiFnId, apiFn] : part === 'pictures' ? [picturesFnId, picturesFn] : [healthFnId, healthFn];
+    const [, fn] =
+      part === 'api' ? [apiFnId, apiFn] : part === 'pictures' ? [picturesFnId, picturesFn] : part === 'tutorials-read' ? [tutorialsFnId, tutorialsFn] : [healthFnId, healthFn];
     const name = `cupmark-${stage}-${part}`;
     const [logGroupId, logGroup] = byName(template, 'AWS::Logs::LogGroup', 'LogGroupName', `/aws/lambda/${name}`);
     const [roleId, role] = byName(template, 'AWS::IAM::Role', 'RoleName', name);
@@ -309,7 +329,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(JSON.stringify(role.Properties.PermissionsBoundary)).toContain(':policy/CupmarkBoundary');
     });
 
-    it.skipIf(part === 'pictures')('grants exactly the permissions the function uses', () => {
+    it.skipIf(part === 'pictures' || part === 'tutorials-read')('grants exactly the permissions the function uses', () => {
       const logs = {
         Sid: 'Logs',
         Effect: 'Allow',
@@ -522,6 +542,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       [`cupmark-${stage}-apple-idp`]: ['cognito-idp:DeleteIdentityProvider'],
       [`cupmark-${stage}-health`]: [],
       [`cupmark-${stage}-pictures`]: [],
+      // ADR 0092 (M10-T18): read only (the admin tutorial role is in the admin construct, admin-tutorials.test.ts).
+      [`cupmark-${stage}-tutorials-read`]: [],
       [`cupmark-${stage}-export-scheduler`]: [],
       [`cupmark-${stage}-nightly-aggregates`]: ['dynamodb:DeleteItem'],
       [`cupmark-${stage}-nightly-scheduler`]: [],
@@ -718,8 +740,8 @@ describe.each(STAGES)('stage %s', (stage) => {
       }
     });
 
-    it('creates neither parameter, so a deploy never turns the switch on or off', () => {
-      expect(resources(template, 'AWS::SSM::Parameter')).toEqual([]);
+    it('creates neither CoffeeDB parameter, so a deploy never turns the switch on or off (the one parameter is the tutorials switch, M10-T18)', () => {
+      expect(resources(template, 'AWS::SSM::Parameter').map(([, r]) => r.Properties.Name)).toEqual([`/cupmark/${stage}/tutorials-enabled`]);
       const parameters = (template.toJSON() as { Parameters?: Record<string, unknown> }).Parameters ?? {};
       expect(JSON.stringify(parameters)).not.toContain('coffeedb');
       // Not created, not resolved at deploy: the names appear only in the API function's
@@ -749,17 +771,19 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::Cognito::UserPoolDomain': 2,
         'AWS::Cognito::UserPoolClient': 2,
         'AWS::Cognito::UserPoolGroup': 1,
-        'AWS::Logs::LogGroup': 10,
-        'AWS::IAM::Role': 13,
-        'AWS::Lambda::Function': 10,
+        'AWS::Logs::LogGroup': 12,
+        'AWS::IAM::Role': 15,
+        'AWS::Lambda::Function': 12,
+        // The tutorials switch, created off (M10-T18).
+        'AWS::SSM::Parameter': 1,
         'Custom::CupmarkAppleIdentityProvider': 1,
         'AWS::ApiGatewayV2::Api': 2,
         'AWS::ApiGatewayV2::Authorizer': 2,
         'AWS::ApiGatewayV2::Stage': 2,
         // The pick-flow routes use the existing API integration; the capture function adds one (M11-T10).
-        'AWS::ApiGatewayV2::Integration': 6,
-        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
-        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length,
+        'AWS::ApiGatewayV2::Integration': 8,
+        'AWS::ApiGatewayV2::Route': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
+        'AWS::Lambda::Permission': API_ROUTES.length + ADMIN_READ_ROUTES.length + CAPTURE_ROUTES.length + HIGHLIGHT_ADMIN_ROUTES.length + TUTORIALS_ADMIN_ROUTES.length,
         'AWS::Scheduler::ScheduleGroup': 1,
         'AWS::Scheduler::Schedule': 3,
         'AWS::Lambda::EventInvokeConfig': 2,
@@ -768,7 +792,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         'AWS::SQS::QueuePolicy': 2,
         'AWS::Lambda::EventSourceMapping': 1,
       });
-      expect(API_ROUTES).toHaveLength(41);
+      expect(API_ROUTES).toHaveLength(43);
     });
 
     it('runs the lookup outside any VPC (no NAT gateway; the outbound host is documented only)', () => {

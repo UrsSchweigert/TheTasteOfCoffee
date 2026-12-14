@@ -100,7 +100,7 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect(reads).toHaveLength(1);
     expect(reads[0]).toMatchObject({ Sid: 'PicturesSwitch', Effect: 'Allow', Action: 'ssm:GetParameter' });
     expect(JSON.stringify(reads[0]?.Resource)).not.toContain('*');
-    expect(ofType('AWS::SSM::Parameter')).toEqual([]);
+    expect(ofType('AWS::SSM::Parameter').filter(([, r]) => r.Properties.Name !== `/cupmark/${stage}/tutorials-enabled`)).toEqual([]);
     expect(JSON.stringify(template)).not.toMatch(/resolve:ssm/);
   });
 

@@ -77,7 +77,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   });
 
   it('adds no Lambda function of its own: nothing invokes a function from the weekly schedule', () => {
-    expect(ofType('AWS::Lambda::Function')).toHaveLength(10);
+    expect(ofType('AWS::Lambda::Function')).toHaveLength(12);
     expect(JSON.stringify(schedule)).not.toContain('lambda');
     expect(JSON.stringify(role)).not.toContain('lambda:');
   });

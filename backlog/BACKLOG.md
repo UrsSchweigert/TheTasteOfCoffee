@@ -6865,7 +6865,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests: draft picture 404, published picture 200, headers pinned, the object read is under `tutorial/` only, no user data. A picture that a later revision no longer references may keep answering (the reverse pointer is not removed); the PR states this.
 
 ### M10-T18 Infra: the tutorial functions, routes, prefix and the switch (dark)
-- status: todo
+- status: in-review (2026-12-14: built and tested offline, no guardrail change needed; done when the `cdk diff --no-lookups` against the deployed dev stack is shown in the PR by the lead with the dev profile, then deployed with M10-T21)
 - owner: infra-engineer
 - batch: alone (infra)
 - depends: M10-T12, M10-T14, M10-T15, M10-T16, M10-T17, M11-T10
@@ -6890,6 +6890,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
 
 ### M10-T20 Admin page: the Tutorials view, photos
 - status: todo
+- note (M10-T18 review, 2026-12-14): the draft photo preview through `GET /admin/photos/{photo_id}` is served by the admin-read function, whose role has no S3 permission at all today (`infra/src/admin.ts`: table and feedback index only; checked). Showing a tutorial photo needs `s3:GetObject` on `tutorial/*` for that role (the M8-T15 / M4-T50 chain; no delete, no list), and the PHOTO_BUCKET variable; add it in this task or its infra follow-up and update docs/05 (ADR 0048 point 2 keeps the admin read role off the photo bucket until then).
 - owner: backend-engineer
 - batch: admin-tutorials
 - depends: M10-T19, M10-T16

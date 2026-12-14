@@ -5,7 +5,7 @@
 export type RouteMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 /** Which Lambda serves a route. */
-export type RouteTarget = 'api' | 'health' | 'pictures';
+export type RouteTarget = 'api' | 'health' | 'pictures' | 'tutorials';
 
 export interface ApiRoute {
   readonly method: RouteMethod;
@@ -48,6 +48,9 @@ export const API_ROUTES: readonly ApiRoute[] = [
   api('GET', '/catalogue_daily'),
   // ADR 0095 addendum (M7-T146): a phone reports whether a picture made a good bag.
   api('PUT', '/catalogue_coffees/{catalogue_coffee_id}/look_result'),
+  // ADR 0092 (M10-T18): the published brew tutorials and their pictures, a read-only function, dark behind a switch.
+  { method: 'GET', path: '/tutorials', target: 'tutorials', auth: 'jwt' },
+  { method: 'GET', path: '/tutorial_pictures/{picture_id}', target: 'tutorials', auth: 'jwt' },
   api('GET', '/shelf'),
   api('POST', '/shelf'),
   api('GET', '/shelf/{shelf_entry_id}'),
