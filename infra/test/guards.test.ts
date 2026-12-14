@@ -179,12 +179,12 @@ describe('(a) forbidden and unreviewed resource types', () => {
   });
 
   it.each([
-    ['an Advanced tier', { tier: ssm.ParameterTier.ADVANCED }, /Tier must be Standard/],
-    ['Intelligent-Tiering', { tier: ssm.ParameterTier.INTELLIGENT_TIERING }, /Tier must be Standard/],
-    ['a parameter policy', { tier: ssm.ParameterTier.STANDARD, policies: '[{"Type":"Expiration","Version":"1.0","Attributes":{"Timestamp":"2030-01-01T00:00:00.000Z"}}]' }, /Policies/],
+    ['an Advanced tier', { tier: 'Advanced' }, /Tier must be Standard/],
+    ['Intelligent-Tiering', { tier: 'Intelligent-Tiering' }, /Tier must be Standard/],
+    ['a parameter policy', { tier: 'Standard', policies: '[{"Type":"NoChangeNotification","Version":"1.0","Attributes":{"After":"15","Unit":"Days"}}]' }, /Policies/],
   ])('fails on an SSM parameter with %s', (_label, extra, pattern) => {
     const violations = violationsAfter((stack) => {
-      new ssm.StringParameter(stack, 'Switch', { parameterName: '/cupmark/dev/tutorials-enabled', stringValue: 'off', ...extra });
+      new ssm.CfnParameter(stack, 'Switch', { name: '/cupmark/dev/tutorials-enabled', type: 'String', value: 'off', ...extra });
     });
     expectViolation(violations, 'fixed-fee-property', pattern);
   });
