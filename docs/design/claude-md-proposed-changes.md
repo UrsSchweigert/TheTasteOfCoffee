@@ -1,6 +1,6 @@
 # Proposed CLAUDE.md changes (M19-T8; M19-T20 adds invariant 1)
 
-Status: proposal. CLAUDE.md is edited only by the lead; the moves below were approved by the owner on 2026-12-14 (moving the handover notes to docs and fixing stale lines). The invariants stay exactly as they are; the invariant 1 wording belongs to M19-T20 and is not part of this file yet. Line numbers are those of CLAUDE.md on 2026-12-14.
+Status: applied by the lead on 2026-12-14 (changes 1 to 3). CLAUDE.md is edited only by the lead; the moves below were approved by the owner on 2026-12-14 (moving the handover notes to docs and fixing stale lines). The invariants stay exactly as they are; the invariant 1 wording belongs to M19-T20 and is not part of this file yet. Line numbers are those of CLAUDE.md on 2026-12-14.
 
 The current "Lead working notes" section is kept word for word in [lead-handover-notes.md](lead-handover-notes.md).
 

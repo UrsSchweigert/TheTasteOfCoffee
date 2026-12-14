@@ -30,8 +30,6 @@ scripts/       repo checks and operator tools
 .claude/       agents, skills and settings for the agent team
 ```
 
-`backend/`, `infra/` and `ios/` do not exist yet. Milestone M0 creates them.
-
 ## How work happens
 
 - The queue is `backlog/BACKLOG.md`. Take the first task whose status is `todo` and whose dependencies are `done`. Run `/next-task` to do that.
@@ -78,7 +76,7 @@ Everything only the owner can do (device checks of a build, accounts and secrets
 - Swift: SwiftUI, Swift concurrency, no force unwraps, strings only through the localisation catalogue.
 - Pull requests that stay reviewable (a batch is at most six tasks; about 2,000 changed lines is a soft goal, not a limit). Plain commit messages that say what changed and why.
 
-## Lead working notes (handover, 2026-12-10)
+## Lead working notes
 
 These are the habits and facts the lead session built up. A new session reads them after the invariants above. The owner is not an expert and writes English or German: talk in plain, short English.
 
@@ -88,35 +86,9 @@ These are the habits and facts the lead session built up. A new session reads th
 - If a dev deploy waits for approval, the lead approves it (owner, 2026-12-10). Prod deploys of the app and server (`deploy.yml -f stage=prod`) are approved by the owner each time. The companion site upload to prod (`site-prod.yml`) the lead may start and approve itself (owner, 2026-12-10).
 - Never use `--admin`, change branch protection or edit `.claude/settings.json` (the owner edits it; the lead may commit the owner's change when asked). If a permission is denied, do not work around it: ask the owner. The owner removed and added several permissions on 2026-12-10: at the start of a session read `.claude/settings.json`, then ask the owner whether the permission lists still match what they want.
 - Only the `cupmark-operator` AWS profile. Root only when the owner says so for that action; the owner runs root commands themselves when the classifier refuses.
-- Decisions go to the owner one at a time (AskUserQuestion). Agents run on Opus, never Fable (Haiku only when the owner asks). Legal questions go to `docs/design/privacy-lawyer-checklist.md`.
+- Decisions go to the owner one at a time (AskUserQuestion). Agents use the model named in their file under `.claude/agents/`; ask the owner before using Opus where the file says Sonnet, and before using Fable or Haiku. Legal questions go to `docs/design/privacy-lawyer-checklist.md`.
 - The app is called Mokiva (owner, 2026-12-13): the name may appear everywhere in the repo, issues and PRs. The companion site's domain still stays out of backlog text, issues and PRs; it may appear in `site/` pages.
 
-### Flow of a batch
+### More notes
 
-1. Builder agent in its own worktree, then an independent Opus `reviewer` (static), fixes.
-2. Merge `origin/main` into the branch, plain push, open the PR with `--body-file` (body ends with the attribution line), then `node scripts/wait-checks.mjs <sha>`.
-3. `gh pr merge <n> --squash --match-head-commit <sha> --subject ... --body ...`. The PR often goes BEHIND when others merge: merge main again, push, wait again. If the remote branch has agent commits, `git checkout -B <branch> origin/<branch>` first.
-4. After an app batch: run `scripts/local-check.sh --only ios --ui-smoke` on the merged code, mark tasks `needs-mac-verification`, open one `human` issue with the phone checks.
-5. Test-only fixes merge directly after green CI. Never `git commit -a` in the main checkout; commit named files. If GitHub's API fails (HTTP 503, GraphQL error), wait and retry; do not give up.
-
-### Deploys
-
-- Server and app: `gh workflow run deploy.yml -f stage=dev|prod`; the gate needs CI success on the tip of main. Approve a waiting run with `gh api -X POST repos/<owner>/<repo>/actions/runs/<id>/pending_deployments -F 'environment_ids[]=<env id>' -f state=approved` (environment ids: dev 28478998021, prod 28567593876).
-- Companion site: `gh workflow run site-prod.yml --ref main -f allow_drafts=true` (the pages still carry draft markers, see the open issue about draft pages); dev uses `scripts/deploy/site-sync.sh dev`. Smoke test: `scripts/smoke/site.sh <url>`.
-- Prod site: stack `cupmark-prod-core` (CloudFront, bucket, alias records in the owner's Route 53 zone, certificate in us-east-1, ADR 0094). The two ACM validation CNAMEs in the zone must stay.
-- Lesson: CloudFront checks the certificate's KMS key with the caller's permissions, so the guardrail policies (`scripts/aws/cupmark-cfn-execution*.json`, applied by the owner with `scripts/aws/apply-guardrails.sh --apply` from a checkout with the current script) allow `kms:DescribeKey` and `kms:CreateGrant` for the ACM key in us-east-1.
-- Failed first-create stacks leave retained resources; clean them only with the owner's yes, after checking they are empty.
-
-### Tests and the nightly run
-
-- Smoke set `scripts/local-check.sh --ui-smoke`; full set `--ui-full` (about two hours, 268 tests); the nightly run starts at 02:30 (`scripts/nightly/full-ui-run.sh --status`). Read the status at the start of a session and before any build request. A failure becomes a GitHub issue.
-- One UI test: `xcodebuild test-without-building ... -only-testing:CupmarkUITests/<Class>/<test>`. `pgrep -f` can match the lead's own waiter command; check `xcodebuild` elapsed time or the log instead.
-- Site tests: `node --test scripts/site.test.mjs scripts/site-sync.test.mjs scripts/site-smoke.test.mjs scripts/repo-domains.test.mjs`. The site list counts and the coming-soon rules are pinned in `scripts/site.test.mjs`; change both together.
-- Art tools for the site: `scripts/art-site/` (the image key is in `.env`, never print it).
-
-### Where things stood on 2026-12-10
-
-- Merged: the Home screen batch (M14-T48, M14-T49) with the smoke set passed; the companion site is live on its prod domain with the subscription list, the coach, deals and roaster texts; the bean app icon is the favicon.
-- Open: the Home phone checks (GitHub issue 563, needs a build); the rename (M7-T129) and the signature wordmark (M14-T51) as batch `ios-brand-1`; then M14-T50 (faster full UI run).
-- Open owner items: the `human` issues (go through them with the owner "later"), the draft site pages, the trademark and other-domain checks, the Awin application, German "du" versus "Sie", the App Store badge, privacy and terms text for ADR 0093 before publication. Special deals are a paid feature; plain deals stay free. The "shopping helper" the owner mentioned has no spec yet; ask what it should do.
-- Later: retire the old page on the old site (M18-T12).
+The batch flow, the deploy steps, the test notes and the handover facts are in `docs/design/lead-handover-notes.md`; read that page after the invariants at the start of a session. If it disagrees with this file, this file wins.
