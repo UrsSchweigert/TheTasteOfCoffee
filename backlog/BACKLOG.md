@@ -7225,7 +7225,7 @@ Later batches (after the walk; the analysis half):
   - A GitHub issue with the label `human` lists, one at a time on the phone in a shop: sign in with the code; start a visit; photograph at least 20 bags in a row, each with a front and a back photo (the page stays fast); switch the phone to flight mode for five photos and back (they upload by themselves); a photo with a person in it is removed and counted; press "Analyse with Claude", read the cost range, confirm; review the proposals (right bag? right picks? anything invented?); confirm one and reject one; the confirmed one is a draft and not in the app until published; the cost of the visit against the estimate. Findings become fix tasks.
 
 ### M11-T17 Dev: deploy the admin page hosting, operator login and capture routes
-- status: blocked (waits for M4-T39, M4-T56, M11-T10, M11-T12 merged; the owner's approvals 1 and 2 of the Queue order)
+- status: done (lead, 2026-12-14: the dev stack already held the operator pool, the admin API and the admin hosting from earlier dev deploys; the owner approved the cost and the deploy in chat and applied the guardrails through the lead with root once (`CupmarkBoundary`, `CupmarkCfnExecution`, `CupmarkCfnExecutionExtra`; the cupmark bootstrap reported no changes); the lead rebuilt `admin/` from main and uploaded it to the dev admin bucket by hand (the page had been from 11 December); the admin API answers 401 without a token; the page answers 200 over HTTPS with the strict content security policy; the owner signed in with TOTP and sees the Tutorials tab. There is still no script for the page upload: a follow-up should add one to `scripts/deploy/`)
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - batch: alone (deploy)
 - depends: M4-T39, M4-T56, M11-T10, M11-T12
@@ -7237,7 +7237,7 @@ Later batches (after the walk; the analysis half):
   - After the deploy the admin routes answer 401 without a token and refuse an app-pool token; the page's address (the distribution's default domain) loads over HTTPS with the strict content security policy; the existing smoke checks pass. The task note records the commit, the time and the result. Prod is not touched.
 
 ### M11-T18 Human: operator logins and the first capture-only shop walk
-- status: blocked (owner action; waits for M11-T17)
+- status: todo (owner action, GitHub issue 639; M11-T17 is done and the owner has a dev admin login)
 - owner: human
 - batch: alone (human)
 - depends: M11-T17
@@ -7448,7 +7448,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 | alone (design) | M12-T17 | the early-appeal ADR (empty state, paid personal features, trial order) |
 | ios-appeal-1 | M12-T18, T19, T21, T22 | empty state, trial order, dial-in model and card |
 | alone (contract) | M12-T20 | the dial-in reference file |
-| ios-appeal-2 | M12-T23, T24, T25, T26, T29 | beans like yours, year, share image, reminders, first tutorial free |
+| ios-appeal-2 | M12-T24, T25, T29, M14-T86 (M12-T23 blocked on M12-T23a; M12-T26 keeps the batch name for a later pull request) | year, share images, first tutorial free, drawer floor |
 | alone (human, then iOS) | M12-T27, M12-T28 | App Group, then the widget (project target change) |
 | lists | M12-T30 (contract, alone), T31, T32, T33, T34 | curated lists; the contract and the backend stand alone |
 | alone (human) | M12-T35, T36, T37 | founders' price, lifetime, App Store Connect |
@@ -7687,17 +7687,27 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - After a brew is rated, a card "Next time" shows the advisor's changes in plain words (strings en and de) for a subscriber or a person in the trial; a free person sees one line that names the feature and opens the paywall (never in the middle of logging; shown after saving only). The card never changes the saved brew and never blocks the next step. The existing brew UI tests pass unchanged; a new UI test covers a trial user and a free user. Mac: the `ios` job and the touched UI tests.
 
 ### M12-T23 iOS: "Beans like yours" (paid)
-- status: todo
+- status: blocked (builder of batch ios-appeal-2, 2026-12-14: stopped by this task's own rule. The offered-coffees answer, `CatalogueCoffee` of `GET /roasters/{roaster_id}/coffees` and `GET /catalogue_coffees/{id}`, carries `prefill_attributes` (origin, process, roast level, species, variety) but no flavour note ids, so the model cannot score shared notes; and no ADR 0070 route lists offered coffees across roasters (only one roaster's pages, the three coffees of `GET /catalogue_daily`), so "the offered coffees of the catalogue" has no read without one request per roaster. The contract task M12-T23a comes first: flavour note ids on `CatalogueCoffee` (mapped by the server, left out when unmapped) and a bounded read of offered candidates (for example by origin or process); then this task follows. Nothing was built; `PaywallFeature.beansLikeYours` stays unavailable.)
 - owner: ios-engineer
 - batch: ios-appeal-2
-- depends: M12-T17, M7-T80 (done or planned), M7-T86, M12-T19
+- depends: M12-T17, M7-T80 (done or planned), M7-T86, M12-T19, M12-T23a
 - implements: ADR from M12-T17 point (f)
 - acceptance:
   - A pure `SimilarCoffees` model: from the person's best-rated bags (4 or 5 beans) it scores the offered coffees of the catalogue by shared origin, process, roast and note ids and returns at most five, with the shared attributes as the reason ("Washed, Ethiopia, floral"); no community score, aggregate or ranking field is read (test: the model's input type has none). If the offered-coffees answer lacks an attribute the model needs, this task stops and the planner adds a contract task first (the app reads only what ADR 0070's routes already return).
   - A section "Beans like yours" in Explore for subscribers and trial users; free people see the title and one locked line that opens the paywall; the section is absent when the person has no rated bag. It is not a placement and carries no offer. Tests: fixed shelves and a fixed catalogue give a fixed list; no rated bag gives none; strings en and de.
 
-### M12-T24 iOS: coffee year and trends (paid)
+### M12-T23a Contract and server: flavour notes on catalogue coffees and a bounded candidate read
 - status: todo
+- owner: contract-keeper, then backend-engineer
+- batch: alone (contract)
+- depends: M12-T17, M7-T86 (the blocker of M12-T23)
+- acceptance:
+  - (a) An optional `flavour_notes` array of vocabulary flavour-note ids on `CatalogueCoffee` and `CatalogueCoffeeDetail`, mapped by the server through `contracts/mappings/coffeedb/v1/flavour_keywords.json`, left out when nothing maps.
+  - (b) A capped, offered-only read of candidate coffees across roasters with vocabulary-id query parameters only (origin, process, roast_level) and no score field; or, the planner's choice, the candidates are limited to the roasters of the person's best bags through the existing per-roaster route (then no new route).
+  - Contract tests, server tests; no free text, no community score.
+
+### M12-T24 iOS: coffee year and trends (paid)
+- status: needs-mac-verification (`CoffeeYear.swift` pure model, `CoffeeYearModel.swift`, `CoffeeYearScreen.swift` with Swift Charts and VoiceOver summaries, the entry at the foot of Statistics: a NavigationLink for the trial and subscribers, one locked line that opens the paywall for a free person; the cost per cup is a range from the price band and the dose; `PaywallFeature.coffeeYear` is named now; `CoffeeYearTests`, `CoffeeYearUITests` passed on the Mac simulator; the phone check is the owner's)
 - owner: ios-engineer
 - batch: ios-appeal-2
 - depends: M12-T17, M12-T19
@@ -7706,7 +7716,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A "My coffee year" screen reached from Statistics (the free statistics stay as they are): how taste shifted over months (the average per criterion per month from the person's own brews), the best bag per method, cups per month and cost per cup only where a price was entered; a pure model with fixed brews tests the months, a missing price and an empty year; subscribers and the trial see it, a free person sees the title and a locked line. Everything runs on the phone; Dynamic Type, VoiceOver summaries for charts, strings en and de.
 
 ### M12-T25 iOS: the yearly review and a rating card as share images
-- status: todo
+- status: needs-mac-verification (`ShareCards.swift`: `YearReviewCard` and `RatingCard` hold only vocabulary labels, numbers and the catalogue's coffee and roaster name; `ImageRenderer` at a fixed width, cream on espresso, a small app-name mark, no link; `ShareLink` to the system share sheet on "My coffee year" and on the bag screen of a rated catalogue coffee (the rating card is free, the yearly review is inside the paid coffee year); `ShareCardsTests` (the fields of every model, the own name and maker never reach a card, a render smoke test) and `CoffeeYearUITests` (the share button) passed on the Mac simulator; no UI test opens the share sheet, and the bag's rating card has no UI test because no fixture bag is a rated catalogue coffee; the phone check is the owner's)
 - owner: ios-engineer
 - batch: ios-appeal-2
 - depends: M12-T24
@@ -7744,7 +7754,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A widget extension showing the days since the roast of the open bag and the last brew's method and rating, from a small snapshot the app writes into the App Group container (not the store); no network, no token in the widget, no offer, no ad, no free text; paid features follow the entitlement the app writes into the snapshot (an expired person sees a plain "Open Cupmark" view). "Remove local data" and account deletion delete the snapshot. Tests: the snapshot model and its deletion; the extension's timeline provider with fixed snapshots. Mac: the `ios` job and a widget smoke run.
 
 ### M12-T29 iOS: the first tutorial is free
-- status: todo (dropped if the owner keeps all tutorials free, M12-T17 point (d))
+- status: needs-mac-verification (`TutorialAccess.swift`: the free tutorial is the basic method the person brews most, ties by the vocabulary's order, a person with no basic brew gets the first basic method in the vocabulary's order, never the one in the picker (review); the brew form's "How to brew" stays, shows a lock and opens the plans for a free person; `TutorialAccessTests`, `TutorialUITests` free and trial, all six TutorialUITests passed on the Mac simulator; the phone check is the owner's)
 - owner: ios-engineer
 - batch: ios-appeal-2
 - depends: M12-T17, M10-T7, M12-T19
@@ -9338,7 +9348,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The addendum ends with "proceed" or "stop, owner asked". The cost lines of ADR 0078 are recalculated with the verified price. Nothing is invoked or changed in AWS.
 
 ### M15-T2 Docs: specification, design, tiers and cost estimate
-- status: todo
+- status: done (2026-12-14; docs/03 tiers row, docs/04 "AI coach", docs/05 "The coach function" with the three coach items and the planned session record in the data model, docs/06 "AI coach (ESTIMATE)"; numbers from ADR 0078 and `backend/src/coach/config.ts`)
 - owner: planner
 - batch: alone (docs)
 - depends: M15-T1, M15-T3, M12-T17
@@ -9969,6 +9979,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 
 ### M14-T50 iOS tests: a faster full UI run (two simulators at once, no fixed pauses)
 - status: needs-mac-verification (built 2026-12-13 on `task/m14-t50-ios-small-1`, batch ios-small-1. Done: `--ui-workers N` / `CUPMARK_UI_WORKERS` (1 to 4, default 1; N above 1 adds `-parallel-testing-enabled YES -parallel-testing-worker-count N` to the full and `--ui` suites, the smoke set stays serial; the clones are deleted when the run ends), script tests, the memory and disk note in `scripts/nightly/README.md`, and the fixed pauses replaced by `UITestKit.poll` / `UITestKit.waitUntilSettled` in 15 UI test classes (the old count of 13 was stale; the 10 left are windows that watch for something NOT to happen, plus the marketing screenshot pause, pinned by a script test). STILL TO DO by hand: the comparison run of acceptance (a), about 2 h, `scripts/local-check.sh --ui-full --ui-workers 2` against a serial run on the same commit (wall time against 6843 s, failures); until it shows no more failures the default stays 1 (d).) (added 2026-12-10, owner yes after the full UI run of that day took 6843 s for 268 tests and a Haiku read of the result bundle)
+- comparison (lead, 2026-12-14, acceptance (a) and (d)): full UI run on main `3e8bef25`, same commit, iPhone 18 Pro, iOS 27.2: serial (1 worker) 135 min (UI step 7806 s, 305 tests, 3 skipped, 0 failures); 2 workers 73 min (UI step about 70 min, 0 failures). The 2-worker run is 46 percent faster and no flakier on this commit. The default stays 1 until the owner decides; the nightly run can use `--ui-workers 2`.
 - owner: ios-engineer
 - batch: alone (test tooling, no app code)
 - depends: none
@@ -10339,6 +10350,18 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - Contrast at 4.5:1 or more in both appearances and with Reduce Transparency: `scripts/check-ios-colours.mjs`, `scripts/ios-colours.test.mjs`; `DrawerThemeTests.testTheDrawerWoodIsLight` keeps the picture and the hard-coded extremes in step.
   - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes.
 
+### M14-T86 iOS: the brew drawer's floor is the brown marble, the birch wood stays as its outer frame (owner, 2026-12-14)
+- status: needs-mac-verification (`DrawerWoodBackground`: the light birch wood as the outer frame, not darkened (`frameShade` removed), the title screen's marble (`MarbleBackground`, flat espresso with Reduce Transparency) as the floor inside it, a cream hairline at 0.35 where they meet; the frame picture is now sized by the sheet, which also fixes a frame that the scaled-to-fill picture had pushed off the screen; three new pairings per appearance in `scripts/check-ios-colours.mjs` (cream on the note plate over the darkest and lightest marble pixel, the opaque plate with Reduce Transparency); `DrawerThemeTests` updated; `BrewDrawerUITests` passed in light and dark (screenshots `brew-drawer-open` in the builder's scratchpad), `BrewPathUITests` and the brew form audit run on the Mac simulator; the phone check is the owner's)
+- owner: ios-engineer
+- batch: ios-appeal-2, with M12-T29, M12-T23, M12-T24, M12-T25
+- depends: M14-T79 (the light birch wood, done)
+- implements: the owner's request of 2026-12-14: "have the birchwood as an outer frame of the drawer but the floor of the drawer to also be the brown marble background."
+- notes: `DrawerWoodBackground` (`ios/Cupmark/Theme/ThemeDrawer.swift`) now fills the whole drawer with the birch wood and draws a darker band of the same wood along the edges as the frame. Change it so the floor inside the frame is the dark brown marble of the title screen (`Theme.Art.marble`, as `MarbleBackground` draws it) and the frame is the light birch wood, not darkened any more than it needs to be to read as a frame. The form on the drawer sits on its plates as before (`drawerScreen()`), so no text lands on bare marble (standing rule: text on marble only on `marblePlate()` or a solid `Espresso` bar). The espresso hairline between floor and frame may need a light line now, because it sits on dark marble: decide it by looking at the screenshot. No new art is needed.
+- acceptance:
+  - The drawer shows a birch wood frame around a brown marble floor, in both appearances (screenshot in the scratchpad: `BrewDrawerUITests`, attachment `brew-drawer-open`).
+  - `scripts/check-ios-colours.mjs` and `scripts/ios-colours.test.mjs` cover the new pairings (text and controls over the marble, the frame's wood extremes) at 4.5:1 or more in both appearances and with Reduce Transparency; `DrawerThemeTests` is updated to the new layout.
+  - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes; a What's new entry for the batch mentions it.
+
 ### M14-T78 iOS: Highlight of the day always shows something: the kept list first, one shared load, retries, a calm placeholder
 - status: needs-mac-verification (branch `task/m14-t78-highlights-robust`). Release note 25 (23 and 24 are the shelf and brew batches).
 - owner: ios-engineer
@@ -10423,7 +10446,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - acceptance: an operator-only admin route deletes the pointer item of one picture (no S3 delete needed), audited with the tutorials audit ids; the app route then answers 404 for that id; contract first (admin openapi minor), tests for both.
 
 ### M10-T27 Contract: the publish 409 names its reasons
-- status: todo (lead, 2026-12-14, from the M10-T19 review)
+- status: done (2026-12-14: admin contract 0.10.0; the 409 of the publish and dry run list the reasons of `#publishProblem` in tutorial-store.ts, plus the refused confirmation for publish; descriptions only, not breaking; a contract test pins the reasons)
 - owner: contract-keeper
 - batch: alone (contract)
 - why: a refused publish is a bare 409. The admin contract text of the publish and dry-run 409 should name the reasons: "the shipped text kept in one language only" and "nothing to publish" (besides the stale revision, no draft and a refused text).

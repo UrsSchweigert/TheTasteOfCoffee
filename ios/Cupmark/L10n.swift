@@ -260,6 +260,7 @@ enum L10n {
     /// its hint, the screen's title and buttons, and the step counter ("Step 2 of 7"; both numbers in the device locale).
     static var howToButton: LocalizedStringKey { "howto.button" }
     static var howToHint: LocalizedStringKey { "howto.hint" }
+    static var howToLockedHint: LocalizedStringKey { "howto.locked_hint" }
     static var howToTitle: LocalizedStringKey { "howto.title" }
     static var howToClose: LocalizedStringKey { "howto.close" }
     static var howToNext: LocalizedStringKey { "howto.next" }
@@ -1004,6 +1005,10 @@ enum L10n {
     static var whatsNewR33Line2: LocalizedStringKey { "whats_new.r33.line2" }
     static var whatsNewR34Line1: LocalizedStringKey { "whats_new.r34.line1" }
     static var whatsNewR34Line2: LocalizedStringKey { "whats_new.r34.line2" }
+    static var whatsNewR35Line1: LocalizedStringKey { "whats_new.r35.line1" }
+    static var whatsNewR35Line2: LocalizedStringKey { "whats_new.r35.line2" }
+    static var whatsNewR35Line3: LocalizedStringKey { "whats_new.r35.line3" }
+    static var whatsNewR35Line4: LocalizedStringKey { "whats_new.r35.line4" }
     static var whatsNewR36Line1: LocalizedStringKey { "whats_new.r36.line1" }
     static var whatsNewR36Line2: LocalizedStringKey { "whats_new.r36.line2" }
     // The four headings of Settings (M14-T22).
@@ -1149,11 +1154,13 @@ enum L10n {
     static var paywallFeaturesCommunity: LocalizedStringKey { "paywall.features.community" }
     static var paywallFeatureDialIn: String { String(localized: "paywall.feature.dial_in") }
     static var paywallFeaturePrivateNotes: String { String(localized: "paywall.feature.private_notes") }
+    static var paywallFeatureCoffeeYear: String { String(localized: "paywall.feature.coffee_year") }
     static var paywallFeatureCommunityAverages: String { String(localized: "paywall.feature.community_averages") }
     static var paywallFeatureRankings: String { String(localized: "paywall.feature.rankings") }
     static var paywallFeatureFreshnessReminders: String { String(localized: "paywall.feature.freshness_reminders") }
     static var paywallFeatureDialInSentence: String { String(localized: "paywall.feature.dial_in.sentence") }
     static var paywallFeaturePrivateNotesSentence: String { String(localized: "paywall.feature.private_notes.sentence") }
+    static var paywallFeatureCoffeeYearSentence: String { String(localized: "paywall.feature.coffee_year.sentence") }
     static var paywallFeatureCommunityAveragesSentence: String { String(localized: "paywall.feature.community_averages.sentence") }
     static var paywallFeatureRankingsSentence: String { String(localized: "paywall.feature.rankings.sentence") }
     static var paywallFeatureFreshnessRemindersSentence: String { String(localized: "paywall.feature.freshness_reminders.sentence") }
@@ -1179,6 +1186,42 @@ enum L10n {
     static var paywallNoticeFailed: LocalizedStringKey { "paywall.notice.failed" }
     static var paywallNoticeNothingToRestore: LocalizedStringKey { "paywall.notice.nothing_to_restore" }
     static var upgradeEntryHint: LocalizedStringKey { "upgrade_entry.hint" }
+    // My coffee year (M12-T24, paid).
+    static var coffeeYearTitle: LocalizedStringKey { "coffee_year.title" }
+    static var coffeeYearOpen: LocalizedStringKey { "coffee_year.open" }
+    static var coffeeYearOpenHint: LocalizedStringKey { "coffee_year.open.hint" }
+    static var coffeeYearLocked: LocalizedStringKey { "coffee_year.locked" }
+    static var coffeeYearPicker: LocalizedStringKey { "coffee_year.picker" }
+    static var coffeeYearEmpty: LocalizedStringKey { "coffee_year.empty" }
+    static var coffeeYearCupsHeader: LocalizedStringKey { "coffee_year.cups.header" }
+    static var coffeeYearCupsTotal: LocalizedStringKey { "coffee_year.cups.total" }
+    static var coffeeYearMonthAxis: LocalizedStringKey { "coffee_year.month_axis" }
+    static var coffeeYearCupsAxis: LocalizedStringKey { "coffee_year.cups_axis" }
+    static func coffeeYearCupsSummary(_ total: String, _ month: String, _ cups: String, bundle: Bundle = .main) -> String { String(localized: "coffee_year.cups.summary \(total) \(month) \(cups)", bundle: bundle) }
+    static func coffeeYearCupsSummaryNone(bundle: Bundle = .main) -> String { String(localized: "coffee_year.cups.summary_none", bundle: bundle) }
+    static var coffeeYearTasteHeader: LocalizedStringKey { "coffee_year.taste.header" }
+    static var coffeeYearCriterion: LocalizedStringKey { "coffee_year.criterion" }
+    static var coffeeYearTasteFooter: LocalizedStringKey { "coffee_year.taste.footer" }
+    static func coffeeYearTasteSummary(_ criterion: String, _ highMonth: String, _ high: String, _ lowMonth: String, _ low: String, bundle: Bundle = .main) -> String { String(localized: "coffee_year.taste.summary \(criterion) \(highMonth) \(high) \(lowMonth) \(low)", bundle: bundle) }
+    static func coffeeYearTasteSummaryOne(_ criterion: String, _ month: String, _ value: String, bundle: Bundle = .main) -> String { String(localized: "coffee_year.taste.summary_one \(criterion) \(month) \(value)", bundle: bundle) }
+    static func coffeeYearTasteSummaryNone(_ criterion: String, bundle: Bundle = .main) -> String { String(localized: "coffee_year.taste.summary_none \(criterion)", bundle: bundle) }
+    static var coffeeYearBestHeader: LocalizedStringKey { "coffee_year.best.header" }
+    static var coffeeYearCostHeader: LocalizedStringKey { "coffee_year.cost.header" }
+    static var coffeeYearCostYear: LocalizedStringKey { "coffee_year.cost.year" }
+    static var coffeeYearCostNone: LocalizedStringKey { "coffee_year.cost.none" }
+    static var coffeeYearCostFooter: LocalizedStringKey { "coffee_year.cost.footer" }
+    static func coffeeYearCostRange(_ low: String, _ high: String, bundle: Bundle = .main) -> String { String(localized: "coffee_year.cost.range \(low) \(high)", bundle: bundle) }
+    static func coffeeYearCostFrom(_ low: String, bundle: Bundle = .main) -> String { String(localized: "coffee_year.cost.from \(low)", bundle: bundle) }
+    // Share images (M12-T25).
+    static var shareYearTitle: String { String(localized: "share.year.title") }
+    static func shareYearCups(_ cups: String) -> String { String(localized: "share.year.cups \(cups)") }
+    static func shareScoreOf(_ value: String, _ maximum: String) -> String { String(localized: "share.score_of \(value) \(maximum)") }
+    static var shareRatingTitle: String { String(localized: "share.card.title") }
+    static func shareRatedBrews(_ brews: String) -> String { String(localized: "share.rated_brews \(brews)") }
+    static var shareHint: LocalizedStringKey { "share.hint" }
+    static var shareMaking: LocalizedStringKey { "share.making" }
+    static var coffeeYearShare: LocalizedStringKey { "coffee_year.share" }
+    static var bagShareRating: LocalizedStringKey { "bag.share_rating" }
     static var dialInNextTimeTitle: LocalizedStringKey { "dial_in.next_time.title" }
     static var dialInNextTimeNote: LocalizedStringKey { "dial_in.next_time.note" }
     static var dialInNextTimeLocked: LocalizedStringKey { "dial_in.next_time.locked" }
