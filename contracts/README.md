@@ -6,6 +6,7 @@ Everything the app and the backend agree on. Owned by the `contract-keeper` agen
 - `vocabulary/v<N>.lock.json`: sha256 of every file of a published version. It makes "never edited" a test, not a promise.
 - `vocabulary/schema/`: one JSON Schema per vocabulary file (`<name>.schema.json` for `<name>.json`), plus `common.schema.json` with the shared shapes.
 - `i18n/<lang>.json`: display labels for every id, German and English. Vocabulary files hold no display text.
+- `free-text-exceptions.json` (with `free-text-exceptions.schema.json`): the register of every free-text exception. See "The register of free-text exceptions" below.
 - `openapi.yaml`: the API, OpenAPI 3.1. See "The API" below.
 - `admin.openapi.yaml`: the operator API behind the admin page (ADR 0048, ADR 0051), a separate contract the app never calls. See "The admin API" below.
 - `audit/v<N>/audit.json`: the closed lists of the audit records and the admin API (the admin contract binds `audit/v7/audit.json` since admin 0.11.0; `audit/v6/audit.json` added the tutorial ids and `audit/v7/audit.json` the picture withdrawal, see the tutorials notes below). Not vocabulary, not the app's API.
@@ -594,6 +595,14 @@ The set is exactly the handlers that check the tier today (a grep of `backend/sr
 | `getCoachStatus` | `GET /coach/status` | `coach/api.ts` (`isPaid`) |
 
 Not marked: `GET /shelf_community` (never 403; a locked part is a `locked` status).
+
+### The register of free-text exceptions (M19-T19, assessment B4; API 0.39.0; no field changed, nothing removed)
+
+`free-text-exceptions.json` is the one list of every place where Cupmark takes or returns a string that is neither an id from the vocabulary nor a server-generated id. `free-text-exceptions.schema.json` is its JSON Schema. Each entry has `id`, `adrs`, `exception_number` (the ordinal in the prose of invariant 1 in CLAUDE.md, or null for text the prose does not name), `direction` (`request`, `response` or `local only`), `status` (`in_contract`, `local` or `planned`), `subject`, `limit` (`max_characters`, and a `pattern` or `note` where one applies), `contract_paths` (contract `openapi` or `admin`, the JSON pointer of the string schema and its `max_length`), `files` (the Swift files or folders of a typed screen) and `visible_to`.
+
+What is in it: the nine exceptions of invariant 1 (feedback message, private notes, own bag name and maker, operator offer text, coach answer, capture pack reading, tutorial step text, curated deal text, nearby filter), and the contract text the prose does not name: the curated name and maker (a trusted contributor types them in `POST /contributions`, accepted from the app since 0.23.0; ADR 0060 and 0069), the published curated text, Open Food Facts text (ADR 0005) and CoffeeDB text (ADR 0053, 0067, 0076). The local-only entries (notes, bag name, nearby filter) have files and no contract path. The two operator-text exceptions that no contract carries yet (`operator_text_offers` of ADR 0084 and `curated_deal_text` of ADR 0093) are `planned`: no path and no limit for the texts until the task that adds the fields sets them and adds the entry.
+
+`lib/free-text-register.mjs` (`checkFreeTextRegister`, also run by `bin/lint-openapi.mjs` and so by `scripts/check-no-free-text.sh`) and `test/free-text-register.test.mjs` fail when a string schema without `enum`, `pattern` or `format` (the raw bodies of binary responses excepted) in either contract is in no entry, when an entry path matches no such string in the contract it names, when a path is listed twice, when a `max_length` or an entry's `limit.max_characters` differs from the contract, when a listed file or ADR does not exist, and when one of the nine exceptions has no entry. A path is `#/components/schemas/<Schema>` or `#/components/schemas/<Schema>/properties/<name>` only (the schema pattern accepts nothing else); a free-text string in another shape (nested, inside `items`, or inline in a path) must first be moved into a component schema or a direct property, or the pattern widened in the same change. A new free-text field is therefore a register entry in the same change as its marker. The register adds no API field; the lints of `lib/openapi.mjs` and `lib/admin.mjs` still decide how a marked field must look.
 
 ### Withdrawing a published tutorial picture: admin 0.11.0, audit/v7 (M10-T26a, ADR 0092 points 5 and 7)
 
