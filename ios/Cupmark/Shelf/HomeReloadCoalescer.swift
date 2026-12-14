@@ -6,7 +6,8 @@ import Foundation
 /// - saves within `interval` of the first one cause one reload (the first save starts the timer, the later ones are
 ///   absorbed, so a steady stream of saves cannot hold the reload back for ever);
 /// - nothing is read while the Home screen is not on screen; a save missed that way causes one reload when it returns;
-/// - a save that only touched outbox operations changes nothing the Home screen shows, so it causes no reload.
+/// Every save counts, also one that only touched outbox operations: Home shows bean questions, pending states and sync
+/// issues, which are read from the outbox.
 @MainActor
 final class HomeReloadCoalescer {
     /// The wait after the first save of a burst, the same for every caller.
@@ -38,11 +39,8 @@ final class HomeReloadCoalescer {
         self.reload = reload
     }
 
-    /// A save of the store happened; `outboxOnly` is true when it wrote nothing but outbox operations.
-    func saved(outboxOnly: Bool) {
-        guard !outboxOnly else {
-            return
-        }
+    /// A save of the store happened.
+    func saved() {
         guard isVisible else {
             missedWhileHidden = true
             return

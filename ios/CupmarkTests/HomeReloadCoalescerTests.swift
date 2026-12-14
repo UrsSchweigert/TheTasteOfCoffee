@@ -43,7 +43,7 @@ final class HomeReloadCoalescerTests: XCTestCase {
         let coalescer = makeCoalescer()
         coalescer.show()
         for _ in 0..<10 {
-            coalescer.saved(outboxOnly: false)
+            coalescer.saved()
             clock.advance(by: .milliseconds(10))
         }
         XCTAssertEqual(reloads, 0, "nothing is read before the interval is over")
@@ -56,9 +56,9 @@ final class HomeReloadCoalescerTests: XCTestCase {
     func testASaveAfterTheBurstStartsANewOne() {
         let coalescer = makeCoalescer()
         coalescer.show()
-        coalescer.saved(outboxOnly: false)
+        coalescer.saved()
         clock.advance(by: .milliseconds(300))
-        coalescer.saved(outboxOnly: false)
+        coalescer.saved()
         clock.advance(by: .milliseconds(300))
         XCTAssertEqual(reloads, 2)
     }
@@ -67,8 +67,8 @@ final class HomeReloadCoalescerTests: XCTestCase {
         let coalescer = makeCoalescer()
         coalescer.show()
         coalescer.hide()
-        coalescer.saved(outboxOnly: false)
-        coalescer.saved(outboxOnly: false)
+        coalescer.saved()
+        coalescer.saved()
         clock.advance(by: .seconds(2))
         XCTAssertEqual(reloads, 0)
         coalescer.show()
@@ -81,7 +81,7 @@ final class HomeReloadCoalescerTests: XCTestCase {
     func testAReloadWaitingWhenHomeIsHiddenIsDroppedAndOneRunsOnReturn() {
         let coalescer = makeCoalescer()
         coalescer.show()
-        coalescer.saved(outboxOnly: false)
+        coalescer.saved()
         coalescer.hide()
         clock.advance(by: .seconds(1))
         XCTAssertEqual(reloads, 0)
@@ -89,48 +89,24 @@ final class HomeReloadCoalescerTests: XCTestCase {
         XCTAssertEqual(reloads, 1)
     }
 
-    func testAnOutboxOnlySaveGivesNoReload() {
+    func testASaveIsNeverSkippedBecauseItOnlyTouchedOutboxOperations() throws {
+        // Home shows bean questions, pending states and sync issues, all read from the outbox.
+        let store = try AccountStore.inMemory()
         let coalescer = makeCoalescer()
         coalescer.show()
-        coalescer.saved(outboxOnly: true)
-        clock.advance(by: .seconds(1))
-        XCTAssertEqual(reloads, 0)
-        coalescer.hide()
-        coalescer.saved(outboxOnly: true)
-        coalescer.show()
-        XCTAssertEqual(reloads, 0, "not even a missed one")
+        let token = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { _ in
+            MainActor.assumeIsolated { coalescer.saved() }
+        }
+        defer { NotificationCenter.default.removeObserver(token) }
+        try store.enqueue(.create, .brew, localID: UUID())
+        try store.save()
+        clock.advance(by: .milliseconds(300))
+        XCTAssertEqual(reloads, 1)
     }
 
     func testShowingForceReloadsOnceWithoutAMissedSave() {
         let coalescer = makeCoalescer()
         coalescer.show(force: true)
         XCTAssertEqual(reloads, 1)
-    }
-
-    // MARK: The store says what a save touched
-
-    private func notification(of store: AccountStore, during write: () throws -> Void) throws -> Bool? {
-        var flag: Bool?
-        let token = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { note in
-            flag = note.userInfo?[AccountStore.outboxOnlyKey] as? Bool
-        }
-        defer { NotificationCenter.default.removeObserver(token) }
-        try write()
-        return flag
-    }
-
-    func testASaveOfOnlyAnOutboxOperationIsMarkedOutboxOnly() throws {
-        let store = try AccountStore.inMemory()
-        let flag = try notification(of: store) {
-            try store.enqueue(.create, .brew, localID: UUID())
-            try store.save()
-        }
-        XCTAssertEqual(flag, true)
-    }
-
-    func testAnEmptySaveIsNotOutboxOnly() throws {
-        let store = try AccountStore.inMemory()
-        let flag = try notification(of: store) { try store.save() }
-        XCTAssertEqual(flag, false)
     }
 }

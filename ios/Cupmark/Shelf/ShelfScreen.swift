@@ -715,10 +715,10 @@ struct ShelfScreen: View {
                 startHighlightTests()
             }
         }
-        // Saves are gathered (M19-T15): one reload per 300 ms burst, none while hidden, none for outbox-only saves.
-        .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { note in
+        // Saves are gathered (M19-T15): one reload per 300 ms burst, none while hidden.
+        .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
             reloadCoalescer.reload = { reloadHome() }
-            reloadCoalescer.saved(outboxOnly: note.userInfo?[AccountStore.outboxOnlyKey] as? Bool ?? false)
+            reloadCoalescer.saved()
         }
         // A bag's own photo is written after the bag was saved (M2-T129): its look follows (M2-T156).
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.bagLabelPhotoDidChangeNotification, object: store)) { _ in

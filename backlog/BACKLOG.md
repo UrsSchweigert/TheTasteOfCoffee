@@ -10645,6 +10645,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - Save notifications within one short interval (300 ms, a constant) cause one reload; no reload runs while the Home screen is not on screen, and one reload runs when it comes back if a save was missed; a save that touches only outbox items does not reload (the notification or a store helper says what changed; if it cannot, the task says so and does the first two points only).
   - A unit test with a counting reload closure and a manual clock covers: ten saves in 100 ms give one reload; a save while hidden gives zero until shown, then one; an outbox-only save gives zero. Nothing the person sees changes (existing Home UI tests pass); smoke set passes.
+- note: the outbox-only point was not done, because Home shows outbox state (bean questions, pending states, sync issues); every save counts.
 
 ### M19-T16 iOS: accessibility findings of 2026-12-14
 - status: needs-mac-verification
