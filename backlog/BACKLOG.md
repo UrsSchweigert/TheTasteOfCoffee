@@ -9966,6 +9966,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 
 ### M14-T50 iOS tests: a faster full UI run (two simulators at once, no fixed pauses)
 - status: needs-mac-verification (built 2026-12-13 on `task/m14-t50-ios-small-1`, batch ios-small-1. Done: `--ui-workers N` / `CUPMARK_UI_WORKERS` (1 to 4, default 1; N above 1 adds `-parallel-testing-enabled YES -parallel-testing-worker-count N` to the full and `--ui` suites, the smoke set stays serial; the clones are deleted when the run ends), script tests, the memory and disk note in `scripts/nightly/README.md`, and the fixed pauses replaced by `UITestKit.poll` / `UITestKit.waitUntilSettled` in 15 UI test classes (the old count of 13 was stale; the 10 left are windows that watch for something NOT to happen, plus the marketing screenshot pause, pinned by a script test). STILL TO DO by hand: the comparison run of acceptance (a), about 2 h, `scripts/local-check.sh --ui-full --ui-workers 2` against a serial run on the same commit (wall time against 6843 s, failures); until it shows no more failures the default stays 1 (d).) (added 2026-12-10, owner yes after the full UI run of that day took 6843 s for 268 tests and a Haiku read of the result bundle)
+- comparison (lead, 2026-12-14, acceptance (a) and (d)): full UI run on main `3e8bef25`, same commit, iPhone 18 Pro, iOS 27.2: serial (1 worker) 135 min (UI step 7806 s, 305 tests, 3 skipped, 0 failures); 2 workers 73 min (UI step about 70 min, 0 failures). The 2-worker run is 46 percent faster and no flakier on this commit. The default stays 1 until the owner decides; the nightly run can use `--ui-workers 2`.
 - owner: ios-engineer
 - batch: alone (test tooling, no app code)
 - depends: none
@@ -10335,6 +10336,18 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - The drawer shows light wood in a readable wooden frame in both appearances (screenshots in the scratchpad: `BrewDrawerUITests`, attachment `brew-drawer-open`).
   - Contrast at 4.5:1 or more in both appearances and with Reduce Transparency: `scripts/check-ios-colours.mjs`, `scripts/ios-colours.test.mjs`; `DrawerThemeTests.testTheDrawerWoodIsLight` keeps the picture and the hard-coded extremes in step.
   - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes.
+
+### M14-T86 iOS: the brew drawer's floor is the brown marble, the birch wood stays as its outer frame (owner, 2026-12-14)
+- status: todo (lead, 2026-12-14; batch ios-appeal-2)
+- owner: ios-engineer
+- batch: ios-appeal-2, with M12-T29, M12-T23, M12-T24, M12-T25
+- depends: M14-T79 (the light birch wood, done)
+- implements: the owner's request of 2026-12-14: "have the birchwood as an outer frame of the drawer but the floor of the drawer to also be the brown marble background."
+- notes: `DrawerWoodBackground` (`ios/Cupmark/Theme/ThemeDrawer.swift`) now fills the whole drawer with the birch wood and draws a darker band of the same wood along the edges as the frame. Change it so the floor inside the frame is the dark brown marble of the title screen (`Theme.Art.marble`, as `MarbleBackground` draws it) and the frame is the light birch wood, not darkened any more than it needs to be to read as a frame. The form on the drawer sits on its plates as before (`drawerScreen()`), so no text lands on bare marble (standing rule: text on marble only on `marblePlate()` or a solid `Espresso` bar). The espresso hairline between floor and frame may need a light line now, because it sits on dark marble: decide it by looking at the screenshot. No new art is needed.
+- acceptance:
+  - The drawer shows a birch wood frame around a brown marble floor, in both appearances (screenshot in the scratchpad: `BrewDrawerUITests`, attachment `brew-drawer-open`).
+  - `scripts/check-ios-colours.mjs` and `scripts/ios-colours.test.mjs` cover the new pairings (text and controls over the marble, the frame's wood extremes) at 4.5:1 or more in both appearances and with Reduce Transparency; `DrawerThemeTests` is updated to the new layout.
+  - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes; a What's new entry for the batch mentions it.
 
 ### M14-T78 iOS: Highlight of the day always shows something: the kept list first, one shared load, retries, a calm placeholder
 - status: needs-mac-verification (branch `task/m14-t78-highlights-robust`). Release note 25 (23 and 24 are the shelf and brew batches).
