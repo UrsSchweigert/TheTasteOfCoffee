@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.35.0
+  version: 0.36.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -1210,6 +1210,46 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /shelf_community:
+    get:
+      operationId: getShelfCommunity
+      summary: Read the headline community numbers of the beans on the caller's own shelf (give-to-get for free callers).
+      description: >-
+        Since 0.36.0 (M4-T46, ADR 0098). No parameters and no body: the beans
+        are the distinct bean_ids of the caller's current (not finished)
+        shelf entries, in shelf order, at most 50, the rest left out, and a
+        bean no longer in the catalogue left out. The caller is the token's
+        subject, so no request can ask about another person or about a bean
+        the caller has no bag of. Never 403. Paid callers (the trial counts)
+        get ok. A free or expired caller gets overall_only for a bean with a
+        rated, not removed brew of the caller's own (derived by the server,
+        never sent) and locked for every other bean, whatever it holds; a
+        locked bean's numbers are not read. Reads only through the aggregate
+        read path, so every number comes from at least 3 distinct raters
+        (invariant 4, ADR 0079). The status says what an item holds. ok and
+        overall_only: overall, raters and verified; with ok only, and only
+        when that part has 3 raters, buy_again_share and flavour_notes (at
+        most 3, most picked first); a part below 3 raters is left out and the
+        response does not say which or why. not_enough_ratings, not_available
+        (the stored numbers are too old) and locked: bean_id and status
+        and nothing else, no count and no "x of 3". The numbers are rebuilt
+        nightly and up to a day old. The answer is per person and per
+        entitlement: Cache-Control private, no-store.
+      responses:
+        '200':
+          description: One item per bean of the caller's shelf, at most 50.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShelfCommunity'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
   /shelf:
     get:
       operationId: listShelfEntries
@@ -2172,12 +2212,12 @@ components:
 
   headers:
     NoStore:
-      description: Cache-Control no-store (the coach answers are never cached).
+      description: Cache-Control no-store (the coach answers are never cached), or private, no-store (the shelf community answer).
       required: true
       schema:
         type: string
-        maxLength: 8
-        pattern: '^no-store$'
+        maxLength: 16
+        pattern: '^(private, )?no-store$'
     TutorialETag:
       description: The global tutorial revision in quotes, for example "12". Sent on 200 and 304 of GET /tutorials.
       required: true
@@ -4411,7 +4451,9 @@ components:
       description: >-
         overall is the bean's overall mean over all methods (the all-methods
         aggregate), whatever the facet of the ranking; the order follows the
-        stored list of the facet.
+        stored list of the facet. Since 0.36.0 (M4-T46, ADR 0098) raters, the
+        bean's distinct raters behind the overall (always 3 or more), is
+        present on every item the server sends.
       type: object
       additionalProperties: false
       required: [bean_id, overall]
@@ -4420,6 +4462,8 @@ components:
           $ref: '#/components/schemas/Id'
         overall:
           $ref: '#/components/schemas/ScoreMean'
+        raters:
+          $ref: '#/components/schemas/RaterTotal'
 
     RankingPage:
       type: object
@@ -4435,6 +4479,59 @@ components:
             $ref: '#/components/schemas/RankingItem'
         next_cursor:
           $ref: '#/components/schemas/Cursor'
+
+    ShelfCommunityStatus:
+      description: >-
+        ok: paid, headline numbers, parts below 3 raters left out. overall_only:
+        give-to-get, the overall, the rater count and verified only.
+        not_enough_ratings: fewer than 3 raters, no number. not_available: the
+        stored numbers are too old. locked: the caller is free or expired and
+        has no rated brew of the bean; answered whatever the bean holds.
+      type: string
+      enum: [ok, overall_only, not_enough_ratings, not_available, locked]
+      x-api-enum: shelf_community_status
+
+    ShelfCommunityItem:
+      description: >-
+        One bean of the caller's shelf. Only bean_id and status are always
+        present. With ok or overall_only: verified, overall and raters are
+        present. With ok only: buy_again_share and flavour_notes, each only
+        when that part has 3 raters. With the other statuses: nothing else.
+      type: object
+      additionalProperties: false
+      required: [bean_id, status]
+      properties:
+        bean_id:
+          $ref: '#/components/schemas/Id'
+        status:
+          $ref: '#/components/schemas/ShelfCommunityStatus'
+        verified:
+          type: boolean
+        overall:
+          $ref: '#/components/schemas/ScoreMean'
+        raters:
+          $ref: '#/components/schemas/RaterTotal'
+        buy_again_share:
+          $ref: '#/components/schemas/Share'
+        flavour_notes:
+          description: The most-picked notes, most picked first, at most 3.
+          type: array
+          uniqueItems: true
+          maxItems: 3
+          items:
+            $ref: '#/components/schemas/FlavourNote'
+
+    ShelfCommunity:
+      description: The answer of GET /shelf_community, in shelf order, one item per distinct bean, at most 50.
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/ShelfCommunityItem'
 
     # ---- Tutorials (M10-T12, ADR 0092; API 0.34.0) ----
 

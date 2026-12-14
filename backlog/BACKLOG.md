@@ -3700,7 +3700,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - It names which screens read the headline: the shelf's list of the user's coffees reads the server per coffee? The ADR fixes where the numbers for the user's own beans come from (a batch read for the shelf's bean ids, one request per screen opening, cached for the session), and states the privacy effect (none: the server already knows the bags).
 
 ### M4-T46 Contract: headline community numbers for the user's coffees and the ranking rows
-- status: todo
+- status: done (2026-12-14: openapi.yaml 0.36.0, `GET /shelf_community`, `ShelfCommunity*`, `RankingItem.raters`; generated types updated; route in `CONTRACT_ONLY` until M4-T47)
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M4-T45
