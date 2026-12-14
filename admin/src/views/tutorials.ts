@@ -10,6 +10,7 @@ import { label, language } from '../labels.ts';
 import type { Encoder } from '../capture/images.ts';
 import { baselineOf, publishProblems, revisionOf, seedInOneLanguage, shownOf } from '../tutorials/model.ts';
 import type { PublishProblem } from '../tutorials/model.ts';
+import { prepareTutorialPhoto } from '../tutorials/photo.ts';
 import { MAX_LENGTH, checkStep, lengthOf } from '../tutorials/rules.ts';
 import type { StepProblems } from '../tutorials/rules.ts';
 import { METHOD_TEXTS, reasonText, tt } from '../tutorials/strings.ts';
@@ -282,6 +283,8 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
     }
     parts.push(toggle);
 
+    // Hero picture.
+    parts.push(heroArea(m, shown.heroPhotoId, base.heroPhotoId));
 
     const stepList = el('ol', { class: 'tutorial-steps' });
     shown.steps.forEach((step, index) => {
@@ -439,6 +442,7 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
       }, 'reset-step', busy),
     );
     article.append(previewHolder);
+    article.append(photoArea(id, step.photo_id, publishedPhoto));
     refresh();
     return card;
   }
@@ -460,6 +464,86 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
       host.querySelector('.tutorial-actions')?.after(el('p', { class: 'note unsaved', role: 'status' }, tt('unsavedFirst')));
     } else if (unsaved === 0 && note !== null) {
       note.remove();
+    }
+  }
+
+  // ---- photos ----
+
+  const fileInput = (onFile: (file: File) => void): HTMLInputElement => {
+    // The camera or the library, the browser asks; no live stream (ADR 0088 point 3).
+    const input = el('input', { type: 'file', accept: 'image/*', hidden: '', 'aria-hidden': 'true', tabindex: '-1' });
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      input.value = '';
+      if (file !== undefined) onFile(file);
+    });
+    return input;
+  };
+
+  function area(kind: 'step' | 'hero', stepId: string | undefined, photoId: string | undefined, publishedId: string | undefined): HTMLElement {
+    const m = method;
+    const box = el('div', { class: `photo-area ${kind}-photo`, 'data-photo-area': stepId ?? 'hero' });
+    box.append(el('h4', {}, kind === 'hero' ? tt('heroArea') : tt('photoArea')));
+    const inDraft = photoId !== publishedId && m?.draft !== undefined;
+    if (kind === 'hero') {
+      box.append(el('p', { class: 'photo-status', 'data-has-photo': String(photoId !== undefined) }, photoId === undefined ? tt('heroPlaceholder') : `${tt('heroOwn')}${inDraft ? `, ${tt('inDraft')}` : ''}`));
+    } else {
+      box.append(el('p', { class: 'photo-status', 'data-has-photo': String(photoId !== undefined) }, `${photoId === undefined ? tt('photoNo') : tt('photoYes')}${inDraft ? `, ${tt('inDraft')}` : ''}`));
+    }
+    if (photoId !== undefined) box.append(picture(photoId, kind === 'hero' ? tt('heroArea') : tt('photoArea'), 'stored-photo'));
+    const input = fileInput((file) => void upload(file, stepId));
+    box.append(
+      el('p', { class: 'note reminder' }, tt('photoReminder')),
+      button(photoId === undefined ? 'choose' : 'replace', () => input.click(), 'choose-photo', busy),
+    );
+    if (photoId !== undefined) {
+      box.append(button(kind === 'hero' ? 'removeHero' : 'remove', () => void removePhoto(stepId), 'remove-photo', busy));
+    }
+    box.append(input);
+    return box;
+  }
+
+  const photoArea = (stepId: string, photoId: string | undefined, publishedId: string | undefined): HTMLElement => area('step', stepId, photoId, publishedId);
+  const heroArea = (m: TutorialMethod, photoId: string | undefined, publishedId: string | undefined): HTMLElement => area('hero', undefined, photoId, publishedId);
+
+  async function upload(file: Blob, stepId: string | undefined): Promise<void> {
+    const m = method;
+    if (m === undefined || busy) return;
+    busy = true;
+    syncButtons();
+    say(tt('photoWorking'));
+    try {
+      const prepared = await prepareTutorialPhoto(file, deps.encode);
+      if (prepared === undefined) return say(tt('photoUnreadable'), true);
+      const target = await api.createTutorialPhotoTarget(m.method_id, stepId);
+      if (unauthorized(target.kind)) return;
+      if (target.kind !== 'ok') return say(tt('photoTarget'), true);
+      if (!(await api.uploadToTarget(target.value, prepared))) return say(tt('photoUpload'), true);
+      const done = await api.completeTutorialPhoto(m.method_id, target.value.photo_id);
+      if (unauthorized(done.kind)) return;
+      if (done.kind !== 'ok') return say(tt('photoComplete'), true);
+      method = done.value;
+      say(tt('photoDone'));
+    } finally {
+      busy = false;
+      if (route.kind === 'method' && method !== undefined) drawMethod();
+    }
+  }
+
+  async function removePhoto(stepId: string | undefined): Promise<void> {
+    const m = method;
+    if (m === undefined || busy) return;
+    busy = true;
+    syncButtons();
+    try {
+      const result = await (stepId === undefined ? api.removeTutorialHeroPhoto(m.method_id) : api.removeTutorialStepPhoto(m.method_id, stepId));
+      if (unauthorized(result.kind)) return;
+      if (result.kind !== 'ok') return say(tt('photoRemoveError'), true);
+      method = result.value;
+      say(tt('photoRemoved'));
+    } finally {
+      busy = false;
+      if (route.kind === 'method' && method !== undefined) drawMethod();
     }
   }
 
