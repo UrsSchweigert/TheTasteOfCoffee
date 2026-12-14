@@ -367,9 +367,13 @@ function globToRegExp(glob) {
 export function nodeTestArguments(runs) {
   const args = [];
   for (const run of runs) {
-    for (const line of run.replace(/\\\r?\n/g, ' ').split('\n')) {
-      for (const command of line.split(/&&|\|\||[;|]/)) {
-        const m = /(?:^|\s)node\s+(?:--[\w-]+(?:=\S+)?\s+)*--test\b(.*)$/.exec(command);
+    for (const rawLine of run.replace(/\\\r?\n/g, ' ').split('\n')) {
+      const line = stripComment(rawLine);
+      for (const raw of line.split(/&&|\|\||[;|]/)) {
+        // `node` must be the first word of the command (after VAR=value words and then/do/else):
+        // `echo node --test x` and a quoted text do not run anything.
+        const command = raw.trim().replace(/^(?:(?:then|do|else)\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, '');
+        const m = /^node\s+(?:--[\w-]+(?:=\S+)?\s+)*--test\b(.*)$/.exec(command);
         if (!m) continue;
         for (const token of m[1].trim().split(/\s+/)) {
           if (token && !token.startsWith('-')) args.push(token.replace(/^["']|["']$/g, ''));
@@ -378,6 +382,19 @@ export function nodeTestArguments(runs) {
     }
   }
   return args;
+}
+
+/** The line without a shell comment: everything from an unquoted `#` at a word start. */
+export function stripComment(line) {
+  let quote = '';
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (quote) {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '#' && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i);
+  }
+  return line;
 }
 
 /**
@@ -389,7 +406,11 @@ export function unrunTestFiles(workflowText, files, yaml = loadYaml(), notRun = 
   const doc = yaml.parse(workflowText);
   const runs = [];
   for (const job of Object.values(isObject(doc?.jobs) ? doc.jobs : {})) {
-    for (const step of Array.isArray(job?.steps) ? job.steps : []) if (typeof step?.run === 'string') runs.push(step.run);
+    if (job?.if === false || String(job?.if).trim() === 'false') continue;
+    for (const step of Array.isArray(job?.steps) ? job.steps : []) {
+      if (step?.if === false || String(step?.if).trim() === 'false') continue; // a step that never runs covers nothing
+      if (typeof step?.run === 'string') runs.push(step.run);
+    }
   }
   const patterns = nodeTestArguments(runs).map((a) => (a.includes('*') || a.includes('?') ? globToRegExp(a) : new RegExp(`^${a.replace(/[.+^${}()|[\]\\]/g, '\\$&')}$`)));
   return files.filter((f) => !(f in notRun) && !patterns.some((re) => re.test(f)));

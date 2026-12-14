@@ -64,6 +64,11 @@ test('a task without an owner fails', () => {
   assert.match(f.join('\n'), /M0-T1.*no owner/);
 });
 
+test('a removed task needs no owner; any other status does', () => {
+  assert.deepEqual(validateBacklog(sample([task('M0-T1', { status: 'removed (superseded)', owner: '' })]), documented), []);
+  for (const status of ['done', 'dropped', 'superseded']) assert.equal(validateBacklog(sample([task('M0-T1', { status, owner: '' })]), documented).length, 1, status);
+});
+
 test('a task without a status fails, and fields of nested lists are not read', () => {
   const tasks = parseBacklog('### M0-T1 x\n- owner: a\n- acceptance:\n  - status: done\n');
   assert.match(validateBacklog(tasks, documented).join('\n'), /no status/);

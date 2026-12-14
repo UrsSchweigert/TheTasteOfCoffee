@@ -44,13 +44,15 @@ install_bin() {
 
 find_bin() {
   if [ -n "${GITLEAKS_BIN:-}" ]; then echo "$GITLEAKS_BIN"; return; fi
+  # CI (GITHUB_ACTIONS=true) uses only the pinned binary it installed, never one found on PATH.
+  if [ "${GITHUB_ACTIONS:-}" = true ]; then echo "gitleaks: GITLEAKS_BIN is not set in CI (the install step failed?)" >&2; exit 2; fi
   command -v gitleaks || { echo "gitleaks: not found (set GITLEAKS_BIN, or run: scripts/ci/gitleaks.sh install <dir>)" >&2; exit 2; }
 }
 
 case "${1:-}" in
   install) install_bin "${2:?usage: gitleaks.sh install <dir>}" ;;
   scan)
-    if [ "${GITLEAKS_OPTIONAL:-}" = 1 ] && [ -z "${GITLEAKS_BIN:-}" ] && ! command -v gitleaks >/dev/null 2>&1; then
+    if [ "${GITLEAKS_OPTIONAL:-}" = 1 ] && [ "${GITHUB_ACTIONS:-}" != true ] && [ -z "${GITLEAKS_BIN:-}" ] && ! command -v gitleaks >/dev/null 2>&1; then
       echo "gitleaks is not installed: secret scan skipped here (CI runs it; brew install gitleaks)"
       exit 0
     fi

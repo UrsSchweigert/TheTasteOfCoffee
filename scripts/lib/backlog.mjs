@@ -77,7 +77,7 @@ export function documentedStatuses(text) {
   return words;
 }
 
-/** Findings (strings) for a parsed backlog; empty when it is sound. */
+/** Findings (strings) for a parsed backlog; empty when it is sound. A `removed` task needs no owner. */
 export function validateBacklog(tasks, allowedStatuses) {
   const findings = [];
   const seen = new Map();
@@ -88,7 +88,7 @@ export function validateBacklog(tasks, allowedStatuses) {
   for (const t of tasks) {
     if (t.status === undefined) findings.push(`${t.id} (line ${t.line}): no status`);
     else if (!allowedStatuses.includes(t.status)) findings.push(`${t.id} (line ${t.line}): unknown status "${t.status}"`);
-    if (!t.owner) findings.push(`${t.id} (line ${t.line}): no owner`);
+    if (!t.owner && t.status !== 'removed') findings.push(`${t.id} (line ${t.line}): no owner`);
     for (const d of t.depends) if (!seen.has(d)) findings.push(`${t.id} (line ${t.line}): depends on ${d}, which does not exist`);
   }
   return findings;

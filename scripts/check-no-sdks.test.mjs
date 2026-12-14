@@ -2,12 +2,12 @@
 // a planted framework, CocoaPods, and a planted npm SDK name. Hermetic: temporary trees only.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { checkNpmName } from './check-no-sdks.mjs';
+import { check, checkNpmName } from './check-no-sdks.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = path.join(root, 'scripts', 'check-no-sdks.sh');
@@ -112,3 +112,45 @@ test('the name rules: AWS and ordinary packages pass, SDK names do not', () => {
   }
   assert.equal(checkNpmName('firebase', { ...policy, npmAllow: ['firebase'] }), null);
 });
+
+test('a framework or library found on disk under ios/ fails (synchronized folders have no project entry)', () => withTree((dir) => {
+  mkdirSync(path.join(dir, 'ios', 'Cupmark', 'Vendor', 'Evil.xcframework'), { recursive: true });
+  failsWith(run(dir), 'ios/Cupmark/Vendor/Evil.xcframework');
+  rmSync(path.join(dir, 'ios', 'Cupmark', 'Vendor'), { recursive: true });
+  mkdirSync(path.join(dir, 'ios', 'Cupmark', 'Vendor', 'Sdk.framework'), { recursive: true });
+  failsWith(run(dir), 'Sdk.framework');
+  rmSync(path.join(dir, 'ios', 'Cupmark', 'Vendor'), { recursive: true });
+  writeFileSync(path.join(dir, 'ios', 'libx.a'), '');
+  failsWith(run(dir), 'ios/libx.a');
+  rmSync(path.join(dir, 'ios', 'libx.a'));
+  writeFileSync(path.join(dir, 'ios', 'liby.dylib'), '');
+  failsWith(run(dir), 'liby.dylib');
+}));
+
+test('an SDK that only the lockfile names (a transitive package) fails', () => withTree((dir) => {
+  for (const d of ['backend', 'infra']) {
+    writeFileSync(path.join(dir, d, 'package-lock.json'), JSON.stringify({ lockfileVersion: 3, packages: { '': {}, 'node_modules/ok/node_modules/@sentry/core': { version: '1' }, 'node_modules/fine': { version: '1' } } }));
+    failsWith(run(dir), `${d}/package-lock.json: locked package "@sentry/core"`);
+    rmSync(path.join(dir, d, 'package-lock.json'));
+  }
+  writeFileSync(path.join(dir, 'backend', 'package-lock.json'), JSON.stringify({ lockfileVersion: 1, dependencies: { mixpanel: { version: '1' } } }));
+  failsWith(run(dir), 'locked package "mixpanel"');
+}));
+
+test('allowlist entries match exactly, not as a substring; a symlink is not followed', () => withTree((dir) => {
+  const policy = JSON.parse(readFileSync(path.join(dir, 'scripts', 'ci', 'sdk-allowlist.json'), 'utf8'));
+  const f = path.join(dir, 'ios', 'Package.resolved');
+  writeFileSync(f, JSON.stringify({ pins: [{ identity: 'sentry-cocoa-extra', location: 'https://github.com/x/sentry-cocoa-extra.git' }] }));
+  assert.equal(check(dir, { ...policy, swiftPackages: ['sentry'] }).length, 1, 'a substring does not allow it');
+  assert.equal(check(dir, { ...policy, swiftPackages: ['sentry-cocoa-extra'] }).length, 0, 'the exact identity does');
+  assert.equal(check(dir, { ...policy, swiftPackages: ['https://github.com/x/sentry-cocoa-extra'] }).length, 0, 'the exact address does, with or without .git');
+  rmSync(f);
+  const outside = mkdtempSync(path.join(tmpdir(), 'no-sdks-out-'));
+  try {
+    mkdirSync(path.join(outside, 'Evil.framework'));
+    symlinkSync(outside, path.join(dir, 'ios', 'link'));
+    assert.deepEqual(check(dir, policy), []);
+  } finally {
+    rmSync(outside, { recursive: true, force: true });
+  }
+}));

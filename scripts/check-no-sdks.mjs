@@ -9,7 +9,7 @@
 // - a package.json of backend/, infra/, admin/ or contracts/ depends on a package whose name matches
 //   the SDK list (npmDenyNames, npmDenyWords) and is not in npmAllow.
 // CHECK_NO_SDKS_ROOT overrides the repo root (used by the test). Usage: scripts/check-no-sdks.sh
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,15 +17,21 @@ const here = dirname(fileURLToPath(import.meta.url));
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'build', 'DerivedData', '.build', 'cdk.out', 'dist']);
 
-function walk(dir, out = []) {
+const BINARY_SUFFIX = /\.(framework|xcframework|a|dylib)$/;
+
+/** Files of the tree, and (in `binaries`) every .framework/.xcframework/.a/.dylib, file or folder. Symlinks are not followed. */
+function walk(dir, out = [], binaries = []) {
   for (const name of readdirSync(dir)) {
     if (SKIP_DIRS.has(name)) continue;
     const p = join(dir, name);
     let st;
-    try { st = statSync(p); } catch { continue; }
-    if (st.isDirectory()) walk(p, out);
+    try { st = lstatSync(p); } catch { continue; }
+    if (st.isSymbolicLink()) continue;
+    if (BINARY_SUFFIX.test(name)) binaries.push(p);
+    if (st.isDirectory()) walk(p, out, binaries);
     else out.push(p);
   }
+  out.binaries = binaries;
   return out;
 }
 
@@ -45,9 +51,18 @@ export function check(root, policy) {
   const findings = [];
   const rel = (p) => relative(root, p);
   const files = walk(root);
-  const allowedPackages = new Set((policy.swiftPackages ?? []).map((s) => s.toLowerCase()));
-  const packageAllowed = (id) => [...allowedPackages].some((a) => id.toLowerCase().includes(a));
+  const allowedPackages = new Set((policy.swiftPackages ?? []).map((v) => v.trim().toLowerCase().replace(/\.git$/, '').replace(/\/$/, '')));
+  // Exact match of the identity or of the repository address (a trailing .git or slash does not matter).
+  const normal = (v) => v.trim().toLowerCase().replace(/\.git$/, '').replace(/\/$/, '');
+  const packageAllowed = (id) => allowedPackages.has(normal(id));
 
+  for (const f of files.binaries) {
+    if (rel(f).startsWith('ios/') || rel(f).startsWith('ios\\')) {
+      const name = f.split('/').pop();
+      const system = /^(.+)\.framework$/.exec(name);
+      findings.push(`${rel(f)}: a ${system ? 'framework' : 'binary library'} inside ios/ (${name}) is not allowed: the folders are synchronized, so Xcode would link it without a project entry`);
+    }
+  }
   for (const f of files) {
     const base = f.split('/').pop();
     if (['Podfile', 'Podfile.lock', 'Cartfile', 'Cartfile.resolved'].includes(base)) {
@@ -64,10 +79,24 @@ export function check(root, policy) {
     }
     if (base === 'Package.swift') {
       for (const m of readFileSync(f, 'utf8').matchAll(/\.package\s*\(([^)]*)\)/g)) {
-        if (!packageAllowed(m[1])) findings.push(`${rel(f)}: dependency ".package(${m[1].trim().slice(0, 60)})" is not in the allowlist`);
+        const url = /(?:url|path|name):\s*"([^"]+)"/.exec(m[1])?.[1] ?? m[1];
+        if (!packageAllowed(url)) findings.push(`${rel(f)}: dependency ".package(${m[1].trim().slice(0, 60)})" is not in the allowlist`);
       }
     }
     if (base === 'project.pbxproj') checkProject(f, readFileSync(f, 'utf8'));
+    if (base === 'package-lock.json' && /^(backend|infra|admin|contracts)$/.test(rel(dirname(f)))) {
+      const lock = JSON.parse(readFileSync(f, 'utf8'));
+      const names = new Set();
+      for (const key of Object.keys(lock.packages ?? {})) {
+        const i = key.lastIndexOf('node_modules/');
+        if (i >= 0) names.add(key.slice(i + 'node_modules/'.length));
+      }
+      for (const key of Object.keys(lock.dependencies ?? {})) names.add(key);
+      for (const name of [...names].sort()) {
+        const why = checkNpmName(name, policy);
+        if (why) findings.push(`${rel(f)}: locked package "${name}" ${why} (analytics, ads, crash reporting and subscription SDKs are not allowed)`);
+      }
+    }
     if (base === 'package.json' && /^(backend|infra|admin|contracts)$/.test(rel(dirname(f)))) {
       const pkg = JSON.parse(readFileSync(f, 'utf8'));
       for (const section of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {

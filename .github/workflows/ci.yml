@@ -212,7 +212,7 @@ jobs:
     name: contracts
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -232,7 +232,15 @@ jobs:
       # download is the release file from github.com. The gitleaks GitHub Action is not used: it
       # needs a paid licence key for an organisation and reads a secret.
       - name: Install gitleaks
-        run: echo "GITLEAKS_BIN=$(scripts/ci/gitleaks.sh install "$RUNNER_TEMP/gitleaks")" >> "$GITHUB_ENV"
+        run: |
+          set -euo pipefail
+          # On its own line, so a failed download or a checksum mismatch fails this step.
+          bin="$(scripts/ci/gitleaks.sh install "$RUNNER_TEMP/gitleaks")"
+          # CI uses only this pinned binary, never a gitleaks that happens to be on PATH.
+          echo "GITLEAKS_BIN=$bin" >> "$GITHUB_ENV"
+      # Python Pillow for the art-site finishing test (signed Ubuntu package); in CI that test fails when it is missing.
+      - name: Install Pillow
+        run: sudo apt-get install -y python3-pil
       # Every Node test of the scripts, found at run time (M19-T1): a new scripts/*.test.mjs or
       # scripts/ci/*.test.mjs file runs without a workflow edit, and scripts/check-workflows.test.mjs
       # fails when a file is not covered (M19-T2). The tests of scripts/ci/ are timing tests: one

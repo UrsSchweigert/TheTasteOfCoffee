@@ -115,7 +115,7 @@ test('the scan of a commit range finds a secret that a later commit removed', { 
 });
 
 test('without a binary: an error in CI, a note when GITLEAKS_OPTIONAL=1 (local check)', () => {
-  const env = { ...process.env, PATH: '/usr/bin:/bin', GITLEAKS_BIN: '', GITLEAKS_OPTIONAL: '' };
+  const env = { ...process.env, PATH: '/usr/bin:/bin', GITLEAKS_BIN: '', GITLEAKS_OPTIONAL: '', GITHUB_ACTIONS: '' };
   const hasOnPath = spawnSync('sh', ['-c', 'command -v gitleaks'], { env }).status === 0;
   if (hasOnPath) return; // a system-wide gitleaks hides the case; nothing to prove here
   const ci = spawnSync(SCRIPT, ['scan'], { encoding: 'utf8', env });
@@ -123,6 +123,9 @@ test('without a binary: an error in CI, a note when GITLEAKS_OPTIONAL=1 (local c
   const local = spawnSync(SCRIPT, ['scan'], { encoding: 'utf8', env: { ...env, GITLEAKS_OPTIONAL: '1' } });
   assert.equal(local.status, 0);
   assert.match(local.stdout, /skipped here/);
+  // In CI a gitleaks on PATH is never used: only GITLEAKS_BIN counts.
+  const inCi = spawnSync(SCRIPT, ['scan'], { encoding: 'utf8', env: { ...env, GITHUB_ACTIONS: 'true', GITLEAKS_OPTIONAL: '1' } });
+  assert.equal(inCi.status, 2);
 });
 
 test('the range comes from GITLEAKS_RANGE too', { skip: noBin }, () => {

@@ -3048,12 +3048,10 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 
 ### M3-T16 Removed: stream aggregator, rater markers, difference-apply
 - status: removed (superseded by the nightly rebuild, 2026-11-26)
-- owner: backend-engineer
 - reason: the DynamoDB stream mapping and aggregator Lambda trigger, day-slot items, rater-marker maintenance and difference-apply logic are replaced by the nightly rebuild (M3-T5, M3-T7, M3-T8). Nothing is built for them; the earlier plan's ids for these tasks were not in this branch's backlog and are not reused.
 
 ### M3-T18 Removed: consent-change handling
 - status: removed (superseded by the nightly rebuild, 2026-11-26)
-- owner: backend-engineer
 - reason: withdrawal and re-consent are one profile write that the next successful nightly run applies; there is no consent-change task, no subtraction, no per-user recompute and no live-consent read.
 
 ## M4 Paid tier
@@ -10527,7 +10525,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - It runs in `ci.yml` and in `scripts/local-check.sh`; tests cover a clean tree, a planted package and a planted npm name.
 
 ### M19-T5 Backlog: document the status values and test the parser
-- status: done (2026-12-14: header lists the 11 status words in use; `in progress` became `in-progress`, `built` became `in-review`, M3-T16 and M3-T18 got `owner: backend-engineer`; reader `scripts/lib/backlog.mjs` (also reads the `### L<n>` ideas; ids in `depends:` are read up to the first `;`); tests in scripts/backlog.test.mjs)
+- status: done (2026-12-14: header lists the 11 status words in use; `in progress` became `in-progress`, `built` became `in-review`, the validator accepts a `removed` task without an owner (M3-T16, M3-T18); reader `scripts/lib/backlog.mjs` (also reads the `### L<n>` ideas; ids in `depends:` are read up to the first `;`); tests in scripts/backlog.test.mjs)
 - owner: infra-engineer
 - batch: q-ci
 - depends: none

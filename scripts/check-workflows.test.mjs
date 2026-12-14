@@ -1438,3 +1438,17 @@ test('a test file that no ci.yml step runs is named; a glob, a name and the allo
   // A glob in one directory never covers a file one level deeper.
   assert.deepEqual(unrunTestFiles(ciWith('node --test scripts/*.test.mjs'), ['scripts/ci/a.test.mjs'], yamlParser(), {}), ['scripts/ci/a.test.mjs']);
 });
+
+test('M19-T2: a commented-out, echoed, quoted or disabled node --test does not cover a file', () => {
+  const f = ['scripts/a.test.mjs'];
+  const unrun = (run, extra = '') => unrunTestFiles(`jobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - ${extra}run: ${JSON.stringify(run)}\n`, f, yamlParser(), {});
+  assert.deepEqual(unrun('# node --test scripts/a.test.mjs'), f);
+  assert.deepEqual(unrun('echo hi\n  # node --test scripts/a.test.mjs\necho bye'), f);
+  assert.deepEqual(unrun('echo node --test scripts/a.test.mjs'), f);
+  assert.deepEqual(unrun('echo "node --test scripts/a.test.mjs"'), f);
+  assert.deepEqual(unrun('node --test scripts/a.test.mjs', 'if: false\n        '), f);
+  // The real forms still count, with a trailing comment too.
+  assert.deepEqual(unrun('node --test scripts/a.test.mjs # all of it'), []);
+  assert.deepEqual(unrun('set -e\nFOO=1 node --test scripts/a.test.mjs'), []);
+  assert.deepEqual(unrun('cd x && node --test scripts/a.test.mjs'), []);
+});
