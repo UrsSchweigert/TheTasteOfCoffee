@@ -22,6 +22,7 @@ import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
 import { cupmarkFunction } from './functions.ts';
+import { createTutorialsSwitch, tutorialsReadFunction } from './tutorials.ts';
 import { API_ROUTES, NOTIFICATIONS_ROUTE, routeKey } from './routes.ts';
 import type { RouteTarget } from './routes.ts';
 
@@ -128,6 +129,8 @@ export interface StageLimits {
   readonly healthConcurrency: number;
   /** The picture function (M7-T109, ADR 0090). */
   readonly picturesConcurrency: number;
+  /** The tutorials read function (M10-T18, ADR 0092). */
+  readonly tutorialsConcurrency: number;
 }
 
 /**
@@ -135,8 +138,8 @@ export interface StageLimits {
  * requests per second on average. These caps leave ample room and bound a flood.
  */
 export const STAGE_LIMITS: Readonly<Record<StageName, StageLimits>> = {
-  dev: { throttleRate: 10, throttleBurst: 20, apiConcurrency: 5, healthConcurrency: 1, picturesConcurrency: 5 },
-  prod: { throttleRate: 25, throttleBurst: 50, apiConcurrency: 10, healthConcurrency: 2, picturesConcurrency: 10 },
+  dev: { throttleRate: 10, throttleBurst: 20, apiConcurrency: 5, healthConcurrency: 1, picturesConcurrency: 5, tutorialsConcurrency: 2 },
+  prod: { throttleRate: 25, throttleBurst: 50, apiConcurrency: 10, healthConcurrency: 2, picturesConcurrency: 10, tutorialsConcurrency: 3 },
 };
 
 /**
@@ -201,6 +204,8 @@ export class CupmarkApi extends Construct {
   public readonly healthFunction: lambda.Function;
   /** The picture function: GET /catalogue_pictures/{image_id} only (M7-T109, ADR 0090). */
   public readonly picturesFunction: lambda.Function;
+  /** The tutorials read function: GET /tutorials and GET /tutorial_pictures/{picture_id} only (M10-T18, ADR 0092). */
+  public readonly tutorialsFunction: lambda.Function;
 
   public constructor(scope: Construct, id: string, props: CupmarkApiProps) {
     super(scope, id);
@@ -407,6 +412,10 @@ export class CupmarkApi extends Construct {
       ],
     });
 
+    this.tutorialsFunction = tutorialsReadFunction(this, { stage, data, concurrency: limits.tutorialsConcurrency });
+    // The switch is created off in every stage; both tutorial functions may read it (tutorials.ts).
+    createTutorialsSwitch(this, stage);
+
     this.healthFunction = cupmarkFunction(this, {
       stage,
       part: 'health',
@@ -453,6 +462,9 @@ export class CupmarkApi extends Construct {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
       }),
       pictures: new HttpLambdaIntegration('PicturesIntegration', this.picturesFunction, {
+        payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
+      }),
+      tutorials: new HttpLambdaIntegration('TutorialsIntegration', this.tutorialsFunction, {
         payloadFormatVersion: apigwv2.PayloadFormatVersion.VERSION_2_0,
       }),
       health: new HttpLambdaIntegration('HealthIntegration', this.healthFunction, {

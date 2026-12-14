@@ -198,7 +198,7 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   describe('the switch', () => {
     it('is a name only: no parameter resource, so a deploy never turns it on; read by the worker and the capture function only', () => {
-      expect(ofType('AWS::SSM::Parameter')).toEqual([]);
+      expect(ofType('AWS::SSM::Parameter').filter(([, r]) => !String(r.Properties.Name).endsWith('/tutorials-enabled'))).toEqual([]);
       expect(analysisSwitchParameter(stage)).toBe(`/cupmark/${stage}/capture-analysis-enabled`);
       for (const [, r] of ofType('AWS::IAM::Role')) {
         const mentions = JSON.stringify(statements(r)).includes('capture-analysis-enabled');

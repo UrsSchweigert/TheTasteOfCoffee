@@ -204,6 +204,10 @@ export const ALLOWED_RESOURCE_TYPES: Readonly<Record<string, ResourceRule>> = {
     why: 'the capture analysis queue and its dead-letter queue (ADR 0088, M11-T19); pay per request',
     names: [requiredName('QueueName')],
   },
+  'AWS::SSM::Parameter': {
+    why: 'the tutorials switch, created off (ADR 0092 point 9, M10-T18); a standard parameter, never a secret',
+    names: [{ path: ['Name'], prefixes: ['/cupmark/{stage}/'], required: true }],
+  },
   'AWS::SQS::QueuePolicy': { why: 'TLS-only queue policy', names: [] },
   'AWS::Lambda::Permission': { why: 'API Gateway and Scheduler invoke', names: [] },
   'AWS::Logs::LogGroup': {

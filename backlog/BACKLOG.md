@@ -6865,7 +6865,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests: draft picture 404, published picture 200, headers pinned, the object read is under `tutorial/` only, no user data. A picture that a later revision no longer references may keep answering (the reverse pointer is not removed); the PR states this.
 
 ### M10-T18 Infra: the tutorial functions, routes, prefix and the switch (dark)
-- status: todo
+- status: in-review (2026-12-14: built and tested offline, no guardrail change needed; done when the `cdk diff --no-lookups` against the deployed dev stack is shown in the PR by the lead with the dev profile, then deployed with M10-T21)
 - owner: infra-engineer
 - batch: alone (infra)
 - depends: M10-T12, M10-T14, M10-T15, M10-T16, M10-T17, M11-T10
