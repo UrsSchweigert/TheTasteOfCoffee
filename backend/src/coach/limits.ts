@@ -1,0 +1,211 @@
+// The coach's per-account limits, the global spend and the error brake as pure functions
+// (M15-T6; ADR 0078 point 11 and the addendum of 2026-12-09, sections 1, 2 and 5). The store
+// (repository/coach-repository.ts) reads an item, asks these functions, and writes the result with
+// a condition on the revision it read, so a decision is always made on a consistent state and two
+// requests can never both pass.
+//
+// Per account, in one state:
+// - the one-in-flight lock: an open reservation that expires after the API timeout by itself;
+// - the spacing: the start of the last admitted request;
+// - the month counter (UTC month), the day counter (UTC day) and the 3-minute window, all in token
+//   units (whole numbers). Each counts open reservations at their worst case. A settled answer
+//   counts its real units everywhere. A failed, timed-out or dropped call is released from the month
+//   counter (the person is not charged) and keeps its real units, or the worst case where none are
+//   known, in the day counter and the window, so repeating it is still bounded.
+//
+// Check order of `admit` (the route's order after validation): lock and spacing (busy), the
+// 3-minute window, the day, the month allowance. The windows admit a request while they are under
+// their limit; the month allowance needs the whole worst case to fit. A refusal changes nothing.
+import { UNITS_PER_CREDIT, worstCaseNano, worstCaseUnits } from './config.ts';
+import type { CoachConfig } from './config.ts';
+
+export interface WindowEntry {
+  /** The reservation it belongs to. */
+  readonly id: string;
+  readonly atMs: number;
+  readonly units: number;
+}
+
+export interface CoachLock {
+  /** A random id of this reservation, so only its own call settles it. */
+  readonly id: string;
+  readonly untilMs: number;
+  readonly startedMs: number;
+  readonly reservedUnits: number;
+  readonly month: string;
+  readonly day: string;
+}
+
+export interface CoachAccountState {
+  readonly lastStartMs?: number | undefined;
+  readonly lock?: CoachLock | undefined;
+  readonly month?: string | undefined;
+  readonly monthUnits: number;
+  readonly day?: string | undefined;
+  readonly dayUnits: number;
+  readonly window: readonly WindowEntry[];
+}
+
+export const EMPTY_ACCOUNT: CoachAccountState = { monthUnits: 0, dayUnits: 0, window: [] };
+
+export type LimitCode = 'busy' | 'short_window_limit' | 'day_limit' | 'allowance_used_up';
+
+export interface Refusal {
+  readonly code: LimitCode | 'not_available';
+  readonly retryAfterSeconds?: number;
+}
+
+type Limits = Pick<CoachConfig, 'spacingMs' | 'apiTimeoutMs' | 'windowMs' | 'windowCredits' | 'dayCredits' | 'outputWeight' | 'inputTokenBound' | 'maxOutputTokens'>;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function monthOf(now: Date): string {
+  return now.toISOString().slice(0, 7);
+}
+
+export function dayOf(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+function secondsUntil(ms: number, nowMs: number): number {
+  return Math.min(86_400, Math.max(1, Math.ceil((ms - nowMs) / 1000)));
+}
+
+/** The state at `now` with the month and day rolled over and the window trimmed; the lock is left as it is. */
+export function rolled(state: CoachAccountState, now: Date, config: Pick<CoachConfig, 'windowMs'>): CoachAccountState {
+  const nowMs = now.getTime();
+  const month = monthOf(now);
+  const day = dayOf(now);
+  return {
+    ...state,
+    month,
+    monthUnits: state.month === month ? state.monthUnits : 0,
+    day,
+    dayUnits: state.day === day ? state.dayUnits : 0,
+    window: state.window.filter((entry) => entry.atMs > nowMs - config.windowMs),
+  };
+}
+
+/**
+ * A lock past its end belongs to a call that never settled (a crash, or the function's timeout):
+ * it is closed like a failed call. The person's month allowance gets the reservation back; the day
+ * and the window keep the worst case, which is what they hold already.
+ */
+function withoutStaleLock(state: CoachAccountState, nowMs: number): CoachAccountState {
+  const lock = state.lock;
+  if (lock === undefined || lock.untilMs > nowMs) return state;
+  return { ...state, lock: undefined, monthUnits: lock.month === state.month ? Math.max(0, state.monthUnits - lock.reservedUnits) : state.monthUnits };
+}
+
+/** The state as read at `now`: rolled over, a stale lock closed. */
+export function current(state: CoachAccountState, now: Date, config: Pick<CoachConfig, 'windowMs'>): CoachAccountState {
+  return withoutStaleLock(rolled(state, now, config), now.getTime());
+}
+
+function windowSum(window: readonly WindowEntry[]): number {
+  return window.reduce((sum, entry) => sum + entry.units, 0);
+}
+
+/** Seconds until the window is under its limit again: the oldest entries leave first. */
+function windowRetry(window: readonly WindowEntry[], limit: number, nowMs: number, windowMs: number): number {
+  const ordered = [...window].sort((a, b) => a.atMs - b.atMs);
+  let sum = windowSum(ordered);
+  for (const entry of ordered) {
+    sum -= entry.units;
+    if (sum < limit) return secondsUntil(entry.atMs + windowMs, nowMs);
+  }
+  return secondsUntil(nowMs + windowMs, nowMs);
+}
+
+export type Admission = { readonly ok: true; readonly state: CoachAccountState; readonly lock: CoachLock } | { readonly ok: false; readonly refusal: Refusal };
+
+/** Whether a new request of the account is admitted at `now`, and the state with its reservation. */
+export function admit(stored: CoachAccountState, now: Date, config: Limits, allowanceUnits: number, lockId: string): Admission {
+  const nowMs = now.getTime();
+  const state = current(stored, now, config);
+  const worst = worstCaseUnits(config);
+
+  if (state.lock !== undefined) return { ok: false, refusal: { code: 'busy', retryAfterSeconds: secondsUntil(Math.max(state.lock.untilMs, (state.lastStartMs ?? 0) + config.spacingMs), nowMs) } };
+  if (state.lastStartMs !== undefined && nowMs - state.lastStartMs < config.spacingMs && nowMs >= state.lastStartMs) {
+    return { ok: false, refusal: { code: 'busy', retryAfterSeconds: secondsUntil(state.lastStartMs + config.spacingMs, nowMs) } };
+  }
+  const windowLimit = config.windowCredits * UNITS_PER_CREDIT;
+  if (windowSum(state.window) >= windowLimit) return { ok: false, refusal: { code: 'short_window_limit', retryAfterSeconds: windowRetry(state.window, windowLimit, nowMs, config.windowMs) } };
+  if (state.dayUnits >= config.dayCredits * UNITS_PER_CREDIT) return { ok: false, refusal: { code: 'day_limit', retryAfterSeconds: secondsUntil(nowMs - (nowMs % DAY_MS) + DAY_MS, nowMs) } };
+  if (allowanceUnits - state.monthUnits < worst) return { ok: false, refusal: { code: 'allowance_used_up' } };
+
+  const lock: CoachLock = { id: lockId, untilMs: nowMs + config.apiTimeoutMs, startedMs: nowMs, reservedUnits: worst, month: monthOf(now), day: dayOf(now) };
+  return {
+    ok: true,
+    lock,
+    state: {
+      ...state,
+      lastStartMs: nowMs,
+      lock,
+      monthUnits: state.monthUnits + worst,
+      dayUnits: state.dayUnits + worst,
+      window: [...state.window, { id: lockId, atMs: nowMs, units: worst }],
+    },
+  };
+}
+
+/** How a call ended: charged at its real units, or released (not charged) with its real units if known. */
+export type Settlement = { readonly kind: 'charged'; readonly units: number } | { readonly kind: 'released'; readonly units?: number | undefined };
+
+/**
+ * The state after the call of `lockId` ended, or undefined if that lock is no longer there (closed
+ * as stale by a later request, or the account was deleted): then nothing is written.
+ */
+export function settled(stored: CoachAccountState, lockId: string, settlement: Settlement, now: Date, config: Pick<CoachConfig, 'windowMs'>): CoachAccountState | undefined {
+  const state = rolled(stored, now, config);
+  const lock = state.lock;
+  if (lock?.id !== lockId) return undefined;
+  const real = settlement.units ?? lock.reservedUnits;
+  const monthDelta = settlement.kind === 'charged' ? real - lock.reservedUnits : -lock.reservedUnits;
+  return {
+    ...state,
+    lock: undefined,
+    monthUnits: lock.month === state.month ? Math.max(0, state.monthUnits + monthDelta) : state.monthUnits,
+    dayUnits: lock.day === state.day ? Math.max(0, state.dayUnits + real - lock.reservedUnits) : state.dayUnits,
+    window: state.window.map((entry) => (entry.id === lockId ? { ...entry, units: real } : entry)),
+  };
+}
+
+/** The units left of the month allowance at `now`. */
+export function unitsLeft(stored: CoachAccountState, now: Date, config: Pick<CoachConfig, 'windowMs'>, allowanceUnits: number): number {
+  return Math.max(0, allowanceUnits - current(stored, now, config).monthUnits);
+}
+
+// ---- the global spend (addendum section 2) ----
+
+/** True if one more worst-case call fits under the cap. */
+export function globalFits(spendNano: number, config: Pick<CoachConfig, 'globalCapNano' | 'inputNanoPerToken' | 'outputNanoPerToken' | 'inputTokenBound' | 'maxOutputTokens'>): boolean {
+  return spendNano + worstCaseNano(config) <= config.globalCapNano;
+}
+
+/** True once the spend is at or above the warning share of the cap (the alarm of M15-T8 watches the same line). */
+export function globalWarning(spendNano: number, config: Pick<CoachConfig, 'globalCapNano' | 'warnPercent'>): boolean {
+  return spendNano * 100 >= config.globalCapNano * config.warnPercent;
+}
+
+// ---- the error brake (addendum section 5) ----
+
+export interface BrakeState {
+  /** The times of the recent model failures. */
+  readonly failures: readonly number[];
+  readonly untilMs?: number | undefined;
+}
+
+export const NO_BRAKE: BrakeState = { failures: [] };
+
+export function brakeHolds(state: BrakeState, now: Date): boolean {
+  return state.untilMs !== undefined && state.untilMs > now.getTime();
+}
+
+/** The brake after one more model failure at `now`: the brake engages at the configured number of failures within the window. */
+export function withFailure(state: BrakeState, now: Date, config: Pick<CoachConfig, 'brakeFailures' | 'brakeWindowMs' | 'brakeMs'>): BrakeState {
+  const nowMs = now.getTime();
+  const failures = [...state.failures.filter((at) => at > nowMs - config.brakeWindowMs && at <= nowMs), nowMs];
+  if (failures.length >= config.brakeFailures) return { failures: [], untilMs: nowMs + config.brakeMs };
+  return { failures, untilMs: brakeHolds(state, now) ? state.untilMs : undefined };
+}

@@ -8,6 +8,9 @@ import {
   InvalidKeyError,
   REVIEW_QUEUE_PK,
   tutorialConfirmationKey,
+  coachBrakeKey,
+  coachSpendKey,
+  coachStateKey,
   tutorialCounterKey,
   tutorialDraftKey,
   tutorialPictureKey,
@@ -509,5 +512,22 @@ describe('tutorial keys (M10-T13; ADR 0092 point 2)', () => {
       expect(() => tutorialUploadKey(bad)).toThrow(InvalidKeyError);
       expect(() => tutorialConfirmationKey(bad)).toThrow(InvalidKeyError);
     }
+  });
+});
+
+describe('coach keys (M15-T6)', () => {
+  it('keeps the account state in the caller partition and the stage items outside any user', () => {
+    const user = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
+    expect(coachStateKey(user)).toEqual({ pk: 'USER#3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718', sk: 'COACH#STATE' });
+    expect(coachSpendKey('2026-12')).toEqual({ pk: 'COACH_SPEND#2026-12', sk: 'META' });
+    expect(coachBrakeKey()).toEqual({ pk: 'COACH_BRAKE', sk: 'META' });
+  });
+
+  it.each(['2026-13', '2026-1', '26-12', '2026-12#X', ''])('refuses the month %j', (month) => {
+    expect(() => coachSpendKey(month)).toThrow(InvalidKeyError);
+  });
+
+  it('refuses a user id that did not come from the token', () => {
+    expect(() => coachStateKey({ value: '3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718' } as unknown as UserId)).toThrow(InvalidKeyError);
   });
 });
