@@ -7448,7 +7448,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
 | alone (design) | M12-T17 | the early-appeal ADR (empty state, paid personal features, trial order) |
 | ios-appeal-1 | M12-T18, T19, T21, T22 | empty state, trial order, dial-in model and card |
 | alone (contract) | M12-T20 | the dial-in reference file |
-| ios-appeal-2 | M12-T23, T24, T25, T26, T29 | beans like yours, year, share image, reminders, first tutorial free |
+| ios-appeal-2 | M12-T24, T25, T29, M14-T86 (M12-T23 blocked on M12-T23a; M12-T26 keeps the batch name for a later pull request) | year, share images, first tutorial free, drawer floor |
 | alone (human, then iOS) | M12-T27, M12-T28 | App Group, then the widget (project target change) |
 | lists | M12-T30 (contract, alone), T31, T32, T33, T34 | curated lists; the contract and the backend stand alone |
 | alone (human) | M12-T35, T36, T37 | founders' price, lifetime, App Store Connect |
@@ -7687,14 +7687,24 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - After a brew is rated, a card "Next time" shows the advisor's changes in plain words (strings en and de) for a subscriber or a person in the trial; a free person sees one line that names the feature and opens the paywall (never in the middle of logging; shown after saving only). The card never changes the saved brew and never blocks the next step. The existing brew UI tests pass unchanged; a new UI test covers a trial user and a free user. Mac: the `ios` job and the touched UI tests.
 
 ### M12-T23 iOS: "Beans like yours" (paid)
-- status: blocked (builder of batch ios-appeal-2, 2026-12-14: stopped by this task's own rule. The offered-coffees answer, `CatalogueCoffee` of `GET /roasters/{roaster_id}/coffees` and `GET /catalogue_coffees/{id}`, carries `prefill_attributes` (origin, process, roast level, species, variety) but no flavour note ids, so the model cannot score shared notes; and no ADR 0070 route lists offered coffees across roasters (only one roaster's pages, the three coffees of `GET /catalogue_daily`), so "the offered coffees of the catalogue" has no read without one request per roaster. The planner adds a contract task first: flavour note ids on `CatalogueCoffee` (mapped by the server, left out when unmapped) and a bounded read of offered candidates (for example by origin or process); then this task follows. Nothing was built; `PaywallFeature.beansLikeYours` stays unavailable.)
+- status: blocked (builder of batch ios-appeal-2, 2026-12-14: stopped by this task's own rule. The offered-coffees answer, `CatalogueCoffee` of `GET /roasters/{roaster_id}/coffees` and `GET /catalogue_coffees/{id}`, carries `prefill_attributes` (origin, process, roast level, species, variety) but no flavour note ids, so the model cannot score shared notes; and no ADR 0070 route lists offered coffees across roasters (only one roaster's pages, the three coffees of `GET /catalogue_daily`), so "the offered coffees of the catalogue" has no read without one request per roaster. The contract task M12-T23a comes first: flavour note ids on `CatalogueCoffee` (mapped by the server, left out when unmapped) and a bounded read of offered candidates (for example by origin or process); then this task follows. Nothing was built; `PaywallFeature.beansLikeYours` stays unavailable.)
 - owner: ios-engineer
 - batch: ios-appeal-2
-- depends: M12-T17, M7-T80 (done or planned), M7-T86, M12-T19
+- depends: M12-T17, M7-T80 (done or planned), M7-T86, M12-T19, M12-T23a
 - implements: ADR from M12-T17 point (f)
 - acceptance:
   - A pure `SimilarCoffees` model: from the person's best-rated bags (4 or 5 beans) it scores the offered coffees of the catalogue by shared origin, process, roast and note ids and returns at most five, with the shared attributes as the reason ("Washed, Ethiopia, floral"); no community score, aggregate or ranking field is read (test: the model's input type has none). If the offered-coffees answer lacks an attribute the model needs, this task stops and the planner adds a contract task first (the app reads only what ADR 0070's routes already return).
   - A section "Beans like yours" in Explore for subscribers and trial users; free people see the title and one locked line that opens the paywall; the section is absent when the person has no rated bag. It is not a placement and carries no offer. Tests: fixed shelves and a fixed catalogue give a fixed list; no rated bag gives none; strings en and de.
+
+### M12-T23a Contract and server: flavour notes on catalogue coffees and a bounded candidate read
+- status: todo
+- owner: contract-keeper, then backend-engineer
+- batch: alone (contract)
+- depends: M12-T17, M7-T86 (the blocker of M12-T23)
+- acceptance:
+  - (a) An optional `flavour_notes` array of vocabulary flavour-note ids on `CatalogueCoffee` and `CatalogueCoffeeDetail`, mapped by the server through `contracts/mappings/coffeedb/v1/flavour_keywords.json`, left out when nothing maps.
+  - (b) A capped, offered-only read of candidate coffees across roasters with vocabulary-id query parameters only (origin, process, roast_level) and no score field; or, the planner's choice, the candidates are limited to the roasters of the person's best bags through the existing per-roaster route (then no new route).
+  - Contract tests, server tests; no free text, no community score.
 
 ### M12-T24 iOS: coffee year and trends (paid)
 - status: needs-mac-verification (`CoffeeYear.swift` pure model, `CoffeeYearModel.swift`, `CoffeeYearScreen.swift` with Swift Charts and VoiceOver summaries, the entry at the foot of Statistics: a NavigationLink for the trial and subscribers, one locked line that opens the paywall for a free person; the cost per cup is a range from the price band and the dose; `PaywallFeature.coffeeYear` is named now; `CoffeeYearTests`, `CoffeeYearUITests` passed on the Mac simulator; the phone check is the owner's)
@@ -7744,7 +7754,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - A widget extension showing the days since the roast of the open bag and the last brew's method and rating, from a small snapshot the app writes into the App Group container (not the store); no network, no token in the widget, no offer, no ad, no free text; paid features follow the entitlement the app writes into the snapshot (an expired person sees a plain "Open Cupmark" view). "Remove local data" and account deletion delete the snapshot. Tests: the snapshot model and its deletion; the extension's timeline provider with fixed snapshots. Mac: the `ios` job and a widget smoke run.
 
 ### M12-T29 iOS: the first tutorial is free
-- status: needs-mac-verification (`TutorialAccess.swift`: the free tutorial is the basic method the person brews most, ties by the vocabulary's order, a new person's chosen basic method; the brew form's "How to brew" stays, shows a lock and opens the plans for a free person; `TutorialAccessTests`, `TutorialUITests` free and trial, all six TutorialUITests passed on the Mac simulator; the phone check is the owner's)
+- status: needs-mac-verification (`TutorialAccess.swift`: the free tutorial is the basic method the person brews most, ties by the vocabulary's order, a person with no basic brew gets the first basic method in the vocabulary's order, never the one in the picker (review); the brew form's "How to brew" stays, shows a lock and opens the plans for a free person; `TutorialAccessTests`, `TutorialUITests` free and trial, all six TutorialUITests passed on the Mac simulator; the phone check is the owner's)
 - owner: ios-engineer
 - batch: ios-appeal-2
 - depends: M12-T17, M10-T7, M12-T19
