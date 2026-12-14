@@ -161,9 +161,32 @@ test('a register that names a folder is refused', (t) => {
   assert.equal(r.status, 1);
 });
 
+test('a missing register fails closed, and a file listed twice or bad ios_controls is refused', (t) => {
+  const bad = (register) => {
+    const root = mkdtempSync(join(tmpdir(), 'check-no-free-text-reg-'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, 'ios'), { recursive: true });
+    mkdirSync(join(root, 'contracts'), { recursive: true });
+    if (register) writeFileSync(join(root, 'contracts', 'free-text-exceptions.json'), JSON.stringify(register));
+    return spawnSync('bash', [script], { env: { ...process.env, CHECK_NO_FREE_TEXT_ROOT: root }, encoding: 'utf8' });
+  };
+  assert.equal(bad(null).status, 1);
+  const f = 'ios/Cupmark/Notes/NoteEditor.swift';
+  assert.equal(bad({ entries: [{ id: 'a', files: [f] }, { id: 'b', files: [f] }] }).status, 1);
+  assert.equal(bad({ entries: [{ id: 'a', files: [f], ios_controls: 'TextEditor' }] }).status, 1);
+  assert.equal(bad({ entries: [{ id: 'a', files: [f], ios_controls: ['SecureField'] }] }).status, 1);
+});
+
+test('UIAlertController with a nil title and addTextField fails, also in an allowed file', (t) => {
+  const body = 'let a = UIAlertController(title: nil, message: nil, preferredStyle: .alert)\na.addTextField()\n';
+  assert.equal(run(t, { [OTHER]: body }).status, 1);
+  assert.equal(run(t, { [NOTES]: `${editor}${body}` }).status, 1);
+  assert.equal(run(t, { [BAG_NAME]: `${field}${body}` }).status, 1);
+});
+
 test('the proposed wording of invariant 1 drops no exception', () => {
   const repo = join(dirname(script), '..');
-  const adrs = (text) => new Set([...text.matchAll(/ADR\s+(\d{4})/g)].map((m) => m[1]));
+  const adrs = (text) => new Set([...text.matchAll(/ADR\s+(\d{4}(?:,\s*\d{4})*)/g)].flatMap((m) => m[1].split(/,\s*/)));
   const claude = readFileSync(join(repo, 'CLAUDE.md'), 'utf8');
   const inv1 = claude.slice(claude.indexOf('1. **No free text.**'), claude.indexOf('2. **Closed vocabulary'));
   const proposal = readFileSync(join(repo, 'docs/design/claude-md-proposed-changes.md'), 'utf8');
@@ -177,6 +200,16 @@ test('the proposed wording of invariant 1 drops no exception', () => {
   for (const e of register.entries.filter((x) => x.exception_number !== null)) {
     assert.ok(e.adrs.some((a) => proposed.has(a)), `${e.id}: none of its ADRs is named in the proposal`);
   }
+  // Every ADR of every register entry (also the unnumbered ones) is named in the proposal.
+  for (const e of register.entries) {
+    for (const a of e.adrs) assert.ok(proposed.has(a), `${e.id}: ADR ${a} is not named in the proposal`);
+  }
+  const text = section.slice(section.indexOf('After (exact text'));
+  assert.match(text, /off by default/);
+  assert.match(text, /at most 30 days, without a user id, readable only on the admin panel \(ADR 0078\)/);
+  const coach = register.entries.find((e) => e.id === 'coach_answer_text');
+  assert.match(coach.limit.note, /off by default/);
+  assert.match(coach.limit.note, /30 days/);
   const numbers = new Set(register.entries.map((e) => e.exception_number).filter((n) => n !== null));
   assert.equal(numbers.size, 9);
 });

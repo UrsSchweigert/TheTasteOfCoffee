@@ -112,7 +112,7 @@
       "limit": {
         "max_characters": null,
         "pattern": "^[A-Z0-9]{4,20}$",
-        "note": "The pattern is for the coupon code. No contract field exists yet and the title and short text have no limit set; the contract task that adds them sets the limit and a register entry with contract paths."
+        "note": "The pattern is for the coupon code. No contract field exists yet and the title and short text have no limit set; the contract task that adds them sets the limit and a register entry with contract paths. The coupon code has a fixed pattern and the fields are marked in the contract."
       },
       "contract_paths": [],
       "files": [],
@@ -129,7 +129,7 @@
       "subject": "The AI coach's generated answer text (CoachExplanation.text), written by the model from a request of ids and numbers",
       "limit": {
         "max_characters": 600,
-        "note": "Kept on the server only for people who switched on the coach session review, at most 30 days, without a user id."
+        "note": "Fixed answer form, marked model_generated in the contract. Kept on the server only for people who switched on the coach session review (off by default), at most 30 days, without a user id, readable only on the admin panel."
       },
       "contract_paths": [
         {
@@ -139,7 +139,7 @@
         }
       ],
       "files": [],
-      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (from ADR 0078; the admin contract has no coach schema yet, so no contract path); never in an aggregate"
+      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (from ADR 0078; the admin contract has no coach schema yet, so no contract path); never in an aggregate; never typed by a user and never accepted from the app"
     },
     {
       "id": "capture_pack_reading",
@@ -152,7 +152,7 @@
       "subject": "The name and maker the capture analysis read off a bag (x-free-text-from: pack_reading, admin contract only)",
       "limit": {
         "max_characters": 150,
-        "note": "Kept at most 30 days."
+        "note": "Written by the model on the server, response only, never accepted from any client. Kept at most 30 days."
       },
       "contract_paths": [
         {
@@ -191,7 +191,7 @@
         }
       ],
       "files": [],
-      "visible_to": "All users; written by the operator, never typed in the app"
+      "visible_to": "All users; written by the operator on the admin page, English and German, with a length limit; response only to the app, never typed in the app and never accepted from an app user"
     },
     {
       "id": "tutorial_step_text_admin_edit",
@@ -227,7 +227,7 @@
       "subject": "A curated deal's shop name, title and short text, written by the operator on the admin page",
       "limit": {
         "max_characters": null,
-        "note": "Not in either contract yet (ADR 0093 point 11, M12-T72 and later) and no limit set; the task that adds them sets the limit and the register entry."
+        "note": "Not in either contract yet (ADR 0093 point 11, M12-T72 and later) and no limit set; the task that adds them sets the limit and the register entry. The texts get a length limit."
       },
       "contract_paths": [],
       "files": [],
@@ -244,7 +244,7 @@
       "subject": "A filter string typed on the \"Roasters near you\" screen, used only to filter the list already on the phone",
       "limit": {
         "max_characters": 40,
-        "note": "One short line."
+        "note": "One short line. Used only to filter the list already on the phone."
       },
       "contract_paths": [],
       "files": [

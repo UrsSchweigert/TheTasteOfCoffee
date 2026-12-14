@@ -50,11 +50,11 @@ if [ ! -d "$ios_dir" ]; then
   echo "check-no-free-text: no ios/ directory yet, nothing to check in the app"
 else
   # Everywhere: any typed-text control or search field.
-  pattern='\b(TextField|TextEditor|SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
+  pattern='\b(TextField|TextEditor|SecureField|UITextField|UITextView|UISearchBar|UISearchController|addTextField)\b|\.searchable\('
   # In a file of an "editor" entry only TextEditor and TextField are tolerated.
-  allowed_pattern='\b(SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
+  allowed_pattern='\b(SecureField|UITextField|UITextView|UISearchBar|UISearchController|addTextField)\b|\.searchable\('
   # In a file of a "field" entry only TextField is tolerated.
-  one_line_pattern='\b(TextEditor|SecureField|UITextField|UITextView|UISearchBar|UISearchController|UIAlertController[^\n]*addTextField)\b|\.searchable\('
+  one_line_pattern='\b(TextEditor|SecureField|UITextField|UITextView|UISearchBar|UISearchController|addTextField)\b|\.searchable\('
   matches=""
   while IFS= read -r -d '' file; do
     rel="${file#"$root"/}"

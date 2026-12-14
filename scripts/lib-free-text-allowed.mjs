@@ -16,13 +16,23 @@ if (!Array.isArray(register.entries)) {
   console.error(`${file}: no entries`);
   process.exit(2);
 }
+const seen = new Map();
+const fail = (message) => {
+  console.error(`${file}: ${message}`);
+  process.exit(2);
+};
 for (const entry of register.entries) {
   for (const path of entry.files ?? []) {
     if (!/^[A-Za-z0-9_./-]+\.swift$/.test(path)) {
       console.error(`${file}: entry ${entry.id}: "${path}" is not a Swift file path (name exact files)`);
       process.exit(2);
     }
+    if (seen.has(path)) fail(`${path} is listed by both ${seen.get(path)} and ${entry.id}`);
+    seen.set(path, entry.id);
     const controls = entry.ios_controls ?? ['TextField'];
+    if (!Array.isArray(controls) || controls.length === 0 || controls.some((c) => c !== 'TextField' && c !== 'TextEditor')) {
+      fail(`entry ${entry.id}: ios_controls must be a non-empty array of TextField and TextEditor`);
+    }
     console.log(`${entry.id}\t${controls.includes('TextEditor') ? 'editor' : 'field'}\t${path}`);
   }
 }
