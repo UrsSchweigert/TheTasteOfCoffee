@@ -126,12 +126,16 @@ function grinderScale(request: CoachExplanationRequest): string | undefined {
   return scale === undefined ? undefined : `${String(scale.minimum)} to ${String(scale.maximum)}`;
 }
 
-/** The top of the score scale of the request's vocabulary version, through the contract's binding of `Score` (no number written here). */
-function scoreMaximum(version: number): number | undefined {
-  const key = vocabularyBindings.Score?.range;
+/** The range of a contract schema under the request's vocabulary version, through the contract's binding (no number written here). */
+function boundRange(schema: string, version: number): { readonly minimum: number; readonly maximum: number } | undefined {
+  const key = Object.hasOwn(vocabularyBindings, schema) ? vocabularyBindings[schema]?.range : undefined;
   const ranges = Object.hasOwn(publishedVocabularies, version) ? publishedVocabularies[version]?.ranges : undefined;
-  const range = key !== undefined && ranges !== undefined && Object.hasOwn(ranges, key) ? ranges[key] : undefined;
-  return range?.maximum;
+  return key !== undefined && ranges !== undefined && Object.hasOwn(ranges, key) ? ranges[key] : undefined;
+}
+
+/** The top of the score scale of the request's vocabulary version. */
+function scoreMaximum(version: number): number | undefined {
+  return boundRange('Score', version)?.maximum;
 }
 
 function brewLines(request: CoachExplanationRequest): string[] {
@@ -143,7 +147,11 @@ function brewLines(request: CoachExplanationRequest): string[] {
   if (p.water_temp_c !== undefined) lines.push(`water temperature: ${String(p.water_temp_c)} °C`);
   if (p.water_temp_special !== undefined) lines.push(`water temperature: ${label(language, 'water_temp_special', p.water_temp_special)}`);
   if (p.brew_time_s !== undefined) lines.push(`brew time: ${String(p.brew_time_s)} s`);
-  if (p.grind_normalised !== undefined) lines.push(`grind: ${String(p.grind_normalised)} on a scale from 1 (finest) to 10 (coarsest)`);
+  if (p.grind_normalised !== undefined) {
+    // The lowest value is the finest grind (dialin.v1.json: grind_finer decreases grind_normalised); the range is the vocabulary's.
+    const grind = boundRange('GrindNormalised', request.vocabulary_version);
+    lines.push(`grind: ${String(p.grind_normalised)}${grind === undefined ? '' : ` on a scale from ${String(grind.minimum)} (finest) to ${String(grind.maximum)} (coarsest)`}`);
+  }
   if (p.grind_setting !== undefined) {
     const scale = grinderScale(request);
     lines.push(`grinder setting: ${String(p.grind_setting)}${scale === undefined ? '' : ` on the grinder's scale from ${scale}`}`);

@@ -1,6 +1,8 @@
 // The coach's prompt builder and the dial-in rule check (M15-T5; ADR 0078 points 4 and 5).
 import { describe, expect, it } from 'vitest';
 import dialin from '../../../contracts/reference/dialin.v1.json' with { type: 'json' };
+import brew7 from '../../../contracts/vocabulary/v7/brew.json' with { type: 'json' };
+import criteria7 from '../../../contracts/vocabulary/v7/criteria.json' with { type: 'json' };
 import { allowedChanges, changesAllowed } from '../../src/coach/dialin.ts';
 import { CHANGE_PHRASES, PromptTooLargeError, buildCoachPrompt, estimateTokens, promptTokens } from '../../src/coach/prompt.ts';
 import { CoachExplanationRequestSchema } from '../../src/generated/contract.ts';
@@ -109,6 +111,13 @@ describe('the prompt builder', () => {
         expect(phrases?.[change.effect as 'increase' | 'decrease']).toMatch(/\S/);
       }
     }
+  });
+
+  it('takes the grind and score scales from the vocabulary of the request, not from code', () => {
+    const { user } = buildCoachPrompt(espressoRequest(), config.inputTokenBound);
+    const grind = brew7.ranges.grind_normalised;
+    expect(user).toContain(`grind: 3 on a scale from ${String(grind.minimum)} (finest) to ${String(grind.maximum)} (coarsest)`);
+    expect(user).toContain(`score 4 of ${String(criteria7.scale.maximum)}`);
   });
 
   it('estimates tokens from UTF-8 bytes', () => {
