@@ -128,7 +128,7 @@
         }
       ],
       "files": [],
-      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews; never in an aggregate"
+      "visible_to": "The person who asked, labelled as written by AI; the operator on the admin page for opted-in session reviews (from ADR 0078; the admin contract has no coach schema yet, so no contract path); never in an aggregate"
     },
     {
       "id": "capture_pack_reading",
@@ -268,7 +268,7 @@
         }
       ],
       "files": [],
-      "visible_to": "The operator on the review pages; once an admin publishes it, see curated_published_text"
+      "visible_to": "The contributor in their own CSV export (GET /export, x-csv-curated-text-columns name and maker); the operator on the review pages; once an admin publishes it, see curated_published_text"
     },
     {
       "id": "curated_maker_name",
@@ -297,7 +297,7 @@
         }
       ],
       "files": [],
-      "visible_to": "The operator on the review pages; once an admin publishes it, see curated_published_text"
+      "visible_to": "The contributor in their own CSV export (GET /export, x-csv-curated-text-columns name and maker); the operator on the review pages; once an admin publishes it, see curated_published_text"
     },
     {
       "id": "curated_published_text",
@@ -394,7 +394,7 @@
       "subject": "Roaster and coffee names, city, website, country label and the roaster's description from CoffeeDB (x-free-text-from: coffeedb)",
       "limit": {
         "max_characters": 2000,
-        "note": "The description is 2000 (ADR 0076), every other field 100 to 150."
+        "note": "The description is 2000 (ADR 0076), every other field 100 to 200."
       },
       "contract_paths": [
         {

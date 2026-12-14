@@ -140,7 +140,20 @@ test('a wrong limit, a second listing and a planned entry with a path fail', () 
 test('the raw bodies of binary responses are not free text, and every marker of the contracts is in the register', () => {
   const pointers = [...freeTextPointers(app).keys(), ...freeTextPointers(admin).keys()];
   assert.ok(pointers.every((p) => !p.startsWith('#/paths')));
-  const text = readFileSync(join(CONTRACTS_DIR, 'openapi.yaml'), 'utf8') + readFileSync(join(CONTRACTS_DIR, 'admin.openapi.yaml'), 'utf8');
-  assert.ok(/x-free-text/.test(text));
+  // Read the markers themselves: every schema carrying x-free-text or x-free-text-from is a registered path.
+  const registered = new Set(register.entries.flatMap((e) => e.contract_paths.map((p) => `${p.contract}:${p.pointer}`)));
+  let markers = 0;
+  for (const [contract, doc] of [['openapi', app], ['admin', admin]]) {
+    for (const [name, schema] of Object.entries(doc.components.schemas)) {
+      const nodes = [[`#/components/schemas/${name}`, schema], ...Object.entries(schema.properties ?? {}).map(([k, v]) => [`#/components/schemas/${name}/properties/${k}`, v])];
+      for (const [pointer, node] of nodes) {
+        if ('x-free-text' in node || 'x-free-text-from' in node) {
+          markers += 1;
+          assert.ok(registered.has(`${contract}:${pointer}`), `${contract}:${pointer} carries a marker but is not registered`);
+        }
+      }
+    }
+  }
+  assert.ok(markers > 0);
   assert.equal(pointers.length, register.entries.reduce((n, e) => n + e.contract_paths.length, 0));
 });

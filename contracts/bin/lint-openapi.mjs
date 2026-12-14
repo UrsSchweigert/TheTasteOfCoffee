@@ -17,7 +17,7 @@ try {
     ...checkFreeTextRegister(loadRegister(), { openapi: app, admin: loadAdminOpenApi() }, { checkFiles: false }),
   ];
 } catch (error) {
-  problems = [`cannot read openapi.yaml: ${error.message}`];
+  problems = [`cannot read openapi.yaml, admin.openapi.yaml or free-text-exceptions.json: ${error.message}`];
 }
 if (problems.length > 0) {
   console.error('openapi lint: FAILED');
