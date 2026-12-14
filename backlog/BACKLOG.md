@@ -9357,7 +9357,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
 - note (2026-12-09): the per-user cap changed from answer counts (recommended 30, trial 10) to coaching credits at the owner's request; the earlier recommendation is void.
 
 ### M15-T4 Contract: the coach routes, credits, the answer form and both consent fields
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M15-T3, M12-T20
@@ -9405,6 +9405,8 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - Order of checks before any model call: token (user id from it only), switch, error brake, paid or trial entitlement, consent, validation (including the picture rules, should a picture field ever exist: refused before any other work), lock and spacing, 3-minute window, day limit, month allowance, global cap; one test per refusal showing no model call and no credit charged.
   - The answer is returned and never written to the table, a bucket or a log (the one exception is the session record of M15-T19, only with `consent.coach_review`); `Cache-Control: no-store`; the log line holds outcome, token counts and duration without a user id. `not_coffee` returns the topic without text.
   - `consent.ai_coach` and `consent.coach_review` are stored with the profile and are in the export (the flags, not any record). `GET /coach/status` reflects switch, brake, entitlement and credits left this month.
+  - `PUT /profile` without `ai_coach` or `coach_review` keeps the stored value (test); `coach_review` set to false deletes the review records (M15-T19).
+  - Note: `unusable_answer` also covers a failed or timed-out model call (intended). A 429 may also come without a `CoachError` body (an API Gateway throttle); the app reads it as busy, try later.
 
 ### M15-T8 Infra: the coach function, model permission, alarm and the review store's access
 - status: todo

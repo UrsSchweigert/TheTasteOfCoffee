@@ -3763,7 +3763,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   },
   "Consent": {
     "properties": {
-      "contribute_to_aggregates": {}
+      "contribute_to_aggregates": {},
+      "ai_coach": {},
+      "coach_review": {}
     }
   },
   "ProfileInput": {
@@ -4085,6 +4087,129 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
         "items": {
           "ref": "TutorialMethod"
         }
+      }
+    }
+  },
+  "DialinChange": {},
+  "DialinDirection": {},
+  "CoachTopic": {},
+  "CoachErrorCode": {},
+  "Criterion": {
+    "list": "criteria"
+  },
+  "IntensityDimension": {
+    "list": "intensity_dimensions"
+  },
+  "CoachCriterionReading": {
+    "properties": {
+      "criterion": {
+        "ref": "Criterion"
+      },
+      "direction": {
+        "ref": "DialinDirection"
+      },
+      "score": {
+        "ref": "Score"
+      }
+    }
+  },
+  "CoachIntensityReading": {
+    "properties": {
+      "dimension": {
+        "ref": "IntensityDimension"
+      },
+      "direction": {
+        "ref": "DialinDirection"
+      }
+    }
+  },
+  "DaysSinceRoast": {},
+  "CoachExplanationRequest": {
+    "properties": {
+      "vocabulary_version": {
+        "ref": "VocabularyVersion"
+      },
+      "language": {
+        "ref": "Locale"
+      },
+      "parameters": {
+        "ref": "BrewParameters"
+      },
+      "criteria": {
+        "items": {
+          "ref": "CoachCriterionReading"
+        }
+      },
+      "intensities": {
+        "items": {
+          "ref": "CoachIntensityReading"
+        }
+      },
+      "change_ids": {
+        "items": {
+          "ref": "DialinChange"
+        }
+      },
+      "roast_level": {
+        "ref": "RoastLevel"
+      },
+      "process": {
+        "ref": "Process"
+      },
+      "origin": {
+        "ref": "Origin"
+      },
+      "days_since_roast": {
+        "ref": "DaysSinceRoast"
+      }
+    }
+  },
+  "CoachAnswerText": {},
+  "CoachCreditsLeft": {},
+  "CoachCreditsAllowance": {},
+  "CoachExplanation": {
+    "properties": {
+      "topic": {
+        "ref": "CoachTopic"
+      },
+      "change_ids": {
+        "items": {
+          "ref": "DialinChange"
+        }
+      },
+      "text": {
+        "ref": "CoachAnswerText"
+      },
+      "language": {
+        "ref": "Locale"
+      },
+      "credits_left_this_month": {
+        "ref": "CoachCreditsLeft"
+      },
+      "credits_allowance_this_month": {
+        "ref": "CoachCreditsAllowance"
+      }
+    }
+  },
+  "CoachStatus": {
+    "properties": {
+      "available": {},
+      "credits_left_this_month": {
+        "ref": "CoachCreditsLeft"
+      },
+      "credits_allowance_this_month": {
+        "ref": "CoachCreditsAllowance"
+      }
+    }
+  },
+  "CoachRetryAfterSeconds": {},
+  "CoachError": {
+    "properties": {
+      "code": {
+        "ref": "CoachErrorCode"
+      },
+      "retry_after_seconds": {
+        "ref": "CoachRetryAfterSeconds"
       }
     }
   }

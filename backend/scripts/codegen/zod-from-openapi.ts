@@ -14,7 +14,7 @@
 //                       ajv does) | format date, date-time (real calendar checks in
 //                       src/contract/formats.ts) | minLength, maxLength (code points)
 //                       | response-only free text: `x-free-text-from: open_food_facts`,
-//                       `coffeedb` or `curated` with `readOnly: true` and `maxLength`
+//                       `coffeedb`, `curated`, `tutorial` or `model_generated` (the AI coach's answer, ADR 0078) with `readOnly: true` and `maxLength`
 //                       (ADR 0005, ADR 0053, ADR 0069), emitted as a
 //                       string bounded in code points | request-only free text: the
 //                       feedback message, `x-free-text: feedback` with `maxLength` 1000
@@ -74,7 +74,7 @@ const ANNOTATIONS = new Set([
 
 /** The sources of response-only free text (contracts/lib/openapi.mjs, FREE_TEXT_SOURCES). */
 const FREE_TEXT_KEYWORD = 'x-free-text-from';
-const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'pack_reading']);
+const FREE_TEXT_SOURCES: ReadonlySet<unknown> = new Set(['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'pack_reading', 'model_generated']);
 /**
  * Request-only typed text, by marker, with the lengths it may have
  * (contracts/lib/openapi.mjs, TYPED_TEXT_FIELDS): the feedback message and the

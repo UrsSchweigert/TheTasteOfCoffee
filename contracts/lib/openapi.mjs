@@ -63,8 +63,12 @@ export const FREE_TEXT_KEYWORD = 'x-free-text-from';
 // an admin. Only on the fields of CURATED_PUBLISHED_TEXT (checkCuratedText).
 // `tutorial` since 0.34.0 (M10-T12, ADR 0092): a tutorial step text the operator wrote on the admin page.
 // Only on TUTORIAL_TEXT (checkTutorialTexts).
-export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated', 'tutorial'];
+// `model_generated` since 0.35.0 (M15-T4, ADR 0078 addendum section 4): the AI coach's answer text, written by
+// the model on the server. Only on COACH_TEXT (checkCoachText), at most COACH_TEXT_MAX_LENGTH characters.
+export const FREE_TEXT_SOURCES = ['open_food_facts', 'coffeedb', 'curated', 'tutorial', 'model_generated'];
 export const FREE_TEXT_MAX_LENGTH = 200;
+/** The limit of the coach's answer text (ADR 0078 point 6 and the addendum, section 4). */
+export const COACH_TEXT_MAX_LENGTH = 600;
 /**
  * The one response-only text longer than FREE_TEXT_MAX_LENGTH (since 0.28.0,
  * ADR 0076): the roaster's description of one catalogue coffee. Everything
@@ -73,6 +77,7 @@ export const FREE_TEXT_MAX_LENGTH = 200;
  */
 export const LONG_FREE_TEXT = { schema: 'CatalogueCoffeeDetail', property: 'roaster_description', source: 'coffeedb', maxLength: 2000, route: '/catalogue_coffees/{catalogue_coffee_id}' };
 const LONG_FREE_TEXT_POINTER = `#/components/schemas/${LONG_FREE_TEXT.schema}/properties/${LONG_FREE_TEXT.property}`;
+const COACH_TEXT_POINTER = '#/components/schemas/CoachAnswerText';
 /**
  * Response-only values that are not free text (ADR 0053 point 3): a roaster's
  * country code is served so the app can show the system's localised region
@@ -195,6 +200,14 @@ export const API_ENUMS = {
   top_recipes_status: ['ok', 'not_enough_ratings', 'not_available'],
   // The review state of a trusted contributor's submission (ADR 0069 point 5).
   contribution_state: ['pending', 'accepted', 'rejected'],
+  // The AI coach (M15-T4, ADR 0078). The topic of an answer (addendum section 6).
+  coach_topic: ['preparation', 'process', 'tasting', 'not_coffee'],
+  // Why a coach request got no answer. One code each; none says which global reason applied (addendum section 5).
+  coach_error_code: ['not_entitled', 'no_consent', 'busy', 'short_window_limit', 'day_limit', 'allowance_used_up', 'not_available', 'unusable_answer'],
+  // The change ids of contracts/reference/dialin.v1.json; test/coach.test.mjs pins this list to that file.
+  dialin_change: ['grind_finer', 'grind_coarser', 'water_hotter', 'water_cooler', 'time_longer', 'time_shorter', 'dose_more', 'dose_less'],
+  // Which way a criterion was rated off, the direction ids of dialin.v1.json (pinned the same way).
+  dialin_direction: ['too_high', 'too_low'],
 };
 
 /**
@@ -501,7 +514,8 @@ export function lintSchemas(doc, typedText = TYPED_TEXT_FIELDS, freeTextSources 
           if (hasEnum || hasPattern || hasFormat || 'contentMediaType' in schema) {
             add(path, `${FREE_TEXT_KEYWORD} is only for a string without enum, pattern, format or contentMediaType`);
           }
-          const longest = pointerOf(path) === LONG_FREE_TEXT_POINTER ? LONG_FREE_TEXT.maxLength : FREE_TEXT_MAX_LENGTH;
+          const longest = pointerOf(path) === LONG_FREE_TEXT_POINTER ? LONG_FREE_TEXT.maxLength
+            : pointerOf(path) === COACH_TEXT_POINTER && source === 'model_generated' ? COACH_TEXT_MAX_LENGTH : FREE_TEXT_MAX_LENGTH;
           if (!Number.isInteger(schema.maxLength) || schema.maxLength < 1 || schema.maxLength > longest) {
             add(path, `free text needs a maxLength from 1 to ${longest}`);
           }
@@ -2082,6 +2096,92 @@ export function checkTutorialTexts(doc, maxLength = loadTutorialMaxLength()) {
   return [...new Set(problems)];
 }
 
+/**
+ * 6. The AI coach's answer text (ADR 0078 and its addendum of 2026-12-09, section 4; M15-T4, since 0.35.0):
+ *    written by the model on the server from ids and numbers, response only. It is the string schema
+ *    CoachAnswerText, marked `x-free-text-from: model_generated`, readOnly, at most COACH_TEXT_MAX_LENGTH
+ *    characters. It is referenced only by CoachExplanation.text, and only the answer of POST /coach/explanations
+ *    reaches it (no request, no other response, no component response). The marker value and a property
+ *    called `text` on CoachExplanation only exist there. checkCoachText fails on a copy where any of this is
+ *    different. The generic rules of lintSchemas (readOnly, bounded maxLength) and findRequestFreeText
+ *    (nothing a request reaches) apply as well.
+ */
+export const COACH_TEXT = {
+  schema: 'CoachAnswerText',
+  source: 'model_generated',
+  holder: 'CoachExplanation',
+  property: 'text',
+  route: '/coach/explanations',
+  method: 'post',
+  operationId: 'postCoachExplanation',
+};
+
+export function checkCoachText(doc) {
+  const problems = [];
+  const { schema: name, source, holder, property, route, method: routeMethod, operationId } = COACH_TEXT;
+  const own = `#/components/schemas/${name}`;
+  const holderPath = `#/components/schemas/${holder}`;
+  const node = doc?.components?.schemas?.[name];
+  const expected = { type: 'string', minLength: 1, maxLength: COACH_TEXT_MAX_LENGTH, readOnly: true, [FREE_TEXT_KEYWORD]: source };
+  if (!isMap(node) || Object.entries(expected).some(([key, value]) => node[key] !== value) ||
+      Object.keys(node).some((key) => key !== 'description' && !(key in expected))) {
+    problems.push(`${own}: must be a string with ${JSON.stringify(expected)}`);
+  }
+  const holderSchema = doc?.components?.schemas?.[holder];
+  const child = holderSchema?.properties?.[property];
+  if (!isMap(child) || child.$ref !== SCHEMAS_PREFIX + name || Object.keys(child).some((key) => !['$ref', 'description'].includes(key))) {
+    problems.push(`${holderPath}/properties/${property}: must be exactly a $ref to ${own}`);
+  }
+  if ((holderSchema?.required ?? []).includes(property)) problems.push(`${holderPath}: ${property} must stay optional (absent when the topic is not_coffee)`);
+  const walk = (value, path) => {
+    if (Array.isArray(value)) value.forEach((item, i) => walk(item, [...path, i]));
+    if (!isMap(value)) return;
+    const at = pointerOf(path);
+    if (value[FREE_TEXT_KEYWORD] === source && at !== own) problems.push(`${at}: ${FREE_TEXT_KEYWORD}: ${source} is only allowed on ${own}`);
+    if (value.$ref === SCHEMAS_PREFIX + name && at !== `${holderPath}/properties/${property}`) {
+      problems.push(`${at}: ${name} is referenced only by ${holder}.${property}`);
+    }
+    for (const [key, item] of Object.entries(value)) walk(item, [...path, key]);
+  };
+  walk(doc, []);
+  // Only the answer of POST /coach/explanations reaches the text.
+  const reaches = (start) => {
+    const seen = new Set();
+    let found = false;
+    const visit = (value) => {
+      if (Array.isArray(value)) value.forEach(visit);
+      else if (isMap(value)) {
+        for (const [key, item] of Object.entries(value)) {
+          if (key === '$ref' && typeof item === 'string') {
+            if (item === SCHEMAS_PREFIX + name) found = true;
+            if (seen.has(item)) continue;
+            seen.add(item);
+            const target = resolveRef(doc, item);
+            if (target !== undefined) visit(target);
+          } else visit(item);
+        }
+      }
+    };
+    visit(start);
+    return found;
+  };
+  for (const [path, item] of Object.entries(isMap(doc?.paths) ? doc.paths : {})) {
+    for (const method of HTTP_METHODS) {
+      const op = item?.[method];
+      if (!isMap(op)) continue;
+      const allowed = path === route && method === routeMethod && op.operationId === operationId;
+      if (!allowed && reaches(op)) problems.push(`${method.toUpperCase()} ${path}: reaches ${name}; only ${routeMethod.toUpperCase()} ${route} (${operationId}) may return it`);
+      if (allowed) {
+        if (reaches(op.requestBody) || reaches(op.parameters)) problems.push(`${method.toUpperCase()} ${path}: a request reaches ${name}`);
+      }
+    }
+  }
+  for (const [responseName, value] of Object.entries(isMap(doc?.components?.responses) ? doc.components.responses : {})) {
+    if (reaches(value)) problems.push(`components.responses.${responseName}: reaches ${name}`);
+  }
+  return [...new Set(problems)];
+}
+
 /** All checks together, as used by bin/lint-openapi.mjs. */
 export function checkOpenApi(doc, context) {
   const problems = [
@@ -2095,6 +2195,7 @@ export function checkOpenApi(doc, context) {
     ...checkCuratedText(doc),
     ...checkRoasterDescription(doc),
     ...checkTutorialTexts(doc),
+    ...checkCoachText(doc),
     ...findIdentityFields(doc),
     ...findAggregateCounters(doc),
     ...checkVocabularyBindings(doc, context),

@@ -9,6 +9,9 @@
 # - contracts/openapi.yaml must not contain a string without enum, pattern
 #   or format (plus the other API lint rules, see contracts/README.md).
 #   This needs Node 22 and `npm ci` in contracts/.
+#   Response-only text carries `x-free-text-from: <source>`; the AI coach's answer
+#   (ADR 0078 addendum, 0.35.0) is `model_generated`: readOnly, at most 600
+#   characters, only on CoachAnswerText, never reachable from a request (lint-openapi).
 # - contracts/admin.openapi.yaml (the operator API, ADR 0048) follows the same
 #   rules; its free text is the read-only feedback message marked
 #   `x-free-text: feedback` and the curated name and maker an admin types

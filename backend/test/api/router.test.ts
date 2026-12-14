@@ -43,6 +43,9 @@ const CONTRACT_ONLY_PATHS: string[] = [
   '/contributions',
   '/contributions/{contribution_id}',
   '/contributions/{contribution_id}/photos',
+  // M15-T4 (ADR 0078): the coach routes wait for M15-T7.
+  '/coach/explanations',
+  '/coach/status',
 ];
 
 describe('routes', () => {

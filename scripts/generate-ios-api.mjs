@@ -201,6 +201,15 @@ export function describeOperations(doc, excluded = EXCLUDED_OPERATIONS) {
         })
         .sort((a, b) => a - b);
 
+      // An error response with a JSON body (the coach refusals, M15-T4) is a type too: the app reads its code.
+      const errorSchemas = [];
+      for (const status of errorStatuses) {
+        const response = op.responses[String(status)];
+        const resolved = response?.$ref !== undefined ? resolveRef(doc, response.$ref) : response;
+        const schemaRef = resolved?.content?.[JSON_MEDIA_TYPE]?.schema?.$ref;
+        if (schemaRef !== undefined && !errorSchemas.includes(refName(schemaRef))) errorSchemas.push(refName(schemaRef));
+      }
+
       const parameterSchemas = [];
       for (const parameter of op.parameters ?? []) {
         const resolved = parameter.$ref !== undefined ? resolveRef(doc, parameter.$ref) : parameter;
@@ -218,6 +227,7 @@ export function describeOperations(doc, excluded = EXCLUDED_OPERATIONS) {
         responseSchema,
         responseContentType,
         errorStatuses,
+        errorSchemas,
         parameterSchemas,
       });
     }
@@ -485,7 +495,7 @@ export function describeApi(
   { excluded = EXCLUDED_OPERATIONS, groups = EXCLUSIVE_GROUPS, serverChecked = SERVER_CHECKED_EXCLUSIONS, ahead = false } = {},
 ) {
   const operations = describeOperations(doc, excluded);
-  const roots = operations.flatMap((op) => [op.requestSchema, op.responseSchema, ...op.parameterSchemas]).filter(Boolean);
+  const roots = operations.flatMap((op) => [op.requestSchema, op.responseSchema, ...op.errorSchemas, ...op.parameterSchemas]).filter(Boolean);
   const names = reachableSchemas(doc, roots);
   const lists = vocabularyLists(vocabularyFiles);
   const kinds = classifyComponents(doc, names, lists, ahead);

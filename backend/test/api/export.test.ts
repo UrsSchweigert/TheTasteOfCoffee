@@ -43,7 +43,7 @@ function parseCsv(text: string): string[][] {
 const PARAMETERS = ['method', 'dose_dg', 'water_g', 'water_temp_c', 'water_temp_special', 'brew_time_s', 'grind_normalised', 'grinder', 'grind_setting', 'water_type', 'milk', 'machine_strength', 'machine_amount'];
 const CRITERIA = ['aroma', 'flavour', 'aftertaste', 'acidity', 'body', 'sweetness', 'balance', 'overall'];
 const ORACLE: Record<string, Record<string, string>> = {
-  profile: { locale: 'locale', contribute_to_aggregates: 'consent.contribute_to_aggregates' },
+  profile: { locale: 'locale', contribute_to_aggregates: 'consent.contribute_to_aggregates', ai_coach: 'consent.ai_coach', coach_review: 'consent.coach_review' },
   shelf_entry: {
     shelf_entry_id: 'shelf_entry_id',
     ...Object.fromEntries(['vocabulary_version', 'bean_id', 'purchase_date', 'roast_date', 'bag_size', 'price_band', 'finished', 'position'].map((f) => [f, `values.${f}`])),

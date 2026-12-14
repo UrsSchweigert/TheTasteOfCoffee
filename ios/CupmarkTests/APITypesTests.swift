@@ -194,6 +194,38 @@ final class APITypesTests: XCTestCase {
             steps: [tutorialStep]
         )
         let tutorials = API.Tutorials(available: true, contractVersion: 1, revision: 5, methods: [tutorialMethod])
+        // The AI coach (contract 0.35.0, M15-T4): ids and numbers in, the fixed answer form out.
+        let coachCriterion = API.CoachCriterionReading(
+            criterion: try first(Vocabulary.Criterion.self),
+            direction: try XCTUnwrap(API.DialinDirection.allCases.first),
+            score: 2.5
+        )
+        let coachIntensity = API.CoachIntensityReading(
+            dimension: try first(Vocabulary.IntensityDimension.self),
+            direction: try XCTUnwrap(API.DialinDirection.allCases.last)
+        )
+        let coachRequest = API.CoachExplanationRequest(
+            vocabularyVersion: Vocabulary.version,
+            language: .en,
+            parameters: API.BrewParameters(method: try first(Vocabulary.Method.self)),
+            criteria: [coachCriterion],
+            intensities: [coachIntensity],
+            changeIds: [try XCTUnwrap(API.DialinChange.allCases.first)],
+            roastLevel: try first(Vocabulary.RoastLevel.self),
+            process: try first(Vocabulary.Process.self),
+            origin: try first(Vocabulary.Origin.self),
+            daysSinceRoast: 12
+        )
+        let coachAnswer = API.CoachExplanation(
+            topic: try XCTUnwrap(API.CoachTopic.allCases.first),
+            changeIds: [try XCTUnwrap(API.DialinChange.allCases.first)],
+            text: "A finer grind slows the water down.",
+            language: .en,
+            creditsLeftThisMonth: 497,
+            creditsAllowanceThisMonth: 500
+        )
+        let coachStatus = API.CoachStatus(available: true, creditsLeftThisMonth: 150, creditsAllowanceThisMonth: 150)
+        let coachError = API.CoachError(code: try XCTUnwrap(API.CoachErrorCode.allCases.first), retryAfterSeconds: 10)
         let coffeeUrl = "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
         let coffee = API.CatalogueCoffee(
             catalogueCoffeeId: id(9),
@@ -253,7 +285,7 @@ final class APITypesTests: XCTestCase {
         let brewPage = API.BrewPage(items: [brew, brew], nextCursor: "page_3")
         let recipe = try makeRecipe()
         let recipePage = API.RecipePage(items: [recipe], nextCursor: "page_4")
-        let consent = API.Consent(contributeToAggregates: true)
+        let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false)
         let locale = try XCTUnwrap(VocabularyLanguage.allCases.first)
         let subscription = try API.Subscription(
             productId: XCTUnwrap(API.SubscriptionProduct.allCases.first),
@@ -408,6 +440,12 @@ final class APITypesTests: XCTestCase {
         all.append(tutorialStep)
         all.append(tutorialMethod)
         all.append(tutorials)
+        all.append(coachCriterion)
+        all.append(coachIntensity)
+        all.append(coachRequest)
+        all.append(coachAnswer)
+        all.append(coachStatus)
+        all.append(coachError)
         all.append(coffee)
         all.append(coffeePage)
         all.append(dailyItem)
@@ -507,6 +545,8 @@ final class APITypesTests: XCTestCase {
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
             API.TutorialStep.self, API.TutorialMethod.self, API.Tutorials.self,
+            API.CoachCriterionReading.self, API.CoachIntensityReading.self, API.CoachExplanationRequest.self,
+            API.CoachExplanation.self, API.CoachStatus.self, API.CoachError.self,
             API.CatalogueCoffee.self, API.CatalogueCoffeePage.self, API.CatalogueCoffeeDetail.self,
             API.CatalogueDailyItem.self, API.CatalogueDaily.self, API.HighlightLookCandidate.self, API.LookResultReport.self,
             API.BeanCurated.self, API.CuratedMaker.self, API.CuratedMakerPage.self, API.CuratedCoffeePage.self,
@@ -741,6 +781,26 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.SubscriptionSource.allCases.map(\.rawValue), ["apple_transaction"])
         XCTAssertEqual(API.Endpoint.postSubscriptionTransaction.responseSchema, "Entitlement")
         XCTAssertEqual(API.Endpoint.postSubscriptionTransaction.documentedErrorStatuses, [400, 401, 409, 429])
+    }
+
+    func testTheCoachContractIsTheOneOfTheAddendum() {
+        // M15-T4 (ADR 0078): closed lists, the two routes and the optional consent flags.
+        XCTAssertEqual(API.CoachTopic.allCases.map(\.rawValue), ["preparation", "process", "tasting", "not_coffee"])
+        XCTAssertEqual(API.DialinDirection.allCases.map(\.rawValue), ["too_high", "too_low"])
+        XCTAssertEqual(API.CoachErrorCode.allCases.count, 8)
+        XCTAssertEqual(API.Endpoint.postCoachExplanation.path, "/coach/explanations")
+        XCTAssertEqual(API.Endpoint.postCoachExplanation.requestSchema, "CoachExplanationRequest")
+        XCTAssertEqual(API.Endpoint.postCoachExplanation.responseSchema, "CoachExplanation")
+        XCTAssertEqual(API.Endpoint.getCoachStatus.responseSchema, "CoachStatus")
+        XCTAssertEqual(API.Schemas.properties["Consent"], ["ai_coach", "coach_review", "contribute_to_aggregates"])
+        XCTAssertNil(API.Schemas.properties["CoachExplanationRequest"]?.first { ["user_id", "brew_id", "bean_id", "picture"].contains($0) })
+    }
+
+    func testAnOlderConsentWithoutTheCoachFlagsStillDecodesAndEncodesWithoutThem() throws {
+        let consent = try JSONDecoder().decode(API.Consent.self, from: Data(#"{"contribute_to_aggregates":true}"#.utf8))
+        XCTAssertNil(consent.aiCoach)
+        XCTAssertNil(consent.coachReview)
+        XCTAssertEqual(Set(try jsonObject(consent).keys), ["contribute_to_aggregates"])
     }
 
     // MARK: - The roaster on a bean (M7-T3, ADR 0053)

@@ -51,6 +51,7 @@ export const AUDIT_VERSION = 6;
 
 /** The marker of the one free-text field, and where it may sit (ADR 0043, ADR 0048 point 10). */
 export const ADMIN_FREE_TEXT_KEYWORD = 'x-free-text';
+const MODEL_GENERATED_SOURCE = 'model_generated';
 export const ADMIN_FREE_TEXT_VALUE = 'feedback';
 export const ADMIN_FREE_TEXT_MAX_LENGTH = 1000;
 export const FEEDBACK_SCHEMA = 'FeedbackItem';
@@ -868,7 +869,17 @@ export function lintAdminSchemas(doc) {
   // The typed curated text: lintSchemas' own table, with the admin's schemas.
   const typedText = Object.fromEntries(ADMIN_CURATED_TEXT.map((f) => [SCHEMAS_PREFIX + f.schema, { marker: CURATED_MARKER, maxLength: f.maxLength, label: 'curated text' }]));
   typedText[SCHEMAS_PREFIX + ADMIN_TUTORIAL_TEXT.schema] = { marker: TUTORIAL_MARKER, maxLength: ADMIN_TUTORIAL_TEXT.maxLength, label: 'tutorial text' };
-  return lintSchemas(copy, typedText, [...FREE_TEXT_SOURCES, ADMIN_PACK_READING_SOURCE]);
+  // `model_generated` (the AI coach's answer, app contract 0.35.0) is not accepted here by accident: M15-T20 adds its own placement check (at most 600).
+  const modelProblems = [];
+  const findModel = (node, path) => {
+    if (Array.isArray(node)) node.forEach((child, i) => findModel(child, `${path}/${i}`));
+    else if (node !== null && typeof node === 'object') {
+      if (node[FREE_TEXT_KEYWORD] === MODEL_GENERATED_SOURCE) modelProblems.push(`${path}: ${FREE_TEXT_KEYWORD}: ${MODEL_GENERATED_SOURCE} is not allowed in the admin contract yet (M15-T20 adds its own placement check)`);
+      for (const [key, child] of Object.entries(node)) findModel(child, `${path}/${key}`);
+    }
+  };
+  findModel(copy, '#');
+  return [...modelProblems, ...lintSchemas(copy, typedText, [...FREE_TEXT_SOURCES.filter((source) => source !== MODEL_GENERATED_SOURCE), ADMIN_PACK_READING_SOURCE])];
 }
 
 /**
