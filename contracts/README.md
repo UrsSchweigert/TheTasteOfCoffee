@@ -604,6 +604,10 @@ What is in it: the nine exceptions of invariant 1 (feedback message, private not
 
 `lib/free-text-register.mjs` (`checkFreeTextRegister`, also run by `bin/lint-openapi.mjs` and so by `scripts/check-no-free-text.sh`) and `test/free-text-register.test.mjs` fail when a string schema without `enum`, `pattern` or `format` (the raw bodies of binary responses excepted) in either contract is in no entry, when an entry path matches no such string in the contract it names, when a path is listed twice, when a `max_length` or an entry's `limit.max_characters` differs from the contract, when a listed file or ADR does not exist, and when one of the nine exceptions has no entry. A path is `#/components/schemas/<Schema>` or `#/components/schemas/<Schema>/properties/<name>` only (the schema pattern accepts nothing else); a free-text string in another shape (nested, inside `items`, or inline in a path) must first be moved into a component schema or a direct property, or the pattern widened in the same change. A new free-text field is therefore a register entry in the same change as its marker. The register adds no API field; the lints of `lib/openapi.mjs` and `lib/admin.mjs` still decide how a marked field must look.
 
+### 503 on postPlacementEvents (M19-T87, review of M19-T24; API 0.40.0; no field changed, nothing removed)
+
+`postPlacementEvents` lists a `503` with no body: a counter write that still conflicted after the repository's attempts (the batch is dropped, nothing counted), and an invalid `PLACEMENT_DAILY_CAP` setting (fails closed before any write; answered since M4-T16). Documentation of the existing behaviour (`backend/src/api/router.ts`); a minor version, no field changes.
+
 ### Withdrawing a published tutorial picture: admin 0.11.0, audit/v7 (M10-T26a, ADR 0092 points 5 and 7)
 
 `audit/v7/audit.json` is v6 with one id appended (v6 stays, a test pins its hash): decision `tutorial_picture_withdrawn`. The admin contract binds `audit/v7`.

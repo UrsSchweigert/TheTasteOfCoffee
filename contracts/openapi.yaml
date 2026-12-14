@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.39.0
+  version: 0.40.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -58,7 +58,8 @@ info:
     It is set on getBeanCommunity (one exception: a free user who has rated a brew of that bean is let through
     and gets the overall_only answer), getBeanTopRecipes, listRankings, getCatalogueDaily,
     putCatalogueCoffeeLookResult, postCoachExplanation and getCoachStatus. Since 0.39.0 (M19-T19) every
-    free-text string of this file is listed in contracts/free-text-exceptions.json; no field changed. Rules
+    free-text string of this file is listed in contracts/free-text-exceptions.json; no field changed. Since 0.40.0
+    (M19-T87) postPlacementEvents lists a 503 with no body; no field changed. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -1748,7 +1749,11 @@ paths:
         and no time finer than the UTC day. At most 20 items per request; an
         item is a placement id and an event id, never a count. A placement id
         the operator has not registered is accepted and ignored. The answer
-        has no body, and no route returns counters to an app user.
+        has no body, and no route returns counters to an app user. 503 (no
+        body) when a counter write still conflicted with another one after the
+        server's repeated attempts (the batch is dropped and nothing is
+        counted; sending it again is safe), or when the server's placement cap
+        setting is invalid (it fails closed before anything is written).
       requestBody:
         required: true
         content:
@@ -1764,6 +1769,11 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: >-
+            No body. A counter write still conflicted after the server's repeated
+            attempts, or the placement cap setting is invalid. Nothing was
+            counted; the app may send the batch again later.
 
   /health:
     get:
