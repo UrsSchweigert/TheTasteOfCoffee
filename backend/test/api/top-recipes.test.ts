@@ -193,7 +193,7 @@ describe('the status and the parts', () => {
   });
 });
 
-describe('the query (400 before anything is read)', () => {
+describe('the query (400 before any aggregate is read)', () => {
   it.each([
     ['no method', PATH],
     ['an empty method', `${PATH}?method=`],
@@ -212,7 +212,8 @@ describe('the query (400 before anything is read)', () => {
     expect(response.status).toBe(400);
     expect(response.result.body).toBeUndefined();
     expect(w.table.getCalls).toBe(0);
-    expect(w.store.calls).toEqual([]);
+    // Only the central paid check has read anything: the profile.
+    expect(w.store.calls).toEqual(['getProfileRecord']);
   });
 
   it('a body is 400, and a malformed bean id is 400', async () => {
@@ -284,7 +285,8 @@ describe('entitlement: paid only, no give-to-get (ADR 0046, ADR 0047 point 10)',
     w.entitle('free');
     w.put(top(30, { ratio: 12, temp: 12 }));
     expect((await w.get({ headers: { 'x-entitlement': 'subscribed' } })).status).toBe(403);
-    expect((await w.get({}, `${PATH}?method=v60&entitlement=subscribed`)).status).toBe(400);
+    // The central paid check runs first (M19-T18): a free caller never gets as far as the query check.
+    expect((await w.get({}, `${PATH}?method=v60&entitlement=subscribed`)).status).toBe(403);
   });
 
   it('the 403 is the same whatever the bean holds (no item, 4 raters, 40 raters, a stale item)', async () => {
@@ -309,19 +311,19 @@ describe('entitlement: paid only, no give-to-get (ADR 0046, ADR 0047 point 10)',
   });
 });
 
-describe('404 before the entitlement', () => {
+describe('the entitlement before the 404 (M19-T18)', () => {
   it.each<[string, () => World, string]>([
     ['an unknown bean', () => world(), `/beans/${UNKNOWN}/recipes/top?method=v60`],
     ['a rejected bean', () => world({ status: 'rejected' }), `${PATH}?method=v60`],
-  ])('%s is 404 with no body for a paid and a free caller, before the profile or any aggregate is read', async (_name, make, path) => {
+  ])('%s is 404 with no body for a paid caller and 403 for a free one, before any aggregate is read', async (_name, make, path) => {
     for (const state of ['trial', 'free'] as const) {
       const w = make();
       w.entitle(state);
       w.put(top(30, { ratio: 12, temp: 12 }));
       const response = await w.get({}, path);
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(state === 'trial' ? 404 : 403);
       expect(response.result.body).toBeUndefined();
-      expect(w.store.calls).toEqual(['getBean']);
+      expect(w.store.calls).toEqual(state === 'trial' ? ['getProfileRecord', 'getBean'] : ['getProfileRecord']);
       expect(w.table.getCalls).toBe(0);
     }
   });
@@ -358,7 +360,7 @@ describe('failures', () => {
     const response = await w.get();
     expect(response.status).toBe(500);
     expect(response.result.body).toBeUndefined();
-    expect(w.store.calls).toEqual([]);
+    expect(w.store.calls).toEqual(['getProfileRecord']);
     expect(w.logs.at(-1)?.error).toBe('AggregatesUnavailable');
   });
 });
@@ -375,9 +377,18 @@ describe('one read path (ADR 0035 point 10)', () => {
     for (const specifier of imports) expect(specifier).not.toMatch(/@aws-sdk|repository\/(keys|table|repository|aggregate-|scan|existing-aggregates)|aggregation\//);
     expect(code).not.toMatch(/AGG#|aggregateTopKey|GetCommand|QueryCommand|DynamoDB|tableName|decodeStored/);
     expect(code.match(/\.readTopRecipes\(/g)).toHaveLength(1);
-    // The paid check comes before the read.
-    expect(code.indexOf('requirePaid(')).toBeGreaterThan(0);
-    expect(code.indexOf('requirePaid(')).toBeLessThan(code.indexOf('.readTopRecipes('));
+  });
+
+  it('the paid check is the router’s: a free user gets 403 before the bean, the aggregate or any read (behaviour, M19-T18)', async () => {
+    const w = world();
+    w.entitle('free');
+    w.put(top(30, { ratio: 12, temp: 12 }));
+    const response = await w.get();
+    expect(response.status).toBe(403);
+    expect(response.result.body).toBeUndefined();
+    expect(w.store.calls).toEqual(['getProfileRecord']);
+    expect(w.table.getCalls).toBe(0);
+    expect(code).not.toMatch(/requirePaid/);
   });
 
   it('the body is checked against the contract schema before it leaves', () => {

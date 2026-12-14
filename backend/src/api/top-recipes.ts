@@ -22,7 +22,6 @@
 // file, never a count, a rater number, a cut score or a bucket id. The body is
 // built field by field and checked against the contract schema; a body that
 // does not fit is a CorruptItemError (500).
-import type { UserId } from '../auth/user-id.ts';
 import { TopRecipesSchema } from '../generated/contract.ts';
 import type { Method, TopRecipes } from '../generated/contract.ts';
 import { MachineAmountSchema, MachineStrengthSchema, MethodSchema } from '../generated/contract.ts';
@@ -32,8 +31,6 @@ import { getBean } from './catalogue.ts';
 import type { CatalogueStore } from './catalogue.ts';
 import type { CommunityOutcome } from './community.ts';
 import { empty, json } from './http.ts';
-import { requirePaid } from './paid.ts';
-import type { ApiStore } from './resources.ts';
 
 /** The one read path of the top item (AggregateRepository.readTopRecipes). */
 export interface TopRecipesReader {
@@ -41,7 +38,7 @@ export interface TopRecipesReader {
 }
 
 /** What the route needs from the store: the bean and the profile (entitlement). */
-export type TopRecipesStore = Pick<ApiStore, 'getProfileRecord'> & Pick<CatalogueStore, 'getBean'>;
+export type TopRecipesStore = Pick<CatalogueStore, 'getBean'>;
 
 /** The query names this route accepts. */
 export const TOP_RECIPES_QUERY = ['method'] as const;
@@ -52,23 +49,18 @@ function answer(body: TopRecipes): CommunityOutcome {
   return { result: json(200, checked.data) };
 }
 
-/** GET /beans/{bean_id}/recipes/top for `user` (the token's subject) at `now`. Store and reader errors propagate (the router answers 500). */
+/** GET /beans/{bean_id}/recipes/top. Paid: the router's central check has run (route flag `paid`). Store and reader errors propagate (the router answers 500). */
 export async function getBeanTopRecipes(
   store: TopRecipesStore,
   reader: TopRecipesReader,
-  user: UserId,
   beanId: string,
   query: ReadonlyMap<string, string>,
-  now: Date,
 ): Promise<CommunityOutcome> {
   const method = MethodSchema.safeParse(query.get('method'));
   if (!method.success) return { result: empty(400) };
 
   const bean = await getBean(store, beanId);
   if (bean === undefined) return { result: empty(404) };
-
-  const denied = await requirePaid(store, user, now);
-  if (denied !== undefined) return denied;
 
   const read = await reader.readTopRecipes(beanId, method.data);
   if (read.kind === 'not_enough_raters') return answer({ status: 'not_enough_ratings' });

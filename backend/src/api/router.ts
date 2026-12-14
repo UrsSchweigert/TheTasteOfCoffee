@@ -140,7 +140,7 @@ import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.
 import { getCatalogueDaily } from './catalogue-daily.ts';
 import { LOOK_CANDIDATE_DEFAULT, LOOK_CANDIDATE_MAX } from '../coffeedb/daily.ts';
 import { putLookResult } from './look-result.ts';
-import { requirePaid } from './paid.ts';
+import { ENTITLEMENT_REQUIRED, requirePaid } from './paid.ts';
 import type { LookResultStore } from './look-result.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
 import { getTutorialPicture, getTutorials } from './tutorials.ts';
@@ -262,6 +262,11 @@ interface Call {
   /** Path parameters, already checked against the contract pattern. */
   readonly params: Readonly<Record<string, string>>;
   readonly deps: ApiDependencies;
+  /**
+   * True when the caller has paid access (trial or subscribed) or the route is not paid. False only when
+   * the route's `paidUnless` let a free caller in; the handler then serves the reduced answer.
+   */
+  readonly entitled: boolean;
 }
 
 /** What an operation returns: the response, and the error class name for the log if it failed. */
@@ -281,6 +286,19 @@ interface Route {
   /** The contract schema of each path parameter. */
   readonly parameters: Readonly<Record<string, z.ZodType<string>>>;
   readonly operation: string;
+  /**
+   * The paid tier (M19-T18): `createApi` checks the entitlement once, before the handler and before
+   * any read, and answers 403 entitlement_required for anyone else. Must equal the contract's
+   * `x-cupmark-entitlement: paid` (a test compares both ways). Handlers never call `requirePaid`.
+   */
+  readonly paid?: true;
+  /** An exception to `paid`: a free caller for whom this is true is let in, with `entitled` false on the call. */
+  readonly paidUnless?: (call: Omit<Call, 'entitled'>) => Promise<boolean>;
+  /**
+   * The coach routes only: the order of their checks (switch, brake, entitlement, consent, body) and
+   * their own 403 error body are fixed by the contract, so their handler decides the entitlement itself.
+   */
+  readonly paidInHandler?: true;
   readonly handle: (call: Call) => Promise<Outcome>;
 }
 
@@ -672,7 +690,8 @@ const pickFlowRoutes: Route[] = [
     segments: ['', 'catalogue_daily'],
     parameters: {},
     operation: 'getCatalogueDaily',
-    handle: async ({ event, user, deps }) => {
+    paid: true,
+    handle: async ({ event, deps }) => {
       const query = parseQuery(event, ['country_id', 'look_limit']);
       const rawCountry = query?.get('country_id');
       const country = rawCountry === undefined ? undefined : IdSchema.safeParse(rawCountry);
@@ -680,9 +699,7 @@ const pickFlowRoutes: Route[] = [
       const lookLimit = query === undefined ? undefined : parseLimit(query.get('look_limit'), LOOK_LIMIT_QUERY);
       if (query === undefined || country?.success === false || lookLimit === undefined || !hasNoBody(event)) return BAD_REQUEST;
       const now = (deps.now ?? defaultNow)();
-      // Paid since ADR 0093: the check comes before any lookup.
-      const denied = await requirePaid(deps.store, user, now);
-      if (denied !== undefined) return denied;
+      // Paid since ADR 0093: the router's central check has run before this.
       return pickFlowOutcome(() => getCatalogueDaily(deps.daily, deps.coffeeDb, now, country?.data, lookLimit));
     },
   },
@@ -691,12 +708,12 @@ const pickFlowRoutes: Route[] = [
     segments: ['', 'catalogue_coffees', '{catalogue_coffee_id}', 'look_result'],
     parameters: { catalogue_coffee_id: IdSchema },
     operation: 'putCatalogueCoffeeLookResult',
+    paid: true,
     handle: async ({ event, user, params, deps }) => {
       const body = noQuery(event) ? parseJsonBody(event, LookResultReportSchema) : undefined;
       if (body === undefined) return BAD_REQUEST;
       return pickFlowOutcome(() =>
         putLookResult(
-          deps.store,
           deps.lookReports,
           user,
           params.catalogue_coffee_id ?? '',
@@ -842,13 +859,16 @@ const communityRoutes: Route[] = [
     segments: ['', 'beans', '{bean_id}', 'community'],
     parameters: { bean_id: IdSchema },
     operation: 'getBeanCommunity',
-    handle: async ({ event, user, params, deps }) => {
+    paid: true,
+    // Give-to-get (ADR 0046): a free caller who logged a brew of this bean is let in and gets the overall only.
+    paidUnless: ({ user, params, deps }) => deps.store.hasRatedBrewOfBean(user, params.bean_id ?? ''),
+    handle: async ({ event, params, deps, entitled }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       // Fail closed: without the aggregate store nothing is answered.
       if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
       const reader = deps.aggregates;
       try {
-        return await getBeanCommunity(deps.store, reader, user, params.bean_id ?? '', (deps.now ?? defaultNow)());
+        return await getBeanCommunity(deps.store, reader, params.bean_id ?? '', entitled);
       } catch (error) {
         // CorruptItemError and any store failure: 500 with no body; the log has the class name only.
         return outcomeOf(error);
@@ -860,12 +880,13 @@ const communityRoutes: Route[] = [
     segments: ['', 'beans', '{bean_id}', 'recipes', 'top'],
     parameters: { bean_id: IdSchema },
     operation: 'getBeanTopRecipes',
-    handle: async ({ event, user, params, deps }) => {
+    paid: true,
+    handle: async ({ event, params, deps }) => {
       const query = parseQuery(event, TOP_RECIPES_QUERY);
       if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
       if (deps.aggregates === undefined) return { result: empty(500), error: 'AggregatesUnavailable' };
       try {
-        return await getBeanTopRecipes(deps.store, deps.aggregates, user, params.bean_id ?? '', query, (deps.now ?? defaultNow)());
+        return await getBeanTopRecipes(deps.store, deps.aggregates, params.bean_id ?? '', query);
       } catch (error) {
         return outcomeOf(error);
       }
@@ -880,6 +901,7 @@ const rankingRoutes: Route[] = [
     segments: ['', 'rankings'],
     parameters: {},
     operation: 'listRankings',
+    paid: true,
     handle: async ({ event, user, deps }) => {
       const query = parseQuery(event, RANKING_QUERY);
       if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
@@ -888,7 +910,7 @@ const rankingRoutes: Route[] = [
       const signer = await deps.cursorSigner();
       if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
       try {
-        return await listRankings(deps.store, deps.aggregates, signer, user, query, (deps.now ?? defaultNow)());
+        return await listRankings(deps.aggregates, signer, user, query);
       } catch (error) {
         return outcomeOf(error);
       }
@@ -1012,6 +1034,8 @@ const coachRoutes: Route[] = [
     segments: ['', 'coach', 'explanations'],
     parameters: {},
     operation: 'postCoachExplanation',
+    paid: true,
+    paidInHandler: true,
     handle: async ({ event, user, deps }) => coachOutcome(await postCoachExplanation(deps.coach, deps.store, event, user, deps.now === undefined ? {} : { now: deps.now })),
   },
   {
@@ -1019,6 +1043,8 @@ const coachRoutes: Route[] = [
     segments: ['', 'coach', 'status'],
     parameters: {},
     operation: 'getCoachStatus',
+    paid: true,
+    paidInHandler: true,
     handle: async ({ event, user, deps }) => coachOutcome(await getCoachStatus(deps.coach, deps.store, event, user, deps.now === undefined ? {} : { now: deps.now })),
   },
 ];
@@ -1120,7 +1146,17 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
     }
 
     try {
-      return done(route.operation, await route.handle({ event, user, params, deps }));
+      // The central paid check (M19-T18): once, before the handler, so before any data read.
+      let entitled = true;
+      if (route.paid === true && route.paidInHandler !== true) {
+        const denied = await requirePaid(deps.store, user, (deps.now ?? defaultNow)());
+        if (denied !== undefined) {
+          const base = { event, user, params, deps };
+          if (route.paidUnless === undefined || !(await route.paidUnless(base))) return done(route.operation, { result: denied.result, error: ENTITLEMENT_REQUIRED });
+          entitled = false;
+        }
+      }
+      return done(route.operation, await route.handle({ event, user, params, deps, entitled }));
     } catch (error) {
       return done(route.operation, failed(500, error));
     }
