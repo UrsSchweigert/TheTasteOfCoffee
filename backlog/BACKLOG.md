@@ -7687,7 +7687,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - After a brew is rated, a card "Next time" shows the advisor's changes in plain words (strings en and de) for a subscriber or a person in the trial; a free person sees one line that names the feature and opens the paywall (never in the middle of logging; shown after saving only). The card never changes the saved brew and never blocks the next step. The existing brew UI tests pass unchanged; a new UI test covers a trial user and a free user. Mac: the `ios` job and the touched UI tests.
 
 ### M12-T23 iOS: "Beans like yours" (paid)
-- status: todo
+- status: blocked (builder of batch ios-appeal-2, 2026-12-14: stopped by this task's own rule. The offered-coffees answer, `CatalogueCoffee` of `GET /roasters/{roaster_id}/coffees` and `GET /catalogue_coffees/{id}`, carries `prefill_attributes` (origin, process, roast level, species, variety) but no flavour note ids, so the model cannot score shared notes; and no ADR 0070 route lists offered coffees across roasters (only one roaster's pages, the three coffees of `GET /catalogue_daily`), so "the offered coffees of the catalogue" has no read without one request per roaster. The planner adds a contract task first: flavour note ids on `CatalogueCoffee` (mapped by the server, left out when unmapped) and a bounded read of offered candidates (for example by origin or process); then this task follows. Nothing was built; `PaywallFeature.beansLikeYours` stays unavailable.)
 - owner: ios-engineer
 - batch: ios-appeal-2
 - depends: M12-T17, M7-T80 (done or planned), M7-T86, M12-T19
