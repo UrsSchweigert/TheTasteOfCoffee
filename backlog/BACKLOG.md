@@ -11345,7 +11345,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `Init Duration` of a cold `cupmark-dev-api` and `cupmark-dev-nightly-aggregates` invocation is read from the REPORT line before (the previous deploy) and after the SDK bundle, and the numbers are written into ADR 0099; the heap of the pictures function before a picture is decoded is checked against the constant in `backend/src/pictures/image.ts`. If the api init time is more than 100 ms worse, ADR 0099 is reopened (lazy `import()` of the rarely used clients).
 
 ### M19-T87 Contract: document 503 on postPlacementEvents (conflict exhaustion and invalid cap config)
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
