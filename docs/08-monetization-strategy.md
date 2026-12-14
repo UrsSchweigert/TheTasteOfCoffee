@@ -94,7 +94,7 @@ Numbers in brackets like [S3] point to the Sources section.
 
 ## Executive summary
 
-1. **Primary path: one consumer subscription, sold through StoreKit 2, priced higher than planned and switched on only where there is data.** Comparable hobby apps charge 33 to 55 a year (Filtru, Vivino, Whiskybase, Untappd) [R]; the planned 19.99 EUR is about half of that. Recommended list price: **29.99 EUR a year, 3.99 EUR a month**, with a first-year launch offer of 19.99 EUR.
+1. **Primary path: one consumer subscription, sold through StoreKit 2, priced higher than planned and switched on only where there is data.** Comparable hobby apps charge 33 to 55 a year (Filtru, Vivino, Whiskybase, Untappd) [R]; the planned 19.99 EUR is about half of that. Recommended list price: **29.99 EUR a year, 3.99 EUR a month**. A first-year launch offer of 19.99 EUR was considered; the owner decided on 2026-12-14 to have no introductory offer for now.
 2. **The product must never sell emptiness.** The 3-rater rule means almost no bean has community data at launch. The paywall is shown only on beans that have data, it states how many coffees have data today, and the paid tier is not sold in a storefront before a measurable coverage gate is met (section 4).
 3. **Give-to-get is the trial and the growth loop.** It must depend on having rated the bean, never on consenting to share: making a benefit conditional on consent collides with GDPR Art. 7(4) [A] and with App Review 5.1.1 [V].
 4. **Cloud cost is not the constraint.** A subscriber nets about 1.19 EUR a month at 19.99 and about 1.79 EUR at 29.99 [E]; a user costs well under 0.01 USD a month [D]. About 560 subscribers at 29.99 give 1,000 EUR a month; about 2,240 give 4,000 EUR [E]. The constraint is reach and data density.
@@ -151,7 +151,7 @@ Two collisions to avoid:
 
 ### Trial design
 
-A classic free trial fits badly: the paid value is lookup, and a week is enough to look up a whole shelf and cancel. Reported benchmarks say 55% of 3-day-trial cancellations happen on day 0 [S10] [R]. Recommended: **no App Store free trial at launch**. (Decided otherwise for the app-side trial: ADR 0039 gives every new account 30 days of the paid tier without a card, and ADR 0046 settles the conflict in favour of ADR 0039; this advice now covers only an App Store introductory free trial.) Give-to-get is the permanent free sample. Use an introductory offer of the "pay up front" type instead (first year 19.99 EUR, then 29.99 EUR); Apple allows one introductory offer per subscription group and customer, in the types free trial, pay as you go and pay up front [V]. Test a 7-day free trial on the annual plan later (section 6).
+A classic free trial fits badly: the paid value is lookup, and a week is enough to look up a whole shelf and cancel. Reported benchmarks say 55% of 3-day-trial cancellations happen on day 0 [S10] [R]. Recommended: **no App Store free trial at launch**. (Decided otherwise for the app-side trial: ADR 0039 gives every new account 30 days of the paid tier without a card, and ADR 0046 settles the conflict in favour of ADR 0039; this advice now covers only an App Store introductory free trial.) Give-to-get is the permanent free sample. An introductory offer of the "pay up front" type (first year 19.99 EUR, then 29.99 EUR) was considered and is not used for now (owner, 2026-12-14); Apple allows one introductory offer per subscription group and customer, in the types free trial, pay as you go and pay up front [V]. Test a 7-day free trial on the annual plan later (section 6).
 
 ### Purchase types
 
@@ -193,7 +193,7 @@ Comparable prices, all [R] unless noted:
 Why start at 29.99 and not 19.99:
 
 - Apple applies a price decrease to existing subscribers automatically, while an increase can require each subscriber's opt-in, and those who do not agree expire [V]. Starting high and discounting is reversible; starting low is not.
-- The launch offer (first year 19.99) gives early buyers the lower price while the data is thin, without setting 19.99 as the anchor.
+- A launch offer (first year 19.99; not used for now, owner 2026-12-14) would give early buyers the lower price while the data is thin, without setting 19.99 as the anchor.
 - The buyer is the explorer who spends 400 to 500 EUR a year on beans (a bag every two weeks at 15 to 20 EUR [D]); 29.99 is 6 to 7% of that [E].
 
 Regional prices: Apple offers 800 price points and can equalise from a base storefront; one future price change per territory can be scheduled [V]. Proposal [A]: base storefront Germany at 29.99 EUR; the euro area follows at the same price; Switzerland, the United Kingdom and the United States at the nearest local point to parity (about CHF 29, GBP 25.99, USD 29.99); every other storefront on Apple's equalised price. Proceeds differ per country because VAT rates differ.
@@ -260,7 +260,7 @@ Three consequences:
 1. **Coverage gate before the paid tier is sold.** Do not offer the subscription in a storefront until both hold [A]: at least 200 beans have 3 raters, and at least 30% of users active in the last 30 days have 3 or more beans on their shelf with community data. Both are counts the nightly job can write to its log line. Until then the app is free and says "community data is growing".
 2. **The paywall appears only on a bean that has data.** A bean below the threshold shows "not enough ratings yet", with no purchase prompt. This is already the mitigation in docs/03 [D].
 3. **The paywall states coverage as a number**: "Community data for N coffees, M of them on your shelf". A number from the nightly job, not text.
-4. **Launch price while thin**: the first-year offer of 19.99.
+4. **Launch price while thin**: a first-year offer of 19.99 (not used for now, owner 2026-12-14).
 5. **Store listing matches reality.** App Review treats charging for content that is not delivered as a breach of the developer code of conduct [V].
 
 ### Roaster-driven onboarding
