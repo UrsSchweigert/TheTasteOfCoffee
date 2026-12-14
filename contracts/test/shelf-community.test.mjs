@@ -1,4 +1,4 @@
-// GET /shelf_community (M4-T46, ADR 0098, openapi.yaml 0.36.0): the headline community numbers of the
+// GET /shelf_community (M4-T46, ADR 0098, openapi.yaml 0.37.0): the headline community numbers of the
 // beans on the caller's own shelf. No parameters, the user from the token, 3 raters per part, no free text.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -15,8 +15,8 @@ const broken = (mutate) => {
   return copy;
 };
 
-test('0.36.0 or later: the whole contract lints clean, the aggregate-counter and identity lints pass', () => {
-  assert.ok(app.info.version === '0.36.0' || app.info.version > '0.36.0', app.info.version);
+test('0.37.0 or later: the whole contract lints clean, the aggregate-counter and identity lints pass', () => {
+  assert.ok(app.info.version === '0.37.0' || app.info.version > '0.37.0', app.info.version);
   assert.deepEqual(checkOpenApi(app, context), []);
   assert.deepEqual(lintSchemas(app), []);
   assert.deepEqual(findAggregateCounters(app), []);

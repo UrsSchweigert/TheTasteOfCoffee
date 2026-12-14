@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.36.0
+  version: 0.37.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -1217,7 +1217,7 @@ paths:
       operationId: getShelfCommunity
       summary: Read the headline community numbers of the beans on the caller's own shelf (give-to-get for free callers).
       description: >-
-        Since 0.36.0 (M4-T46, ADR 0098). No parameters and no body: the beans
+        Since 0.37.0 (M4-T46, ADR 0098). No parameters and no body: the beans
         are the distinct bean_ids of the caller's current (not finished)
         shelf entries, in shelf order, at most 50, the rest left out, and a
         bean no longer in the catalogue left out. The caller is the token's
@@ -4491,7 +4491,7 @@ components:
       description: >-
         overall is the bean's overall mean over all methods (the all-methods
         aggregate), whatever the facet of the ranking; the order follows the
-        stored list of the facet. Since 0.36.0 (M4-T46, ADR 0098) raters, the
+        stored list of the facet. Since 0.37.0 (M4-T46, ADR 0098) raters, the
         bean's distinct raters behind the overall (always 3 or more), is
         present on every item the server sends.
       type: object
