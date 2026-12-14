@@ -107,7 +107,11 @@ test('the held-back legal pages (M19-T13): absent in prod is not a failure, and 
   const r = run(routes);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /privacy and terms pages are checked only when they are published; the imprint must be up/);
-  assert.doesNotMatch(readFileSync(script, 'utf8'), /expect_page "\/(de\/)?(privacy|terms)/);
+  // Behaviour, not source text (M19-T46): the imprint is still required, a missing privacy page is not.
+  const noImprint = patch(routes, `https://${HOST}/imprint/`, () => ({ status: 404 }));
+  const failed = run(noImprint);
+  assert.notEqual(failed.status, 0);
+  assert.match(failed.stderr, /FAIL: \/imprint\//);
 });
 
 test('the imprint must be up: a 404 for /imprint/ or /de/impressum/ fails with its name (M19-T13)', () => {

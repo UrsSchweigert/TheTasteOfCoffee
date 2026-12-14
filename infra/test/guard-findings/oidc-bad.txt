@@ -1,0 +1,9 @@
+[stateful] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role: DeletionPolicy is unset (Delete), must be Retain (RemovalPolicy.RETAIN)
+[stateful] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role: UpdateReplacePolicy is unset (Delete), must be Retain (RemovalPolicy.RETAIN)
+[trust] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role: trust Statement[0]: AWS principals are not allowed; only a service or the GitHub provider may assume a role
+[name] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role.RoleName "NotCupmark" must be exactly CupmarkGitHubDeploy
+[stateful] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket: VersioningConfiguration.Status must be Enabled
+[stateful] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket: PublicAccessBlockConfiguration must set BlockPublicAcls, BlockPublicPolicy, IgnorePublicAcls, RestrictPublicBuckets to true
+[resource-type] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket is not on GITHUB_OIDC_RESOURCE_TYPES in src/guards.ts
+[tag] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket lacks tag project=cupmark

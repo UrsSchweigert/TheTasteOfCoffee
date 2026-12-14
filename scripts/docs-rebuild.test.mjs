@@ -84,3 +84,20 @@ test('docs/05 names the three workers and the run log keys', () => {
   }
   assert.ok(text.includes('`status: FAILED`'));
 });
+
+// M19-T46: the same facts checked against the code they describe, so a rename in the code fails here
+// instead of leaving the doc phrase above true by itself.
+test('the workers docs/05 names exist as handlers, and every run-log key it documents is written by the job', () => {
+  const doc = read('docs/05-system-design.md') ?? '';
+  for (const worker of ['nightly-aggregates', 'apple-idp', 'health']) {
+    assert.ok(read(`backend/src/handlers/${worker}.ts`) !== undefined, `no handler ${worker}.ts`);
+  }
+  const job = read('backend/src/handlers/nightly-aggregates.ts') ?? '';
+  const rebuild = read('backend/src/aggregation/rebuild/rebuild.ts') ?? '';
+  const runLog = doc.slice(doc.indexOf('**Run log.**'), doc.indexOf('**Run log.**') + 2500);
+  const keys = [...runLog.matchAll(/`([a-z][a-z_]+)`/g)].map((m) => m[1]).filter((k) => k.includes('_') || ['operation', 'status', 'reasons', 'stage', 'error'].includes(k));
+  assert.ok(keys.length >= 10, 'the run log paragraph lists its keys');
+  for (const key of new Set(keys)) {
+    assert.ok(job.includes(key) || rebuild.includes(key), `documented run-log key ${key} is not written by the code`);
+  }
+});

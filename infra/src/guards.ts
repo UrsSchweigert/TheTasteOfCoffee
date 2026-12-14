@@ -23,6 +23,7 @@ import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as s3assets from 'aws-cdk-lib/aws-s3-assets';
 import { CfnInclude } from 'aws-cdk-lib/cloudformation-include';
 import { AssetManifestArtifact } from 'aws-cdk-lib/cx-api';
+import type { CloudAssembly, CloudFormationStackArtifact } from 'aws-cdk-lib/cx-api';
 import type { IConstruct } from 'constructs';
 import {
   BOOTSTRAP_QUALIFIER,
@@ -929,187 +930,283 @@ function stackLabel(c: IConstruct): string {
   }
 }
 
+/** What every guard family needs to know about one stack. */
+interface StackCtx {
+  readonly stack: Stack;
+  readonly name: string;
+  readonly githubOidc: boolean;
+  readonly stage: StageName | undefined;
+  readonly assembly: CloudAssembly;
+  readonly artifact: CloudFormationStackArtifact;
+  readonly template: unknown;
+  readonly templateText: string;
+  readonly ownAccount: string | undefined;
+  readonly byId: Json;
+  readonly siteDomain: ReturnType<typeof siteCustomDomainException>;
+  readonly bootstrapParam: string;
+  /** The GitHub OIDC stack in import mode (ADR 0018): the one documented exception to the tag guard. */
+  readonly tagExempt: boolean;
+}
+
+function finding(ctx: { readonly name: string }, guard: GuardName, where: string, message: string): Violation {
+  return { guard, stack: ctx.name, where, message };
+}
+
 function checkStack(stack: Stack): Violation[] {
-  const out: Violation[] = [];
   const name = stack.stackName;
-  const add = (guard: GuardName, where: string, message: string): void => {
-    out.push({ guard, stack: name, where, message });
-  };
-
-  if (stack.nested) {
-    add('resource-type', stack.node.path, 'nested stacks are not allowed');
-    return out;
-  }
   const githubOidc = stack instanceof CupmarkGitHubOidcStack;
-  if (!(stack instanceof CupmarkStack) && !githubOidc) {
-    add('name', stack.node.path, 'every stack must extend CupmarkStack (src/stage.ts)');
-  }
   const stage: StageName | undefined = stack instanceof CupmarkStack ? stack.cupmarkStage : undefined;
-  const stagePrefix = `${NAME_PREFIX}${stage ?? '<stage>'}-`;
-  if (githubOidc) {
-    // GitHub OIDC stack: one fixed name, at the top of the app, never inside a stage.
-    if (name !== GITHUB_OIDC_STACK_NAME) add('name', 'stackName', `stack name ${name} must be ${GITHUB_OIDC_STACK_NAME}`);
-    if (Stage.of(stack) !== stack.node.root) add('name', stack.node.path, `${GITHUB_OIDC_STACK_NAME} must not be inside a stage`);
-  } else if (!name.startsWith(stagePrefix)) {
-    add('name', 'stackName', `stack name ${name} must start with ${stagePrefix}`);
-  }
+  const early = { name };
 
-  // Region: construct, manifest and every string in the template.
-  if (stack.region !== REGION) add('region', 'env', `stack region is ${stack.region}, must be ${REGION}`);
+  if (stack.nested) return [finding(early, 'resource-type', stack.node.path, 'nested stacks are not allowed')];
+  const out = checkNaming(stack, name, githubOidc, stage);
+
+  // Region, part 1: the construct, before anything is synthesised.
+  if (stack.region !== REGION) out.push(finding(early, 'region', 'env', `stack region is ${stack.region}, must be ${REGION}`));
   const owner = Stage.of(stack);
   if (owner === undefined) {
-    add('region', stack.node.path, 'stack is not inside a stage or app');
+    out.push(finding(early, 'region', stack.node.path, 'stack is not inside a stage or app'));
     return out;
   }
   const assembly = owner.synth();
   const artifact = assembly.getStackArtifact(stack.artifactId);
-  if (artifact.environment.region !== REGION) {
-    add('region', 'manifest', `manifest region is ${artifact.environment.region}, must be ${REGION}`);
-  }
   const template: unknown = artifact.template;
   const templateText = JSON.stringify(template);
   const ownAccount = Token.isUnresolved(stack.account) ? undefined : stack.account;
   const resources = get(template, ['Resources']);
   const byId: Json = isRecord(resources) ? resources : {};
-  // M18-T7: the prod site's certificate ARN is the one string that may name us-east-1.
-  const siteDomain = githubOidc ? undefined : siteCustomDomainException(stage, byId, ownAccount);
-  const regionText = siteDomain === undefined ? templateText : templateText.split(siteDomain.certificateArn).join('');
-  for (const r of foreignRegions(regionText)) add('region', 'template', `template mentions region ${r}`);
-  for (const r of foreignRegions(JSON.stringify(artifact.manifest))) add('region', 'manifest', `manifest mentions region ${r}`);
+  const ctx: StackCtx = {
+    stack,
+    name,
+    githubOidc,
+    stage,
+    assembly,
+    artifact,
+    template,
+    templateText,
+    ownAccount,
+    byId,
+    // M18-T7: the prod site's certificate ARN is the one string that may name us-east-1.
+    siteDomain: githubOidc ? undefined : siteCustomDomainException(stage, byId, ownAccount),
+    bootstrapParam: `/cdk-bootstrap/${BOOTSTRAP_QUALIFIER}/version`,
+    tagExempt: stack instanceof CupmarkGitHubOidcStack && stack.importMode,
+  };
 
-  // Bootstrap: the Cupmark qualifier, never the shared default bootstrap.
-  const bootstrapParam = `/cdk-bootstrap/${BOOTSTRAP_QUALIFIER}/version`;
+  out.push(...checkRegion(ctx));
+  out.push(...checkBootstrap(ctx));
+  out.push(...checkImports(ctx));
+  out.push(...checkIsolation(ctx));
+  out.push(...checkStackTags(ctx));
+  out.push(...checkResources(ctx));
+  out.push(...checkResourceTags(ctx));
+  return out;
+}
+
+/** Stack names and the base class of every stack. */
+function checkNaming(stack: Stack, name: string, githubOidc: boolean, stage: StageName | undefined): Violation[] {
+  const ctx = { name };
+  const out: Violation[] = [];
+  if (!(stack instanceof CupmarkStack) && !githubOidc) {
+    out.push(finding(ctx, 'name', stack.node.path, 'every stack must extend CupmarkStack (src/stage.ts)'));
+  }
+  const stagePrefix = `${NAME_PREFIX}${stage ?? '<stage>'}-`;
   if (githubOidc) {
-    // GitHub OIDC stack (ADR 0009): deployed with the caller's credentials, so no
-    // bootstrap role and no CupmarkCfnExecution. The template still goes to the Cupmark
-    // asset bucket, and the stack has no other asset (no Lambda code).
-    const synth = stack.synthesizer;
-    if (!(synth instanceof CliCredentialsStackSynthesizer) || synth.bootstrapQualifier !== BOOTSTRAP_QUALIFIER) {
-      add('bootstrap', 'synthesizer', `must be CliCredentialsStackSynthesizer with qualifier ${BOOTSTRAP_QUALIFIER}`);
+    // GitHub OIDC stack: one fixed name, at the top of the app, never inside a stage.
+    if (name !== GITHUB_OIDC_STACK_NAME) out.push(finding(ctx, 'name', 'stackName', `stack name ${name} must be ${GITHUB_OIDC_STACK_NAME}`));
+    if (Stage.of(stack) !== stack.node.root) {
+      out.push(finding(ctx, 'name', stack.node.path, `${GITHUB_OIDC_STACK_NAME} must not be inside a stage`));
     }
-    if (artifact.assumeRoleArn !== undefined || artifact.cloudFormationExecutionRoleArn !== undefined) {
-      add('bootstrap', 'manifest', 'must deploy with the caller\'s credentials: no assume role and no CloudFormation execution role');
-    }
-    if (artifact.stackTemplateAssetObjectUrl?.startsWith(`s3://cdk-${BOOTSTRAP_QUALIFIER}-assets-`) !== true) {
-      add('bootstrap', 'manifest', `template must go to cdk-${BOOTSTRAP_QUALIFIER}-assets-*; got ${String(artifact.stackTemplateAssetObjectUrl)}`);
-    }
-    for (const dep of artifact.dependencies) {
-      if (!(dep instanceof AssetManifestArtifact)) continue;
-      const { files = {}, dockerImages = {} } = dep.contents;
-      const others = Object.values(files).filter((f) => f.source.path !== artifact.templateFile);
-      if (others.length > 0 || Object.keys(dockerImages).length > 0) {
-        add('bootstrap', 'assets', `${GITHUB_OIDC_STACK_NAME} must have no assets besides its template`);
-      }
-    }
-  } else {
-    if (get(template, ['Parameters', 'BootstrapVersion', 'Default']) !== bootstrapParam) {
-      add('bootstrap', 'Parameters.BootstrapVersion', `must default to ${bootstrapParam} (DefaultStackSynthesizer qualifier ${BOOTSTRAP_QUALIFIER})`);
-    }
-    if (artifact.assumeRoleArn?.includes(`cdk-${BOOTSTRAP_QUALIFIER}-deploy-role-`) !== true) {
-      add('bootstrap', 'manifest', `deploy role must be cdk-${BOOTSTRAP_QUALIFIER}-deploy-role-*; got ${String(artifact.assumeRoleArn)}`);
-    }
+  } else if (!name.startsWith(stagePrefix)) {
+    out.push(finding(ctx, 'name', 'stackName', `stack name ${name} must start with ${stagePrefix}`));
   }
-  if ((templateText + JSON.stringify(artifact.manifest)).includes('hnb659fds')) {
-    add('bootstrap', 'template', 'references the shared default bootstrap (qualifier hnb659fds)');
-  }
+  return out;
+}
 
-  // Imports and lookups.
-  for (const at of findKey(template, 'Fn::ImportValue')) add('import', at, 'Fn::ImportValue is not allowed');
-  for (const m of assembly.manifest.missing ?? []) {
-    add('import', m.key, `context lookup ${m.provider} is not allowed`);
+/** Region, part 2: the manifest and every string in the template. */
+function checkRegion(ctx: StackCtx): Violation[] {
+  const out: Violation[] = [];
+  const { artifact, siteDomain } = ctx;
+  if (artifact.environment.region !== REGION) {
+    out.push(finding(ctx, 'region', 'manifest', `manifest region is ${artifact.environment.region}, must be ${REGION}`));
   }
-  const params = get(template, ['Parameters']);
+  const regionText = siteDomain === undefined ? ctx.templateText : ctx.templateText.split(siteDomain.certificateArn).join('');
+  for (const r of foreignRegions(regionText)) out.push(finding(ctx, 'region', 'template', `template mentions region ${r}`));
+  for (const r of foreignRegions(JSON.stringify(artifact.manifest))) out.push(finding(ctx, 'region', 'manifest', `manifest mentions region ${r}`));
+  return out;
+}
+
+/** Bootstrap: the Cupmark qualifier, never the shared default bootstrap. */
+function checkBootstrap(ctx: StackCtx): Violation[] {
+  const { artifact } = ctx;
+  const out = ctx.githubOidc ? bootstrapOfGitHubOidc(ctx) : bootstrapOfStage(ctx);
+  if ((ctx.templateText + JSON.stringify(artifact.manifest)).includes('hnb659fds')) {
+    out.push(finding(ctx, 'bootstrap', 'template', 'references the shared default bootstrap (qualifier hnb659fds)'));
+  }
+  return out;
+}
+
+function bootstrapOfGitHubOidc(ctx: StackCtx): Violation[] {
+  const { artifact, stack } = ctx;
+  const out: Violation[] = [];
+  // GitHub OIDC stack (ADR 0009): deployed with the caller's credentials, so no
+  // bootstrap role and no CupmarkCfnExecution. The template still goes to the Cupmark
+  // asset bucket, and the stack has no other asset (no Lambda code).
+  const synth = stack.synthesizer;
+  if (!(synth instanceof CliCredentialsStackSynthesizer) || synth.bootstrapQualifier !== BOOTSTRAP_QUALIFIER) {
+    out.push(finding(ctx, 'bootstrap', 'synthesizer', `must be CliCredentialsStackSynthesizer with qualifier ${BOOTSTRAP_QUALIFIER}`));
+  }
+  if (artifact.assumeRoleArn !== undefined || artifact.cloudFormationExecutionRoleArn !== undefined) {
+    out.push(finding(ctx, 'bootstrap', 'manifest', 'must deploy with the caller\'s credentials: no assume role and no CloudFormation execution role'));
+  }
+  if (artifact.stackTemplateAssetObjectUrl?.startsWith(`s3://cdk-${BOOTSTRAP_QUALIFIER}-assets-`) !== true) {
+    out.push(finding(ctx, 'bootstrap', 'manifest', `template must go to cdk-${BOOTSTRAP_QUALIFIER}-assets-*; got ${String(artifact.stackTemplateAssetObjectUrl)}`));
+  }
+  for (const dep of artifact.dependencies) {
+    if (!(dep instanceof AssetManifestArtifact)) continue;
+    const { files = {}, dockerImages = {} } = dep.contents;
+    const others = Object.values(files).filter((f) => f.source.path !== artifact.templateFile);
+    if (others.length > 0 || Object.keys(dockerImages).length > 0) {
+      out.push(finding(ctx, 'bootstrap', 'assets', `${GITHUB_OIDC_STACK_NAME} must have no assets besides its template`));
+    }
+  }
+  return out;
+}
+
+function bootstrapOfStage(ctx: StackCtx): Violation[] {
+  const { artifact } = ctx;
+  const out: Violation[] = [];
+  if (get(ctx.template, ['Parameters', 'BootstrapVersion', 'Default']) !== ctx.bootstrapParam) {
+    out.push(finding(ctx, 'bootstrap', 'Parameters.BootstrapVersion', `must default to ${ctx.bootstrapParam} (DefaultStackSynthesizer qualifier ${BOOTSTRAP_QUALIFIER})`));
+  }
+  if (artifact.assumeRoleArn?.includes(`cdk-${BOOTSTRAP_QUALIFIER}-deploy-role-`) !== true) {
+    out.push(finding(ctx, 'bootstrap', 'manifest', `deploy role must be cdk-${BOOTSTRAP_QUALIFIER}-deploy-role-*; got ${String(artifact.assumeRoleArn)}`));
+  }
+  return out;
+}
+
+/** Imports and lookups. */
+function checkImports(ctx: StackCtx): Violation[] {
+  const out: Violation[] = [];
+  for (const at of findKey(ctx.template, 'Fn::ImportValue')) out.push(finding(ctx, 'import', at, 'Fn::ImportValue is not allowed'));
+  for (const m of ctx.assembly.manifest.missing ?? []) {
+    out.push(finding(ctx, 'import', m.key, `context lookup ${m.provider} is not allowed`));
+  }
+  const params = get(ctx.template, ['Parameters']);
   if (isRecord(params)) {
     for (const [id, p] of Object.entries(params)) {
       const type = get(p, ['Type']);
       const def = get(p, ['Default']);
       if (typeof type === 'string' && type.startsWith('AWS::SSM::Parameter::Value')) {
-        const ok = def === bootstrapParam || (typeof def === 'string' && def.startsWith(`/cupmark/${stage ?? '<stage>'}/`));
-        if (!ok) add('import', `Parameters.${id}`, `SSM parameter ${String(def)} is not a Cupmark parameter of this stage`);
+        const ok = def === ctx.bootstrapParam || (typeof def === 'string' && def.startsWith(`/cupmark/${ctx.stage ?? '<stage>'}/`));
+        if (!ok) out.push(finding(ctx, 'import', `Parameters.${id}`, `SSM parameter ${String(def)} is not a Cupmark parameter of this stage`));
       }
     }
   }
+  return out;
+}
 
-  // Stage isolation: no reference to another stage's names.
-  for (const other of STAGES.filter((s) => s !== stage)) {
-    if (templateText.includes(`${NAME_PREFIX}${other}-`) || templateText.includes(`/cupmark/${other}/`)) {
-      add('isolation', 'template', `references stage ${other}; nothing is shared between stages`);
+/** Stage isolation: no reference to another stage's names. */
+function checkIsolation(ctx: StackCtx): Violation[] {
+  const out: Violation[] = [];
+  for (const other of STAGES.filter((s) => s !== ctx.stage)) {
+    if (ctx.templateText.includes(`${NAME_PREFIX}${other}-`) || ctx.templateText.includes(`/cupmark/${other}/`)) {
+      out.push(finding(ctx, 'isolation', 'template', `references stage ${other}; nothing is shared between stages`));
     }
   }
+  return out;
+}
 
-  // GitHub OIDC stack in import mode (ADR 0018): no tags at all, so the template matches
-  // the hand-made role. The one documented exception to the tag guard; the committed
-  // state (no import flag) is checked like every other stack.
-  const tagExempt = stack instanceof CupmarkGitHubOidcStack && stack.importMode;
-
-  // Stack tags (CloudFormation propagates them to every resource that supports tags).
-  if (!tagExempt && artifact.tags[PROJECT_TAG_KEY] !== PROJECT_TAG_VALUE) {
-    add('tag', 'manifest', `stack tag ${PROJECT_TAG_KEY}=${PROJECT_TAG_VALUE} is missing`);
+/** Stack tags (CloudFormation propagates them to every resource that supports tags). */
+function checkStackTags(ctx: StackCtx): Violation[] {
+  if (!ctx.tagExempt && ctx.artifact.tags[PROJECT_TAG_KEY] !== PROJECT_TAG_VALUE) {
+    return [finding(ctx, 'tag', 'manifest', `stack tag ${PROJECT_TAG_KEY}=${PROJECT_TAG_VALUE} is missing`)];
   }
+  return [];
+}
 
-  // Resources.
-  for (const [id, res] of Object.entries(byId)) {
-    const type = get(res, ['Type']);
-    const propsValue = get(res, ['Properties']);
-    const props: Json = isRecord(propsValue) ? propsValue : {};
-    if (typeof type !== 'string') {
-      add('resource-type', id, 'resource without a type');
-      continue;
+/** Every resource: fixed fees, state, IAM, trust, allowed type, names and the boundary. */
+function checkResources(ctx: StackCtx): Violation[] {
+  const out: Violation[] = [];
+  for (const [id, res] of Object.entries(ctx.byId)) out.push(...checkResource(ctx, id, res));
+  return out;
+}
+
+function checkResource(ctx: StackCtx, id: string, res: unknown): Violation[] {
+  const out: Violation[] = [];
+  const add = (guard: GuardName, message: string): void => {
+    out.push(finding(ctx, guard, id, message));
+  };
+  const { githubOidc, byId, ownAccount } = ctx;
+  const type = get(res, ['Type']);
+  const propsValue = get(res, ['Properties']);
+  const props: Json = isRecord(propsValue) ? propsValue : {};
+  if (typeof type !== 'string') {
+    add('resource-type', 'resource without a type');
+    return out;
+  }
+  for (const f of fixedFeeProperties(type, props, id === ctx.siteDomain?.logicalId)) add('fixed-fee-property', `${type}: ${f}`);
+  for (const p of eventSourceProblems(type, props, byId)) add('resource-type', `${type}: ${p}`);
+  for (const p of statefulProblems(type, res, props, githubOidc)) add('stateful', `${type}: ${p}`);
+  for (const p of iamProblems(type, props, byId, ownAccount, githubOidc)) add('iam', `${type}: ${p}`);
+  if (type === 'AWS::IAM::Role') {
+    for (const p of trustProblems(props.AssumeRolePolicyDocument, byId, githubOidc)) add('trust', `${type}: ${p}`);
+  }
+  out.push(...typeAndNameFindings(ctx, id, type, props));
+  // GitHub OIDC stack: no boundary. The hand-made role has none, the stack is not
+  // deployed through CupmarkCfnExecution (which requires it), and CupmarkBoundary does
+  // not allow sts:AssumeRole on the bootstrap roles. Its own policy is pinned instead.
+  if (type === 'AWS::IAM::Role' && !githubOidc) {
+    if (lastLiteral(props.PermissionsBoundary)?.endsWith(`:policy/${PERMISSIONS_BOUNDARY_NAME}`) !== true) {
+      add('boundary', `IAM role without the ${PERMISSIONS_BOUNDARY_NAME} permissions boundary`);
     }
-    for (const f of fixedFeeProperties(type, props, id === siteDomain?.logicalId)) add('fixed-fee-property', id, `${type}: ${f}`);
-    for (const p of eventSourceProblems(type, props, byId)) add('resource-type', id, `${type}: ${p}`);
-    for (const p of statefulProblems(type, res, props, githubOidc)) add('stateful', id, `${type}: ${p}`);
-    for (const p of iamProblems(type, props, byId, ownAccount, githubOidc)) add('iam', id, `${type}: ${p}`);
-    if (type === 'AWS::IAM::Role') {
-      for (const p of trustProblems(props.AssumeRolePolicyDocument, byId, githubOidc)) add('trust', id, `${type}: ${p}`);
-    }
-    const denied = deniedReason(type);
-    const rule = (githubOidc ? GITHUB_OIDC_RESOURCE_TYPES : ALLOWED_RESOURCE_TYPES)[type];
-    if (denied !== undefined) {
-      add('resource-type', id, `${type} is forbidden: ${denied}`);
-    } else if (rule === undefined) {
-      const list = githubOidc ? 'GITHUB_OIDC_RESOURCE_TYPES' : 'the reviewed allow list';
-      add('resource-type', id, `${type} is not on ${list} in src/guards.ts`);
-    } else {
-      for (const n of rule.names) {
-        const value = get(props, n.path);
-        const prefixes = n.prefixes.map((p) => p.replace('{stage}', stage ?? '<stage>'));
-        const prop = n.path.join('.');
-        const known = knownPrefix(value, byId, name);
-        if (value === undefined) {
-          if (n.required) add('name', id, `${type}.${prop} must be set and start with ${prefixes.join(' or ')}`);
-        } else if (n.exact === true) {
-          if (typeof value !== 'string' || !prefixes.includes(value)) {
-            const shown = typeof value === 'string' ? `"${value}"` : 'is not a literal and';
-            add('name', id, `${type}.${prop} ${shown} must be exactly ${prefixes.join(' or ')}`);
-          }
-        } else if (known === undefined || !prefixes.some((p) => known.startsWith(p))) {
-          const shown = typeof value === 'string' ? `"${value}"` : 'is not a literal and';
-          add('name', id, `${type}.${prop} ${shown} must start with ${prefixes.join(' or ')}`);
-        }
+  }
+  return out;
+}
+
+/** Forbidden or unlisted resource types, and the name rules of an allowed one. */
+function typeAndNameFindings(ctx: StackCtx, id: string, type: string, props: Json): Violation[] {
+  const { githubOidc, byId } = ctx;
+  const denied = deniedReason(type);
+  const rule = (githubOidc ? GITHUB_OIDC_RESOURCE_TYPES : ALLOWED_RESOURCE_TYPES)[type];
+  if (denied !== undefined) return [finding(ctx, 'resource-type', id, `${type} is forbidden: ${denied}`)];
+  if (rule === undefined) {
+    const list = githubOidc ? 'GITHUB_OIDC_RESOURCE_TYPES' : 'the reviewed allow list';
+    return [finding(ctx, 'resource-type', id, `${type} is not on ${list} in src/guards.ts`)];
+  }
+  const out: Violation[] = [];
+  for (const n of rule.names) {
+    const value = get(props, n.path);
+    const prefixes = n.prefixes.map((p) => p.replace('{stage}', ctx.stage ?? '<stage>'));
+    const prop = n.path.join('.');
+    const known = knownPrefix(value, byId, ctx.name);
+    const shown = typeof value === 'string' ? `"${value}"` : 'is not a literal and';
+    if (value === undefined) {
+      if (n.required) out.push(finding(ctx, 'name', id, `${type}.${prop} must be set and start with ${prefixes.join(' or ')}`));
+    } else if (n.exact === true) {
+      if (typeof value !== 'string' || !prefixes.includes(value)) {
+        out.push(finding(ctx, 'name', id, `${type}.${prop} ${shown} must be exactly ${prefixes.join(' or ')}`));
       }
-    }
-    // GitHub OIDC stack: no boundary. The hand-made role has none, the stack is not
-    // deployed through CupmarkCfnExecution (which requires it), and CupmarkBoundary does
-    // not allow sts:AssumeRole on the bootstrap roles. Its own policy is pinned instead.
-    if (type === 'AWS::IAM::Role' && !githubOidc) {
-      if (lastLiteral(props.PermissionsBoundary)?.endsWith(`:policy/${PERMISSIONS_BOUNDARY_NAME}`) !== true) {
-        add('boundary', id, `IAM role without the ${PERMISSIONS_BOUNDARY_NAME} permissions boundary`);
-      }
+    } else if (known === undefined || !prefixes.some((p) => known.startsWith(p))) {
+      out.push(finding(ctx, 'name', id, `${type}.${prop} ${shown} must start with ${prefixes.join(' or ')}`));
     }
   }
+  return out;
+}
 
-  // Resource tags: every taggable L1 must carry the project tag in the template.
-  for (const c of stack.node.findAll()) {
-    if (!CfnResource.isCfnResource(c) || Stack.of(c) !== stack) continue;
+/** Resource tags: every taggable L1 must carry the project tag in the template. */
+function checkResourceTags(ctx: StackCtx): Violation[] {
+  const out: Violation[] = [];
+  for (const c of ctx.stack.node.findAll()) {
+    if (!CfnResource.isCfnResource(c) || Stack.of(c) !== ctx.stack) continue;
     const tm = tagManagerOf(c);
     if (tm === undefined) continue;
-    const logicalId: unknown = stack.resolve(c.logicalId);
+    const logicalId: unknown = ctx.stack.resolve(c.logicalId);
     const id = typeof logicalId === 'string' ? logicalId : c.node.path;
-    const tags = get(byId[id], ['Properties', capitalise(tm.tagPropertyName)]);
-    if (!tagExempt && !hasProjectTag(tags)) add('tag', id, `${c.cfnResourceType} lacks tag ${PROJECT_TAG_KEY}=${PROJECT_TAG_VALUE}`);
+    const tags = get(ctx.byId[id], ['Properties', capitalise(tm.tagPropertyName)]);
+    if (!ctx.tagExempt && !hasProjectTag(tags)) {
+      out.push(finding(ctx, 'tag', id, `${c.cfnResourceType} lacks tag ${PROJECT_TAG_KEY}=${PROJECT_TAG_VALUE}`));
+    }
   }
-
   return out;
 }
 
