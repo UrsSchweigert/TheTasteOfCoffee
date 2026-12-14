@@ -19,12 +19,12 @@ This section is the current plan. The rest of the document is the research of 20
 
 Not pursued: ad networks, paid ranking positions, selling individual ratings or the data set.
 
-### Subscription (decided: ADR 0039, 0044, 0046)
+### Subscription (decided: ADR 0039, 0044, 0046, 0077)
 
-- 19.99 EUR a year or 2.99 EUR a month, through Apple In-App Purchase.
+- 29.99 EUR a year or 3.99 EUR a month, through Apple In-App Purchase (owner, 2026-12-08, ADR 0077; it replaces the 19.99 / 2.99 of ADR 0039). The first-year offer of 19.99 is not decided (ADR 0077, M12-T35).
 - Every new account has the paid features for 30 days without a card, then stays free or subscribes.
 - Paid: community averages and markers, method breakdown, top recipes, rankings, adding private notes. Free: all personal logging, statistics, export, and the community overall for a coffee the user rated (3-rater rule).
-- This replaces the 29.99 / 3.99 recommendation and the "no free trial" advice below.
+- The list price now follows the 29.99 / 3.99 recommendation below; the 30-day start replaces the "no free trial" advice below.
 
 ### Retailers
 
@@ -511,7 +511,7 @@ If three or more signals sit in "rethink" at month 12: keep the free app running
 
 ### The 10 questions the owner must answer
 
-1. Is 29.99 EUR a year with a 19.99 EUR first year acceptable, or does 19.99 EUR stay as the list price (docs/07, D4)?
+1. Is 29.99 EUR a year with a 19.99 EUR first year acceptable, or does 19.99 EUR stay as the list price (docs/07, D4)? **Answered 2026-12-08 (owner, ADR 0077):** 29.99 a year and 3.99 a month; the 19.99 first year is not decided (M12-T35).
 2. May the paid tier launch later than the app, gated on coverage, and are 200 beans and 30% the right gate?
 3. Is give-to-get independent of consent, accepting some free riders?
 4. Should the consent text name roasters as viewers of averages from day one, so that the roaster programme needs no second consent?
