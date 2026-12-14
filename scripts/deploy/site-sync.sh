@@ -15,11 +15,12 @@
 #    draft marker (class="draft"), so a draft never reaches the real domain. The owner's explicit
 #    override `--allow-drafts` (prod only; the workflow input allow_drafts, default false) publishes
 #    the NON-legal pages anyway and prints each with its number of markers as a warning. A legal page
-#    (privacy, terms, imprint, English and German; see LEGAL_RE) that still carries a marker is never
+#    (privacy and terms, English and German; see LEGAL_RE) that still carries a marker is never
 #    published, override or not (owner, 2026-12-14, M19-T13): it is left out of the upload, the script
 #    names it, and every link to it from the other pages is taken out of the uploaded copy (menu and
 #    footer entries) or shown as the greyed "coming soon" / "bald verfuegbar" button the site already
-#    uses. The site stays live without those pages until the lawyer has checked them. Because the
+#    uses. The imprint (imprint, de/impressum) is NOT held back: German law requires it on a business
+#    site (owner, 2026-12-14), so with the override it is published like any other draft. The site stays live without those pages until the lawyer has checked them. Because the
 #    sync deletes what is not wanted, a legal page published earlier is removed from the bucket;
 # 3. reads the caller's account and ARN (`aws sts get-caller-identity`), masks the account in Actions
 #    and checks the caller as above. The account id and the bucket name are never printed;
@@ -120,7 +121,7 @@ done
 # 2. prod: no draft or open item goes to the real domain, unless the owner chose --allow-drafts.
 MARKER='class="([^"]* )?(todo|draft)( [^"]*)?"'
 # A legal page is held back while it carries a marker, also with --allow-drafts.
-LEGAL_RE='^(\./)?(de/)?(privacy|terms|imprint|impressum)(/index)?\.html$'
+LEGAL_RE='^(\./)?(de/)?(privacy|terms)(/index)?\.html$'
 HELD=()
 if [[ "$STAGE" == "prod" ]]; then
   set +e

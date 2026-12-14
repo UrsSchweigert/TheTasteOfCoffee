@@ -286,7 +286,8 @@ function legalSite({ clean = [] } = {}) {
   }
   return site;
 }
-const LEGAL_KEYS = ['privacy/', 'privacy/index.html', 'terms/', 'terms/index.html', 'imprint/', 'imprint/index.html', 'de/privacy/', 'de/privacy/index.html', 'de/terms/', 'de/terms/index.html', 'de/impressum/', 'de/impressum/index.html'];
+const LEGAL_KEYS = ['privacy/', 'privacy/index.html', 'terms/', 'terms/index.html', 'de/privacy/', 'de/privacy/index.html', 'de/terms/', 'de/terms/index.html'];
+const IMPRINT_KEYS = ['imprint/index.html', 'imprint/', 'de/impressum/index.html', 'de/impressum/'];
 
 test('prod --allow-drafts: a draft legal page is never uploaded; a draft non-legal page is (M19-T13)', () => {
   const r = run('prod', { arn: ROLE_ARN, actions: true, site: legalSite(), args: ['--allow-drafts'] });
@@ -294,8 +295,11 @@ test('prod --allow-drafts: a draft legal page is never uploaded; a draft non-leg
   const keys = r.puts.map((c) => r.key(c));
   for (const k of LEGAL_KEYS) assert.ok(!keys.includes(k), `${k} must not be uploaded`);
   assert.ok(keys.includes('tester/index.html'), 'the non-legal draft page goes up with the override');
+  for (const k of IMPRINT_KEYS) assert.ok(keys.includes(k), `${k}: the imprint is not held back`);
+  assert.doesNotMatch(r.stderr, /NOT PUBLISHED[^]*site\/(de\/)?(imprint|impressum)/);
+  assert.match(r.stderr, /^ {2}site\/imprint\/index\.html: 1$/m, 'the imprint draft is only warned about');
   assert.match(r.stderr, /NOT PUBLISHED/);
-  for (const p of ['privacy', 'terms', 'imprint', 'de/privacy', 'de/terms', 'de/impressum']) assert.match(r.stderr, new RegExp(`^ {2}site/${p}/index\\.html$`, 'm'));
+  for (const p of ['privacy', 'terms', 'de/privacy', 'de/terms']) assert.match(r.stderr, new RegExp(`^ {2}site/${p}/index\\.html$`, 'm'));
   assert.match(r.stderr, /^ {2}site\/tester\/index\.html: 1$/m);
 });
 
@@ -306,9 +310,10 @@ test('prod --allow-drafts: links to held-back legal pages are removed or greyed,
   const keys = new Set(r.puts.map((c) => r.key(c)));
   const en = body('index.html');
   const de = body('de/index.html');
-  assert.doesNotMatch(en, /href="\/(privacy|terms|imprint)\//);
-  assert.doesNotMatch(de, /href="\/de\/(privacy|terms|impressum)\//);
-  assert.match(en, /<li><a href="\/">Home<\/a><\/li><\/ul>/);
+  assert.doesNotMatch(en, /href="\/(privacy|terms)\//);
+  assert.doesNotMatch(de, /href="\/de\/(privacy|terms)\//);
+  assert.match(en, /<li><a href="\/">Home<\/a><\/li><li><a href="\/imprint\/">Imprint<\/a><\/li><\/ul>/);
+  assert.match(de, /<li><a href="\/de\/impressum\/">Impressum<\/a><\/li><\/ul>/);
   assert.match(en, /<span class="button off big" aria-disabled="true">Read the privacy page <span class="tag">coming soon<\/span><\/span>/);
   assert.match(de, /<span class="button off big" aria-disabled="true">Zur Datenschutzseite <span class="tag">bald verfügbar<\/span><\/span>/);
   for (const k of keys) {
@@ -323,7 +328,7 @@ test('prod --allow-drafts: links to held-back legal pages are removed or greyed,
 });
 
 test('prod --allow-drafts: a legal page that is clean is uploaded and its links stay (M19-T13)', () => {
-  const all = ['privacy/index.html', 'terms/index.html', 'imprint/index.html', 'de/privacy/index.html', 'de/terms/index.html', 'de/impressum/index.html'];
+  const all = ['privacy/index.html', 'terms/index.html', 'de/privacy/index.html', 'de/terms/index.html'];
   const r = run('prod', { arn: ROLE_ARN, actions: true, site: legalSite({ clean: all }), args: ['--allow-drafts'] });
   assert.equal(r.status, 0, r.stderr);
   const keys = r.puts.map((c) => r.key(c));
@@ -332,7 +337,7 @@ test('prod --allow-drafts: a legal page that is clean is uploaded and its links 
 });
 
 test('prod --allow-drafts: only one legal page held back removes only its links; without the override everything is refused (M19-T13)', () => {
-  const clean = ['privacy/index.html', 'de/privacy/index.html', 'imprint/index.html', 'de/impressum/index.html', 'terms/index.html'];
+  const clean = ['privacy/index.html', 'de/privacy/index.html', 'terms/index.html'];
   const r = run('prod', { arn: ROLE_ARN, actions: true, site: legalSite({ clean }), args: ['--allow-drafts'] });
   assert.equal(r.status, 0, r.stderr);
   const keys = r.puts.map((c) => r.key(c));
@@ -347,11 +352,12 @@ test('prod --allow-drafts: only one legal page held back removes only its links;
 });
 
 test('prod --allow-drafts on the real site/: no draft legal page goes up and no uploaded page links to a held-back one (M19-T13)', () => {
-  const legal = ['privacy', 'terms', 'imprint', 'de/privacy', 'de/terms', 'de/impressum'].map((d) => `${d}/index.html`);
+  const legal = ['privacy', 'terms', 'de/privacy', 'de/terms'].map((d) => `${d}/index.html`);
   const held = legal.filter((f) => /class="([^"]*\s)?(todo|draft)(\s[^"]*)?"/.test(readFileSync(join(realSite, f), 'utf8')));
   const r = run('prod', { arn: ROLE_ARN, actions: true, args: ['--allow-drafts'] });
   assert.equal(r.status, 0, r.stderr);
   const keys = new Set(r.puts.map((c) => r.key(c)));
+  for (const k of ['imprint/index.html', 'de/impressum/index.html']) assert.ok(keys.has(k), `${k} stays live`);
   for (const f of held) {
     assert.ok(!keys.has(f) && !keys.has(f.slice(0, -'index.html'.length)), `${f} must not go up`);
     assert.match(r.stderr, new RegExp(`site/${f.replace('.', '\\.')}`));

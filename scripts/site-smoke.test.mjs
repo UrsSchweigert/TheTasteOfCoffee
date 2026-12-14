@@ -64,7 +64,9 @@ function good() {
     [`https://${HOST}/does-not-exist-cupmark-smoke/`]: { ...page('en'), status: 404 },
     [`https://${HOST}/README.md`]: { ...page('en'), status: 404 },
     // the legal pages are held back from prod while they carry draft markers (M19-T13)
-    ...Object.fromEntries(['privacy', 'terms', 'imprint', 'de/privacy', 'de/terms', 'de/impressum'].map((p) => [`https://${HOST}/${p}/`, { ...page('en'), status: 404 }])),
+    [`https://${HOST}/imprint/`]: page('en'),
+    [`https://${HOST}/de/impressum/`]: page('de'),
+    ...Object.fromEntries(['privacy', 'terms', 'de/privacy', 'de/terms'].map((p) => [`https://${HOST}/${p}/`, { ...page('en'), status: 404 }])),
   };
 }
 
@@ -99,13 +101,23 @@ test('a passing site exits 0 and names every check', () => {
 
 test('the held-back legal pages (M19-T13): absent in prod is not a failure, and the check never asks for them', () => {
   const routes = good();
-  for (const p of ['privacy', 'terms', 'imprint', 'de/privacy', 'de/terms', 'de/impressum']) {
+  for (const p of ['privacy', 'terms', 'de/privacy', 'de/terms']) {
     routes[`https://${HOST}/${p}/`] = { ...page('en'), status: 404 };
   }
   const r = run(routes);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /legal pages \(privacy, terms, imprint\) are checked only when they are published/);
-  assert.doesNotMatch(readFileSync(script, 'utf8'), /expect_page "\/(de\/)?(privacy|terms|imprint|impressum)/);
+  assert.match(r.stdout, /privacy and terms pages are checked only when they are published; the imprint must be up/);
+  assert.doesNotMatch(readFileSync(script, 'utf8'), /expect_page "\/(de\/)?(privacy|terms)/);
+});
+
+test('the imprint must be up: a 404 for /imprint/ or /de/impressum/ fails with its name (M19-T13)', () => {
+  for (const [path, lang] of [['/imprint/', 'en'], ['/de/impressum/', 'de']]) {
+    const routes = good();
+    routes[`https://${HOST}${path}`] = { ...page(lang), status: 404 };
+    const r = run(routes);
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, new RegExp(`FAIL: ${path}: expected 200, got 404`));
+  }
 });
 
 test('a legal page that is published must answer 200 with the security headers; a broken one fails with its name (M19-T13)', () => {
