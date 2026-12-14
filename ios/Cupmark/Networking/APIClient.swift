@@ -161,6 +161,37 @@ final class APIClient: Sendable {
         }
     }
 
+    // MARK: - Tutorials (ADR 0092 point 7)
+
+    /// `GET /tutorials`. `ifNoneMatch` is the cached revision as the contract's ETag (`"12"`); the answer is `.notModified`
+    /// on a 304 and the decoded body on a 200. The app sends nothing about the person beyond the token.
+    func tutorials(ifNoneMatch entityTag: String?) async throws -> TutorialsAnswer {
+        var headers: [String: String] = [:]
+        if let entityTag {
+            headers["If-None-Match"] = entityTag
+        }
+        let response = try await exchange(.getTutorials, headers: headers)
+        switch response.status {
+        case 200:
+            return .fresh(try decode(API.Tutorials.self, from: response.data))
+        case 304:
+            return .notModified
+        default:
+            throw APIError(status: response.status)
+        }
+    }
+
+    /// `GET /tutorial_pictures/{picture_id}`: the JPEG of a published tutorial photo. 404 (unknown or not published) is
+    /// `notFound`; a body that is not a JPEG is `invalidResponse`. The request refuses a constrained network (Low Data
+    /// Mode) and gives up after `pictureTimeout`; the caller caches the file by id.
+    func tutorialPicture(_ pictureID: ResourceID) async throws -> Data {
+        let data = try await send(.getTutorialPicture, path: ["picture_id": pictureID])
+        guard data.starts(with: [0xFF, 0xD8, 0xFF]) else {
+            throw APIError.invalidResponse
+        }
+        return data
+    }
+
     // MARK: - Community and Explore (paid, ADR 0046)
 
     /// `GET /beans/{bean_id}/community`. `notFound` when the bean is not in the catalogue;
@@ -578,11 +609,12 @@ final class APIClient: Sendable {
         path: [String: any APIPathValue] = [:],
         query: [URLQueryItem] = [],
         body: Data? = nil,
-        tokens: (any TokenProvider)? = nil
+        tokens: (any TokenProvider)? = nil,
+        headers: [String: String] = [:]
     ) async throws -> (data: Data, status: Int, retryAfterSeconds: Int?) {
         let provider = tokens ?? tokenProvider
         let url = try makeURL(for: endpoint, path: path, query: query)
-        var response = try await perform(endpoint, url: url, body: body, token: accessToken(from: provider))
+        var response = try await perform(endpoint, url: url, body: body, token: accessToken(from: provider), headers: headers)
         if response.status == 401 {
             do {
                 try await provider.refresh()
@@ -593,7 +625,7 @@ final class APIClient: Sendable {
                 throw APIClient.tokenFailure(error)
             }
             try Task.checkCancellation()
-            response = try await perform(endpoint, url: url, body: body, token: accessToken(from: provider))
+            response = try await perform(endpoint, url: url, body: body, token: accessToken(from: provider), headers: headers)
         }
         return response
     }
@@ -650,11 +682,17 @@ final class APIClient: Sendable {
         }
     }
 
-    private func perform(_ endpoint: API.Endpoint, url: URL, body: Data?, token: String) async throws -> (data: Data, status: Int, retryAfterSeconds: Int?) {
+    private func perform(
+        _ endpoint: API.Endpoint,
+        url: URL,
+        body: Data?,
+        token: String,
+        headers: [String: String] = [:]
+    ) async throws -> (data: Data, status: Int, retryAfterSeconds: Int?) {
         var request = URLRequest(url: url)
         request.httpMethod = endpoint.method.rawValue
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        if endpoint == .getCataloguePicture {
+        if endpoint == .getCataloguePicture || endpoint == .getTutorialPicture {
             // Pictures are decoration: none is loaded in Low Data Mode (ADR 0072 point 2).
             request.allowsConstrainedNetworkAccess = false
             // A slow picture shows the placeholder after 8 seconds (ADR 0072 point 5).
@@ -664,6 +702,9 @@ final class APIClient: Sendable {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if let accept = endpoint.responseContentType {
             request.setValue(accept, forHTTPHeaderField: "Accept")
+        }
+        for (name, value) in headers {
+            request.setValue(value, forHTTPHeaderField: name)
         }
         if let body {
             request.httpBody = body

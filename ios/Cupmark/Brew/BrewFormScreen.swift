@@ -127,7 +127,8 @@ struct BrewFormScreen: View {
             if let content = TutorialContent(methodID: method.rawValue) {
                 TutorialScreen(
                     content: content,
-                    methodName: VocabularyLabels.label(for: method, in: vocabulary, language: language)
+                    methodName: VocabularyLabels.label(for: method, in: vocabulary, language: language),
+                    language: language
                 )
             }
         }

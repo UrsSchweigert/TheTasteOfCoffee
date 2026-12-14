@@ -12,7 +12,9 @@ import SwiftUI
 /// instead of staying fixed: a fixed strip would take a quarter of the screen there, and the long step text would run on
 /// underneath it.
 struct TutorialScreen: View {
-    let content: TutorialContent
+    /// The tutorial shown: the shipped content, with the server's texts and photos merged in as they arrive (M10-T22, T23).
+    @State private var model: TutorialModel
+    @Environment(\.apiClient) private var apiClient
     /// The method's name as the vocabulary labels it in the person's language, shown above the steps.
     let methodName: String
     @State private var position: TutorialPosition
@@ -20,11 +22,13 @@ struct TutorialScreen: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(content: TutorialContent, methodName: String) {
-        self.content = content
+    init(content: TutorialContent, methodName: String, language: VocabularyLanguage = .fallback) {
+        _model = State(initialValue: TutorialModel(content: content, language: language))
         self.methodName = methodName
         _position = State(initialValue: TutorialPosition(count: content.stepCount))
     }
+
+    private var content: TutorialContent { model.content }
 
     /// The name, the counter and the buttons scroll with the card (the accessibility text sizes).
     private var scrollsControls: Bool { dynamicTypeSize.isAccessibilitySize }
@@ -52,6 +56,13 @@ struct TutorialScreen: View {
             .navigationTitle(L10n.howToTitle)
             .navigationBarTitleDisplayMode(.inline)
         }
+        .task {
+            model.attach(client: apiClient)
+            await model.start()
+        }
+        .task(id: position.index) {
+            await model.loadPictures(around: position.index)
+        }
     }
 
     private var pageSelection: Binding<Int> {
@@ -67,8 +78,9 @@ struct TutorialScreen: View {
                     methodHeader
                 }
                 TutorialCard(
-                    step: step,
-                    picture: content.picture(forStepAt: index),
+                    text: content.text(forStepAt: index, language: model.language) ?? .shipped(key: step.textKey),
+                    picture: model.pictureSource(at: index),
+                    remoteImage: { model.image(for: $0) },
                     maxPictureHeight: scrollsControls ? 120 : 260
                 )
                 if scrollsControls {
@@ -173,14 +185,15 @@ struct TutorialScreen: View {
 /// text is long. The card is on `Surface`, as the onboarding's steps are: text drawn straight on the marble sits on its
 /// light veins and failed the contrast audit.
 private struct TutorialCard: View {
-    let step: TutorialStepSpec
-    let picture: String?
+    let text: TutorialStepText
+    let picture: TutorialPictureSource?
+    let remoteImage: (String) -> UIImage?
     let maxPictureHeight: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let picture {
-                Image(picture)
+            if let picture, let image = pictureImage(picture) {
+                image
                     .resizable()
                     .scaledToFit()
                     .frame(maxHeight: maxPictureHeight)
@@ -189,7 +202,7 @@ private struct TutorialCard: View {
                     .accessibilityHidden(true)
                     .accessibilityIdentifier("tutorial-picture")
             }
-            Text(LocalizedStringKey(step.textKey))
+            stepText
                 .font(.title3)
                 .foregroundStyle(Theme.textPrimary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -197,5 +210,20 @@ private struct TutorialCard: View {
                 .accessibilityIdentifier("tutorial-step-text")
         }
         .themeCardPanel()
+    }
+
+    /// The step text: the shipped catalogue entry, or the server's text as plain text (never as markup or a key).
+    private var stepText: Text {
+        switch text {
+        case .shipped(let key): Text(LocalizedStringKey(key))
+        case .server(let value): Text(verbatim: value)
+        }
+    }
+
+    private func pictureImage(_ source: TutorialPictureSource) -> Image? {
+        switch source {
+        case .asset(let name): Image(name)
+        case .remote(let id): remoteImage(id).map { Image(uiImage: $0) }
+        }
     }
 }
