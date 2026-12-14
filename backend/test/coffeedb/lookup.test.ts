@@ -359,6 +359,7 @@ describe('the way back (M7-T75)', () => {
         varietyId: 'example-variety',
         processId: 'washed',
         roastLevel: 'light',
+        flavourCategories: ['fruity', 'herbal'],
         coffeedbUrl: `https://coffeedb.pro/coffees/${OTHER_COFFEE_ID}`,
         imageId: pictureId('https://images.example/coffee.jpg'),
         roasterId: ROASTER_OUR_ID,

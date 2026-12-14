@@ -106,4 +106,33 @@ describe('the generator refuses a broken table', () => {
   ])('%s', (_name, file, edit) => {
     expect(() => generateCoffeeDbMappingsFromDir(copyWith(file, edit), ENGLISH_LABELS_FILE)).toThrow(MappingGenerationError);
   });
+
+  // The tasting-note keywords (M12-T23a).
+  interface Keywords {
+    version: number;
+    vocabulary_version: number;
+    keywords: { keyword: string; target_id: string }[];
+  }
+  function keywordsWith(edit: (table: Keywords) => void): string {
+    dir = mkdtempSync(join(tmpdir(), 'cupmark-mappings-'));
+    cpSync(COFFEEDB_MAPPINGS_DIR, dir, { recursive: true });
+    const path = join(dir, 'flavour_keywords.json');
+    const table = JSON.parse(readFileSync(path, 'utf8')) as Keywords;
+    edit(table);
+    writeFileSync(path, JSON.stringify(table));
+    return dir;
+  }
+
+  it.each<[string, (table: Keywords) => void]>([
+    ['a keyword listed twice', (t) => t.keywords.push({ keyword: 'peach', target_id: 'citrus' })],
+    ['a keyword in capitals', (t) => t.keywords.push({ keyword: 'Made Up', target_id: 'fruity' })],
+    ['a keyword of four words', (t) => t.keywords.push({ keyword: 'one two three four', target_id: 'fruity' })],
+    ['a keyword with a digit', (t) => t.keywords.push({ keyword: 'vanilla2', target_id: 'sweet' })],
+    ['a keyword pointing at unmapped', (t) => t.keywords.push({ keyword: 'madeup', target_id: 'unmapped' })],
+    ['a target that is no id', (t) => t.keywords.push({ keyword: 'madeup', target_id: 'Not An Id' })],
+    ['an empty list', (t) => (t.keywords = [])],
+    ['another vocabulary version', (t) => (t.vocabulary_version += 1)],
+  ])('keywords: %s', (_name, edit) => {
+    expect(() => generateCoffeeDbMappingsFromDir(keywordsWith(edit), ENGLISH_LABELS_FILE)).toThrow(MappingGenerationError);
+  });
 });

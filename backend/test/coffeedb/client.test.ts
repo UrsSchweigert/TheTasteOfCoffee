@@ -99,9 +99,12 @@ describe('requests', () => {
     expect(COFFEEDB_BASE_URL).toBe('https://www.coffeedb.pro/api/v1');
   });
 
-  it('asks for no price, logo, note or description field, and for a picture address on coffees only', () => {
+  it('asks for no price, logo, note or description field but the tasting notes, and for a picture address on coffees only', () => {
+    const coffeeCalls = ['coffeeList', 'coffee', 'coffeeWithDescription', 'newestLots'];
     for (const [name, list] of Object.entries(FIELDS)) {
-      expect(list).not.toMatch(/price|logo|note|instagram|(?<!image_)url/);
+      // The one note field is `tasting_notes`, on the coffee calls only (M12-T23a): mapped to category ids at once, never kept as words.
+      expect(list.replace('tasting_notes', '')).not.toMatch(/price|logo|note|instagram|(?<!image_)url/);
+      expect(list.split(',').includes('tasting_notes')).toBe(coffeeCalls.includes(name));
       // The description is asked for by the one coffee-page read only (M7-T116).
       expect(list.includes('description')).toBe(name === 'coffeeWithDescription');
     }
@@ -248,6 +251,8 @@ describe('each call', () => {
             processId: 'washed',
             roastLevel: 'light',
             imageUrl: 'https://images.example/coffee.jpg',
+            // tasting_notes ['peach', 'black tea'] of the fixture, as ids in the vocabulary's order; the words are not kept.
+            flavourCategories: ['fruity', 'herbal'],
           },
         ],
         hasMore: false,

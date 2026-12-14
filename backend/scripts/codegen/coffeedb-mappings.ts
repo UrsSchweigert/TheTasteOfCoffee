@@ -8,8 +8,10 @@
 // schemas and the check that every target exists in the named vocabulary
 // version are the contract's (contracts/test/mappings.test.mjs); this
 // generator re-checks the shape and fails on anything unexpected, so a broken
-// file never becomes code. Tasting-note keywords and the reference-id
-// snapshot are not read (no prefill uses them).
+// file never becomes code. Since M12-T23a the tasting-note keywords are read
+// too (flavour_keywords.json): our own English and German words and short
+// phrases, each pointing at one flavour category, for a catalogue coffee's
+// flavour_categories. The reference-id snapshot is not read.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -75,6 +77,40 @@ function readTable(dir: string, kind: Kind): Table {
   return { version, vocabularyVersion, entries };
 }
 
+/** The form of a keyword, as flavour_keywords.schema.json has it: one to three lowercase words. */
+const KEYWORD = /^[a-zäöüß]+( [a-zäöüß]+){0,2}$/;
+/** The most keywords the schema allows. */
+const MAX_KEYWORDS = 1000;
+
+/** flavour_keywords.json: keyword to flavour category, sorted by keyword. */
+function readKeywords(dir: string): Table {
+  const file = 'flavour_keywords.json';
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(join(dir, file), 'utf8'));
+  } catch {
+    fail(`${file}: cannot be read as JSON`);
+  }
+  if (!isObject(parsed)) fail(`${file}: not an object`);
+  const { version, vocabulary_version: vocabularyVersion, keywords } = parsed;
+  if (typeof version !== 'number' || !Number.isSafeInteger(version) || version < 1) fail(`${file}: version`);
+  if (typeof vocabularyVersion !== 'number' || !Number.isSafeInteger(vocabularyVersion) || vocabularyVersion < 1) fail(`${file}: vocabulary_version`);
+  if (!Array.isArray(keywords) || keywords.length === 0 || keywords.length > MAX_KEYWORDS) fail(`${file}: keywords is not a list of 1 to ${String(MAX_KEYWORDS)}`);
+  const seen = new Set<string>();
+  const entries: [string, string][] = [];
+  for (const row of keywords) {
+    if (!isObject(row)) fail(`${file}: a keyword is not an object`);
+    const { keyword, target_id: target } = row;
+    if (typeof keyword !== 'string' || keyword !== keyword.normalize('NFC') || !KEYWORD.test(keyword)) fail(`${file}: a keyword has the wrong form`);
+    if (typeof target !== 'string' || !TARGET.test(target) || target === UNMAPPED) fail(`${file}: a target id has the wrong form`);
+    if (seen.has(keyword)) fail(`${file}: ${keyword} is listed twice`);
+    seen.add(keyword);
+    entries.push([keyword, target]);
+  }
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return { version, vocabularyVersion, entries };
+}
+
 /** The English origin labels of contracts/i18n/en.json. */
 function originLabels(i18nFile: string): ReadonlyMap<string, string> {
   let parsed: unknown;
@@ -104,6 +140,7 @@ export function generateCoffeeDbMappingsFromDir(dir: string, i18nFile: string): 
     roast_levels: readTable(dir, 'roast_levels'),
     varieties: readTable(dir, 'varieties'),
     countries: readTable(dir, 'countries'),
+    flavour_keywords: readKeywords(dir),
   };
   const all = Object.values(tables);
   const first = tables.processes;
@@ -127,5 +164,10 @@ export function generateCoffeeDbMappingsFromDir(dir: string, i18nFile: string): 
     mapSource('COFFEEDB_VARIETIES', 'CoffeeDB variety id to vocabulary `varieties` id; unmapped ids are absent.', tables.varieties.entries),
     mapSource('COFFEEDB_ORIGINS', 'ISO 3166-1 alpha-2 code (lower case) to vocabulary `origins` id; unmapped codes are absent.', tables.countries.entries),
     mapSource('COFFEEDB_COUNTRY_LABELS', 'ISO code (lower case) to our English name of the country, for the codes that map to an origin.', countryLabels),
+    mapSource(
+      'COFFEEDB_FLAVOUR_KEYWORDS',
+      'A tasting-note word or phrase (lower case, one to three words) to vocabulary `flavour_categories` id (M12-T23a); a word that is absent maps to nothing.',
+      tables.flavour_keywords.entries,
+    ),
   ].join('\n');
 }

@@ -231,6 +231,8 @@ export function catalogueCoffeeOf(coffee: LookupCoffee, pictures: boolean): Cata
     prefill_attributes: prefill.attributes,
     coffeedb_url: coffee.coffeedbUrl,
     ...(pictures && coffee.imageId !== undefined ? { image_id: coffee.imageId } : {}),
+    // The roaster's declared categories (M12-T23a, ADR 0053 point 5): ids in the mapping's vocabulary version, left out when none maps.
+    ...(coffee.flavourCategories === undefined || coffee.flavourCategories.length === 0 ? {} : { flavour_categories: [...coffee.flavourCategories] }),
   };
 }
 

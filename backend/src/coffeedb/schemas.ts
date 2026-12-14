@@ -7,11 +7,12 @@
 // - a roaster: the slug (our id and coffeedb_url are built from it), the name,
 //   the city, and for the one-roaster read the country code and the website;
 // - a coffee: the id (a UUID), the roaster's slug, the name, available,
-//   archived, and the four values the mappings turn into prefill attributes
-//   (origin country, variety, process, roast level).
+//   archived, the four values the mappings turn into prefill attributes
+//   (origin country, variety, process, roast level), and since M12-T23a the
+//   tasting notes, which are turned into flavour category ids at once
+//   (flavour.ts) and never kept as words.
 //
-// Nothing of prices or tasting notes is read (tasting notes are not part of
-// prefill_attributes). A coffee's `description` (M7-T116; ADR 0076) is read by
+// Nothing of prices is read. A coffee's `description` (M7-T116; ADR 0076) is read by
 // one call only, the one-coffee read behind GET /catalogue_coffees/{id} while
 // the descriptions switch is on: it is cleaned to plain text (description.ts),
 // lives in the 24-hour cache only and is never logged. No list asks for it. The
@@ -36,7 +37,9 @@
 // slug or the coffee's id, which are therefore held to the contract's pattern.
 import { z } from 'zod';
 import { NAME_MAX_CODE_POINTS, cleanText } from '../openfoodfacts/text.ts';
+import type { FlavourCategory } from '../generated/contract.ts';
 import { cleanDescription } from './description.ts';
+import { flavourCategoriesOf } from './flavour.ts';
 
 /** maxLength of Roaster.name, city and website in contracts/openapi.yaml. */
 export const ROASTER_NAME_MAX_CODE_POINTS = 120;
@@ -95,6 +98,11 @@ export interface CoffeeDbCoffee {
   /** The source's picture address, checked by parseImageUrl; undefined when there is none or it is not usable. Never part of a response or a log. */
   readonly imageUrl: string | undefined;
   /**
+   * The flavour categories the roaster's tasting notes map to (M12-T23a, flavour.ts): ids only, in the vocabulary's order, at
+   * least one. Absent when there are no notes or none maps. The notes themselves are not kept.
+   */
+  readonly flavourCategories?: readonly FlavourCategory[];
+  /**
    * The roaster's description as plain text (description.ts), `null` when it
    * was asked for and there is none, absent when it was not asked for. Only the
    * one-coffee read asks. Never logged.
@@ -125,6 +133,8 @@ const coffeeRecord = z.object({
   process_id: text,
   roast_level: text,
   image_url: text,
+  // A list of the roaster's words; read leniently by flavour.ts and never a reason to refuse the coffee.
+  tasting_notes: z.unknown().optional(),
 });
 
 /**
@@ -211,6 +221,7 @@ export function parseCoffee(value: unknown): CoffeeDbCoffee | undefined {
   const record = parsed.data;
   const name = cleanText(record.name, COFFEE_NAME_MAX_CODE_POINTS);
   if (name === undefined) return undefined;
+  const flavourCategories = flavourCategoriesOf(record.tasting_notes);
   return {
     id: record.id,
     roasterSlug: slugOrUndefined(record.roaster_slug),
@@ -222,6 +233,7 @@ export function parseCoffee(value: unknown): CoffeeDbCoffee | undefined {
     processId: referenceId(record.process_id),
     roastLevel: referenceId(record.roast_level),
     imageUrl: parseImageUrl(record.image_url),
+    ...(flavourCategories === undefined ? {} : { flavourCategories }),
   };
 }
 
