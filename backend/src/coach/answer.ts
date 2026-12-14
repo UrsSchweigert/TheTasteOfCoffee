@@ -12,20 +12,22 @@ import { CoachAnswerTextSchema, CoachTopicSchema, DialinChangeSchema } from '../
 import type { CoachTopic, DialinChange, Locale } from '../generated/contract.ts';
 
 /** Why an answer was dropped: one fixed id per rule. */
-export type AnswerRule =
-  | 'incomplete'
-  | 'not_json'
-  | 'other_keys'
-  | 'unknown_topic'
-  | 'bad_change_ids'
-  | 'change_not_in_request'
-  | 'text_missing'
-  | 'text_length'
-  | 'link'
-  | 'markup'
-  | 'emoji'
-  | 'control_character'
-  | 'wrong_language';
+export const ANSWER_RULES = [
+  'incomplete',
+  'not_json',
+  'other_keys',
+  'unknown_topic',
+  'bad_change_ids',
+  'change_not_in_request',
+  'text_missing',
+  'text_length',
+  'link',
+  'markup',
+  'emoji',
+  'control_character',
+  'wrong_language',
+] as const;
+export type AnswerRule = (typeof ANSWER_RULES)[number];
 
 export interface CheckedAnswer {
   readonly topic: CoachTopic;

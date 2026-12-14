@@ -19,9 +19,12 @@
 // reservation settled: a charged answer at its real units; a failed, timed-out or dropped call is
 // released from the person's month and counted for the brake (failures only).
 //
-// The answer is returned and never written anywhere: not to the table, a bucket or a log (the one
-// future exception is the session record of M15-T19, only with `consent.coach_review`). Every
-// answer is `Cache-Control: no-store`. The log line holds the outcome, the token counts and the
+// The answer is returned and never written anywhere: not to the table, a bucket or a log, with one
+// exception (M15-T19; ADR 0078 addendum section 7): while the review switch
+// `/cupmark/<stage>/coach-review-enabled` is on and the person's `consent.coach_review` was true
+// when the request was read, one session record of a model answer (shown or dropped by the form
+// check) is written through the CoachReviewRecords port, under the person's review key and without
+// a user id; a failed record write never fails the answer. Every answer is `Cache-Control: no-store`. The log line holds the outcome, the token counts and the
 // duration, and never a user id, a prompt, an answer or a request value.
 import type { UserId } from '../auth/user-id.ts';
 import { userIdFromEvent } from '../auth/user-id.ts';
@@ -44,6 +47,7 @@ import { CoachModelError } from './model-client.ts';
 import type { CoachModelClient, CoachModelResponse, ModelFailureKind } from './model-client.ts';
 import { buildCoachPrompt } from './prompt.ts';
 import type { CoachPrompt } from './prompt.ts';
+import type { CoachReview, CoachReviewEntry } from './review.ts';
 import type { CoachStore, Reservation } from './store.ts';
 
 export interface CoachDependencies {
@@ -53,6 +57,8 @@ export interface CoachDependencies {
   readonly enabled: () => Promise<boolean>;
   readonly store: CoachStore;
   readonly model: CoachModelClient;
+  /** The session records and their stage switch (M15-T19). Required, so that no coach can be built without it. */
+  readonly review: CoachReview;
 }
 
 /** What the coach reads of the profile: the consent and the entitlement's inputs. */
@@ -69,6 +75,8 @@ export interface CoachLog {
   readonly answer_rule?: AnswerRule;
   readonly model_failure?: ModelFailureKind;
   readonly spend_warning?: true;
+  /** Only when a session record should have been written and its write failed. Never the record or the review key. */
+  readonly review_record?: 'failed';
 }
 
 export interface CoachOutcome {
@@ -142,6 +150,21 @@ export function modelDeadlineMs(config: Pick<CoachConfig, 'modelTimeoutMs' | 'ap
   return deadline < MIN_MODEL_CALL_MS ? undefined : Math.floor(deadline);
 }
 
+/**
+ * Writes the session record when the person's review flag was on at the request and the stage switch
+ * is on; nothing otherwise (the switch is not even read). Never throws: a failure is one log field.
+ */
+async function recordForReview(review: CoachReview, consented: boolean, user: UserId, entry: CoachReviewEntry, now: Date): Promise<Partial<CoachLog>> {
+  if (!consented) return {};
+  try {
+    if (!(await review.enabled())) return {};
+    await review.records.record(user, entry, now);
+    return {};
+  } catch {
+    return { review_record: 'failed' };
+  }
+}
+
 /** Runs `settle` and swallows its failure: the lock expires by itself and is then closed like a failed call. */
 async function settleQuietly(work: () => Promise<number>): Promise<number | undefined> {
   try {
@@ -171,6 +194,8 @@ export async function postCoachExplanation(deps: CoachDependencies | undefined, 
   const allowance = allowanceUnits(entitlement, config);
   if (record === undefined || allowance === undefined) return refused('not_entitled');
   if (record.values.consent.ai_coach !== true) return refused('no_consent');
+  // The review flag at the time of the request (ADR 0078 addendum section 7); the store checks it again when it writes.
+  const reviewConsented = record.values.consent.coach_review === true;
 
   // 6. validation, then the fixed prompt.
   const request =
@@ -226,7 +251,8 @@ export async function postCoachExplanation(deps: CoachDependencies | undefined, 
   const checked = checkAnswer(response, request);
   if (!checked.ok) {
     await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'released', units }, undefined, nowOf()));
-    return refused('unusable_answer', undefined, { answer_rule: checked.rule, ...tokens, duration_ms: elapsed(), ...warning });
+    const reviewLog = await recordForReview(deps.review, reviewConsented, user, { request, outcome: 'unusable_answer', answerRule: checked.rule, units }, nowOf());
+    return refused('unusable_answer', undefined, { answer_rule: checked.rule, ...tokens, duration_ms: elapsed(), ...warning, ...reviewLog });
   }
 
   const settledUnits = await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units }, usage, nowOf()));
@@ -239,10 +265,18 @@ export async function postCoachExplanation(deps: CoachDependencies | undefined, 
     credits_allowance_this_month: allowance / UNITS_PER_CREDIT,
   });
   if (!body.success) return { result: empty(500), error: 'ResponseInvalid', coach: { outcome: 'response_invalid', ...tokens, duration_ms: elapsed() } };
+  const outcome = checked.answer.topic === 'not_coffee' ? 'not_coffee' : 'answered';
+  const reviewLog = await recordForReview(
+    deps.review,
+    reviewConsented,
+    user,
+    { request, outcome, topic: checked.answer.topic, changeIds: checked.answer.change_ids, ...(checked.answer.text === undefined ? {} : { text: checked.answer.text }), units },
+    nowOf(),
+  );
   return {
     result: json(200, body.data),
     ...(settledUnits === undefined ? { error: 'SettleFailed' } : {}),
-    coach: { outcome: checked.answer.topic === 'not_coffee' ? 'not_coffee' : 'answered', ...tokens, duration_ms: elapsed(), ...warning },
+    coach: { outcome, ...tokens, duration_ms: elapsed(), ...warning, ...reviewLog },
   };
 }
 

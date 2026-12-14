@@ -9,6 +9,7 @@ import { verifiedUserId } from '../events.ts';
 import { FakeStore } from './fake-store.ts';
 import { ALICE_SUB, BOB_SUB, apiEvent, harness } from './helpers.ts';
 import type { RequestOptions } from './helpers.ts';
+import { FakeReviewRecords } from '../coach/fake-review.ts';
 
 /** A marker that would show if the message reached a log. */
 const SECRET = 'zq-feedback-marker-7731';
@@ -248,7 +249,7 @@ describe('the message is never logged', () => {
     // The default logger (console) and a captured one, side by side.
     const captured = harness({ feedback: { dailyLimit: 1 } });
     const store = new FakeStore();
-    const api = createApi({ store, cursorSigner: () => Promise.resolve(undefined), feedback: { dailyLimit: 1 } });
+    const api = createApi({ store, cursorSigner: () => Promise.resolve(undefined), feedback: { dailyLimit: 1 }, coachReview: new FakeReviewRecords() });
     for (const h of [captured, { store, call: (method: string, path: string, options?: RequestOptions) => api(apiEvent(method, path, options)).then((result) => ({ status: result.statusCode ?? 0 })) }]) {
       expect((await h.call('POST', '/feedback', { json: body() })).status).toBe(204);
       expect((await h.call('POST', '/feedback', { json: body() })).status).toBe(429);
