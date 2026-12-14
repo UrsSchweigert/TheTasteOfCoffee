@@ -69,6 +69,9 @@ export const TUTORIALS_ADMIN_ROUTES: readonly TutorialsAdminRoute[] = [
   { method: 'DELETE', path: '/admin/tutorials/{method_id}/hero_photo' },
   { method: 'POST', path: '/admin/tutorials/{method_id}/publication' },
   { method: 'POST', path: '/admin/tutorials/{method_id}/publication/dry_run' },
+  // M10-T26a (admin 0.11.0): withdraw one published picture.
+  { method: 'POST', path: '/admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal' },
+  { method: 'POST', path: '/admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal/dry_run' },
 ];
 
 /** The switch parameter: standard tier, created off in every stage (never a SecureString: it is not a secret). */
