@@ -101,6 +101,7 @@ struct TrialBannerSection: View {
             Text(verbatim: L10n.trialBannerIncluded(PaywallFeatureList.sentence(locale: locale)))
                 .font(.footnote)
                 .secondaryText()
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("trial-banner-features")
             layout {
                 if case .trialEnding = current {
