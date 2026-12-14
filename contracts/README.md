@@ -577,6 +577,24 @@ Errors have a body, `CoachError` (`code` from the closed list `coach_error_code`
 
 Why categories and not `FlavourNote` ids: the keyword mapping points at categories only, and `flavour_notes` already means the 81 note ids a person picks. The app compares a person's picked notes with a coffee's categories through the vocabulary (each note belongs to one category). `flavour_categories` was in `UNBOUND_LISTS`; it is now bound and removed from there. No vocabulary version changes. Tests: `test/catalogue-flavour.test.mjs` and the pick-flow field list in `test/openapi.test.mjs`.
 
+### The paid-tier marker (M19-T17, assessment B1; API 0.38.0; additive, nothing removed, no field changes)
+
+An operation of `openapi.yaml` that needs the paid tier (a subscription or the trial) carries `x-cupmark-entitlement: paid`; `paid` is the only value, and an operation without the marker is free. The marker sits on operations only. `checkEntitlementMarker` (`lib/openapi.mjs`, part of `checkOpenApi`) fails any other value and any marker elsewhere; `test/entitlement.test.mjs` pins the set below and that a bad value fails. M19-T18 makes the backend read it (a route's `paid` flag must equal the marker).
+
+The set is exactly the handlers that check the tier today (a grep of `backend/src` for `requirePaid` and `isPaid`):
+
+| operationId | Route | Handler |
+| --- | --- | --- |
+| `getBeanCommunity` | `GET /beans/{bean_id}/community` | `api/community.ts` (`requirePaid`; exception: a free user who has rated a brew of that bean, `hasRatedBrewOfBean`, is let through and gets `overall_only`) |
+| `getBeanTopRecipes` | `GET /beans/{bean_id}/recipes/top` | `api/top-recipes.ts` |
+| `listRankings` | `GET /rankings` | `api/rankings.ts` |
+| `putCatalogueCoffeeLookResult` | `PUT /catalogue_coffees/{catalogue_coffee_id}/look_result` | `api/look-result.ts` |
+| `getCatalogueDaily` | `GET /catalogue_daily` | `api/router.ts` (ADR 0093) |
+| `postCoachExplanation` | `POST /coach/explanations` | `coach/api.ts` (`isPaid`) |
+| `getCoachStatus` | `GET /coach/status` | `coach/api.ts` (`isPaid`) |
+
+Not marked: `GET /shelf_community` (never 403; a locked part is a `locked` status). The `getCatalogueDaily` description still opens with "Free." from 0.27.0; the marker and the handler are right (ADR 0093), the sentence is stale.
+
 ### Withdrawing a published tutorial picture: admin 0.11.0, audit/v7 (M10-T26a, ADR 0092 points 5 and 7)
 
 `audit/v7/audit.json` is v6 with one id appended (v6 stays, a test pins its hash): decision `tutorial_picture_withdrawn`. The admin contract binds `audit/v7`.
