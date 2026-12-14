@@ -9431,6 +9431,9 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The admin API's read route of M15-T20 is wired to the operator authorizer only, with read-only access to the review record items; deleting them belongs to the profile-update and account-deletion functions (M15-T19), which get delete access to those items only; no app route reads them.
   - An alarm to the existing alerts topic at 80 percent of the global cap (its cost noted). `cdk synth` succeeds. The permissions boundary and execution policy in `scripts/aws/` allow exactly this, with their tests; applying them is M15-T9.
 - note (2026-12-14, from M15-T5 to T7; ADR 0078 implementation decisions): the function is `backend/dist/coach` (handler `src/handlers/coach.ts`). Its environment: `TABLE_NAME`, `COACH_SWITCH_PARAMETER` and `COACH_CONFIG`, the JSON of `backend/src/coach/config.ts`, set per stage in code and always set (without it `GET /coach/status` answers 500; the coach is turned off with the switch, never by leaving the setting out), with `api_timeout_ms` at most 30,000 and the Lambda timeout above `model_timeout_ms`. Table access: read the profile item, the tombstone `DELETED#<sub>` as a ConditionCheck, and read and write `USER#<sub>` / `COACH#STATE`, `COACH_SPEND#<yyyy-mm>` / `META` and `COACH_BRAKE` / `META`. docs/05 (M15-T2) lands before the dev deploy of M15-T9.
+- note (2026-12-14, from M15-T19): the session records need exactly this; "delete access to those items only" is not enough.
+  - Coach function: environment `COACH_REVIEW_SWITCH_PARAMETER` = `/cupmark/<stage>/coach-review-enabled` (`ssm:GetParameter` on that one parameter); `dynamodb:TransactWriteItems` with a Put on `COACH_REVIEW#*` items and ConditionChecks on the profile item `USER#<sub>` / `PROFILE` and on the tombstone `DELETED#<sub>` / `META`; `dynamodb:UpdateItem` and strongly consistent `dynamodb:GetItem` on the profile item (the review key `coachReviewKey`).
+  - API function: strongly consistent `dynamodb:Query` on `COACH_REVIEW#*` partitions (projection `pk, sk`), `dynamodb:BatchWriteItem` deletes on `COACH_REVIEW#*` items, and `dynamodb:UpdateItem` on the profile item (it replaces the review key), for PUT /profile and DELETE /account.
 
 ### M15-T9 Human: model access, guardrails and the dev deploy
 - status: blocked (owner action; waits for M15-T8)
@@ -9529,7 +9532,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
 
 ### M15-T19 Backend: session records behind the review consent
-- status: todo
+- status: done (2026-12-14: `repository/coach-review-repository.ts` behind the `CoachReviewRecords` port, the switch `COACH_REVIEW_SWITCH_PARAMETER`, the review key `coachReviewKey` on the profile item; built dark. M15-T8 still has to set the switch variable on the coach function and grant both functions the review items; M15-T20 reads them through `gsi1` `COACH_REVIEW#ALL` and must skip records past `expires_at`)
 - owner: backend-engineer
 - batch: alone (backend, review store)
 - depends: M15-T7
@@ -9551,6 +9554,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - `contracts/admin.openapi.yaml`: `GET /admin/coach_sessions` (newest first, paged, filter by day, topic and outcome only), each item with the record's fields and its expiry date; no user id or review key in the response; the answer text marked with the model-generated response-only marker of M15-T4; the free-text check passes.
   - The admin route behind the operator authorizer only (M4-T38); the admin page gains a read-only "Coach sessions" view showing each record with the label "Written by AI" next to the text and the 30-day expiry; nothing on the page can identify or contact the person. Tests for the route (operator token only, app token refused) and the view.
   - While the review switch is off the route answers "not enabled" and the view is hidden.
+  - The list skips every record whose `expires_at` has passed (DynamoDB deletes expired items late, sometimes days later), so the 30-day promise holds as the operator sees it; a test shows an expired record that is still in the table is not listed.
 
 ### M15-T21 iOS: the coach review switch in onboarding and Settings
 - status: todo

@@ -27,6 +27,7 @@ import { verifiedUserId } from '../events.ts';
 import { ALICE_SUB, BOB_SUB, apiEvent } from '../api/helpers.ts';
 import { contains, jpegWithMetadata, minimalJpeg } from '../images/jpeg-fixtures.ts';
 import { connectDynamoDbLocal, createTestTable, deleteTestTable } from './dynamodb-local.ts';
+import { FakeReviewRecords } from '../coach/fake-review.ts';
 
 const local = await connectDynamoDbLocal();
 const BUCKET = 'cupmark-dev-photos-000000000000';
@@ -113,6 +114,7 @@ describe.skipIf(!local.reachable)('label photos on DynamoDB Local', () => {
     repository = new Repository({ client: documentClient, tableName, now: () => clock });
     api = createApi({
       store: repository,
+      coachReview: new FakeReviewRecords(),
       cursorSigner: () => Promise.resolve(undefined),
       labelPhotos: { store: bucket, now: () => clock },
       log: (entry) => logs.push(entry),

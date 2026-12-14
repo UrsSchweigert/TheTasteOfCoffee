@@ -20,6 +20,9 @@
 // value is exactly `on`. "New today"
 // (M7-T100, GET /catalogue_daily) is off (503) unless COFFEEDB_DAILY_SWITCH_PARAMETER
 // names a parameter whose value is exactly `on` and the lookup is on too.
+// The coach's session records (M15-T19) are deleted through the review store on
+// a PUT /profile that turns `consent.coach_review` off and on DELETE /account;
+// this function writes no record (the coach function does) and reads none.
 import { CognitoIdentityProviderClient } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
 import { S3Client } from '@aws-sdk/client-s3';
@@ -49,6 +52,7 @@ import { functionMemoryMb } from '../pictures/image.ts';
 import { createPictureService } from '../pictures/service.ts';
 import type { PictureServiceOptions } from '../pictures/service.ts';
 import { s3PictureStorage } from '../pictures/store.ts';
+import { CoachReviewRepository } from '../repository/coach-review-repository.ts';
 import { CoffeeDbStore } from '../repository/coffeedb-store.ts';
 import { AggregateRepository, AuditRepository, Repository, SubscriptionRepository } from '../repository/index.ts';
 
@@ -159,6 +163,8 @@ function build(overrides: PictureOverrides): Api | undefined {
     feedback: { dailyLimit: feedbackLimitFromEnv(process.env[ENV.feedbackDailyLimit]) },
     ...optionalImages(s3),
     accountDeletion: accountDeletion(s3),
+    // The coach's session records: deleted on a review flag turned off and on account deletion (M15-T19).
+    coachReview: new CoachReviewRepository({ client, tableName }),
   });
 }
 

@@ -40,8 +40,11 @@ describe('the coach code', () => {
     expect(matching(/new CoachRepository\b/)).toEqual(['handlers/coach.ts']);
   });
 
-  it('the API function has no model client and no coach store (the coach function serves the routes)', () => {
-    expect(code(join(SRC, 'handlers', 'api.ts'))).not.toMatch(/coach|bedrock/i);
+  it('the API function has no model client and no coach store (the coach function serves the routes), only the review store for deletions', () => {
+    const api = code(join(SRC, 'handlers', 'api.ts'));
+    // M15-T19: the session records are deleted by the API function (PUT /profile, DELETE /account); nothing else of the coach.
+    expect(api.replace(/\bCoachReviewRepository\b|coach-review-repository\.ts|\bcoachReview\b/g, '')).not.toMatch(/coach|bedrock/i);
+    expect(api).toContain('coachReview: new CoachReviewRepository({ client, tableName })');
   });
 
   it('reads the user only from the token', () => {
