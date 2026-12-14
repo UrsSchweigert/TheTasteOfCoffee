@@ -18,4 +18,10 @@ worst-case price is written before every call. Dry run is the default.
 
 Open `<out dir>/contact-sheet.png` (labelled 1..6 on dark brown) to choose N.
 
+## Shelf picture (no model call)
+
+    python3 scripts/art-site/make-shelf-bags.py     # site/assets/art/shelf-bags.webp, 860x520
+
+The app's shelf and cream bag shape with the made-up bag fronts of `scripts/marketing/bags/` printed on them.
+
 Tests: `node --test scripts/art-site.test.mjs`.
