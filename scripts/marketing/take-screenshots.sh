@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Marketing screenshots of the app, from the simulator and the app's own made-up test data (M7-T144, ADR 0091;
-# Debug builds only). Not part of any check. Usage:
+# Debug builds only). Not part of any check. The test bags wear the made-up bags of scripts/marketing/bags/ (ADR 0091
+# addendum 2026-12-14). Usage:
 #   scripts/marketing/take-screenshots.sh [output-dir]      (default ~/Developer/mokiva-shots, outside the repo)
 # Environment: CUPMARK_SHOTS_DEVICE  simulator name (default "cupmark-shots Pro Max", created on first use as the newest Pro Max)
 set -euo pipefail
@@ -36,6 +37,7 @@ trap 'xcrun simctl status_bar "$udid" clear || true' EXIT
 cd "$root/ios"
 # TEST_RUNNER_ variables reach the UI-test runner without the prefix.
 TEST_RUNNER_CUPMARK_MARKETING_SHOTS=1 TEST_RUNNER_CUPMARK_SHOTS_DIR="$out" \
+  TEST_RUNNER_CUPMARK_MARKETING_BAGS_DIR="$root/scripts/marketing/bags" \
   xcodebuild test -project Cupmark.xcodeproj -scheme Cupmark -configuration Debug \
     -destination "platform=iOS Simulator,id=$udid" -derivedDataPath "${CUPMARK_DERIVED_DATA:-$root/ios/DerivedData}" \
     -only-testing:CupmarkUITests/MarketingScreenshotsUITests CODE_SIGNING_ALLOWED=NO \
