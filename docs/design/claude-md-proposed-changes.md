@@ -51,7 +51,7 @@ Why: the agent files do not say "Opus for everything", and the owner's new rule 
 
 ## 5. Invariant 1 wording (M19-T20)
 
-Status: proposed, needs the owner's yes. The lead applies it to CLAUDE.md only after that; nothing in CLAUDE.md has been changed by M19-T20.
+Status: applied (owner yes, 2026-12-14, including the sentence that names the curated name and maker and the catalogue texts). The lead applied it to CLAUDE.md in the pull request of M19-T20.
 
 Why: invariant 1 has grown to one paragraph of nine owner-decided exceptions. The list now lives in one checked place, `contracts/free-text-exceptions.json` (M19-T19), and `scripts/check-no-free-text.sh` reads the allowed Swift files from it (M19-T20). The register also lists text the prose never named: the curated name and maker that a trusted contributor types and the app sends in `POST /contributions` (ADR 0060, 0069; the one place where text typed by a person reaches the API, accepted since contract 0.23.0), the published curated text, and the catalogue text of Open Food Facts (ADR 0005) and CoffeeDB (ADR 0053, 0067, 0076). The proposal says this openly, keeps the conditions of each exception (they are also in each register entry's `limit.note` and `visible_to`), and says which statement wins. `scripts/check-no-free-text.test.mjs` compares the ADR numbers of the current invariant 1 and of the whole register with this section. The owner is asked to confirm the sentence about the curated name and maker.
 

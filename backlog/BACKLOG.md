@@ -10689,7 +10689,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - notes (2026-12-14): contract 0.39.0, `contracts/free-text-exceptions.json`, `contracts/lib/free-text-register.mjs`. Found in the contracts but not in the prose of invariant 1: the curated name and maker (ADR 0060, 0069), published curated text, Open Food Facts text (ADR 0005) and CoffeeDB text (ADR 0053); the nine exceptions of the prose are all in the register. Found in the prose but in no contract yet: ADR 0084 (coupon code, editorial list text) and ADR 0093 (deal shop name, title, short text); both are `planned`. Markers by contract: pack_reading and the typed tutorial text are admin only; the coach answer is app only (the admin session review of ADR 0078 is not in a contract yet); the other sources are in both where the admin shows them.
 
 ### M19-T20 Scripts: `check-no-free-text.sh` reads the register; invariant 1 wording proposal
-- status: done (CLAUDE.md edit pending the owner's yes)
+- status: done (owner yes 2026-12-14; CLAUDE.md invariant 1 updated in the same pull request)
 - owner: infra-engineer
 - batch: q-freetext (T19, T20)
 - depends: M19-T19
