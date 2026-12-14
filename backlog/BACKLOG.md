@@ -10535,7 +10535,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `scripts/backlog.test.mjs` (run in CI by M19-T1's rule) parses the file and fails on an unknown status value, on a `depends:` id that does not exist, on a duplicate task id, and on a task without `owner`; it reads the file through one small parser module `scripts/lib/backlog.mjs` that M19-T85 reuses.
 
 ### M19-T6 Docs: superseded decisions and stale design statements
-- status: todo
+- status: done (2026-12-14: 21 ADRs that a later ADR replaces in part now say so in their Status line (0020, 0027, 0028, 0034, 0035, 0039, 0041, 0043, 0045, 0046, 0047, 0048, 0050, 0052, 0053, 0055, 0057, 0061, 0063, 0064, 0071; none is replaced as a whole); docs/05 six 'built, not deployed' statements corrected, two true ones kept: the admin write routes have no infra and the admin shell has no upload job; `scripts/check-docs.mjs` fails on an ADR without a Status line)
 - owner: infra-engineer
 - batch: q-docs (T6 to T9)
 - depends: none
@@ -10546,7 +10546,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - No behaviour is changed; no invariant text is touched.
 
 ### M19-T7 Docs: contradictions between the documents
-- status: todo
+- status: done (2026-12-14: trial settled by ADR 0039 and ADR 0046, docs/08 text aligned; docs/06 shows 15% and 26% side by side; the first-year 19.99 offer of docs/08 is not settled by any ADR and was left, see the report)
 - owner: infra-engineer
 - batch: q-docs
 - depends: none
@@ -10557,7 +10557,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A contradiction no ADR settles is listed in the pull request body and in a `human` issue, and the documents are left as they are.
 
 ### M19-T8 Docs: move the lead's handover notes out of CLAUDE.md (proposal only)
-- status: todo
+- status: done (2026-12-14: proposal written, lead applies; `docs/design/lead-handover-notes.md` and `docs/design/claude-md-proposed-changes.md`; `scripts/check-docs.mjs` checks the links)
 - owner: infra-engineer
 - batch: q-docs
 - depends: none
@@ -10568,7 +10568,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `scripts/check-docs.mjs` fails if a relative link in `docs/design/` points to a missing file.
 
 ### M19-T9 Backend: remove stale change-stream comments
-- status: todo
+- status: done (2026-12-14: comments only, `backend/src/api/account.ts` step 3, `backend/src/repository/repository.ts` replaceBrew and ITEM_TYPE)
 - owner: backend-engineer
 - batch: q-docs
 - depends: none

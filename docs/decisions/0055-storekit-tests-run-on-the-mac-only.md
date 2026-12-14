@@ -1,6 +1,6 @@
 # 0055 The StoreKit simulator tests run on the Mac only
 
-- Status: accepted (owner, 2026-12-02)
+- Status: accepted (owner, 2026-12-02); superseded in part by ADR 0056 (its sentence "The UI-test step stays in CI for now")
 - Date: 2026-12-02
 - Decided by: owner
 

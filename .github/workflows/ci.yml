@@ -291,6 +291,8 @@ jobs:
       # sets, and every text and tint pairing at 4.5:1 or better in both appearances.
       - name: iOS colours are named, and contrast holds
         run: node scripts/check-ios-colours.mjs
+      - name: Docs checks (ADR status lines, links in docs/design)
+        run: node scripts/check-docs.mjs
 
   # Builds the app and runs its unit tests on the iOS Simulator (M0-T6), with
   # `xcodebuild test-without-building -only-testing:CupmarkTests`. The UI tests

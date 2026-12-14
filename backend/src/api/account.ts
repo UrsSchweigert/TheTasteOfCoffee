@@ -31,8 +31,10 @@
 //    checks it).
 // 3. Every item of `USER#<sub>` (Repository.deleteUserPartition): profile,
 //    shelf entries, brews and pointers, recipes, label photo items, pending
-//    uploads, counters. The aggregator (M3) subtracts each deleted brew from
-//    the stream's old image (D2).
+//    uploads, counters. Nothing needs to subtract the deleted brews: the
+//    nightly rebuild (ADR 0035) recomputes every aggregate from the table
+//    without them, so they leave the numbers at the next rebuild (D2). Nothing
+//    reads the table's change stream.
 // 4. The deletion log entry `{sub, photo_ids, deleted_at}` (ids only;
 //    photo_ids are the ids recorded on the tombstone, deleted_at is when the
 //    deletion began), unless this tombstone was logged already; then the

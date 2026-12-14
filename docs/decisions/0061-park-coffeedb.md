@@ -1,7 +1,7 @@
 # 0061 The CoffeeDB work is parked until the own database is in use
 
 - Date: 2026-12-04
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0067 (the addenda that plan an import or a stored copy; see the dated line below)
 - Decided by: owner
 - 2026-12-05: [ADR 0067](0067-coffeedb-direct-lookup-behind-a-switch.md) replaces the parts of the addenda below that plan an import or a stored copy.
 
