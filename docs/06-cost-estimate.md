@@ -37,6 +37,44 @@ Assumptions: each active user makes 60 API calls and logs 8 brews a month; a bre
 | CloudWatch logs and alarms | under 0.50 | about 1 | about 4 |
 | **Total** | **about 1** | **about 3 to 6** | **about 240** |
 
+The AI coach is not in this table; it has its own estimate below, because its cost depends on how much people use it.
+
+## AI coach (ESTIMATE)
+
+Everything in this section is an ESTIMATE, not measured. The inputs come from ADR 0078 (its cost section, the addendum of 2026-12-09 and the implementation decisions of M15-T5 to T7) and from the code (`backend/src/coach/config.ts`). The Bedrock price is checked again at the dev deploy (M15-T9). The owner accepted the added cost when deciding on the coach (ADR 0078).
+
+**Price.** Claude Haiku 5.5 through Bedrock's EU inference profile, about 0.11 USD per million input tokens and 0.55 USD per million output tokens (read by M15-T1). The list price the planning started from was 0.10 and 0.50 USD. The code counts money in whole nano-USD per token: 110 for input and 550 for output, the same in dev and prod. At both prices output costs 5 times input, which is why a token unit is input + 5 x output. The 1,500 input tokens of a typical answer are on the safe side: the largest prompt the code can build is about 860 tokens (implementation decision 6).
+
+**Per credit and per answer.**
+
+| | At the M15-T1 price (0.11 / 0.55) | At the list price (0.10 / 0.50) |
+| --- | --- | --- |
+| 1 credit (1,000 token units) | 0.00011 USD | 0.00010 USD |
+| Typical answer: 1,500 input + 300 output tokens = 3,000 units, about 3 credits | 0.00033 USD | 0.00030 USD |
+| Worst case reserved per answer: 1,500 + 5 x 400 = 3,500 units = 3.5 credits | 0.000385 USD | 0.00035 USD |
+| Most one paying person can use: 500 credits a month | 0.055 USD | 0.050 USD |
+| Most one trial person can use: 150 credits a month | 0.0165 USD | 0.015 USD |
+| Typical paying person: 10 answers, 30 credits a month | 0.0033 USD | 0.0030 USD |
+
+A failed, timed-out or dropped call is not charged to the person, but Bedrock may still bill it. Such calls are bounded by the day limit of 60 credits. Only if every call of an account failed or was dropped for a whole month would that account cause up to about 31 x 60 = 1,860 credits, about 0.20 USD. The global cap bounds that too.
+
+**Monthly model cost by number of users.** Subscribers are 3 percent of monthly active users (the conversion goal of docs/03). Prices at the M15-T1 price. People in their trial month come on top (at most 0.0165 USD each); their number is not estimated here, and the global cap bounds them.
+
+| | 1,000 users (30 subscribers) | 10,000 users (300) | 50,000 users (1,500) |
+| --- | --- | --- | --- |
+| Typical use, 30 credits per subscriber | about 0.10 | about 1 | about 5 |
+| Full allowance, 500 credits per subscriber | about 1.65 | about 16.50 | 20 (the cap; full use would be 82.50, so the coach stops for everyone until the next month) |
+
+**The global cap.** 20 USD a month in prod and 2 USD in dev, per UTC month. The counter is never below what was really spent (docs/05, "The coach function"), so the most the coach's model calls can cost in a month is 22 USD for both stages together, as long as the configured price matches Bedrock's. In prod, 20 USD cover about 360 people who use all 500 credits (20 / 0.055), or about 6,000 people at the typical 30 credits (20 / 0.0033). In dev, 2 USD cover about 36 and about 600. A warning comes at 80 percent of the cap (16 USD in prod, 1.60 USD in dev).
+
+**Around the model.** The function is billed per request and per GB-second; a call waits seconds for the model. At the most answers the prod cap allows (about 60,000 typical answers, 20 / 0.00033) the requests, the function time and the table writes (a reservation transaction, a settlement and a spend change, roughly ten write units an answer) stay under about 1 USD; at typical use at 10,000 users, cents. The function's memory is set by M15-T8, so this figure is checked there. The three coach items in the table are a few hundred bytes per person and per month.
+
+**The alarm.** One alarm per stage at 80 percent of the cap (M15-T8). A standard CloudWatch alarm is about 0.10 USD a month (as for the capture analysis above); M15-T8 states the real figure, including any metric the alarm needs.
+
+**The session review records (M15-T19, planned).** Only for people who switched the review on. One record per answer, under about 2 KB (ids, numbers and at most 600 characters of text), kept at most 30 days. Even if every answer the prod cap allows were recorded (about 60,000 a month), that is about 120 MB kept at a time and about 120,000 write units a month: a few cents of storage and well under 0.50 USD of writes (DynamoDB list prices from memory, not re-checked). No new table.
+
+**Effect on the 5 USD goal (docs/03).** At 10,000 users and typical use the coach adds about 1 USD, so the total of about 3 to 6 USD becomes about 4 to 7 USD; the goal of under 5 USD is then met only at the low end. At full use the coach alone adds up to about 16.50 USD at 10,000 users, so the goal is not met. The hard ceiling is the global cap: at most 20 USD a month in prod plus about 2 USD in dev and the alarm. Revisit the caps after the first real bills (ADR 0078, Consequences).
+
 ## How the figures were derived
 
 - **Cognito:** [AWS lists](https://aws.amazon.com/cognito/pricing) a free tier of 10,000 monthly active users for direct and social sign-in on the Lite and Essentials tiers. Above that, a [published breakdown](https://builder.aws.com/content/3KlTXfJhkIuYFkyPkM2P16amtXC/sign-in-for-10000-users-at-dollar0-with-amazon-cognito) gives 0.0055 USD per user on Lite and 0.015 on Essentials. 40,000 billable users on Lite is 220 USD.
