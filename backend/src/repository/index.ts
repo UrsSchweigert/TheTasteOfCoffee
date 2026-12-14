@@ -39,3 +39,5 @@ export type { ValidationPage, ValidationRepositoryOptions, ValidationStore } fro
 export { AdminWriteRepository, CONFIRMATION_TTL_MS } from './admin-write-repository.ts';
 export type { AdminWriteRepositoryOptions, AdminWriteStore } from './admin-write-repository.ts';
 export type { AccountView, AdminPage, AdminReadStore, AdminRepositoryOptions, AuditFilter, AuditQuery, ItemCountsOfAccount, ModeratedBean } from './admin-repository.ts';
+export { COACH_BRAKE_MARGIN_SECONDS, COACH_SPEND_MARGIN_SECONDS, COACH_STATE_MARGIN_SECONDS, COACH_WRITE_ATTEMPTS, CoachRepository } from './coach-repository.ts';
+export type { CoachRepositoryOptions } from './coach-repository.ts';

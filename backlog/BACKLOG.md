@@ -9348,7 +9348,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The addendum ends with "proceed" or "stop, owner asked". The cost lines of ADR 0078 are recalculated with the verified price. Nothing is invoked or changed in AWS.
 
 ### M15-T2 Docs: specification, design, tiers and cost estimate
-- status: todo
+- status: done (2026-12-14; docs/03 tiers row, docs/04 "AI coach", docs/05 "The coach function" with the three coach items and the planned session record in the data model, docs/06 "AI coach (ESTIMATE)"; numbers from ADR 0078 and `backend/src/coach/config.ts`)
 - owner: planner
 - batch: alone (docs)
 - depends: M15-T1, M15-T3, M12-T17
@@ -9381,7 +9381,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - `scripts/check-no-free-text.sh` learns the model-generated, response-only marker (ADR 0078 addendum section 4: response only, never in a request schema, at most 600 characters) and its tests (`scripts/check-no-free-text.test.mjs` and the contract lint tests) pass on the real contract and fail on test copies with the marker on a request field, without a length limit, and with a free request string; contract lint and generated zod and Swift types build.
 
 ### M15-T5 Backend: the prompt builder, the model client and the answer form
-- status: todo
+- status: done (2026-12-14; batch coach-backend)
 - owner: backend-engineer
 - batch: coach-backend
 - depends: M15-T4
@@ -9393,7 +9393,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - A test that captures all log output shows neither prompt nor answer, also on errors.
 
 ### M15-T6 Backend: the switch, credits, windows, the lock, the brake and the global cap
-- status: todo
+- status: done (2026-12-14; batch coach-backend)
 - owner: backend-engineer
 - batch: coach-backend
 - depends: M15-T4
@@ -9407,7 +9407,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The user's counters and lock are removed by account deletion; all counters expire by TTL.
 
 ### M15-T7 Backend: the coach routes
-- status: todo
+- status: done (2026-12-14; batch coach-backend; the session record deletion calls a port that M15-T19 connects)
 - owner: backend-engineer
 - batch: coach-backend
 - depends: M15-T5, M15-T6, M4-T8
@@ -9430,6 +9430,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - Template tests: `bedrock:InvokeModel` only on the exact ARNs M15-T1 names (no wildcard, no `bedrock:*`), no other function has it; table access limited to the items needed (profile, coach counters, lock, brake, review records); the function reads exactly two parameters (`coach-enabled` and the review switch `/cupmark/<stage>/coach-review-enabled`, off unless exactly `on`); no provisioned throughput, agent, knowledge base, guardrail, secret or KMS key.
   - The admin API's read route of M15-T20 is wired to the operator authorizer only, with read-only access to the review record items; deleting them belongs to the profile-update and account-deletion functions (M15-T19), which get delete access to those items only; no app route reads them.
   - An alarm to the existing alerts topic at 80 percent of the global cap (its cost noted). `cdk synth` succeeds. The permissions boundary and execution policy in `scripts/aws/` allow exactly this, with their tests; applying them is M15-T9.
+- note (2026-12-14, from M15-T5 to T7; ADR 0078 implementation decisions): the function is `backend/dist/coach` (handler `src/handlers/coach.ts`). Its environment: `TABLE_NAME`, `COACH_SWITCH_PARAMETER` and `COACH_CONFIG`, the JSON of `backend/src/coach/config.ts`, set per stage in code and always set (without it `GET /coach/status` answers 500; the coach is turned off with the switch, never by leaving the setting out), with `api_timeout_ms` at most 30,000 and the Lambda timeout above `model_timeout_ms`. Table access: read the profile item, the tombstone `DELETED#<sub>` as a ConditionCheck, and read and write `USER#<sub>` / `COACH#STATE`, `COACH_SPEND#<yyyy-mm>` / `META` and `COACH_BRAKE` / `META`. docs/05 (M15-T2) lands before the dev deploy of M15-T9.
 
 ### M15-T9 Human: model access, guardrails and the dev deploy
 - status: blocked (owner action; waits for M15-T8)
@@ -9537,6 +9538,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - A stage switch `/cupmark/<stage>/coach-review-enabled` (off unless exactly `on`, re-read within 60 seconds); while it is off no record is written, whatever the person chose.
   - Only when the switch is on and the person's `consent.coach_review` is true at the time of the request, one record per answer is written: the request's ids and numbers, topic id, change ids, the answer text, outcome, token units and the UTC day; no name, picture, user id, brew or bean id. Its key uses a random review key held on the profile (created when the flag is first set), never the user id. TTL 30 days. A test writes requests with the flag off, absent and on and finds a record only for on; another test searches every record for the user id and finds none.
   - Turning the flag off deletes all the person's records at once and replaces the review key; account deletion deletes them too (the deletion of ADR 0017 extended, with tests). Records are never read by an app route, an aggregate or the export (a structural test, as M16-T12).
+  - The store is the adapter of the `CoachReviewRecords` port (`backend/src/coach/review.ts`, M15-T7). A test shows that the real API handler (`src/handlers/api.ts`) passes it as `coachReview` and that account deletion calls it: an unwired port would silently skip a deletion.
   - Logs stay as ADR 0078 point 9: no prompt, answer or review key in a log line.
 
 ### M15-T20 Admin contract and page: the coach session review list
@@ -10444,7 +10446,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - acceptance: an operator-only admin route deletes the pointer item of one picture (no S3 delete needed), audited with the tutorials audit ids; the app route then answers 404 for that id; contract first (admin openapi minor), tests for both.
 
 ### M10-T27 Contract: the publish 409 names its reasons
-- status: todo (lead, 2026-12-14, from the M10-T19 review)
+- status: done (2026-12-14: admin contract 0.10.0; the 409 of the publish and dry run list the reasons of `#publishProblem` in tutorial-store.ts, plus the refused confirmation for publish; descriptions only, not breaking; a contract test pins the reasons)
 - owner: contract-keeper
 - batch: alone (contract)
 - why: a refused publish is a bare 409. The admin contract text of the publish and dry-run 409 should name the reasons: "the shipped text kept in one language only" and "nothing to publish" (besides the stale revision, no draft and a refused text).

@@ -587,8 +587,8 @@ test('the credit link is response-only in the admin contract too, in its roaster
 
 const ref = (name) => ({ $ref: `#/components/schemas/${name}` });
 
-test('admin 0.9.0: the version is pinned (0.8.0 plus the tutorial routes, M10-T12, ADR 0092; additive)', () => {
-  assert.equal(doc.info.version, '0.9.0');
+test('admin 0.10.0: the version is pinned (0.9.0 plus the named reasons of the tutorial publish 409, M10-T27; descriptions only)', () => {
+  assert.equal(doc.info.version, '0.10.0');
 });
 
 test('curated text: two typed schemas, taken only by the maker and entry writes, returned only by the queue, maker and entry reads', () => {

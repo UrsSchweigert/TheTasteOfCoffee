@@ -190,6 +190,52 @@ The same numbers appear where the user looks at them, without scrolling to the s
 - **The bean's community overall (M4-T24, ADR 0046 point 3):** under that score, at once and before any rating, "This coffee, all raters: 3.6 (raters: 12)" for a user with the paid rules (or the give-to-get overall of a bean the user rated), with "Not verified" for a coffee a user added; nothing otherwise. The confirm screen of a bag shows the same line in a "Community" section after "Details" (or the characteristics) and before the reference: a coffee the catalogue has is read by its id; an Open Food Facts hit not in the catalogue yet says "not enough ratings yet" without a request; a free user sees the give-to-get teaser as plain text there, because adding a bag is logging (docs/08: no purchase prompt). Nothing community is stored on the phone or queued.
 - **Brew list:** each rated brew shows its own overall score and the coffee's average ("avg 3.7"); unrated brews show neither, and one rated brew shows no average.
 
+### AI coach (paid and trial; built dark)
+
+Decided in ADR 0078 and its addendum of 2026-12-09. The server is built (M15-T5 to T7); the app parts (M15-T12, M15-T13, M15-T21) and the function's infrastructure (M15-T8) are not built yet. The coach stays switched off until the owner turns it on (M15-T15). Docs/05 "The coach function" has the technical side.
+
+**What it is.** The "Next time" card (F3 above) gets one button, "Explain this". The rules on the phone (`DialInAdvisor`) still choose the changes. The coach only explains those changes in plain words: it never adds, removes or reorders a change, and the card works the same without it. One tap is one request and one answer. There is no chat, no follow-up, no text field and no history.
+
+**Who gets it.** People with a subscription and people in the trial (the trial is the paid tier, ADR 0039). The server checks this on every request. A free person never sends a coach request and keeps the plain "Dial-in help" line of the card. The button shows only while the coach is available (`GET /coach/status`).
+
+**Consent.** The coach is off for a person until they agree. The first tap on the button shows a consent sheet: no request is sent before a yes, and none after a no. The answer is kept on the profile as `consent.ai_coach` (absent means no). The server checks it on every request. A row in Settings withdraws or gives it again (M15-T13). The final consent wording is written in M15-T11 and checked by the lawyer (M15-T14).
+
+**What the phone sends.** Ids and numbers only: the method, the rated criteria with their score and direction, the change ids the rules chose, the brew numbers (dose, water, temperature, time, grind or the machine steps), and, when known, the roast level, process, origin, days since roast and the language (`en` or `de`). Never a name, user id, brew id, bean id, coffee or roaster name, note, photo, place or date. No coach request carries a picture today. The server sends the model the grinder's scale but not the grinder's id, because that id names a brand (ADR 0078, implementation decision 1).
+
+**The answer.** The answer has a fixed form: a topic (`preparation`, `process`, `tasting` or `not_coffee`), the change ids it explains (only changes from the request, and possibly only some of them) and one plain text of at most 600 characters in the asked language. The coach only talks about coffee: processes, preparation and tasting. It makes no health, caffeine, brand, product or price claims. The text is always shown with the label "Written by AI. It can be wrong." (de: "Von KI geschrieben. Kann falsch sein."), and VoiceOver reads the label first. The text has no links or markup. When the topic is `not_coffee`, the app shows its own fixed line, "I can only help with coffee." (de: "Ich kann nur bei Kaffee helfen."), never model text. The server drops any answer that does not fit the form exactly. The text is the fifth exception of invariant 1 (response only, never typed, never accepted from the app).
+
+**Coaching credits.** The monthly limit is counted in coaching credits. 1 credit is 1,000 token units, and token units are the model's input tokens plus 5 times its output tokens. A typical answer uses about 3 credits. A paying person gets 500 credits a month, a person in the trial 150. Credits are counted per calendar month in UTC; unused credits do not carry over, and credits cannot be bought. Under the button the app shows the credits left this month in whole credits, rounded down ("N coaching credits left this month"). The Settings row shows the credits left out of the allowance. A request is refused when the worst case of one answer (3.5 credits) no longer fits in what is left.
+
+**Limits that protect the coach.** Besides the monthly credits:
+
+- one request at a time per person, and at least 10 seconds between two requests;
+- at most 6 credits in any 3 minutes;
+- at most 60 credits in one UTC day;
+- the model writes at most 400 tokens;
+- a stage-wide monthly spending cap (20 USD in prod, 2 USD in dev) and an off switch;
+- after 5 model failures within 1 minute, the coach pauses for everyone for 5 minutes.
+
+**What a person is not charged for.** A refused request costs nothing. A model error, a timeout and a dropped answer give the credits back. They still count for the 3-minute and day limits, so repeating a failing request is still limited. A `not_coffee` answer is a real answer and is charged.
+
+**What the person sees when it does not work.** The rules on the card always stay. Each case shows one plain sentence instead of an answer:
+
+| Case | What the sentence means (the exact words come with M15-T12, en and de) |
+| --- | --- |
+| No network | The coach needs a connection. |
+| Busy (a request in flight, or less than 10 seconds since the last) | Wait a few seconds. |
+| 3-minute or day limit reached | Try again later. |
+| Monthly credits used up | The credits for this month are used up. |
+| Switched off, spending cap reached or the coach paused | The coach is not available right now. (The server never says which.) |
+| Unusable answer, model error or timeout | No explanation is available. |
+
+When the status says the coach is not available, the button is not shown at all.
+
+**Session review (opt-in, off by default).** In onboarding and in Settings there is one switch: "Help improve the coach by letting us review your coaching sessions" (the German wording comes in M15-T11). It is off by default; skipping onboarding leaves it off, and an older app that does not send it never turns it on. It is kept on the profile as `consent.coach_review`, separate from the coach consent. Only while it is on does the server keep a record of each answer for at most 30 days, without the user id, readable only by the operator on the admin page. Turning it off deletes the person's records at once, and so does deleting the account. Built dark: the server store (M15-T19), the admin list (M15-T20) and the switch in the app (M15-T21) stay off until the consent text and the lawyer's check are done (M15-T11, M15-T14).
+
+**What is never stored.** For everyone, the answer is held in the app's memory only: never in the store, the outbox, the export or a log. On the server, the answer and the request are never written to the table, a file or a log, except the session record above for people who switched the review on. Logs hold only an outcome code, token counts and the duration, with no user id. The person's export holds the two consent flags, not any record. The coach reads no community numbers and puts nothing into them.
+
+**Speed.** The 300 ms target (Non-functional requirements) does not apply to the coach route, because a model call takes seconds (ADR 0078 point 14). The API's timeout bounds it.
+
 ## F4 Explore (paid)
 
 - A roaster's coffee list (Browse roasters, More Artisans) shows no pictures and makes no picture request; a coffee's page loads its own picture when it opens (M7-T148, owner 2026-12-11, to save the daily picture allowance of ADR 0072).
@@ -221,7 +267,7 @@ The same numbers appear where the user looks at them, without scrolling to the s
 | Area | Requirement |
 | --- | --- |
 | Offline | Scan, brew and rate work offline and sync later; the device holds a full copy of the user's own data |
-| Speed | API responses under 300 ms at the 95th percentile, cold starts excluded |
+| Speed | API responses under 300 ms at the 95th percentile, cold starts excluded; the coach route is the one exception (ADR 0078 point 14) |
 | Privacy | EU data residency; no advertising SDKs; no third-party analytics; account deletion in the app (it also deletes the brew photos on the device) |
 | Durability | No loss of a confirmed write; recovery to any point in the last 35 days |
 | Accessibility | Dynamic Type and VoiceOver on every control |

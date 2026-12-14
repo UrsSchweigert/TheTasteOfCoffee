@@ -63,6 +63,11 @@
 // (M7-T100) GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): the same
 // up to three coffees for every caller on a UTC day; the caller is not read.
 //
+// (M15-T7) The AI coach: POST /coach/explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
+// trial, with consent; refusals carry a CoachError body. Their log line adds the outcome code, the token counts
+// and the duration, never a prompt or an answer. A PUT /profile that sets `consent.coach_review` to false
+// deletes the session records (M15-T19's store, through `coachReview`).
+//
 // (M4-T35) Export, account deletion, a consent withdrawal and the two
 // subscription routes also write an audit record (src/audit/writer.ts), after
 // the operation ran; it never changes the answer.
@@ -91,6 +96,9 @@ import {
   WriteConflictError,
 } from '../repository/index.ts';
 import type { DailyService } from '../coffeedb/daily.ts';
+import { getCoachStatus, postCoachExplanation } from '../coach/api.ts';
+import type { CoachDependencies, CoachLog, CoachOutcome } from '../coach/api.ts';
+import type { CoachReviewRecords } from '../coach/review.ts';
 import type { CatalogueImageStore } from '../images/catalogue-store.ts';
 import type { PictureService } from '../pictures/service.ts';
 import { deleteAccount } from './account.ts';
@@ -161,6 +169,14 @@ export interface LogEntry {
   readonly image?: string;
   /** How many source coffees a pick-flow list left out (a number; never a name or id). */
   readonly dropped?: number;
+  /** The coach routes' outcome code, token counts and duration (M15-T7; ADR 0078 point 9). Never a prompt, an answer or a user id. */
+  readonly outcome?: string;
+  readonly input_tokens?: number;
+  readonly output_tokens?: number;
+  readonly duration_ms?: number;
+  readonly answer_rule?: string;
+  readonly model_failure?: string;
+  readonly spend_warning?: true;
 }
 
 export interface ApiDependencies {
@@ -188,6 +204,17 @@ export interface ApiDependencies {
   readonly pictures?: PictureService;
   /** The published tutorials and their switch (M10-T15; ADR 0092). Absent: GET /tutorials answers `available: false`. */
   readonly tutorials?: TutorialsDependencies;
+  /**
+   * The AI coach (M15-T7; ADR 0078): its configuration, switch, counters and model. Absent (the API function: the gateway
+   * sends the coach routes to the coach function, M15-T8): POST /coach/explanations answers not_available and GET
+   * /coach/status 500.
+   */
+  readonly coach?: CoachDependencies;
+  /**
+   * The coach's session records (M15-T19): deleted when a PUT /profile sets `consent.coach_review` to false. Absent: no
+   * record store exists yet, so no record was ever written and there is nothing to delete.
+   */
+  readonly coachReview?: CoachReviewRecords;
   /** The label photo store in the photo bucket and its daily cap; absent without a usable PHOTO_BUCKET (both routes 500). */
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
@@ -243,6 +270,7 @@ interface Outcome {
   readonly reason?: string;
   readonly image?: string;
   readonly dropped?: number;
+  readonly coach?: CoachLog;
 }
 
 interface Route {
@@ -753,7 +781,16 @@ const accountRoutes: Route[] = [
       const input = noQuery(event) ? parseJsonBody(event, ProfileInputSchema) : undefined;
       if (input === undefined) return BAD_REQUEST;
       const before = await consentBefore(deps, user, input);
-      const outcome = await run(async () => json(200, await attempt(() => deps.store.putProfile(user, input), deps.retryDelayMs ?? jitteredDelay)));
+      let outcome = await run(async () => json(200, await attempt(() => deps.store.putProfile(user, input), deps.retryDelayMs ?? jitteredDelay)));
+      // Switching the coach review off deletes the session records at once (ADR 0078 addendum section 7; M15-T19 owns the store).
+      if (outcome.result.statusCode === 200 && input.consent.coach_review === false && deps.coachReview !== undefined) {
+        try {
+          await deps.coachReview.deleteAllOf(user);
+        } catch (error) {
+          // The flag is stored; the app repeats the write, which deletes again.
+          outcome = failed(500, error);
+        }
+      }
       await auditConsentWithdrawal(deps, user, before, outcome);
       return outcome;
     },
@@ -963,6 +1000,28 @@ const publicRoutes: readonly PublicRoute[] = [
   },
 ];
 
+function coachOutcome(outcome: CoachOutcome): Outcome {
+  return { result: outcome.result, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...(outcome.coach === undefined ? {} : { coach: outcome.coach }) };
+}
+
+/** The AI coach (M15-T7; ADR 0078): paid and trial, with consent; the order of checks is in coach/api.ts. The user is the token's subject only. */
+const coachRoutes: Route[] = [
+  {
+    method: 'POST',
+    segments: ['', 'coach', 'explanations'],
+    parameters: {},
+    operation: 'postCoachExplanation',
+    handle: async ({ event, user, deps }) => coachOutcome(await postCoachExplanation(deps.coach, deps.store, event, user, deps.now === undefined ? {} : { now: deps.now })),
+  },
+  {
+    method: 'GET',
+    segments: ['', 'coach', 'status'],
+    parameters: {},
+    operation: 'getCoachStatus',
+    handle: async ({ event, user, deps }) => coachOutcome(await getCoachStatus(deps.coach, deps.store, event, user, deps.now === undefined ? {} : { now: deps.now })),
+  },
+];
+
 /** The routes served without a token (exported for the router tests: they are in the contract with `security: []`). */
 export const PUBLIC_ROUTES: readonly PublicRoute[] = publicRoutes;
 
@@ -980,6 +1039,7 @@ export const ROUTES: readonly Route[] = [
   ...feedbackRoutes,
   ...placementRoutes,
   ...subscriptionRoutes,
+  ...coachRoutes,
 ];
 
 const PARAMETER = /^\{([a-z][a-z0-9_]*)\}$/;
@@ -1021,6 +1081,7 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
         ...(outcome.reason === undefined ? {} : { reason: outcome.reason }),
         ...(outcome.image === undefined ? {} : { image: outcome.image }),
         ...(outcome.dropped === undefined ? {} : { dropped: outcome.dropped }),
+        ...outcome.coach,
       });
       return outcome.result;
     };

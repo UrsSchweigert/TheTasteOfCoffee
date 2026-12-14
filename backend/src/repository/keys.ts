@@ -109,6 +109,12 @@ export const PREFIX = {
   tutorialUpload: 'TUTORIAL_UPLOAD#',
   /** The dry run's confirmation of a tutorial publish; apart from the other operator writes' confirmations (M10-T13). */
   tutorialConfirmation: 'TUTORIAL_CONFIRM#',
+  /** The caller's coach state: the one-in-flight lock, the spacing, the 3-minute window, the day and the month counters (M15-T6; ADR 0078). */
+  coachState: 'COACH#STATE',
+  /** The coach's spend of a UTC month in a stage, all accounts together (M15-T6; ADR 0078 addendum section 2). No user in it. */
+  coachSpend: 'COACH_SPEND#',
+  /** The coach's stage-wide error brake (M15-T6; ADR 0078 addendum section 5). No user in it. */
+  coachBrake: 'COACH_BRAKE',
 } as const;
 
 export const SORT_KEY = {
@@ -1070,4 +1076,26 @@ export function tutorialUploadKey(photoId: string): Key {
 /** `TUTORIAL_CONFIRM#<confirmationId>` / `META`: one publish dry run's confirmation. Single use, 10 minutes, TTL `expires_at`. */
 export function tutorialConfirmationKey(confirmationId: string): Key {
   return { pk: `${PREFIX.tutorialConfirmation}${id(confirmationId, 'confirmation id')}`, sk: 'META' };
+}
+
+// ---- the AI coach (M15-T6; ADR 0078 and its addendum of 2026-12-09) ----
+
+/**
+ * `USER#<sub>` / `COACH#STATE`: the caller's coach counters and lock in one item, so that one
+ * conditional write checks and moves all of them together. In the caller's partition, so account
+ * deletion removes it; TTL `expires_at`.
+ */
+export function coachStateKey(user: UserId): Key {
+  return { pk: userPk(user), sk: PREFIX.coachState };
+}
+
+/** `COACH_SPEND#<yyyy-mm>` / `META`: the stage's coach spend in a UTC month (nano-USD), reservations included. TTL `expires_at`. */
+export function coachSpendKey(month: string): Key {
+  if (!MONTH.test(month)) throw new InvalidKeyError('invalid month');
+  return { pk: `${PREFIX.coachSpend}${month}`, sk: 'META' };
+}
+
+/** `COACH_BRAKE` / `META`: the recent model failures of the stage and the brake's end. TTL `expires_at`. */
+export function coachBrakeKey(): Key {
+  return { pk: PREFIX.coachBrake, sk: 'META' };
 }
