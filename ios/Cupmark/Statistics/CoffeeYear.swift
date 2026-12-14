@@ -1,6 +1,6 @@
 import Foundation
 
-// "My coffee year" (M12-T24, ADR 0083 points c and g): how the person's taste shifted over the months of one year, the best
+// "Your coffee year" (M12-T24, ADR 0083 points c and g): how the person's taste shifted over the months of one year, the best
 // bag per method, cups per month and the cost per cup where a price was entered. Computed on the phone from the account's
 // own brews, offline, with no route; `CoffeeYear.compute` is pure over plain values (`CoffeeYearBrew`), so it is tested
 // without SwiftData. The free statistics (ADR 0027) stay as they are; this screen is paid (subscription or trial).

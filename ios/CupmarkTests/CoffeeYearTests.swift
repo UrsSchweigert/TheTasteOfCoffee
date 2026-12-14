@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import Cupmark
 
-/// "My coffee year" (M12-T24, ADR 0083 point g) on fixed brews: the months, the average per criterion per month, the best
+/// "Your coffee year" (M12-T24, ADR 0083 point g) on fixed brews: the months, the average per criterion per month, the best
 /// bag per method, cups per month, the cost per cup only where a price and a dose were entered, an empty year, the years of
 /// the picker, and the VoiceOver summaries of the charts. Vocabulary values come from the generated enums.
 final class CoffeeYearTests: XCTestCase {

@@ -27,7 +27,7 @@ struct StatisticsScreen: View {
     let language: VocabularyLanguage
     @State private var model: StatisticsModel
     @Environment(\.scenePhase) private var scenePhase
-    /// Who may open "My coffee year" (M12-T24): nil until read, which counts as free (never as paid).
+    /// Who may open "Your coffee year" (M12-T24): nil until read, which counts as free (never as paid).
     @State private var entitlement: Entitlement?
     @State private var isShowingPaywall = false
     @Environment(\.entitlementProvider) private var entitlementProvider
@@ -290,7 +290,7 @@ struct StatisticsScreen: View {
         .cardRow()
     }
 
-    /// "My coffee year" (M12-T24, paid): a subscriber or a person in the trial opens it; a free person sees the title and
+    /// "Your coffee year" (M12-T24, paid): a subscriber or a person in the trial opens it; a free person sees the title and
     /// one locked line that opens the plans. The free statistics above stay as they are.
     @ViewBuilder
     private func coffeeYearSection() -> some View {

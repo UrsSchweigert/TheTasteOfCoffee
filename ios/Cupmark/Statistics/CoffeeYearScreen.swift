@@ -1,7 +1,7 @@
 import Charts
 import SwiftUI
 
-/// "My coffee year" (M12-T24, ADR 0083 points c and g), opened from Statistics by a subscriber or a person in the trial.
+/// "Your coffee year" (M12-T24, ADR 0083 points c and g), opened from Statistics by a subscriber or a person in the trial.
 /// Read-only: no input but two pick lists (the year, the criterion of the taste chart), it writes nothing and calls no
 /// route, so it works offline.
 ///

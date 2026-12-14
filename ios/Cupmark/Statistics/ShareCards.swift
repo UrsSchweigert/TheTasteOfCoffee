@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-// The share images (M12-T25, ADR 0083 point g, ADR 0058, ADR 0044): the yearly review from "My coffee year" and a rating
+// The share images (M12-T25, ADR 0083 point g, ADR 0058, ADR 0044): the yearly review from "Your coffee year" and a rating
 // card from a rated catalogue coffee. Each image is made on the phone with `ImageRenderer` and handed to the system share
 // sheet; nothing is uploaded, nothing is typed, and no tracking link is in it, only a small app mark.
 //

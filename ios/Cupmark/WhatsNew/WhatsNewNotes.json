@@ -209,7 +209,7 @@
       "release": 35,
       "date": "2026-12-14",
       "tasks": ["M12-T29", "M12-T24", "M12-T25", "M14-T86"],
-      "lines": ["whats_new.r35.line1", "whats_new.r35.line2", "whats_new.r35.line3"]
+      "lines": ["whats_new.r35.line1", "whats_new.r35.line2", "whats_new.r35.line3", "whats_new.r35.line4"]
     }
   ]
 }

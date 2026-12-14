@@ -21874,25 +21874,25 @@
       }
     },
     "coffee_year.title" : {
-      "comment" : "Title of the screen My coffee year (M12-T24, paid) and the header of its entry on Statistics.",
+      "comment" : "Title of the screen Your coffee year (M12-T24, paid) and the header of its entry on Statistics.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mein Kaffeejahr"
+            "value" : "Dein Kaffeejahr"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My coffee year"
+            "value" : "Your coffee year"
           }
         }
       }
     },
     "coffee_year.open" : {
-      "comment" : "Statistics (M12-T24): the row that opens My coffee year for a subscriber or a person in the trial.",
+      "comment" : "Statistics (M12-T24): the row that opens Your coffee year for a subscriber or a person in the trial.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -21910,7 +21910,7 @@
       }
     },
     "coffee_year.open.hint" : {
-      "comment" : "VoiceOver hint of the row that opens My coffee year (M12-T24).",
+      "comment" : "VoiceOver hint of the row that opens Your coffee year (M12-T24).",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
@@ -22366,13 +22366,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mein Kaffeejahr"
+            "value" : "Kaffeejahr"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My coffee year"
+            "value" : "Coffee year"
           }
         }
       }
@@ -22420,13 +22420,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Bewertung"
+            "value" : "Bewertung"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My rating"
+            "value" : "Rating"
           }
         }
       }
@@ -22522,19 +22522,19 @@
       }
     },
     "whats_new.r35.line1" : {
-      "comment" : "What's new, line 1 of release 35 (M12-T24, M12-T25): My coffee year in Statistics, and sharing it as an image.",
+      "comment" : "What's new, line 1 of release 35 (M12-T24): Your coffee year in Statistics.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„Mein Kaffeejahr“ in der Statistik zeigt deinen Geschmack über die Monate, deine beste Packung pro Methode und die Kosten pro Tasse, und du kannst dein Jahr als Bild teilen. Es gehört zum Gratismonat und zu den Abos."
+            "value" : "Dein Kaffeejahr in der Statistik: Geschmack über die Monate, beste Packung je Methode, Kosten pro Tasse. Im Gratismonat und in den Abos."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "My coffee year in Statistics shows your taste over the months, your best pack per method and the cost per cup, and you can share your year as an image. It comes with the free month and the plans."
+            "value" : "Your coffee year in Statistics: taste over the months, best pack per method and cost per cup. In the free month and the plans."
           }
         }
       }
@@ -22558,19 +22558,37 @@
       }
     },
     "whats_new.r35.line3" : {
-      "comment" : "What's new, line 3 of release 35 (M14-T86, M12-T25): the drawer's marble floor and the rating card image.",
+      "comment" : "What's new, line 3 of release 35 (M12-T25): the yearly review and the rating card as share images.",
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Brew-Schublade hat jetzt einen braunen Marmorboden in ihrem Rahmen aus Birkenholz. Einen bewerteten Kaffee aus dem Katalog kannst du als Bewertungskarte teilen."
+            "value" : "Teile dein Kaffeejahr oder einen bewerteten Kaffee aus dem Katalog als Bild."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The Add Brew drawer now has a brown marble floor inside its birch wood frame. A rated coffee from the catalogue can be shared as a rating card."
+            "value" : "Share your coffee year, or a rated coffee from the catalogue, as an image."
+          }
+        }
+      }
+    },
+    "whats_new.r35.line4" : {
+      "comment" : "What's new, line 4 of release 35 (M14-T86): the drawer's marble floor in the birch frame.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Brew-Schublade hat jetzt einen braunen Marmorboden im Rahmen aus Birkenholz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Add Brew drawer now has a brown marble floor in a birch wood frame."
           }
         }
       }

@@ -1,6 +1,6 @@
 import XCTest
 
-/// "My coffee year" from Statistics (M12-T24, paid): a free person sees the title and one locked line that opens the plans;
+/// "Your coffee year" from Statistics (M12-T24, paid): a free person sees the title and one locked line that opens the plans;
 /// a person in the trial opens the screen and sees the cups of the fixture brews, both charts with a VoiceOver summary,
 /// the cost per cup (the fixture bag has a price) and the share button of the yearly review image (M12-T25). Nothing is
 /// typed (invariant 1).

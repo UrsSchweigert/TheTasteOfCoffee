@@ -34,7 +34,7 @@ extension CoffeeYearBrew {
     }
 }
 
-/// The state of "My coffee year" (M12-T24): the account's own brews read from the local store, so it works offline.
+/// The state of "Your coffee year" (M12-T24): the account's own brews read from the local store, so it works offline.
 /// Read-only on the store. The year and the criterion of the taste chart are chosen on the screen and kept only while it
 /// is open.
 @MainActor
