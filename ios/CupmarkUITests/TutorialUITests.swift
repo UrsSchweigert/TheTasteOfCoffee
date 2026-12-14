@@ -167,4 +167,49 @@ final class TutorialUITests: XCTestCase {
         let later = app.buttons["rating-later"]
         XCTAssertTrue(later.waitForExistence(timeout: 15), "the rating did not follow the save")
     }
+
+    // MARK: - The first tutorial is free (M12-T29)
+
+    /// From the title screen: Add Brew and a method chosen from the menu by its English label; "How to brew" is shown.
+    @MainActor
+    private func chooseMethod(_ label: String, in app: XCUIApplication) -> XCUIElement {
+        let addBrew = app.buttons["home-add-brew"]
+        XCTAssertTrue(addBrew.waitForExistence(timeout: 30), "the home screen did not appear")
+        addBrew.tap()
+        XCTAssertTrue(app.buttons["brew-save"].waitForExistence(timeout: 15), "the brew form did not open")
+        let picker = UITestKit.element("brew-method", in: app)
+        XCTAssertTrue(UITestKit.scrollUntilHittable(picker, in: app), "the method is not in reach")
+        picker.tap()
+        let item = app.buttons[label].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "the method menu did not open")
+        item.tap()
+        let howTo = app.buttons["brew-how-to"]
+        XCTAssertTrue(howTo.waitForExistence(timeout: 10), "How to brew is not offered for \(label)")
+        return howTo
+    }
+
+    /// A free person whose most brewed basic method is espresso (the fixtures): the moka pot's tutorial is paid, so "How to
+    /// brew" stays visible and opens the plans; "Not now" brings the form back and the brew still saves.
+    @MainActor
+    func testAFreePersonSeesThePlansForASecondTutorial() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        let howTo = chooseMethod("Moka pot", in: app)
+        howTo.tap()
+        XCTAssertTrue(app.buttons["paywall-not-now"].waitForExistence(timeout: 10), "a paid tutorial did not open the plans")
+        XCTAssertFalse(UITestKit.element("tutorial-step-count", in: app).exists, "the paid tutorial opened for a free person")
+        app.buttons["paywall-not-now"].tap()
+        let save = app.buttons["brew-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "the brew form did not come back after the plans")
+        XCTAssertTrue(howTo.exists, "How to brew is gone after the plans")
+    }
+
+    /// A person in the trial opens the moka pot's tutorial as any other.
+    @MainActor
+    func testAPersonInTheTrialOpensEveryTutorial() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestEntitlement", "trial"])
+        let howTo = chooseMethod("Moka pot", in: app)
+        howTo.tap()
+        XCTAssertTrue(UITestKit.element("tutorial-step-count", in: app).waitForExistence(timeout: 10), "the trial did not open the tutorial")
+        XCTAssertFalse(app.buttons["paywall-not-now"].exists, "the plans opened in the trial")
+    }
 }

@@ -24,6 +24,11 @@
 //    completion wrote it and then failed), and the id is recorded. Ids
 //    already on the tombstone without an item (a completion that raced the
 //    deletion and could not clean up, label-photos.ts) get the same.
+// 3a. The coach's session records (M15-T19; ADR 0078 addendum section 7): every
+//    record under the review key on the profile, and the key is replaced. Before
+//    the partition, which holds the profile and so the only way to the records;
+//    after the tombstone, so no new record can be written (the record write
+//    checks it).
 // 3. Every item of `USER#<sub>` (Repository.deleteUserPartition): profile,
 //    shelf entries, brews and pointers, recipes, label photo items, pending
 //    uploads, counters. The aggregator (M3) subtracts each deleted brew from
@@ -43,6 +48,7 @@
 // a bucket, a pool id or a count.
 import type { CognitoUsername, UserId } from '../auth/user-id.ts';
 import type { DeletionLogStore } from '../account/deletion-log.ts';
+import type { CoachReviewRecords } from '../coach/review.ts';
 import type { UserDirectory } from '../account/user-pool.ts';
 import type { PhotoDeletionStore } from '../images/photo-deletion-store.ts';
 import type { BeanStatus, LabelPhoto, Repository } from '../repository/index.ts';
@@ -97,6 +103,7 @@ async function forEachLimited<T>(items: readonly T[], limit: number, task: (item
 export async function deleteAccount(
   store: AccountDeletionRepository,
   config: AccountDeletionConfig | undefined,
+  coachReview: CoachReviewRecords,
   user: UserId,
   username: CognitoUsername | undefined,
 ): Promise<AccountDeletionOutcome> {
@@ -148,6 +155,9 @@ export async function deleteAccount(
     await photos.deleteLabel(photoId);
     await photos.deleteUpload(photoId);
   });
+
+  // 3a. The coach's session records, while the profile still names their review key.
+  await coachReview.deleteAllOf(user);
 
   // 3. The partition.
   await store.deleteUserPartition(user);

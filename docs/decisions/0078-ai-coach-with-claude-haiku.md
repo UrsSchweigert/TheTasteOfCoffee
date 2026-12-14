@@ -144,3 +144,16 @@ Taken while building the coach server (batch coach-backend); none adds a cost.
 Reviewer notes, to follow up:
 - How often each answer-form rule drops an answer is measured in the quality set of M15-T10; if one rule drops too many good answers, it is looked at there, not loosened silently.
 - The coach repository's tests ran against in-memory tables only (DynamoDB Local was not available). They are run once against DynamoDB Local, in particular the conditional profile write on nested paths and the conditional addition on the global spend, before the dev deploy of M15-T9.
+
+## Implementation decisions of M15-T19 (2026-12-14, lead per ADR 0014)
+
+Taken while building the session record store (addendum of 2026-12-09, section 7); none adds a cost.
+
+1. The record keeps the whole checked request, including the grinder id (a vocabulary id); the model itself only sees the grinder's scale.
+2. The review key is created on the profile when the review flag is first set; a profile whose flag was set before keys existed gets one at its first record, and only while the flag is on.
+3. Deletion goes in this order: delete every record under the current key, replace the key, then sweep the old key once more; a failure leaves the key unchanged, so a repeat finds every record.
+4. An answer the form check drops is recorded too, with its rule and without text or topic; a model error or timeout writes no record.
+5. The switch is the parameter `/cupmark/<stage>/coach-review-enabled`, named by `COACH_REVIEW_SWITCH_PARAMETER`, on only when exactly `on`.
+6. Review keys and record ids are random UUIDs (version 4); the operator's list is ordered by day, then by the random id.
+7. A record stores the UTC day only; its expiry is the start of that day plus 30 days, never counted from the second of the request, which could link a record to the person's coach counters.
+8. A failed record write never fails the answer; the log line then says `review_record: failed` and nothing else about the record.
