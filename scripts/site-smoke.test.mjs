@@ -120,6 +120,17 @@ test('the imprint must be up: a 404 for /imprint/ or /de/impressum/ fails with i
   }
 });
 
+test('a held-back legal page answers 404 with the security headers; a 404 without them fails (M19-T13)', () => {
+  const routes = good();
+  routes[`https://${HOST}/de/terms/`] = { status: 404, headers: { 'Content-Type': 'text/html' }, body: '' };
+  const r = run(routes);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /FAIL: \/de\/terms\/: the content security policy is missing/);
+  const cookie = good();
+  cookie[`https://${HOST}/privacy/`] = { ...page('en'), status: 404, headers: { ...SECURITY, 'Content-Type': 'text/html', 'Set-Cookie': 'a=b' } };
+  assert.equal(run(cookie).status, 1);
+});
+
 test('a legal page that is published must answer 200 with the security headers; a broken one fails with its name (M19-T13)', () => {
   const routes = good();
   routes[`https://${HOST}/privacy/`] = { ...page('en'), status: 500 };

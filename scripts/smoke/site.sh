@@ -94,7 +94,10 @@ echo "note: the privacy and terms pages are checked only when they are published
 for path in /privacy/ /terms/ /de/privacy/ /de/terms/; do
   fetch "$BASE" "$path"
   case "$STATUS" in
-    404) echo "ok $path held back (404, not published while it has draft markers)" ;;
+    404)
+      check_security_headers "$path"
+      echo "ok $path held back (404, not published while it has draft markers)"
+      ;;
     200)
       [[ "$(header content-type)" == "text/html"* ]] || fail "$path: expected content type text/html, got '$(header content-type)'"
       check_security_headers "$path"
