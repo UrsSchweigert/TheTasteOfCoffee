@@ -43,6 +43,8 @@ const CONTRACT_ONLY_PATHS: string[] = [
   '/contributions',
   '/contributions/{contribution_id}',
   '/contributions/{contribution_id}/photos',
+  // M4-T46 (ADR 0098): the handler comes with M4-T47, which removes this line.
+  '/shelf_community',
 ];
 
 describe('routes', () => {

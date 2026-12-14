@@ -4135,6 +4135,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "overall": {
         "ref": "ScoreMean"
+      },
+      "raters": {
+        "ref": "RaterTotal"
       }
     }
   },
@@ -4150,6 +4153,41 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "next_cursor": {
         "ref": "Cursor"
+      }
+    }
+  },
+  "ShelfCommunityStatus": {},
+  "ShelfCommunityItem": {
+    "properties": {
+      "bean_id": {
+        "ref": "Id"
+      },
+      "status": {
+        "ref": "ShelfCommunityStatus"
+      },
+      "verified": {},
+      "overall": {
+        "ref": "ScoreMean"
+      },
+      "raters": {
+        "ref": "RaterTotal"
+      },
+      "buy_again_share": {
+        "ref": "Share"
+      },
+      "flavour_notes": {
+        "items": {
+          "ref": "FlavourNote"
+        }
+      }
+    }
+  },
+  "ShelfCommunity": {
+    "properties": {
+      "items": {
+        "items": {
+          "ref": "ShelfCommunityItem"
+        }
       }
     }
   },

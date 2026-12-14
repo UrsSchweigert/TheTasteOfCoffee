@@ -976,6 +976,7 @@ export type RankingStatus = z.infer<typeof RankingStatusSchema>;
 export const RankingItemSchema = z.strictObject({
   bean_id: IdSchema,
   overall: ScoreMeanSchema,
+  raters: RaterTotalSchema.optional(),
 });
 export type RankingItem = z.infer<typeof RankingItemSchema>;
 
@@ -985,6 +986,25 @@ export const RankingPageSchema = z.strictObject({
   next_cursor: CursorSchema.optional(),
 });
 export type RankingPage = z.infer<typeof RankingPageSchema>;
+
+export const ShelfCommunityStatusSchema = z.enum(['ok', 'overall_only', 'not_enough_ratings', 'not_available', 'locked']);
+export type ShelfCommunityStatus = z.infer<typeof ShelfCommunityStatusSchema>;
+
+export const ShelfCommunityItemSchema = z.strictObject({
+  bean_id: IdSchema,
+  status: ShelfCommunityStatusSchema,
+  verified: z.boolean().optional(),
+  overall: ScoreMeanSchema.optional(),
+  raters: RaterTotalSchema.optional(),
+  buy_again_share: ShareSchema.optional(),
+  flavour_notes: z.array(FlavourNoteSchema).max(3).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+});
+export type ShelfCommunityItem = z.infer<typeof ShelfCommunityItemSchema>;
+
+export const ShelfCommunitySchema = z.strictObject({
+  items: z.array(ShelfCommunityItemSchema).max(50),
+});
+export type ShelfCommunity = z.infer<typeof ShelfCommunitySchema>;
 
 export const TutorialETagSchema = z.string().regex(new RegExp('^"[0-9]{1,7}"$', 'u')).refine((value) => codePointLength(value) <= 9, { error: 'Too long' });
 export type TutorialETag = z.infer<typeof TutorialETagSchema>;
@@ -1254,6 +1274,9 @@ export const componentSchemas = {
   RankingStatus: RankingStatusSchema,
   RankingItem: RankingItemSchema,
   RankingPage: RankingPageSchema,
+  ShelfCommunityStatus: ShelfCommunityStatusSchema,
+  ShelfCommunityItem: ShelfCommunityItemSchema,
+  ShelfCommunity: ShelfCommunitySchema,
   TutorialETag: TutorialETagSchema,
   TutorialRevision: TutorialRevisionSchema,
   TutorialContractVersion: TutorialContractVersionSchema,

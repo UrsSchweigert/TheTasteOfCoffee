@@ -57,6 +57,8 @@ const CONTRACT_ONLY: string[] = [
   // M15-T4 (ADR 0078): the coach routes wait for M15-T7 and the coach Lambda of M15-T8.
   'POST /coach/explanations',
   'GET /coach/status',
+  // M4-T46 (ADR 0098): the shelf community route waits for M4-T47, which wires it and removes this line.
+  'GET /shelf_community',
 ];
 
 function contractOperations(): ContractOperation[] {
