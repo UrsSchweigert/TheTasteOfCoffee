@@ -127,14 +127,14 @@ final class AccessibilityAuditTests: AccessibilityUITestCase {
             extraArguments: ["-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLetterRoasters"],
             prepare: { app in
                 let browse = app.buttons["home-explore-browse"]
-                try scrollUntilHittable(browse, in: app)
+                try scrollUntilHittable(browse, in: app, attempts: 40)
                 browse.tap()
                 let country = app.buttons["catalogue-country-01JD00000000000000000000K5"]
                 _ = country.waitForExistence(timeout: 15)
                 country.tap()
                 _ = app.buttons["catalogue-roaster-01JD00000000000000000000R5"].waitForExistence(timeout: 15)
             }
-        ) { app in app.buttons["home-explore-browse"] }
+        ) { app in app.buttons["shelf-settings"] }
     }
 
     @MainActor
@@ -373,9 +373,10 @@ final class AccessibilityVoiceOverTests: AccessibilityUITestCase {
         let extra = ["-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLetterRoasters"]
         for (size, expected) in [(TextSize.standard, true), (TextSize.largestAccessibility, false)] {
             let app = launch(.shelf, size: size, extraArguments: extra)
+            // At the accessibility size the Browse button is far down a lazy list: wait for the title screen, then scroll.
+            XCTAssertTrue(app.buttons["shelf-settings"].waitForExistence(timeout: 30))
             let browse = app.buttons["home-explore-browse"]
-            XCTAssertTrue(browse.waitForExistence(timeout: 30))
-            try scrollUntilHittable(browse, in: app)
+            try scrollUntilHittable(browse, in: app, attempts: 40)
             browse.tap()
             let country = app.buttons["catalogue-country-01JD00000000000000000000K5"]
             XCTAssertTrue(country.waitForExistence(timeout: 15))

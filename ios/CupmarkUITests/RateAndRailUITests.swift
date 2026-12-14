@@ -104,9 +104,11 @@ final class RateAndRailUITests: XCTestCase {
         XCTAssertTrue(listed.exists, "the list itself is unchanged")
         XCTAssertLessThan(recent.frame.minY, listed.frame.minY)
         XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
-        // A recent entry opens the coffee as the list's own row does.
+        // A recent entry opens the coffee as the list's own row does (the same `choose`). The seeded bag already holds this
+        // coffee, so the destination is the bag screen of the stored bean (M2-T101), not the confirm screen of a new bean.
         recent.tap()
-        XCTAssertTrue(app.buttons["catalogue-confirm-save"].waitForExistence(timeout: 15), "the confirm screen")
+        XCTAssertTrue(app.buttons["shelf-entry-save"].waitForExistence(timeout: 15), "the bag screen of the stored bean")
+        XCTAssertFalse(app.buttons["catalogue-confirm-save"].exists)
     }
 
     /// Home, "Add a bag", the pick entry, a country and a roaster: the coffee list.
