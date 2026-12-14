@@ -935,8 +935,9 @@ final class APITypesTests: XCTestCase {
             XCTAssertEqual(endpoint.method, .post)
             XCTAssertEqual(endpoint.successStatus, 204)
             XCTAssertNil(endpoint.responseSchema)
-            XCTAssertEqual(endpoint.documentedErrorStatuses, [400, 401, 429])
         }
+        XCTAssertEqual(API.Endpoint.postFeedback.documentedErrorStatuses, [400, 401, 429])
+        XCTAssertEqual(API.Endpoint.postPlacementEvents.documentedErrorStatuses, [400, 401, 429, 503])
         XCTAssertEqual(API.Endpoint.postFeedback.path, "/feedback")
         XCTAssertEqual(API.Endpoint.postFeedback.requestSchema, "FeedbackRequest")
         XCTAssertEqual(API.Endpoint.postPlacementEvents.path, "/placement_events")
