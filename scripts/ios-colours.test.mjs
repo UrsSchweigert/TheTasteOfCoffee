@@ -307,3 +307,16 @@ test('the icon families: every family of ThemeIcon.swift has an entry at 4.5:1 i
   assert.ok(colours.PAIRINGS.some(([fg, bg]) => fg === 'Amber' && bg === 'Surface'));
   assert.ok(colours.PAIRINGS.some(([fg, bg]) => fg === 'Amber' && bg === 'FormBackground'));
 });
+
+test('the A to Z letter-row heading is cream on an opaque espresso plate, 4.5:1 in both appearances (M19-T16)', () => {
+  const sets = colours.readColourSets();
+  for (const mode of ['light', 'dark']) {
+    assert.ok(colours.contrastRatio(sets.Cream[mode], sets.Espresso[mode]) >= 4.5, `letter row heading (${mode})`);
+  }
+  const theme = readFileSync(join(colours.THEME_DIR, 'Theme.swift'), 'utf8');
+  const plate = /func letterRowPlate\(\)[\s\S]*?\n    \}\n/.exec(theme)?.[0] ?? '';
+  assert.match(plate, /foregroundStyle\(Theme\.cream\)/);
+  assert.match(plate, /\.background\(Theme\.espresso, in:/, 'an opaque plate, not the see-through marble plate');
+  const screens = readFileSync(join(colours.APP_DIR, 'Catalogue', 'CataloguePickScreens.swift'), 'utf8');
+  assert.match(screens, /func denseSectionLetter\(\) -> some View \{[\s\S]*?\.letterRowPlate\(\)/);
+});

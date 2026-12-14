@@ -2425,6 +2425,13 @@ test('check-ios-accessibility: the UI-test start is only ever compiled in Debug'
   assert.equal(problems('#if DEBUG\nstruct A {}').length, 1, 'an unclosed #if');
 });
 
+test('check-ios-accessibility: the CupmarkTilesPerPage launch argument is only ever compiled in Debug (M19-T14)', () => {
+  const problems = (source) => accessibility.debugOnlyProblems(source).map((p) => `${p.line}: ${p.message}`);
+  assert.deepEqual(problems('#if DEBUG\nlet a = "-CupmarkTilesPerPage"\n#else\nlet b = 1\n#endif'), []);
+  assert.equal(problems('let a = "-CupmarkTilesPerPage"').length, 1);
+  assert.equal(problems('#if DEBUG\n#else\nlet a = "-CupmarkTilesPerPage"\n#endif').length, 1);
+});
+
 test('check-ios-accessibility: the committed sources pass, and the UI-test start is under UITestSupport only', () => {
   assert.deepEqual(accessibility.checkRepository(), []);
   const supportFiles = readdirSync(accessibility.UI_TEST_SUPPORT_DIR).filter((name) => name.endsWith('.swift'));

@@ -22934,6 +22934,42 @@
           }
         }
       }
+    },
+    "whats_new.r38.line1" : {
+      "comment" : "What's new, line 1 of release 38 (M19-T16).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Buchstaben in den A-bis-Z-Listen sind besser lesbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The letters in the A to Z lists are easier to read."
+          }
+        }
+      }
+    },
+    "whats_new.r38.line2" : {
+      "comment" : "What's new, line 2 of release 38 (M19-T15).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Startseite lädt seltener neu und läuft ruhiger."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The home screen reloads less often and runs more smoothly."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

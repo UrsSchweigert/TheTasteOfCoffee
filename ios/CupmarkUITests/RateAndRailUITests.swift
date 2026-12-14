@@ -66,6 +66,32 @@ final class RateAndRailUITests: XCTestCase {
         XCTAssertFalse(app.textFields.firstMatch.exists, "nothing is typed")
     }
 
+    /// The A to Z screen lists no interactive node without a label (M19-T16): every button has one, and the letter
+    /// rows are headings with their letter.
+    @MainActor
+    func testTheRoasterListHasNoUnlabeledButton() throws {
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLetterRoasters"])
+        let browse = app.buttons["home-explore-browse"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 30))
+        XCTAssertTrue(UITestKit.scrollUntilHittable(browse, in: app))
+        browse.tap()
+        let germany = app.buttons["catalogue-country-\(pickCountry)"]
+        XCTAssertTrue(germany.waitForExistence(timeout: 15))
+        // The country A to Z list, then the roaster list.
+        assertEveryButtonHasALabel(in: app, screen: "countries")
+        germany.tap()
+        XCTAssertTrue(UITestKit.element("catalogue-index", in: app).waitForExistence(timeout: 15), "a long list has the rail")
+        assertEveryButtonHasALabel(in: app, screen: "roasters")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == 'A'")).firstMatch.exists, "a letter row is read as its letter")
+    }
+
+    /// VoiceOver reads the label, not the identifier.
+    @MainActor
+    private func assertEveryButtonHasALabel(in app: XCUIApplication, screen: String) {
+        let unlabeled = app.buttons.allElementsBoundByIndex.filter { button in button.exists && button.label.isEmpty }
+        XCTAssertTrue(unlabeled.isEmpty, "\(screen): buttons without a label: \(unlabeled.map(\.debugDescription))")
+    }
+
     /// A short roaster list (the plain stub) has no rail and no letter rows.
     @MainActor
     func testAShortRoasterListHasNoRail() throws {
