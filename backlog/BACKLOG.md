@@ -10416,7 +10416,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - a What's new entry (next free release number).
 
 ### M10-T26a Backend and admin: withdraw a published tutorial picture (follow-up of the T13 to T17 review)
-- status: todo (lead, 2026-12-14)
+- status: done (2026-12-14: admin contract 0.11.0 and audit/v7 (decision `tutorial_picture_withdrawn`, v6 hash-pinned); a dry-run pair `POST /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal(/dry_run)` with `expected_revision`, not an own-record write because it changes what the app sees; it deletes the pointer item (no S3 delete), so `GET /tutorial_pictures/{id}` answers 404; if the published state still shows the picture the same transaction writes the next revision without it (the step answers without `photo_id`, the ETag of `GET /tutorials` moves) and the draft loses it too and moves onto that revision; a picture only an older revision showed loses only its pointer; 404 for a picture that is not a published picture of the method, including a repeat; 409 for a stale revision or a refused confirmation; publish and withdrawal confirmations are not interchangeable; the admin page has "Withdraw published picture now" on each published picture with a dry-run confirmation (Yes or Cancel); infra route list updated, nothing deployed)
 - owner: backend-engineer
 - batch: with the admin page photos (M10-T20) if it fits
 - why: a picture that a later revision dropped keeps answering 200 on GET /tutorial_pictures/{id} (the pointer item stays, a test pins it, M10-T17). If a photo must come down at once (a face or a brand by mistake), the only take-down today is the global switch, which hides everything.
