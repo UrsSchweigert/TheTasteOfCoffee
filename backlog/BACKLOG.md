@@ -3737,7 +3737,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - One at a time: the picture and the community strip show on a bag card of the title screen; a card unfolds in place with criteria, methods and top recipes and no extra screen opens; the card's own tap still works; a coffee with fewer than 5 raters shows no numbers; the rankings show only rankings, as cards.
 
 ### M4-T53 Docs: the prices are 3.99 a month and 29.99 a year
-- status: done (2026-12-14; docs/03, 06, 07, 08, the lawyer checklist and ADR 0046 name 3.99 and 29.99, break-even redone; ADR 0039 left without the one-line note on the lead's instruction; site and catalogue checked, no price)
+- status: done (2026-12-14; docs/03, 06, 07, 08, the lawyer checklist and ADR 0046 name 3.99 and 29.99, break-even redone;ADR 0039 and ADR 0046 both got the one-line note that the price was superseded; site and catalogue checked, no price)
 - owner: planner
 - batch: prices (M4-T53, T54)
 - depends: none
