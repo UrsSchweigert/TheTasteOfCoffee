@@ -178,6 +178,28 @@ describe('(a) forbidden and unreviewed resource types', () => {
     expectViolation(violations, 'fixed-fee-property', /BillingMode must be PAY_PER_REQUEST/);
   });
 
+  it.each([
+    ['an Advanced tier', { tier: ssm.ParameterTier.ADVANCED }, /Tier must be Standard/],
+    ['Intelligent-Tiering', { tier: ssm.ParameterTier.INTELLIGENT_TIERING }, /Tier must be Standard/],
+    ['a parameter policy', { tier: ssm.ParameterTier.STANDARD, policies: '[{"Type":"Expiration","Version":"1.0","Attributes":{"Timestamp":"2030-01-01T00:00:00.000Z"}}]' }, /Policies/],
+  ])('fails on an SSM parameter with %s', (_label, extra, pattern) => {
+    const violations = violationsAfter((stack) => {
+      new ssm.StringParameter(stack, 'Switch', { parameterName: '/cupmark/dev/tutorials-enabled', stringValue: 'off', ...extra });
+    });
+    expectViolation(violations, 'fixed-fee-property', pattern);
+  });
+
+  it('accepts the Standard tier of the tutorials switch only under its exact name', () => {
+    const ok = violationsAfter((stack) => {
+      new ssm.StringParameter(stack, 'Switch', { parameterName: '/cupmark/dev/tutorials-enabled', stringValue: 'off', tier: ssm.ParameterTier.STANDARD });
+    });
+    expect(ok.filter((v) => v.guard === 'fixed-fee-property')).toEqual([]);
+    const other = violationsAfter((stack) => {
+      new ssm.StringParameter(stack, 'Other', { parameterName: '/cupmark/dev/other-enabled', stringValue: 'off' });
+    });
+    expect(other.length).toBeGreaterThan(0);
+  });
+
   it('fails on a type that is not on the reviewed allow list', () => {
     const violations = violationsAfter((stack) => {
       new CfnResource(stack, 'Machine', { type: 'AWS::StepFunctions::StateMachine', properties: { RoleArn: 'arn', DefinitionString: '{}' } });

@@ -53,7 +53,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   });
 
   it('creates no parameter and resolves none at deploy time', () => {
-    expect(ofType('AWS::SSM::Parameter').filter(([, r]) => !String(r.Properties.Name).endsWith('/tutorials-enabled'))).toEqual([]);
+    expect(ofType('AWS::SSM::Parameter').filter(([, r]) => r.Properties.Name !== `/cupmark/${stage}/tutorials-enabled`)).toEqual([]);
     expect(JSON.stringify(template)).not.toMatch(/resolve:ssm/);
   });
 

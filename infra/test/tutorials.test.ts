@@ -74,6 +74,7 @@ describe.each(STAGES)('stage %s', (stage) => {
   };
   const [photosId] = ofType('AWS::S3::Bucket').find(([, b]) => JSON.stringify(b.Properties.BucketName).includes(`"cupmark-${stage}-photos-"`)) ?? [];
   const objects = (prefix: string): unknown => ({ 'Fn::Join': ['', [{ 'Fn::GetAtt': [photosId, 'Arn'] }, `/${prefix}*`]] });
+  const tableArn = { 'Fn::GetAtt': [ofType('AWS::DynamoDB::Table')[0]?.[0], 'Arn'] };
   const parameterArn = {
     'Fn::Join': ['', ['arn:aws:ssm:eu-central-1:', { Ref: 'AWS::AccountId' }, `:parameter${tutorialsSwitchParameter(stage)}`]],
   };
@@ -133,6 +134,7 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(withoutLogs.map((s) => s.Sid)).toEqual(['Table', 'TutorialsSwitch', 'OperatorRawUploads', 'TutorialPhotos']);
       const [table, , uploads, photos] = withoutLogs;
       expect(table?.Action).toEqual([...ADMIN_TUTORIALS_TABLE_ACTIONS]);
+      expect(table?.Resource).toEqual(tableArn);
       expect(uploads).toMatchObject({ Effect: 'Allow', Action: ['s3:GetObject', 's3:PutObject'], Resource: objects('uploads/operator/') });
       expect(photos).toMatchObject({ Effect: 'Allow', Action: ['s3:GetObject', 's3:PutObject'], Resource: objects('tutorial/') });
       for (const s of withoutLogs) expect(list(s.Action).filter((a) => /scan|batch|list/i.test(a))).toEqual([]);
@@ -149,6 +151,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         ['TutorialPhotos', 's3:GetObject'],
       ]);
       expect(withoutLogs[2]?.Resource).toEqual(objects('tutorial/'));
+      expect(withoutLogs[0]?.Resource).toEqual(tableArn);
     });
   });
 
@@ -196,6 +199,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         Value: TUTORIALS_SWITCH_OFF_VALUE,
       });
       expect(TUTORIALS_SWITCH_OFF_VALUE).toBe('off');
+      expect(params[0]?.[1].Properties.Tags).toMatchObject({ project: 'cupmark', stage });
     });
 
     it('is readable by the two tutorial roles only', () => {
@@ -217,9 +221,14 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(formatViolations(checkApp(app))).toBe('');
     });
 
-    it('adds no bucket and no distribution: the photo bucket and its CORS stay as they are', () => {
+    it('adds no bucket and no distribution, and leaves the photo bucket CORS as the one POST rule for the admin origin', () => {
       expect(ofType('AWS::S3::Bucket')).toHaveLength(6);
       expect(ofType('AWS::CloudFront::Distribution')).toHaveLength(2);
+      const photos = all.find(([id]) => id === photosId)?.[1];
+      const rules = (photos?.Properties.CorsConfiguration as { CorsRules: { AllowedMethods: string[]; AllowedOrigins: unknown[] }[] }).CorsRules;
+      expect(rules).toHaveLength(1);
+      expect(rules[0]?.AllowedMethods).toEqual(['POST']);
+      expect(rules[0]?.AllowedOrigins).toHaveLength(1);
     });
 
     it('keeps every new resource named cupmark-<stage>- and tagged project=cupmark', () => {

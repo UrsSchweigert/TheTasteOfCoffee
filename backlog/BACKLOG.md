@@ -6890,6 +6890,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
 
 ### M10-T20 Admin page: the Tutorials view, photos
 - status: todo
+- note (M10-T18 review, 2026-12-14): the draft photo preview through `GET /admin/photos/{photo_id}` is served by the admin-read function, whose role has no S3 permission at all today (`infra/src/admin.ts`: table and feedback index only; checked). Showing a tutorial photo needs `s3:GetObject` on `tutorial/*` for that role (the M8-T15 / M4-T50 chain; no delete, no list), and the PHOTO_BUCKET variable; add it in this task or its infra follow-up and update docs/05 (ADR 0048 point 2 keeps the admin read role off the photo bucket until then).
 - owner: backend-engineer
 - batch: admin-tutorials
 - depends: M10-T19, M10-T16
