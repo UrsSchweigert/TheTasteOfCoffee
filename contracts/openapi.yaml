@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.38.0
+  version: 0.39.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -57,7 +57,8 @@ info:
     entitlement_required (the coach routes answer a CoachError with not_entitled). The marker changes no field.
     It is set on getBeanCommunity (one exception: a free user who has rated a brew of that bean is let through
     and gets the overall_only answer), getBeanTopRecipes, listRankings, getCatalogueDaily,
-    putCatalogueCoffeeLookResult, postCoachExplanation and getCoachStatus. Rules
+    putCatalogueCoffeeLookResult, postCoachExplanation and getCoachStatus. Since 0.39.0 (M19-T19) every
+    free-text string of this file is listed in contracts/free-text-exceptions.json; no field changed. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:

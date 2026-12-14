@@ -10678,7 +10678,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A test reads `contracts/openapi.yaml` and fails when a route's `paid` flag and the contract's `x-cupmark-entitlement` differ in either direction; the existing entitlement tests (`backend/test/api/entitlement.test.ts`) pass unchanged; the source-grep test at `top-recipes.test.ts` lines 379 to 380 is replaced by a behaviour test (free user gets 403 before any read). Responses are byte-identical for free and paid users (a test).
 
 ### M19-T19 Contract: one register of the free-text exceptions
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
@@ -10686,6 +10686,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - `contracts/free-text-exceptions.json` (with a JSON Schema) lists every exception: id, ADR, direction (`request`, `response`, `local only`), field or screen, length limit, file or contract path, who can see it. It contains one entry per exception of invariant 1 and per `x-free-text` marker in `contracts/openapi.yaml` and the admin contract (the task lists any it finds in one place but not the other); `CuratedName` and `CuratedMakerName` are listed as accepted from the app in `POST /contributions` since contract 0.23.0 (confirmed in `openapi.yaml` lines 13 to 23, 42; ADR 0060/0069; the typed name field is M8-T23, still todo).
   - The OpenAPI lint (`contracts/test/`) fails when a string property without `enum`, `pattern` or `format` is not covered by a register entry, and fails when a register entry matches no property. Minor version note; no change to any API field.
+- notes (2026-12-14): contract 0.39.0, `contracts/free-text-exceptions.json`, `contracts/lib/free-text-register.mjs`. Found in the contracts but not in the prose of invariant 1: the curated name and maker (ADR 0060, 0069), published curated text, Open Food Facts text (ADR 0005) and CoffeeDB text (ADR 0053); the nine exceptions of the prose are all in the register. Found in the prose but in no contract yet: ADR 0084 (coupon code, editorial list text) and ADR 0093 (deal shop name, title, short text); both are `planned`. Every marker is in both the app and admin contract or in one only as listed in the register (pack_reading and the typed tutorial text are admin only; the coach answer, the Open Food Facts product and the catalogue text are app plus admin where the admin shows them).
 
 ### M19-T20 Scripts: `check-no-free-text.sh` reads the register; invariant 1 wording proposal
 - status: todo
