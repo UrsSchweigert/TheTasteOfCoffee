@@ -111,6 +111,7 @@ struct SettingsScreen: View {
         case .methods: methodsRows
         case .nearby: nearbyRows
         case .photoBackup: brewPhotoBackupRows
+        case .freshnessReminders: FreshnessReminderRows()
         case .export: exportRows
         case .localData: localDataRows
         case .testData: testDataRows

@@ -7731,7 +7731,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Tests: the image model with fixed data (the fields it accepts), a render smoke test; strings en and de.
 
 ### M12-T26 iOS: freshness reminders (paid)
-- status: todo
+- status: needs-mac-verification (built 2026-12-14: Settings switch with 7, 14, 21 or 35 days, permission asked on turn-on, one local notification per open bag with a roast date at 09:00, generic text, cancelled on finish, delete, sign-out, account deletion and Remove local data; free people see the title and a locked line; unit and UI tests pass on the Mac; phone check of a real reminder open)
 - owner: ios-engineer
 - batch: ios-appeal-2
 - depends: M12-T17, M12-T19

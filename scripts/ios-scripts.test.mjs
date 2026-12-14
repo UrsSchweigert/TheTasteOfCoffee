@@ -2518,6 +2518,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     // M9-T5: the throwaway suite of Settings > Brewing methods of the UI tests (test support).
     join('UITestSupport', 'UITestBrewMethods.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
+    // M12-T26: the freshness reminders' switch and day choice, on this phone only (reason CA92.1).
+    join('Freshness', 'FreshnessReminders.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
   for (const f of sources) {

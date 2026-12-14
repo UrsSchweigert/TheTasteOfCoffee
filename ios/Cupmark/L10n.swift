@@ -622,6 +622,15 @@ enum L10n {
     static var settingsPhotoBackupFooterOff: LocalizedStringKey { "settings.photo_backup.footer_off" }
     static var settingsPhotoBackupFooterOn: LocalizedStringKey { "settings.photo_backup.footer_on" }
     static var settingsPhotoBackupApplyFailed: LocalizedStringKey { "settings.photo_backup.apply_failed" }
+    static var settingsFreshnessToggle: LocalizedStringKey { "settings.freshness.toggle" }
+    static var settingsFreshnessSummary: LocalizedStringKey { "settings.freshness.summary" }
+    static var settingsFreshnessHint: LocalizedStringKey { "settings.freshness.hint" }
+    static var settingsFreshnessDays: LocalizedStringKey { "settings.freshness.days" }
+    static var settingsFreshnessRefused: LocalizedStringKey { "settings.freshness.refused" }
+    static var settingsFreshnessOpenSettings: LocalizedStringKey { "settings.freshness.open_settings" }
+    static var settingsFreshnessLocked: LocalizedStringKey { "settings.freshness.locked" }
+    static func freshnessRemindersDaysOption(days: String) -> String { String(localized: "settings.freshness.days.option \(days)") }
+    static var freshnessReminderBody: String { String(localized: "freshness.reminder.body") }
     // Export and local data (M2-T30).
     static var exportTitle: LocalizedStringKey { "export.title" }
     static var exportStart: LocalizedStringKey { "export.start" }
@@ -1000,6 +1009,8 @@ enum L10n {
     static var whatsNewR35Line2: LocalizedStringKey { "whats_new.r35.line2" }
     static var whatsNewR35Line3: LocalizedStringKey { "whats_new.r35.line3" }
     static var whatsNewR35Line4: LocalizedStringKey { "whats_new.r35.line4" }
+    static var whatsNewR36Line1: LocalizedStringKey { "whats_new.r36.line1" }
+    static var whatsNewR36Line2: LocalizedStringKey { "whats_new.r36.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
@@ -1146,11 +1157,13 @@ enum L10n {
     static var paywallFeatureCoffeeYear: String { String(localized: "paywall.feature.coffee_year") }
     static var paywallFeatureCommunityAverages: String { String(localized: "paywall.feature.community_averages") }
     static var paywallFeatureRankings: String { String(localized: "paywall.feature.rankings") }
+    static var paywallFeatureFreshnessReminders: String { String(localized: "paywall.feature.freshness_reminders") }
     static var paywallFeatureDialInSentence: String { String(localized: "paywall.feature.dial_in.sentence") }
     static var paywallFeaturePrivateNotesSentence: String { String(localized: "paywall.feature.private_notes.sentence") }
     static var paywallFeatureCoffeeYearSentence: String { String(localized: "paywall.feature.coffee_year.sentence") }
     static var paywallFeatureCommunityAveragesSentence: String { String(localized: "paywall.feature.community_averages.sentence") }
     static var paywallFeatureRankingsSentence: String { String(localized: "paywall.feature.rankings.sentence") }
+    static var paywallFeatureFreshnessRemindersSentence: String { String(localized: "paywall.feature.freshness_reminders.sentence") }
     static var paywallSituationTrial: LocalizedStringKey { "paywall.situation.trial" }
     static func paywallSituationTrialDays(_ value: String) -> String { String(localized: "paywall.situation.trial_days \(value)") }
     static var paywallSituationFree: LocalizedStringKey { "paywall.situation.free" }

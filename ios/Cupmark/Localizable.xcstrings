@@ -22592,6 +22592,240 @@
           }
         }
       }
+    },
+    "settings.freshness.toggle" : {
+      "comment" : "Settings (M12-T26, paid): the switch of the freshness reminders.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frische-Erinnerungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freshness reminders"
+          }
+        }
+      }
+    },
+    "settings.freshness.summary" : {
+      "comment" : "Settings (M12-T26): one line under the freshness reminders switch.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmal pro Packung, die gewählte Zahl von Tagen nach dem Röstdatum. Nur auf diesem iPhone."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once per bag, the chosen number of days after its roast date. Only on this phone."
+          }
+        }
+      }
+    },
+    "settings.freshness.hint" : {
+      "comment" : "VoiceOver hint of the freshness reminders switch (M12-T26): the permission is asked when it is turned on.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim Einschalten fragt dein iPhone, ob die App Mitteilungen zeigen darf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When you turn it on, your iPhone asks whether the app may show notifications."
+          }
+        }
+      }
+    },
+    "settings.freshness.days" : {
+      "comment" : "Settings (M12-T26): title of the menu with the days after the roast date.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erinnern nach"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind after"
+          }
+        }
+      }
+    },
+    "settings.freshness.days.option %@" : {
+      "comment" : "Settings (M12-T26): one choice of days after the roast date; %@ is the number of days, for example \"14\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tage nach der Röstung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ days after roasting"
+          }
+        }
+      }
+    },
+    "settings.freshness.refused" : {
+      "comment" : "Settings (M12-T26): the system permission for notifications was refused, so the reminders stay off.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitteilungen sind für diese App aus. Du kannst sie in den iPhone-Einstellungen erlauben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are off for this app. You can allow them in the iPhone Settings."
+          }
+        }
+      }
+    },
+    "settings.freshness.open_settings" : {
+      "comment" : "Settings (M12-T26): button that opens the app's page in the iPhone Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone-Einstellungen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open iPhone Settings"
+          }
+        }
+      }
+    },
+    "settings.freshness.locked" : {
+      "comment" : "Settings (M12-T26): the locked line of the freshness reminders for a free person; opens the plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Hinweis, wenn eine Packung am besten schmeckt. Gehört zum Gratismonat und zu den Abos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A note when a bag is at its best. Comes with the free month and the plans."
+          }
+        }
+      }
+    },
+    "freshness.reminder.body" : {
+      "comment" : "Text of the freshness reminder notification (M12-T26): generic, no bag name, never an offer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Packung schmeckt jetzt am besten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A bag is at its best now"
+          }
+        }
+      }
+    },
+    "paywall.feature.freshness_reminders" : {
+      "comment" : "Paywall and trial banner (M12-T26). Name of the freshness reminders feature.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frische-Erinnerungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freshness reminders"
+          }
+        }
+      }
+    },
+    "paywall.feature.freshness_reminders.sentence" : {
+      "comment" : "Trial banner (M12-T26). Feature name inside a sentence: lower case in English.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Frische-Erinnerungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "freshness reminders"
+          }
+        }
+      }
+    },
+    "whats_new.r36.line1" : {
+      "comment" : "What's new, line 1 of release 36 (M12-T26): freshness reminders in Settings.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu in den Einstellungen: Frische-Erinnerungen. Dein iPhone sagt dir, wenn eine Packung nach der Röstung am besten schmeckt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New in Settings: freshness reminders. Your phone tells you when a bag is at its best, some days after its roast date."
+          }
+        }
+      }
+    },
+    "whats_new.r36.line2" : {
+      "comment" : "What's new, line 2 of release 36 (M12-T26): local only, paid.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Erinnerungen bleiben auf deinem iPhone und gehören zum Gratismonat und zu den Abos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The reminders stay on your phone and come with the free month and the plans."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
