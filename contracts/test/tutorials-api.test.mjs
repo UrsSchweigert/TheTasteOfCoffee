@@ -138,10 +138,22 @@ const ADMIN_ROUTES = {
 };
 const opAt = (key) => { const [method, route] = key.split(' '); return admin.paths[route]?.[method.toLowerCase()]; };
 
-test('admin 0.9.0: the lint passes as a whole; audit v6 is the bound list', () => {
-  assert.equal(admin.info.version, '0.9.0');
+test('admin 0.10.0: the lint passes as a whole; audit v6 is the bound list', () => {
+  assert.equal(admin.info.version, '0.10.0');
   assert.deepEqual(checkAdminOpenApi(admin, loadAudit(), ['de', 'en'], context), []);
   assert.equal(loadAudit().version, 6);
+});
+
+test('admin 0.10.0: the 409 of the publish pair names its reasons (M10-T27)', () => {
+  const common = ['stale', 'no draft', 'shipped step list', 'missing in English or German', 'refused by the shared checker', 'shipped text in one language only', 'nothing to publish'];
+  const dry = opAt('POST /admin/tutorials/{method_id}/publication/dry_run').responses['409'].description;
+  const publish = opAt('POST /admin/tutorials/{method_id}/publication').responses['409'].description;
+  for (const needle of common) {
+    assert.ok(dry.includes(needle), `dry run: ${needle}`);
+    assert.ok(publish.includes(needle), `publish: ${needle}`);
+  }
+  assert.ok(publish.includes('ConfirmationRefused'));
+  assert.ok(dry.includes('no confirmation_id was issued'));
 });
 
 test('admin: the routes of the task exist with their operation ids', () => {
