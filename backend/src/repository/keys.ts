@@ -99,6 +99,16 @@ export const PREFIX = {
   curatedEntries: 'CURATED_ENTRIES',
   /** One trusted contributor's submission and its photo records (M8-T10 reads and decides, M8-T13 writes; ADR 0069 point 5). */
   contribution: 'CONTRIBUTION#',
+  /** One method's tutorial: its published item, its draft and a copy of every published revision (M10-T13; ADR 0092 point 2). */
+  tutorial: 'TUTORIAL#',
+  /** The one global revision counter of the published tutorials (M10-T13). */
+  tutorials: 'TUTORIALS',
+  /** The reverse pointer from a tutorial picture id to the revision that first published it (M10-T13, M10-T17). */
+  tutorialPicture: 'TUTORIAL_PICTURE#',
+  /** The upload target issued for one tutorial photo (M10-T16). */
+  tutorialUpload: 'TUTORIAL_UPLOAD#',
+  /** The dry run's confirmation of a tutorial publish; apart from the other operator writes' confirmations (M10-T13). */
+  tutorialConfirmation: 'TUTORIAL_CONFIRM#',
 } as const;
 
 export const SORT_KEY = {
@@ -1014,4 +1024,50 @@ export function captureProposalKey(proposalId: string): Key {
 /** `CAPTURE_PROPOSAL_TEXT#<proposalId>` / `META`: the text read off the pack for one proposal. */
 export function captureProposalTextKey(proposalId: string): Key {
   return { pk: `${PREFIX.captureProposalText}${id(proposalId, 'proposal id')}`, sk: 'META' };
+}
+
+// ---- brew tutorials (M10-T13; ADR 0092 point 2; only repository/tutorial-store.ts builds these) ----
+
+const TUTORIAL_REVISION_WIDTH = 7;
+
+function tutorialMethod(method: unknown): string {
+  const parsed = MethodSchema.safeParse(method);
+  if (!parsed.success) throw new InvalidKeyError('invalid tutorial method');
+  return parsed.data;
+}
+
+/** `TUTORIAL#<method>` / `PUBLISHED`: what the app gets for the method. Absent until the method is first published (the seed shows). */
+export function tutorialPublishedKey(method: string): Key {
+  return { pk: `${PREFIX.tutorial}${tutorialMethod(method)}`, sk: 'PUBLISHED' };
+}
+
+/** `TUTORIAL#<method>` / `DRAFT`: the operator's unpublished working copy. */
+export function tutorialDraftKey(method: string): Key {
+  return { pk: `${PREFIX.tutorial}${tutorialMethod(method)}`, sk: 'DRAFT' };
+}
+
+/** `TUTORIAL#<method>` / `REV#<revision, 7 digits>`: the copy of one published revision, never overwritten; also the history. */
+export function tutorialRevisionKey(method: string, revision: number): Key {
+  if (!Number.isInteger(revision) || revision < 1 || revision > 1_000_000) throw new InvalidKeyError('invalid tutorial revision');
+  return { pk: `${PREFIX.tutorial}${tutorialMethod(method)}`, sk: `REV#${String(revision).padStart(TUTORIAL_REVISION_WIDTH, '0')}` };
+}
+
+/** `TUTORIALS` / `REVISION`: the global revision counter; every publish adds one. */
+export function tutorialCounterKey(): Key {
+  return { pk: PREFIX.tutorials, sk: 'REVISION' };
+}
+
+/** `TUTORIAL_PICTURE#<photoId>` / `META`: written at publish for every picture a published revision references; the app route serves only these. */
+export function tutorialPictureKey(photoId: string): Key {
+  return { pk: `${PREFIX.tutorialPicture}${id(photoId, 'photo id')}`, sk: 'META' };
+}
+
+/** `TUTORIAL_UPLOAD#<photoId>` / `META`: the method and step an upload target was issued for, and whether it was completed. Built by the tutorial store and read by the operator's photo reader (repository/tutorial-photo-read.ts). */
+export function tutorialUploadKey(photoId: string): Key {
+  return { pk: `${PREFIX.tutorialUpload}${id(photoId, 'photo id')}`, sk: 'META' };
+}
+
+/** `TUTORIAL_CONFIRM#<confirmationId>` / `META`: one publish dry run's confirmation. Single use, 10 minutes, TTL `expires_at`. */
+export function tutorialConfirmationKey(confirmationId: string): Key {
+  return { pk: `${PREFIX.tutorialConfirmation}${id(confirmationId, 'confirmation id')}`, sk: 'META' };
 }

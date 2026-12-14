@@ -134,6 +134,8 @@ import { putLookResult } from './look-result.ts';
 import { requirePaid } from './paid.ts';
 import type { LookResultStore } from './look-result.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
+import { getTutorialPicture, getTutorials } from './tutorials.ts';
+import type { TutorialsDependencies } from './tutorials.ts';
 import { getCataloguePicture } from './catalogue-pictures.ts';
 import { completeLabelPhoto, createLabelPhotoUpload } from './label-photos.ts';
 import type { LabelPhotoConfig, LabelPhotoOutcome } from './label-photos.ts';
@@ -184,6 +186,8 @@ export interface ApiDependencies {
   readonly catalogueImages?: CatalogueImageStore;
   /** The picture service of CoffeeDB coffees (M7-T93): the switch, the way back, the bucket and the fetch. Absent: pictures are off (the route is 404). */
   readonly pictures?: PictureService;
+  /** The published tutorials and their switch (M10-T15; ADR 0092). Absent: GET /tutorials answers `available: false`. */
+  readonly tutorials?: TutorialsDependencies;
   /** The label photo store in the photo bucket and its daily cap; absent without a usable PHOTO_BUCKET (both routes 500). */
   readonly labelPhotos?: LabelPhotoConfig;
   /** The photo bucket, deletion log and user pool for DELETE /account; a missing part makes it 500 before anything changes. */
@@ -537,6 +541,28 @@ const catalogueRoutes: Route[] = [
     handle: async ({ event, params, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       return getCatalogueImage(deps.catalogueImages, params.image_id ?? '');
+    },
+  },
+  {
+    method: 'GET',
+    segments: ['', 'tutorials'],
+    parameters: {},
+    operation: 'getTutorials',
+    // No caller is read: the answer is the same for every signed-in user (the token only limits the rate).
+    handle: async ({ event, deps }) => {
+      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      return getTutorials(deps.tutorials, event);
+    },
+  },
+  {
+    method: 'GET',
+    segments: ['', 'tutorial_pictures', '{picture_id}'],
+    // PictureIdPath: the contract's `Id`.
+    parameters: { picture_id: IdSchema },
+    operation: 'getTutorialPicture',
+    handle: async ({ event, params, deps }) => {
+      if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
+      return getTutorialPicture(deps.tutorials, params.picture_id ?? '');
     },
   },
   {

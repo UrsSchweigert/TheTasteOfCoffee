@@ -6813,7 +6813,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - The contract lint allows exactly the named text fields; `scripts/check-no-free-text.sh` passes without a general allowance; generated zod schemas and Swift types are regenerated; contract tests pass. No handler is written here.
 
 ### M10-T13 Backend: the tutorial store and the text validation
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: alone (store: it fixes the item layout for T14 to T17)
 - depends: M10-T11, M10-T12
@@ -6824,7 +6824,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests (Vitest, with the repo's DynamoDB test double or DynamoDB Local like the other stores): the fixture file of M10-T11, concurrent publish conflict, publish writes exactly one history copy and bumps the counter once, a published method never loses a step, no text in any audit record, the seed is the fallback, `readAggregate` is untouched.
 
 ### M10-T14 Backend: the admin routes for tutorial texts
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: backend-tutorials
 - depends: M10-T13
@@ -6834,7 +6834,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests: 401 without a token, refusal of an app-pool token, validation errors as 400 with reason ids, 409 on a stale base revision, the dry run writes nothing, publish bumps the revision, every write has exactly one audit record, a markup string is stored and returned as plain text.
 
 ### M10-T15 Backend: the app read route for tutorials and the switch
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: backend-tutorials
 - depends: M10-T13
@@ -6845,7 +6845,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests: draft not visible, 304, switch off, a method never published is absent (the app falls back to its shipped content), no per-user value in logs, response size for 13 methods of 8 steps in 160-character texts stays under 50 KB.
 
 ### M10-T16 Backend: the admin routes for tutorial photos
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: backend-tutorials
 - depends: M10-T13
@@ -6855,7 +6855,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Tests: a GPS fixture shows no metadata in any stored version, a non-JPEG, an oversize or a missing object is refused, a second photo for a step replaces the first only in the draft, the operator token is needed, an app token fails, no app route serves `tutorial/` except M10-T17's published-only route.
 
 ### M10-T17 Backend: the app picture route for tutorials
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: backend-tutorials
 - depends: M10-T13, M10-T16
@@ -6878,6 +6878,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
 
 ### M10-T19 Admin page: the Tutorials view, texts
 - status: todo
+- note (lead, 2026-12-14, from the T13 to T17 review): a refused publish is a bare 409 with no reason; the page must check the seed-in-one-language rule live and say why, and the contract text of the publish 409 should list that rule and "nothing to publish".
 - owner: backend-engineer (plain HTML and TypeScript, no framework or third-party script, invariant 7)
 - batch: admin-tutorials
 - depends: M10-T12, M10-T14, M11-T12
@@ -10404,3 +10405,10 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - the three buttons use `.buttonStyle(.prominent)`; the tap targets stay at least 44 pt and the UI tests that tap them still find them (same accessibility ids).
   - a contrast check or test pins that no non-destructive `.borderedProminent` is left in `ios/Cupmark` (an existing script check may be extended).
   - a What's new entry (next free release number).
+
+### M10-T26a Backend and admin: withdraw a published tutorial picture (follow-up of the T13 to T17 review)
+- status: todo (lead, 2026-12-14)
+- owner: backend-engineer
+- batch: with the admin page photos (M10-T20) if it fits
+- why: a picture that a later revision dropped keeps answering 200 on GET /tutorial_pictures/{id} (the pointer item stays, a test pins it, M10-T17). If a photo must come down at once (a face or a brand by mistake), the only take-down today is the global switch, which hides everything.
+- acceptance: an operator-only admin route deletes the pointer item of one picture (no S3 delete needed), audited with the tutorials audit ids; the app route then answers 404 for that id; contract first (admin openapi minor), tests for both.

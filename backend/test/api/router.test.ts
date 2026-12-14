@@ -43,9 +43,6 @@ const CONTRACT_ONLY_PATHS: string[] = [
   '/contributions',
   '/contributions/{contribution_id}',
   '/contributions/{contribution_id}/photos',
-  // M10-T12 (ADR 0092): the tutorial reads wait for M10-T15 and M10-T16.
-  '/tutorials',
-  '/tutorial_pictures/{picture_id}',
 ];
 
 describe('routes', () => {
@@ -83,13 +80,15 @@ describe('routes', () => {
       '/catalogue_coffees/{catalogue_coffee_id}',
       '/catalogue_daily',
       '/catalogue_coffees/{catalogue_coffee_id}/look_result',
+      '/tutorials',
+      '/tutorial_pictures/{picture_id}',
     ]) {
       for (const [method, operation] of Object.entries(contract.paths[path] ?? {})) {
         expected.push(`${method.toUpperCase()} ${path} ${operation.operationId}`);
       }
     }
     expect(served).toEqual(expected.sort());
-    expect(served).toHaveLength(40);
+    expect(served).toHaveLength(42);
     for (const path of CONTRACT_ONLY_PATHS) expect(contract.paths).toHaveProperty([path]);
     expect(Object.keys(contract.paths).filter((path) => path !== '/health' && !CONTRACT_ONLY_PATHS.includes(path)).sort()).toEqual(
       [...new Set([...ROUTES, ...PUBLIC_ROUTES].map((route) => route.segments.join('/')))].sort(),

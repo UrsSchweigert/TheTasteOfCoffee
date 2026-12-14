@@ -7,6 +7,13 @@ import type { Method } from '../../src/generated/contract.ts';
 import {
   InvalidKeyError,
   REVIEW_QUEUE_PK,
+  tutorialConfirmationKey,
+  tutorialCounterKey,
+  tutorialDraftKey,
+  tutorialPictureKey,
+  tutorialPublishedKey,
+  tutorialRevisionKey,
+  tutorialUploadKey,
   appleNotificationKey,
   appleOwnerKey,
   isOriginalTransactionId,
@@ -471,5 +478,36 @@ describe('subscription keys (M4-T10)', () => {
       tombstone: { pk: 'DELETED#3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718', sk: 'META' },
     });
     expect(() => storedUserKeys('x#y')).toThrow(InvalidKeyError);
+  });
+});
+
+describe('tutorial keys (M10-T13; ADR 0092 point 2)', () => {
+  const ULID = '01JABCDEFGHJKMNPQRSTVWXYZ0';
+
+  it('builds the published, draft, history, counter, picture, upload and confirmation keys', () => {
+    expect(tutorialPublishedKey('v60')).toEqual({ pk: 'TUTORIAL#v60', sk: 'PUBLISHED' });
+    expect(tutorialDraftKey('v60')).toEqual({ pk: 'TUTORIAL#v60', sk: 'DRAFT' });
+    expect(tutorialRevisionKey('v60', 12)).toEqual({ pk: 'TUTORIAL#v60', sk: 'REV#0000012' });
+    expect(tutorialCounterKey()).toEqual({ pk: 'TUTORIALS', sk: 'REVISION' });
+    expect(tutorialPictureKey(ULID)).toEqual({ pk: `TUTORIAL_PICTURE#${ULID}`, sk: 'META' });
+    expect(tutorialUploadKey(ULID)).toEqual({ pk: `TUTORIAL_UPLOAD#${ULID}`, sk: 'META' });
+    expect(tutorialConfirmationKey(ULID)).toEqual({ pk: `TUTORIAL_CONFIRM#${ULID}`, sk: 'META' });
+  });
+
+  it('sorts the revision copies by number', () => {
+    expect(tutorialRevisionKey('v60', 9).sk < tutorialRevisionKey('v60', 10).sk).toBe(true);
+  });
+
+  it('refuses a part that is not a vocabulary method, an integer revision or a ULID', () => {
+    for (const bad of ['', 'V60', 'v60#x', 'turkish_coffee', '__proto__']) {
+      expect(() => tutorialPublishedKey(bad)).toThrow(InvalidKeyError);
+      expect(() => tutorialDraftKey(bad)).toThrow(InvalidKeyError);
+    }
+    for (const bad of [0, -1, 1.5, 1_000_001, Number.NaN]) expect(() => tutorialRevisionKey('v60', bad)).toThrow(InvalidKeyError);
+    for (const bad of ['', 'x', `${ULID}#1`]) {
+      expect(() => tutorialPictureKey(bad)).toThrow(InvalidKeyError);
+      expect(() => tutorialUploadKey(bad)).toThrow(InvalidKeyError);
+      expect(() => tutorialConfirmationKey(bad)).toThrow(InvalidKeyError);
+    }
   });
 });
