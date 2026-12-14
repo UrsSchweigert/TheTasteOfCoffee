@@ -142,6 +142,8 @@ import { LOOK_CANDIDATE_DEFAULT, LOOK_CANDIDATE_MAX } from '../coffeedb/daily.ts
 import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { putLookResult } from './look-result.ts';
 import { ENTITLEMENT_REQUIRED, requirePaid } from './paid.ts';
+import { writeRateRetryAfter } from './write-rate-limit.ts';
+import type { WriteRateLimit } from './write-rate-limit.ts';
 import type { LookResultStore } from './look-result.ts';
 import { getCatalogueImage } from './catalogue-images.ts';
 import { getTutorialPicture, getTutorials } from './tutorials.ts';
@@ -236,6 +238,8 @@ export interface ApiDependencies {
   /** The stage's accepted App Store environments and product map. Absent: the sandbox only and the placeholder products. */
   readonly subscriptionConfig?: SubscriptionConfig;
   readonly log?: (entry: LogEntry) => void;
+  /** The per-user write rate limit (M19-T28). Absent: off, the default in both stages; no counter is written. */
+  readonly writeRateLimit?: WriteRateLimit;
   /** The audit writer (M4-T35). Absent: nothing is recorded. It never throws. */
   readonly audit?: Audit;
   /** Receives the line of an audit step that could not be read (the writer logs its own failed writes); for tests. */
@@ -299,6 +303,13 @@ interface Route {
    * `x-cupmark-entitlement: paid` (a test compares both ways). Handlers never call `requirePaid`.
    */
   readonly paid?: true;
+  /**
+   * A write route (M19-T28): when the stage has switched the write rate limit on (`deps.writeRateLimit`),
+   * `createApi` counts one write of the token's user per UTC minute before the handler and answers 429
+   * with `Retry-After` over the limit. Set on every non-GET route of the user except DELETE /account
+   * (which must always work) and the coach routes (their own brake); a test lists the exceptions.
+   */
+  readonly rateLimited?: true;
   /**
    * Runs before the paid check, after the path parameters. The contract answers 404 for an unknown or
    * rejected bean before the entitlement (bean existence is public), so these routes look the bean up here
@@ -483,6 +494,7 @@ function routesOf<I extends { vocabulary_version: number }, O>(resource: Resourc
       segments: collection,
       parameters: none,
       operation: resource.operations.create,
+      rateLimited: true,
       handle: async ({ event, user, deps }) => {
         const input = noQuery(event) ? body(event) : undefined;
         if (input === undefined) return BAD_REQUEST;
@@ -507,6 +519,7 @@ function routesOf<I extends { vocabulary_version: number }, O>(resource: Resourc
       segments: item,
       parameters: id,
       operation: resource.operations.replace,
+      rateLimited: true,
       handle: async (call) => {
         const input = noQuery(call.event) ? body(call.event) : undefined;
         if (input === undefined) return BAD_REQUEST;
@@ -518,6 +531,7 @@ function routesOf<I extends { vocabulary_version: number }, O>(resource: Resourc
       segments: item,
       parameters: id,
       operation: resource.operations.delete,
+      rateLimited: true,
       handle: async (call) => {
         if (!noQuery(call.event) || !hasNoBody(call.event)) return BAD_REQUEST;
         return run(async () => {
@@ -578,6 +592,7 @@ const catalogueRoutes: Route[] = [
     segments: ['', 'beans'],
     parameters: {},
     operation: 'createBean',
+    rateLimited: true,
     handle: async ({ event, user, deps }) => {
       const input = noQuery(event) ? parseBeanCreate(event) : undefined;
       if (input === undefined) return BAD_REQUEST;
@@ -727,6 +742,7 @@ const pickFlowRoutes: Route[] = [
     segments: ['', 'catalogue_coffees', '{catalogue_coffee_id}', 'look_result'],
     parameters: { catalogue_coffee_id: IdSchema },
     operation: 'putCatalogueCoffeeLookResult',
+    rateLimited: true,
     paid: true,
     handle: async ({ event, user, params, deps }) => {
       const body = noQuery(event) ? parseJsonBody(event, LookResultReportSchema) : undefined;
@@ -772,6 +788,7 @@ const labelPhotoRoutes: Route[] = [
     segments: ['', 'beans', '{bean_id}', 'label_photos'],
     parameters: { bean_id: IdSchema },
     operation: 'createLabelPhotoUpload',
+    rateLimited: true,
     handle: async ({ event, user, params, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       return labelPhotoOutcome(() => createLabelPhotoUpload(deps.store, deps.labelPhotos, user, params.bean_id ?? ''));
@@ -783,6 +800,7 @@ const labelPhotoRoutes: Route[] = [
     // PhotoIdPath: the contract's `Id`.
     parameters: { photo_id: IdSchema },
     operation: 'completeLabelPhoto',
+    rateLimited: true,
     handle: async ({ event, user, params, deps }) => {
       if (!noQuery(event) || !hasNoBody(event)) return BAD_REQUEST;
       const retry = <T>(call: () => Promise<T>): Promise<T> => attempt(call, deps.retryDelayMs ?? jitteredDelay);
@@ -814,6 +832,7 @@ const accountRoutes: Route[] = [
     segments: ['', 'profile'],
     parameters: {},
     operation: 'putProfile',
+    rateLimited: true,
     handle: async ({ event, user, deps }) => {
       const input = noQuery(event) ? parseJsonBody(event, ProfileInputSchema) : undefined;
       if (input === undefined) return BAD_REQUEST;
@@ -947,6 +966,7 @@ const feedbackRoutes: Route[] = [
     segments: ['', 'feedback'],
     parameters: {},
     operation: 'postFeedback',
+    rateLimited: true,
     handle: async ({ event, user, deps }) => {
       const input = noQuery(event) ? parseFeedback(event) : undefined;
       if (input === undefined) return BAD_REQUEST;
@@ -967,6 +987,7 @@ const placementRoutes: Route[] = [
     segments: ['', 'placement_events'],
     parameters: {},
     operation: 'postPlacementEvents',
+    rateLimited: true,
     handle: async ({ event, user, deps }) => {
       const input = noQuery(event) ? parsePlacementEvents(event) : undefined;
       if (input === undefined) return BAD_REQUEST;
@@ -992,6 +1013,7 @@ const subscriptionRoutes: Route[] = [
     segments: ['', 'subscription', 'transactions'],
     parameters: {},
     operation: 'postSubscriptionTransaction',
+    rateLimited: true,
     handle: async ({ event, user, deps }) => {
       const signed = noQuery(event) ? parseTransactionRequest(event) : undefined;
       if (signed === undefined) return BAD_REQUEST;
@@ -1117,6 +1139,26 @@ function defaultLog(entry: LogEntry): void {
   console.log(JSON.stringify(entry));
 }
 
+/**
+ * Counts the request; true when it may go on.
+ * - Over the limit: false (429).
+ * - The counter still conflicted with a parallel request of the same user after the repository's attempts
+ *   (WriteConflictError): false too. A burst of parallel requests is exactly what the limit is for, so it must
+ *   never pass uncounted; the 429 carries Retry-After and the app tries again.
+ * - A deleted account (AccountDeletedError): true, with its own fixed log word; the handler refuses it (401).
+ * - Any other failure (outage, throttling): fail open, logged as a fixed word; the limit never causes an outage.
+ */
+async function countWrite(limit: WriteRateLimit, user: UserId, log: (entry: LogEntry) => void, requestId: string, operation: string): Promise<boolean> {
+  try {
+    return await limit.counter.countWrite(user, limit.perMinute);
+  } catch (error) {
+    if (error instanceof WriteConflictError) return false;
+    const reason = error instanceof AccountDeletedError ? 'write_rate_account_deleted' : 'write_rate_counter_failed';
+    log({ operation, status: 0, request_id: requestId, error: error instanceof Error ? error.name : 'unknown', reason });
+    return true;
+  }
+}
+
 /** The API handler for the given dependencies. */
 export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<ApiResult> {
   const log = deps.log ?? defaultLog;
@@ -1172,6 +1214,15 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
     }
 
     try {
+      // The write rate limit (M19-T28): one counter write per write request, only when switched on.
+      if (route.rateLimited === true && deps.writeRateLimit !== undefined) {
+        const now = (deps.now ?? defaultNow)();
+        const within = await countWrite(deps.writeRateLimit, user, log, requestId, route.operation);
+        if (!within) {
+          const result = empty(429);
+          return done(route.operation, { result: { ...result, headers: { ...result.headers, 'retry-after': String(writeRateRetryAfter(now)) } }, error: 'WriteRateLimited' });
+        }
+      }
       // The central paid check (M19-T18): once, before the handler, so before any data read.
       let entitled = true;
       let bean: Bean | undefined;

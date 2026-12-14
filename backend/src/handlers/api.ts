@@ -37,6 +37,7 @@ import { placementCapFromEnv } from '../api/placement-events.ts';
 import { ENV, cursorSignerFromParameterStore, lookReportCapFromEnv, lookupCapFromEnv, pictureCapFromEnv } from '../api/config.ts';
 import { empty } from '../api/http.ts';
 import { createApi } from '../api/router.ts';
+import { writeRateLimitFromEnv } from '../api/write-rate-limit.ts';
 import { environmentsFromEnv, productsFromEnv } from '../api/subscription.ts';
 import type { ApiDependencies } from '../api/router.ts';
 import { s3CatalogueImageStore } from '../images/catalogue-store.ts';
@@ -97,6 +98,12 @@ function pictureCapOption(value: string | undefined): { dailyCap?: number } {
 function lookReportCapOption(value: string | undefined): { lookReportDailyCap?: number } {
   const lookReportDailyCap = lookReportCapFromEnv(value);
   return lookReportDailyCap === undefined ? {} : { lookReportDailyCap };
+}
+
+/** `writeRateLimit` only when WRITE_RATE_LIMIT_ENABLED is exactly `true` (off by default in both stages). */
+function writeRateLimitOption(counter: Repository): Pick<ApiDependencies, 'writeRateLimit'> {
+  const writeRateLimit = writeRateLimitFromEnv(counter, process.env[ENV.writeRateLimitEnabled], process.env[ENV.writeRateLimitPerMinute]);
+  return writeRateLimit === undefined ? {} : { writeRateLimit };
 }
 
 function build(overrides: PictureOverrides): Api | undefined {
@@ -161,6 +168,8 @@ function build(overrides: PictureOverrides): Api | undefined {
       dailyCap: lookupCapFromEnv(process.env[ENV.openFoodFactsLookupCap]),
     },
     feedback: { dailyLimit: feedbackLimitFromEnv(process.env[ENV.feedbackDailyLimit]) },
+    // The per-user write rate limit (M19-T28): off unless the stage switches it on.
+    ...writeRateLimitOption(repository),
     ...optionalImages(s3),
     accountDeletion: accountDeletion(s3),
     // The coach's session records: deleted on a review flag turned off and on account deletion (M15-T19).
