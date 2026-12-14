@@ -21854,6 +21854,744 @@
           }
         }
       }
+    },
+    "howto.locked_hint" : {
+      "comment" : "What VoiceOver reads after How to brew when the tutorial of this method is part of the subscription (M12-T29): the first tutorial is free, the others open the plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teil des Abos. Öffnet die Abos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part of the subscription. Opens the subscription plans."
+          }
+        }
+      }
+    },
+    "coffee_year.title" : {
+      "comment" : "Title of the screen Your coffee year (M12-T24, paid) and the header of its entry on Statistics.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kaffeejahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffee year"
+          }
+        }
+      }
+    },
+    "coffee_year.open" : {
+      "comment" : "Statistics (M12-T24): the row that opens Your coffee year for a subscriber or a person in the trial.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kaffeejahr ansehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See your coffee year"
+          }
+        }
+      }
+    },
+    "coffee_year.open.hint" : {
+      "comment" : "VoiceOver hint of the row that opens Your coffee year (M12-T24).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschmack über die Monate, beste Packungen und Kosten pro Tasse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste over the months, best packs and cost per cup."
+          }
+        }
+      }
+    },
+    "coffee_year.locked" : {
+      "comment" : "Statistics (M12-T24): the one locked line a free person sees under My coffee year; it opens the subscription plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kaffeejahr: Geschmack über die Monate, beste Packungen und Kosten pro Tasse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffee year: taste over the months, best packs and cost per cup"
+          }
+        }
+      }
+    },
+    "coffee_year.picker" : {
+      "comment" : "My coffee year (M12-T24): the pick list of the year shown.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Year"
+          }
+        }
+      }
+    },
+    "coffee_year.empty" : {
+      "comment" : "My coffee year (M12-T24): the chosen year has no brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Jahr gibt es noch keinen Brew."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No brews in this year yet."
+          }
+        }
+      }
+    },
+    "coffee_year.cups.header" : {
+      "comment" : "My coffee year (M12-T24): header of the cups per month.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tassen pro Monat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cups per month"
+          }
+        }
+      }
+    },
+    "coffee_year.cups.total" : {
+      "comment" : "My coffee year (M12-T24): the number of brews in the chosen year.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tassen in diesem Jahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cups this year"
+          }
+        }
+      }
+    },
+    "coffee_year.month_axis" : {
+      "comment" : "My coffee year (M12-T24): the name of the months axis of a chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Month"
+          }
+        }
+      }
+    },
+    "coffee_year.cups_axis" : {
+      "comment" : "My coffee year (M12-T24): the name of the cups axis of the chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cups"
+          }
+        }
+      }
+    },
+    "coffee_year.cups.summary %@ %@ %@" : {
+      "comment" : "VoiceOver summary of the cups chart (M12-T24): the first %@ is the cups of the year, the second the busiest month's name, the third its cups.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Tassen in diesem Jahr. Die meisten im %2$@: %3$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ cups this year. Most in %2$@: %3$@."
+          }
+        }
+      }
+    },
+    "coffee_year.cups.summary_none" : {
+      "comment" : "VoiceOver summary of the cups chart (M12-T24) when the year has no cup.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In diesem Jahr noch keine Tasse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No cups this year yet."
+          }
+        }
+      }
+    },
+    "coffee_year.taste.header" : {
+      "comment" : "My coffee year (M12-T24): header of the taste over the months.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschmack im Jahreslauf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taste over the months"
+          }
+        }
+      }
+    },
+    "coffee_year.criterion" : {
+      "comment" : "My coffee year (M12-T24): the pick list of the rating criterion the taste chart shows.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kriterium"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Criterion"
+          }
+        }
+      }
+    },
+    "coffee_year.taste.footer" : {
+      "comment" : "My coffee year (M12-T24): the note under the taste chart.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Durchschnitt deiner Bewertungen in jedem Monat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The average of your ratings in each month."
+          }
+        }
+      }
+    },
+    "coffee_year.taste.summary %@ %@ %@ %@ %@" : {
+      "comment" : "VoiceOver summary of the taste chart (M12-T24): the criterion's name, the highest month and its average, the lowest month and its average.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: am höchsten im %2$@ (%3$@), am niedrigsten im %4$@ (%5$@)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: highest in %2$@ (%3$@), lowest in %4$@ (%5$@)."
+          }
+        }
+      }
+    },
+    "coffee_year.taste.summary_one %@ %@ %@" : {
+      "comment" : "VoiceOver summary of the taste chart (M12-T24) with one value: the criterion's name, the month, the average.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %3$@ im %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@: %3$@ in %2$@."
+          }
+        }
+      }
+    },
+    "coffee_year.taste.summary_none %@" : {
+      "comment" : "VoiceOver summary of the taste chart (M12-T24) when no rating scored the criterion (%@ is its name).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: keine Bewertung in diesem Jahr."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: no rating this year."
+          }
+        }
+      }
+    },
+    "coffee_year.best.header" : {
+      "comment" : "My coffee year (M12-T24): header of the best pack of each method.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beste Packung je Methode"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Best pack per method"
+          }
+        }
+      }
+    },
+    "coffee_year.cost.header" : {
+      "comment" : "My coffee year (M12-T24): header of the cost per cup.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kosten pro Tasse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cost per cup"
+          }
+        }
+      }
+    },
+    "coffee_year.cost.year" : {
+      "comment" : "My coffee year (M12-T24): the row of the whole year's cost per cup.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ganzes Jahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Whole year"
+          }
+        }
+      }
+    },
+    "coffee_year.cost.none" : {
+      "comment" : "My coffee year (M12-T24): no brew of the year has a price and a dose.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib bei einer Packung einen Preis an, dann siehst du die Kosten pro Tasse."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add a price to a pack to see the cost per cup."
+          }
+        }
+      }
+    },
+    "coffee_year.cost.footer" : {
+      "comment" : "My coffee year (M12-T24): how the cost per cup is worked out.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Preisspanne der Packung und der Dosis jedes Brews. Nur Brews mit beidem zählen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the pack's price range and each brew's dose. Only brews with both count."
+          }
+        }
+      }
+    },
+    "coffee_year.cost.range %@ %@" : {
+      "comment" : "My coffee year (M12-T24): a cost range, two amounts of money, for example \"€0.27 to €0.54\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ bis %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "coffee_year.cost.from %@" : {
+      "comment" : "My coffee year (M12-T24): a cost of the top price band, which has no upper end, for example \"from €1.44\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ab %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from %@"
+          }
+        }
+      }
+    },
+    "paywall.feature.coffee_year" : {
+      "comment" : "Paywall and trial banner (M12-T24): the name of the coffee year feature.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kaffeejahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffee year"
+          }
+        }
+      }
+    },
+    "paywall.feature.coffee_year.sentence" : {
+      "comment" : "Trial banner (M12-T24): the coffee year feature's name inside a sentence, lower case in English.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dein Kaffeejahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "your coffee year"
+          }
+        }
+      }
+    },
+    "share.year.title" : {
+      "comment" : "Share image of the coffee year (M12-T25): its heading above the year.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaffeejahr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coffee year"
+          }
+        }
+      }
+    },
+    "share.year.cups %@" : {
+      "comment" : "Share image of the coffee year (M12-T25): the cups of the year, %@ is the number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tassen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cups"
+          }
+        }
+      }
+    },
+    "share.score_of %@ %@" : {
+      "comment" : "Share images (M12-T25): a mean score and the top of the scale, for example \"4.5 of 5\".",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ von %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "share.card.title" : {
+      "comment" : "Share image of a rated catalogue coffee (M12-T25): its heading.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rating"
+          }
+        }
+      }
+    },
+    "share.rated_brews %@" : {
+      "comment" : "Share image of a rated coffee (M12-T25): how many rated brews the numbers rest on, %@ is the number.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertete Brews: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rated brews: %@"
+          }
+        }
+      }
+    },
+    "share.hint" : {
+      "comment" : "VoiceOver hint of a share button of an image (M12-T25).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet das Teilen-Menü mit einem Bild. Es wird nichts hochgeladen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the share sheet with an image. Nothing is uploaded."
+          }
+        }
+      }
+    },
+    "share.making" : {
+      "comment" : "VoiceOver label while a share image is being made (M12-T25).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Bild wird erstellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Making the image"
+          }
+        }
+      }
+    },
+    "coffee_year.share" : {
+      "comment" : "My coffee year (M12-T25): the button that shares the yearly review as an image.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teile dein Jahr als Bild"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share your year as an image"
+          }
+        }
+      }
+    },
+    "bag.share_rating" : {
+      "comment" : "Pack screen of a rated catalogue coffee (M12-T25): the button that shares a rating card image.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teile deine Bewertung als Bild"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share your rating as an image"
+          }
+        }
+      }
+    },
+    "whats_new.r35.line1" : {
+      "comment" : "What's new, line 1 of release 35 (M12-T24): Your coffee year in Statistics.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Kaffeejahr in der Statistik: Geschmack über die Monate, beste Packung je Methode, Kosten pro Tasse. Im Gratismonat und in den Abos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffee year in Statistics: taste over the months, best pack per method and cost per cup. In the free month and the plans."
+          }
+        }
+      }
+    },
+    "whats_new.r35.line2" : {
+      "comment" : "What's new, line 2 of release 35 (M12-T29): the first tutorial is free.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Anleitung der Methode, die du am meisten brühst, ist gratis; die anderen Anleitungen gehören zum Gratismonat und zu den Abos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The tutorial of the method you brew most is free; the other tutorials come with the free month and the plans."
+          }
+        }
+      }
+    },
+    "whats_new.r35.line3" : {
+      "comment" : "What's new, line 3 of release 35 (M12-T25): the yearly review and the rating card as share images.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teile dein Kaffeejahr oder einen bewerteten Kaffee aus dem Katalog als Bild."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share your coffee year, or a rated coffee from the catalogue, as an image."
+          }
+        }
+      }
+    },
+    "whats_new.r35.line4" : {
+      "comment" : "What's new, line 4 of release 35 (M14-T86): the drawer's marble floor in the birch frame.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Brew-Schublade hat jetzt einen braunen Marmorboden im Rahmen aus Birkenholz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Add Brew drawer now has a brown marble floor in a birch wood frame."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

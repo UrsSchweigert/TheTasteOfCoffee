@@ -13,6 +13,7 @@ At launch the community numbers are empty (ADR 0079: shown from 3 distinct rater
 **(a) The honest empty state.** Wherever a community number would show and the server answers "not enough raters" (below the minimum of ADR 0079, currently 3), the app shows only "Not enough raters yet" beside the person's own rating. Never a count, never "x of 3", no bar that fills, in any language. A count of 1 or 2 hints at who rated. The model of the app has no field for a count (task M12-T18).
 
 **(b) The trial leads with personal features.** The paywall and the trial banner list the personal features first: dial-in assistant, "Beans like yours", the coffee year and trends, freshness reminders; the community features after. A model test pins the order. The paywall is never shown at onboarding or in the logging flow; no change to products, prices or the entitlement logic (M12-T19).
+One exception (M12-T29, owner rule: the first tutorial is free): the locked "How to brew" link in the brew form opens the plans, only on the person's own tap, and the form stays as it was.
 
 **(c) Which new features are paid.** Dial-in assistant ("Next time" card), "Beans like yours", the coffee year with the yearly review image, freshness reminders, the home-screen widget, and curated lists (the newest list free, older lists paid). The AI coach of ADR 0078 stays paid as decided there. "Statistics, export and sync stay free" is kept. Nothing free today moves behind the paywall: a free person keeps everything they have.
 
