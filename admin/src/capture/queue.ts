@@ -339,7 +339,7 @@ export class CaptureQueue {
     const captureId = ids.captureId;
     const finish = async (photoId: string): Promise<'done' | 'unauthorized' | WriteKind> => {
       const done = await api.completePhoto(captureId, photoId);
-      return done.kind === 'ok' ? 'done' : done.kind === 'unauthorized' || done.kind === 'forbidden' ? 'unauthorized' : done.kind;
+      return done.kind === 'ok' ? 'done' : done.kind === 'unauthorized' || done.kind === 'forbidden' ? 'unauthorized' : done.kind === 'refused' ? 'error' : done.kind;
     };
     let photoId = photo.photoId;
     let reused = photoId !== undefined;

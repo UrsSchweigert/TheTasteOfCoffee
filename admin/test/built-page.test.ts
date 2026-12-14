@@ -174,9 +174,15 @@ describe('what the built page loads', () => {
     expect(hosting).toContain('img-src \'self\' data: blob:');
   });
 
-  it('has no typed-text control in the page (invariant 1: the operator code is typed on the hosted page)', () => {
+  it('has no typed-text control in the page except the tutorial step texts (invariant 1: ADR 0092, the seventh exception)', () => {
     expect(html).not.toMatch(/<(input|textarea)\b|contenteditable/i);
     expect(js).not.toMatch(/createElement\(["'](?:input|textarea)/);
+    // The one typed control is the <textarea> of the Tutorials view: named in that one source file only.
+    const sources = ['src', 'src/views', 'src/capture', 'src/tutorials'].flatMap((d) =>
+      readdirSync(join(ADMIN_DIR, d)).filter((f) => f.endsWith('.ts')).map((f) => `${d}/${f}`),
+    );
+    expect(sources.filter((f) => /['"]textarea['"]/.test(readFileSync(join(ADMIN_DIR, f), 'utf8')))).toEqual(['src/views/tutorials.ts']);
+    expect(sources.filter((f) => /type: ?['"](?:text|search|number|email|tel|url|password)['"]/.test(readFileSync(join(ADMIN_DIR, f), 'utf8')))).toEqual([]);
     // The one input is the camera: a file input (ADR 0088 point 3), made with a fixed type.
     expect(js).toMatch(/\{type:"file",accept:"image\/\*",capture:"environment"/);
     expect(js).not.toMatch(/type:"(?:text|search|number|email|tel|url|password)"/);
@@ -257,5 +263,28 @@ describe('the sources', () => {
       // The one dependency: the ZXing UPC/EAN reader, bundled by the build (ADR 0088 addendum 4).
       for (const spec of imports) expect(spec.startsWith('.') || spec.startsWith('@zxing/library/cjs/core/'), `${file}: ${spec}`).toBe(true);
     }
+  });
+});
+
+describe('the Tutorials view in the built page (M10-T19, M10-T20)', () => {
+  it('is bundled with its routes and no markup API, and loads nothing external', () => {
+    for (const route of ['/admin/tutorials/', '/publication/dry_run', '/hero_photo', '/admin/photos/']) expect(js, route).toContain(route);
+    expect(js).not.toMatch(/localStorage|indexedDB\.open/);
+  });
+
+  it('runs the one shared checker and its rules file (no second list of rules on the page)', () => {
+    // The rules file's words are in the bundle (they come from the file); the page's sources hold no word list of their own.
+    expect(js).toContain('safety_word_missing');
+    const sources = ['src/tutorials/model.ts', 'src/tutorials/rules.ts', 'src/views/tutorials.ts'].map((f) => readFileSync(join(ADMIN_DIR, f), 'utf8')).join('\n');
+    for (const needle of ['heiß', 'dampf', 'Sekunden', 'zwanzig', 'forbidden_patterns', 'max_length: 160', '160;']) expect(sources, needle).not.toContain(needle);
+    expect(sources).toContain('tutorial-check.mjs');
+    expect(sources).toContain('tutorial-rules.v1.json');
+  });
+
+  it('leaves the content security policy of the hosting as it was (the photo bucket is already allowed for the upload)', () => {
+    const hosting = readFileSync(join(ADMIN_DIR, '..', 'infra', 'src', 'admin-site.ts'), 'utf8');
+    expect(hosting).toMatch(/connect-src 'self' \$\{REGIONAL_API_ORIGIN\} \$\{cognitoOrigin\} \$\{photoBucketOrigin\}/);
+    expect(hosting).toContain("img-src 'self' data: blob:");
+    expect(hosting).toContain(`"worker-src 'self'"`);
   });
 });

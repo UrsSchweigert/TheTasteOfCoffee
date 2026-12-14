@@ -6877,7 +6877,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - The photo bucket's CORS for the admin origin already allows the staging POST (ADR 0088); no new bucket, no CloudFront, no `sharp`. Template tests: no NAT, no VPC, no WAF, no fixed-fee resource, `cupmark-` names and `project=cupmark` tags, the existing routes, roles and pools unchanged, no resource of another project referenced. `cdk diff` is shown in the PR. `cdk synth` and `npm test` in `infra/` pass. Not deployed. docs/05 components and docs/06 cost lines (estimates) updated.
 
 ### M10-T19 Admin page: the Tutorials view, texts
-- status: todo
+- status: done (2026-12-14: the page is built and tested; it shows on dev only once the admin hosting and API are deployed, M11-T17; the publish 409 reasons are checked live on the page. The contract text of the publish 409 should still name "the shipped text in one language only" and "nothing to publish": a contract-keeper note, not done here)
 - note (lead, 2026-12-14, from the T13 to T17 review): a refused publish is a bare 409 with no reason; the page must check the seed-in-one-language rule live and say why, and the contract text of the publish 409 should list that rule and "nothing to publish".
 - owner: backend-engineer (plain HTML and TypeScript, no framework or third-party script, invariant 7)
 - batch: admin-tutorials

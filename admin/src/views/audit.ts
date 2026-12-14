@@ -2,7 +2,7 @@
 // ids with selects (no typed field), paged with the server's cursor.
 import type { AdminApi, AuditFilter, AuditRecord } from '../api.ts';
 import { el } from '../dom.ts';
-import { formatTime, idsOf, label } from '../labels.ts';
+import { auditLabel as label, formatTime, idsOf } from '../labels.ts';
 import type { AuditList } from '../labels.ts';
 import { problemText } from './health.ts';
 

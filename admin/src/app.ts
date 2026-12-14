@@ -9,6 +9,9 @@ import { showAudit } from './views/audit.ts';
 import { showHighlight } from './views/highlight.ts';
 import { showHealth } from './views/health.ts';
 import { createCaptureView } from './views/capture.ts';
+import { createTutorialsView } from './views/tutorials.ts';
+import type { TutorialsView } from './views/tutorials.ts';
+import { tt } from './tutorials/strings.ts';
 import type { CaptureView, PositionSource } from './views/capture.ts';
 import { CaptureQueue } from './capture/queue.ts';
 import { IdbStore } from './capture/store.ts';
@@ -46,12 +49,13 @@ export interface AppDeps {
   readonly clearSearch: () => void;
 }
 
-type ViewName = 'health' | 'audit' | 'highlight' | 'capture';
+type ViewName = 'health' | 'audit' | 'highlight' | 'capture' | 'tutorials';
 const VIEWS: readonly { readonly name: ViewName; readonly title: () => string }[] = [
   { name: 'health', title: () => 'Health' },
   { name: 'audit', title: () => 'Audit' },
   { name: 'highlight', title: () => 'Highlight pool' },
   { name: 'capture', title: () => t('menu') },
+  { name: 'tutorials', title: () => tt('menu') },
 ];
 
 export async function startApp(deps: AppDeps): Promise<void> {
@@ -134,6 +138,20 @@ export async function startApp(deps: AppDeps): Promise<void> {
       if (into.isConnected) view.show(into);
     });
   };
+  let tutorialsView: TutorialsView | undefined;
+  const openTutorials = (into: HTMLElement): void => {
+    const env = deps.capture;
+    tutorialsView = createTutorialsView({
+      api,
+      encode: env?.encode ?? (() => Promise.resolve(undefined)),
+      objectUrl: env?.objectUrl ?? (() => undefined),
+      revokeUrl: (url) => {
+        URL.revokeObjectURL?.(url);
+      },
+      onUnauthorized: expired,
+    });
+    tutorialsView.show(into);
+  };
   const open = (name: ViewName): void => {
     if (!isOperatorAccessToken(token, config, deps.now()) || secondsLeft(token, deps.now()) === 0) {
       expired();
@@ -144,8 +162,11 @@ export async function startApp(deps: AppDeps): Promise<void> {
       else button.removeAttribute('aria-current');
     }
     clear(content);
+    tutorialsView?.dispose();
+    tutorialsView = undefined;
     if (name === 'health') void showHealth(api, content).then((outcome) => outcome === 'unauthorized' && expired());
     else if (name === 'capture') openCapture(content);
+    else if (name === 'tutorials') openTutorials(content);
     else if (name === 'highlight') showHighlight(api, content, expired);
     else showAudit(api, content, expired);
   };

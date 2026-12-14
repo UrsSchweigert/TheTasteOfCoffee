@@ -125,3 +125,36 @@ select, .button {
   .kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bags { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* Tutorials view (ADR 0092): phone first like the rest. */
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 5rem;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 0.625rem;
+  padding: 0.5rem 0.75rem;
+  resize: vertical;
+}
+textarea[aria-invalid="true"] { border-color: var(--warn); }
+.tutorial-steps { list-style: none; margin: 0; padding: 0; }
+.tutorial-step label { display: block; margin-top: 0.75rem; font-weight: 600; }
+.counter-line { margin: 0.25rem 0 0; }
+.counter-line[data-over="true"] { color: var(--warn); }
+.hints { margin: 0.25rem 0 0; padding-left: 1.25rem; color: var(--warn); }
+.hints:empty { display: none; }
+.badge { display: inline-block; margin: 0 0 0.5rem; padding: 0.125rem 0.5rem; border: 1px solid var(--line); border-radius: 0.5rem; font-size: 0.875rem; font-weight: 600; }
+.badge.unpublished { border-color: var(--accent); }
+.badge.safety { border-color: var(--warn); color: var(--warn); }
+.tutorial-preview { margin-top: 0.75rem; padding: 0.75rem; border: 1px dashed var(--line); border-radius: 0.75rem; }
+.preview-text { font-size: 1.125rem; margin: 0.5rem 0; }
+.preview-photo { margin: 0 0 0.5rem; }
+.tutorial-picture { height: auto; max-height: 14rem; }
+.photo-area { margin-top: 0.75rem; }
+.tutorial-totals, .step-status { margin: 0 0 1rem; padding-left: 1.25rem; }
+.publish-problems { color: var(--warn); }
+figure { margin: 0 0 0.5rem; }

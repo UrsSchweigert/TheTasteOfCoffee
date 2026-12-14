@@ -199,6 +199,7 @@ export type WriteResult<T> =
   | { readonly kind: 'forbidden' }
   | { readonly kind: 'notfound' }
   | { readonly kind: 'conflict' }
+  | { readonly kind: 'refused'; readonly value: TutorialRefusal }
   | { readonly kind: 'bad' }
   | { readonly kind: 'limited' }
   | { readonly kind: 'error' };
@@ -292,6 +293,193 @@ export function parseNearbyShops(value: unknown): NearbyShops | undefined {
   return { available: value.available, candidates: value.available ? candidates : [] };
 }
 
+// ---- Tutorials (ADR 0092, contracts/admin.openapi.yaml 0.9.0) ----
+
+export interface TutorialStepStatus {
+  readonly step_id: string;
+  readonly text_edited: boolean;
+  readonly photo_present: boolean;
+}
+
+export interface TutorialMethodStatus {
+  readonly method_id: string;
+  readonly revision: number;
+  readonly unpublished_changes: boolean;
+  readonly hero_present: boolean;
+  readonly steps: readonly TutorialStepStatus[];
+}
+
+export interface TutorialTotals {
+  readonly methods: number;
+  readonly methods_with_changes: number;
+  readonly steps: number;
+  readonly steps_text_edited: number;
+  readonly steps_with_photo: number;
+  readonly heroes: number;
+}
+
+export interface TutorialList {
+  readonly revision: number;
+  readonly totals: TutorialTotals;
+  readonly methods: readonly TutorialMethodStatus[];
+}
+
+export interface TutorialSeedStep {
+  readonly step_id: string;
+  readonly safety: boolean;
+  readonly text_en: string;
+  readonly text_de: string;
+}
+
+export interface TutorialStep {
+  readonly step_id: string;
+  readonly text_en: string;
+  readonly text_de: string;
+  readonly photo_id?: string;
+}
+
+export interface TutorialPublished {
+  readonly revision: number;
+  readonly published_at: string;
+  readonly hero_photo_id?: string;
+  readonly steps: readonly TutorialStep[];
+}
+
+export interface TutorialDraft {
+  readonly base_revision: number;
+  readonly hero_photo_id?: string;
+  readonly steps: readonly TutorialStep[];
+}
+
+export interface TutorialMethod {
+  readonly method_id: string;
+  readonly seed: readonly TutorialSeedStep[];
+  readonly published?: TutorialPublished;
+  readonly draft?: TutorialDraft;
+}
+
+/** The reason ids of a refused save (422), per language and for the pair. */
+export interface TutorialRefusal {
+  readonly en: readonly string[];
+  readonly de: readonly string[];
+  readonly pair: readonly string[];
+}
+
+export interface PublishEffect {
+  readonly items_affected: number;
+  readonly texts_changed: number;
+  readonly photos_changed: number;
+  readonly heroes_changed: number;
+  readonly to_revision: number;
+}
+
+export interface PublishDryRun {
+  readonly confirmation_id: string;
+  readonly effect: PublishEffect;
+}
+
+const METHOD_ID = /^[a-z][a-z0-9_]{2,39}$/;
+const STEP_ID = /^[a-z][a-z0-9_]{1,39}$/;
+/** A text of the server: at most 160 code points by contract; a longer one is not accepted. */
+const isTutorialText = (v: unknown): v is string => typeof v === 'string' && v.length >= 1 && [...v].length <= 160;
+const isRevision = (v: unknown): v is number => isCount(v) && v <= 1000000;
+const isMethodId = (v: unknown): v is string => typeof v === 'string' && METHOD_ID.test(v);
+const isStepId = (v: unknown): v is string => typeof v === 'string' && STEP_ID.test(v);
+const isUlid = (v: unknown): v is string => typeof v === 'string' && ULID.test(v);
+
+function parseStepStatus(v: unknown): TutorialStepStatus | undefined {
+  if (!isObj(v) || !isStepId(v.step_id) || typeof v.text_edited !== 'boolean' || typeof v.photo_present !== 'boolean') return undefined;
+  return { step_id: v.step_id, text_edited: v.text_edited, photo_present: v.photo_present };
+}
+
+export function parseTutorialList(value: unknown): TutorialList | undefined {
+  if (!isObj(value) || !isRevision(value.revision) || !isObj(value.totals) || !Array.isArray(value.methods) || value.methods.length > 13) return undefined;
+  const t = value.totals;
+  if (![t.methods, t.methods_with_changes, t.steps, t.steps_text_edited, t.steps_with_photo, t.heroes].every(isCount)) return undefined;
+  const methods: TutorialMethodStatus[] = [];
+  for (const raw of value.methods as unknown[]) {
+    if (!isObj(raw) || !isMethodId(raw.method_id) || !isRevision(raw.revision) || typeof raw.unpublished_changes !== 'boolean' || typeof raw.hero_present !== 'boolean') return undefined;
+    if (!Array.isArray(raw.steps) || raw.steps.length < 1 || raw.steps.length > 8) return undefined;
+    const steps: TutorialStepStatus[] = [];
+    for (const s of raw.steps as unknown[]) {
+      const step = parseStepStatus(s);
+      if (step === undefined) return undefined;
+      steps.push(step);
+    }
+    methods.push({ method_id: raw.method_id, revision: raw.revision, unpublished_changes: raw.unpublished_changes, hero_present: raw.hero_present, steps });
+  }
+  return {
+    revision: value.revision,
+    totals: {
+      methods: t.methods as number, methods_with_changes: t.methods_with_changes as number, steps: t.steps as number,
+      steps_text_edited: t.steps_text_edited as number, steps_with_photo: t.steps_with_photo as number, heroes: t.heroes as number,
+    },
+    methods,
+  };
+}
+
+function parseTutorialSteps(value: unknown): TutorialStep[] | undefined {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 8) return undefined;
+  const out: TutorialStep[] = [];
+  for (const raw of value as unknown[]) {
+    if (!isObj(raw) || !isStepId(raw.step_id) || !isTutorialText(raw.text_en) || !isTutorialText(raw.text_de)) return undefined;
+    if (raw.photo_id !== undefined && !isUlid(raw.photo_id)) return undefined;
+    out.push({ step_id: raw.step_id, text_en: raw.text_en, text_de: raw.text_de, ...(typeof raw.photo_id === 'string' ? { photo_id: raw.photo_id } : {}) });
+  }
+  return out;
+}
+
+export function parseTutorialMethod(value: unknown): TutorialMethod | undefined {
+  if (!isObj(value) || !isMethodId(value.method_id) || !Array.isArray(value.seed) || value.seed.length < 1 || value.seed.length > 8) return undefined;
+  const seed: TutorialSeedStep[] = [];
+  for (const raw of value.seed as unknown[]) {
+    if (!isObj(raw) || !isStepId(raw.step_id) || typeof raw.safety !== 'boolean' || !isTutorialText(raw.text_en) || !isTutorialText(raw.text_de)) return undefined;
+    seed.push({ step_id: raw.step_id, safety: raw.safety, text_en: raw.text_en, text_de: raw.text_de });
+  }
+  let published: TutorialPublished | undefined;
+  if (value.published !== undefined) {
+    const p = value.published;
+    if (!isObj(p) || !isRevision(p.revision) || !isTime(p.published_at)) return undefined;
+    if (p.hero_photo_id !== undefined && !isUlid(p.hero_photo_id)) return undefined;
+    const steps = parseTutorialSteps(p.steps);
+    if (steps === undefined) return undefined;
+    published = { revision: p.revision, published_at: p.published_at, steps, ...(typeof p.hero_photo_id === 'string' ? { hero_photo_id: p.hero_photo_id } : {}) };
+  }
+  let draft: TutorialDraft | undefined;
+  if (value.draft !== undefined) {
+    const d = value.draft;
+    if (!isObj(d) || !isRevision(d.base_revision)) return undefined;
+    if (d.hero_photo_id !== undefined && !isUlid(d.hero_photo_id)) return undefined;
+    const steps = parseTutorialSteps(d.steps);
+    if (steps === undefined) return undefined;
+    draft = { base_revision: d.base_revision, steps, ...(typeof d.hero_photo_id === 'string' ? { hero_photo_id: d.hero_photo_id } : {}) };
+  }
+  return { method_id: value.method_id, seed, ...(published === undefined ? {} : { published }), ...(draft === undefined ? {} : { draft }) };
+}
+
+export function parseTutorialRefusal(value: unknown): TutorialRefusal | undefined {
+  if (!isObj(value)) return undefined;
+  const reasons = (list: unknown): string[] | undefined =>
+    Array.isArray(list) && list.length <= 16 && list.every((id) => typeof id === 'string' && /^[a-z][a-z_]{1,39}$/.test(id)) ? (list as string[]) : undefined;
+  const en = reasons(value.en);
+  const de = reasons(value.de);
+  const pair = reasons(value.pair);
+  return en === undefined || de === undefined || pair === undefined ? undefined : { en, de, pair };
+}
+
+export function parsePublishDryRun(value: unknown): PublishDryRun | undefined {
+  if (!isObj(value) || typeof value.confirmation_id !== 'string' || !ULID.test(value.confirmation_id) || !isObj(value.effect)) return undefined;
+  const e = value.effect;
+  if (![e.items_affected, e.texts_changed, e.photos_changed, e.heroes_changed, e.to_revision].every(isCount)) return undefined;
+  return {
+    confirmation_id: value.confirmation_id,
+    effect: {
+      items_affected: e.items_affected as number, texts_changed: e.texts_changed as number, photos_changed: e.photos_changed as number,
+      heroes_changed: e.heroes_changed as number, to_revision: e.to_revision as number,
+    },
+  };
+}
+
 function parseId(field: string): (v: unknown) => string | undefined {
   return (v) => (isObj(v) && typeof v[field] === 'string' && ULID.test(v[field]) ? v[field] : undefined);
 }
@@ -355,7 +543,7 @@ export class AdminApi {
     return this.send('PUT', `/admin/highlight_pool/${coffeeId}`, { quality }, parseHighlightItem);
   }
 
-  private async send<T>(method: string, path: string, body: unknown, parse: (v: unknown) => T | undefined): Promise<WriteResult<T>> {
+  private async send<T>(method: string, path: string, body: unknown, parse: (v: unknown) => T | undefined, refusal = false): Promise<WriteResult<T>> {
     try {
       const headers: Record<string, string> = { Authorization: `Bearer ${this.token}`, Accept: 'application/json' };
       if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -370,6 +558,10 @@ export class AdminApi {
       if (response.status === 404) return { kind: 'notfound' };
       if (response.status === 409) return { kind: 'conflict' };
       if (response.status === 400) return { kind: 'bad' };
+      if (response.status === 422 && refusal) {
+        const reasons = parseTutorialRefusal(await response.json());
+        return reasons === undefined ? { kind: 'error' } : { kind: 'refused', value: reasons };
+      }
       if (response.status === 429) return { kind: 'limited' };
       if (!response.ok) return { kind: 'error' };
       if (response.status === 204) {
@@ -431,6 +623,70 @@ export class AdminApi {
       return response.status === 204 || response.status === 201 || response.status === 200;
     } catch {
       return false;
+    }
+  }
+
+  // ---- Tutorials ----
+
+  public tutorials(): Promise<ReadResult<TutorialList>> {
+    return this.get('/admin/tutorials', {}, parseTutorialList);
+  }
+
+  public tutorial(methodId: string): Promise<ReadResult<TutorialMethod>> {
+    return this.get(`/admin/tutorials/${methodId}`, {}, parseTutorialMethod);
+  }
+
+  /** Both languages together, with the published revision the page saw. A refused text is `refused`, nothing changed. */
+  public saveTutorialStep(methodId: string, stepId: string, baseRevision: number, textEn: string, textDe: string): Promise<WriteResult<TutorialMethod>> {
+    return this.send('PUT', `/admin/tutorials/${methodId}/steps/${stepId}`, { base_revision: baseRevision, text_en: textEn, text_de: textDe }, parseTutorialMethod, true);
+  }
+
+  public discardTutorialDraft(methodId: string): Promise<WriteResult<TutorialMethod>> {
+    return this.send('DELETE', `/admin/tutorials/${methodId}/draft`, undefined, parseTutorialMethod);
+  }
+
+  /** The upload target for a step's photo, or for the hero when no step is named. */
+  public createTutorialPhotoTarget(methodId: string, stepId: string | undefined): Promise<WriteResult<UploadTarget>> {
+    return this.send('POST', `/admin/tutorials/${methodId}/photos`, stepId === undefined ? {} : { step_id: stepId }, parseUploadTarget);
+  }
+
+  public completeTutorialPhoto(methodId: string, photoId: string): Promise<WriteResult<TutorialMethod>> {
+    return this.send('POST', `/admin/tutorials/${methodId}/photos/${photoId}/complete`, undefined, parseTutorialMethod);
+  }
+
+  public removeTutorialStepPhoto(methodId: string, stepId: string): Promise<WriteResult<TutorialMethod>> {
+    return this.send('DELETE', `/admin/tutorials/${methodId}/steps/${stepId}/photo`, undefined, parseTutorialMethod);
+  }
+
+  public removeTutorialHeroPhoto(methodId: string): Promise<WriteResult<TutorialMethod>> {
+    return this.send('DELETE', `/admin/tutorials/${methodId}/hero_photo`, undefined, parseTutorialMethod);
+  }
+
+  public publishTutorialDryRun(methodId: string, expectedRevision: number): Promise<WriteResult<PublishDryRun>> {
+    return this.send('POST', `/admin/tutorials/${methodId}/publication/dry_run`, { expected_revision: expectedRevision }, parsePublishDryRun);
+  }
+
+  public publishTutorial(methodId: string, expectedRevision: number, confirmationId: string): Promise<WriteResult<true>> {
+    return this.send('POST', `/admin/tutorials/${methodId}/publication`, { expected_revision: expectedRevision, confirmation_id: confirmationId }, (v) => (isObj(v) ? true : undefined));
+  }
+
+  /** The stored JPEG of a draft or published tutorial photo (GET /admin/photos/{photo_id}). */
+  public async photo(photoId: string): Promise<ReadResult<Blob>> {
+    if (!ULID.test(photoId)) return { kind: 'error' };
+    try {
+      const response = await this.fetchFn(`${this.base}/admin/photos/${photoId}`, {
+        method: 'GET',
+        headers: { Authorization: `Bearer ${this.token}`, Accept: 'image/jpeg' },
+        cache: 'no-store',
+      });
+      if (response.status === 401) return { kind: 'unauthorized' };
+      if (response.status === 403) return { kind: 'forbidden' };
+      if (response.status === 429) return { kind: 'limited' };
+      if (!response.ok) return { kind: 'error' };
+      const blob = await response.blob();
+      return blob.size > 0 && blob.size <= 8 * 1024 * 1024 ? { kind: 'ok', value: new Blob([blob], { type: 'image/jpeg' }) } : { kind: 'error' };
+    } catch {
+      return { kind: 'error' };
     }
   }
 }
