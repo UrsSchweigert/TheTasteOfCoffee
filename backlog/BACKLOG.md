@@ -6,7 +6,7 @@ Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
-Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) M14 (design review: flow, density and delight) and M15 (AI coach, ADR 0078; built after the dial-in tasks M12-T20 to T22 and before the release gates of M6) and M16 (operator shelf statistics, ADR 0086, built dark) sit at the end of this file, followed by M17 (deploy role hardening) and M18 (companion site hosting, ADR 0094).
+Milestones M0 to M4 are broken into tasks. M5 to M6 are planned with `/plan-milestone` when their turn comes, so the plan can use what was learned before. M7 (CoffeeDB by direct lookup, ADR 0067) is broken into tasks and sits after M6 in this file; the lead may start its unblocked tasks before M5 and M6 (see the M7 header). M12 (early appeal and offers, built dark), M13 (roaster outreach research) M14 (design review: flow, density and delight) and M15 (AI coach, ADR 0078; built after the dial-in tasks M12-T20 to T22 and before the release gates of M6) and M16 (operator shelf statistics, ADR 0086, built dark) sit at the end of this file, followed by M17 (deploy role hardening) and M18 (companion site hosting, ADR 0094), and M19 (quality: checks, alarms, refactors, test diet, sync and store work; see `docs/design/quality-plan-2026-12.md`).
 
 ---
 
@@ -10462,3 +10462,841 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 - batch: alone (contract)
 - why: a refused publish is a bare 409. The admin contract text of the publish and dry-run 409 should name the reasons: "the shipped text kept in one language only" and "nothing to publish" (besides the stale revision, no draft and a refused text).
 - acceptance: the descriptions of the 409 of `POST /admin/tutorials/{method_id}/publication` and `.../publication/dry_run` list the reasons; admin contract minor version; the contract lint passes.
+
+
+## M19 Quality (three Opus assessments of 2026-12-14; owner decision 2026-12-14: plan and build packages A, B and C, then run the full UI suite)
+
+The plan, the order, the batches, the owner questions and what is not planned are in `docs/design/quality-plan-2026-12.md`. Order: Q1 to Q7 are cheap and safe (checks, docs, alarms, small iOS fixes, two contracts); Q8 to Q14 are backend, infra and test refactors with behaviour unchanged; Q15 to Q19 are the iOS test diet, the sync and store work; Q20 holds every data migration and cost step, each behind `needs: owner decision`. Rules for every task: no behaviour change unless the task says so; never weaken a test to get green (a removed test needs an equivalent one); contract tasks are alone in their pull request and come first; agents use their file's model; where a task says "Opus recommended", the lead asks the owner before using it. The full UI suite (`scripts/local-check.sh --ui-full`) runs once, at the end (M19-T86). CLAUDE.md and `.claude/settings.json` are never edited by these tasks: where a text there should change, the task writes the proposed text to `docs/design/` and the lead applies it after the owner agrees.
+
+### M19-T1 CI: run every `scripts/**/*.test.mjs` file
+- status: todo
+- owner: infra-engineer
+- batch: q-ci (T1 to T5)
+- depends: none
+- implements: assessment A2; `.github/workflows/ci.yml` lines 204 to 306 list the script tests one by one; ten files are in no workflow (checked 2026-12-14: check-no-free-text, site-sync, generate-ios-tutorials, site-smoke, clean-worktrees, highlight-pool-transfer, seed-dev-test-data, create-operator-user, art-site, art-tutorials). These are Node tests; Xcode tests stay on the owner's Mac (ADR 0056).
+- acceptance:
+  - The Linux job runs every `scripts/*.test.mjs` and `scripts/ci/*.test.mjs` (by one `node --test` over the file list found at run time, or one step per file), including the ten above; the existing skip rule for macOS-only paths (ci.yml lines 43 to 49 and 137 to 139) is unchanged.
+  - Every one of the ten newly run files passes in CI without network, AWS credentials or `.env` (a test that needs them is made hermetic or skips with a stated reason); the run time of the job grows by at most 2 minutes.
+  - `scripts/check-workflows.test.mjs` still passes.
+
+### M19-T2 CI check: a test file that nothing runs fails the workflow check
+- status: todo
+- owner: infra-engineer
+- batch: q-ci
+- depends: M19-T1
+- implements: assessment A2
+- acceptance:
+  - `scripts/check-workflows.test.mjs` fails when a `scripts/**/*.test.mjs` file exists that no `ci.yml` step (or glob) runs, and names the file; a test with a temporary fake test file proves it.
+  - A file that is deliberately not run in CI (for example a test that needs the Mac) must be listed in one allowlist inside the check with a reason; the list starts empty.
+
+### M19-T3 CI: secret scan
+- status: todo
+- owner: infra-engineer
+- batch: q-ci
+- depends: none
+- needs: owner decision (tool choice only if the lead does not accept the recommendation: gitleaks, MIT licence, run as a pinned binary on the runner; no service that receives repo data)
+- implements: assessment A6; invariant 8 has no automatic check
+- acceptance:
+  - `ci.yml` runs a secret scanner over the working tree and the pull request's commits with a checked-in config (`scripts/ci/gitleaks.toml` or similar); the tool is pinned by version and checksum; nothing is uploaded anywhere; licence is permissive (`scripts/check-licences` still passes).
+  - A test (fixture file with a fake key shaped like an AWS access key, kept under `scripts/ci/fixtures/` and allow-listed there only) proves the scan fails on a planted secret and passes on the current tree. The allowlist is path-based and has no wildcard over `ios/`, `backend/`, `infra/` or `docs/`.
+  - `.env` is already ignored by git; the task only mentions in its pull request that a `.claude/settings.json` deny for reading `.env` is the owner's to add.
+
+### M19-T4 CI: Swift packages and SDKs outside an allowlist fail the build
+- status: todo
+- owner: infra-engineer
+- batch: q-ci
+- depends: none
+- implements: assessment A6; invariant 7 has no check
+- acceptance:
+  - A script `scripts/check-no-sdks.sh` (with a node test) fails when the Xcode project or any `Package.resolved` lists a Swift package, a CocoaPods or Carthage entry, or a linked framework not on an allowlist file `scripts/ci/sdk-allowlist.json` (Apple system frameworks only at the start), and when `backend/package.json` or `infra/package.json` gains a dependency whose name matches a list of analytics, ads, crash-reporting and subscription SDKs kept in the same file.
+  - It runs in `ci.yml` and in `scripts/local-check.sh`; tests cover a clean tree, a planted package and a planted npm name.
+
+### M19-T5 Backlog: document the status values and test the parser
+- status: todo
+- owner: infra-engineer
+- batch: q-ci
+- depends: none
+- implements: assessment B5 (the file header documents 5 status values, the file uses more)
+- acceptance:
+  - The header of `backlog/BACKLOG.md` lists every status value in use (counted at the start of the task from `^- status:` lines) with one sentence each; no existing task text is rewritten except to fix a status that is not one of the documented values.
+  - `scripts/backlog.test.mjs` (run in CI by M19-T1's rule) parses the file and fails on an unknown status value, on a `depends:` id that does not exist, on a duplicate task id, and on a task without `owner`; it reads the file through one small parser module `scripts/lib/backlog.mjs` that M19-T85 reuses.
+
+### M19-T6 Docs: superseded decisions and stale design statements
+- status: todo
+- owner: infra-engineer
+- batch: q-docs (T6 to T9)
+- depends: none
+- implements: assessment A4
+- acceptance:
+  - Every ADR that a later ADR replaces carries `Status: superseded by ADR NNNN` (first confirmed case: ADR 0039 still says `accepted`; ADR 0077 changed the prices). The task lists the ones it changed in the pull request; each change is checked against the later ADR's own text, and any ADR whose replacement is unclear is left alone and listed.
+  - The statements in `docs/05-system-design.md` that a component is "built, not deployed" (8 matches of the pattern on 2026-12-14) are checked against `infra/src/stage.ts` and the deploy workflows and corrected where the component is deployed with every stage (the admin site is, per assessment: `stage.ts` line 106); a test or script check (`scripts/check-docs.mjs`) fails if an ADR file has no `Status:` line.
+  - No behaviour is changed; no invariant text is touched.
+
+### M19-T7 Docs: contradictions between the documents
+- status: todo
+- owner: infra-engineer
+- batch: q-docs
+- depends: none
+- needs: owner decision only for a contradiction that no ADR settles (the task stops at that point and lists it; it does not pick a side, per CLAUDE.md)
+- implements: assessment A4: the trial text in `docs/04-specification.md` (around line 199) and `docs/07-open-questions.md` D4 versus `docs/08-monetization-strategy.md` (around lines 154 and 475); the Apple commission in `docs/06-cost-estimate.md` lines 87 to 95 (15%, assumes the Small Business Program) versus `docs/08-monetization-strategy.md` line 293 (26% without it)
+- acceptance:
+  - For each contradiction the task cites the ADR that decides it and edits the documents that disagree with it; for the commission it states in docs/06 that 15% assumes enrolment (still an open human task in docs/07) and shows the 26% figure next to it, so both documents say the same.
+  - A contradiction no ADR settles is listed in the pull request body and in a `human` issue, and the documents are left as they are.
+
+### M19-T8 Docs: move the lead's handover notes out of CLAUDE.md (proposal only)
+- status: todo
+- owner: infra-engineer
+- batch: q-docs
+- depends: none
+- needs: owner decision. CLAUDE.md is edited only by the lead after the owner agrees; an earlier owner note says "after the Home batch, move lead notes into CLAUDE.md", so this reverses it. This task changes no CLAUDE.md line.
+- implements: assessment A4
+- acceptance:
+  - `docs/design/lead-handover-notes.md` holds the current "Lead working notes" section of CLAUDE.md word for word (nothing lost), and `docs/design/claude-md-proposed-changes.md` lists, as exact before and after text, the CLAUDE.md edits proposed: remove "`backend/`, `infra/` and `ios/` do not exist yet" (confirmed stale 2026-12-14, line 33), replace "Agents run on Opus, never Fable" (line 91; the agent files say `model: sonnet` for five agents and `opus` for `reviewer`; the owner's new rule is default models, ask before Opus or Fable), replace the notes section by a link, and the invariant 1 wording of M19-T20.
+  - `scripts/check-docs.mjs` fails if a relative link in `docs/design/` points to a missing file.
+
+### M19-T9 Backend: remove stale change-stream comments
+- status: todo
+- owner: backend-engineer
+- batch: q-docs
+- depends: none
+- implements: assessment A4 (`backend/src/api/account.ts` lines 34 to 35 and `backend/src/repository/repository.ts` near line 883; on 2026-12-14 only account.ts line 35 still says "the stream's old image"; the repository.ts line was not found at the cited place, check the whole file)
+- acceptance:
+  - Comments that describe a DynamoDB change stream that the design no longer uses are rewritten to say what the code does now and why; no code change; `npm test` and lint pass. The pull request names each comment changed.
+
+### M19-T10 Infra: alarms for the API and every function
+- status: todo
+- owner: infra-engineer
+- batch: q-alarms (T10 to T12)
+- depends: none
+- implements: assessment A1 (every shelf read and write answered 500 from 2026-12-10 until M7-T156 and nobody was told); docs/05 operations; invariant 5 (alarms and topics are pay-per-use; the existing nightly alarms in `infra/src/nightly.ts` use the same switch)
+- acceptance:
+  - With `failureAlarms.enabled` the stage's template has, to the existing SNS topic, alarms for: API Gateway 5xx rate (count over 5 minutes above a threshold in `config.ts`), API Gateway 429 count, `Errors` and `Throttles` of each Lambda function of the stage (one alarm per function and metric, built in a loop over the functions list, so a new function is covered by a test that fails if one is missing), and the analysis dead-letter queue depth above 0.
+  - With the switch off, no alarm of this task exists (template test); dev stays off.
+  - The total alarm count is written to the pull request (each alarm is about 0.10 USD a month beyond the free 10, ESTIMATE, docs/06 updated) and the alarm names start with `cupmark-<stage>-`; guards and policy tests pass; `cdk synth` passes. No deploy.
+
+### M19-T11 Infra: one AWS Budget with three notification steps
+- status: todo
+- owner: infra-engineer
+- batch: q-alarms
+- depends: M19-T10
+- needs: human only if `CupmarkCfnExecution` lacks `budgets:*` actions for `cupmark-` budgets: then the owner applies the policy with `scripts/aws/apply-guardrails.sh`. The e-mail address of a budget notification is a personal detail and must not be in the repo; the budget notifies the existing SNS topic only.
+- implements: assessment A1; docs/05 line 320 and docs/06 line 103 promise it; `infra/src/guards.ts` line 248 has only a naming guard
+- acceptance:
+  - One `AWS::Budgets::Budget` named `cupmark-<stage>-monthly` (cost budget, monthly, limit and thresholds from `config.ts`: notifications at 10, 25 and 50 USD actual, to the SNS topic, with the topic policy that lets `budgets.amazonaws.com` publish); a template test pins the name, the three thresholds, that there is no budget action and that no email is in the template.
+  - docs/06 states that the first two budgets are free and this adds no fixed monthly fee; invariant 5 is checked in the pull request text. `cdk synth` and `npm test` pass. No deploy.
+
+### M19-T12 Human: switch the alarms and the budget on in prod
+- status: blocked (waits for M19-T10, M19-T11)
+- owner: human
+- batch: alone (deploy)
+- depends: M19-T10, M19-T11
+- needs: owner decision (adds a small fixed amount for alarms, about 2 to 4 USD a month ESTIMATE, and needs a prod deploy that the owner approves; the SNS topic needs a subscriber, which the owner sets up in the AWS console with their own address)
+- implements: assessment A1; CLAUDE.md "Stop and ask" (prod deploys, real account)
+- acceptance:
+  - `prod.failureAlarms.enabled` is `true` in `infra/src/config.ts` (dev stays `false` unless the owner says otherwise); the dev deploy by the lead (ADR 0054) first shows with `cdk diff` only the new alarms; the owner's yes is recorded before the prod deploy.
+  - After deploy, a test alarm is forced once (set a threshold to 0 on dev or use `set-alarm-state`) and the owner confirms a message arrives; the result is noted here.
+
+### M19-T13 Site upload: legal pages never go up with the drafts override
+- status: blocked (owner decision)
+- owner: infra-engineer
+- batch: alone (script, workflow)
+- depends: none
+- needs: owner decision (see the plan, question 1). Today 12 of 14 pages carry draft markers (24 markers on 2026-12-14) and `site-prod.yml` runs with `allow_drafts=true`.
+- implements: assessment A3; `scripts/deploy/site-sync.sh` (`--allow-drafts`), ADR 0094
+- acceptance:
+  - With `--allow-drafts`, `site-sync.sh prod` still exits 2 naming the file when `site/privacy/`, `site/terms/` or `site/de/privacy/` (and `site/de/terms/` if it exists) carries a `class="draft"` or `class="todo"` marker, unless the owner's decision says to skip those pages (recommended variant: they are left out of the upload and the script prints which pages it left out; links to them from other pages are checked to still resolve in the published set or the upload fails).
+  - Tests in `scripts/site-sync.test.mjs` cover: all pages clean; draft on a legal page with the override (refused or skipped as decided); draft on a non-legal page with the override (allowed). `site-prod.yml` text and `infra/README.md` say so.
+  - Until this task is merged, the lead does not use `allow_drafts` for the legal pages (note in the pull request).
+
+### M19-T14 iOS: test-only code behind `#if DEBUG`, view tasks as `.task`
+- status: todo
+- owner: ios-engineer
+- batch: q-ios-1 (T14 to T16), one Mac run
+- depends: none
+- implements: assessment A5 (`ios/Cupmark/Home/HomeCarouselView.swift` line 160 to 168 reads `-CupmarkTilesPerPage`; `Home/BagAddedBurst.swift` lines 20 to 22; `Settings/TestData/MarketingBags.swift` line 23; `ShelfScreen.swift` line 700 starts a `Task {}` owned by a view). The Test data tool as a whole is M7-T145's; this task does not touch the TestFlight gate.
+- acceptance:
+  - The launch-argument readers named above compile only in `#if DEBUG`; a Release build compiles (`xcodebuild -configuration Release build` in `scripts/local-check.sh` or a documented one-off) and a test or script check fails if the string `CupmarkTilesPerPage` appears outside a `#if DEBUG` block. UI tests that pass those arguments still pass (they run on a Debug build).
+  - The `Task {}` at ShelfScreen line 700 becomes a `.task(id:)` or `.task` modifier with the same behaviour; no other `Task {}` in the file is touched; unit tests and the smoke set pass. A What's new entry (quiet-path rule of `check-whats-new.mjs` applies if no visible change).
+
+### M19-T15 iOS: coalesce Home reloads
+- status: todo
+- owner: ios-engineer
+- batch: q-ios-1
+- depends: none
+- implements: assessment B3 (`ShelfScreen.swift` lines 713 to 715 call `reloadHome()` on every `AccountStore.didSaveNotification`; `ShelfModel.reload()` at `ShelfModel.swift` lines 300 to 325 loads all shelf entries and all brews; the sync engine saves several times per operation; it runs when Home is off screen)
+- acceptance:
+  - Save notifications within one short interval (300 ms, a constant) cause one reload; no reload runs while the Home screen is not on screen, and one reload runs when it comes back if a save was missed; a save that touches only outbox items does not reload (the notification or a store helper says what changed; if it cannot, the task says so and does the first two points only).
+  - A unit test with a counting reload closure and a manual clock covers: ten saves in 100 ms give one reload; a save while hidden gives zero until shown, then one; an outbox-only save gives zero. Nothing the person sees changes (existing Home UI tests pass); smoke set passes.
+
+### M19-T16 iOS: accessibility findings of 2026-12-14
+- status: todo
+- owner: ios-engineer
+- batch: q-ios-1
+- depends: none
+- implements: assessment C8 (accessibility audit: contrast of the letter-row headings "A" and "C" in the A to Z lists; unlabeled size-0 nodes)
+- acceptance:
+  - The letter-row heading colours meet 4.5:1 on their background in light and dark mode, pinned by the existing contrast test style (`scripts/ios-colours.test.mjs` or the XCTest colour test; the task names which); the pair is changed in `Theme.swift` only, with the ADR 0032 colour rules respected.
+  - The size-0 nodes the audit named are either removed from the accessibility tree (`accessibilityHidden(true)`) or labelled through the localisation catalogue; a UI or unit accessibility test lists no unlabeled interactive node on the A to Z screens. A What's new entry if the colour is visible. Smoke set passes.
+
+### M19-T17 Contract: mark paid operations in openapi.yaml
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: assessment B1
+- acceptance:
+  - Every operation of `contracts/openapi.yaml` that needs the paid tier carries `x-cupmark-entitlement: paid`; the set is exactly the operations whose handler calls `requirePaid` today (`backend/src/api/community.ts` line 123, `top-recipes.ts` line 70, `rankings.ts` line 114, `look-result.ts` line 51, `router.ts` line 684 and `coach/api.ts`; the task lists the operation ids it marked and the handler each comes from). The marker is described in the contract header; the contract lint accepts only the value `paid`; minor contract version and changelog.
+  - No generated code changes besides what regeneration produces; `npm test` in `contracts/` passes.
+
+### M19-T18 Backend: a `paid` flag on each route and one central check
+- status: todo
+- owner: backend-engineer
+- batch: alone (backend, right after its contract task)
+- depends: M19-T17
+- implements: assessment B1
+- acceptance:
+  - Each router `Route` has `paid: true | undefined`; `createApi` runs the entitlement check once, before the handler, for every route with the flag; the hand-written `requirePaid` calls in the handlers named in M19-T17 are removed (a handler that is also reached by the beans-of-your-own exception, `community.ts` line 124's `hasRatedBrewOfBean`, keeps that exception through a route option `paidUnless`, tested).
+  - A test reads `contracts/openapi.yaml` and fails when a route's `paid` flag and the contract's `x-cupmark-entitlement` differ in either direction; the existing entitlement tests (`backend/test/api/entitlement.test.ts`) pass unchanged; the source-grep test at `top-recipes.test.ts` lines 379 to 380 is replaced by a behaviour test (free user gets 403 before any read). Responses are byte-identical for free and paid users (a test).
+
+### M19-T19 Contract: one register of the free-text exceptions
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: assessment B4; invariant 1 (nine exceptions in prose); the contract's own `x-free-text` markers
+- acceptance:
+  - `contracts/free-text-exceptions.json` (with a JSON Schema) lists every exception: id, ADR, direction (`request`, `response`, `local only`), field or screen, length limit, file or contract path, who can see it. It contains one entry per exception of invariant 1 and per `x-free-text` marker in `contracts/openapi.yaml` and the admin contract (the task lists any it finds in one place but not the other); `CuratedName` and `CuratedMakerName` are listed as accepted from the app in `POST /contributions` since contract 0.23.0 (confirmed in `openapi.yaml` lines 13 to 23, 42; ADR 0060/0069; the typed name field is M8-T23, still todo).
+  - The OpenAPI lint (`contracts/test/`) fails when a string property without `enum`, `pattern` or `format` is not covered by a register entry, and fails when a register entry matches no property. Minor version note; no change to any API field.
+
+### M19-T20 Scripts: `check-no-free-text.sh` reads the register; invariant 1 wording proposal
+- status: todo
+- owner: infra-engineer
+- batch: q-freetext (T19, T20)
+- depends: M19-T19
+- needs: owner decision for the CLAUDE.md edit only (the task writes the proposal, the lead applies it)
+- implements: assessment B4
+- acceptance:
+  - `scripts/check-no-free-text.sh` reads the Swift files and screens named in the register for the allowed text inputs and fails on any text control outside them (same results as today on the current tree; `scripts/check-no-free-text.test.mjs` is extended: an extra `TextField` in a new file fails, one in a registered file passes), and it prints the register ids it allowed.
+  - `docs/design/claude-md-proposed-changes.md` gets the exact new text of invariant 1: a short sentence plus "the full list is `contracts/free-text-exceptions.json`", with no exception dropped (a test compares the ADR numbers named in the proposal with the register).
+
+### M19-T21 Backend: a `RATED#<beanId>` marker for the rated-brew check
+- status: todo
+- owner: backend-engineer
+- batch: q-backend-1 (T21 to T26)
+- depends: none
+- implements: assessment B2; `hasRatedBrewOfBean` at `backend/src/repository/repository.ts` line 1032 (a Query over all shelf entries and brews with a FilterExpression; also used by the shelf community route, M4-T47)
+- acceptance:
+  - Every brew write that sets a rating writes `RATED#<beanId>` (key under the user's partition) in the same transaction (the transaction item limit is checked, and the task falls back to a second conditional write only if it cannot fit and says so); deleting the last rated brew of a bean does not need to remove it (a stale marker would grant the paid exception, so the task decides and tests which: recommended is remove-on-last-delete in the same transaction, and a test with two rated brews covers it).
+  - `hasRatedBrewOfBean` reads the marker with one `GetItem`; when the marker is absent it runs the old query once and, if it finds a rated brew, writes the marker (lazy backfill, so no migration is required for correctness). Tests: first call falls back and writes, second call is one read (counting fake), a bean never rated returns false, delete behaviour, `deleteAccount` removes the markers, and the export does not list them. docs/05 data model lists the item.
+
+### M19-T22 Backend: optional backfill of the rated markers on existing data
+- status: blocked (owner decision)
+- owner: backend-engineer
+- batch: alone (data)
+- depends: M19-T21
+- needs: owner decision (changes dev and prod data; see the plan, question 2). Not required for correctness because of the lazy backfill in M19-T21; it only removes the one-time slow read.
+- implements: assessment B2
+- acceptance:
+  - A script `scripts/ops/backfill-rated-markers.mjs` has a dry run that prints counts only (no user ids), an `--apply` that writes missing markers with a conditional put, is idempotent, rate-limited and resumable, and refuses any stage but the one named; tests with the local DynamoDB fake. Dev first; prod only with the owner's yes recorded here.
+
+### M19-T23 Backend: nightly job reads in parallel segments and streams per bean
+- status: todo
+- owner: backend-engineer
+- batch: q-backend-1
+- depends: none
+- implements: assessment C6 first half (no new resource): `backend/src/repository/scan.ts` (line 72 is the whole-table Scan; `infra/src/config.ts` lines 100 and 108: 512 MB, 300 s) keeps every brew in memory; the trigger is docs/05 step 8
+- acceptance:
+  - The Scan runs in N parallel segments (N in config, default 4) and the accumulation is per bean as pages arrive, so memory depends on the number of beans, not brews; the output (aggregates, the 3-rater rule of invariant 4, the shelf statistics pass) is identical to the old code on a recorded fixture (a differential test, the existing one in `backend/test/differential.test.ts` or a new one).
+  - A test with 20,000 generated brews proves the peak retained brews never exceed one page per segment (a counter in the test double); the handler still logs the share of the timeout it used.
+
+### M19-T24 Backend: the per-placement counter does not end in a 500
+- status: todo
+- owner: backend-engineer
+- batch: q-backend-1
+- depends: none
+- implements: assessment C9 (counter items near `repository.ts` line 1519 conflict under load after 3 attempts and answer 500; the line was not found at that place on 2026-12-14, the task finds the code through `placementCounterKey`)
+- acceptance:
+  - Under concurrent increments the counter either succeeds (more attempts with jitter, or an atomic `ADD` update instead of read-modify-write) or the request is answered without error because a lost count of an event is acceptable only if docs/05 says so; the task states which and why. A test with a fake store that forces ten conflicts in a row shows no 500 and a correct total; invariant 4 counts are unchanged.
+
+### M19-T25 Backend: an error fingerprint in 500 logs
+- status: todo
+- owner: backend-engineer
+- batch: q-backend-1
+- depends: none
+- implements: assessment C9
+- acceptance:
+  - Every 500 response writes one log line with a short hash of the stack (first frames, paths stripped) and the route id; never the request body, the user id, a token or any message text from user input. A test makes a handler throw and reads the log line; two throws from the same place give the same fingerprint, from different places different ones. docs/05 observability section says so.
+
+### M19-T26 Backend and infra: bundle the AWS SDK or pin the runtime (decision by the lead, ADR)
+- status: todo
+- owner: backend-engineer
+- batch: q-backend-1
+- depends: none
+- implements: assessment C9 (`backend/scripts/build.ts` line 33 area keeps the SDK external, so production runs the runtime's SDK, not the pinned version the tests use; only `@aws-sdk/s3-presigned-post` and `@aws-sdk/core` are bundled today)
+- acceptance:
+  - A short ADR records the choice (recommended: bundle the clients that are used, tree-shaken, esbuild; measured: bundle size and cold start of the largest function on dev before and after, numbers in the ADR) or the reason to keep the runtime's SDK and a test that pins the runtime version range.
+  - If bundled: `build.ts` stops listing the external clients, a bundle test fails when a client in `package.json` is not in the bundle or an unpinned one is, the bundle size limit test (if any) is updated, `npm test` and `cdk synth` pass; no deploy (the lead deploys dev after merge under ADR 0054).
+
+### M19-T27 Backend: no real token units in the coach window entry
+- status: blocked (owner decision)
+- owner: backend-engineer
+- batch: alone (privacy)
+- depends: none
+- needs: owner decision (privacy trade-off; see the plan, question 3)
+- implements: assessment B12 (the residual link of M15-T19: real token units in the 3-minute window entry of `COACH#STATE` until the next request)
+- acceptance:
+  - The window entry keeps no real token units: either whole credits (recommended) or only a count and a time. Tests: the entry written for a request cannot be mapped to the request's token count; the window and brake rules of M15-T6 behave the same (existing tests pass); docs/05 and the coach privacy text in `docs/` say what is kept.
+
+### M19-T28 Backend: per-user write rate limit (off by default)
+- status: blocked (owner decision)
+- owner: backend-engineer
+- batch: q-ratelimit (T28, T29)
+- depends: M19-T18
+- needs: owner decision (adds one small DynamoDB write per write request; see the plan, question 4). 429 is already documented in `contracts/openapi.yaml` (62 matches on 2026-12-14), so no contract change is expected; the task checks the 429 body shape on the write routes and stops if one is missing.
+- implements: assessment B8
+- acceptance:
+  - A conditional `UpdateItem` counter per user and minute (TTL) on the write routes only (marked in the route table), limit from config, answered with the contract's 429 and `Retry-After`; the switch `writeRateLimit.enabled` is off by default in both stages; the user id comes from the token (invariant 3) and the counter item is removed by delete-account and absent from the export (tests). Tests: below the limit passes, above gives 429, a failing counter write does not block the request (fail open, logged), read routes do no write.
+
+### M19-T29 Infra: raise the stage throttle and switch the 429 alarm on
+- status: blocked (owner decision)
+- owner: infra-engineer
+- batch: q-ratelimit
+- depends: M19-T10, M19-T28
+- needs: owner decision (cost and prod deploy; see the plan, question 4)
+- implements: assessment B8 (`infra/src/api.ts` lines 141 and 142: prod rate 25, burst 50, concurrency 10)
+- acceptance:
+  - Prod throttle rate, burst and the API function's concurrency come from `config.ts` with new values chosen with the owner (recommended start: rate 50, burst 100, concurrency 20, ESTIMATE) and a note of the worst case cost in docs/06 (no provisioned concurrency, invariant 5); a test pins the values; the 429 alarm of M19-T10 is on in prod. No deploy by this task.
+
+### M19-T30 Infra: IAM test from the code instead of a hand-copied list
+- status: todo
+- owner: infra-engineer
+- batch: q-infra-1 (T30 to T33)
+- depends: none
+- implements: assessment B7 (`infra/test/api.test.ts` line 335 has a hand-copied list; pictures and tutorials-read are skipped)
+- acceptance:
+  - A test finds the AWS SDK commands each Lambda handler can reach (static scan of the bundle entry's import graph for `*Command` classes, per function) and compares them with the actions of that function's role in the synthesised template; it fails on a command without an action and on an action without a command (an allowlist with a reason per exception). Pictures and tutorials-read are covered. The old hand list is deleted.
+
+### M19-T31 Infra: `dynamodb:LeadingKeys` on the admin read role
+- status: todo
+- owner: infra-engineer
+- batch: q-infra-1
+- depends: M19-T30
+- implements: assessment B7
+- acceptance:
+  - The admin-read role's DynamoDB statement carries a `ForAllValues:StringLike` condition on `dynamodb:LeadingKeys` listing only the key prefixes that role reads (derived in the test from the handler's key builders); a test fails if a handler's key prefix is not covered. No other role changes in this task (the plan extends it later role by role). The lead runs the dev deploy and the admin smoke test after merge; the result is noted here.
+
+### M19-T32 Guardrails: tag-scope `cognito-idp` and `apigateway`; other projects' names out of the public repo
+- status: blocked (human: apply)
+- owner: infra-engineer
+- batch: q-infra-1
+- depends: none
+- needs: human. The owner applies `scripts/aws/cupmark-cfn-execution-policy.json` with `scripts/aws/apply-guardrails.sh` (dry run, then `--apply`); the task only changes the files and tests.
+- implements: assessment B7; invariant 9
+- acceptance:
+  - The `cognito-idp` and `apigateway` allows in the execution policy get a resource or request tag condition `project=cupmark` where the service supports it (the task states per action which supports it and keeps the rest unchanged); `infra/test/policies.test.ts` pins the conditions and the size limit.
+  - Names of other projects in files outside `docs/`, `backlog/` and `.github/` are replaced by a neutral word; `scripts/repo-domains.test.mjs` is extended to fail on the names listed in a small deny-list file kept in `docs/` (the list itself uses hashes, so it does not repeat the names). CLAUDE.md names a project too: the proposal goes to `docs/design/claude-md-proposed-changes.md`, not into CLAUDE.md.
+
+### M19-T33 Ops: DynamoDB restore drill on dev
+- status: blocked (owner decision)
+- owner: infra-engineer
+- batch: alone (ops)
+- depends: none
+- needs: owner decision (creates and then deletes a restored dev table, a few cents; deleting a table is on the stop list; see the plan, question 5)
+- implements: assessment B6; `infra/README.md` line 116 is only an outline
+- acceptance:
+  - `infra/README.md` and `docs/design/restore-drill.md` give the steps, the exact commands (profile `cupmark-operator`, dev only, restored table named `cupmark-dev-restore-<date>`), and measured timings for point-in-time restore and for restore from an export, plus the deletion-log replay (checked: user deletion survives a restore); the lead runs it on dev with the owner's yes and the timings are written into the document. The restored table is deleted only after the owner confirms it is the restored one and empty of anything needed.
+
+### M19-T34 Backend: one shared route table and matcher for the app API
+- status: todo
+- owner: backend-engineer
+- batch: q-refactor-1 (T34, T35)
+- depends: M19-T18
+- implements: assessment B9 (six routers, three matching styles; the guard line `!noQuery(event) || !hasNoBody(event)` repeated 15 times)
+- acceptance:
+  - A module `backend/src/api/route-table.ts` holds the route type, the matcher and the shared guards (query allowed or not, body allowed or not, content type), used by the app router; the 15 repeated guard lines are gone from it; behaviour is unchanged: the existing router tests pass without edits and a table test enumerates every route of `contracts/openapi.yaml` and checks method, path, auth and guard flags match (also for unknown paths: 404, wrong method: 405 as today).
+
+### M19-T35 Backend: the five admin routers use the same table
+- status: todo
+- owner: backend-engineer
+- batch: q-refactor-1
+- depends: M19-T34
+- implements: assessment B9
+- acceptance:
+  - The five admin routers use `route-table.ts`; the admin contract (`contracts/admin-openapi.yaml` or the file the repo uses; the task names it) is compared with the tables by a test; all admin tests pass unchanged; the admin API stays operator-only (the authoriser checks are untouched and tested).
+
+### M19-T36 Backend: split `repository.ts` by item family
+- status: todo
+- owner: backend-engineer
+- batch: q-refactor-2 (T36 to T38)
+- depends: M19-T21, M19-T24
+- implements: assessment B9 (`backend/src/repository/repository.ts`, 2,344 lines, 51 methods)
+- acceptance:
+  - The class stays the public type with the same method names and signatures; the code moves into files per family (shelf, brews, recipes, profile, photos, placements, account) each under about 500 lines; no behaviour change: the full backend test suite and the integration tests against local DynamoDB pass without edits (a changed test must be explained), and a test pins the exported method list (so none disappears).
+
+### M19-T37 Backend: split `coffeedb-store.ts`
+- status: todo
+- owner: backend-engineer
+- batch: q-refactor-2
+- depends: none
+- implements: assessment B9 (1,417 lines)
+- acceptance:
+  - Split by item family into files under about 500 lines each; public exports unchanged (export-list test); all tests pass without edits.
+
+### M19-T38 Backend: split `api/router.ts` by route group
+- status: todo
+- owner: backend-engineer
+- batch: q-refactor-2
+- depends: M19-T34
+- implements: assessment B9 (1,128 lines)
+- acceptance:
+  - Route groups (shelf, brews, recipes, beans, account, community, photos) live in their own modules that return route entries for the table of M19-T34; `router.ts` only assembles them; every route of the contract still has one handler (the table test of M19-T34 passes); no test edits.
+
+### M19-T39 Backend: split the curated store's `planEntrySave`
+- status: todo
+- owner: backend-engineer
+- batch: q-refactor-3 (T39 to T42)
+- depends: none
+- implements: assessment C9 (complexity 47)
+- acceptance:
+  - `planEntrySave` becomes small named steps (validate, merge, decide, build writes) with the same results; before splitting, a table-driven characterisation test pins its outputs for every branch (inputs listed in the test); ESLint complexity of each new function is at most 15 (rule added for this file only); existing tests pass.
+
+### M19-T40 Admin runner: split `processBag`
+- status: todo
+- owner: backend-engineer
+- batch: q-refactor-3
+- depends: none
+- implements: assessment C9 (complexity 48)
+- acceptance:
+  - Same rule as M19-T39 for `processBag` in the admin runner (the task names the file); characterisation test first; complexity at most 15 per function; invariant 1 sixth exception (analysis text on the operator card only) unchanged, a test pins that no text reaches a non-admin response.
+
+### M19-T41 Admin page: split `createTutorialsView`
+- status: todo
+- owner: backend-engineer
+- batch: q-refactor-3
+- depends: none
+- implements: assessment C9 (a 703-line closure in `admin/src/views/tutorials.ts`)
+- acceptance:
+  - The closure becomes a small view factory plus separate modules (state, rendering, actions) of under about 300 lines each; the page's existing tests pass without edits and a DOM-level test of the main flows (load, edit, dry run, publish, withdraw picture) pins the behaviour before the split.
+
+### M19-T42 Infra: split `checkStack` in `guards.ts`
+- status: todo
+- owner: infra-engineer
+- batch: q-refactor-3
+- depends: none
+- implements: assessment C9 (complexity 82)
+- acceptance:
+  - `checkStack` becomes one function per guard family (naming, tags, forbidden types, region, distributions, IAM) returning findings; the list of findings for every existing guard test and for the full synthesised stacks is identical before and after (a snapshot test taken before the change); complexity at most 15 per function.
+
+### M19-T43 CI: one step list for `ci.yml` and `scripts/local-check.sh`
+- status: todo
+- owner: infra-engineer
+- batch: q-tests (T43 to T46)
+- depends: M19-T1, M19-T2
+- implements: assessment B10
+- acceptance:
+  - The checks that run in both (script tests, contracts, backend, infra, free-text, licences, whats-new, SDK check) come from one list `scripts/ci/steps.json` that `ci.yml` and `local-check.sh` both read; a test fails when a step is in one and not the other without an allowlisted reason (macOS-only steps stay local-only). `scripts/local-check.test.mjs` and `check-workflows.test.mjs` pass.
+
+### M19-T44 CI: composite action for the duplicated deploy jobs and the iOS steps
+- status: todo
+- owner: infra-engineer
+- batch: q-tests
+- depends: M19-T43
+- implements: assessment B10 (`.github/workflows/deploy.yml` lines 224 to 373 duplicate deploy-dev and deploy-prod; the `ios` and `ios-newest` steps)
+- acceptance:
+  - One local composite action holds the shared steps with stage as input; both jobs call it; third-party actions stay pinned by SHA; `scripts/deploy-gate.test.mjs` and `check-workflows.test.mjs` pass and a test compares the effective step list of both jobs with the old one (recorded). The dev deploy runs once after merge by the lead and passes (noted here); prod is not run.
+
+### M19-T45 Backend: fix the differential test's cause, not its 60 s timeout
+- status: todo
+- owner: backend-engineer
+- batch: q-tests
+- depends: none
+- implements: assessment B10 (`backend/test/differential.test.ts` line 293, `DIFFERENTIAL_TIMEOUT_MS = 60_000`)
+- acceptance:
+  - The task measures where the time goes (written in the pull request); the slow part is made cheaper (fewer generated cases with the same coverage, a cached fixture, or a faster comparison) so the test passes in under 15 s on the CI runner with the default timeout of the project; the timeout constant is removed; the same defects are still caught (a mutation of one aggregation rule makes the test fail).
+
+### M19-T46 Tests: behaviour tests instead of source-grep for the site and docs scripts
+- status: todo
+- owner: infra-engineer
+- batch: q-tests
+- depends: M19-T1
+- implements: assessment B10 (`scripts/site.test.mjs` pins counts; `scripts/docs-rebuild.test.mjs`)
+- acceptance:
+  - Assertions that pin a count or the formatting of source text are replaced by assertions about behaviour (the page parses, links resolve, the draft rules hold, the generated docs equal their sources); the invariant guards (no cookies, no external hosts, coming-soon rules, privacy sentences of M18-T9) stay. A list in the pull request shows each assertion removed and the one that replaces it or why it is kept. No assertion count goes down without such a pair.
+
+### M19-T47 Tests: iOS script tests, part 1 (behaviour instead of source-grep)
+- status: todo
+- owner: ios-engineer
+- batch: q-tests-ios (T47, T48), one Mac run
+- depends: M19-T1
+- implements: assessment B10 (`scripts/ios-scripts.test.mjs` 4,343 lines, 735 regex assertions, some pin formatting)
+- acceptance:
+  - The first half of the file (by `describe` blocks, the task names the cut) is reviewed assertion by assertion: those that guard an invariant (no free text, no SDK, localisation only, What's new rules) stay; those that pin formatting or a name are replaced by an XCTest or a script test of behaviour, or deleted with the reason written in the pull request when the behaviour is already covered (name the test). Result: fewer lines, no loss of a guarded rule; unit tests and the smoke set pass.
+
+### M19-T48 Tests: iOS script tests, part 2
+- status: todo
+- owner: ios-engineer
+- batch: q-tests-ios
+- depends: M19-T47
+- implements: assessment B10
+- acceptance:
+  - Same as M19-T47 for the second half; at the end a tally of assertions kept, replaced and deleted is in the pull request, and `scripts/ios-scripts.test.mjs` is split into files per area if it is still over 1,500 lines.
+
+### M19-T49 Backend: comment rule and sweep of the largest backend files
+- status: todo
+- owner: backend-engineer
+- batch: q-comments (T49 to T51)
+- depends: M19-T36, M19-T37, M19-T38
+- implements: assessment B11 (608 task ids in backend comments)
+- acceptance:
+  - The rule "comments say what is true now and why; history lives in git and ADRs" is written into `docs/design/code-comments.md` and a lint script (`scripts/check-comments.mjs`) fails on a new `M<digits>-T<digits>` id in a changed comment line (diff-based, so old comments do not fail); the 15 largest backend files are swept: task ids and story-style history removed, ADR numbers and the reason kept; no code change (the diff outside comments is empty, checked by a script that compares the stripped sources).
+
+### M19-T50 iOS: comment sweep of the largest app files
+- status: todo
+- owner: ios-engineer
+- batch: q-comments
+- depends: M19-T49, M19-T70, M19-T71, M19-T72, M19-T73
+- implements: assessment B11 (14.5k comment lines; 2,715 task ids in the app)
+- acceptance:
+  - The same sweep on the 15 largest Swift files; the stripped-source comparison proves no code change; the lint of M19-T49 also covers `ios/`; `check-whats-new.mjs` quiet-path rules respected; the smoke set passes.
+
+### M19-T51 iOS: generate `L10n.swift` from `Localizable.xcstrings`
+- status: todo
+- owner: ios-engineer
+- batch: q-comments
+- depends: none
+- implements: assessment B11 (`ios/Cupmark/L10n.swift`, 1,359 lines, 1,177 accessors, written by hand)
+- acceptance:
+  - A script `scripts/generate-l10n.mjs` writes `L10n.swift` from the catalogue (same accessor names and signatures, so no call site changes); CI fails when the checked-in file differs from the generated one (drift test, like the zod generation); the accessor list before and after is identical (script test); every key in the catalogue has an English and a German value (existing check kept); unit tests and the smoke set pass.
+
+### M19-T52 iOS UI tests: positive "settled" markers instead of waiting for nothing
+- status: todo
+- owner: ios-engineer
+- batch: q-uitests-1 (T52, T53)
+- depends: none
+- implements: assessment C7 (24 "does not appear" waits that wait out the full timeout, for example `WelcomeUITests.swift` line 71 waits 5 s; 11 `Thread.sleep`)
+- acceptance:
+  - Every "does not appear" wait and every `Thread.sleep` in `ios/CupmarkUITests/` is replaced by waiting for a positive marker (an accessibility identifier the screen shows when it has settled, added through the existing UI-test harness only); the list of the 24 and 11 is in the pull request with the marker used for each; no test timeout is raised and no assertion is removed; the changed tests and the smoke set pass three times in a row.
+
+### M19-T53 iOS UI tests: parallel workers by default
+- status: todo
+- owner: ios-engineer
+- batch: q-uitests-1
+- depends: M19-T52
+- implements: assessment C7 (`Cupmark.xcscheme` lines 35 and 46; 135 min serial, 73 min with 2 workers, M14-T50)
+- acceptance:
+  - The scheme and `scripts/local-check.sh` run UI tests with 3 or 4 workers by default (the number chosen by a measurement of the smoke set and a stability check: five full smoke runs without a failure that only appears in parallel; the numbers go into the pull request); a documented override exists for one worker; `scripts/nightly/` uses the same default; disk and simulator limits (CLAUDE.md disk upkeep) are respected and written in `ios/README.md`.
+
+### M19-T54 iOS: layout and state checks move from UI tests to unit tests, part 1
+- status: todo
+- owner: ios-engineer
+- batch: q-uitests-2 (T54 to T58)
+- depends: M19-T52
+- implements: assessment C7 (327 UI tests cold-launch the app; target 20 to 30 minutes for the full suite; keep about 60 flow tests)
+- acceptance:
+  - The task classifies the first third of the UI test classes (alphabetical, the cut named in the pull request) as flow test (stays), or layout or state check (moves). Each moved UI test is deleted in the same pull request only together with an XCTest unit test or render check that asserts the same fact (the pull request lists old test, new test, and what is asserted; a fact that cannot be expressed in a unit test stays a UI test). The count of UI tests goes down by the number moved; no test is weakened; smoke set and the unit tests pass.
+
+### M19-T55 iOS: layout and state checks to unit tests, part 2
+- status: todo
+- owner: ios-engineer
+- batch: q-uitests-2
+- depends: M19-T54
+- implements: assessment C7
+- acceptance:
+  - Same as M19-T54 for the second third.
+
+### M19-T56 iOS: layout and state checks to unit tests, part 3
+- status: todo
+- owner: ios-engineer
+- batch: q-uitests-2
+- depends: M19-T55
+- implements: assessment C7
+- acceptance:
+  - Same as M19-T54 for the last third; after it, about 60 UI flow tests remain (the number is reported) and `scripts/ci/smoke-ui-tests.test.mjs` still lists a smoke set of about 25 that exists.
+
+### M19-T57 iOS: three to five UI tests through the real root view with a stubbed network
+- status: todo
+- owner: ios-engineer
+- batch: q-uitests-2
+- depends: M19-T53
+- implements: assessment C7 (today every UI test uses a per-screen harness, `UITestSupport/UITestRootView.swift` line 271)
+- acceptance:
+  - Three to five UI tests launch the app through `RootView` with a network layer that returns recorded answers (no real network; the stub is compiled in the test configuration only): first launch to Home, add a bag and rate a brew, sign-in expiry, and offline start. They run in parallel with the rest and pass five times in a row.
+
+### M19-T58 iOS: measure and record the UI suite time
+- status: todo
+- owner: ios-engineer
+- batch: q-uitests-2
+- depends: M19-T53, M19-T56, M19-T57
+- implements: assessment C7 target
+- acceptance:
+  - `scripts/local-check.sh --ui-full` is run once on the Mac with the new defaults; the wall time, test count and failures are written to `docs/design/quality-plan-2026-12.md` (results section) and to `ios/README.md`; if the time is over 30 minutes the task lists the five slowest classes and opens a follow-up in the Proposed list of the plan, it does not reduce coverage to reach the target.
+
+### M19-T59 Contract: a change cursor for sync pulls
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- needs: owner decision to use Opus for the design (recommended: Opus; sync contract risk)
+- implements: assessment C1 (every pull downloads the account: `ios/Cupmark/Sync/Puller.swift` lines 36 to 45, `SyncHost.swift` lines 260 to 283; tutorials already use an ETag)
+- acceptance:
+  - `GET /shelf`, `/brews`, `/recipes` accept `updated_since` (an opaque cursor generated by the server, a closed pattern, never a free string) and return `next_cursor`, plus the ids deleted since the cursor (from the deletion log) or a `full_resync: true` flag when the cursor is older than the deletion log's retention; omitting the cursor behaves exactly as today (old apps keep working: a contract test pins backward compatibility). Alternative the author may choose and justify in the contract header: one account revision with `If-None-Match`. Minor version; contract lint and generated code regenerate.
+
+### M19-T60 Backend: serve the change cursor
+- status: todo
+- owner: backend-engineer
+- batch: q-sync-1 (T60 only; Mac not needed)
+- depends: M19-T59
+- implements: assessment C1
+- acceptance:
+  - Items carry or are indexed by an update marker that makes `updated_since` a bounded read (the task shows the access pattern in docs/05 and avoids a new GSI; if one is unavoidable the task stops and raises a `needs: owner decision` for the cost); deletions come from the existing deletion log; an unchanged account answers with an empty page and the same cursor (counting fake: one read). Tests: changes, deletes, stale cursor gives `full_resync`, another user's data never appears (invariant 3), nothing without the cursor changes.
+
+### M19-T61 iOS: incremental pull with the cursor
+- status: todo
+- owner: ios-engineer
+- batch: q-sync-2 (T61 alone: it changes sync)
+- depends: M19-T60, M19-T66
+- needs: owner decision to use Opus (recommended: Opus; store and sync change)
+- implements: assessment C1 (`Puller.swift`, `SyncHost.swift`; the merge fetches every local entity)
+- acceptance:
+  - The puller stores one cursor per resource, requests only changes, applies deletes, and falls back to a full pull on `full_resync`, on a missing cursor and after sign-out (the cursor is part of the account store and removed with it); the merge fetches only the local entities with a changed id. Tests: a recorded pull sequence proves the same local result as the full pull on the same data (differential), an unchanged account issues one small request per resource, a lost cursor recovers, a delete arrives; sync UI tests and the smoke set pass. Schema change (the cursor) goes through the existing migration path with a migration test.
+
+### M19-T62 Contract: idempotent creates
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- needs: owner decision to use Opus (recommended)
+- implements: assessment C3 (`ios/Cupmark/Sync/SyncEngine.swift` lines 470 to 493 recover by listing and matching)
+- acceptance:
+  - Create routes (bean, shelf entry, brew, recipe) accept an `Idempotency-Key` header (a UUID pattern, generated by the app, never typed) or a client-generated id; the contract says a repeat with the same key and the same body returns the first result with 200 instead of 201, a repeat with another body is 409; the key is not a user id (invariant 3). Minor version; backward compatible.
+
+### M19-T63 Backend: idempotent creates
+- status: todo
+- owner: backend-engineer
+- batch: q-sync-1
+- depends: M19-T62
+- implements: assessment C3
+- acceptance:
+  - A conditional put of a key item (TTL 24 h, in the same transaction as the create) makes repeats safe; tests for repeat, concurrent repeat, different body, expiry; delete-account removes the key items; no user id is taken from the header.
+
+### M19-T64 iOS: use the key instead of list-and-match
+- status: todo
+- owner: ios-engineer
+- batch: q-sync-2 (alone: sync)
+- depends: M19-T63, M19-T61
+- needs: owner decision to use Opus (recommended)
+- implements: assessment C3
+- acceptance:
+  - The outbox stores one key per create; a retry after a lost answer reuses it; the list-and-match recovery code is deleted; tests with a stub that loses the first answer prove no duplicate and that the local entity is linked to the server id; sync tests and the smoke set pass.
+
+### M19-T65 iOS: tests that pin the current rollback behaviour
+- status: todo
+- owner: ios-engineer
+- batch: q-store-1 (T65 alone: store)
+- depends: none
+- needs: owner decision to use Opus (recommended; store risk)
+- implements: assessment C4 (`ios/Cupmark/Store/AccountStore+Write.swift`, 1,083 lines: restores each attribute because `ModelContext.rollback()` does not)
+- acceptance:
+  - For every write family of the file (the task lists them) there is a unit test that makes the write fail halfway and asserts every attribute and relationship is as before; the tests pass on the current code and become the safety net of the next tasks. No production code changes.
+
+### M19-T66 iOS: writes in a throwaway context, first half of the families
+- status: todo
+- owner: ios-engineer
+- batch: q-store-2 (T66 to T68, one Mac run each, no other store work)
+- depends: M19-T65
+- needs: owner decision to use Opus (recommended)
+- implements: assessment C4
+- acceptance:
+  - Half of the write families (named) write into a throwaway `ModelContext` and save once; a failure leaves the main context untouched with no manual restore; their part of the hand-built rollback is deleted; the tests of M19-T65 pass unchanged; sync and UI smoke pass.
+
+### M19-T67 iOS: writes in a throwaway context, second half
+- status: todo
+- owner: ios-engineer
+- batch: q-store-2
+- depends: M19-T66
+- needs: owner decision to use Opus (recommended)
+- implements: assessment C4
+- acceptance:
+  - Same for the other families.
+
+### M19-T68 iOS: delete the old rollback code
+- status: todo
+- owner: ios-engineer
+- batch: q-store-2
+- depends: M19-T67
+- implements: assessment C4
+- acceptance:
+  - `AccountStore+Write.swift` loses the manual restore helpers; a check (script test) fails if a `restore`-style attribute copy is added again; the file is under 400 lines; all store, sync and UI smoke tests pass; ADR note records the approach.
+
+### M19-T69 iOS: SyncEngine and Puller off the main actor
+- status: todo
+- owner: ios-engineer
+- batch: q-store-3 (alone: sync)
+- depends: M19-T68, M19-T61, M19-T64
+- needs: owner decision to use Opus (recommended)
+- implements: assessment C2 (`SyncEngine.swift` lines 43 to 48 and `Puller.swift` lines 58 to 60 are `@MainActor`)
+- acceptance:
+  - Sync work runs in a background `@ModelActor`; the main actor only gets results through the store's observation; no `@MainActor` on the engine or puller (script check); a test with a slow stub proves the main actor is free while a pull runs (the main-thread watchdog test of the repo, or a clock test); no Swift concurrency warning; sync tests, unit tests and smoke set pass.
+
+### M19-T70 iOS: split `ShelfScreen`
+- status: todo
+- owner: ios-engineer
+- batch: q-views-1 (T70 to T73), one Mac run
+- depends: M19-T15
+- implements: assessment C8 (`ShelfScreen.swift` 1,265 lines, about 30 `@State`, `list` is 292 lines at line 515)
+- acceptance:
+  - The file is split into small views and a model for the screen's state; no file over 500 lines; no visible change: snapshot or UI tests of the Shelf and Home pass without edits and a `ShelfScreen` unit test pins the state transitions that moved; accessibility ids unchanged.
+
+### M19-T71 iOS: split `RatingScreen`
+- status: todo
+- owner: ios-engineer
+- batch: q-views-1
+- depends: none
+- implements: assessment C8 (976 lines)
+- acceptance:
+  - Same rules as M19-T70; rating results are unchanged for a table of recorded inputs (unit test).
+
+### M19-T72 iOS: split `ShelfEntryEditorScreen`
+- status: todo
+- owner: ios-engineer
+- batch: q-views-1
+- depends: none
+- implements: assessment C8 (756 lines, the form is 221 lines at line 121)
+- acceptance:
+  - Same rules as M19-T70; the editor's saves are unchanged for a table of recorded inputs; typed text stays only where invariant 1 allows (`scripts/check-no-free-text.sh` passes).
+
+### M19-T73 iOS: split `HomeCarouselView` and `Theme.swift`
+- status: todo
+- owner: ios-engineer
+- batch: q-views-1
+- depends: M19-T14
+- implements: assessment C8 (806 and 801 lines)
+- acceptance:
+  - Same rules as M19-T70; `Theme.swift` is split by topic (colours, type, buttons, spacing); colour constants and the contrast tests are unchanged.
+
+### M19-T74 iOS: split `SyncEngine.swift`
+- status: todo
+- owner: ios-engineer
+- batch: q-views-2 (alone: sync)
+- depends: M19-T69
+- needs: owner decision to use Opus (recommended)
+- implements: assessment C8 (1,415 lines: creates, bean look-up, profile)
+- acceptance:
+  - Split into files for creates, bean look-up and profile with no behaviour change; sync tests pass without edits; no file over 600 lines.
+
+### M19-T75 iOS: Swift 6 language mode
+- status: todo
+- owner: ios-engineer
+- batch: q-views-2
+- depends: M19-T69, M19-T74
+- implements: assessment C8
+- acceptance:
+  - The app and test targets build in Swift 6 language mode with zero warnings and no `@unchecked Sendable` outside a list kept in the pull request (each with a reason); unit tests, UI smoke set pass. If the work exceeds one pull request the task is split by target before it starts and the split is written here.
+
+### M19-T76 Backend: ADR and design for the brew sort key
+- status: blocked (owner decision)
+- owner: backend-engineer
+- batch: q-data-1 (T76, T77)
+- depends: none
+- needs: owner decision (a one-time data migration; see the plan, question 6). Opus recommended.
+- implements: assessment C5 (`backend/src/repository/keys.ts` line 216: sort key `BREW#<brewed_at>#<id>` holds a changeable field; the `BREWID#` pointer item, two reads per GET with retry near `repository.ts` line 866, a 3 to 4 item transaction to move a brew, nightly runs that fail when a brew moves during the Scan in `repository/scan.ts` lines 8 to 12)
+- acceptance:
+  - An ADR proposes `sk = BREW#<id>` with a local or global secondary index on `brewed_at` (cost of the index in docs/06, including write cost and GSI versus LSI limits), the migration steps (dual read, copy, switch, delete), the rollback, and the drill on dev; the task changes no code and the ADR stays `proposed` until the owner says yes.
+
+### M19-T77 Backend: read both brew layouts, write the new one behind a switch
+- status: blocked (owner decision)
+- owner: backend-engineer
+- batch: q-data-1
+- depends: M19-T76
+- needs: owner decision (the ADR's yes)
+- implements: assessment C5
+- acceptance:
+  - Reads accept both key layouts; writes use the new layout only when `brewKeyLayout=v2` is set per stage (off by default); the export, delete-account and the nightly Scan handle both; tests cover a mixed account, moving a brew's `brewed_at` in v2 (one item write), and invariant 4 counts are the same in both layouts (differential).
+
+### M19-T78 Ops: migrate dev brew items and run the drill
+- status: blocked (owner decision)
+- owner: backend-engineer
+- batch: alone (data)
+- depends: M19-T77, M19-T33
+- needs: owner decision (changes dev data; a backup first: PITR must be on and the restore drill M19-T33 done)
+- implements: assessment C5
+- acceptance:
+  - `scripts/ops/migrate-brew-keys.mjs` has a dry run (counts), `--apply` (copy to the new key with a conditional put, verify, then delete the old items in a later `--finish` step), is idempotent and resumable, per-user bounded; the dev run's counts, duration and a before and after export comparison are noted here; the rollback is tried once.
+
+### M19-T79 Human: migrate prod brew items
+- status: blocked (owner decision, prod data)
+- owner: human
+- batch: alone (prod data)
+- depends: M19-T78
+- needs: owner decision (prod data change; the owner says yes after reading the dev result). A `human` issue with the checklist: backup confirmed, time window, the three script steps, the check, the rollback.
+- implements: assessment C5
+- acceptance:
+  - Prod counts equal before and after, a sample of 20 accounts compared by export, `brewKeyLayout=v2` on in prod, results noted here.
+
+### M19-T80 Backend: remove the old brew layout and the pointer item
+- status: blocked (waits for M19-T79 and a quiet period set by the owner)
+- owner: backend-engineer
+- batch: alone
+- depends: M19-T79
+- needs: owner decision (deletes old items: run `--finish` first; deleting data is on the stop list)
+- implements: assessment C5
+- acceptance:
+  - The v1 read path, the `BREWID#` pointer and the retry on GET are removed; the Scan note in `scan.ts` is removed; tests updated; docs/05 data model shows the new keys.
+
+### M19-T81 Infra and backend: sparse index for the nightly job
+- status: blocked (owner decision)
+- owner: infra-engineer
+- batch: alone (cost)
+- depends: M19-T23
+- needs: owner decision (a new index adds write cost and a build of existing data; see the plan, question 7). Only after the scale trigger of docs/05 step 8 is near, or earlier if the owner prefers.
+- implements: assessment C6 (new sparse GSI projecting brews, shelf entries and profiles)
+- acceptance:
+  - The GSI is created through CDK with a name `cupmark-` style per guards, a sparse key (the attribute is present only on those item types and written by the repository), keys-only or minimal projection (cost shown in docs/06); a backfill script for existing items (dry run, apply) as in M19-T22; the nightly job reads the index instead of the table (old path kept behind a flag until a dev comparison of the aggregates is equal); tests pin the sparse rule and that the GSI projects no free text.
+
+### M19-T82 Backend: nightly job reads from the index only
+- status: blocked (waits for M19-T81)
+- owner: backend-engineer
+- batch: alone
+- depends: M19-T81
+- implements: assessment C6
+- acceptance:
+  - After the dev comparison is equal and the owner agrees, the table Scan path is removed; the memory and timeout in `infra/src/config.ts` are re-checked against a 20,000-brew run and written in the comment.
+
+### M19-T83 iOS: squash the SwiftData schema versions before launch
+- status: blocked (owner decision)
+- owner: ios-engineer
+- batch: alone (store)
+- depends: M19-T68
+- needs: owner decision (affects data on TestFlight devices; see the plan, question 8). Opus recommended.
+- implements: assessment C8 (12 schema versions in `StoreSchema.swift`, 2,049 lines)
+- acceptance:
+  - One baseline schema equal to the current latest version replaces the chain; a migration test starts from a store file of each old version that still exists on the owner's devices (the owner says which; fixtures created by the old code) and ends in the new baseline with no data lost, or the app resets only the local cache and re-pulls (the decision of the owner; a reset never touches the server); the file is under 800 lines.
+
+### M19-T84 Human: delete merged `task/` branches on the remote
+- status: blocked (owner decision)
+- owner: human
+- batch: alone (repository)
+- depends: none
+- needs: owner decision (deleting remote branches; 434 merged on 2026-12-14; see the plan, question 9)
+- implements: assessment B5
+- acceptance:
+  - The lead lists the branches whose head is already in `main` (a dry run written into the issue), the owner says yes, and only those are deleted with one `git push --delete` per batch of 50; open pull requests' branches are never touched; the list and count are noted here.
+
+### M19-T85 Backlog: move finished tasks to `backlog/DONE.md`
+- status: todo
+- owner: infra-engineer
+- batch: alone (backlog; the lead picks a quiet moment with no other open branch editing BACKLOG.md)
+- depends: M19-T5
+- implements: assessment B5 (10,462 lines, 819 tasks on 2026-12-14; the file is read by `scripts/check-whats-new.mjs`, `scripts/deploy-gate.test.mjs`, `scripts/check-workflows.test.mjs`, the skills `status`, `plan-milestone`, `next-task` and the agents `planner` and `reviewer`)
+- acceptance:
+  - Tasks with status `done` (and a milestone's text when all its tasks are done) move to `backlog/DONE.md` unchanged in order and wording; `BACKLOG.md` keeps the header, the status table, every non-done task and the milestone headers; ids still resolve across the two files (the parser test of M19-T5 reads both and checks `depends:` ids); every script and skill file that reads BACKLOG.md still works, and the skills are not edited by this task (the proposal for their text goes into `docs/design/` and the lead edits `.claude/` after the owner agrees).
+
+### M19-T86 Human: the full UI suite at the end
+- status: blocked (waits for every iOS task of M19)
+- owner: human
+- batch: alone (Mac)
+- depends: M19-T14, M19-T15, M19-T16, M19-T58, M19-T61, M19-T64, M19-T69, M19-T75
+- needs: the lead runs it on the Mac (`scripts/local-check.sh --ui-full`), first reading `scripts/nightly/full-ui-run.sh --status`; a `human` issue is opened for any failure the lead cannot explain.
+- implements: owner decision 2026-12-14
+- acceptance:
+  - The full UI suite is green on the merged `main`; the result and the time are noted here and in `docs/design/quality-plan-2026-12.md`; a failure becomes a GitHub issue and a fix task before any build is requested.
