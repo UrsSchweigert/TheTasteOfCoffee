@@ -10565,7 +10565,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Comments that describe a DynamoDB change stream that the design no longer uses are rewritten to say what the code does now and why; no code change; `npm test` and lint pass. The pull request names each comment changed.
 
 ### M19-T10 Infra: alarms for the API and every function
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: q-alarms (T10 to T12)
 - depends: none
@@ -10574,9 +10574,10 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - With `failureAlarms.enabled` the stage's template has, to the existing SNS topic, alarms for: API Gateway 5xx rate (count over 5 minutes above a threshold in `config.ts`), API Gateway 429 count, `Errors` and `Throttles` of each Lambda function of the stage (one alarm per function and metric, built in a loop over the functions list, so a new function is covered by a test that fails if one is missing), and the analysis dead-letter queue depth above 0.
   - With the switch off, no alarm of this task exists (template test); dev stays off.
   - The total alarm count is written to the pull request (each alarm is about 0.10 USD a month beyond the free 10, ESTIMATE, docs/06 updated) and the alarm names start with `cupmark-<stage>-`; guards and policy tests pass; `cdk synth` passes. No deploy.
+- note (built 2026-12-14): `infra/src/alarms.ts`, `infra/test/alarms.test.ts`. 32 alarms a stage with the switch on (24 Errors and Throttles for 12 functions, 4 API, 1 dead-letter queue, 3 existing job alarms), about 2.20 USD a month for prod alone (ESTIMATE). Deviation from the text: an HTTP API publishes no 429 metric, so the "429 count" alarm is a 4xx count (200 in 5 minutes) that includes throttled requests; if a true 429 count is wanted it needs access logs and a metric filter (more cost) and an owner decision. The function alarms are named `cupmark-<stage>-fn-<part>-errors` and `-throttles` (the nightly and daily Highlight jobs keep their own one-day Errors alarms, so the names do not clash). The default config turns nothing on, so merging deploys nothing new.
 
 ### M19-T11 Infra: one AWS Budget with three notification steps
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: q-alarms
 - depends: M19-T10
@@ -10585,6 +10586,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - One `AWS::Budgets::Budget` named `cupmark-<stage>-monthly` (cost budget, monthly, limit and thresholds from `config.ts`: notifications at 10, 25 and 50 USD actual, to the SNS topic, with the topic policy that lets `budgets.amazonaws.com` publish); a template test pins the name, the three thresholds, that there is no budget action and that no email is in the template.
   - docs/06 states that the first two budgets are free and this adds no fixed monthly fee; invariant 5 is checked in the pull request text. `cdk synth` and `npm test` pass. No deploy.
+- note (built 2026-12-14): `infra/src/budget.ts`. `CupmarkCfnExecution` already allows `budgets:*` on `arn:aws:budgets::${ACCOUNT}:budget/cupmark-*` (`scripts/aws/cupmark-cfn-execution-policy.json`), so no guardrail change and no `human` step is needed for the deploy role. The budget exists only with `failureAlarms.enabled` (it needs the topic), like the alarms, so the default config creates none. It is filtered to the tags `project=cupmark` and `stage=<stage>`: M19-T12 must (1) have the owner activate `project` and `stage` as cost allocation tags in the Billing console (until then the filtered budget sees no cost) and (2) confirm on the dev deploy that the tag filter form is accepted and matches.
 
 ### M19-T12 Human: switch the alarms and the budget on in prod
 - status: blocked (waits for M19-T10, M19-T11)
