@@ -10770,7 +10770,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The window entry keeps no real token units: either whole credits (recommended) or only a count and a time. Tests: the entry written for a request cannot be mapped to the request's token count; the window and brake rules of M15-T6 behave the same (existing tests pass); docs/05 and the coach privacy text in `docs/` say what is kept.
 
 ### M19-T28 Backend: per-user write rate limit (off by default)
-- status: todo (owner yes 2026-12-14: built with the switch off; no cost until it is switched on)
+- status: done (owner yes 2026-12-14: built with the switch off; no cost until it is switched on). Open before the switch goes on: M19-T89 (the contract does not yet document `Retry-After` on the shared 429, and the feedback 429 means the daily limit)
 - owner: backend-engineer
 - batch: q-ratelimit (T28, T29)
 - depends: M19-T18
@@ -11322,6 +11322,17 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: owner decision 2026-12-14
 - acceptance:
   - The full UI suite is green on the merged `main`; the result and the time are noted here and in `docs/design/quality-plan-2026-12.md`; a failure becomes a GitHub issue and a fix task before any build is requested.
+
+### M19-T89 Contract: Retry-After on TooManyRequests and the feedback 429 meaning
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: M19-T28
+- needs: done before the write rate limit (M19-T28) is switched on in any stage
+- implements: review of M19-T28
+- acceptance:
+  - Every rate-limited route sends `Retry-After` (at most 60 seconds), but the shared `TooManyRequests` response in `contracts/openapi.yaml` documents none: document an optional `Retry-After` header there and on `CatalogueTooManyRequests`.
+  - `postFeedback`'s 429 means "daily limit" (`FeedbackTooManyRequests`, and the app's `ios/Cupmark/Feedback/FeedbackModel.swift` turns 429 with `Retry-After` into `.dailyLimit`): decide one of (a) a distinct documented meaning for the per-minute 429, (b) leave `postFeedback` out of the write rate limit (drop `rateLimited` in the route table), or (c) have the app tell them apart; record the choice in docs/05 and the contract; generated schemas agree.
 
 ### M19-T88 Ops: measure the cold start after the SDK bundle (ADR 0099)
 - status: todo

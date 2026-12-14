@@ -207,6 +207,20 @@ export interface StageSettings {
   readonly overpassHost?: string;
 }
 
+/**
+ * The per-user write rate limit of the API function (M19-T28). Off by default in both stages: no
+ * counter write and no cost until a pull request turns `enabled` on for a stage. `perMinute` is the
+ * limit of write requests per user and UTC minute (the backend accepts 1 to 10000).
+ */
+export interface WriteRateLimitSettings {
+  readonly enabled: boolean;
+  readonly perMinute: number;
+}
+export const WRITE_RATE_LIMIT: Readonly<Record<StageName, WriteRateLimitSettings>> = {
+  dev: { enabled: false, perMinute: 120 },
+  prod: { enabled: false, perMinute: 120 },
+};
+
 /** Context key that overrides StageSettings.overpassHost. */
 export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
 /** The default instance: overpass.openstreetmap.fr (OpenStreetMap France, EU), checked 2026-12-10. It replaced overpass.private.coffee (Vienna), whose database was missing on 2026-12-10 and which answered HTTP 200 with an HTML error page (ADR 0088 addendum 7). */
