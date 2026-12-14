@@ -349,6 +349,23 @@ export const FlavourNoteSchema = z.enum([
 ]);
 export type FlavourNote = z.infer<typeof FlavourNoteSchema>;
 
+export const FlavourCategorySchema = z.enum([
+  'fruity',
+  'citrus',
+  'tropical',
+  'dried_fruit',
+  'floral',
+  'herbal',
+  'sweet',
+  'chocolate',
+  'nutty',
+  'spicy',
+  'roasted',
+  'fermented',
+  'earthy',
+]);
+export type FlavourCategory = z.infer<typeof FlavourCategorySchema>;
+
 export const DoseDgSchema = z.int().min(50).max(1000);
 export type DoseDg = z.infer<typeof DoseDgSchema>;
 
@@ -586,6 +603,7 @@ export const CatalogueCoffeeSchema = z.strictObject({
   vocabulary_version: VocabularyVersionSchema,
   prefill_attributes: BeanAttributesSchema,
   image_id: IdSchema.optional(),
+  flavour_categories: z.array(FlavourCategorySchema).min(1).max(13).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
   coffeedb_url: CoffeeDbUrlSchema,
 });
 export type CatalogueCoffee = z.infer<typeof CatalogueCoffeeSchema>;
@@ -597,6 +615,7 @@ export const CatalogueCoffeeDetailSchema = z.strictObject({
   vocabulary_version: VocabularyVersionSchema,
   prefill_attributes: BeanAttributesSchema,
   image_id: IdSchema.optional(),
+  flavour_categories: z.array(FlavourCategorySchema).min(1).max(13).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
   coffeedb_url: CoffeeDbUrlSchema,
   bean_id: IdSchema.optional(),
   roaster_description: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 2000, { error: 'Too long' }).optional(),
@@ -1141,6 +1160,7 @@ export const componentSchemas = {
   PriceBand: PriceBandSchema,
   IntensityLevel: IntensityLevelSchema,
   FlavourNote: FlavourNoteSchema,
+  FlavourCategory: FlavourCategorySchema,
   DoseDg: DoseDgSchema,
   WaterG: WaterGSchema,
   WaterTempC: WaterTempCSchema,

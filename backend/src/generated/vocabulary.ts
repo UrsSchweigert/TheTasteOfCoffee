@@ -23,6 +23,21 @@ export const publishedVocabularies: Readonly<Record<number, PublishedVocabulary>
         "balance",
         "overall"
       ],
+      "flavour_categories": [
+        "fruity",
+        "citrus",
+        "tropical",
+        "dried_fruit",
+        "floral",
+        "herbal",
+        "sweet",
+        "chocolate",
+        "nutty",
+        "spicy",
+        "roasted",
+        "fermented",
+        "earthy"
+      ],
       "flavour_notes": [
         "berry",
         "cherry",
@@ -231,6 +246,21 @@ export const publishedVocabularies: Readonly<Record<number, PublishedVocabulary>
         "sweetness",
         "balance",
         "overall"
+      ],
+      "flavour_categories": [
+        "fruity",
+        "citrus",
+        "tropical",
+        "dried_fruit",
+        "floral",
+        "herbal",
+        "sweet",
+        "chocolate",
+        "nutty",
+        "spicy",
+        "roasted",
+        "fermented",
+        "earthy"
       ],
       "flavour_notes": [
         "berry",
@@ -544,6 +574,21 @@ export const publishedVocabularies: Readonly<Record<number, PublishedVocabulary>
         "sweetness",
         "balance",
         "overall"
+      ],
+      "flavour_categories": [
+        "fruity",
+        "citrus",
+        "tropical",
+        "dried_fruit",
+        "floral",
+        "herbal",
+        "sweet",
+        "chocolate",
+        "nutty",
+        "spicy",
+        "roasted",
+        "fermented",
+        "earthy"
       ],
       "flavour_notes": [
         "berry",
@@ -1008,6 +1053,21 @@ export const publishedVocabularies: Readonly<Record<number, PublishedVocabulary>
         "sweetness",
         "balance",
         "overall"
+      ],
+      "flavour_categories": [
+        "fruity",
+        "citrus",
+        "tropical",
+        "dried_fruit",
+        "floral",
+        "herbal",
+        "sweet",
+        "chocolate",
+        "nutty",
+        "spicy",
+        "roasted",
+        "fermented",
+        "earthy"
       ],
       "flavour_notes": [
         "berry",
@@ -1478,6 +1538,21 @@ export const publishedVocabularies: Readonly<Record<number, PublishedVocabulary>
         "problem",
         "praise",
         "other"
+      ],
+      "flavour_categories": [
+        "fruity",
+        "citrus",
+        "tropical",
+        "dried_fruit",
+        "floral",
+        "herbal",
+        "sweet",
+        "chocolate",
+        "nutty",
+        "spicy",
+        "roasted",
+        "fermented",
+        "earthy"
       ],
       "flavour_notes": [
         "berry",
@@ -1959,6 +2034,21 @@ export const publishedVocabularies: Readonly<Record<number, PublishedVocabulary>
         "praise",
         "other"
       ],
+      "flavour_categories": [
+        "fruity",
+        "citrus",
+        "tropical",
+        "dried_fruit",
+        "floral",
+        "herbal",
+        "sweet",
+        "chocolate",
+        "nutty",
+        "spicy",
+        "roasted",
+        "fermented",
+        "earthy"
+      ],
       "flavour_notes": [
         "berry",
         "cherry",
@@ -2438,6 +2528,21 @@ export const publishedVocabularies: Readonly<Record<number, PublishedVocabulary>
         "problem",
         "praise",
         "other"
+      ],
+      "flavour_categories": [
+        "fruity",
+        "citrus",
+        "tropical",
+        "dried_fruit",
+        "floral",
+        "herbal",
+        "sweet",
+        "chocolate",
+        "nutty",
+        "spicy",
+        "roasted",
+        "fermented",
+        "earthy"
       ],
       "flavour_notes": [
         "berry",
@@ -3074,6 +3179,9 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "FlavourNote": {
     "list": "flavour_notes"
   },
+  "FlavourCategory": {
+    "list": "flavour_categories"
+  },
   "DoseDg": {
     "range": "brew.ranges.dose_g@10"
   },
@@ -3390,6 +3498,11 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       "image_id": {
         "ref": "Id"
       },
+      "flavour_categories": {
+        "items": {
+          "ref": "FlavourCategory"
+        }
+      },
       "coffeedb_url": {
         "ref": "CoffeeDbUrl"
       }
@@ -3410,6 +3523,11 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "image_id": {
         "ref": "Id"
+      },
+      "flavour_categories": {
+        "items": {
+          "ref": "FlavourCategory"
+        }
       },
       "coffeedb_url": {
         "ref": "CoffeeDbUrl"
