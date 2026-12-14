@@ -294,13 +294,13 @@ interface Route {
    * `x-cupmark-entitlement: paid` (a test compares both ways). Handlers never call `requirePaid`.
    */
   readonly paid?: true;
-  /** An exception to `paid`: a free caller for whom this is true is let in, with `entitled` false on the call. */
   /**
    * Runs before the paid check, after the path parameters. The contract answers 404 for an unknown or
    * rejected bean before the entitlement (bean existence is public), so these routes look the bean up here
    * once and hand it to the handler. `refuse` is the answer to return as is.
    */
   readonly beforePaid?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<{ readonly refuse: Outcome } | { readonly bean: Bean }>;
+  /** An exception to `paid`: a free caller for whom this is true is let in, with `entitled` false on the call. */
   readonly paidUnless?: (call: Omit<Call, 'entitled' | 'bean'>) => Promise<boolean>;
   /**
    * The coach routes only: the order of their checks (switch, brake, entitlement, consent, body) and
@@ -874,8 +874,8 @@ const communityRoutes: Route[] = [
     parameters: { bean_id: IdSchema },
     operation: 'getBeanCommunity',
     paid: true,
-    // Give-to-get (ADR 0046): a free caller who logged a brew of this bean is let in and gets the overall only.
     beforePaid: knownBean,
+    // Give-to-get (ADR 0046): a free caller who logged a brew of this bean is let in and gets the overall only.
     paidUnless: ({ user, params, deps }) => deps.store.hasRatedBrewOfBean(user, params.bean_id ?? ''),
     handle: async ({ event, bean, deps, entitled }) => {
       if (bean === undefined) return { result: empty(404) };

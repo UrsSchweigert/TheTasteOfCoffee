@@ -36,8 +36,6 @@ export interface CommunityReader {
   readAggregate(beanId: string, method?: Method): Promise<AggregateRead>;
 }
 
-/** What the route needs from the store: the bean, the profile (entitlement) and the caller's own brews (give-to-get). */
-
 /** The route's answer and, for a refused call, the fixed error code for the log. */
 export interface CommunityOutcome {
   readonly result: ApiResult;
