@@ -60,7 +60,7 @@ test('the three local-only exceptions name their screens and have no contract pr
   assert.deepEqual(local, ['nearby_filter', 'own_bag_name_and_maker', 'private_notes']);
   for (const id of local) assert.deepEqual(find(register, id).contract_paths, []);
   assert.deepEqual(find(register, 'nearby_filter').files, ['ios/Cupmark/Nearby/NearMeSearchField.swift']);
-  assert.deepEqual(find(register, 'feedback_message').files, ['ios/Cupmark/Feedback']);
+  assert.deepEqual(find(register, 'feedback_message').files, ['ios/Cupmark/Feedback/FeedbackScreen.swift']);
   const gone = copyOf();
   find(gone, 'private_notes').files = ['ios/Cupmark/NoSuchFolder'];
   assertProblem(run(gone), 'does not exist');
