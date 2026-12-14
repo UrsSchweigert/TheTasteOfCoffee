@@ -1011,6 +1011,8 @@ enum L10n {
     static var whatsNewR35Line4: LocalizedStringKey { "whats_new.r35.line4" }
     static var whatsNewR36Line1: LocalizedStringKey { "whats_new.r36.line1" }
     static var whatsNewR36Line2: LocalizedStringKey { "whats_new.r36.line2" }
+    static var whatsNewR37Line1: LocalizedStringKey { "whats_new.r37.line1" }
+    static var whatsNewR37Line2: LocalizedStringKey { "whats_new.r37.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
@@ -1111,6 +1113,8 @@ enum L10n {
     static var cataloguePickCountriesCreditHint: LocalizedStringKey { "catalogue_pick.countries.credit_hint" }
     static var cataloguePickLoading: LocalizedStringKey { "catalogue_pick.loading" }
     static var cataloguePickLoadingMore: LocalizedStringKey { "catalogue_pick.loading_more" }
+    static var cataloguePickIndexLabel: LocalizedStringKey { "catalogue_pick.index.label" }
+    static var cataloguePickRecent: LocalizedStringKey { "catalogue_pick.recent" }
     static var cataloguePickListUnreachable: LocalizedStringKey { "catalogue_pick.list.unreachable" }
     static var cataloguePickListUnavailable: LocalizedStringKey { "catalogue_pick.list.unavailable" }
     static var cataloguePickCoffeeUnreachable: LocalizedStringKey { "catalogue_pick.coffee.unreachable" }
@@ -1275,6 +1279,8 @@ enum L10n {
     static var settingsNotesFooter: LocalizedStringKey { "settings.notes.footer" }
     static var settingsFeedbackRow: LocalizedStringKey { "settings.feedback.row" }
     static var settingsFeedbackFooter: LocalizedStringKey { "settings.feedback.footer" }
+    static var settingsRateRow: LocalizedStringKey { "settings.rate.row" }
+    static var settingsRateHint: LocalizedStringKey { "settings.rate.hint" }
     static var feedbackTitle: LocalizedStringKey { "feedback.title" }
     static var feedbackNotice: LocalizedStringKey { "feedback.notice" }
     static var feedbackOperatorReads: LocalizedStringKey { "feedback.operator_reads" }

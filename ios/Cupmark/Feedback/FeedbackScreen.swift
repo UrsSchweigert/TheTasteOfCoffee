@@ -7,10 +7,11 @@ struct FeedbackDestination: View {
     let vocabulary: VocabularyStore
     let language: VocabularyLanguage
     @Environment(\.apiClient) private var client: APIClient?
+    @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         if let client {
-            FeedbackScreen(model: FeedbackModel(sender: client), vocabulary: vocabulary, language: language)
+            FeedbackScreen(model: FeedbackModel(sender: client, reviewAsker: SystemReviewAsker(action: requestReview)), vocabulary: vocabulary, language: language)
         } else {
             NotConfiguredView()
         }

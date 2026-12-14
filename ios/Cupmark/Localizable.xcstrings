@@ -1171,6 +1171,42 @@
         }
       }
     },
+    "catalogue_pick.index.label" : {
+      "comment" : "Accessibility label of the A to Z rail beside the roaster and coffee lists (M14-T32).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Index von A bis Z"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A to Z index"
+          }
+        }
+      }
+    },
+    "catalogue_pick.recent" : {
+      "comment" : "Heading of the section with the coffees the person used for a bag, at the top of a roaster's coffee list (M14-T32).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zuletzt verwendet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent"
+          }
+        }
+      }
+    },
     "catalogue_pick.list.unreachable" : {
       "comment" : "One sentence when a list of the pick flow cannot be read now: no network, the server or coffeeDB busy (M7-T27).",
       "extractionState" : "manual",
@@ -14232,6 +14268,42 @@
         }
       }
     },
+    "settings.rate.row" : {
+      "comment" : "Row in Settings, About (M4-T58): opens the App Store page to write a review.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mokiva bewerten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rate Mokiva"
+          }
+        }
+      }
+    },
+    "settings.rate.hint" : {
+      "comment" : "Accessibility hint of the rate row (M4-T58).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnet den App Store."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the App Store."
+          }
+        }
+      }
+    },
     "feedback.title" : {
       "comment" : "Title of the feedback screen.",
       "extractionState" : "manual",
@@ -22823,6 +22895,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The reminders stay on your phone and come with the free month and the plans."
+          }
+        }
+      }
+    },
+    "whats_new.r37.line1" : {
+      "comment" : "What's new, line 1 of release 37 (M4-T58): rate the app.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach zufriedenem Feedback fragt Mokiva evtl. nach einer Bewertung. In den Einstellungen gibt es Mokiva bewerten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Happy feedback may bring a rating request. Settings has a Rate Mokiva row."
+          }
+        }
+      }
+    },
+    "whats_new.r37.line2" : {
+      "comment" : "What's new, line 2 of release 37 (M14-T32): A to Z rail and recents in the roaster and coffee lists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lange Röster- und Kaffeelisten haben eine A-bis-Z-Leiste, deine letzten Kaffees stehen oben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Long roaster and coffee lists have an A to Z rail, with your recent coffees on top."
           }
         }
       }
