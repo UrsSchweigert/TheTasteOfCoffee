@@ -76,7 +76,7 @@ describe('the session records are reachable only through the review store (M15-T
   });
 
   it('the review key attribute is named in keys.ts and used only by the profile write and the store', () => {
-    expect(matching(/\bCOACH_REVIEW_KEY_ATTRIBUTE\b/)).toEqual([STORE, 'repository/keys.ts', 'repository/repository.ts']);
+    expect(matching(/\bCOACH_REVIEW_KEY_ATTRIBUTE\b/)).toEqual([STORE, 'repository/keys.ts', 'repository/repository-profile.ts']);
     expect(matching(/coachReviewKey/)).toEqual(['repository/keys.ts']);
   });
 

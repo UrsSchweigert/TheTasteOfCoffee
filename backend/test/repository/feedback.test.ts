@@ -242,7 +242,7 @@ const FEEDBACK = /feedback/i;
 
 describe('feedback is write-only in the code (ADR 0043)', () => {
   /** Files that may name feedback: its keys, the one writer, the route, the types, the generated contract and, since contract 0.16.0, the caller's own export (M4-T15 fills it). */
-  const ALLOWED = new Set(['repository/keys.ts', 'repository/repository.ts', 'repository/index.ts', 'api/feedback.ts', 'api/router.ts', 'api/resources.ts', 'api/config.ts', 'handlers/api.ts', 'api/export.ts', 'admin/read-api.ts', 'repository/admin-repository.ts']);
+  const ALLOWED = new Set(['repository/keys.ts', 'repository/repository.ts', 'repository/repository-types.ts', 'repository/repository-schemas.ts', 'repository/repository-counters.ts', 'repository/repository-account.ts', 'repository/index.ts', 'api/feedback.ts', 'api/router.ts', 'api/resources.ts', 'api/config.ts', 'handlers/api.ts', 'api/export.ts', 'admin/read-api.ts', 'repository/admin-repository.ts']);
 
   it('only the listed files mention feedback; the aggregation, scan, aggregate and paid read paths do not', () => {
     expect(files.length).toBeGreaterThan(40);
@@ -255,27 +255,32 @@ describe('feedback is write-only in the code (ADR 0043)', () => {
     expect(files.filter((f) => rel(f).startsWith('aggregation/')).length).toBeGreaterThan(3);
   });
 
-  it('in repository.ts feedback appears only in createFeedback (a write), in the item type table and in the constants; no read command is there', () => {
-    const text = code(join(SRC, 'repository', 'repository.ts'));
-    const start = text.indexOf('public async createFeedback');
-    const end = text.indexOf('\n  }\n', start);
+  // M19-T36: repository.ts is split by item family; the feedback code is in repository-counters.ts (the write), repository-account.ts (the caller's own export)
+  // and repository-types.ts / repository-schemas.ts (types and the item schema). repository.ts only delegates.
+  const family = (name: string): string => code(join(SRC, 'repository', `repository-${name}.ts`));
+
+  it('in repository-counters.ts feedback appears only in createFeedback (a write), in the item type table and in the constants; no read command is there', () => {
+    const text = family('counters');
+    const start = text.indexOf('export async function createFeedback');
+    const end = text.indexOf('\n}\n', start);
     expect(start).toBeGreaterThan(0);
     const method = text.slice(start, end);
-    expect(method).not.toMatch(/GetCommand|QueryCommand|ScanCommand|#get\(|#queryAll|BatchGet|Select:/);
-    // exportItems has its own test below.
-    const exportStart = text.indexOf('public async exportItems');
-    const exportEnd = text.indexOf('public async isAccountDeleted', exportStart);
-    const outside = (text.slice(0, start) + text.slice(end, exportStart) + text.slice(exportEnd)).split('\n').filter((line) => FEEDBACK.test(line));
-    // The retention constant, the NewFeedback type, the item types, the imports of the key builders and the schema.
+    expect(method).not.toMatch(/GetCommand|QueryCommand|ScanCommand|getItem\(|queryAll|BatchGet|Select:/);
+    const outside = (text.slice(0, start) + text.slice(end)).split('\n').filter((line) => FEEDBACK.test(line));
+    // The imports of the constant, the type, the key builders and the schema.
     for (const line of outside) {
-      expect(line, line).toMatch(/FEEDBACK_RETENTION_MONTHS|NewFeedback|feedback(Daily)?:\s*'FEEDBACK|feedback(Daily|Index)?Key,|FeedbackRequestSchema|ExportFeedback|FeedbackItem\b|^\s*feedbackId: IdSchema|^\s*readonly feedback:|^\s*readonly (satisfaction|topic|appVersion)|^\s*\}/i);
+      expect(line, line).toMatch(/^import /);
     }
+    // No other family and no part of the class reads or writes a feedback item.
+    for (const name of ['profile', 'shelf', 'brews', 'recipes', 'beans', 'lookups', 'photos', 'core']) expect(FEEDBACK.test(family(name)), name).toBe(false);
+    const delegates = code(join(SRC, 'repository', 'repository.ts')).split('\n').filter((line) => FEEDBACK.test(line));
+    for (const line of delegates) expect(line, line).toMatch(/FEEDBACK_RETENTION_MONTHS|NewFeedback|ExportFeedback|createFeedback|^\s*return createFeedback|^\s*\}/i);
   });
 
-  it('in repository.ts a stored feedback item is read in exactly one place: exportItems, the caller’s own partition (M4-T15; the admin read is M4-T36)', () => {
-    const text = code(join(SRC, 'repository', 'repository.ts'));
-    const start = text.indexOf('public async exportItems');
-    const end = text.indexOf('public async isAccountDeleted', start);
+  it('in repository-account.ts a stored feedback item is read in exactly one place: exportItems, the caller’s own partition (M4-T15; the admin read is M4-T36)', () => {
+    const text = family('account');
+    const start = text.indexOf('export async function exportItems');
+    const end = text.indexOf('export async function isAccountDeleted', start);
     expect(start).toBeGreaterThan(0);
     const inExport = text.slice(start, end);
     // The prefix and the item schema are used there and nowhere else.
@@ -287,16 +292,17 @@ describe('feedback is write-only in the code (ADR 0043)', () => {
     // The read is the caller's partition (pk from the user id) and drops items past their TTL.
     expect(inExport).toMatch(/const pk = userPk\(user\)/);
     expect(inExport).toMatch(/expires_at > nowSeconds/);
-    // The export is the only reader: the feedback read lives in no other public method.
+    // The export is the only reader: no file of the repository reads a feedback item anywhere else.
     expect(text.match(/PREFIX\.feedback\b/g)).toHaveLength(2);
+    for (const file of files.filter((f) => rel(f).startsWith('repository/repository'))) {
+      if (rel(file) !== 'repository/repository-account.ts') expect(code(file), rel(file)).not.toMatch(/PREFIX\.feedback\b/);
+    }
   });
 
   it('the account deletion and partition reads do not name feedback: the partition is deleted whole, by key', () => {
-    const text = code(join(SRC, 'repository', 'repository.ts'));
-    const start = text.indexOf('public async isAccountDeleted');
-    const end = text.indexOf('#beanExists(', start);
+    const text = family('account');
+    const start = text.indexOf('export async function isAccountDeleted');
     expect(start).toBeGreaterThan(0);
-    expect(end).toBeGreaterThan(start);
-    expect(text.slice(start, end)).not.toMatch(FEEDBACK);
+    expect(text.slice(start)).not.toMatch(FEEDBACK);
   });
 });

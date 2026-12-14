@@ -10847,7 +10847,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The five admin routers use `route-table.ts`; the admin contract (`contracts/admin-openapi.yaml` or the file the repo uses; the task names it) is compared with the tables by a test; all admin tests pass unchanged; the admin API stays operator-only (the authoriser checks are untouched and tested).
 
 ### M19-T36 Backend: split `repository.ts` by item family
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-2 (T36 to T38)
 - depends: M19-T21, M19-T24
@@ -10856,7 +10856,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The class stays the public type with the same method names and signatures; the code moves into files per family (shelf, brews, recipes, profile, photos, placements, account) each under about 500 lines; no behaviour change: the full backend test suite and the integration tests against local DynamoDB pass without edits (a changed test must be explained), and a test pins the exported method list (so none disappears).
 
 ### M19-T37 Backend: split `coffeedb-store.ts`
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-refactor-2
 - depends: none
