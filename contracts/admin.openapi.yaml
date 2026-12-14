@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark admin API
-  version: 0.10.0
+  version: 0.11.0
   description: >-
     The operator API behind the admin page (ADR 0048, task M4-T34). It is a
     separate contract: the app never calls it and it is not part of
@@ -30,8 +30,11 @@ info:
     /admin/tutorials. The step texts the operator types are the seventh exception of invariant 1,
     marked x-free-text: tutorial on the one schema TutorialText (at most 160 characters, the limit
     of contracts/reference/tutorial-rules.v1.json), taken only by the save-step route and returned
-    only to the operator; a refused text is 422 with reason ids and is never cleaned. Every other string is an id
-    from contracts/audit/v6/audit.json (or an API enum of contracts/openapi.yaml,
+    only to the operator; a refused text is 422 with reason ids and is never cleaned. Since 0.11.0
+    (M10-T26a) the operator can withdraw one published tutorial picture at once (a dry-run
+    pair under /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal), so GET
+    /tutorial_pictures/{picture_id} answers 404 for it; audit/v7 adds its decision id. Every other string is an id
+    from contracts/audit/v7/audit.json (or an API enum of contracts/openapi.yaml,
     or a vocabulary id bound by x-vocabulary),
     a server-generated id or other value with an anchored pattern, or a
     timestamp. Rules for this file are in contracts/README.md, "The admin API".
@@ -2424,6 +2427,111 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
+  /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal:
+    post:
+      operationId: adminWithdrawTutorialPicture
+      summary: Withdraw one published tutorial picture at once, confirmed by a dry run (M10-T26a, ADR 0092 point 7).
+      description: >-
+        The take-down of one picture (a face or a brand mark by mistake),
+        without the global switch. One conditional write: the reverse pointer
+        of the picture is deleted, so GET /tutorial_pictures/{picture_id}
+        answers 404 for it from then on (the object stays in storage; no
+        delete permission, ADR 0092 point 5). If the method's published state
+        still shows the picture (on a step or as the hero), the same write
+        makes the next published revision of the method without it (the step
+        answers without a photo and the shipped picture of the app shows
+        again), keeps a copy of that revision as history and raises the global
+        revision, so the ETag of GET /tutorials changes and the apps fetch
+        again. The draft, if there is one, loses the picture too, and is
+        moved onto the new revision when it was based on the one replaced. A
+        picture that only an older revision showed loses only its pointer; the
+        revision does not change. The picture can not come back: its id is
+        never published again (a new upload gets a new id). expected_revision
+        is the method's published revision the operator saw; it must still be
+        that revision (409 otherwise). Audit: tutorial_picture_withdrawn, with
+        counts.applied the number of references removed (published and draft).
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+        - $ref: '#/components/parameters/PhotoIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorialWithdrawalConfirmed'
+      responses:
+        '200':
+          description: Applied; the pointer is gone and the audit record written.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Applied'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: >-
+            The method is not in the reference file, or the picture is not a
+            published picture of this method: never published, already
+            withdrawn, or another method's. Nothing was changed.
+        '409':
+          description: >-
+            Refused; nothing was changed and the body is empty: the confirmation
+            is refused (see ConfirmationRefused) or was issued for another
+            picture, expected_revision is not the method's published revision,
+            or the method's published state or draft changed after the dry run.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
+  /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal/dry_run:
+    post:
+      operationId: adminWithdrawTutorialPictureDryRun
+      summary: Dry run of a picture withdrawal; changes nothing (ADR 0051).
+      description: >-
+        The effect is counts only: items_affected (the stored items the write
+        changes: the pointer, the published state when it shows the picture,
+        and the draft when it shows it), photos_changed (published steps that
+        lose the picture), heroes_changed (1 if the published hero is the
+        picture, else 0) and, only when the published state changes,
+        to_revision (the revision the method would have). The page shows them
+        before the operator confirms.
+      parameters:
+        - $ref: '#/components/parameters/TutorialMethodPath'
+        - $ref: '#/components/parameters/PhotoIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TutorialWithdrawal'
+      responses:
+        '200':
+          description: The effect and the confirmation_id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DryRun'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: >-
+            The method is not in the reference file, or the picture is not a
+            published picture of this method (never published, already
+            withdrawn, or another method's). No confirmation_id was issued.
+        '409':
+          description: >-
+            expected_revision is not the method's published revision. Nothing
+            was changed and no confirmation_id was issued.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -2722,7 +2830,7 @@ components:
     ThresholdValue:
       description: >-
         A threshold value. The bounds here span every setting; each setting has
-        its own bounds in audit/v6/audit.json settings, and the server answers
+        its own bounds in audit/v7/audit.json settings, and the server answers
         400 outside them.
       type: integer
       x-audit-settings-range: true
@@ -2767,7 +2875,7 @@ components:
         - production
 
     Actor:
-      description: Closed list audit/v6/audit.json actors.
+      description: Closed list audit/v7/audit.json actors.
       type: string
       x-audit-list: actors
       enum:
@@ -2778,7 +2886,7 @@ components:
         - operator
 
     Process:
-      description: Closed list audit/v6/audit.json processes.
+      description: Closed list audit/v7/audit.json processes.
       type: string
       x-audit-list: processes
       enum:
@@ -2797,7 +2905,7 @@ components:
         - tutorials
 
     SubjectKind:
-      description: Closed list audit/v6/audit.json subject_kinds.
+      description: Closed list audit/v7/audit.json subject_kinds.
       type: string
       x-audit-list: subject_kinds
       enum:
@@ -2815,7 +2923,7 @@ components:
         - tutorial_method
 
     Mode:
-      description: Closed list audit/v6/audit.json modes.
+      description: Closed list audit/v7/audit.json modes.
       type: string
       x-audit-list: modes
       enum:
@@ -2823,7 +2931,7 @@ components:
         - proposed
 
     Decision:
-      description: Closed list audit/v6/audit.json decisions.
+      description: Closed list audit/v7/audit.json decisions.
       type: string
       x-audit-list: decisions
       enum:
@@ -2870,9 +2978,10 @@ components:
         - tutorial_photo_removed
         - tutorial_draft_discarded
         - tutorial_published
+        - tutorial_picture_withdrawn
 
     Reason:
-      description: Closed list audit/v6/audit.json reasons.
+      description: Closed list audit/v7/audit.json reasons.
       type: string
       x-audit-list: reasons
       enum:
@@ -2910,7 +3019,7 @@ components:
         - budget_stopped
 
     BeanState:
-      description: Closed list audit/v6/audit.json bean_states.
+      description: Closed list audit/v7/audit.json bean_states.
       type: string
       x-audit-list: bean_states
       enum:
@@ -2919,7 +3028,7 @@ components:
         - blocked
 
     PlacementKind:
-      description: Closed list audit/v6/audit.json placement_kinds.
+      description: Closed list audit/v7/audit.json placement_kinds.
       type: string
       x-audit-list: placement_kinds
       enum:
@@ -2927,7 +3036,7 @@ components:
         - affiliate
 
     FeedbackTopic:
-      description: Closed list audit/v6/audit.json feedback_topics.
+      description: Closed list audit/v7/audit.json feedback_topics.
       type: string
       x-audit-list: feedback_topics
       enum:
@@ -2937,7 +3046,7 @@ components:
         - other
 
     SettingId:
-      description: Closed list audit/v6/audit.json settings, the plausibility thresholds the operator may change.
+      description: Closed list audit/v7/audit.json settings, the plausibility thresholds the operator may change.
       type: string
       x-audit-list: settings
       enum:
@@ -2949,7 +3058,7 @@ components:
         - straight_lining_min_brews
 
     Counts:
-      description: Non-negative whole numbers by closed key (audit/v6/audit.json count_keys); every key is optional.
+      description: Non-negative whole numbers by closed key (audit/v7/audit.json count_keys); every key is optional.
       type: object
       additionalProperties: false
       x-audit-keys: count_keys
@@ -3319,7 +3428,7 @@ components:
           description: The linked roaster after the change; absent after an unlink.
           $ref: '#/components/schemas/Id'
         to_revision:
-          description: The revision a curated entry would have after the write.
+          description: The revision a curated entry would have after the write; for a tutorial publish, and a picture withdrawal that changes the published state (since 0.11.0), the revision the method would have.
           $ref: '#/components/schemas/Revision'
         bag_count:
           description: 'Analysis dry run: the whole bags this run would read (items_affected is the same number).'
@@ -3345,10 +3454,10 @@ components:
           description: 'Tutorial publish dry run: the step texts that differ from the published state (or the seed), counted per language. Counts only, never text.'
           $ref: '#/components/schemas/Counter'
         photos_changed:
-          description: 'Tutorial publish dry run: the step photos that differ.'
+          description: 'Tutorial publish dry run: the step photos that differ. Picture withdrawal dry run (since 0.11.0): the published steps that lose the picture.'
           $ref: '#/components/schemas/Counter'
         heroes_changed:
-          description: 'Tutorial publish dry run: 1 if the hero picture differs, else 0.'
+          description: 'Tutorial publish dry run: 1 if the hero picture differs, else 0. Picture withdrawal dry run (since 0.11.0): 1 if the published hero is the picture, else 0.'
           $ref: '#/components/schemas/Counter'
 
     DryRun:
@@ -4300,7 +4409,7 @@ components:
     # ---- Shop capture (ADR 0088, M11-T3, M11-T25) ----
 
     ShopKind:
-      description: Closed list audit/v6/audit.json shop_kinds. The kind of shop; never a name, address or place.
+      description: Closed list audit/v7/audit.json shop_kinds. The kind of shop; never a name, address or place.
       type: string
       x-audit-list: shop_kinds
       enum:
@@ -4659,7 +4768,7 @@ components:
           $ref: '#/components/schemas/ConfirmationId'
 
     ChainId:
-      description: Closed list audit/v6/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
+      description: Closed list audit/v7/audit.json chains (ADR 0088 addendum 5). A chain, never a shop name or place.
       type: string
       x-audit-list: chains
       enum:
@@ -5057,6 +5166,26 @@ components:
 
     TutorialPublicationConfirmed:
       description: Publish the draft of the method named in the path. With the dry run's confirmation_id.
+      type: object
+      additionalProperties: false
+      required: [expected_revision, confirmation_id]
+      properties:
+        expected_revision:
+          $ref: '#/components/schemas/TutorialRevision'
+        confirmation_id:
+          $ref: '#/components/schemas/ConfirmationId'
+
+    TutorialWithdrawal:
+      description: Withdraw the published picture named in the path (M10-T26a).
+      type: object
+      additionalProperties: false
+      required: [expected_revision]
+      properties:
+        expected_revision:
+          $ref: '#/components/schemas/TutorialRevision'
+
+    TutorialWithdrawalConfirmed:
+      description: Withdraw the published picture named in the path. With the dry run's confirmation_id.
       type: object
       additionalProperties: false
       required: [expected_revision, confirmation_id]

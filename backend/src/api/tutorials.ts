@@ -92,7 +92,9 @@ function looksLikeJpeg(bytes: Uint8Array): boolean {
  * pointer is read before the bucket, and the one object read is `tutorial/<id>.jpg`.
  *
  * A picture that a later revision no longer references keeps its pointer and keeps answering: the id names one picture forever
- * and the objects are never deleted (ADR 0092 point 5), so the answer can be cached without end like `/catalogue_images`.
+ * and the objects are never deleted (ADR 0092 point 5), so the answer can be cached without end like `/catalogue_images`. Only
+ * the operator's withdrawal (M10-T26a) deletes the pointer; from then on the id is 404 here, and GET /tutorials no longer names
+ * it, under a new revision. A phone that already cached the bytes keeps them until it drops its cache (immutable cache).
  *
  * 404 as well while the tutorials switch is off (the take-down path: nothing is served), and without a usable PHOTO_BUCKET. The
  * headers are those of `/catalogue_images`: `private` because the request carries a token, `immutable` because an id names one
