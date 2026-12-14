@@ -4,7 +4,7 @@
 // model call and without a credit charged), the answer, the credits, the brake, the log line and
 // the profile flags.
 import { describe, expect, it } from 'vitest';
-import { createCoachApi } from '../../src/coach/api.ts';
+import { createCoachApi, modelDeadlineMs } from '../../src/coach/api.ts';
 import type { CoachDependencies, CoachLogEntry } from '../../src/coach/api.ts';
 import type { CoachConfig } from '../../src/coach/config.ts';
 import { CoachModelError } from '../../src/coach/model-client.ts';
@@ -397,6 +397,70 @@ describe('POST /coach/explanations: the answer and the credits', () => {
     expect(CoachStatusSchema.parse((await w.status(BOB_SUB)).body).credits_left_this_month).toBe(500);
     expect(w.table.partition(userPk(verifiedUserId(BOB_SUB)))).toHaveLength(0);
     expect((await w.post(espressoRequest(), BOB_SUB)).status).toBe(200);
+  });
+});
+
+describe('the model deadline counts from the start of the request (slow work before the call)', () => {
+  function slowWorld(preWorkMs: number): { api: ReturnType<typeof createCoachApi>; model: FakeModel; table: FakeTable; deadlines: number[] } {
+    const table = new FakeTable();
+    const store = new FakeStore();
+    profile(store, ALICE_SUB, 'paid');
+    const model = new FakeModel();
+    const config = testConfig();
+    let clock = 0;
+    const deadlines: number[] = [];
+    // The profile read takes `preWorkMs` (a cold read, a slow table).
+    const profiles = {
+      getProfileRecord: async (user: Parameters<FakeStore['getProfileRecord']>[0]) => {
+        clock += preWorkMs;
+        return store.getProfileRecord(user);
+      },
+    };
+    const api = createCoachApi({
+      coach: { config, enabled: () => Promise.resolve(true), store: new CoachRepository({ client: table.client, tableName: 'cupmark-test-main', config, sleep: () => Promise.resolve() }), model },
+      profiles,
+      now: () => T0,
+      clock: () => clock,
+      deadlineSignal: (ms) => {
+        deadlines.push(ms);
+        return new AbortController().signal;
+      },
+      log: () => undefined,
+    });
+    return { api, model, table, deadlines };
+  }
+
+  it('without delay the model gets the configured model timeout', async () => {
+    const w = slowWorld(0);
+    expect((await w.api(apiEvent('POST', '/coach/explanations', { json: espressoRequest() }))).statusCode).toBe(200);
+    expect(w.deadlines).toEqual([20_000]);
+  });
+
+  it('after 15 seconds of work the model gets only what is left before the API timeout (29 s - 1 s margin - 15 s)', async () => {
+    const w = slowWorld(15_000);
+    expect((await w.api(apiEvent('POST', '/coach/explanations', { json: espressoRequest() }))).statusCode).toBe(200);
+    expect(w.deadlines).toEqual([13_000]);
+  });
+
+  it('with too little time left the model is not called and the reservation is given back everywhere', async () => {
+    const w = slowWorld(27_000);
+    const result = await w.api(apiEvent('POST', '/coach/explanations', { json: espressoRequest() }));
+    expect(result.statusCode).toBe(502);
+    expect(JSON.parse(result.body ?? '{}')).toEqual({ code: 'unusable_answer' });
+    expect(w.model.calls).toHaveLength(0);
+    expect(w.table.get(userPk(ALICE), 'COACH#STATE')).toMatchObject({ monthUnits: 0, dayUnits: 0 });
+    expect(w.table.get(userPk(ALICE), 'COACH#STATE')?.lock).toBeUndefined();
+    expect(w.table.get('COACH_SPEND#2026-12', 'META')?.spendNano).toBe(0);
+    expect(w.table.get('COACH_BRAKE', 'META')).toBeUndefined();
+  });
+
+  it('the deadline rule', () => {
+    const config = testConfig();
+    expect(modelDeadlineMs(config, 0)).toBe(20_000);
+    expect(modelDeadlineMs(config, 8_000)).toBe(20_000);
+    expect(modelDeadlineMs(config, 9_000)).toBe(19_000);
+    expect(modelDeadlineMs(config, 26_000)).toBe(2_000);
+    expect(modelDeadlineMs(config, 26_001)).toBeUndefined();
   });
 });
 

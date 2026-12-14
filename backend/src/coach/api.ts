@@ -13,7 +13,9 @@
 //     method rules and the dial-in rules; then the fixed prompt is built (400 on any failure);
 //  7. to 11. the lock and spacing (busy), the 3-minute window, the day limit, the month allowance and
 //     the global cap (not_available), checked and reserved by the store in that order.
-// Then the model is called once with its own deadline, the answer form is checked, and the
+// Then the model is called once with its own deadline (the model timeout, cut so that the call ends
+// before the API's timeout counted from the start of the request; with too little time left no call
+// is made and the reservation is given back), the answer form is checked, and the
 // reservation settled: a charged answer at its real units; a failed, timed-out or dropped call is
 // released from the person's month and counted for the brake (failures only).
 //
@@ -33,7 +35,7 @@ import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
 import { checkAnswer } from './answer.ts';
 import type { AnswerRule } from './answer.ts';
-import { UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
+import { MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
 import type { CoachConfig } from './config.ts';
 import { changesAllowed } from './dialin.ts';
 import { globalWarning } from './limits.ts';
@@ -87,7 +89,8 @@ const STATUS_OF: Readonly<Record<CoachErrorCode, number>> = {
   not_available: 503,
 };
 
-function refused(code: CoachErrorCode, retryAfterSeconds?: number, log: Omit<CoachLog, 'outcome'> = {}): CoachOutcome {
+/** A CoachError answer; the log's outcome is the code unless `log` names another. */
+function refused(code: CoachErrorCode, retryAfterSeconds?: number, log: Partial<CoachLog> = {}): CoachOutcome {
   return {
     result: json(STATUS_OF[code], { code, ...(retryAfterSeconds === undefined ? {} : { retry_after_seconds: retryAfterSeconds }) }),
     coach: { outcome: code, ...log },
@@ -120,8 +123,23 @@ function errorName(error: unknown): string {
 
 export interface CoachRequestOptions {
   readonly now?: () => Date;
-  /** A monotonic clock in milliseconds, for the duration; for tests. */
+  /** A monotonic clock in milliseconds, for the duration and the deadline; for tests. */
   readonly clock?: () => number;
+  /** The signal that fires after `ms`; for tests. Default AbortSignal.timeout. */
+  readonly deadlineSignal?: (ms: number) => AbortSignal;
+}
+
+/**
+ * The model call's deadline: the configured model timeout, but never past the API's timeout counted
+ * from the start of the request, less the margin the settlement needs. Undefined when less than
+ * MIN_MODEL_CALL_MS is left: then the model is not called at all (slow work before it, such as a cold
+ * switch read or a reservation that raced, must not let the call outlive the API, which would charge
+ * the person for an answer that never reaches the app).
+ */
+export function modelDeadlineMs(config: Pick<CoachConfig, 'modelTimeoutMs' | 'apiTimeoutMs'>, elapsedMs: number): number | undefined {
+  const left = config.apiTimeoutMs - MODEL_DEADLINE_MARGIN_MS - elapsedMs;
+  const deadline = Math.min(config.modelTimeoutMs, left);
+  return deadline < MIN_MODEL_CALL_MS ? undefined : Math.floor(deadline);
 }
 
 /** Runs `settle` and swallows its failure: the lock expires by itself and is then closed like a failed call. */
@@ -181,10 +199,16 @@ export async function postCoachExplanation(deps: CoachDependencies | undefined, 
   }
   const warning = globalWarning(reservation.spendNano, config) ? ({ spend_warning: true } as const) : {};
 
-  // The one model call, with its own deadline below the API's.
+  // The one model call, with its own deadline below the API's, counted from the start of the request.
+  const deadline = modelDeadlineMs(config, elapsed());
+  if (deadline === undefined) {
+    // No call is made, so nothing is billed: the reservation is given back everywhere (month, windows, global spend).
+    await settleQuietly(() => deps.store.settle(user, reservation, { kind: 'charged', units: 0 }, { inputTokens: 0, outputTokens: 0 }, nowOf()));
+    return refused('unusable_answer', undefined, { outcome: 'no_time_left', duration_ms: elapsed() });
+  }
   let response: CoachModelResponse;
   try {
-    response = await deps.model.explain({ ...prompt, signal: AbortSignal.timeout(config.modelTimeoutMs) });
+    response = await deps.model.explain({ ...prompt, signal: (options.deadlineSignal ?? ((ms: number): AbortSignal => AbortSignal.timeout(ms)))(deadline) });
   } catch (error) {
     const kind: ModelFailureKind = error instanceof CoachModelError ? error.kind : 'error';
     try {

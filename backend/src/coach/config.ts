@@ -27,6 +27,8 @@ export const UNITS_PER_CREDIT = 1000;
 export const HTTP_API_TIMEOUT_LIMIT_MS = 30_000;
 /** The model call's deadline must end at least this long before the API's. */
 export const MODEL_DEADLINE_MARGIN_MS = 1000;
+/** The shortest model call worth starting; with less time left before the API's timeout no call is made. */
+export const MIN_MODEL_CALL_MS = 2000;
 /** 1 US cent in nano-USD: money is counted in whole nano-USD, so a price per token is a whole number. */
 export const NANO_USD_PER_CENT = 10_000_000;
 
