@@ -10627,7 +10627,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - note (done, 2026-12-14): `site-sync.sh prod --allow-drafts` leaves out any of privacy, terms, de/privacy and de/terms that still carries a marker (owner, 2026-12-14: the imprint and de/impressum must stay live, so they go up with the override like other drafts and keep their links), prints them under "NOT PUBLISHED", removes the menu/footer links to them from the uploaded copy (the repo files are untouched) and turns the "Read the privacy page" button into the existing greyed "coming soon" / "bald verfügbar" button; no new wording. The sync deletes a legal page published earlier. A visitor on prod sees the home, tester, offers, imprint and sources pages (and German versions) with no Privacy or Terms entries (Imprint stays in the footer); the privacy button on the home pages is greyed; direct addresses of privacy and terms answer 404. `scripts/smoke/site.sh` prints that these pages are checked only when published, accepts 404 for privacy and terms (200 plus headers if one is up) and requires 200 for the imprint. Tests in `scripts/site-sync.test.mjs` and `scripts/site-smoke.test.mjs`.
 
 ### M19-T14 iOS: test-only code behind `#if DEBUG`, view tasks as `.task`
-- status: needs-mac-verification
+- status: done
 - owner: ios-engineer
 - batch: q-ios-1 (T14 to T16), one Mac run
 - depends: none
@@ -10637,7 +10637,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The `Task {}` at ShelfScreen line 700 becomes a `.task(id:)` or `.task` modifier with the same behaviour; no other `Task {}` in the file is touched; unit tests and the smoke set pass. A What's new entry (quiet-path rule of `check-whats-new.mjs` applies if no visible change).
 
 ### M19-T15 iOS: coalesce Home reloads
-- status: needs-mac-verification
+- status: done
 - owner: ios-engineer
 - batch: q-ios-1
 - depends: none
@@ -10648,7 +10648,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - note: the outbox-only point was not done, because Home shows outbox state (bean questions, pending states, sync issues); every save counts.
 
 ### M19-T16 iOS: accessibility findings of 2026-12-14
-- status: needs-mac-verification
+- status: done
 - owner: ios-engineer
 - batch: q-ios-1
 - depends: none
