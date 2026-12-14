@@ -4,6 +4,7 @@
 - Date: 2026-11-29
 - Decided by: owner (price, what is paid, trial wish); lead (trial mechanism, ADR 0014); no cloud cost beyond M4's own estimate
 - 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
+- 2026-12-08: price superseded by [ADR 0077](0077-prices-3-99-a-month-29-99-a-year.md): 3.99 EUR a month and 29.99 EUR a year. The text below is unchanged.
 
 ## Context
 

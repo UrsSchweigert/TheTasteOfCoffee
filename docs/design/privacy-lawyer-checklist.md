@@ -33,7 +33,7 @@ Terms of use:
 - Apple's cancellation rule ("cancel before renewal; Apple's rules say how long before"): generic Apple practice, not in a document.
 - "Refunds are decided by Apple": ADR 0046 only says refunds and revocations arrive as signed payloads.
 - Leaving ratings that break the fair use rule out of the community numbers: no document defines a process; the owner has not decided other remedies (TODO on the page).
-- No prices are stated on purpose: the prices are marked as an assumption in docs/03 and the app reads them from StoreKit.
+- No prices are stated on purpose: the prices are decided (3.99 EUR a month, 29.99 EUR a year; ADR 0077), can change in App Store Connect, and the app reads them from StoreKit.
 
 ## 3. Contradictions and open points between the pages and other documents
 

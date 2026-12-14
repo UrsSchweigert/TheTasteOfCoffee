@@ -42,7 +42,7 @@ Coffee feedback is prose and stars. It cannot be compared across people, it igno
 | Best method and top recipes per bean | No | Yes |
 | Rankings and filters (origin, process, roast level) | No | Yes |
 | AI coach: explains the dial-in advice (ADR 0078; built dark) | No | Yes (paid and trial; 500 coaching credits a month, 150 in the trial) |
-| Suggested price | 0 | 2.99 EUR a month or 19.99 EUR a year (assumption) |
+| Price | 0 | 3.99 EUR a month or 29.99 EUR a year (owner, 2026-12-08, ADR 0077) |
 
 ## Success metrics
 
