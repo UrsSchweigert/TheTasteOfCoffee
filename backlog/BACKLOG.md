@@ -10689,7 +10689,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - notes (2026-12-14): contract 0.39.0, `contracts/free-text-exceptions.json`, `contracts/lib/free-text-register.mjs`. Found in the contracts but not in the prose of invariant 1: the curated name and maker (ADR 0060, 0069), published curated text, Open Food Facts text (ADR 0005) and CoffeeDB text (ADR 0053); the nine exceptions of the prose are all in the register. Found in the prose but in no contract yet: ADR 0084 (coupon code, editorial list text) and ADR 0093 (deal shop name, title, short text); both are `planned`. Markers by contract: pack_reading and the typed tutorial text are admin only; the coach answer is app only (the admin session review of ADR 0078 is not in a contract yet); the other sources are in both where the admin shows them.
 
 ### M19-T20 Scripts: `check-no-free-text.sh` reads the register; invariant 1 wording proposal
-- status: todo
+- status: done (owner yes 2026-12-14; CLAUDE.md invariant 1 updated in the same pull request)
 - owner: infra-engineer
 - batch: q-freetext (T19, T20)
 - depends: M19-T19
@@ -10698,6 +10698,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - `scripts/check-no-free-text.sh` reads the Swift files and screens named in the register for the allowed text inputs and fails on any text control outside them (same results as today on the current tree; `scripts/check-no-free-text.test.mjs` is extended: an extra `TextField` in a new file fails, one in a registered file passes), and it prints the register ids it allowed.
   - `docs/design/claude-md-proposed-changes.md` gets the exact new text of invariant 1: a short sentence plus "the full list is `contracts/free-text-exceptions.json`", with no exception dropped (a test compares the ADR numbers named in the proposal with the register).
+- note (built 2026-12-14): `scripts/lib-free-text-allowed.mjs` reads the register for `scripts/check-no-free-text.sh`, which prints the ids allowed. The register `files` now name exact Swift files (not folders, to keep the one-file rule of today) and a new optional `ios_controls` field says TextField only or TextField and TextEditor (schema and README updated). Same result as before on the current tree (ios ok, both lints ok). The proposed invariant 1 text is section 5 of `docs/design/claude-md-proposed-changes.md`; the CLAUDE.md edit stays with the lead after the owner's yes.
 
 ### M19-T21 Backend: a `RATED#<beanId>` marker for the rated-brew check
 - status: done
