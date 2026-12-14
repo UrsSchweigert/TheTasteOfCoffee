@@ -49,6 +49,26 @@ export const ADMIN_GROUP_NAME = 'admins';
 /** Exactly the DynamoDB actions of backend/src/repository/admin-repository.ts (reads only). */
 export const ADMIN_READ_TABLE_ACTIONS = ['dynamodb:GetItem', 'dynamodb:Query'] as const;
 export const ADMIN_READ_INDEX_ACTIONS = ['dynamodb:Query'] as const;
+/**
+ * The partition-key prefixes the admin read role may touch on the table (`dynamodb:LeadingKeys`, M19-T31; docs/05, IAM).
+ * Derived from the key builders of the handler's read modules by test/admin-leading-keys.test.ts, which fails when this
+ * list and the code disagree. The index statement has no such condition (the key is that of the index).
+ */
+export const ADMIN_READ_LEADING_KEYS: readonly string[] = [
+  'AUDIT#*',
+  'AUDIT_SUBJECT#*',
+  'BARCODE#*',
+  'BEAN#*',
+  'CONFIG#*',
+  'CONTRIBUTION#*',
+  'CURATED_ENTRIES*',
+  'CURATED_MAKERS*',
+  'DELETED#*',
+  'MODERATED_BEANS*',
+  'PLACEMENT#*',
+  'TUTORIAL_UPLOAD#*',
+  'USER#*',
+];
 /** The one S3 action of the admin read role (ADR 0092 point 5; docs/05): a read of one object, on `tutorial/*` only. */
 export const ADMIN_READ_PHOTO_ACTIONS = ['s3:GetObject'] as const;
 
@@ -196,7 +216,13 @@ export class CupmarkAdmin extends Construct {
         PHOTO_BUCKET: data.photoBucket.bucketName,
       },
       statements: [
-        new iam.PolicyStatement({ sid: 'Table', actions: [...ADMIN_READ_TABLE_ACTIONS], resources: [tableArn] }),
+        new iam.PolicyStatement({
+          sid: 'Table',
+          actions: [...ADMIN_READ_TABLE_ACTIONS],
+          resources: [tableArn],
+          // M19-T31: only the partitions this function reads (the other roles follow later, role by role).
+          conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...ADMIN_READ_LEADING_KEYS] } },
+        }),
         // The operator previews a draft tutorial photo through GET /admin/photos/{photo_id} (ADR 0092 point 5): read one
         // object of the tutorial prefix. No other prefix, no list, no write, no delete.
         new iam.PolicyStatement({

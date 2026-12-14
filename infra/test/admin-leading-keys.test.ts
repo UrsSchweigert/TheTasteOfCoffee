@@ -1,0 +1,109 @@
+// M19-T31: the admin read role's table statement carries a `dynamodb:LeadingKeys` condition, and the list in it is
+// checked against the code. The key prefixes come from the key builders (backend/src/repository/keys.ts) of the
+// modules the handler uses to read: the repository and store files that backend/src/handlers/admin-read.ts imports
+// itself. The handler's bundle also reaches other files that use key builders (shared helpers, the barrel
+// repository/index.ts); each of them is listed in NOT_READ with a reason, so a new one fails until a human decides.
+import { Template } from 'aws-cdk-lib/assertions';
+import { describe, expect, it } from 'vitest';
+import { ADMIN_READ_LEADING_KEYS } from '../src/admin.ts';
+import { STAGES } from '../src/config.ts';
+import { testApp } from './helpers.ts';
+import { keyPrefixesUsedBy, reachableSourceFiles, sourceText } from './sdk-commands.ts';
+
+const HANDLER = 'src/handlers/admin-read.ts';
+const KEYS = 'src/repository/keys.ts';
+
+/** Reachable files that use key builders but are not read modules of this handler. One reason each. */
+const NOT_READ: Readonly<Record<string, string>> = {
+  'src/repository/repository.ts': 'the handler imports item schemas and helpers from it (BeanItem, StoredSubscriptionSchema); its repository class is not constructed here',
+  'src/repository/admin-write-repository.ts': 'reached through the repository/index.ts barrel; the write repository is built by no read route (M4-T37 routes get their own function)',
+  'src/repository/audit-repository.ts': 'reached through the repository/index.ts barrel; the admin read store has its own audit queries',
+  'src/repository/coach-repository.ts': 'reached through the repository/index.ts barrel; the coach is not served by this function',
+  'src/repository/subscription-repository.ts': 'reached through the repository/index.ts barrel; the admin read store reads the subscription items itself',
+  'src/repository/validation-repository.ts': 'reached through the repository/index.ts barrel; validation marks are written by the nightly job',
+};
+
+/** The relative imports of a source file, as paths relative to backend/. */
+function directImports(file: string): string[] {
+  const dir = file.slice(0, file.lastIndexOf('/'));
+  const found: string[] = [];
+  for (const m of sourceText(file).matchAll(/^\s*(?:import|export)\s[^;]*?from\s+'(\.[^']+)'/gms)) {
+    const parts = `${dir}/${m[1] ?? ''}`.split('/');
+    const out: string[] = [];
+    for (const p of parts) {
+      if (p === '..') out.pop();
+      else if (p !== '.') out.push(p);
+    }
+    found.push(out.join('/'));
+  }
+  return found;
+}
+
+async function classify(): Promise<{ read: string[]; other: string[] }> {
+  const reachable = (await reachableSourceFiles('admin-read')).filter((f) => f !== KEYS);
+  const users = reachable.filter((f) => /from\s+'[^']*\/keys\.ts'|from\s+'\.\/keys\.ts'/.test(sourceText(f)));
+  const imported = new Set(directImports(HANDLER));
+  return { read: users.filter((f) => imported.has(f)), other: users.filter((f) => !imported.has(f)) };
+}
+
+describe('the admin read role and the key prefixes of its code', () => {
+  it('has a read module for the table, and every other reachable key user is listed with a reason', async () => {
+    const { read, other } = await classify();
+    expect(read.sort()).toEqual([
+      'src/repository/admin-repository.ts',
+      'src/repository/curated-store.ts',
+      'src/repository/tutorial-photo-read.ts',
+      'src/repository/unverified-beans-read.ts',
+    ]);
+    expect(other.sort()).toEqual(Object.keys(NOT_READ).sort());
+    for (const reason of Object.values(NOT_READ)) expect(reason.length).toBeGreaterThan(20);
+  }, 60_000);
+
+  it('lists in ADMIN_READ_LEADING_KEYS exactly the partition-key prefixes of the read modules', async () => {
+    const { read } = await classify();
+    const derived = keyPrefixesUsedBy(read);
+    // A partition key built inline (a literal, not a key builder) would be invisible to the derivation.
+    expect(derived.rawPkLiterals).toEqual([]);
+    expect([...ADMIN_READ_LEADING_KEYS]).toEqual(derived.prefixes);
+  }, 60_000);
+
+  it('lists wildcard patterns without duplicates, and none of the gsi1 partitions', () => {
+    expect([...ADMIN_READ_LEADING_KEYS].every((p) => p.endsWith('*'))).toBe(true);
+    expect(new Set(ADMIN_READ_LEADING_KEYS).size).toBe(ADMIN_READ_LEADING_KEYS.length);
+    // The review queue and the feedback list are read through gsi1, not through the table statement.
+    expect(ADMIN_READ_LEADING_KEYS).not.toContain('REVIEW#*');
+    expect(ADMIN_READ_LEADING_KEYS).not.toContain('FEEDBACK#*');
+  });
+});
+
+describe.each(STAGES)('stage %s: the synthesised role', (stage) => {
+  const core = testApp({ context: { stage } }).stages[0]?.core;
+  if (core === undefined) throw new Error(`stage ${stage} missing`);
+  interface Stmt { Sid?: string; Action: string | string[]; Condition?: unknown }
+  const roles = Object.values(
+    (Template.fromStack(core).toJSON() as { Resources: Record<string, { Type: string; Properties: { RoleName?: string; Policies?: { PolicyDocument: { Statement: Stmt[] } }[] } }> }).Resources,
+  ).filter((r) => r.Type === 'AWS::IAM::Role');
+  const statementsOf = (name: string): Stmt[] =>
+    (roles.find((r) => r.Properties.RoleName === name)?.Properties.Policies ?? []).flatMap((p) => p.PolicyDocument.Statement);
+
+  it('carries ForAllValues:StringLike on dynamodb:LeadingKeys on the Table statement of admin-read', () => {
+    const table = statementsOf(`cupmark-${stage}-admin-read`).find((s) => s.Sid === 'Table');
+    expect(table?.Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [...ADMIN_READ_LEADING_KEYS] } });
+  });
+
+  it('keeps the index statement of admin-read as it was (the key of an index is not a table key)', () => {
+    const index = statementsOf(`cupmark-${stage}-admin-read`).find((s) => s.Sid === 'FeedbackIndex');
+    expect(index?.Action).toBe('dynamodb:Query');
+    expect(index?.Condition).toBeUndefined();
+  });
+
+  it('changes no other role: no other function role has a LeadingKeys condition except the ones that had it before', () => {
+    const withCondition = roles
+      .filter((r) => (r.Properties.Policies ?? []).some((p) => p.PolicyDocument.Statement.some((s) => JSON.stringify(s.Condition ?? '').includes('dynamodb:LeadingKeys'))))
+      .map((r) => r.Properties.RoleName)
+      .sort();
+    expect(withCondition).toEqual(
+      [`cupmark-${stage}-admin-read`, `cupmark-${stage}-nightly-aggregates`, ...(stage === 'dev' ? [`cupmark-${stage}-highlight-daily`] : [])].sort(),
+    );
+  });
+});

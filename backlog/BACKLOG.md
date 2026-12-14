@@ -10790,7 +10790,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Prod throttle rate, burst and the API function's concurrency come from `config.ts` with new values chosen with the owner (recommended start: rate 50, burst 100, concurrency 20, ESTIMATE) and a note of the worst case cost in docs/06 (no provisioned concurrency, invariant 5); a test pins the values; the 429 alarm of M19-T10 is on in prod. No deploy by this task.
 
 ### M19-T30 Infra: IAM test from the code instead of a hand-copied list
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: q-infra-1 (T30 to T33)
 - depends: none
@@ -10799,7 +10799,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A test finds the AWS SDK commands each Lambda handler can reach (static scan of the bundle entry's import graph for `*Command` classes, per function) and compares them with the actions of that function's role in the synthesised template; it fails on a command without an action and on an action without a command (an allowlist with a reason per exception). Pictures and tutorials-read are covered. The old hand list is deleted.
 
 ### M19-T31 Infra: `dynamodb:LeadingKeys` on the admin read role
-- status: todo
+- status: done (code and tests; the dev deploy and the admin smoke test by the lead are still to run, result to be noted here)
 - owner: infra-engineer
 - batch: q-infra-1
 - depends: M19-T30
@@ -11352,3 +11352,23 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: review of M19-T24
 - acceptance:
   - `contracts/openapi.yaml` lists a 503 (no body) for `postPlacementEvents`: a counter write that still conflicted after the repository's attempts, and an invalid placement cap setting (already answered 503 today); generated schemas and docs agree.
+
+### M19-T90 Infra: drop the tutorial switch from the admin-tutorials role
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M19-T30
+- implements: finding of the review of M19-T30 (the IAM test from code): `cupmark-<stage>-admin-tutorials` has `ssm:GetParameter` and the `TUTORIALS_SWITCH_PARAMETER` variable, but its bundle has no SSM client; only `tutorials-read` reads the switch (ADR 0092 point 9: the admin routes work whatever the switch says)
+- acceptance:
+  - `switchReadStatement` and the `TUTORIALS_SWITCH_PARAMETER` variable are removed from the admin-tutorials function (`infra/src/tutorials.ts`); the entry in `infra/test/iam-from-code.test.ts` that allowlists it is removed; `admin-tutorials.test.ts` pins that no SSM action is granted; `tutorials-read` keeps its grant; docs/05 ("Tutorials infrastructure") says only tutorials-read gets the switch. `npm test` and `cdk synth` pass; the lead deploys dev after merge and opens the admin tutorials page once.
+
+### M19-T91 Ops: smoke the admin read routes and the admin photo store after the dev deploy of M19-T31
+- status: todo
+- owner: lead
+- batch: alone (needs a dev deploy)
+- depends: M19-T31
+- needs: a dev deploy of the merged M19-T31 (ADR 0054); the admin page or admin token
+- implements: review of M19-T31 (the admin-read role now has a `dynamodb:LeadingKeys` condition; a missed prefix would be AccessDenied)
+- acceptance:
+  - Each admin read route answers 200 (or 404 for an unknown id) and `cupmark-dev-admin-read` logs show no AccessDenied: placements, placement_counters, feedback, subscriptions and data_requests (a live and a deleted account), rebuild_status, audit, proposals, moderated_beans, thresholds, contributions, unverified_beans (with one bean in the queue), curated_makers, curated_entries, photos (a tutorial photo, and a contribution or label photo). The result is written into M19-T31.
+  - Open question to settle with that photo test: `GET /admin/photos/{id}` serves contribution, label and curated photos from `contributions/`, `labels/` and `catalogue/`, while the admin-read role has `s3:GetObject` only on `tutorial/*` (`infra/src/admin.ts` around line 226); if those kinds answer 500, open a separate infra task to grant the exact prefixes.
