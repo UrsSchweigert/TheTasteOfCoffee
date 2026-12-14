@@ -36,8 +36,10 @@ struct DrawerWoodBackground: View {
                     Image(decorative: Theme.Art.drawerWood)
                         .resizable()
                         .scaledToFill()
+                        .allowsHitTesting(false)
                 }
                 .clipped()
+                .allowsHitTesting(false)
             // The floor: the title screen's marble inside the frame.
             MarbleBackground()
                 .clipShape(RoundedRectangle(cornerRadius: Theme.Drawer.floorCornerRadius, style: .continuous))
