@@ -9338,7 +9338,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - The addendum ends with "proceed" or "stop, owner asked". The cost lines of ADR 0078 are recalculated with the verified price. Nothing is invoked or changed in AWS.
 
 ### M15-T2 Docs: specification, design, tiers and cost estimate
-- status: todo
+- status: done (2026-12-14; docs/03 tiers row, docs/04 "AI coach", docs/05 "The coach function" with the three coach items and the planned session record in the data model, docs/06 "AI coach (ESTIMATE)"; numbers from ADR 0078 and `backend/src/coach/config.ts`)
 - owner: planner
 - batch: alone (docs)
 - depends: M15-T1, M15-T3, M12-T17
