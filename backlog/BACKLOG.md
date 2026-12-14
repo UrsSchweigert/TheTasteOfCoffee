@@ -10701,7 +10701,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - note (built 2026-12-14): `scripts/lib-free-text-allowed.mjs` reads the register for `scripts/check-no-free-text.sh`, which prints the ids allowed. The register `files` now name exact Swift files (not folders, to keep the one-file rule of today) and a new optional `ios_controls` field says TextField only or TextField and TextEditor (schema and README updated). Same result as before on the current tree (ios ok, both lints ok). The proposed invariant 1 text is section 5 of `docs/design/claude-md-proposed-changes.md`; the CLAUDE.md edit stays with the lead after the owner's yes.
 
 ### M19-T21 Backend: a `RATED#<beanId>` marker for the rated-brew check
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-backend-1 (T21 to T26)
 - depends: none
@@ -10731,11 +10731,12 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A test with 20,000 generated brews proves the peak retained brews never exceed one page per segment (a counter in the test double); the handler still logs the share of the timeout it used.
 
 ### M19-T24 Backend: the per-placement counter does not end in a 500
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-backend-1
 - depends: none
 - implements: assessment C9 (counter items near `repository.ts` line 1519 conflict under load after 3 attempts and answer 500; the line was not found at that place on 2026-12-14, the task finds the code through `placementCounterKey`)
+- note: after exhaustion the route answers 503, which `contracts/openapi.yaml` does not list for `postPlacementEvents` yet; M19-T87 documents it.
 - acceptance:
   - Under concurrent increments the counter either succeeds (more attempts with jitter, or an atomic `ADD` update instead of read-modify-write) or the request is answered without error because a lost count of an event is acceptable only if docs/05 says so; the task states which and why. A test with a fake store that forces ten conflicts in a row shows no 500 and a correct total; invariant 4 counts are unchanged.
 
@@ -11321,3 +11322,12 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: owner decision 2026-12-14
 - acceptance:
   - The full UI suite is green on the merged `main`; the result and the time are noted here and in `docs/design/quality-plan-2026-12.md`; a failure becomes a GitHub issue and a fix task before any build is requested.
+
+### M19-T87 Contract: document 503 on postPlacementEvents (conflict exhaustion and invalid cap config)
+- status: todo
+- owner: contract-keeper
+- batch: alone (contract)
+- depends: none
+- implements: review of M19-T24
+- acceptance:
+  - `contracts/openapi.yaml` lists a 503 (no body) for `postPlacementEvents`: a counter write that still conflicted after the repository's attempts, and an invalid placement cap setting (already answered 503 today); generated schemas and docs agree.
