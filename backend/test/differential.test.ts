@@ -289,6 +289,9 @@ const FIXTURES: [Name, unknown][] = [
   ['RecipePage', validRecipePage()],
 ];
 
+/** Every one-step mutation of a fixture runs through ajv and zod: the big pages take 5 s on a slow CI runner (flaked twice on 2026-12-14). */
+const DIFFERENTIAL_TIMEOUT_MS = 60_000;
+
 describe('generated zod schemas match the JSON Schema of the contract', () => {
   it('compiles every component in ajv', () => {
     for (const name of Object.keys(componentSchemas)) expect(ajv.getSchema(`cupmark:contract#/$defs/${name}`)).toBeDefined();
@@ -313,7 +316,7 @@ describe('generated zod schemas match the JSON Schema of the contract', () => {
     expect(checked).toBeGreaterThan(1000);
     expect(accepted).toBeGreaterThan(0);
     expect(accepted).toBeLessThan(checked);
-  });
+  }, DIFFERENTIAL_TIMEOUT_MS);
 
   it.each(Object.keys(componentSchemas) as Name[])('%s: every pool value agrees', (name) => {
     for (const value of POOL) {
