@@ -82,7 +82,9 @@ struct StatisticsScreen: View {
         .onAppear {
             model.reload()
         }
-        .task {
+        // Read again when the plans close, so a purchase from the locked line opens the coffee year at once.
+        .task(id: isShowingPaywall) {
+            guard !isShowingPaywall else { return }
             entitlement = await entitlementProvider?.current() ?? .free
         }
         .sheet(isPresented: $isShowingPaywall) {
@@ -307,7 +309,7 @@ struct StatisticsScreen: View {
                 .accessibilityIdentifier("statistics-coffee-year")
             } else {
                 Button {
-                    isShowingPaywall = true
+                    openLockedCoffeeYear()
                 } label: {
                     Label {
                         Text(L10n.coffeeYearLocked)
@@ -327,6 +329,18 @@ struct StatisticsScreen: View {
             ThemeFormHeader(title: L10n.coffeeYearTitle)
         }
         .cardRow()
+    }
+
+    /// The locked line: the entitlement is read again first, so a subscriber who taps before it was known is not shown the
+    /// plans; the line then turns into the link.
+    private func openLockedCoffeeYear() {
+        Task {
+            let current = await entitlementProvider?.current() ?? .free
+            entitlement = current
+            if !current.canAddOrEditPaidContent() {
+                isShowingPaywall = true
+            }
+        }
     }
 
     // MARK: - Rows
