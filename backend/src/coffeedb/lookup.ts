@@ -49,6 +49,7 @@
 import type { SSMClient } from '@aws-sdk/client-ssm';
 import type { UserId } from '../auth/user-id.ts';
 import { IdSchema } from '../generated/contract.ts';
+import type { FlavourCategory } from '../generated/contract.ts';
 import type { CachedLookup, CachedPage, CoffeeDbLimits, CoffeeDbRef, CoffeeDbStore, JobReservation, Reservation } from '../repository/coffeedb-store.ts';
 import { WriteConflictError } from '../repository/errors.ts';
 import { LIST_RESULT_LIMIT, PAGE_LIMIT, createCoffeeDbClient } from './client.ts';
@@ -133,6 +134,8 @@ export interface LookupCoffee {
   readonly varietyId: string | undefined;
   readonly processId: string | undefined;
   readonly roastLevel: string | undefined;
+  /** The roaster's declared flavour categories (M12-T23a): ids only, absent when none maps. */
+  readonly flavourCategories?: readonly FlavourCategory[];
   readonly coffeedbUrl: string;
   /** Our id of the coffee's picture (contract `image_id`), derived from its checked address; undefined without a usable address. The address is not part of this value. */
   readonly imageId: string | undefined;
@@ -356,6 +359,7 @@ function coffeeOf(coffee: CoffeeDbCoffee): LookupCoffee {
     varietyId: coffee.varietyId,
     processId: coffee.processId,
     roastLevel: coffee.roastLevel,
+    ...(coffee.flavourCategories === undefined ? {} : { flavourCategories: coffee.flavourCategories }),
     coffeedbUrl: coffeeCoffeeDbUrl(coffee.id),
     imageId: coffee.imageUrl === undefined ? undefined : pictureId(coffee.imageUrl),
     roasterId: slug === undefined ? undefined : roasterId(slug),

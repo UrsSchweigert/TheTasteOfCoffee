@@ -55,12 +55,13 @@ export const FIELDS = {
   probe: 'id',
   roasterList: 'slug,name,city',
   roaster: 'slug,name,city,country_code,website',
-  coffeeList: 'id,name,available,archived,country_code,variety_id,process_id,roast_level,image_url',
-  coffee: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url',
+  /** `tasting_notes` since M12-T23a: mapped to flavour category ids at once (flavour.ts), never kept as words. */
+  coffeeList: 'id,name,available,archived,country_code,variety_id,process_id,roast_level,image_url,tasting_notes',
+  coffee: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url,tasting_notes',
   /** The one-coffee read of the coffee page while the descriptions switch is on (M7-T116; ADR 0076): the coffee fields and `description`. */
-  coffeeWithDescription: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url,description',
+  coffeeWithDescription: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url,tasting_notes,description',
   /** "New today" (M7-T100): the coffee fields plus `released_at` and the roaster the lot carries. The exact name of the roaster's country field is confirmed by one live read (ADR 0073). */
-  newestLots: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url,released_at,roaster',
+  newestLots: 'id,roaster_slug,name,available,archived,country_code,variety_id,process_id,roast_level,image_url,tasting_notes,released_at,roaster',
 } as const;
 
 export type CoffeeDbResult<T> =

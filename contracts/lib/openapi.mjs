@@ -229,7 +229,6 @@ export const EXTENSION_KEYWORDS = [...VOCABULARY_KEYWORDS, FREE_TEXT_KEYWORD, FE
  * new list fails until the API carries it.
  */
 export const UNBOUND_LISTS = {
-  flavour_categories: 'groups the flavour notes for display; the API carries the notes only',
   roaster_radii: 'device-local Settings choice for the nearby search (M2-T73); never sent to the API',
   coffee_shop_radii: 'device-local Settings choice for the nearby search (M2-T73); never sent to the API',
 };

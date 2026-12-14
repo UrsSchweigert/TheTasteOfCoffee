@@ -49,8 +49,10 @@ info:
     routes, POST /coach/explanations and GET /coach/status, and the profile has two optional consent
     flags (consent.ai_coach, consent.coach_review). The coach's answer text is the fifth kind of response-only
     text: written by the model on the server, at most 600 characters, marked x-free-text-from: model_generated
-    on CoachAnswerText and nowhere else, never in a request. Rules for this file, including the x-vocabulary
-    extensions and the exceptions, are in contracts/README.md.
+    on CoachAnswerText and nowhere else, never in a request. Since 0.36.0 (M12-T23a, ADR 0083 point f, ADR 0053
+    point 5) CatalogueCoffee and CatalogueCoffeeDetail carry an optional flavour_categories array: the
+    roaster's tasting notes mapped by the server to vocabulary flavour category ids, never the words. Rules
+    for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
   - bearerAuth: []
@@ -2662,6 +2664,17 @@ components:
         - rubber
       x-vocabulary: flavour_notes
 
+    FlavourCategory:
+      description: >-
+        A group of flavour notes (since 0.36.0, M12-T23a). In this API only the
+        roaster's declared categories of a catalogue coffee use it; a person's
+        own picks are FlavourNote ids, and each note belongs to exactly one
+        category in the vocabulary (flavour_notes.json), so the app compares
+        the two through the vocabulary.
+      type: string
+      enum: [fruity, citrus, tropical, dried_fruit, floral, herbal, sweet, chocolate, nutty, spicy, roasted, fermented, earthy]
+      x-vocabulary: flavour_categories
+
     # ---- Vocabulary ranges ----
 
     DoseDg:
@@ -3351,7 +3364,7 @@ components:
             answers false for a coffee no longer offered or archived.
           type: boolean
         vocabulary_version:
-          description: The vocabulary version the ids in prefill_attributes belong to.
+          description: The vocabulary version the ids in prefill_attributes and flavour_categories belong to.
           $ref: '#/components/schemas/VocabularyVersion'
         prefill_attributes:
           description: >-
@@ -3369,13 +3382,32 @@ components:
             hours (a read after that is 404 and the app shows the
             placeholder).
           $ref: '#/components/schemas/Id'
+        flavour_categories:
+          description: >-
+            Since 0.36.0 (M12-T23a; ADR 0053 point 5, ADR 0083 point f): the
+            flavour categories the roaster declares, from CoffeeDB's tasting
+            notes mapped by the server through
+            contracts/mappings/coffeedb/v1/flavour_keywords.json. Ids only,
+            in the vocabulary's order, each at most once, in the version named
+            by vocabulary_version; the roaster's words never reach the app. A
+            note that does not map is dropped, never guessed; left out when
+            nothing maps (so absent means "not known", not "none"). Read for
+            "Beans like yours" (M12-T23); no community score or rank is part
+            of it. As every field of this schema, behind the subscription
+            (ADR 0093).
+          type: array
+          minItems: 1
+          maxItems: 13
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/FlavourCategory'
         coffeedb_url:
           $ref: '#/components/schemas/CoffeeDbUrl'
 
     CatalogueCoffeeDetail:
       description: >-
-        The fields of CatalogueCoffee, plus bean_id and, since 0.28.0 (ADR
-        0076), roaster_description.
+        The fields of CatalogueCoffee (flavour_categories since 0.36.0), plus
+        bean_id and, since 0.28.0 (ADR 0076), roaster_description.
       type: object
       additionalProperties: false
       required: [catalogue_coffee_id, name, available, vocabulary_version, prefill_attributes, coffeedb_url]
@@ -3397,7 +3429,7 @@ components:
             coffee (ADR 0070 point 1.2), unlike the roaster's list.
           type: boolean
         vocabulary_version:
-          description: The vocabulary version the ids in prefill_attributes belong to.
+          description: The vocabulary version the ids in prefill_attributes and flavour_categories belong to.
           $ref: '#/components/schemas/VocabularyVersion'
         prefill_attributes:
           description: What the confirm screen starts with, as in CatalogueCoffee.
@@ -3405,6 +3437,14 @@ components:
         image_id:
           description: The picture id, as in CatalogueCoffee (since 0.26.0, ADR 0072).
           $ref: '#/components/schemas/Id'
+        flavour_categories:
+          description: The roaster's declared flavour categories, as in CatalogueCoffee (since 0.36.0).
+          type: array
+          minItems: 1
+          maxItems: 13
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/FlavourCategory'
         coffeedb_url:
           $ref: '#/components/schemas/CoffeeDbUrl'
         bean_id:

@@ -1862,7 +1862,7 @@ enum API {
     /// 2026-12-05) except the image_id of a small server copy (0.26.0, ADR 0072).
     struct CatalogueCoffee: APIObject {
         static let schemaName = "CatalogueCoffee"
-        static let propertyNames: Set<String> = ["available", "catalogue_coffee_id", "coffeedb_url", "image_id", "name", "prefill_attributes", "vocabulary_version"]
+        static let propertyNames: Set<String> = ["available", "catalogue_coffee_id", "coffeedb_url", "flavour_categories", "image_id", "name", "prefill_attributes", "vocabulary_version"]
 
         /// `catalogue_coffee_id`. The server's own id of the coffee, derived from CoffeeDB's record
         /// by the server, so the same coffee always has the same id; never CoffeeDB's. The server
@@ -1880,7 +1880,8 @@ enum API {
         /// archived.
         var available: Bool
 
-        /// `vocabulary_version`. The vocabulary version the ids in prefill_attributes belong to.
+        /// `vocabulary_version`. The vocabulary version the ids in prefill_attributes and
+        /// flavour_categories belong to.
         var vocabularyVersion: API.VocabularyVersion
 
         /// `prefill_attributes`. What the confirm screen starts with, mapped to vocabulary ids by
@@ -1895,6 +1896,16 @@ enum API {
         /// app shows the placeholder).
         var imageId: API.Id?
 
+        /// `flavour_categories`. Since 0.36.0 (M12-T23a; ADR 0053 point 5, ADR 0083 point f): the
+        /// flavour categories the roaster declares, from CoffeeDB's tasting notes mapped by the
+        /// server through contracts/mappings/coffeedb/v1/flavour_keywords.json. Ids only, in the
+        /// vocabulary's order, each at most once, in the version named by vocabulary_version; the
+        /// roaster's words never reach the app. A note that does not map is dropped, never guessed;
+        /// left out when nothing maps (so absent means "not known", not "none"). Read for "Beans
+        /// like yours" (M12-T23); no community score or rank is part of it. As every field of this
+        /// schema, behind the subscription (ADR 0093).
+        var flavourCategories: [Vocabulary.FlavourCategory]?
+
         /// `coffeedb_url`.
         var coffeedbUrl: API.CoffeeDbUrl
 
@@ -1905,6 +1916,7 @@ enum API {
             vocabularyVersion: API.VocabularyVersion,
             prefillAttributes: API.BeanAttributes,
             imageId: API.Id? = nil,
+            flavourCategories: [Vocabulary.FlavourCategory]? = nil,
             coffeedbUrl: API.CoffeeDbUrl
         ) {
             self.catalogueCoffeeId = catalogueCoffeeId
@@ -1913,6 +1925,7 @@ enum API {
             self.vocabularyVersion = vocabularyVersion
             self.prefillAttributes = prefillAttributes
             self.imageId = imageId
+            self.flavourCategories = flavourCategories
             self.coffeedbUrl = coffeedbUrl
         }
 
@@ -1923,15 +1936,16 @@ enum API {
             case vocabularyVersion = "vocabulary_version"
             case prefillAttributes = "prefill_attributes"
             case imageId = "image_id"
+            case flavourCategories = "flavour_categories"
             case coffeedbUrl = "coffeedb_url"
         }
     }
 
-    /// `CatalogueCoffeeDetail`. The fields of CatalogueCoffee, plus bean_id and, since 0.28.0 (ADR
-    /// 0076), roaster_description.
+    /// `CatalogueCoffeeDetail`. The fields of CatalogueCoffee (flavour_categories since 0.36.0),
+    /// plus bean_id and, since 0.28.0 (ADR 0076), roaster_description.
     struct CatalogueCoffeeDetail: APIObject {
         static let schemaName = "CatalogueCoffeeDetail"
-        static let propertyNames: Set<String> = ["available", "bean_id", "catalogue_coffee_id", "coffeedb_url", "image_id", "name", "prefill_attributes", "roaster_description", "vocabulary_version"]
+        static let propertyNames: Set<String> = ["available", "bean_id", "catalogue_coffee_id", "coffeedb_url", "flavour_categories", "image_id", "name", "prefill_attributes", "roaster_description", "vocabulary_version"]
 
         /// `catalogue_coffee_id`. The server's own id of the coffee, never CoffeeDB's, as in
         /// CatalogueCoffee.
@@ -1945,7 +1959,8 @@ enum API {
         /// point 1.2), unlike the roaster's list.
         var available: Bool
 
-        /// `vocabulary_version`. The vocabulary version the ids in prefill_attributes belong to.
+        /// `vocabulary_version`. The vocabulary version the ids in prefill_attributes and
+        /// flavour_categories belong to.
         var vocabularyVersion: API.VocabularyVersion
 
         /// `prefill_attributes`. What the confirm screen starts with, as in CatalogueCoffee.
@@ -1953,6 +1968,10 @@ enum API {
 
         /// `image_id`. The picture id, as in CatalogueCoffee (since 0.26.0, ADR 0072).
         var imageId: API.Id?
+
+        /// `flavour_categories`. The roaster's declared flavour categories, as in CatalogueCoffee
+        /// (since 0.36.0).
+        var flavourCategories: [Vocabulary.FlavourCategory]?
 
         /// `coffeedb_url`.
         var coffeedbUrl: API.CoffeeDbUrl
@@ -1976,6 +1995,7 @@ enum API {
             vocabularyVersion: API.VocabularyVersion,
             prefillAttributes: API.BeanAttributes,
             imageId: API.Id? = nil,
+            flavourCategories: [Vocabulary.FlavourCategory]? = nil,
             coffeedbUrl: API.CoffeeDbUrl,
             beanId: API.Id? = nil,
             roasterDescription: String? = nil
@@ -1986,6 +2006,7 @@ enum API {
             self.vocabularyVersion = vocabularyVersion
             self.prefillAttributes = prefillAttributes
             self.imageId = imageId
+            self.flavourCategories = flavourCategories
             self.coffeedbUrl = coffeedbUrl
             self.beanId = beanId
             self.roasterDescription = roasterDescription
@@ -1998,6 +2019,7 @@ enum API {
             case vocabularyVersion = "vocabulary_version"
             case prefillAttributes = "prefill_attributes"
             case imageId = "image_id"
+            case flavourCategories = "flavour_categories"
             case coffeedbUrl = "coffeedb_url"
             case beanId = "bean_id"
             case roasterDescription = "roaster_description"
@@ -4729,8 +4751,8 @@ enum API {
             "RoasterCountryList": ["items", "status"],
             "RoasterSummary": ["city", "coffeedb_url", "name", "roaster_id", "website"],
             "RoasterPage": ["items", "next_cursor"],
-            "CatalogueCoffee": ["available", "catalogue_coffee_id", "coffeedb_url", "image_id", "name", "prefill_attributes", "vocabulary_version"],
-            "CatalogueCoffeeDetail": ["available", "bean_id", "catalogue_coffee_id", "coffeedb_url", "image_id", "name", "prefill_attributes", "roaster_description", "vocabulary_version"],
+            "CatalogueCoffee": ["available", "catalogue_coffee_id", "coffeedb_url", "flavour_categories", "image_id", "name", "prefill_attributes", "vocabulary_version"],
+            "CatalogueCoffeeDetail": ["available", "bean_id", "catalogue_coffee_id", "coffeedb_url", "flavour_categories", "image_id", "name", "prefill_attributes", "roaster_description", "vocabulary_version"],
             "CatalogueCoffeePage": ["items", "next_cursor"],
             "CatalogueDailyItem": ["coffee", "look_unchecked", "roaster"],
             "LookResultReport": ["result"],

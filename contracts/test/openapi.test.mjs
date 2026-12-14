@@ -1387,7 +1387,14 @@ test('every list of the latest published version is bound, except the documented
     delete schemas(d).IntensityDimension; // the coach request binds the list too since 0.35.0
   }), context);
   assertProblem(problems, 'vocabulary list intensity_dimensions is not used by any schema');
+  // Bound since 0.36.0 (M12-T23a): the roaster's declared categories on a catalogue coffee.
   assert.ok(!hasProblem(checkVocabularyBindings(doc, context), 'flavour_categories'));
+  const unbound = checkVocabularyBindings(broken((d) => {
+    delete schemas(d).CatalogueCoffee.properties.flavour_categories;
+    delete schemas(d).CatalogueCoffeeDetail.properties.flavour_categories;
+    delete schemas(d).FlavourCategory;
+  }), context);
+  assertProblem(unbound, 'vocabulary list flavour_categories is not used by any schema');
 });
 
 // ---- Vocabulary v3: published on 2026-11-26 and bound (ADR 0004, 0021, 0029) ----
@@ -2218,7 +2225,7 @@ const PICK_READS = {
   '/roasters/{roaster_id}/coffees': { schema: 'CatalogueCoffeePage', codes: ['200', '400', '401', '404', '429', '503'], query: ['cursor', 'limit'] },
   '/catalogue_coffees/{catalogue_coffee_id}': { schema: 'CatalogueCoffeeDetail', codes: ['200', '400', '401', '404', '429', '503'], query: [] },
 };
-const COFFEE_FIELDS = ['catalogue_coffee_id', 'name', 'available', 'vocabulary_version', 'prefill_attributes', 'image_id', 'coffeedb_url'];
+const COFFEE_FIELDS = ['catalogue_coffee_id', 'name', 'available', 'vocabulary_version', 'prefill_attributes', 'image_id', 'flavour_categories', 'coffeedb_url'];
 const paramsOf = (op) => (op.parameters ?? []).map((p) => (p.$ref ? doc.components.parameters[p.$ref.split('/').pop()] : p));
 
 test('pick-flow read routes: free token routes with their codes, answers and query', () => {
