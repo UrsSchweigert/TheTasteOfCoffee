@@ -184,6 +184,23 @@ export type Plan =
   /** The stored state says no (stale revision, a barcode another bean has, a catalogue-coffee bean, a decided submission). API: 409. */
   | { readonly kind: 'refused' };
 
+/** A plan that stops before any write: the input or the stored state says no. */
+type Refusal = Exclude<Plan, { readonly kind: 'ok' }>;
+
+function isRefusal(value: object): value is Refusal {
+  return 'kind' in value;
+}
+
+/** What an entry save learns about the bean the draft is for (a new one or an existing one): its items, its versions, its entry. */
+interface EntryTarget {
+  readonly beanId: string;
+  readonly createdId: string | undefined;
+  readonly existingEntry: EntryRecord | undefined;
+  readonly beanBarcode: string | undefined;
+  readonly items: readonly Item[];
+  readonly versions: readonly string[];
+}
+
 export interface EntrySaveInput {
   readonly beanId?: string | undefined;
   readonly barcode?: string | undefined;
@@ -582,17 +599,77 @@ export class CuratedStore {
    * CoffeeDB data: the entry is what the admin typed and picked.
    */
   public async planEntrySave(input: EntrySaveInput): Promise<Plan> {
+    const checked = this.#checkEntryInput(input);
+    if (isRefusal(checked)) return checked;
+    const context = await this.#readEntryContext(input);
+    if (isRefusal(context)) return context;
+    const { maker, contribution } = context;
+    const now = this.#now();
+    const at = utcOf(now);
+    const versions: string[] = [`maker:${maker.updatedAt}`, `contribution:${contribution?.state ?? '-'}`];
+    const items: Item[] = [{ ConditionCheck: { TableName: this.#table, Key: curatedMakerKey(maker.makerId), ConditionExpression: 'attribute_exists(pk) AND updatedAt = :read', ExpressionAttributeValues: { ':read': maker.updatedAt } } }];
+
+    const target = input.beanId === undefined ? await this.#draftOnNewBean(input, checked.barcode, now, at) : await this.#draftOnExistingBean(input, input.beanId, checked.barcode);
+    if (isRefusal(target)) return target;
+    return this.#assembleEntrySave({ input, name: checked.name, barcode: checked.barcode, maker, contribution, target, now, at, items: [...items, ...target.items], versions: [...versions, ...target.versions] });
+  }
+
+  /** Step 4: the entry's own revision, barcode and picture, its Put, the decision of the submission, and the finished plan. */
+  async #assembleEntrySave(draft: {
+    readonly input: EntrySaveInput;
+    readonly name: string;
+    readonly barcode: string | undefined;
+    readonly maker: MakerRecord;
+    readonly contribution: ContributionRecord | undefined;
+    readonly target: EntryTarget;
+    readonly now: Date;
+    readonly at: string;
+    readonly items: Item[];
+    readonly versions: readonly string[];
+  }): Promise<Plan> {
+    const { input, maker, contribution, target, items } = draft;
+    const { beanId, existingEntry } = target;
+    // The bean's own barcode wins; otherwise the draft's new one, otherwise the one the draft already held.
+    const entryBarcode = target.beanBarcode ?? draft.barcode ?? existingEntry?.barcode;
+    const revision = (existingEntry?.revision ?? 0) + 1;
+    if (revision > MAX_REVISION) return { kind: 'invalid' };
+    if (CuratedStore.#pictureRefused(input, existingEntry)) return { kind: 'invalid' };
+    const imageId = input.removePicture === true ? undefined : (input.imageId ?? existingEntry?.imageId);
+    items.push(this.#entryPut({ input, maker, name: draft.name, beanId, entryBarcode, imageId, revision, existingEntry, at: draft.at }));
+
+    let deletePhotoIds: readonly string[] = [];
+    if (contribution !== undefined) {
+      const decided = await this.#decideItems(contribution, 'accepted', draft.now, input.promotedPhotoId);
+      items.push(...decided.items);
+      deletePhotoIds = decided.photoIds;
+    }
+    if (items.length > MAX_PLAN_ITEMS) return { kind: 'invalid' };
+    return {
+      kind: 'ok',
+      items,
+      fingerprint: draft.versions.join('|'),
+      effect: { items_affected: contribution === undefined ? 1 : 2, to_revision: revision },
+      ...(target.createdId === undefined ? {} : { createdId: target.createdId }),
+      audit: { decision: 'curated_entry_saved', subject: { kind: 'bean', id: beanId } },
+      deletePhotoIds,
+    };
+  }
+
+  /** Step 1 of an entry save: the typed name, the attributes under their vocabulary version and the barcode, each by its rule. */
+  #checkEntryInput(input: EntrySaveInput): { readonly name: string; readonly barcode: string | undefined } | Refusal {
     const name = CuratedStore.#text(curatedName, input.name);
     if (name === undefined) return { kind: 'invalid' };
     if (!this.#validAttributes(input.vocabularyVersion, input.attributes)) return { kind: 'invalid' };
-    let barcode: string | undefined;
-    if (input.barcode !== undefined) {
-      try {
-        barcode = canonicalBarcode(input.barcode);
-      } catch {
-        return { kind: 'invalid' };
-      }
+    if (input.barcode === undefined) return { name, barcode: undefined };
+    try {
+      return { name, barcode: canonicalBarcode(input.barcode) };
+    } catch {
+      return { kind: 'invalid' };
     }
+  }
+
+  /** Step 2: the maker, the submission being accepted (still pending) and the photo it promotes (one of the submission's). */
+  async #readEntryContext(input: EntrySaveInput): Promise<{ readonly maker: MakerRecord; readonly contribution: ContributionRecord | undefined } | Refusal> {
     const maker = await this.getMaker(input.makerId);
     if (maker === undefined) return { kind: 'not_found' };
     let contribution: ContributionRecord | undefined;
@@ -601,26 +678,19 @@ export class CuratedStore {
       if (contribution === undefined) return { kind: 'not_found' };
       if (contribution.state !== 'pending') return { kind: 'refused' };
     }
-    if (input.promotedPhotoId !== undefined && (!contribution?.photoIds.includes(input.promotedPhotoId))) return { kind: 'invalid' };
-    const now = this.#now();
-    const at = utcOf(now);
-    const items: Item[] = [];
-    const versions: string[] = [`maker:${maker.updatedAt}`, `contribution:${contribution?.state ?? '-'}`];
-    items.push({ ConditionCheck: { TableName: this.#table, Key: curatedMakerKey(maker.makerId), ConditionExpression: 'attribute_exists(pk) AND updatedAt = :read', ExpressionAttributeValues: { ':read': maker.updatedAt } } });
+    if (input.promotedPhotoId !== undefined && !contribution?.photoIds.includes(input.promotedPhotoId)) return { kind: 'invalid' };
+    return { maker, contribution };
+  }
 
-    let beanId = input.beanId;
-    let existingEntry: EntryRecord | undefined;
-    let beanBarcode: string | undefined;
-    let createdId: string | undefined;
-    if (beanId === undefined) {
-      // A new bean, with or without a barcode; a new bean has no entry to be stale against.
-      if (input.expectedRevision !== undefined) return { kind: 'invalid' };
-      beanId = newUlid(now.getTime());
-      createdId = beanId;
-      // A draft never holds a BARCODE# pointer or a barcode of its own: until it is published a scan of this code finds no bean and a
-      // user's POST /beans with it still works. The barcode is kept in the entry only and claimed at publish.
-      versions.push('bean:new');
-      items.push({
+  /** Step 3a: the draft is for a new bean, with or without a barcode; a new bean has no entry to be stale against. */
+  async #draftOnNewBean(input: EntrySaveInput, barcode: string | undefined, now: Date, at: string): Promise<EntryTarget | Refusal> {
+    if (input.expectedRevision !== undefined) return { kind: 'invalid' };
+    const beanId = newUlid(now.getTime());
+    // A draft never holds a BARCODE# pointer or a barcode of its own: until it is published a scan of this code finds no bean and a
+    // user's POST /beans with it still works. The barcode is kept in the entry only and claimed at publish.
+    const versions = ['bean:new'];
+    const items: Item[] = [
+      {
         Put: {
           TableName: this.#table,
           Item: {
@@ -637,34 +707,52 @@ export class CuratedStore {
           },
           ConditionExpression: 'attribute_not_exists(pk)',
         },
-      });
-      if (barcode !== undefined && !(await this.#barcodeFreeFor(barcode, undefined))) return { kind: 'refused' };
-      if (barcode !== undefined) versions.push('barcode:free');
-    } else {
-      const bean = await this.#bean(beanId);
-      if (bean === undefined || bean.record.status === 'rejected') return { kind: 'not_found' };
-      // CoffeeDB stays apart: a bean made from a catalogue coffee never has an entry (ADR 0061).
-      if (bean.record.catalogueCoffee !== undefined) return { kind: 'refused' };
-      existingEntry = await this.getEntry(beanId);
-      if (existingEntry === undefined ? input.expectedRevision !== undefined : input.expectedRevision !== existingEntry.revision) return { kind: 'refused' };
-      beanBarcode = bean.record.bean.barcode;
-      versions.push(`bean:${bean.updatedAt}`, `entry:${String(existingEntry?.revision ?? 0)}`);
-      if (barcode !== undefined && beanBarcode !== undefined && barcode !== beanBarcode) return { kind: 'invalid' };
-      // A bean without a barcode gets none here: the entry keeps the draft's barcode, checked free now and claimed at publish.
-      if (barcode !== undefined && beanBarcode === undefined) {
-        if (!(await this.#barcodeFreeFor(barcode, beanId))) return { kind: 'refused' };
-        versions.push('barcode:free');
-      }
-      items.push({ ConditionCheck: { TableName: this.#table, Key: beanMetaKey(beanId), ConditionExpression: 'attribute_exists(pk) AND updatedAt = :read', ExpressionAttributeValues: { ':read': bean.updatedAt } } });
-    }
+      },
+    ];
+    if (barcode !== undefined && !(await this.#barcodeFreeFor(barcode, undefined))) return { kind: 'refused' };
+    if (barcode !== undefined) versions.push('barcode:free');
+    return { beanId, createdId: beanId, existingEntry: undefined, beanBarcode: undefined, items, versions };
+  }
 
-    // The bean's own barcode wins; otherwise the draft's new one, otherwise the one the draft already held.
-    const entryBarcode = beanBarcode ?? barcode ?? existingEntry?.barcode;
-    const revision = (existingEntry?.revision ?? 0) + 1;
-    if (revision > MAX_REVISION) return { kind: 'invalid' };
-    if (input.imageId !== undefined && (input.removePicture === true || !IdSchema.safeParse(input.imageId).success || input.imageId === existingEntry?.imageId)) return { kind: 'invalid' };
-    const imageId = input.removePicture === true ? undefined : (input.imageId ?? existingEntry?.imageId);
-    items.push({
+  /** Step 3b: the draft is for an existing bean: its entry (if any) must be at the revision the admin saw, and a barcode must fit. */
+  async #draftOnExistingBean(input: EntrySaveInput, beanId: string, barcode: string | undefined): Promise<EntryTarget | Refusal> {
+    const bean = await this.#bean(beanId);
+    if (bean === undefined || bean.record.status === 'rejected') return { kind: 'not_found' };
+    // CoffeeDB stays apart: a bean made from a catalogue coffee never has an entry (ADR 0061).
+    if (bean.record.catalogueCoffee !== undefined) return { kind: 'refused' };
+    const existingEntry = await this.getEntry(beanId);
+    if (existingEntry === undefined ? input.expectedRevision !== undefined : input.expectedRevision !== existingEntry.revision) return { kind: 'refused' };
+    const beanBarcode = bean.record.bean.barcode;
+    const versions = [`bean:${bean.updatedAt}`, `entry:${String(existingEntry?.revision ?? 0)}`];
+    if (barcode !== undefined && beanBarcode !== undefined && barcode !== beanBarcode) return { kind: 'invalid' };
+    // A bean without a barcode gets none here: the entry keeps the draft's barcode, checked free now and claimed at publish.
+    if (barcode !== undefined && beanBarcode === undefined) {
+      if (!(await this.#barcodeFreeFor(barcode, beanId))) return { kind: 'refused' };
+      versions.push('barcode:free');
+    }
+    const items: Item[] = [{ ConditionCheck: { TableName: this.#table, Key: beanMetaKey(beanId), ConditionExpression: 'attribute_exists(pk) AND updatedAt = :read', ExpressionAttributeValues: { ':read': bean.updatedAt } } }];
+    return { beanId, createdId: undefined, existingEntry, beanBarcode, items, versions };
+  }
+
+  /** True for a picture change the rule refuses: an id together with a removal, an id that is no id, or the id the draft already has. */
+  static #pictureRefused(input: EntrySaveInput, existingEntry: EntryRecord | undefined): boolean {
+    return input.imageId !== undefined && (input.removePicture === true || !IdSchema.safeParse(input.imageId).success || input.imageId === existingEntry?.imageId);
+  }
+
+  /** Step 5: the Put of the draft entry, conditional on its absence (new) or on the revision that was read. */
+  #entryPut(draft: {
+    readonly input: EntrySaveInput;
+    readonly maker: MakerRecord;
+    readonly name: string;
+    readonly beanId: string;
+    readonly entryBarcode: string | undefined;
+    readonly imageId: string | undefined;
+    readonly revision: number;
+    readonly existingEntry: EntryRecord | undefined;
+    readonly at: string;
+  }): Item {
+    const { input, maker, name, beanId, entryBarcode, imageId, revision, existingEntry, at } = draft;
+    return {
       Put: {
         TableName: this.#table,
         Item: {
@@ -685,23 +773,6 @@ export class CuratedStore {
           ? { ConditionExpression: 'attribute_not_exists(pk)' }
           : { ConditionExpression: '#revision = :read', ExpressionAttributeNames: { '#revision': 'revision' }, ExpressionAttributeValues: { ':read': existingEntry.revision } }),
       },
-    });
-
-    let deletePhotoIds: readonly string[] = [];
-    if (contribution !== undefined) {
-      const decided = await this.#decideItems(contribution, 'accepted', now, input.promotedPhotoId);
-      items.push(...decided.items);
-      deletePhotoIds = decided.photoIds;
-    }
-    if (items.length > MAX_PLAN_ITEMS) return { kind: 'invalid' };
-    return {
-      kind: 'ok',
-      items,
-      fingerprint: versions.join('|'),
-      effect: { items_affected: contribution === undefined ? 1 : 2, to_revision: revision },
-      ...(createdId === undefined ? {} : { createdId }),
-      audit: { decision: 'curated_entry_saved', subject: { kind: 'bean', id: beanId } },
-      deletePhotoIds,
     };
   }
 
@@ -712,6 +783,7 @@ export class CuratedStore {
   }
 
   /** Publishes the draft (copies it to the bean's `curated` group and `operatorAttributes`, verifies the bean) or unpublishes the entry. */
+  // eslint-disable-next-line complexity -- not part of M19-T39; its own split is a follow-up
   public async planPublication(input: PublicationInput): Promise<Plan> {
     const entry = await this.getEntry(input.beanId);
     if (entry === undefined) return { kind: 'not_found' };
