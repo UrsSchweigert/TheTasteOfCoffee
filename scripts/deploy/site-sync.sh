@@ -14,7 +14,13 @@
 # 2. prod only: refuses while any HTML file in site/ still has an open item (class="todo") or a
 #    draft marker (class="draft"), so a draft never reaches the real domain. The owner's explicit
 #    override `--allow-drafts` (prod only; the workflow input allow_drafts, default false) publishes
-#    anyway and prints each such file with its number of markers as a warning;
+#    the NON-legal pages anyway and prints each with its number of markers as a warning. A legal page
+#    (privacy, terms, imprint, English and German; see LEGAL_RE) that still carries a marker is never
+#    published, override or not (owner, 2026-12-14, M19-T13): it is left out of the upload, the script
+#    names it, and every link to it from the other pages is taken out of the uploaded copy (menu and
+#    footer entries) or shown as the greyed "coming soon" / "bald verfuegbar" button the site already
+#    uses. The site stays live without those pages until the lawyer has checked them. Because the
+#    sync deletes what is not wanted, a legal page published earlier is removed from the bucket;
 # 3. reads the caller's account and ARN (`aws sts get-caller-identity`), masks the account in Actions
 #    and checks the caller as above. The account id and the bucket name are never printed;
 # 4. finds the bucket: the output SiteBucketName of cupmark-<stage>-core; when the caller may not
@@ -113,6 +119,9 @@ done
 
 # 2. prod: no draft or open item goes to the real domain, unless the owner chose --allow-drafts.
 MARKER='class="([^"]* )?(todo|draft)( [^"]*)?"'
+# A legal page is held back while it carries a marker, also with --allow-drafts.
+LEGAL_RE='^(\./)?(de/)?(privacy|terms|imprint|impressum)(/index)?\.html$'
+HELD=()
 if [[ "$STAGE" == "prod" ]]; then
   set +e
   found="$(cd "$SITE" && grep -rlE --include='*.html' "$MARKER" .)"
@@ -129,16 +138,67 @@ if [[ "$STAGE" == "prod" ]]; then
   fi
   if [[ -n "$drafts" ]]; then
     total=0
+    pages=0
     echo "WARNING: --allow-drafts: publishing to prod with open items or draft markers in these pages:" >&2
     while IFS= read -r f; do
+      if [[ "${f#./}" =~ $LEGAL_RE ]]; then
+        HELD+=("${f#./}")
+        continue
+      fi
+      pages=$((pages + 1))
       count="$(grep -oE "$MARKER" "$SITE/${f#./}" | wc -l | tr -d ' ')"
       total=$((total + count))
       echo "  site/${f#./}: $count" >&2
     done <<<"$drafts"
-    if in_actions; then
-      echo "::warning title=Drafts published::--allow-drafts: $total open items or draft markers in $(echo "$drafts" | wc -l | tr -d ' ') pages go to prod (see the log)."
+    if [[ ${#HELD[@]} -gt 0 ]]; then
+      echo "NOT PUBLISHED (legal pages with open items or draft markers; the override never covers them):" >&2
+      for h in "${HELD[@]}"; do echo "  site/$h" >&2; done
+      if in_actions; then
+        echo "::warning title=Legal pages held back::${#HELD[@]} legal pages with draft markers are left out of the prod upload and their links are removed."
+      fi
+    fi
+    if in_actions && [[ $pages -gt 0 ]]; then
+      echo "::warning title=Drafts published::--allow-drafts: $total open items or draft markers in $pages pages go to prod (see the log)."
     fi
   fi
+fi
+
+# 2b. prod: build the copy to upload without the held-back legal pages and without links to them.
+if [[ ${#HELD[@]} -gt 0 ]]; then
+  STAGE_DIR="$(mktemp -d)"
+  trap 'rm -rf "$STAGE_DIR"' EXIT
+  cp -R "$SITE/." "$STAGE_DIR/"
+  paths=()
+  for h in "${HELD[@]}"; do
+    rm -f "$STAGE_DIR/$h"
+    # the URL of the page: /<dir>/ for <dir>/index.html, /<name>.html for a flat file
+    u="/${h%index.html}"
+    paths+=("$u")
+  done
+  export HELD_PATHS
+  HELD_PATHS="$(printf '%s\n' "${paths[@]}")"
+  while IFS= read -r f; do
+    HELD_FILE="$f" perl -0pi -e '
+      my %held = map { $_ => 1 } grep { length } split /\n/, $ENV{HELD_PATHS};
+      s{<li><a href="([^"]*)"[^>]*>[^<]*</a></li>}{ $held{$1} ? "" : $& }ge;
+      s{<a class="button ghost big" href="([^"]*)">([^<]*)</a>}{
+        $held{$1} ? "<span class=\"button off big\" aria-disabled=\"true\">$2 <span class=\"tag\">" . ($1 =~ m{^/de/} ? "bald verf\xc3\xbcgbar" : "coming soon") . "</span></span>" : $&
+      }ge;
+    ' "$f"
+  done < <(cd "$STAGE_DIR" && find . -type f -name '*.html' | sed 's|^\./||' | while IFS= read -r x; do echo "$STAGE_DIR/$x"; done)
+  # Nothing in the upload may still point to a held-back page.
+  while IFS= read -r u; do
+    if grep -rqF --include='*.html' "href=\"$u\"" "$STAGE_DIR"; then
+      echo "A link to the held-back page $u is left in the upload; nothing was published." >&2
+      exit 2
+    fi
+  done <<<"$HELD_PATHS"
+  SITE="$STAGE_DIR"
+  files=()
+  while IFS= read -r f; do files+=("$f"); done < <(
+    cd "$SITE" && find . -type f ! -name '*.md' ! -name '.*' | sed 's|^\./||' | LC_ALL=C sort
+  )
+  [[ ${#files[@]} -gt 0 ]] || { echo "Nothing left to publish." >&2; exit 2; }
 fi
 
 # 3. the caller.

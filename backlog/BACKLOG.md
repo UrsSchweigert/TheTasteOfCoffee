@@ -10602,16 +10602,17 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - After deploy, a test alarm is forced once (set a threshold to 0 on dev or use `set-alarm-state`) and the owner confirms a message arrives; the result is noted here.
 
 ### M19-T13 Site upload: legal pages never go up with the drafts override
-- status: blocked (owner decision)
+- status: done
 - owner: infra-engineer
 - batch: alone (script, workflow)
 - depends: none
-- needs: owner decision (see the plan, question 1). Today 12 of 14 pages carry draft markers (24 markers on 2026-12-14) and `site-prod.yml` runs with `allow_drafts=true`.
+- needs: none (owner decided 2026-12-14: legal pages stay out of prod while they carry markers; the site stays live without them until the lawyer has checked them, issue 551). Today 12 of 14 pages carry draft markers (24 markers on 2026-12-14) and `site-prod.yml` runs with `allow_drafts=true`.
 - implements: assessment A3; `scripts/deploy/site-sync.sh` (`--allow-drafts`), ADR 0094
 - acceptance:
   - With `--allow-drafts`, `site-sync.sh prod` still exits 2 naming the file when `site/privacy/`, `site/terms/` or `site/de/privacy/` (and `site/de/terms/` if it exists) carries a `class="draft"` or `class="todo"` marker, unless the owner's decision says to skip those pages (recommended variant: they are left out of the upload and the script prints which pages it left out; links to them from other pages are checked to still resolve in the published set or the upload fails).
   - Tests in `scripts/site-sync.test.mjs` cover: all pages clean; draft on a legal page with the override (refused or skipped as decided); draft on a non-legal page with the override (allowed). `site-prod.yml` text and `infra/README.md` say so.
   - Until this task is merged, the lead does not use `allow_drafts` for the legal pages (note in the pull request).
+- note (done, 2026-12-14): `site-sync.sh prod --allow-drafts` leaves out any of privacy, terms, imprint and de/privacy, de/terms, de/impressum that still carries a marker, prints them under "NOT PUBLISHED", removes the menu/footer links to them from the uploaded copy (the repo files are untouched) and turns the "Read the privacy page" button into the existing greyed "coming soon" / "bald verfügbar" button; no new wording. The sync deletes a legal page published earlier. A visitor on prod sees the home, tester, offers and sources pages (and German versions) with no Privacy, Terms or Imprint entries; the privacy button on the home pages is greyed; direct addresses answer 404. `scripts/smoke/site.sh` prints that these pages are checked only when published, accepts 404, and requires 200 plus headers if one is up. Tests in `scripts/site-sync.test.mjs` and `scripts/site-smoke.test.mjs`.
 
 ### M19-T14 iOS: test-only code behind `#if DEBUG`, view tasks as `.task`
 - status: todo

@@ -12,6 +12,10 @@
 #   /css/site.css 200, text/css
 #   every https answer (also the 404s): the content security policy, HSTS, nosniff, X-Frame-Options
 #              DENY, Permissions-Policy and Referrer-Policy of ADR 0094 point 3, and no Set-Cookie
+#   legal pages /privacy/ /terms/ /imprint/ (and /de/privacy/ /de/terms/ /de/impressum/): while they carry
+#              draft markers the prod upload leaves them out (M19-T13, owner 2026-12-14), so a 404 is
+#              fine and is reported as "held back"; a published one must answer 200 with the headers,
+#              and any other status fails
 #   http://    redirects to https://
 #   an unknown path answers 404, and so does a *.md path
 # Exit 2: usage error.
@@ -83,6 +87,22 @@ expect_page() { # path status content-type-prefix body-regex
 expect_page "/" 200 "text/html" '<html lang="en">'
 expect_page "/de/" 200 "text/html" '<html lang="de">'
 expect_page "/css/site.css" 200 "text/css" ''
+
+# Legal pages: held back from prod while they carry draft markers (site-sync.sh, M19-T13). Absent (404)
+# is not a failure; present means 200 with the security headers; anything else fails.
+echo "note: the legal pages (privacy, terms, imprint) are checked only when they are published."
+for path in /privacy/ /terms/ /imprint/ /de/privacy/ /de/terms/ /de/impressum/; do
+  fetch "$BASE" "$path"
+  case "$STATUS" in
+    404) echo "ok $path held back (404, not published while it has draft markers)" ;;
+    200)
+      [[ "$(header content-type)" == "text/html"* ]] || fail "$path: expected content type text/html, got '$(header content-type)'"
+      check_security_headers "$path"
+      echo "ok $path"
+      ;;
+    *) fail "$path: expected 200 or 404, got $STATUS" ;;
+  esac
+done
 
 # http redirects to https (no -L: the redirect itself is the answer).
 fetch "$HTTP_BASE" "/"

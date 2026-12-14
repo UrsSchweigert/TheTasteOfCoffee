@@ -13,6 +13,9 @@
 # allow_drafts (default false): the owner's explicit override (2026-12-10). Without it the sync
 # refuses while a page still has an open item (class="todo") or a draft marker (class="draft");
 # with it the sync prints each such page with its number of markers as a warning and publishes.
+# The override never covers the legal pages (privacy, terms, imprint, English and German; owner,
+# 2026-12-14, M19-T13): while one still has a marker the sync leaves it out of the upload, names it,
+# and takes the links to it out of the other pages. The smoke check accepts a 404 for those pages.
 #
 # Strict file in scripts/check-workflows.mjs: actions pinned to a commit SHA with a version
 # comment, no token scopes at the top level, checkout without persisted credentials. The one job
