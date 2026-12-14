@@ -260,6 +260,7 @@ enum L10n {
     /// its hint, the screen's title and buttons, and the step counter ("Step 2 of 7"; both numbers in the device locale).
     static var howToButton: LocalizedStringKey { "howto.button" }
     static var howToHint: LocalizedStringKey { "howto.hint" }
+    static var howToLockedHint: LocalizedStringKey { "howto.locked_hint" }
     static var howToTitle: LocalizedStringKey { "howto.title" }
     static var howToClose: LocalizedStringKey { "howto.close" }
     static var howToNext: LocalizedStringKey { "howto.next" }

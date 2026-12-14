@@ -21854,6 +21854,24 @@
           }
         }
       }
+    },
+    "howto.locked_hint" : {
+      "comment" : "What VoiceOver reads after How to brew when the tutorial of this method is part of the subscription (M12-T29): the first tutorial is free, the others open the plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teil des Abos. Öffnet die Abos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Part of the subscription. Opens the subscription plans."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
