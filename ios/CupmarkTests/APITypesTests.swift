@@ -332,7 +332,19 @@ final class APITypesTests: XCTestCase {
             machineStrength: .strong,
             machineAmount: .extraLong
         )
-        let rankingItem = API.RankingItem(beanId: id(7), overall: 8.5)
+        let rankingItem = API.RankingItem(beanId: id(7), overall: 8.5, raters: 3)
+        let shelfCommunityItems = try API.ShelfCommunityStatus.allCases.map { status in
+            API.ShelfCommunityItem(
+                beanId: id(8),
+                status: status,
+                verified: status == .ok || status == .overallOnly ? true : nil,
+                overall: status == .ok || status == .overallOnly ? 8.1 : nil,
+                raters: status == .ok || status == .overallOnly ? 4 : nil,
+                buyAgainShare: status == .ok ? 0.75 : nil,
+                flavourNotes: status == .ok ? [try first(Vocabulary.FlavourNote.self)] : nil
+            )
+        }
+        let shelfCommunity = API.ShelfCommunity(items: shelfCommunityItems)
         let rankingPage = API.RankingPage(status: .ok, items: [rankingItem], nextCursor: "page_5")
         let feedback = try API.FeedbackRequest(
             vocabularyVersion: Vocabulary.version,
@@ -426,6 +438,8 @@ final class APITypesTests: XCTestCase {
         all.append(community)
         all.append(rankingItem)
         all.append(rankingPage)
+        all.append(shelfCommunity)
+        all.append(contentsOf: shelfCommunityItems as [any APIObject])
         all.append(topRecipes)
         all.append(topRecipes.ratio ?? API.RatioRange())
         all.append(topRecipes.waterTempC ?? API.TemperatureRange())
@@ -543,6 +557,7 @@ final class APITypesTests: XCTestCase {
             API.Subscription.self, API.Entitlement.self, API.SubscriptionTransactionRequest.self,
             API.CriterionStats.self, API.CommunityCriteria.self, API.IntensityShares.self, API.CommunityIntensities.self,
             API.MethodOverall.self, API.Community.self, API.RankingItem.self, API.RankingPage.self,
+            API.ShelfCommunityItem.self, API.ShelfCommunity.self,
             API.RatioRange.self, API.TemperatureRange.self, API.GrindRange.self, API.BrewTimeRange.self, API.TopRecipes.self,
             API.FeedbackRequest.self, API.PlacementEventItem.self, API.PlacementEventsRequest.self,
             API.RoasterCountry.self, API.RoasterCountryList.self, API.RoasterSummary.self, API.RoasterPage.self,
@@ -867,7 +882,7 @@ final class APITypesTests: XCTestCase {
         XCTAssertEqual(API.Endpoint.getBeanCommunity.documentedErrorStatuses, [400, 401, 403, 404, 429])
         XCTAssertEqual(API.Endpoint.listRankings.responseSchema, "RankingPage")
         XCTAssertEqual(API.Endpoint.listRankings.documentedErrorStatuses, [400, 401, 403, 429])
-        XCTAssertEqual(API.Schemas.properties["RankingItem"], ["bean_id", "overall"])
+        XCTAssertEqual(API.Schemas.properties["RankingItem"], ["bean_id", "overall", "raters"])
     }
 
     // MARK: - Top recipes (M4-T5, ADR 0047)

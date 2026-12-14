@@ -169,6 +169,9 @@ final class APIClientTests: XCTestCase {
             Route(endpoint: .listRankings, method: "GET", path: "/rankings", query: ["origin": origin.rawValue, "cursor": "abc_-1", "limit": "20"], requestBody: nil, response: try encoded(API.RankingPage(status: .ok, items: [API.RankingItem(beanId: b, overall: 8.5)]))) { client in
                 _ = try await client.listRankings(filter: .origin(origin), cursor: "abc_-1", limit: 20)
             },
+            Route(endpoint: .getShelfCommunity, method: "GET", path: "/shelf_community", query: [:], requestBody: nil, response: try encoded(API.ShelfCommunity(items: [API.ShelfCommunityItem(beanId: b, status: .notEnoughRatings)]))) { client in
+                _ = try await client.getShelfCommunity()
+            },
             Route(endpoint: .createLabelPhotoUpload, method: "POST", path: "/beans/\(b)/label_photos", query: [:], requestBody: nil, response: try encoded(upload)) { client in
                 _ = try await client.createLabelPhotoUpload(beanID: beanID)
             },
