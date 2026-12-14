@@ -124,6 +124,30 @@ export const MISSING_RUN_ALARM_PERIOD_HOURS = 25;
 export const ERRORS_ALARM_PERIOD_SECONDS = 86_400;
 
 /**
+ * Operational alarms (M19-T10, M19-T11). They exist only while `failureAlarms.enabled` is on
+ * (nothing is created by default, in either stage; the prod switch-on is M19-T12).
+ * Every alarm looks at 5 minutes; a quiet period is "not breaching".
+ */
+export const OPS_ALARM_PERIOD_SECONDS = 300;
+/** HTTP API 5xx responses within 5 minutes at or above which the API alarm raises (a few failures a day are noise; ten in 5 minutes is an outage). */
+export const API_5XX_ALARM_THRESHOLD = 10;
+/**
+ * HTTP API 4xx responses within 5 minutes at or above which the throttling alarm raises. An HTTP API
+ * publishes no 429 metric of its own: throttled requests count as 4xx. The threshold is high on purpose,
+ * so ordinary 401, 403, 404 and 409 answers do not raise it; a throttling flood would.
+ */
+export const API_4XX_ALARM_THRESHOLD = 200;
+/** Lambda `Errors` and `Throttles` within 5 minutes at or above which a function's alarm raises. */
+export const FUNCTION_ERRORS_ALARM_THRESHOLD = 1;
+export const FUNCTION_THROTTLES_ALARM_THRESHOLD = 1;
+/** Messages waiting in the analysis dead-letter queue above which its alarm raises ("above 0"). */
+export const DEAD_LETTER_ALARM_THRESHOLD = 0;
+
+/** The monthly cost budget (M19-T11): the notification steps in USD of actual cost, the last one is the limit. Pay per use; the first two budgets of an account are free. */
+export const BUDGET_NOTIFICATION_STEPS_USD = [10, 25, 50] as const;
+export const BUDGET_LIMIT_USD = 50;
+
+/**
  * Optional context for the M4 backend settings (all plain configuration, no secrets;
  * each is validated here with the backend's own rule and left out when not given, so the
  * backend default applies):
