@@ -11341,3 +11341,23 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: review of M19-T24
 - acceptance:
   - `contracts/openapi.yaml` lists a 503 (no body) for `postPlacementEvents`: a counter write that still conflicted after the repository's attempts, and an invalid placement cap setting (already answered 503 today); generated schemas and docs agree.
+
+### M19-T90 Infra: drop the tutorial switch from the admin-tutorials role
+- status: todo
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M19-T30
+- implements: finding of the review of M19-T30 (the IAM test from code): `cupmark-<stage>-admin-tutorials` has `ssm:GetParameter` and the `TUTORIALS_SWITCH_PARAMETER` variable, but its bundle has no SSM client; only `tutorials-read` reads the switch (ADR 0092 point 9: the admin routes work whatever the switch says)
+- acceptance:
+  - `switchReadStatement` and the `TUTORIALS_SWITCH_PARAMETER` variable are removed from the admin-tutorials function (`infra/src/tutorials.ts`); the entry in `infra/test/iam-from-code.test.ts` that allowlists it is removed; `admin-tutorials.test.ts` pins that no SSM action is granted; `tutorials-read` keeps its grant; docs/05 ("Tutorials infrastructure") says only tutorials-read gets the switch. `npm test` and `cdk synth` pass; the lead deploys dev after merge and opens the admin tutorials page once.
+
+### M19-T91 Ops: smoke the admin read routes and the admin photo store after the dev deploy of M19-T31
+- status: todo
+- owner: lead
+- batch: alone (needs a dev deploy)
+- depends: M19-T31
+- needs: a dev deploy of the merged M19-T31 (ADR 0054); the admin page or admin token
+- implements: review of M19-T31 (the admin-read role now has a `dynamodb:LeadingKeys` condition; a missed prefix would be AccessDenied)
+- acceptance:
+  - Each admin read route answers 200 (or 404 for an unknown id) and `cupmark-dev-admin-read` logs show no AccessDenied: placements, placement_counters, feedback, subscriptions and data_requests (a live and a deleted account), rebuild_status, audit, proposals, moderated_beans, thresholds, contributions, unverified_beans (with one bean in the queue), curated_makers, curated_entries, photos (a tutorial photo, and a contribution or label photo). The result is written into M19-T31.
+  - Open question to settle with that photo test: `GET /admin/photos/{id}` serves contribution, label and curated photos from `contributions/`, `labels/` and `catalogue/`, while the admin-read role has `s3:GetObject` only on `tutorial/*` (`infra/src/admin.ts` around line 226); if those kinds answer 500, open a separate infra task to grant the exact prefixes.
