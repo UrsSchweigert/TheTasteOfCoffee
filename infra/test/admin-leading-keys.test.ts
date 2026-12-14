@@ -15,7 +15,6 @@ const KEYS = 'src/repository/keys.ts';
 
 /** Reachable files that use key builders but are not read modules of this handler. One reason each. */
 const NOT_READ: Readonly<Record<string, string>> = {
-  'src/repository/repository.ts': 'the handler imports item schemas and helpers from it (BeanItem, StoredSubscriptionSchema); its repository class is not constructed here',
   'src/repository/admin-write-repository.ts': 'reached through the repository/index.ts barrel; the write repository is built by no read route (M4-T37 routes get their own function)',
   'src/repository/audit-repository.ts': 'reached through the repository/index.ts barrel; the admin read store has its own audit queries',
   'src/repository/coach-repository.ts': 'reached through the repository/index.ts barrel; the coach is not served by this function',

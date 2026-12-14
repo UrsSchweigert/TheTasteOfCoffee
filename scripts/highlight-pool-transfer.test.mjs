@@ -505,7 +505,7 @@ test('the decision table: operator always stays, phones only by a newer flag', (
 // ---- the shape and the id patterns are the backend's ----
 
 test('the written item has exactly the attributes of the backend flag item', () => {
-  const src = readFileSync(join(root, 'backend', 'src', 'repository', 'coffeedb-store.ts'), 'utf8');
+  const src = readFileSync(join(root, 'backend', 'src', 'repository', 'coffeedb-store-types.ts'), 'utf8');
   const m = src.match(/export const HIGHLIGHT_FLAG_ATTRIBUTES = \[([^\]]*)\]/);
   assert.ok(m, 'HIGHLIGHT_FLAG_ATTRIBUTES found');
   const backend = [...m[1].matchAll(/'([^']+)'/g)].map((x) => x[1]).sort();
