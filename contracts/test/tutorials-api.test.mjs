@@ -32,7 +32,7 @@ const stepIds = Object.values(loadTutorials().tutorials).flat().map((s) => s.id)
 // ==== the app contract ====
 
 test('app 0.34.0: the lint passes as a whole and the version is the one of this task', () => {
-  assert.ok(['0.34.0', '0.35.0', '0.36.0'].includes(app.info.version), app.info.version);
+  assert.ok(['0.34.0', '0.35.0', '0.36.0', '0.37.0'].includes(app.info.version), app.info.version);
   assert.deepEqual(checkOpenApi(app, context), []);
 });
 

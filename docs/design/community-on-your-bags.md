@@ -119,7 +119,7 @@ ShelfCommunityItem:
 
 - `RankingItem.raters` (`RaterTotal`, optional, additive): the bean's distinct raters, which the server already reads for each place (`aggregate-repository.readRanking` reads each bean's aggregate). No picture field: the picture comes from the bean (section 3).
 
-API version 0.36.0 (additive). `infra/test/api.test.ts` lists `GET /shelf_community` in `CONTRACT_ONLY` until M4-T47 wires it. Generated types (backend schemas, `ios/Cupmark/Generated/API.swift`) updated.
+API version 0.37.0 (additive). `infra/test/api.test.ts` lists `GET /shelf_community` in `CONTRACT_ONLY` until M4-T47 wires it. Generated types (backend schemas, `ios/Cupmark/Generated/API.swift`) updated.
 
 ## 5. What the server must do (M4-T47)
 
@@ -185,7 +185,7 @@ Reused: `explore.raters %@` ("from %@ raters" / "von %@ Bewertenden"), `explore.
 
 ## 11. Order of the follow-up tasks
 
-1. **M4-T46** (contract-keeper, alone): `GET /shelf_community`, `ShelfCommunity`, `ShelfCommunityItem`, `ShelfCommunityStatus`, `RankingItem.raters`; API 0.36.0; generated types; the route in `CONTRACT_ONLY`.
+1. **M4-T46** (contract-keeper, alone): `GET /shelf_community`, `ShelfCommunity`, `ShelfCommunityItem`, `ShelfCommunityStatus`, `RankingItem.raters`; API 0.37.0; generated types; the route in `CONTRACT_ONLY`.
 2. **M4-T47** (backend-engineer, with the one route line for infra-engineer, batch `server-community`): the handler, `readAggregates`, the free derivation, `raters` on rankings, the route wired; then the dev deploy (the lead approves).
 3. **M4-T48** (ios-engineer, batch `ios-community`, after the dev deploy): the tags, the panel, the Explore cards, "Your coffees" removed; docs/04 F4, `title-screen-look.md` and this note's "as built" line.
 4. **M12-T18** (ios-engineer, batch `ios-appeal-1`): the honest empty state everywhere else; the tag already shows the sentence from M4-T48.
