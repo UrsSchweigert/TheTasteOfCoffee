@@ -342,6 +342,17 @@ final class ThemeColourTests: XCTestCase {
         }
     }
 
+    /// The letter above a group of an A to Z list (`letterRowPlate()`, M19-T16) is cream on opaque `Espresso`: the
+    /// same ratio on any pixel behind it, 4.5:1 or better in both appearances.
+    func testTheLetterRowHeadingPasses() throws {
+        let sets = try Self.loadAll()
+        for appearance in Appearance.allCases {
+            let cream = try XCTUnwrap(sets["Cream"]?[appearance])
+            let espresso = try XCTUnwrap(sets["Espresso"]?[appearance])
+            XCTAssertGreaterThanOrEqual(Self.contrast(cream, espresso), Self.minimumContrast, "letter row heading (\(appearance))")
+        }
+    }
+
     /// The default bag's star (`HomeCarouselView`, M2-T78) is cream on the marble plate over the bag art:
     /// the lightest pixel of the bag pictures (the cream bag's) and the lightest marble pixel, where the
     /// picture is transparent, are the worst cases (`scripts/check-ios-colours.mjs`, `bagArt`).

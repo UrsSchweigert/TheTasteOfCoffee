@@ -222,6 +222,12 @@
       "date": "2026-12-14",
       "tasks": ["M4-T58", "M14-T32"],
       "lines": ["whats_new.r37.line1", "whats_new.r37.line2"]
+    },
+    {
+      "release": 38,
+      "date": "2026-12-14",
+      "tasks": ["M19-T14", "M19-T15", "M19-T16"],
+      "lines": ["whats_new.r38.line1", "whats_new.r38.line2"]
     }
   ]
 }

@@ -156,15 +156,20 @@ struct HomeCarouselView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.locale) private var locale
-    /// UI tests only: the launch argument `-CupmarkTilesPerPage 2` makes a
-    /// page two tiles, so the few seeded bags still need the arrows and show the dots.
+    /// UI tests only (Debug builds, M19-T14): a launch argument makes a page two tiles, so the few seeded bags still
+    /// need the arrows and show the dots. Release builds have no reader.
     private static let tilesPerPageOverride: Int? = {
+        #if DEBUG
+        // The argument is `-CupmarkTilesPerPage 2`.
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: "-CupmarkTilesPerPage"), index + 1 < arguments.count,
               let value = Int(arguments[index + 1]), value > 0 else {
             return nil
         }
         return value
+        #else
+        return nil
+        #endif
     }()
 
     /// The slide's state; at rest on the model's page until the view has appeared.

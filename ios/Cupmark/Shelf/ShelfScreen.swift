@@ -136,6 +136,8 @@ struct ShelfScreen: View {
     /// the scan flow, the sync issues), whatever that screen presents. With no sheet of its own
     /// up, this is the gate for the questions.
     @State private var isOnScreen = false
+    /// Gathers the store's save notifications into few reloads of this screen (M19-T15).
+    @State private var reloadCoalescer = HomeReloadCoalescer()
     /// The title screen's carousel, Cup Shot and last photos (M2-T55).
     @State private var carousel = HomeCarouselModel()
     @State private var cupShot: CupShotModel
@@ -689,7 +691,8 @@ struct ShelfScreen: View {
         }
         .onAppear {
             isOnScreen = true
-            reloadHome()
+            reloadCoalescer.reload = { reloadHome() }
+            reloadCoalescer.show(force: true)
             // The store is read: the top of the screen may be drawn (M14-T48).
             gate.report(.store, .ready)
             offerWelcomeIfDue()
@@ -697,12 +700,14 @@ struct ShelfScreen: View {
             offerWhatsNewIfDue()
             startNearby()
             reportNearbyIfSettled()
-            Task {
-                await checkExploreSection(again: true)
-            }
+        }
+        // The free Explore rows are asked again each time the screen appears (M19-T14: a view modifier, not a loose `Task`).
+        .task {
+            await checkExploreSection(again: true)
         }
         .onDisappear {
             isOnScreen = false
+            reloadCoalescer.hide()
         }
         // The idle tests run only while the Home is the visible screen; back on it they go on (M7-T146).
         .onChange(of: isOnScreen) { _, onScreen in
@@ -710,8 +715,10 @@ struct ShelfScreen: View {
                 startHighlightTests()
             }
         }
+        // Saves are gathered (M19-T15): one reload per 300 ms burst, none while hidden.
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
-            reloadHome()
+            reloadCoalescer.reload = { reloadHome() }
+            reloadCoalescer.saved()
         }
         // A bag's own photo is written after the bag was saved (M2-T129): its look follows (M2-T156).
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.bagLabelPhotoDidChangeNotification, object: store)) { _ in

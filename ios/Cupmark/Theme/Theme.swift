@@ -419,6 +419,18 @@ extension View {
         modifier(NearbyTextShadow())
     }
 
+    /// The letter above a group in an A to Z list (M19-T16): cream on a plate of opaque `Espresso`, not the see-through
+    /// marble plate, so the contrast is the same on any pixel behind it (about 13:1 light and dark,
+    /// `scripts/ios-colours.test.mjs`, `ThemeColourTests`). The caller sets the font.
+    func letterRowPlate() -> some View {
+        foregroundStyle(Theme.cream)
+            .textCase(nil)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 2)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.espresso, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
     /// A note, a footer or a plain header of a form or list section (M2-T79): small cream text on a
     /// marble plate, never `TextSecondary` on the bare marble. For the text inside a `Section`'s
     /// `header:` or `footer:` closure.
