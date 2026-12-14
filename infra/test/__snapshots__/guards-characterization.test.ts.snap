@@ -1,0 +1,140 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`guard findings are pinned (M19-T42) > a GitHub OIDC stack with a bad role reports the same findings 1`] = `
+"[stateful] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role: DeletionPolicy is unset (Delete), must be Retain (RemovalPolicy.RETAIN)
+[stateful] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role: UpdateReplacePolicy is unset (Delete), must be Retain (RemovalPolicy.RETAIN)
+[trust] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role: trust Statement[0]: AWS principals are not allowed; only a service or the GitHub provider may assume a role
+[name] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role.RoleName "NotCupmark" must be exactly CupmarkGitHubDeploy
+[stateful] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket: VersioningConfiguration.Status must be Enabled
+[stateful] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket: PublicAccessBlockConfiguration must set BlockPublicAcls, BlockPublicPolicy, IgnorePublicAcls, RestrictPublicBuckets to true
+[resource-type] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket is not on GITHUB_OIDC_RESOURCE_TYPES in src/guards.ts
+[tag] cupmark-github-oidc Extra6C4EAC05: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-github-oidc Extra2839817D1: AWS::S3::Bucket lacks tag project=cupmark"
+`;
+
+exports[`guard findings are pinned (M19-T42) > a dev stage with many bad resources reports the same findings in the same order 1`] = `
+"[import] cupmark-dev-core dev/core/Vpc/PublicSubnet1/Acl: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
+[import] cupmark-dev-core dev/core/Vpc/PublicSubnet2/Acl: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
+[import] cupmark-dev-core dev/core/Vpc/PrivateSubnet1/Acl: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
+[import] cupmark-dev-core dev/core/Vpc/PrivateSubnet2/Acl: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
+[import] cupmark-dev-core dev/core/Imported: imported resource (fromXxx/fromLookup): the app may only reference resources it creates
+[stateful] cupmark-dev-core BadBucketF16C267E: AWS::S3::Bucket: DeletionPolicy is Delete, must be Retain (RemovalPolicy.RETAIN)
+[stateful] cupmark-dev-core BadBucketF16C267E: AWS::S3::Bucket: UpdateReplacePolicy is Delete, must be Retain (RemovalPolicy.RETAIN)
+[stateful] cupmark-dev-core BadBucketF16C267E: AWS::S3::Bucket: VersioningConfiguration.Status must be Enabled
+[stateful] cupmark-dev-core BadBucketF16C267E: AWS::S3::Bucket: PublicAccessBlockConfiguration must set BlockPublicAcls, BlockPublicPolicy, IgnorePublicAcls, RestrictPublicBuckets to true
+[name] cupmark-dev-core BadBucketF16C267E: AWS::S3::Bucket.BucketName "someone-elses" must start with cupmark-dev- or cupmark-catalogue-pictures-dev
+[fixed-fee-property] cupmark-dev-core BadTable53CCD02A: AWS::DynamoDB::Table: BillingMode must be PAY_PER_REQUEST; provisioned capacity is billed per hour
+[stateful] cupmark-dev-core BadTable53CCD02A: AWS::DynamoDB::Table: DeletionPolicy is Delete, must be Retain (RemovalPolicy.RETAIN)
+[stateful] cupmark-dev-core BadTable53CCD02A: AWS::DynamoDB::Table: UpdateReplacePolicy is Delete, must be Retain (RemovalPolicy.RETAIN)
+[stateful] cupmark-dev-core BadTable53CCD02A: AWS::DynamoDB::Table: DeletionProtectionEnabled must be true
+[stateful] cupmark-dev-core BadTable53CCD02A: AWS::DynamoDB::Table: PointInTimeRecoverySpecification.PointInTimeRecoveryEnabled must be true
+[name] cupmark-dev-core BadTable53CCD02A: AWS::DynamoDB::Table.TableName "other-table" must start with cupmark-dev-
+[resource-type] cupmark-dev-core Key961B73FD: AWS::KMS::Key is forbidden: customer-managed KMS key: fixed monthly or hourly fee (invariant 5)
+[resource-type] cupmark-dev-core SecretA720EF05: AWS::SecretsManager::Secret is forbidden: Secrets Manager: fixed monthly or hourly fee (invariant 5); use Parameter Store
+[resource-type] cupmark-dev-core Vpc8378EB38: AWS::EC2::VPC is forbidden: no VPC in the design; denied by CupmarkCfnExecution and invariant 9 (ec2:CreateVpc*)
+[resource-type] cupmark-dev-core VpcPublicSubnet1Subnet5C2D37C4: AWS::EC2::Subnet is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPublicSubnet1RouteTable6C95E38E: AWS::EC2::RouteTable is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPublicSubnet1RouteTableAssociation97140677: AWS::EC2::SubnetRouteTableAssociation is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPublicSubnet1DefaultRoute3DA9E72A: AWS::EC2::Route is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPublicSubnet1EIPD7E02669: AWS::EC2::EIP is forbidden: public IPv4 address: fixed monthly or hourly fee (invariant 5)
+[resource-type] cupmark-dev-core VpcPublicSubnet1NATGateway4D7517AA: AWS::EC2::NatGateway is forbidden: NAT gateway: fixed monthly or hourly fee (invariant 5)
+[resource-type] cupmark-dev-core VpcPublicSubnet2Subnet691E08A3: AWS::EC2::Subnet is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPublicSubnet2RouteTable94F7E489: AWS::EC2::RouteTable is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPublicSubnet2RouteTableAssociationDD5762D8: AWS::EC2::SubnetRouteTableAssociation is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPublicSubnet2DefaultRoute97F91067: AWS::EC2::Route is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPrivateSubnet1Subnet536B997A: AWS::EC2::Subnet is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPrivateSubnet1RouteTableB2C5B500: AWS::EC2::RouteTable is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPrivateSubnet1RouteTableAssociation70C59FA6: AWS::EC2::SubnetRouteTableAssociation is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPrivateSubnet1DefaultRouteBE02A9ED: AWS::EC2::Route is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPrivateSubnet2Subnet3788AAA1: AWS::EC2::Subnet is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPrivateSubnet2RouteTableA678073B: AWS::EC2::RouteTable is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPrivateSubnet2RouteTableAssociationA89CAD56: AWS::EC2::SubnetRouteTableAssociation is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcPrivateSubnet2DefaultRoute060D2087: AWS::EC2::Route is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcIGWD7BA715C: AWS::EC2::InternetGateway is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcVPCGWBF912B6E: AWS::EC2::VPCGatewayAttachment is not on the reviewed allow list in src/guards.ts
+[resource-type] cupmark-dev-core VpcRestrictDefaultSecurityGroupCustomResourceC73DA2BE: Custom::VpcRestrictDefaultSG is not on the reviewed allow list in src/guards.ts
+[iam] cupmark-dev-core CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0: AWS::IAM::Role: Policies[0] (Inline) Statement[0]: resource "arn:aws:ec2:eu-central-1:\${account}:security-group/\${owned:AWS::EC2::VPC}": service ec2 is not on OWNED_ARN_PREFIXES; name a resource of this template instead
+[iam] cupmark-dev-core CustomVpcRestrictDefaultSGCustomResourceProviderRole26592FE0: AWS::IAM::Role: managed policy "arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole" is not on AWS_MANAGED_ARN_EXCEPTIONS
+[name] cupmark-dev-core Queue4A7E3555: AWS::SQS::Queue.QueueName "unprefixed" must start with cupmark-dev-
+[iam] cupmark-dev-core RoleDefaultPolicy5FFB7DAB: AWS::IAM::Policy: Statement[0]: action "*" has a wildcard
+[iam] cupmark-dev-core RoleDefaultPolicy5FFB7DAB: AWS::IAM::Policy: Statement[0]: Resource "*" is not allowed
+[tag] cupmark-dev-core DataTableFDBAD0F2: AWS::DynamoDB::Table lacks tag project=cupmark
+[tag] cupmark-dev-core DataPhotoBucketAD8405B8: AWS::S3::Bucket lacks tag project=cupmark
+[tag] cupmark-dev-core DataBackupBucket76592319: AWS::S3::Bucket lacks tag project=cupmark
+[tag] cupmark-dev-core DataDeletionLogBucket57550E3D: AWS::S3::Bucket lacks tag project=cupmark
+[tag] cupmark-dev-core DataPicturesBucketB7584E4C: AWS::S3::Bucket lacks tag project=cupmark
+[tag] cupmark-dev-core IdentityUserPool96FE3B9B: AWS::Cognito::UserPool lacks tag project=cupmark
+[tag] cupmark-dev-core IdentityAppleProviderLogs57A321EB: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core IdentityAppleProviderRole324E1C3B: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core IdentityAppleProviderFunction132DAC3E: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core ApiApiLogs4BD158C4: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core ApiApiRoleB72EB668: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core ApiApiFunctionAA82C666: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core ApiPicturesLogs5C3A5102: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core ApiPicturesRoleAB9C6EE8: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core ApiPicturesFunction76DBEF91: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core ApiTutorialsReadLogs5DFA17DC: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core ApiTutorialsReadRole2EE7894E: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core ApiTutorialsReadFunction967C9CC0: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core ApiTutorialsSwitchA4571EF1: AWS::SSM::Parameter lacks tag project=cupmark
+[tag] cupmark-dev-core ApiHealthLogsBA320D76: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core ApiHealthRole254F9A26: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core ApiHealthFunction73BAB935: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core ApiHttpApi4C294DC0: AWS::ApiGatewayV2::Api lacks tag project=cupmark
+[tag] cupmark-dev-core ApiDefaultStage189A7074: AWS::ApiGatewayV2::Stage lacks tag project=cupmark
+[tag] cupmark-dev-core AdminUserPoolFA1C6C1C: AWS::Cognito::UserPool lacks tag project=cupmark
+[tag] cupmark-dev-core AdminSiteBucket28677DC5: AWS::S3::Bucket lacks tag project=cupmark
+[tag] cupmark-dev-core AdminSiteDistributionEB4A07EA: AWS::CloudFront::Distribution lacks tag project=cupmark
+[tag] cupmark-dev-core AdminAdminReadLogsBF4C320D: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core AdminAdminReadRoleE923E87F: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core AdminAdminReadFunctionA9E5DB7A: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core AdminHttpApiB65D2C83: AWS::ApiGatewayV2::Api lacks tag project=cupmark
+[tag] cupmark-dev-core AdminDefaultStageBE1D838C: AWS::ApiGatewayV2::Stage lacks tag project=cupmark
+[tag] cupmark-dev-core AdminCaptureAnalysisDeadLetterQueue735FFF5C: AWS::SQS::Queue lacks tag project=cupmark
+[tag] cupmark-dev-core AdminCaptureAnalysisQueueA9948245: AWS::SQS::Queue lacks tag project=cupmark
+[tag] cupmark-dev-core AdminCaptureAnalysisWorkerLogs1F4ACC02: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core AdminCaptureAnalysisWorkerRoleF8F474F6: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core AdminCaptureAnalysisWorkerFunctionCBFC29DC: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core AdminCaptureAnalysisWorkerSource1369DF52: AWS::Lambda::EventSourceMapping lacks tag project=cupmark
+[tag] cupmark-dev-core AdminCaptureAdminCaptureLogsA2542D66: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core AdminCaptureAdminCaptureRoleE790111C: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core AdminCaptureAdminCaptureFunction7F4662DE: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core AdminTutorialsAdminTutorialsLogs0299244F: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core AdminTutorialsAdminTutorialsRoleE8657952: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core AdminTutorialsAdminTutorialsFunction5903BF05: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core AdminHighlightAdminHighlightLogsB3EBEB8A: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core AdminHighlightAdminHighlightRole4081C31A: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core AdminHighlightAdminHighlightFunctionBB79E3D1: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core SiteBucket978D4AEB: AWS::S3::Bucket lacks tag project=cupmark
+[tag] cupmark-dev-core SiteDistribution390DED28: AWS::CloudFront::Distribution lacks tag project=cupmark
+[tag] cupmark-dev-core ExportRole6F4F1AA9: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core ExportGroupD9A38F77: AWS::Scheduler::ScheduleGroup lacks tag project=cupmark
+[tag] cupmark-dev-core NightlyNightlyLogsB5F90E50: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core NightlyNightlyRole925D7C68: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core NightlyNightlyFunction3F883176: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core NightlySchedulerRole72E59918: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core HighlightDailyHighlightDailyLogs59B5A802: AWS::Logs::LogGroup lacks tag project=cupmark
+[tag] cupmark-dev-core HighlightDailyHighlightDailyRole9B7ACFD7: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core HighlightDailyHighlightDailyFunction153D8A5C: AWS::Lambda::Function lacks tag project=cupmark
+[tag] cupmark-dev-core HighlightDailySchedulerRoleF32B82CC: AWS::IAM::Role lacks tag project=cupmark
+[tag] cupmark-dev-core BadBucketF16C267E: AWS::S3::Bucket lacks tag project=cupmark
+[tag] cupmark-dev-core BadTable53CCD02A: AWS::DynamoDB::Table lacks tag project=cupmark
+[tag] cupmark-dev-core Key961B73FD: AWS::KMS::Key lacks tag project=cupmark
+[tag] cupmark-dev-core SecretA720EF05: AWS::SecretsManager::Secret lacks tag project=cupmark
+[tag] cupmark-dev-core Vpc8378EB38: AWS::EC2::VPC lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPublicSubnet1Subnet5C2D37C4: AWS::EC2::Subnet lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPublicSubnet1RouteTable6C95E38E: AWS::EC2::RouteTable lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPublicSubnet1EIPD7E02669: AWS::EC2::EIP lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPublicSubnet1NATGateway4D7517AA: AWS::EC2::NatGateway lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPublicSubnet2Subnet691E08A3: AWS::EC2::Subnet lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPublicSubnet2RouteTable94F7E489: AWS::EC2::RouteTable lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPrivateSubnet1Subnet536B997A: AWS::EC2::Subnet lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPrivateSubnet1RouteTableB2C5B500: AWS::EC2::RouteTable lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPrivateSubnet2Subnet3788AAA1: AWS::EC2::Subnet lacks tag project=cupmark
+[tag] cupmark-dev-core VpcPrivateSubnet2RouteTableA678073B: AWS::EC2::RouteTable lacks tag project=cupmark
+[tag] cupmark-dev-core VpcIGWD7BA715C: AWS::EC2::InternetGateway lacks tag project=cupmark
+[tag] cupmark-dev-core Queue4A7E3555: AWS::SQS::Queue lacks tag project=cupmark
+[tag] cupmark-dev-core Role1ABCC5F0: AWS::IAM::Role lacks tag project=cupmark"
+`;
+
+exports[`guard findings are pinned (M19-T42) > the GitHub OIDC stack in import mode reports the same findings 1`] = `""`;
