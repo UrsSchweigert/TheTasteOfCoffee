@@ -7648,7 +7648,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Existing community UI tests follow the new wording without weakening what they prove.
 
 ### M12-T19 iOS: the trial month and the paywall lead with personal features
-- status: todo
+- status: done (`PaywallFeatures.swift`, `PaywallFeaturesTests`; the paywall lists only the features the app has, see the PR)
 - owner: ios-engineer
 - batch: ios-appeal-1
 - depends: M12-T17, M4-T22

@@ -1,0 +1,76 @@
+import Foundation
+
+/// The paid features, in the order the paywall and the trial banner name them (M12-T19, ADR 0083 point b): the personal
+/// features first (they work from the person's own brews, so they show value from the first week), the community features
+/// after (they need other raters and stay empty for many coffees at first). A model test pins the order.
+///
+/// A feature is named only when the app has it (`isAvailable`): the paywall never sells what is not there. The task that
+/// builds a feature (M12-T23 Beans like yours, T24 the coffee year, T26 freshness reminders) adds its text and sets it to
+/// available. This list changes no product, price or entitlement rule.
+enum PaywallFeature: CaseIterable, Sendable {
+    // Personal.
+    case dialIn
+    case beansLikeYours
+    case coffeeYear
+    case freshnessReminders
+    case privateNotes
+    // Community.
+    case communityAverages
+    case rankings
+
+    enum Group: Sendable {
+        case personal
+        case community
+    }
+
+    var group: Group {
+        switch self {
+        case .dialIn, .beansLikeYours, .coffeeYear, .freshnessReminders, .privateNotes:
+            return .personal
+        case .communityAverages, .rankings:
+            return .community
+        }
+    }
+
+    /// The app has this feature today.
+    var isAvailable: Bool {
+        switch self {
+        case .dialIn, .privateNotes, .communityAverages, .rankings:
+            return true
+        case .beansLikeYours, .coffeeYear, .freshnessReminders:
+            return false
+        }
+    }
+
+    /// The name in the person's language, or nil for a feature the app does not have yet.
+    var name: String? {
+        switch self {
+        case .dialIn: return L10n.paywallFeatureDialIn
+        case .privateNotes: return L10n.paywallFeaturePrivateNotes
+        case .communityAverages: return L10n.paywallFeatureCommunityAverages
+        case .rankings: return L10n.paywallFeatureRankings
+        case .beansLikeYours, .coffeeYear, .freshnessReminders: return nil
+        }
+    }
+}
+
+/// What the paywall and the trial banner list.
+enum PaywallFeatureList {
+    /// Every feature in the order of the lists: all personal ones, then all community ones.
+    static var order: [PaywallFeature] { PaywallFeature.allCases }
+
+    /// The features to show: the available ones, in order.
+    static func shown(_ features: [PaywallFeature] = PaywallFeature.allCases) -> [PaywallFeature] {
+        features.filter { $0.isAvailable && $0.name != nil }
+    }
+
+    static func shown(in group: PaywallFeature.Group, of features: [PaywallFeature] = PaywallFeature.allCases) -> [PaywallFeature] {
+        shown(features).filter { $0.group == group }
+    }
+
+    /// The names of the shown features as one sentence part, in the person's list style ("a, b and c"): the trial
+    /// banner's line. Personal features come first.
+    static func sentence(_ features: [PaywallFeature] = PaywallFeature.allCases, locale: Locale = .current) -> String {
+        shown(features).compactMap(\.name).formatted(.list(type: .and).locale(locale))
+    }
+}

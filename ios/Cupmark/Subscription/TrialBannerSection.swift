@@ -97,6 +97,11 @@ struct TrialBannerSection: View {
                 }
                 .foregroundStyle(Theme.textPrimary)
             }
+            // The personal features first, the community ones after (M12-T19).
+            Text(verbatim: L10n.trialBannerIncluded(PaywallFeatureList.sentence(locale: locale)))
+                .font(.footnote)
+                .secondaryText()
+                .accessibilityIdentifier("trial-banner-features")
             layout {
                 if case .trialEnding = current {
                     Button {

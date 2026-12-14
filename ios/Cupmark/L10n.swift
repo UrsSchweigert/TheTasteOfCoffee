@@ -1132,6 +1132,12 @@ enum L10n {
     static var paywallIntroTitle: LocalizedStringKey { "paywall.intro.title" }
     static var paywallIntroBody: LocalizedStringKey { "paywall.intro.body" }
     static var paywallCoverage: LocalizedStringKey { "paywall.coverage" }
+    static var paywallFeaturesPersonal: LocalizedStringKey { "paywall.features.personal" }
+    static var paywallFeaturesCommunity: LocalizedStringKey { "paywall.features.community" }
+    static var paywallFeatureDialIn: String { String(localized: "paywall.feature.dial_in") }
+    static var paywallFeaturePrivateNotes: String { String(localized: "paywall.feature.private_notes") }
+    static var paywallFeatureCommunityAverages: String { String(localized: "paywall.feature.community_averages") }
+    static var paywallFeatureRankings: String { String(localized: "paywall.feature.rankings") }
     static var paywallSituationTrial: LocalizedStringKey { "paywall.situation.trial" }
     static func paywallSituationTrialDays(_ value: String) -> String { String(localized: "paywall.situation.trial_days \(value)") }
     static var paywallSituationFree: LocalizedStringKey { "paywall.situation.free" }
@@ -1155,6 +1161,7 @@ enum L10n {
     static var paywallNoticeNothingToRestore: LocalizedStringKey { "paywall.notice.nothing_to_restore" }
     static var upgradeEntryHint: LocalizedStringKey { "upgrade_entry.hint" }
     static func trialBannerDays(_ value: String) -> String { String(localized: "trial_banner.days \(value)") }
+    static func trialBannerIncluded(_ value: String) -> String { String(localized: "trial_banner.included \(value)") }
     static var trialBannerEndingTitle: LocalizedStringKey { "trial_banner.ending.title" }
     static func trialBannerEndingBody(_ value: String) -> String { String(localized: "trial_banner.ending.body \(value)") }
     static var trialBannerStayFree: LocalizedStringKey { "trial_banner.stay_free" }
