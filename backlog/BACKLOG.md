@@ -9519,7 +9519,7 @@ Open for the owner (not decided by M15-T3): which coach request, if any, may car
   - Strings en and de; no text field; 44 pt targets; unit and UI tests; `scripts/check-no-free-text.sh` passes.
 
 ### M15-T19 Backend: session records behind the review consent
-- status: todo
+- status: done (2026-12-14: `repository/coach-review-repository.ts` behind the `CoachReviewRecords` port, the switch `COACH_REVIEW_SWITCH_PARAMETER`, the review key `coachReviewKey` on the profile item; built dark. M15-T8 still has to set the switch variable on the coach function and grant both functions the review items; M15-T20 reads them through `gsi1` `COACH_REVIEW#ALL` and must skip records past `expires_at`)
 - owner: backend-engineer
 - batch: alone (backend, review store)
 - depends: M15-T7
