@@ -6910,7 +6910,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - `cdk diff` of the dev stage shows only `cupmark-` changes (the two functions, their roles and routes, the switch parameter); anything else stops the task. After the deploy: the admin routes answer 401 without a token and refuse an app-pool token; `GET /tutorials` needs an app token; with the switch off it answers `available: false`; the lead sets the dev switch to `on`; a draft saved and published through the page appears in `GET /tutorials`; a published photo answers on `GET /tutorial_pictures/{id}` and an unpublished one 404. The note records the commit, the time and the result. Prod is not touched.
 
 ### M10-T22 iOS: read the tutorials from the server, cache them, fall back to the shipped texts
-- status: todo
+- status: done (`TutorialStore`, `TutorialServerContent`, `APIClient.tutorials`; unit tests in `TutorialServerTests`)
 - owner: ios-engineer
 - batch: ios-tutorials-2
 - depends: M10-T21, M10-T7
@@ -6920,7 +6920,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Pure tests with a fake client: the merge, the hourly limit, 304, every failure keeps the shipped content, an old cache with an unknown step id, the tap count of the brew form unchanged. Strings through the catalogue; no force unwraps. Mac: unit tests and the smoke set.
 
 ### M10-T23 iOS: step photos fetched lazily and hidden until they exist
-- status: todo
+- status: done (`TutorialPictureStore`, `TutorialModel`; unit tests and a UI test of the unreachable server)
 - owner: ios-engineer
 - batch: ios-tutorials-2
 - depends: M10-T22
@@ -6930,7 +6930,7 @@ Owner change of 2026-12-10 (ADR 0092, amends ADR 0082): one AI hero picture per 
   - Pure tests with a fake client and a temporary directory (hidden without an id, hidden on a failure, cached after the first load, no second request for a cached id, hero precedence). UI test: open a tutorial offline: the text shows and the brew can still be saved. Existing tutorial UI tests pass.
 
 ### M10-T24 iOS: audits and docs for the server-driven tutorials
-- status: todo
+- status: done (docs/04 updated; the cache size of the 110 server pictures is an estimate until the operator has uploaded them, see the PR)
 - owner: ios-engineer
 - batch: ios-tutorials-2
 - depends: M10-T23
