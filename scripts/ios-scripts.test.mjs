@@ -2525,6 +2525,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     join('UITestSupport', 'UITestFixtures.swift'),
     // M4-T58: the date of the last ask of the App Store rating dialog, on this phone only, never sent (reason CA92.1).
     join('AppReview', 'AppReview.swift'),
+    // M12-T26: the freshness reminders' switch and day choice, on this phone only (reason CA92.1).
+    join('Freshness', 'FreshnessReminders.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
   for (const f of sources) {

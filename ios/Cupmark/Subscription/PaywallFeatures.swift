@@ -35,9 +35,9 @@ enum PaywallFeature: CaseIterable, Sendable {
     /// The app has this feature today.
     var isAvailable: Bool {
         switch self {
-        case .dialIn, .coffeeYear, .privateNotes, .communityAverages, .rankings:
+        case .dialIn, .coffeeYear, .freshnessReminders, .privateNotes, .communityAverages, .rankings:
             return true
-        case .beansLikeYours, .freshnessReminders:
+        case .beansLikeYours:
             return false
         }
     }
@@ -47,10 +47,11 @@ enum PaywallFeature: CaseIterable, Sendable {
         switch self {
         case .dialIn: return L10n.paywallFeatureDialIn
         case .coffeeYear: return L10n.paywallFeatureCoffeeYear
+        case .freshnessReminders: return L10n.paywallFeatureFreshnessReminders
         case .privateNotes: return L10n.paywallFeaturePrivateNotes
         case .communityAverages: return L10n.paywallFeatureCommunityAverages
         case .rankings: return L10n.paywallFeatureRankings
-        case .beansLikeYours, .freshnessReminders: return nil
+        case .beansLikeYours: return nil
         }
     }
 }
@@ -62,10 +63,11 @@ extension PaywallFeature {
         switch self {
         case .dialIn: return L10n.paywallFeatureDialInSentence
         case .coffeeYear: return L10n.paywallFeatureCoffeeYearSentence
+        case .freshnessReminders: return L10n.paywallFeatureFreshnessRemindersSentence
         case .privateNotes: return L10n.paywallFeaturePrivateNotesSentence
         case .communityAverages: return L10n.paywallFeatureCommunityAveragesSentence
         case .rankings: return L10n.paywallFeatureRankingsSentence
-        case .beansLikeYours, .freshnessReminders: return nil
+        case .beansLikeYours: return nil
         }
     }
 }

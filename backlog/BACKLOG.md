@@ -3050,7 +3050,7 @@ Goal: subscribers see Explore; free users see the give-to-get teaser. Planned 20
 
 ### Decisions for the owner (M4 planning, 2026-11-30)
 
-**Answered by the owner on 2026-12-01:** (1) S3 + CloudFront on the default domain; (2) a separate Cognito operator pool, one user, TOTP; (3) audit records in the existing table, kept 24 months, feedback 12 months; (4) rules-only validation first, no model for now (T41's model step is not approved); (5) the community, rankings, subscription and notification routes go into the existing API, pay per request (deploys still need the owner's approval); (6) prices 19.99 / 2.99 (ADR 0039, as ADR 0046); (7) the app-side 30-day trial only, no App Store introductory offer; (8) the anonymous counters and the batcher now, the placement shelf after launch (not in M4). The text of each item below is kept as asked.
+**Answered by the owner on 2026-12-01:** (1) S3 + CloudFront on the default domain; (2) a separate Cognito operator pool, one user, TOTP; (3) audit records in the existing table, kept 24 months, feedback 12 months; (4) rules-only validation first, no model for now (T41's model step is not approved); (5) the community, rankings, subscription and notification routes go into the existing API, pay per request (deploys still need the owner's approval); (6) prices 19.99 / 2.99 (ADR 0039, as ADR 0046; superseded on 2026-12-08 by ADR 0077: 29.99 / 3.99); (7) the app-side 30-day trial only, no App Store introductory offer; (8) the anonymous counters and the batcher now, the placement shelf after launch (not in M4). The text of each item below is kept as asked.
 
 Each item likely adds cloud cost or touches a real account, so it is the owner's (CLAUDE.md, "Stop and ask the human"). Estimates are the planner's reasoning at the sizes of docs/06 (hundreds of users), not measured; every figure is an ESTIMATE until the first dev bill. None of these is a fixed monthly fee (invariant 5). The tasks that depend on an answer are marked `blocked` and say which item they wait for. Everything not listed here is free and can be built now.
 
@@ -3063,11 +3063,11 @@ Each item likely adds cloud cost or touches a real account, so it is the owner's
 7. **Trial overlap.** ADR 0039's app-side 30-day trial is recommended unchanged (no App Store introductory offer, so no card is asked). Free to build. Confirm only that you do not want the introductory offer as well.
 8. **Placements and counters.** Recommendation: build the anonymous counters and the batcher now (cents a month), and plan the placement shelf itself after launch, as docs/08 sequences it ("after at least one region has enough ratings"). Decides: whether a placement shelf belongs in M4 at all (see "Proposed additions").
 
-Total new run cost expected after M4 at launch scale: about 1 to 3 EUR a month (admin hosting, audit and counter writes, extra reads), plus 1 to 5 EUR a run if the optional model is chosen. A subscriber nets about 1.19 EUR a month at 19.99 a year [docs/08, ESTIMATE].
+Total new run cost expected after M4 at launch scale: about 1 to 3 EUR a month (admin hosting, audit and counter writes, extra reads), plus 1 to 5 EUR a run if the optional model is chosen. A subscriber nets about 1.19 EUR a month at 19.99 a year [docs/08, ESTIMATE]; at the price of ADR 0077 (29.99 a year) about 1.79 EUR (docs/06, "Break-even").
 
 Pull-request batches (at most 3 per PR, contract, store and sync tasks alone): {T1, T4}; {T2}; {T3}; {T5}; {T6, T7}; {T8, T9}; {T10}; {T11, T12}; {T13}; {T14, T15}; {T16, T17}; {T18}; {T19}; {T20}; {T21}; {T22}; {T23, T24}; {T25, T26}; {T27, T28}; {T29}; the human tasks T30 to T32 are not PRs; admin tasks T33 onwards each in their own PR, T35 to T37 may share one.
 
-Plan to follow (owner, 2026-11-27): [docs/08-monetization-strategy.md](../docs/08-monetization-strategy.md). When M4 is planned, the planner reads it first and turns its recommendation into tasks. Before any price, tier or revenue line is built: check the claims marked REPORTED, ESTIMATE or ASSUMPTION, record each decision as an ADR (cost-adding ones go to the owner, ADR 0014), and keep the invariants (StoreKit 2 only, no analytics or ad SDKs, aggregates only with 5 raters, no fixed monthly AWS fee). Open owner-side items from the document: price points (it suggests 29.99 a year and 3.99 a month; docs/03 and issue #39 have 19.99 and 2.99), legal and tax checks.
+Plan to follow (owner, 2026-11-27): [docs/08-monetization-strategy.md](../docs/08-monetization-strategy.md). When M4 is planned, the planner reads it first and turns its recommendation into tasks. Before any price, tier or revenue line is built: check the claims marked REPORTED, ESTIMATE or ASSUMPTION, record each decision as an ADR (cost-adding ones go to the owner, ADR 0014), and keep the invariants (StoreKit 2 only, no analytics or ad SDKs, aggregates only with 5 raters, no fixed monthly AWS fee). Open owner-side items from the document: price points (it suggests 29.99 a year and 3.99 a month; docs/03 and issue #39 have 19.99 and 2.99; decided 2026-12-08 as 29.99 and 3.99, ADR 0077), legal and tax checks.
 
 Owner requests for M4 (2026-11-27), both show the community's numbers to someone who has not rated the bean yet, to know what to expect:
 1. **Bag screen** (the "Packung" screen reached by tapping a bag on the shelf): the community markers on the rating sliders (the second marker of M2-T48) and the community averages are shown there **before the user has rated or brewed anything**, not only after. The M2-T48 rule "shown after the user has set their own score, so it does not anchor the rating" needs a decision for the rating form itself (the owner's wish is for the bag screen; whether the rating form keeps the after-own-score rule is open).
@@ -3742,7 +3742,7 @@ Owner request for M4 (2026-11-30, third): **private notes in the paid tier.** Us
   - One at a time (adjusted by M4-T45, 2026-12-14: tags under the shelf's bags, 3 raters): a community tag shows under each bag of the title shelf; a tag unfolds the panel in place with criteria, methods and top recipes under "Details" and no extra screen opens; the bag's own tap and Add Brew still work; a coffee with fewer than 3 raters shows "Not enough raters yet" and no number; the rankings show only rankings, as cards, with no own score.
 
 ### M4-T53 Docs: the prices are 3.99 a month and 29.99 a year
-- status: todo
+- status: done (2026-12-14; docs/03, 06, 07, 08, the lawyer checklist and ADR 0046 name 3.99 and 29.99, break-even redone;ADR 0039 and ADR 0046 both got the one-line note that the price was superseded; site and catalogue checked, no price)
 - owner: planner
 - batch: prices (M4-T53, T54)
 - depends: none
@@ -7731,7 +7731,7 @@ ADR numbers (0077 and 0078 have since been taken by the price and coach decision
   - Tests: the image model with fixed data (the fields it accepts), a render smoke test; strings en and de.
 
 ### M12-T26 iOS: freshness reminders (paid)
-- status: todo
+- status: needs-mac-verification (built 2026-12-14: Settings switch with 7, 14, 21 or 35 days, permission asked on turn-on, one local notification per open bag with a roast date at 09:00, generic text, cancelled on finish, delete, sign-out, account deletion and Remove local data; free people see the title and a locked line; unit and UI tests pass on the Mac; phone check of a real reminder open)
 - owner: ios-engineer
 - batch: ios-appeal-2
 - depends: M12-T17, M12-T19
@@ -10450,7 +10450,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - a What's new entry (next free release number).
 
 ### M10-T26a Backend and admin: withdraw a published tutorial picture (follow-up of the T13 to T17 review)
-- status: todo (lead, 2026-12-14)
+- status: done (2026-12-14: admin contract 0.11.0 and audit/v7 (decision `tutorial_picture_withdrawn`, v6 hash-pinned); a dry-run pair `POST /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal(/dry_run)` with `expected_revision`, not an own-record write because it changes what the app sees; it deletes the pointer item (no S3 delete), so `GET /tutorial_pictures/{id}` answers 404; if the published state still shows the picture the same transaction writes the next revision without it (the step answers without `photo_id`, the ETag of `GET /tutorials` moves) and the draft loses it too and moves onto that revision; a picture only an older revision showed loses only its pointer; 404 for a picture that is not a published picture of the method, including a repeat; 409 for a stale revision or a refused confirmation; publish and withdrawal confirmations are not interchangeable; the admin page has "Withdraw published picture now" on each published picture with a dry-run confirmation (Yes or Cancel); infra route list updated, nothing deployed)
 - owner: backend-engineer
 - batch: with the admin page photos (M10-T20) if it fits
 - why: a picture that a later revision dropped keeps answering 200 on GET /tutorial_pictures/{id} (the pointer item stays, a test pins it, M10-T17). If a photo must come down at once (a face or a brand by mistake), the only take-down today is the global switch, which hides everything.

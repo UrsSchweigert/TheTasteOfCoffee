@@ -4,6 +4,7 @@
 - Date: 2026-12-01
 - Decided by: owner (prices, what is paid, the first-month trial: ADR 0039; the two typed-text exceptions: ADR 0043 and 0044); agent (lead) for everything else, as recommended in the M4 planning of 2026-11-30
 - 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
+- 2026-12-08: price superseded by [ADR 0077](0077-prices-3-99-a-month-29-99-a-year.md): 3.99 EUR a month and 29.99 EUR a year. The text below is unchanged.
 
 ## Context
 

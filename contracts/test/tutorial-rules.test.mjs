@@ -108,6 +108,27 @@ test('audit/v5 is untouched (hash pinned)', () => {
   assert.equal(sha(5), 'd83042446f213cd66c2fc67d887c405ce9b35fad3b410aa4c9c6bb8bb73d6e71');
 });
 
+test('audit/v6 is untouched (hash pinned since audit/v7, M10-T26a)', () => {
+  assert.equal(sha(6), '22e60a45ff8aad1cbec1ec42a58f177f772e0d163922b3ebc5e87b097c0b4e3f');
+});
+
+test('audit/v7 is v6 plus exactly the picture withdrawal decision (M10-T26a), v6 unchanged', () => {
+  const v6 = loadAudit(6);
+  const v7 = loadAudit(7);
+  assert.equal(v7.version, 7);
+  assert.deepEqual(validateAudit(v7, loadAuditSchema()), []);
+  assert.deepEqual(checkAuditSuccession(v6, v7), []);
+  assert.deepEqual(checkAuditLists(v7), []);
+  const added = {};
+  for (const [name, list] of Object.entries(v7.lists)) {
+    const extra = ids(list).filter((id) => !ids(v6.lists[name] ?? []).includes(id));
+    if (extra.length) added[name] = extra;
+  }
+  assert.deepEqual(added, { decisions: ['tutorial_picture_withdrawn'] });
+  for (const [name, list] of Object.entries(v6.lists)) assert.deepEqual(v7.lists[name].slice(0, list.length), list, name);
+  assert.equal(Object.keys(v7.lists).length, Object.keys(v6.lists).length);
+});
+
 test('audit/v6 is v5 plus exactly the tutorial ids, v1 to v5 unchanged', () => {
   const v5 = loadAudit(5);
   const v6 = loadAudit(6);

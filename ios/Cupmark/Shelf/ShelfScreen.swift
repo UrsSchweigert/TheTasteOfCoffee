@@ -88,6 +88,8 @@ struct ShelfRoot: View {
                     OnboardingGate(store: store, sync: sync) {
                         ShelfScreen(store: store, vocabulary: vocabulary, language: language, nearby: nearbyServices)
                             .environment(\.noteStore, store)
+                            // The freshness reminders follow the open bags (M12-T26); phone only.
+                            .freshnessReminderUpkeep(store: store)
                     }
                     .id(ObjectIdentifier(store))
                 } else {
