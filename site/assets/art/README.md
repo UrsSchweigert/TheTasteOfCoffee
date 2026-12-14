@@ -36,6 +36,8 @@ before it is used; a bad one is discarded.
 
 ## The app screenshots
 
-`site/assets/shots/` holds screenshots of the app made with made-up test data (not art): the shelf shot is cropped to the band
-between the shelf and the Community header, the others are scaled to 660 px wide. They show no name other than Mokiva's own
-pick-list texts; the app's former working name and the stub names of the test data were cropped out or the shot was not used.
+`site/assets/shots/` holds screenshots of the app made with made-up test data (not art), taken with
+`scripts/marketing/take-screenshots.sh` (2026-12-14): the shelf shot is cropped to the band from the title row to below
+"More Artisans", the others are scaled to 660 px wide. The bags are the made-up bags of `scripts/marketing/bags/` (no real
+brand). They show no name other than Mokiva, its pick-list texts and those made-up bags; the stub names of the Community
+shelf, which include the app's former working name, are cropped out.
