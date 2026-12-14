@@ -41,6 +41,12 @@ final class PaywallUITests: XCTestCase {
         let monthly = app.buttons["paywall-plan-monthly"]
         XCTAssertTrue(annual.waitForExistence(timeout: 10), "the yearly plan")
         XCTAssertTrue(monthly.exists, "the monthly plan")
+        // The personal features come first, the community ones after (M12-T19).
+        let personal = UITestKit.element("paywall-features-personal", in: app)
+        let community = UITestKit.element("paywall-features-community", in: app)
+        XCTAssertTrue(personal.exists, "the personal features are listed")
+        XCTAssertTrue(community.exists, "the community features are listed")
+        XCTAssertLessThan(personal.frame.minY, community.frame.minY, "the personal features come before the community ones")
         // The price in the button is the one the store gave.
         XCTAssertTrue(annual.label.contains("FIXTURE-PRICE-YEAR"), "the yearly price comes from the store: \(annual.label)")
         XCTAssertTrue(monthly.label.contains("FIXTURE-PRICE-MONTH"), "the monthly price comes from the store: \(monthly.label)")

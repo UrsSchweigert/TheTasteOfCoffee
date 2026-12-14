@@ -149,4 +149,22 @@ final class TutorialUITests: XCTestCase {
         later.tap()
         XCTAssertTrue(addBrew.waitForExistence(timeout: 15), "the rating did not close")
     }
+
+    /// The server cannot be reached (the UI-test stub answers 503 to `GET /tutorials`, M10-T22, M10-T23): the tutorial opens
+    /// with its shipped text, nothing waits or shows an error, and the brew still saves.
+    @MainActor
+    func testTheTutorialShowsItsShippedTextWhenTheServerCannotBeReachedAndTheBrewSaves() throws {
+        let app = UITestKit.launch(screen: "shelf")
+        openTheTutorialOfEspresso(in: app)
+        let text = UITestKit.element("tutorial-step-text", in: app)
+        XCTAssertTrue(text.waitForExistence(timeout: 10), "the step text is not shown")
+        XCTAssertFalse(text.label.isEmpty, "the step text is empty")
+        app.buttons["tutorial-close"].tap()
+        let save = app.buttons["brew-save"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "the brew form did not come back")
+        XCTAssertTrue(save.isEnabled, "the brew cannot be saved after the tutorial")
+        save.tap()
+        let later = app.buttons["rating-later"]
+        XCTAssertTrue(later.waitForExistence(timeout: 15), "the rating did not follow the save")
+    }
 }

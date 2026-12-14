@@ -14743,13 +14743,193 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mit einem Abo siehst du die Community-Durchschnitte zu Kaffees und die Ranglisten und kannst private Notizen anlegen. Erfassen, Bewerten, Fotos, deine eigene Statistik und der Export bleiben kostenlos."
+            "value" : "Mit einem Abo bekommst du Hilfe für deine eigenen Brühen und einen Blick auf die Bewertungen der Community. Erfassen, Bewerten, Fotos, deine eigene Statistik und der Export bleiben kostenlos."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A subscription shows community averages for coffees and the rankings, and lets you add private notes. Logging, rating, photos, your own statistics and the export stay free."
+            "value" : "A subscription adds help with your own brews and a look at what the community rates. Logging, rating, photos, your own statistics and the export stay free."
+          }
+        }
+      }
+    },
+    "paywall.features.personal" : {
+      "comment" : "Paywall (M12-T19). Heading of the list of the features for the person's own brews; it comes first (ADR 0083 point b).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für deine eigenen Brühen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For your own brews"
+          }
+        }
+      }
+    },
+    "paywall.features.community" : {
+      "comment" : "Paywall (M12-T19). Heading of the list of the community features; it comes after the personal ones.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus der Community"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From the community"
+          }
+        }
+      }
+    },
+    "paywall.feature.dial_in" : {
+      "comment" : "Paywall and trial banner (M12-T19). Name of the dial-in feature: advice after a rated brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellhilfe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dial-in help"
+          }
+        }
+      }
+    },
+    "paywall.feature.private_notes" : {
+      "comment" : "Paywall and trial banner (M12-T19). Name of the private notes feature (ADR 0044).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private Notizen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Private notes"
+          }
+        }
+      }
+    },
+    "paywall.feature.community_averages" : {
+      "comment" : "Paywall and trial banner (M12-T19). Name of the community averages feature.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Durchschnitte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community averages"
+          }
+        }
+      }
+    },
+    "paywall.feature.rankings" : {
+      "comment" : "Paywall and trial banner (M12-T19). Name of the rankings feature.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranglisten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rankings"
+          }
+        }
+      }
+    },
+    "paywall.feature.dial_in.sentence" : {
+      "comment" : "Trial banner (M12-T19). Feature name inside a sentence: lower case in English.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellhilfe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "dial-in help"
+          }
+        }
+      }
+    },
+    "paywall.feature.private_notes.sentence" : {
+      "comment" : "Trial banner (M12-T19). Feature name inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "private Notizen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "private notes"
+          }
+        }
+      }
+    },
+    "paywall.feature.community_averages.sentence" : {
+      "comment" : "Trial banner (M12-T19). Feature name inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Community-Durchschnitte"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "community averages"
+          }
+        }
+      }
+    },
+    "paywall.feature.rankings.sentence" : {
+      "comment" : "Trial banner (M12-T19). Feature name inside a sentence.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ranglisten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rankings"
           }
         }
       }
@@ -15168,6 +15348,60 @@
         }
       }
     },
+    "dial_in.next_time.title" : {
+      "comment" : "Result card after a saved rating (M12-T22). Heading of the dial-in advice.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beim nächsten Mal"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Next time"
+          }
+        }
+      }
+    },
+    "dial_in.next_time.note" : {
+      "comment" : "Result card (M12-T22). Under the advice: change one thing at a time.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ändere immer nur eine Sache."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change one thing at a time."
+          }
+        }
+      }
+    },
+    "dial_in.next_time.locked" : {
+      "comment" : "Result card (M12-T22). One line for a free person: names the dial-in feature and opens the plans.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einstellhilfe: sieh, was du beim nächsten Mal ändern kannst"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dial-in help: see what to change next time"
+          }
+        }
+      }
+    },
     "trial_banner.days %@" : {
       "comment" : "Trial banner on the title screen; the argument is the number of days left.",
       "extractionState" : "manual",
@@ -15182,6 +15416,24 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Days left in your free month: %@"
+          }
+        }
+      }
+    },
+    "trial_banner.included %@" : {
+      "comment" : "Trial banner (M12-T19). What the free month includes; %@ is the list of feature names, personal features first.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enthalten: %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Included: %@"
           }
         }
       }
@@ -16093,13 +16345,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein erster Monat läuft. Bis er endet, ist alles inklusive: die Community-Durchschnitte zu Kaffees, die Ranglisten und private Notizen, dazu alles, was kostenlos bleibt. Es wird nichts abgebucht, solange du kein Abo abschließt."
+            "value" : "Dein erster Monat läuft. Bis er endet, ist alles inklusive: Einstellhilfe und private Notizen für deine eigenen Brühen, dann die Community-Durchschnitte zu Kaffees und die Ranglisten, dazu alles, was kostenlos bleibt. Es wird nichts abgebucht, solange du kein Abo abschließt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your first month is running. Until it ends, everything is included: the community averages for coffees, the rankings and private notes, as well as everything that stays free. Nothing is charged unless you subscribe."
+            "value" : "Your first month is running. Until it ends, everything is included: dial-in help and private notes for your own brews, then the community averages for coffees and the rankings, as well as everything that stays free. Nothing is charged unless you subscribe."
           }
         }
       }
@@ -16129,13 +16381,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dein eigenes Erfassen bleibt kostenlos. Community-Daten und private Notizen brauchen ein Abo."
+            "value" : "Dein eigenes Erfassen bleibt kostenlos. Einstellhilfe, private Notizen und Community-Daten brauchen ein Abo."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your own logging stays free. Community data and private notes need a subscription."
+            "value" : "Your own logging stays free. Dial-in help, private notes and community data need a subscription."
           }
         }
       }
@@ -16165,13 +16417,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dir stehen die Community-Durchschnitte zu Kaffees, die Ranglisten und private Notizen offen, dazu alles, was kostenlos bleibt."
+            "value" : "Dir stehen die Einstellhilfe und private Notizen offen, dann die Community-Durchschnitte zu Kaffees und die Ranglisten, dazu alles, was kostenlos bleibt."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The community averages for coffees, the rankings and private notes are open to you, as well as everything that stays free."
+            "value" : "Dial-in help and private notes are open to you, then the community averages for coffees and the rankings, as well as everything that stays free."
           }
         }
       }
@@ -16273,13 +16525,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alles, was kostenlos ist, dazu die Community-Durchschnitte zu Kaffees, die Ranglisten und private Notizen."
+            "value" : "Alles, was kostenlos ist, dazu Einstellhilfe und private Notizen, dann die Community-Durchschnitte zu Kaffees und die Ranglisten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Everything that is free, plus the community averages for coffees, the rankings and private notes."
+            "value" : "Everything that is free, plus dial-in help and private notes, then the community averages for coffees and the rankings."
           }
         }
       }
@@ -21563,6 +21815,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "The page opens only when you tap the link."
+          }
+        }
+      }
+    },
+    "whats_new.r34.line1" : {
+      "comment" : "What's new, line 1 of release 34 (M12-T22): the Next time card after a rated brew.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Bewerten sagt dir die Karte „Beim nächsten Mal“, was du ändern kannst. Sie gehört zum Gratismonat und zu den Abos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After you rate a brew, a Next time card says what to change for a better cup. It comes with the free month and the plans."
+          }
+        }
+      }
+    },
+    "whats_new.r34.line2" : {
+      "comment" : "What's new, line 2 of release 34 (M12-T19): the paywall and the trial banner lead with personal features.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gratismonat und Abos nennen jetzt zuerst die Hilfe für deine eigenen Brühen, dann die Community-Zahlen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The free month and the plans now list help for your own brews first, then the community numbers."
           }
         }
       }
