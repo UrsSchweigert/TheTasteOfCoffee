@@ -32,6 +32,14 @@ if (svc === 'cloudformation') {
   if (process.env.FAKE_DESCRIBE_FAIL) { process.stderr.write('AccessDenied\\n'); process.exit(254); }
   process.stdout.write((process.env.FAKE_BUCKET || '') + '\\n'); process.exit(0);
 }
+if (svc === 's3api' && cmd === 'put-object') {
+  // keep the body: a staged copy is removed when the script ends
+  const key = args[args.indexOf('--key') + 1];
+  const dest = path.join(dir, 'bodies', key.replace(/\\//g, '__'));
+  fs.mkdirSync(path.join(dir, 'bodies'), { recursive: true });
+  fs.copyFileSync(args[args.indexOf('--body') + 1], dest);
+  process.exit(0);
+}
 if (svc === 's3api' && cmd === 'list-objects-v2') { process.stdout.write((process.env.FAKE_LIST || 'None') + '\\n'); process.exit(0); }
 process.exit(0);
 `;
@@ -66,7 +74,8 @@ function run(stage, { arn = USER_ARN, env = {}, site = realSite, actions = false
   const opt = (c, name) => c[c.indexOf(name) + 1];
   const puts = calls.filter((c) => c[0] === 's3api' && c[1] === 'put-object');
   const deletes = calls.filter((c) => c[0] === 's3api' && c[1] === 'delete-object');
-  return { ...r, calls, puts, deletes, opt, key: (c) => opt(c, '--key'), changed: puts.length + deletes.length };
+  const bodyOf = (k) => readFileSync(join(dir, 'bodies', k.replace(/\//g, '__')), 'utf8');
+  return { ...r, calls, puts, deletes, opt, bodyOf, key: (c) => opt(c, '--key'), changed: puts.length + deletes.length };
 }
 
 // The files that must be published for the site in the repo, and the directory copies.
@@ -202,10 +211,10 @@ test('prod: the deploy role in GitHub Actions uploads to the prod bucket, masks 
 test('prod: refuses while a page has an open item or a draft marker, before any AWS call', () => {
   for (const marker of ['class="todo"', 'class="draft"', 'class="tag todo"', 'class="draft wide"']) {
     const site = cleanSite();
-    writeFileSync(join(site, 'privacy.html'), `<html><p ${marker}>x</p></html>`);
+    writeFileSync(join(site, 'page.html'), `<html><p ${marker}>x</p></html>`);
     const r = run('prod', { arn: ROLE_ARN, actions: true, site });
     assert.equal(r.status, 2, marker);
-    assert.match(r.stderr, /privacy\.html/);
+    assert.match(r.stderr, /page\.html/);
     assert.equal(r.calls.length, 0, 'no AWS call before the refusal');
   }
 });
@@ -213,9 +222,9 @@ test('prod: refuses while a page has an open item or a draft marker, before any 
 // The owner's override (2026-12-10): --allow-drafts, from the workflow input allow_drafts (default false).
 function draftSite() {
   const site = cleanSite();
-  mkdirSync(join(site, 'de', 'privacy'), { recursive: true });
-  writeFileSync(join(site, 'privacy.html'), '<html><p class="todo">a</p><p class="draft wide">b</p><span class="tag todo">c</span></html>');
-  writeFileSync(join(site, 'de', 'privacy', 'index.html'), '<html><p class="todo">x</p></html>');
+  mkdirSync(join(site, 'de', 'tester'), { recursive: true });
+  writeFileSync(join(site, 'page.html'), '<html><p class="todo">a</p><p class="draft wide">b</p><span class="tag todo">c</span></html>');
+  writeFileSync(join(site, 'de', 'tester', 'index.html'), '<html><p class="todo">x</p></html>');
   return site;
 }
 
@@ -224,10 +233,10 @@ test('prod --allow-drafts: warns with each file and its number of markers, then 
   const r = run('prod', { arn: ROLE_ARN, actions: true, site, args: ['--allow-drafts'] });
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stderr, /WARNING: --allow-drafts/);
-  assert.match(r.stderr, /^ {2}site\/privacy\.html: 3$/m);
-  assert.match(r.stderr, /^ {2}site\/de\/privacy\/index\.html: 1$/m);
+  assert.match(r.stderr, /^ {2}site\/page\.html: 3$/m);
+  assert.match(r.stderr, /^ {2}site\/de\/tester\/index\.html: 1$/m);
   assert.match(r.stdout, /::warning title=Drafts published::--allow-drafts: 4 open items or draft markers in 2 pages go to prod/);
-  assert.deepEqual(r.puts.map((c) => r.key(c)).sort(), ['de/privacy/', 'de/privacy/index.html', 'index.html', 'other.css', 'privacy.html']);
+  assert.deepEqual(r.puts.map((c) => r.key(c)).sort(), ['de/tester/', 'de/tester/index.html', 'index.html', 'other.css', 'page.html']);
   // The caller is still checked with the override.
   assert.ok(r.calls.some((c) => c[0] === 'sts'));
 });
@@ -245,7 +254,7 @@ test('prod without --allow-drafts still refuses the same site, before any AWS ca
   const r = run('prod', { arn: ROLE_ARN, actions: true, site: draftSite() });
   assert.equal(r.status, 2);
   assert.equal(r.calls.length, 0);
-  assert.match(r.stderr, /site\/privacy\.html/);
+  assert.match(r.stderr, /site\/page\.html/);
   assert.match(r.stderr, /allow_drafts/);
 });
 
@@ -258,6 +267,172 @@ test('--allow-drafts is refused for dev, and changes nothing about the caller ch
   const wrong = run('prod', { arn: OTHER_ARN, actions: true, site: draftSite(), args: ['--allow-drafts'] });
   assert.equal(wrong.status, 2);
   assert.equal(wrong.changed, 0);
+});
+
+// M19-T13 (owner, 2026-12-14): a legal page with a marker never goes up, override or not.
+const NAV_EN = '<nav><ul><li><a href="/">Home</a></li><li><a href="/privacy/">Privacy</a></li><li><a href="/terms/" aria-current="page">Terms</a></li><li><a href="/imprint/">Imprint</a></li></ul></nav>';
+const NAV_DE = '<nav><ul><li><a href="/de/">Start</a></li><li><a href="/de/privacy/">Datenschutz</a></li><li><a href="/de/terms/">Nutzungsbedingungen</a></li><li><a href="/de/impressum/">Impressum</a></li></ul></nav>';
+function legalSite({ clean = [] } = {}) {
+  const site = cleanSite();
+  const put = (rel, body) => {
+    mkdirSync(dirname(join(site, rel)), { recursive: true });
+    writeFileSync(join(site, rel), body);
+  };
+  put('index.html', `<html lang="en">${NAV_EN}<p class="actions"><a class="button ghost big" href="/privacy/">Read the privacy page</a></p></html>`);
+  put('de/index.html', `<html lang="de">${NAV_DE}<p class="actions"><a class="button ghost big" href="/de/privacy/">Zur Datenschutzseite</a></p></html>`);
+  put('tester/index.html', `<html>${NAV_EN}<p class="todo">open</p></html>`);
+  for (const rel of ['privacy/index.html', 'terms/index.html', 'imprint/index.html', 'de/privacy/index.html', 'de/terms/index.html', 'de/impressum/index.html']) {
+    put(rel, clean.includes(rel) ? '<html><p>done</p></html>' : '<html><p class="draft">draft</p></html>');
+  }
+  return site;
+}
+const LEGAL_KEYS = ['privacy/', 'privacy/index.html', 'terms/', 'terms/index.html', 'de/privacy/', 'de/privacy/index.html', 'de/terms/', 'de/terms/index.html'];
+const IMPRINT_KEYS = ['imprint/index.html', 'imprint/', 'de/impressum/index.html', 'de/impressum/'];
+
+test('prod --allow-drafts: a draft legal page is never uploaded; a draft non-legal page is (M19-T13)', () => {
+  const r = run('prod', { arn: ROLE_ARN, actions: true, site: legalSite(), args: ['--allow-drafts'] });
+  assert.equal(r.status, 0, r.stderr);
+  const keys = r.puts.map((c) => r.key(c));
+  for (const k of LEGAL_KEYS) assert.ok(!keys.includes(k), `${k} must not be uploaded`);
+  assert.ok(keys.includes('tester/index.html'), 'the non-legal draft page goes up with the override');
+  for (const k of IMPRINT_KEYS) assert.ok(keys.includes(k), `${k}: the imprint is not held back`);
+  assert.doesNotMatch(r.stderr, /NOT PUBLISHED[^]*site\/(de\/)?(imprint|impressum)/);
+  assert.match(r.stderr, /^ {2}site\/imprint\/index\.html: 1$/m, 'the imprint draft is only warned about');
+  assert.match(r.stderr, /NOT PUBLISHED/);
+  for (const p of ['privacy', 'terms', 'de/privacy', 'de/terms']) assert.match(r.stderr, new RegExp(`^ {2}site/${p}/index\\.html$`, 'm'));
+  assert.match(r.stderr, /^ {2}site\/tester\/index\.html: 1$/m);
+});
+
+test('prod --allow-drafts: links to held-back legal pages are removed or greyed, nothing dangles (M19-T13)', () => {
+  const r = run('prod', { arn: ROLE_ARN, actions: true, site: legalSite(), args: ['--allow-drafts'] });
+  assert.equal(r.status, 0, r.stderr);
+  const body = (key) => r.bodyOf(key);
+  const keys = new Set(r.puts.map((c) => r.key(c)));
+  const en = body('index.html');
+  const de = body('de/index.html');
+  assert.doesNotMatch(en, /href="\/(privacy|terms)\//);
+  assert.doesNotMatch(de, /href="\/de\/(privacy|terms)\//);
+  assert.match(en, /<li><a href="\/">Home<\/a><\/li><li><a href="\/imprint\/">Imprint<\/a><\/li><\/ul>/);
+  assert.match(de, /<li><a href="\/de\/impressum\/">Impressum<\/a><\/li><\/ul>/);
+  assert.match(en, /<span class="button off big" aria-disabled="true">Read the privacy page <span class="tag">coming soon<\/span><\/span>/);
+  assert.match(de, /<span class="button off big" aria-disabled="true">Zur Datenschutzseite <span class="tag">bald verfügbar<\/span><\/span>/);
+  for (const k of keys) {
+    if (!k.endsWith('.html')) continue;
+    for (const m of body(k).matchAll(/href="(\/[^"#]*)"/g)) {
+      const t = m[1].slice(1);
+      assert.ok(keys.has(t === '' ? 'index.html' : t), `${k}: ${m[1]} is not uploaded`);
+    }
+  }
+  // The repo's own pages are not edited: only the staged copy is.
+  assert.match(readFileSync(join(realSite, 'index.html'), 'utf8'), /href="\/privacy\/"/);
+});
+
+test('prod --allow-drafts: a legal page that is clean is uploaded and its links stay (M19-T13)', () => {
+  const all = ['privacy/index.html', 'terms/index.html', 'de/privacy/index.html', 'de/terms/index.html'];
+  const r = run('prod', { arn: ROLE_ARN, actions: true, site: legalSite({ clean: all }), args: ['--allow-drafts'] });
+  assert.equal(r.status, 0, r.stderr);
+  const keys = r.puts.map((c) => r.key(c));
+  for (const k of LEGAL_KEYS) assert.ok(keys.includes(k), k);
+  assert.doesNotMatch(r.stderr, /NOT PUBLISHED/);
+});
+
+test('prod --allow-drafts: only one legal page held back removes only its links; without the override everything is refused (M19-T13)', () => {
+  const clean = ['privacy/index.html', 'de/privacy/index.html', 'terms/index.html'];
+  const r = run('prod', { arn: ROLE_ARN, actions: true, site: legalSite({ clean }), args: ['--allow-drafts'] });
+  assert.equal(r.status, 0, r.stderr);
+  const keys = r.puts.map((c) => r.key(c));
+  assert.ok(!keys.includes('de/terms/index.html'));
+  assert.ok(keys.includes('terms/index.html') && keys.includes('privacy/index.html'));
+  const de = r.bodyOf('de/index.html');
+  assert.doesNotMatch(de, /href="\/de\/terms\/"/);
+  assert.match(de, /href="\/de\/privacy\/"/);
+  const none = run('prod', { arn: ROLE_ARN, actions: true, site: legalSite() });
+  assert.equal(none.status, 2);
+  assert.equal(none.calls.length, 0);
+});
+
+test('prod --allow-drafts on the real site/: no draft legal page goes up and no uploaded page links to a held-back one (M19-T13)', () => {
+  const legal = ['privacy', 'terms', 'de/privacy', 'de/terms'].map((d) => `${d}/index.html`);
+  const held = legal.filter((f) => /class="([^"]*\s)?(todo|draft)(\s[^"]*)?"/.test(readFileSync(join(realSite, f), 'utf8')));
+  const r = run('prod', { arn: ROLE_ARN, actions: true, args: ['--allow-drafts'] });
+  assert.equal(r.status, 0, r.stderr);
+  const keys = new Set(r.puts.map((c) => r.key(c)));
+  for (const k of ['imprint/index.html', 'de/impressum/index.html']) assert.ok(keys.has(k), `${k} stays live`);
+  for (const f of held) {
+    assert.ok(!keys.has(f) && !keys.has(f.slice(0, -'index.html'.length)), `${f} must not go up`);
+    assert.match(r.stderr, new RegExp(`site/${f.replace('.', '\\.')}`));
+  }
+  for (const k of keys) {
+    if (!k.endsWith('.html')) continue;
+    for (const m of r.bodyOf(k).matchAll(/href="(\/[^"#]*)"/g)) {
+      const t = m[1].slice(1);
+      assert.ok(keys.has(t === '' ? 'index.html' : t), `${k}: ${m[1]} is not uploaded`);
+    }
+  }
+});
+
+test('marker forms: single-quoted, unquoted and extra classes hold a legal page back; drafty and no-draft are no markers (M19-T13)', () => {
+  const forms = ["<p class='draft'>x</p>", '<p class=draft>x</p>', "<p class='a todo b'>x</p>", '<p CLASS = "a  draft">x</p>', '<p class=todo>x</p>', '<p class=draft/>x</p>'];
+  for (const form of forms) {
+    const site = legalSite({ clean: ['privacy/index.html', 'terms/index.html', 'de/privacy/index.html', 'de/terms/index.html', 'imprint/index.html', 'de/impressum/index.html'] });
+    writeFileSync(join(site, 'terms', 'index.html'), `<html>${form}</html>`);
+    const refused = run('prod', { arn: ROLE_ARN, actions: true, site, args: [] });
+    assert.equal(refused.status, 2, form);
+    const r = run('prod', { arn: ROLE_ARN, actions: true, site, args: ['--allow-drafts'] });
+    assert.equal(r.status, 0, `${form}: ${r.stderr}`);
+    const keys = r.puts.map((c) => r.key(c));
+    assert.ok(!keys.includes('terms/index.html') && !keys.includes('terms/'), `${form} must be held back`);
+    assert.match(r.stderr, /NOT PUBLISHED[^]*site\/terms\/index\.html/);
+  }
+  for (const form of ['<p class="drafty">x</p>', '<p class="no-draft todos">x</p>', "<p class='predraft'>x</p>", '<p class=drafts>x</p>', '<p data-class="draft">x</p>']) {
+    const site = cleanSite();
+    mkdirSync(join(site, 'terms'), { recursive: true });
+    writeFileSync(join(site, 'terms', 'index.html'), `<html>${form}</html>`);
+    const r = run('prod', { arn: ROLE_ARN, actions: true, site });
+    assert.equal(r.status, 0, `${form} is no marker: ${r.stderr}`);
+    assert.ok(r.puts.some((c) => r.key(c) === 'terms/index.html'));
+  }
+});
+
+test('a surviving link to a held-back page in any form stops the upload before any AWS call (M19-T13)', () => {
+  const probes = [
+    '<a href="/privacy/#cookies">x</a>',
+    '<a href="/privacy">x</a>',
+    '<a href="https://example.invalid/privacy/">x</a>',
+    '<a href="/privacy/index.html">x</a>',
+    "<a href='/privacy/?a=1'>x</a>",
+    '<a href="//example.invalid/privacy">x</a>',
+    '<meta property="og:url" content="https://example.invalid/privacy/">',
+  ];
+  for (const probe of probes) {
+    // not in a menu entry or button the rewrite understands
+    const site = legalSite();
+    writeFileSync(join(site, 'other.html'), `<html><p>${probe}</p></html>`);
+    const r = run('prod', { arn: ROLE_ARN, actions: true, site, args: ['--allow-drafts'] });
+    assert.equal(r.status, 2, probe);
+    assert.equal(r.calls.length, 0, 'no AWS call');
+    assert.match(r.stderr, /held-back page .* is left in other\.html/);
+  }
+  // other text files too
+  for (const [name, body] of [['sitemap.xml', '<urlset><url><loc>https://example.invalid/privacy/</loc></url></urlset>'], ['links.txt', 'see /privacy/ here'], ['x.json', '{"u": "/privacy/index.html"}']]) {
+    const site = legalSite();
+    writeFileSync(join(site, name), body);
+    const r = run('prod', { arn: ROLE_ARN, actions: true, site, args: ['--allow-drafts'] });
+    assert.equal(r.status, 2, name);
+    assert.equal(r.calls.length, 0);
+    assert.ok(r.stderr.includes(`is left in ${name}`), r.stderr);
+  }
+});
+
+test('the rewrite also removes menu entries and greys buttons written with other link forms (M19-T13)', () => {
+  const site = legalSite();
+  writeFileSync(join(site, 'index.html'), `<html lang="en"><nav><ul><li><a href="/">Home</a></li><li><a href='/privacy'>Privacy</a></li><li><a href="https://example.invalid/terms/index.html#top">Terms</a></li><li><a href="/imprint/">Imprint</a></li></ul></nav><p><a class="button ghost big" href="/privacy/?x=1">Read the privacy page</a></p></html>`);
+  const r = run('prod', { arn: ROLE_ARN, actions: true, site, args: ['--allow-drafts'] });
+  assert.equal(r.status, 0, r.stderr);
+  const en = r.bodyOf('index.html');
+  assert.doesNotMatch(en, /href=["'][^"']*(privacy|terms)/);
+  assert.match(en, /<li><a href="\/imprint\/">Imprint<\/a><\/li>/);
+  assert.match(en, /Read the privacy page <span class="tag">coming soon<\/span>/);
 });
 
 test('prod: refuses the real site/ today (it still has open items); dev accepts it', () => {
