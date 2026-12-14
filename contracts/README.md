@@ -593,7 +593,7 @@ The set is exactly the handlers that check the tier today (a grep of `backend/sr
 | `postCoachExplanation` | `POST /coach/explanations` | `coach/api.ts` (`isPaid`) |
 | `getCoachStatus` | `GET /coach/status` | `coach/api.ts` (`isPaid`) |
 
-Not marked: `GET /shelf_community` (never 403; a locked part is a `locked` status). The `getCatalogueDaily` description still opens with "Free." from 0.27.0; the marker and the handler are right (ADR 0093), the sentence is stale.
+Not marked: `GET /shelf_community` (never 403; a locked part is a `locked` status).
 
 ### Withdrawing a published tutorial picture: admin 0.11.0, audit/v7 (M10-T26a, ADR 0092 points 5 and 7)
 

@@ -522,7 +522,7 @@ paths:
       x-cupmark-entitlement: paid
       summary: Up to three new coffees of the day, the same for everyone (ADR 0073, "New today"; ADR 0095).
       description: >-
-        Free. Since 0.27.0 (M7-T99, ADR 0073). The coffees the server picked
+        Paid since ADR 0093 (free from 0.27.0). Since 0.27.0 (M7-T99, ADR 0073). The coffees the server picked
         for the UTC day named in date: up to three offered coffees, one per
         roaster, the same for every caller on that date (the list of the
         country asked, else the global list; ADR 0095, since M7-T153 across

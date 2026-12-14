@@ -2183,7 +2183,6 @@ export function checkCoachText(doc) {
   return [...new Set(problems)];
 }
 
-/** All checks together, as used by bin/lint-openapi.mjs. */
 /**
  * The paid-tier marker (M19-T17, contract 0.38.0): an operation may carry `x-cupmark-entitlement: paid`, and
  * `paid` is the only value; the marker may sit on an operation only. An operation without it is free.
@@ -2218,6 +2217,7 @@ export function checkEntitlementMarker(doc) {
   return problems;
 }
 
+/** All checks together, as used by bin/lint-openapi.mjs. */
 export function checkOpenApi(doc, context) {
   const problems = [
     ...checkStructure(doc),

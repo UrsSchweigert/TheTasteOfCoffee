@@ -52,3 +52,8 @@ test('the header describes the marker', () => {
   assert.match(app.info.description, /x-cupmark-entitlement: paid/);
   assert.match(app.info.description, /rated a brew of that bean/);
 });
+
+test('the marker on a path item is refused', () => {
+  const copy = broken((d) => { d.paths['/rankings']['x-cupmark-entitlement'] = 'paid'; });
+  assert.ok(checkEntitlementMarker(copy).some((p) => p.includes('path /rankings') && p.includes('operation only')));
+});
