@@ -10586,7 +10586,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - One `AWS::Budgets::Budget` named `cupmark-<stage>-monthly` (cost budget, monthly, limit and thresholds from `config.ts`: notifications at 10, 25 and 50 USD actual, to the SNS topic, with the topic policy that lets `budgets.amazonaws.com` publish); a template test pins the name, the three thresholds, that there is no budget action and that no email is in the template.
   - docs/06 states that the first two budgets are free and this adds no fixed monthly fee; invariant 5 is checked in the pull request text. `cdk synth` and `npm test` pass. No deploy.
-- note (built 2026-12-14): `infra/src/budget.ts`. `CupmarkCfnExecution` already allows `budgets:*` on `arn:aws:budgets::${ACCOUNT}:budget/cupmark-*` (`scripts/aws/cupmark-cfn-execution-policy.json`), so no guardrail change and no `human` step is needed for the deploy role. The budget exists only with `failureAlarms.enabled` (it needs the topic), like the alarms, so the default config creates none. It is filtered to the tags `project=cupmark` and `stage=<stage>`: M19-T12 must (1) have the owner activate `project` and `stage` as cost allocation tags in the Billing console (until then the filtered budget sees no cost) and (2) confirm on the dev deploy that the tag filter form is accepted and matches.
+- note (built 2026-12-14): `infra/src/budget.ts`. `CupmarkCfnExecution` already allows `budgets:*` on `arn:aws:budgets::${ACCOUNT}:budget/cupmark-*` (`scripts/aws/cupmark-cfn-execution-policy.json`), so no guardrail change and no `human` step is needed for the deploy role. The budget exists only with `failureAlarms.enabled` (it needs the topic), like the alarms, so the default config creates none. It is filtered to the tags `project=cupmark` and `stage=<stage>`: M19-T12 must (1) have the owner activate `project` and `stage` as cost allocation tags in the Billing console (until then the filtered budget sees no cost) and (2) confirm on prod, after the flip, that the tag filter form is accepted and matches (dev stays off, so a dev deploy confirms nothing).
 
 ### M19-T12 Human: switch the alarms and the budget on in prod
 - status: blocked (waits for M19-T10, M19-T11)
@@ -10596,6 +10596,8 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - needs: owner decision (adds a small fixed amount for alarms, about 2 to 4 USD a month ESTIMATE, and needs a prod deploy that the owner approves; the SNS topic needs a subscriber, which the owner sets up in the AWS console with their own address)
 - implements: assessment A1; CLAUDE.md "Stop and ask" (prod deploys, real account)
 - acceptance:
+  - The owner activates the `project` and `stage` cost allocation tags in the Billing console (an account-wide setting; a `human` GitHub issue is opened for it), and sets up a subscriber (their own address, in the AWS console) on the topic `cupmark-prod-alerts`.
+  - After the prod flip the budget's tag filter is confirmed on prod (the budget is accepted and shows the tagged cost); dev stays off, so a dev deploy confirms nothing.
   - `prod.failureAlarms.enabled` is `true` in `infra/src/config.ts` (dev stays `false` unless the owner says otherwise); the dev deploy by the lead (ADR 0054) first shows with `cdk diff` only the new alarms; the owner's yes is recorded before the prod deploy.
   - After deploy, a test alarm is forced once (set a threshold to 0 on dev or use `set-alarm-state`) and the owner confirms a message arrives; the result is noted here.
 

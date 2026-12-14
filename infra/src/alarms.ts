@@ -106,6 +106,8 @@ export class CupmarkOperationalAlarms extends Construct {
       namespace: 'AWS/SQS',
       metricName: 'ApproximateNumberOfMessagesVisible',
       dimensions: [{ name: 'QueueName', value: props.deadLetterQueue.queueName }],
+      // The deepest the queue was in 5 minutes: a Sum of a gauge would add up the samples.
+      statistic: 'Maximum',
       threshold: DEAD_LETTER_ALARM_THRESHOLD + 1,
     });
   }
@@ -114,7 +116,7 @@ export class CupmarkOperationalAlarms extends Construct {
     topic: sns.ITopic,
     id: string,
     alarmName: string,
-    spec: { description: string; namespace: string; metricName: string; dimensions: { name: string; value: string }[]; threshold: number },
+    spec: { description: string; namespace: string; metricName: string; dimensions: { name: string; value: string }[]; threshold: number; statistic?: string },
   ): void {
     this.alarms.push(
       new cloudwatch.CfnAlarm(this, `Alarm-${id}`, {
@@ -123,7 +125,7 @@ export class CupmarkOperationalAlarms extends Construct {
         namespace: spec.namespace,
         metricName: spec.metricName,
         dimensions: spec.dimensions,
-        statistic: 'Sum',
+        statistic: spec.statistic ?? 'Sum',
         period: OPS_ALARM_PERIOD_SECONDS,
         evaluationPeriods: 1,
         threshold: spec.threshold,

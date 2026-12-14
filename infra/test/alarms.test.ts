@@ -93,7 +93,7 @@ describe.each(STAGES)('stage %s, failure alarms flag on', (stage) => {
   it('has one alarm for the analysis dead-letter queue, above 0', () => {
     const dlq = alarms.filter((a) => a.Namespace === 'AWS/SQS');
     expect(dlq).toHaveLength(1);
-    expect(dlq[0]).toMatchObject({ MetricName: 'ApproximateNumberOfMessagesVisible', Threshold: 1, ComparisonOperator: 'GreaterThanOrEqualToThreshold' });
+    expect(dlq[0]).toMatchObject({ MetricName: 'ApproximateNumberOfMessagesVisible', Statistic: 'Maximum', Threshold: 1, ComparisonOperator: 'GreaterThanOrEqualToThreshold' });
   });
 
   it('names every alarm cupmark-<stage>-, sends it to the one topic only, and counts 2 per function + 4 + 1', () => {
@@ -129,9 +129,20 @@ describe.each(STAGES)('stage %s, failure alarms flag on', (stage) => {
 
   it('lets only the budgets service of this account and this budget publish, next to CloudWatch', () => {
     const [policy] = ofType(all, 'AWS::SNS::TopicPolicy');
-    const statements = (policy?.Properties as { PolicyDocument: { Statement: { Sid: string; Principal: unknown; Condition: unknown }[] } }).PolicyDocument.Statement;
+    const statements = (policy?.Properties as { PolicyDocument: { Statement: Record<string, unknown>[] } }).PolicyDocument.Statement;
     expect(statements.map((s) => s.Sid)).toEqual(['CloudWatchAlarmsOfThisAccountMayPublish', 'BudgetsOfThisAccountMayPublish']);
-    expect(statements[1]?.Principal).toEqual({ Service: 'budgets.amazonaws.com' });
-    expect(JSON.stringify(statements[1]?.Condition)).toContain(`budget/cupmark-${stage}-monthly`);
+    expect(statements[1]).toEqual({
+      Sid: 'BudgetsOfThisAccountMayPublish',
+      Effect: 'Allow',
+      Principal: { Service: 'budgets.amazonaws.com' },
+      Action: 'sns:Publish',
+      Resource: { Ref: topicId },
+      Condition: {
+        StringEquals: { 'aws:SourceAccount': { Ref: 'AWS::AccountId' } },
+        ArnLike: {
+          'aws:SourceArn': { 'Fn::Join': ['', ['arn:', { Ref: 'AWS::Partition' }, ':budgets::', { Ref: 'AWS::AccountId' }, `:budget/cupmark-${stage}-monthly`]] },
+        },
+      },
+    });
   });
 });

@@ -298,8 +298,8 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
       expect(policies).toHaveLength(1);
       const props = policies[0]?.[1].Properties as { Topics: unknown[]; PolicyDocument: { Statement: Statement[] } };
       expect(props.Topics).toEqual([{ Ref: topicId }]);
-      expect(props.PolicyDocument.Statement).toHaveLength(2);
-      expect(props.PolicyDocument.Statement.slice(0, 1)).toEqual([
+      // The budget statement (M19-T11) is pinned in full in alarms.test.ts.
+      expect(props.PolicyDocument.Statement).toEqual([
         {
           Sid: 'CloudWatchAlarmsOfThisAccountMayPublish',
           Effect: 'Allow',
@@ -313,6 +313,7 @@ describe.each(STAGES)('stage %s, failure alarms flag', (stage) => {
             },
           },
         },
+        expect.objectContaining({ Sid: 'BudgetsOfThisAccountMayPublish' }),
       ]);
     });
 
