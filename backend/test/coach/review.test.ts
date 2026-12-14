@@ -14,7 +14,7 @@ import type { CoachModelClient, CoachModelRequest, CoachModelResponse } from '..
 import type { CoachReviewRecords } from '../../src/coach/review.ts';
 import { coachReviewSwitch } from '../../src/coffeedb/switch.ts';
 import { s3PhotoDeletionStore } from '../../src/images/photo-deletion-store.ts';
-import { COACH_REVIEW_TTL_SECONDS, CoachReviewRepository } from '../../src/repository/coach-review-repository.ts';
+import { COACH_REVIEW_TTL_SECONDS, CoachReviewRepository, coachReviewExpiry } from '../../src/repository/coach-review-repository.ts';
 import { COACH_REVIEW_KEY_ATTRIBUTE, CoachRepository, PREFIX, Repository, profileKey } from '../../src/repository/index.ts';
 import type { LogEntry } from '../../src/api/router.ts';
 import { verifiedUserId } from '../events.ts';
@@ -248,11 +248,52 @@ describe('what a record holds (M15-T19)', () => {
       change_ids: ['grind_finer', 'water_hotter'],
       text: GOOD_TEXT_EN,
       units: 2700,
-      expires_at: Math.floor(w.now().getTime() / 1000) + COACH_REVIEW_TTL_SECONDS,
+      // The start of the UTC day plus 30 days: no time of the request (ADR 0078 addendum section 7).
+      expires_at: Date.UTC(2026, 11, 14) / 1000 + COACH_REVIEW_TTL_SECONDS,
     });
     expect(COACH_REVIEW_TTL_SECONDS).toBe(30 * 24 * 60 * 60);
     // The day only: no time of the request anywhere in the record.
     expect(JSON.stringify(item)).not.toMatch(/T\d{2}:\d{2}/);
+  });
+
+  it('no number or digit run in a record lies within a day of the request time: the TTL is a whole day, the keys hold the day and a random id', async () => {
+    const w = world();
+    for (const sub of [ALICE_SUB, BOB_SUB]) await w.profile(sub, { ai_coach: true, coach_review: true });
+    const asked: number[] = [];
+    // Requests at odd times of two days, one just before midnight UTC.
+    for (const step of [3_723_456, 37_000_123, 47_000_789]) {
+      w.advance(step);
+      for (const sub of [ALICE_SUB, BOB_SUB]) {
+        asked.push(Math.floor(w.now().getTime() / 1000));
+        expect(await w.ask(sub)).toBe(200);
+      }
+    }
+    const items = w.reviewItems();
+    expect(items).toHaveLength(6);
+    const DAY = 86_400;
+    for (const item of items) {
+      const expires = Number(item.expires_at);
+      expect(expires % DAY).toBe(0);
+      expect(expires).toBe(coachReviewExpiry(String(item.day)));
+      // At most 30 days after the request.
+      expect(expires).toBeLessThanOrEqual(Math.max(...asked) + COACH_REVIEW_TTL_SECONDS);
+      // Every number in the item, and every digit run of 9 or more in a key or string (an epoch second or millisecond),
+      // as seconds: none within a day of any request time, nor within a day of a request time plus the TTL other than a whole day.
+      const numbers: number[] = [];
+      const walk = (value: unknown): void => {
+        if (typeof value === 'number') numbers.push(value);
+        else if (typeof value === 'string') for (const run of value.match(/\d{9,}/g) ?? []) numbers.push(Number(run), Math.floor(Number(run) / 1000));
+        else if (Array.isArray(value)) value.forEach(walk);
+        else if (typeof value === 'object' && value !== null) Object.values(value).forEach(walk);
+      };
+      walk(item);
+      for (const n of numbers) {
+        for (const at of asked) {
+          expect(Math.abs(n - at), `${String(n)} near ${String(at)}`).toBeGreaterThanOrEqual(DAY);
+          if (n !== expires) expect(Math.abs(n - (at + COACH_REVIEW_TTL_SECONDS)), String(n)).toBeGreaterThanOrEqual(DAY);
+        }
+      }
+    }
   });
 
   it('no record holds the user id (or the username, or anything of the profile); the key is the random review key', async () => {

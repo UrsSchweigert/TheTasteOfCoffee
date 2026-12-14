@@ -9,7 +9,9 @@
 //   and no brew or bean id, only the request's ids and numbers, the checked answer, the outcome,
 //   the token units and the UTC day (no time of day). `gsi1pk` `COACH_REVIEW#ALL` and `gsi1sk`
 //   `<YYYY-MM-DD>#<recordId>` for the operator's list (M15-T20). TTL `expires_at` 30 days after
-//   the write.
+//   the start of the UTC day of the write (so at most 30 days, and never the second of the
+//   request: that second would link the record to the person's coach counters, which keep their
+//   own times).
 //
 // A record is written in one transaction with two checks: the profile still has
 // `consent.coach_review` true and the same review key, and the account is not deleted (ADR 0017).
@@ -74,6 +76,11 @@ export interface CoachReviewRepositoryOptions {
 
 function epochSeconds(date: Date): number {
   return Math.floor(date.getTime() / 1000);
+}
+
+/** The TTL of a record of `day` (`YYYY-MM-DD`): the start of that UTC day plus 30 days, a whole number of days. */
+export function coachReviewExpiry(day: string): number {
+  return Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10))) / 1000 + COACH_REVIEW_TTL_SECONDS;
 }
 
 /** The condition names and values of "the profile's review flag is on" (and, with `key`, the review key is `key`). */
@@ -163,7 +170,7 @@ export class CoachReviewRepository implements CoachReviewRecords {
       ...(values.outcome === 'unusable_answer' ? { answer_rule: values.answerRule } : { topic: values.topic, change_ids: [...values.changeIds] }),
       ...(values.outcome === 'answered' ? { text: values.text } : {}),
       units: values.units,
-      expires_at: epochSeconds(now) + COACH_REVIEW_TTL_SECONDS,
+      expires_at: coachReviewExpiry(day),
     };
     try {
       await this.#client.send(
