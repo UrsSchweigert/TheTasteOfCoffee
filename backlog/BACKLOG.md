@@ -7225,7 +7225,7 @@ Later batches (after the walk; the analysis half):
   - A GitHub issue with the label `human` lists, one at a time on the phone in a shop: sign in with the code; start a visit; photograph at least 20 bags in a row, each with a front and a back photo (the page stays fast); switch the phone to flight mode for five photos and back (they upload by themselves); a photo with a person in it is removed and counted; press "Analyse with Claude", read the cost range, confirm; review the proposals (right bag? right picks? anything invented?); confirm one and reject one; the confirmed one is a draft and not in the app until published; the cost of the visit against the estimate. Findings become fix tasks.
 
 ### M11-T17 Dev: deploy the admin page hosting, operator login and capture routes
-- status: blocked (waits for M4-T39, M4-T56, M11-T10, M11-T12 merged; the owner's approvals 1 and 2 of the Queue order)
+- status: done (lead, 2026-12-14: the dev stack already held the operator pool, the admin API and the admin hosting from earlier dev deploys; the owner approved the cost and the deploy in chat and applied the guardrails through the lead with root once (`CupmarkBoundary`, `CupmarkCfnExecution`, `CupmarkCfnExecutionExtra`; the cupmark bootstrap reported no changes); the lead rebuilt `admin/` from main and uploaded it to the dev admin bucket by hand (the page had been from 11 December); the admin API answers 401 without a token; the page answers 200 over HTTPS with the strict content security policy; the owner signed in with TOTP and sees the Tutorials tab. There is still no script for the page upload: a follow-up should add one to `scripts/deploy/`)
 - owner: infra-engineer (run by the Mac lead under ADR 0054)
 - batch: alone (deploy)
 - depends: M4-T39, M4-T56, M11-T10, M11-T12
@@ -7237,7 +7237,7 @@ Later batches (after the walk; the analysis half):
   - After the deploy the admin routes answer 401 without a token and refuse an app-pool token; the page's address (the distribution's default domain) loads over HTTPS with the strict content security policy; the existing smoke checks pass. The task note records the commit, the time and the result. Prod is not touched.
 
 ### M11-T18 Human: operator logins and the first capture-only shop walk
-- status: blocked (owner action; waits for M11-T17)
+- status: todo (owner action, GitHub issue 639; M11-T17 is done and the owner has a dev admin login)
 - owner: human
 - batch: alone (human)
 - depends: M11-T17
