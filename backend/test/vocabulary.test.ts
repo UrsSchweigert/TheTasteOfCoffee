@@ -40,8 +40,8 @@ describe('src/generated/vocabulary.ts', () => {
     expect(lists.price_bands).toEqual(ids(v1('shelf').price_bands));
     const notes = (v1('flavour_notes').flavour_categories as { flavour_notes: unknown }[]).flatMap((c) => ids(c.flavour_notes));
     expect(lists.flavour_notes).toEqual(notes);
-    // Only what the API binds: the categories group notes for display and are not bound.
-    expect(lists).not.toHaveProperty('flavour_categories');
+    // Only what the API binds. The categories are bound since contract 0.36.0 (M12-T23a, CatalogueCoffee.flavour_categories).
+    expect(lists.flavour_categories).toEqual(ids(v1('flavour_notes').flavour_categories));
     expect(lists).not.toHaveProperty('origins');
   });
 

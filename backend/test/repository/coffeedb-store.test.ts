@@ -112,6 +112,25 @@ describe('cache items', () => {
       value: { items: [COFFEE], hasMore: false },
     });
   });
+
+  it('a coffee\'s flavour category ids round-trip; an item written before them still reads; a word in their place is a miss (M12-T23a)', async () => {
+    const { table, store } = setup();
+    const flavoured: CoffeeDbCoffee = { ...COFFEE, flavourCategories: ['fruity', 'floral'] };
+    await store.writeCoffee(COFFEE_OUR_ID, { kind: 'ok', value: flavoured }, new Date(T0));
+    expect(table.get(`CDB#COFFEE#${COFFEE_OUR_ID}`, 'META')?.value).toMatchObject({ flavourCategories: ['fruity', 'floral'] });
+    expect((await store.readCoffee(COFFEE_OUR_ID)).cache).toStrictEqual({ kind: 'ok', value: flavoured });
+    await store.writeRoasterCoffees(ROASTER_OUR_ID, 0, { kind: 'ok', value: { items: [flavoured, COFFEE], hasMore: false } }, new Date(T0));
+    expect((await store.readRoasterCoffees(ROASTER_OUR_ID, 0)).cache).toStrictEqual({ kind: 'ok', value: { items: [flavoured, COFFEE], hasMore: false } });
+    const base = { pk: `CDB#COFFEE#${COFFEE_OUR_ID}`, sk: 'META', type: 'CDB_CACHE', source: 'coffeedb', expires_at: T0 / 1000 + 60, result: 'ok' };
+    const stored = { id: COFFEE_ID, name: 'Example Coffee', available: true, archived: false };
+    for (const bad of [['black tea'], [], ['berry'], ['fruity', 7]]) {
+      table.put({ ...base, value: { ...stored, flavourCategories: bad } });
+      expect((await store.readCoffee(COFFEE_OUR_ID)).cache, JSON.stringify(bad)).toBeUndefined();
+    }
+    table.put({ ...base, value: stored });
+    expect((await store.readCoffee(COFFEE_OUR_ID)).cache).toMatchObject({ kind: 'ok', value: { id: COFFEE_ID } });
+    expect((await store.readCoffee(COFFEE_OUR_ID)).cache).not.toHaveProperty('value.flavourCategories');
+  });
 });
 
 describe('the way back (M7-T75)', () => {

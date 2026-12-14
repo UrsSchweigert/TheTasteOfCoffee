@@ -10,6 +10,8 @@
 //   later: an expired item is never served. Overwritten by the next fetch.
 //   The one-coffee item alone may also hold the roaster's description
 //   (M7-T116, ADR 0076): plain text, `null` for none, absent when not asked.
+//   A coffee may hold its flavour category ids (M12-T23a), never the
+//   roaster's tasting-note words.
 // - The way back (`REF`) from our id to the source's slug or UUID: ids only,
 //   with `expires_at` 24 h after the record was last listed. Writing the same
 //   record twice, also in parallel, writes the same ids.
@@ -28,12 +30,14 @@
 //   a condition that no live claim exists, so only one build runs at a time;
 //   released after a good build, kept as "failed" for a few minutes after a
 //   failed one, so neither parallel callers nor retries start more builds.
+import { CATEGORY_ORDER } from '../coffeedb/flavour.js';
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient, TransactWriteCommandInput } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import { UserId } from '../auth/user-id.ts';
-import { IdSchema } from '../generated/contract.ts';
+import { FlavourCategorySchema, IdSchema } from '../generated/contract.ts';
+import { MAX_CATEGORIES } from '../coffeedb/flavour.ts';
 import { pictureId } from '../coffeedb/ids.ts';
 import { DESCRIPTION_MAX_CODE_POINTS } from '../coffeedb/description.ts';
 import { COFFEEDB_UUID, COFFEE_NAME_MAX_CODE_POINTS, COUNTRY_CODE, ROASTER_SLUG, parseImageUrl } from '../coffeedb/schemas.ts';
@@ -335,6 +339,8 @@ const coffeeFields = z
     processId: optionalText,
     roastLevel: optionalText,
     imageUrl: z.string().refine((value) => parseImageUrl(value) === value).optional(),
+    // Since M12-T23a: the mapped flavour category ids, never the roaster's words. An item written before has none.
+    flavourCategories: z.array(FlavourCategorySchema).min(1).max(MAX_CATEGORIES).optional(),
   })
   .strict();
 function coffeeFrom(c: z.infer<typeof coffeeFields>): CoffeeDbCoffee {
@@ -349,6 +355,7 @@ function coffeeFrom(c: z.infer<typeof coffeeFields>): CoffeeDbCoffee {
     processId: c.processId,
     roastLevel: c.roastLevel,
     imageUrl: c.imageUrl,
+    ...(c.flavourCategories === undefined ? {} : { flavourCategories: CATEGORY_ORDER.filter((id) => c.flavourCategories?.includes(id)) }),
   };
 }
 /** A coffee in a list or a pool page: no description can be in it. */

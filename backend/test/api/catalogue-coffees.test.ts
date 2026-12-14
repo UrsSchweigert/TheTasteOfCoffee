@@ -437,6 +437,8 @@ describe('GET /roasters/{roaster_id}/coffees (M7-T22)', () => {
           // black-honey maps to honey; omni and de are unmapped.
           prefill_attributes: { process: 'honey' },
           coffeedb_url: `https://coffeedb.pro/coffees/${OTHER_COFFEE_ID}`,
+          // The fixture's tasting notes, peach and black tea (M12-T23a).
+          flavour_categories: ['fruity', 'herbal'],
         },
         {
           catalogue_coffee_id: COFFEE,
@@ -446,6 +448,7 @@ describe('GET /roasters/{roaster_id}/coffees (M7-T22)', () => {
           // example-variety is not in the mapping: left out.
           prefill_attributes: { process: 'washed', roast_level: 'light', origin: 'ethiopia' },
           coffeedb_url: `https://coffeedb.pro/coffees/${COFFEE_ID}`,
+          flavour_categories: ['fruity', 'herbal'],
         },
       ],
     });
@@ -1179,6 +1182,60 @@ describe('only offered coffees, pages filled (M7-T81)', () => {
     const created = await createFromCoffee(s, ALICE_SUB, catalogueCoffeeId(SOLD_OUT_COFFEE_ID));
     expect(created.status).toBe(201);
     expect(BeanSchema.parse(created.body).catalogue_coffee?.name).toBe('Sold Out Lot');
+  });
+});
+
+describe('flavour_categories from the roaster\'s tasting notes (M12-T23a)', () => {
+  const MAPPED_ID = '00000000-0000-4000-8000-000000000011';
+  const UNMAPPED_ID = '00000000-0000-4000-8000-000000000012';
+  const NO_NOTES_ID = '00000000-0000-4000-8000-000000000013';
+  const NOT_A_LIST_ID = '00000000-0000-4000-8000-000000000014';
+  const WORDS = ['Dunkle Schokolade', 'Haselnuss', 'Orange blossom', 'Xylophone'];
+  const lots = [
+    coffeeRecord({ id: MAPPED_ID, name: 'Alpha Lot', roaster_slug: undefined, tasting_notes: WORDS }),
+    coffeeRecord({ id: UNMAPPED_ID, name: 'Beta Lot', roaster_slug: undefined, tasting_notes: ['xylophone', 'mysterious'] }),
+    coffeeRecord({ id: NO_NOTES_ID, name: 'Gamma Lot', roaster_slug: undefined, tasting_notes: null }),
+    coffeeRecord({ id: NOT_A_LIST_ID, name: 'Delta Lot', roaster_slug: undefined, tasting_notes: 'peach' }),
+  ];
+
+  it('a list item carries the mapped ids in the vocabulary\'s order, and leaves the field out when nothing maps', async () => {
+    const s = setup();
+    s.state.respond = source({ lots });
+    await listRoasters(s);
+    const response = await s.h.call('GET', `/roasters/${ROASTER}/coffees`);
+    expect(response.status).toBe(200);
+    const items = CatalogueCoffeePageSchema.parse(response.body).items;
+    const byName = new Map(items.map((item) => [item.name, item]));
+    // German and English words; "orange blossom" is floral and not citrus too; the unknown word is dropped.
+    expect(byName.get('Alpha Lot')?.flavour_categories).toEqual(['floral', 'chocolate', 'nutty']);
+    for (const name of ['Beta Lot', 'Gamma Lot', 'Delta Lot']) expect(byName.get(name), name).not.toHaveProperty('flavour_categories');
+    // The roaster's words reach no answer, no log and no cache item: only ids are kept.
+    const everything = JSON.stringify([response.body, s.h.logs, s.lookupLogs, [...s.table.items.values()]]);
+    for (const word of [...WORDS, 'mysterious', 'Schokolade', 'blossom']) expect(everything).not.toContain(word);
+    expectNoTextInLogs(s);
+  });
+
+  it('the cached page answers the same ids without a source call', async () => {
+    const s = setup();
+    s.state.respond = source({ lots });
+    await listRoasters(s);
+    const first = await s.h.call('GET', `/roasters/${ROASTER}/coffees`);
+    const calls = s.calls.length;
+    const second = await s.h.call('GET', `/roasters/${ROASTER}/coffees`);
+    expect(s.calls).toHaveLength(calls);
+    expect(second.body).toStrictEqual(first.body);
+  });
+
+  it('the coffee read carries them too, from its own lookup', async () => {
+    const s = setup();
+    await listRoasters(s);
+    await listCoffees(s);
+    const plain = source();
+    s.state.respond = (url) =>
+      url.pathname.endsWith(`/coffee-lots/${COFFEE_ID}`) ? json({ data: coffeeRecord({ name: 'Zebra Lot', tasting_notes: ['Zitrone', 'Jasmin', 'honey'] }) }) : plain(url);
+    const response = await s.h.call('GET', `/catalogue_coffees/${COFFEE}`);
+    expect(response.status).toBe(200);
+    expect(CatalogueCoffeeDetailSchema.parse(response.body).flavour_categories).toEqual(['citrus', 'floral', 'sweet']);
   });
 });
 
