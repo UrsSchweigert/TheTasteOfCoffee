@@ -643,6 +643,7 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
   async function startPublish(): Promise<void> {
     const m = method;
     if (m === undefined || busy || publishProblems(m).length > 0 || unsavedSteps(m).length > 0) return;
+    withdrawing = undefined;
     busy = true;
     syncButtons();
     say(tt('publishChecking'));

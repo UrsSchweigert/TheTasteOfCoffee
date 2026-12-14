@@ -117,7 +117,7 @@ describe('withdrawing a picture that the published state shows', () => {
     await publish(w, 'v60', 0);
     expect(await withdrawNow(w, 'v60', id, 1)).toBe(200);
     const records = withdrawals(w);
-    expect(records.length).toBeGreaterThanOrEqual(1);
+    expect(records.length).toBe(1);
     expect(records[0]).toMatchObject({ actor: 'operator', process_id: 'tutorials', subject_kind: 'tutorial_method', subject_id: 'v60', mode: 'decided', reason_id: 'none', operator_id: OPERATOR_CLAIMS.sub, counts: { applied: 1 } });
     for (const record of records) expect(JSON.stringify(record)).not.toContain(id);
   });
