@@ -83,6 +83,6 @@ describe('what only the admin repository may use', () => {
   });
 
   it('reads the moderated beans list; the writes of it are in the admin write repository (see write-structure.test.ts)', () => {
-    only(/moderatedBeanKey|PREFIX\.moderatedBeans/, ['repository/admin-repository.ts', 'repository/admin-write-repository.ts', 'repository/moderation-read.ts', 'repository/repository.ts', 'repository/keys.ts']);
+    only(/moderatedBeanKey|PREFIX\.moderatedBeans/, ['repository/admin-repository.ts', 'repository/admin-write-repository.ts', 'repository/moderation-read.ts', 'repository/repository-shelf.ts', 'repository/keys.ts']);
   });
 });
