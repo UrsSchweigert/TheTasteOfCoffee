@@ -308,6 +308,11 @@ enum UITestFixtures {
         let catalogue = StoredBean(catalogueBean())
         try store.addBean(catalogue, syncState: .synced)
         let described = StoredBean(describedBean())
+        // With `recentCoffeeArgument` (M14-T32) a bag was made from the pick flow's coffee, so its roaster's list has a
+        // Recent entry. Off by default: other tests see the list as it is.
+        if ProcessInfo.processInfo.arguments.contains(recentCoffeeArgument) {
+            described.catalogueCoffeeID = pickCoffeeID
+        }
         try store.addBean(described, syncState: .synced)
 
         let entry = StoredShelfEntry(
@@ -583,6 +588,14 @@ enum UITestFixtures {
         return API.RoasterCountryList(status: .ok, items: items)
     }
 
+    /// Launch argument (M14-T32), used with `-CupmarkUITestCataloguePick many`: the roaster list also has an "A" and a "Z"
+    /// roaster, so its rail shows three letters.
+    /// Launch argument (M14-T32): a seeded bag was made from the pick flow's coffee (`pickCoffeeID`).
+    static let recentCoffeeArgument = "-CupmarkUITestRecentCoffee"
+    static let letterRoastersArgument = "-CupmarkUITestLetterRoasters"
+    static let letterFirstRoasterID = manyID("R", 90)
+    static let letterLastRoasterID = manyID("R", 91)
+
     /// Made-up id of the n-th extra roaster or coffee of the long lists: `01JD` + zeros + a letter + two digits.
     static func manyID(_ letter: String, _ index: Int) -> String {
         "01JD0000000000000000000" + letter + String(format: "%02d", index)
@@ -599,6 +612,11 @@ enum UITestFixtures {
             ]
             for index in 1..<24 {
                 items.append(API.RoasterSummary(roasterId: manyID("R", index), name: "Cupmark Roastery \(index)", city: "Testville", coffeedbUrl: "https://coffeedb.pro/roasters/cupmark-roastery-\(index)"))
+            }
+            if ProcessInfo.processInfo.arguments.contains(letterRoastersArgument) {
+                // Two more first letters, so the rail of letters has somewhere to jump (M14-T32).
+                items.append(API.RoasterSummary(roasterId: letterFirstRoasterID, name: "Alpha Roastery", city: "Testville", coffeedbUrl: "https://coffeedb.pro/roasters/alpha-roastery"))
+                items.append(API.RoasterSummary(roasterId: letterLastRoasterID, name: "Zenith Roastery", city: "Testville", coffeedbUrl: "https://coffeedb.pro/roasters/zenith-roastery"))
             }
             return API.RoasterPage(items: items)
         }

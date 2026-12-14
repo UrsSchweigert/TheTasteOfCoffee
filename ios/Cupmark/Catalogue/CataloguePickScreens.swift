@@ -235,8 +235,34 @@ struct RoasterListScreen: View {
     }
 
     var body: some View {
-        List {
-            CataloguePagedRows(list: list, emptyMessage: L10n.cataloguePickNoRoasters) { summary in
+        let sections = CataloguePickSections.indexedSections(list.items, name: \.name, locale: context.locale)
+        ScrollViewReader { proxy in
+            List {
+                roasterRows(sections: sections)
+            }
+            .denseList()
+            .marbleScreen()
+            .cataloguePickRail(sections: sections, itemCount: list.items.count, proxy: proxy)
+        }
+        .navigationTitle(screenTitle)
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            await list.loadFirst()
+        }
+        .navigationDestination(item: $roaster) { summary in
+            if let flow = context.pick {
+                CatalogueCoffeeListScreen(flow: flow, country: country, roaster: summary)
+            } else {
+                CatalogueRoasterPageScreen(context: context, country: country, roaster: summary)
+            }
+        }
+        .cataloguePickDescribe(flow: context.pick, entry: $describing)
+    }
+
+    @ViewBuilder
+    private func roasterRows(sections: [CataloguePickSection<API.RoasterSummary>]?) -> some View {
+        Group {
+            CataloguePagedRows(list: list, emptyMessage: L10n.cataloguePickNoRoasters, sections: sections) { summary in
                 CataloguePickRecordRow(
                     title: summary.name,
                     subtitle: summary.city,
@@ -256,21 +282,6 @@ struct RoasterListScreen: View {
                 }
             }
         }
-        .denseList()
-        .marbleScreen()
-        .navigationTitle(screenTitle)
-        .navigationBarTitleDisplayMode(.inline)
-        .task {
-            await list.loadFirst()
-        }
-        .navigationDestination(item: $roaster) { summary in
-            if let flow = context.pick {
-                CatalogueCoffeeListScreen(flow: flow, country: country, roaster: summary)
-            } else {
-                CatalogueRoasterPageScreen(context: context, country: country, roaster: summary)
-            }
-        }
-        .cataloguePickDescribe(flow: context.pick, entry: $describing)
     }
 
     /// The country's name (the system's or the server's), verbatim.
@@ -290,6 +301,8 @@ struct CatalogueCoffeeListScreen: View {
     @State private var list: CataloguePageList<API.CatalogueCoffee>
     @State private var choice: CatalogueCoffeeChoice
     @State private var describing: BeanEntryModel?
+    /// The ids of the coffees used for a bag, newest first (M14-T32 a); the list shows those it offers.
+    @State private var recentIDs: [String] = []
 
     init(flow: CataloguePickFlow, country: RoasterCountryRow, roaster: API.RoasterSummary) {
         self.flow = flow
@@ -309,48 +322,77 @@ struct CatalogueCoffeeListScreen: View {
     }
 
     var body: some View {
-        List {
-            if let failure = choice.failure {
-                CataloguePickProblemSection(message: CataloguePickTexts.coffeeMessage(for: failure.problem)) {
-                    Task {
-                        await choice.choose(failure.coffee)
+        let sections = CataloguePickSections.indexedSections(list.items, name: \.name, locale: flow.locale)
+        let recents = CataloguePickSections.recents(among: list.items, recentIDs: recentIDs)
+        ScrollViewReader { proxy in
+            List {
+                if let failure = choice.failure {
+                    CataloguePickProblemSection(message: CataloguePickTexts.coffeeMessage(for: failure.problem)) {
+                        Task {
+                            await choice.choose(failure.coffee)
+                        }
                     }
                 }
-            }
-            CataloguePagedRows(list: list, emptyMessage: L10n.cataloguePickNoCoffees) { coffee in
-                let labels = CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: flow.vocabulary, language: flow.language)
-                CataloguePickRecordRow(
-                    title: coffee.name,
-                    subtitle: CatalogueBrowse.secondLine(labels),
-                    spokenLabel: CatalogueBrowse.line([coffee.name] + labels),
-                    creditURL: CatalogueRecord.creditURL(coffee.coffeedbUrl),
-                    creditHint: L10n.catalogueCoffeeCreditHint,
-                    identifier: "catalogue-coffee-\(coffee.catalogueCoffeeId)",
-                    isWorking: choice.pending == coffee.catalogueCoffeeId,
-                    picture: CataloguePictureSpec(imageID: coffee.imageId, loader: flow.listContext.pictures)
-                ) {
-                    Task {
-                        await choice.choose(coffee)
+                if !recents.isEmpty {
+                    Section {
+                        Text(L10n.cataloguePickRecent)
+                            .denseSectionLetter()
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityIdentifier("catalogue-coffee-recent-heading")
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 2, trailing: 16))
+                        ForEach(recents) { coffee in
+                            coffeeRow(coffee, identifier: "catalogue-coffee-recent-\(coffee.catalogueCoffeeId)")
+                                .denseRowInsets()
+                        }
                     }
+                    .surfaceRow()
                 }
-                .disabled(choice.pending != nil)
+                CataloguePagedRows(list: list, emptyMessage: L10n.cataloguePickNoCoffees, sections: sections) { coffee in
+                    coffeeRow(coffee, identifier: "catalogue-coffee-\(coffee.catalogueCoffeeId)")
+                }
+                CataloguePickDescribeSection {
+                    // A coffee that failed to open keeps what the list said about it.
+                    describing = flow.makeEntry(choice.failure?.coffee.prefillAttributes ?? API.BeanAttributes())
+                }
             }
-            CataloguePickDescribeSection {
-                // A coffee that failed to open keeps what the list said about it.
-                describing = flow.makeEntry(choice.failure?.coffee.prefillAttributes ?? API.BeanAttributes())
-            }
+            .denseList()
+            .marbleScreen()
+            .cataloguePickRail(sections: sections, itemCount: list.items.count, proxy: proxy)
         }
-        .denseList()
-        .marbleScreen()
         .navigationTitle(screenTitle)
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await list.loadFirst()
         }
+        .onAppear {
+            // The coffees used for a bag, from the local store; read again when the screen comes back.
+            recentIDs = flow.store.recentCatalogueCoffeeIDs()
+        }
         .navigationDestination(item: $choice.destination) { destination in
             CatalogueCoffeeDestinationView(flow: flow, destination: destination, roaster: roaster, countryCode: country.countryCode)
         }
         .cataloguePickDescribe(flow: flow, entry: $describing)
+    }
+
+    private func coffeeRow(_ coffee: API.CatalogueCoffee, identifier: String) -> some View {
+        let labels = CatalogueBrowse.attributeLabels(coffee.prefillAttributes, vocabulary: flow.vocabulary, language: flow.language)
+        return CataloguePickRecordRow(
+            title: coffee.name,
+            subtitle: CatalogueBrowse.secondLine(labels),
+            spokenLabel: CatalogueBrowse.line([coffee.name] + labels),
+            creditURL: CatalogueRecord.creditURL(coffee.coffeedbUrl),
+            creditHint: L10n.catalogueCoffeeCreditHint,
+            identifier: identifier,
+            isWorking: choice.pending == coffee.catalogueCoffeeId,
+            picture: CataloguePictureSpec(imageID: coffee.imageId, loader: flow.listContext.pictures)
+        ) {
+            Task {
+                await choice.choose(coffee)
+            }
+        }
+        .disabled(choice.pending != nil)
     }
 
     /// The roaster's name, CoffeeDB text, verbatim.
@@ -400,6 +442,9 @@ struct CatalogueCoffeeDestinationView: View {
 struct CataloguePagedRows<Item: Identifiable & Sendable, Row: View>: View where Item.ID == String {
     let list: CataloguePageList<Item>
     let emptyMessage: LocalizedStringKey
+    /// The items split by index letter (M14-T32 a), each section under a small letter row the rail jumps to; nil keeps
+    /// the plain list in the order the list read it.
+    var sections: [CataloguePickSection<Item>]? = nil
     @ViewBuilder let row: (Item) -> Row
 
     var body: some View {
@@ -410,7 +455,22 @@ struct CataloguePagedRows<Item: Identifiable & Sendable, Row: View>: View where 
                 }
             }
         }
-        if !list.items.isEmpty {
+        if !list.items.isEmpty, let sections {
+            ForEach(sections) { section in
+                Section {
+                    CataloguePickLetterRow(letter: section.letter)
+                        .id(CataloguePickSections.anchorID(section.letter))
+                    ForEach(section.items) { item in
+                        row(item)
+                            .denseRowInsets()
+                    }
+                    if section.id == sections.last?.id, list.hasMore, list.problem == nil {
+                        loadingMoreRow
+                    }
+                }
+                .surfaceRow()
+            }
+        } else if !list.items.isEmpty {
             Section {
                 ForEach(list.items) { item in
                     row(item)
@@ -656,9 +716,9 @@ private struct CataloguePickDescribeSection: View {
     }
 }
 
-/// The A to Z index beside the country list: one button per letter. Hidden from VoiceOver, which reads the section
-/// headers as headings instead.
-private struct CataloguePickIndex: View {
+/// The A to Z index beside a list: one button per letter (the rail). VoiceOver reaches the sections by the letter
+/// headings (rotor) and the rail as one labelled group of letter buttons (M14-T32 a).
+struct CataloguePickIndex: View {
     let letters: [String]
     let onLetter: @MainActor (String) -> Void
 
@@ -676,13 +736,63 @@ private struct CataloguePickIndex: View {
                         .frame(minWidth: 20)
                 }
                 .buttonStyle(.borderless)
+                .accessibilityLabel(Text(verbatim: letter))
+                .accessibilityIdentifier("catalogue-index-\(letter)")
             }
         }
         .padding(.horizontal, 2)
         .padding(.vertical, 6)
         .marblePlate(cornerRadius: 10)
         .frame(maxHeight: .infinity)
-        .accessibilityHidden(true)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(L10n.cataloguePickIndexLabel))
+        .accessibilityIdentifier("catalogue-index")
+    }
+}
+
+/// The small letter row that starts a section of a roaster or coffee list: a heading for VoiceOver, the target of the rail.
+struct CataloguePickLetterRow: View {
+    let letter: String
+
+    var body: some View {
+        Text(verbatim: letter)
+            .denseSectionLetter()
+            .accessibilityAddTraits(.isHeader)
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 2, trailing: 16))
+    }
+}
+
+extension View {
+    /// The rail of letters at the trailing edge of a sectioned list (M14-T32 a): shown while the list has at least
+    /// `CataloguePickSections.minimumItemsForIndex` items and two letters, and not at accessibility text sizes (the letter
+    /// rows remain there). A tap on a letter scrolls to its section.
+    func cataloguePickRail<Item: Identifiable & Sendable>(
+        sections: [CataloguePickSection<Item>]?,
+        itemCount: Int,
+        proxy: ScrollViewProxy
+    ) -> some View {
+        modifier(CataloguePickRailModifier(letters: sections?.map(\.letter) ?? [], itemCount: itemCount, proxy: proxy))
+    }
+}
+
+private struct CataloguePickRailModifier: ViewModifier {
+    let letters: [String]
+    let itemCount: Int
+    let proxy: ScrollViewProxy
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .trailing, spacing: 0) {
+            if !dynamicTypeSize.isAccessibilitySize, CataloguePickSections.showsIndex(itemCount: itemCount, letterCount: letters.count) {
+                CataloguePickIndex(letters: letters) { letter in
+                    withAnimation {
+                        proxy.scrollTo(CataloguePickSections.anchorID(letter), anchor: .top)
+                    }
+                }
+            }
+        }
     }
 }
 

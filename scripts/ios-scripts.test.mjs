@@ -1169,12 +1169,17 @@ const LEGAL_SETTINGS = {
   // M2-T124: the explainer video, empty until the owner has published it.
   CupmarkExplainerVideoURL: 'CUPMARK_EXPLAINER_VIDEO_URL',
 };
+// M4-T58: the App Store id of the "Rate" row in Settings, digits or empty (empty until the app has an App Store page).
+const APP_STORE_SETTINGS = {
+  CupmarkAppStoreID: 'CUPMARK_APP_STORE_ID',
+};
 
 test('stage config: Dev and Prod xcconfigs set every value, in eu-central-1, with the registered URLs (M2-T9)', () => {
   for (const [file, stage] of [['Dev.xcconfig', 'dev'], ['Prod.xcconfig', 'prod']]) {
     const settings = readXcconfig(file);
     // M4-T22: the two page addresses of the paywall: the owner's companion page (2026-12-02), or empty.
-    assert.deepEqual(Object.keys(settings).sort(), [...Object.values(STAGE_SETTINGS), ...Object.values(LEGAL_SETTINGS)].sort(), file);
+    assert.deepEqual(Object.keys(settings).sort(), [...Object.values(STAGE_SETTINGS), ...Object.values(LEGAL_SETTINGS), ...Object.values(APP_STORE_SETTINGS)].sort(), file);
+    assert.match(settings.CUPMARK_APP_STORE_ID, /^[0-9]*$/, `${file}: the App Store id is digits or empty`);
     for (const name of Object.values(LEGAL_SETTINGS)) {
       assert.ok(settings[name] === '' || /^https:\/\/[^\s/]+(\/\S*)?$/.test(settings[name]), `${file}: ${name} is empty or an https address`);
     }
@@ -1222,7 +1227,7 @@ test('stage config: Info.plist maps every key to its setting, and both app confi
   for (const [key, setting] of Object.entries(STAGE_SETTINGS)) {
     assert.match(plist, new RegExp(`<key>${key}</key>\\s*<string>\\$\\(${setting}\\)</string>`), key);
   }
-  for (const [key, setting] of Object.entries(LEGAL_SETTINGS)) {
+  for (const [key, setting] of Object.entries({ ...LEGAL_SETTINGS, ...APP_STORE_SETTINGS })) {
     assert.match(plist, new RegExp(`<key>${key}</key>\\s*<string>\\$\\(${setting}\\)</string>`), key);
   }
   const project = readFileSync(PROJECT_FILE, 'utf8');
@@ -2518,6 +2523,8 @@ test('the app answers export compliance and ships a privacy manifest for the fil
     // M9-T5: the throwaway suite of Settings > Brewing methods of the UI tests (test support).
     join('UITestSupport', 'UITestBrewMethods.swift'),
     join('UITestSupport', 'UITestFixtures.swift'),
+    // M4-T58: the date of the last ask of the App Store rating dialog, on this phone only, never sent (reason CA92.1).
+    join('AppReview', 'AppReview.swift'),
   ]);
   const sources = readdirSync(join(iosDir, 'Cupmark'), { recursive: true }).filter((f) => f.endsWith('.swift'));
   for (const f of sources) {
