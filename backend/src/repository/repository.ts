@@ -232,7 +232,7 @@ export interface NewFeedback {
   readonly message: string;
 }
 
-/** Item types, stored in the `type` attribute so stream consumers can tell items apart. */
+/** Item types, stored in the `type` attribute so readers (the nightly rebuild, the exports, the admin routes) can tell items apart. */
 export const ITEM_TYPE = {
   profile: 'PROFILE',
   shelfEntry: 'SHELF',
@@ -881,8 +881,9 @@ export class Repository {
 
   /**
    * Replaces a brew. When `brewed_at` moves, the brew item moves to its new sort
-   * key in one transaction (delete old, put new, repoint), which the aggregator
-   * sees as a remove and an insert: the correct difference. When the shelf
+   * key in one transaction (delete old, put new, repoint), so a reader never sees
+   * the brew at both keys or at neither (the nightly rebuild, ADR 0035, reads
+   * the table from nothing, so it needs no difference). When the shelf
    * entry changes, the same transaction moves the count from the old entry to
    * the new one, which must exist in the caller's partition.
    */

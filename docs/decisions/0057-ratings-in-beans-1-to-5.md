@@ -1,7 +1,7 @@
 # 0057 Ratings are given in beans, 1 to 5
 
 - Date: 2026-12-03
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0079 (see the dated lines below)
 - Decided by: owner
 - 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.
 

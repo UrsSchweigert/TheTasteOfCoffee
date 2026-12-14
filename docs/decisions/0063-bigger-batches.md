@@ -1,6 +1,6 @@
 # 0063 Batches of up to six tasks; one full UI run per batch
 
-- Status: accepted
+- Status: accepted; superseded in part by ADR 0075 (see the dated lines below)
 - Date: 2026-12-04
 - Decided by: owner (the 2,000-line figure was the lead's proposal)
 - Changes: the batch size of 2026-11-29 (CLAUDE.md, "How work happens")

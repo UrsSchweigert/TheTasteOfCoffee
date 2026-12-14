@@ -1,6 +1,6 @@
 # 0043 Typed feedback (a narrow exception to invariant 1) and placement counters
 
-- Status: accepted (the typed-text exception by the owner, 2026-11-30, in chat: "allow typed text. this does not change the invariant in spirit as the typed text is not shown to other users"); the counter design is the lead's default (ADR 0014), open to the owner's change
+- Status: accepted (the typed-text exception by the owner, 2026-11-30, in chat: "allow typed text. this does not change the invariant in spirit as the typed text is not shown to other users"); the counter design is the lead's default (ADR 0014), open to the owner's change; superseded in part by ADR 0079 (see the dated lines below)
 - Date: 2026-11-30
 - Decided by: owner (the exception); agent (lead) for the rest
 - 2026-12-07: superseded in part by [ADR 0079](0079-minimum-of-3-distinct-raters.md): the minimum number of distinct raters is 3, not 5. The text below is unchanged.

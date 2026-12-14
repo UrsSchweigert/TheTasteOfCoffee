@@ -90,7 +90,7 @@ A failed, timed-out or dropped call is not charged to the person, but Bedrock ma
 
 ## Break-even
 
-At 29.99 EUR a year (ADR 0077) and 15% commission, one yearly subscriber nets about 1.79 EUR a month after 19% German VAT; at 3.99 EUR a month a monthly subscriber nets about 2.85 EUR. Four yearly subscribers cover AWS at 10,000 users. At 50,000 users and 3% conversion, 1,500 subscribers bring in roughly 2,700 EUR a month (all yearly) to 4,300 EUR (all monthly) against about 240 USD of AWS cost. All figures are estimates; dollars are counted as euros one to one for this rough check.
+The 15% commission below assumes enrolment in Apple's Small Business Program, which is still an open human task in docs/07. Without it, the EU terms of October 2026 take 26% (docs/08, commission section): net per yearly subscriber 29.99 / 1.19 x 0.74 = 18.65 EUR a year (1.55 EUR a month) and per monthly subscriber 3.99 / 1.19 x 0.74 = 2.48 EUR, so about 15% more subscribers are needed for each break-even figure here. At 29.99 EUR a year (ADR 0077) and 15% commission, one yearly subscriber nets about 1.79 EUR a month after 19% German VAT; at 3.99 EUR a month a monthly subscriber nets about 2.85 EUR. Four yearly subscribers cover AWS at 10,000 users. At 50,000 users and 3% conversion, 1,500 subscribers bring in roughly 2,700 EUR a month (all yearly) to 4,300 EUR (all monthly) against about 240 USD of AWS cost. All figures are estimates; dollars are counted as euros one to one for this rough check.
 
 - Net per yearly subscriber: 29.99 / 1.19 (VAT) = 25.20 EUR; x 0.85 (Apple keeps 15%) = 21.42 EUR a year; / 12 = 1.79 EUR a month.
 - Net per monthly subscriber: 3.99 / 1.19 = 3.35 EUR; x 0.85 = 2.85 EUR a month.
