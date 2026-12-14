@@ -695,8 +695,10 @@ export class Repository {
 
   /**
    * Replaces a shelf entry, whether or not brews reference it, `bean_id`
-   * included (ADR 0064): one transaction on the entry alone. No brew item is
-   * read or written, because a brew's bean is its entry's; `brewCount` stays.
+   * included (ADR 0064): the entry is read once, then one transaction on the entry
+   * and, when the bean changes, the old bean's RATED# marker (M19-T21; a stale
+   * marker would grant the paid exception). No brew item is read or written,
+   * because a brew's bean is its entry's; `brewCount` stays.
    * A brew write racing a bean change is conditional on the bean it read
    * (#countBrew, #shelfUnchanged), so one of the two transactions fails and is
    * retried (WriteConflictError). A missing entry is ItemNotFoundError (before
