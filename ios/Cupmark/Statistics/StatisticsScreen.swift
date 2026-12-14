@@ -27,6 +27,11 @@ struct StatisticsScreen: View {
     let language: VocabularyLanguage
     @State private var model: StatisticsModel
     @Environment(\.scenePhase) private var scenePhase
+    /// Who may open "Your coffee year" (M12-T24): nil until read, which counts as free (never as paid).
+    @State private var entitlement: Entitlement?
+    @State private var isShowingPaywall = false
+    @Environment(\.entitlementProvider) private var entitlementProvider
+    @Environment(\.subscriptionStore) private var subscriptionStore
 
     init(
         store: AccountStore,
@@ -62,6 +67,7 @@ struct StatisticsScreen: View {
                 flavourNotesSection(statistics)
                 bestSection(statistics)
                 buyAgainSection(statistics)
+                coffeeYearSection()
             } else {
                 ProgressView()
                     .accessibilityLabel(Text(L10n.statisticsLoading))
@@ -75,6 +81,14 @@ struct StatisticsScreen: View {
         .accessibilityIdentifier("statistics")
         .onAppear {
             model.reload()
+        }
+        // Read again when the plans close, so a purchase from the locked line opens the coffee year at once.
+        .task(id: isShowingPaywall) {
+            guard !isShowingPaywall else { return }
+            entitlement = await entitlementProvider?.current() ?? .free
+        }
+        .sheet(isPresented: $isShowingPaywall) {
+            PaywallSheet(store: subscriptionStore)
         }
         .onReceive(NotificationCenter.default.publisher(for: AccountStore.didSaveNotification, object: store)) { _ in
             // The sync drain saves once per operation: one read after a run of saves.
@@ -276,6 +290,57 @@ struct StatisticsScreen: View {
             }
         }
         .cardRow()
+    }
+
+    /// "Your coffee year" (M12-T24, paid): a subscriber or a person in the trial opens it; a free person sees the title and
+    /// one locked line that opens the plans. The free statistics above stay as they are.
+    @ViewBuilder
+    private func coffeeYearSection() -> some View {
+        Section {
+            if entitlement?.canAddOrEditPaidContent() == true {
+                NavigationLink {
+                    CoffeeYearScreen(store: store, vocabulary: vocabulary, language: language)
+                } label: {
+                    Text(L10n.coffeeYearOpen)
+                        .foregroundStyle(Theme.textPrimary)
+                        .frame(minHeight: 44, alignment: .leading)
+                }
+                .accessibilityHint(Text(L10n.coffeeYearOpenHint))
+                .accessibilityIdentifier("statistics-coffee-year")
+            } else {
+                Button {
+                    openLockedCoffeeYear()
+                } label: {
+                    Label {
+                        Text(L10n.coffeeYearLocked)
+                            .multilineTextAlignment(.leading)
+                    } icon: {
+                        ThemeGlyph(Theme.Icon.lock)
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .minimumTapTarget()
+                }
+                .accessibilityHint(Text(L10n.upgradeEntryHint))
+                .accessibilityIdentifier("statistics-coffee-year-locked")
+            }
+        } header: {
+            ThemeFormHeader(title: L10n.coffeeYearTitle)
+        }
+        .cardRow()
+    }
+
+    /// The locked line: the entitlement is read again first, so a subscriber who taps before it was known is not shown the
+    /// plans; the line then turns into the link.
+    private func openLockedCoffeeYear() {
+        Task {
+            let current = await entitlementProvider?.current() ?? .free
+            entitlement = current
+            if !current.canAddOrEditPaidContent() {
+                isShowingPaywall = true
+            }
+        }
     }
 
     // MARK: - Rows

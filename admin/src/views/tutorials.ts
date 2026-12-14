@@ -1,10 +1,11 @@
 // The Tutorials view (ADR 0092 point 6, M10-T19 and M10-T20): the 13 methods with the status of every step; one method
 // with a text field per language and step, the shared checker's hints live, a preview as the app shows the card, photos
-// and the hero picture, Save draft, Discard draft and Publish (after a dry run). The typed text fields are the operator's
+// and the hero picture, Save draft, Discard draft and Publish (after a dry run), and the withdrawal of a published picture
+// at once (M10-T26a, after a dry run and a confirmation; closed choices only). The typed text fields are the operator's
 // (seventh exception to invariant 1). Every text is put on the page with textContent or as a field value, never as
 // markup, and nothing is kept in localStorage or IndexedDB.
 import type { AdminApi, TutorialList, TutorialMethod, WriteResult } from '../api.ts';
-import type { PublishDryRun } from '../api.ts';
+import type { PublishDryRun, WithdrawDryRun } from '../api.ts';
 import { el } from '../dom.ts';
 import { label, language } from '../labels.ts';
 import type { Encoder } from '../capture/images.ts';
@@ -57,6 +58,8 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
   let busy = false;
   let confirming: { readonly dry: PublishDryRun; readonly revision: number } | undefined;
   let discarding = false;
+  // The withdrawal the operator is asked to confirm: the published picture, its dry run and the revision it was made for.
+  let withdrawing: { readonly photoId: string; readonly dry: WithdrawDryRun; readonly revision: number } | undefined;
   let stale = false;
   let load = 0;
   const urls = new Map<string, string>();
@@ -160,6 +163,7 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
     }
     confirming = undefined;
     discarding = false;
+    withdrawing = undefined;
     stale = false;
     say(tt('loading'));
     const result = await api.tutorial(id);
@@ -324,6 +328,23 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
           button('publishConfirm', () => void discardDraft(), 'primary confirm-yes', busy),
           button('cancel', () => {
             discarding = false;
+            drawMethod();
+          }, 'confirm-no'),
+        ),
+      );
+    }
+    if (withdrawing !== undefined) {
+      const { dry } = withdrawing;
+      const ask = dry.effect.to_revision === undefined ? tt('withdrawAsk') : tt('withdrawAskRevision', { a: dry.effect.to_revision });
+      parts.push(
+        el(
+          'section',
+          { class: 'card confirm withdraw-confirm', role: 'alertdialog', 'aria-label': ask, 'data-withdraw': withdrawing.photoId },
+          el('p', { class: 'effect' }, tt('withdrawEffect', { a: dry.effect.photos_changed, b: dry.effect.heroes_changed })),
+          el('p', {}, ask),
+          button('withdrawConfirm', () => void confirmWithdraw(), 'primary danger confirm-yes', busy),
+          button('cancel', () => {
+            withdrawing = undefined;
             drawMethod();
           }, 'confirm-no'),
         ),
@@ -499,6 +520,10 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
     if (photoId !== undefined) {
       box.append(button(kind === 'hero' ? 'removeHero' : 'remove', () => void removePhoto(stepId), 'remove-photo', busy));
     }
+    // The published picture of this place can be taken down at once, whatever the draft holds (M10-T26a).
+    if (publishedId !== undefined) {
+      box.append(el('p', { class: 'note withdraw-hint' }, tt('withdrawHint')), button('withdraw', () => void startWithdraw(publishedId), 'danger withdraw-picture', busy));
+    }
     box.append(input);
     return box;
   }
@@ -618,6 +643,7 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
   async function startPublish(): Promise<void> {
     const m = method;
     if (m === undefined || busy || publishProblems(m).length > 0 || unsavedSteps(m).length > 0) return;
+    withdrawing = undefined;
     busy = true;
     syncButtons();
     say(tt('publishChecking'));
@@ -655,6 +681,57 @@ export function createTutorialsView(deps: TutorialsViewDeps): TutorialsView {
       }
       if (unauthorized(result.kind)) return;
       say(result.kind === 'conflict' ? tt('publishRefused') : tt('saveError'), true);
+    } finally {
+      busy = false;
+      if (route.kind === 'method' && method !== undefined) drawMethod();
+    }
+  }
+
+  // ---- withdrawing a published picture (M10-T26a) ----
+
+  async function startWithdraw(photoId: string): Promise<void> {
+    const m = method;
+    if (m === undefined || busy) return;
+    busy = true;
+    confirming = undefined;
+    discarding = false;
+    syncButtons();
+    say(tt('withdrawChecking'));
+    try {
+      const revision = revisionOf(m);
+      const dry = await api.withdrawTutorialPictureDryRun(m.method_id, photoId, revision);
+      if (dry.kind === 'ok') {
+        say('');
+        withdrawing = { photoId, dry: dry.value, revision };
+        return;
+      }
+      if (unauthorized(dry.kind)) return;
+      if (dry.kind === 'notfound') say(tt('withdrawGone'), true);
+      else if (!writeFailed(dry)) say(tt('withdrawError'), true);
+    } finally {
+      busy = false;
+      if (route.kind === 'method' && method !== undefined) drawMethod();
+    }
+  }
+
+  async function confirmWithdraw(): Promise<void> {
+    const m = method;
+    const pendingWithdraw = withdrawing;
+    if (m === undefined || pendingWithdraw === undefined || busy) return;
+    busy = true;
+    withdrawing = undefined;
+    try {
+      const result = await api.withdrawTutorialPicture(m.method_id, pendingWithdraw.photoId, pendingWithdraw.revision, pendingWithdraw.dry.confirmation_id);
+      if (result.kind === 'ok') {
+        say(tt('withdrawn'));
+        const fresh = await api.tutorial(m.method_id);
+        if (fresh.kind === 'ok') method = fresh.value;
+        else unauthorized(fresh.kind);
+        return;
+      }
+      if (unauthorized(result.kind)) return;
+      if (result.kind === 'notfound') say(tt('withdrawGone'), true);
+      else if (!writeFailed(result)) say(tt('withdrawError'), true);
     } finally {
       busy = false;
       if (route.kind === 'method' && method !== undefined) drawMethod();

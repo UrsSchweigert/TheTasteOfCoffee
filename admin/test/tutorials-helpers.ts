@@ -194,9 +194,46 @@ export class FakeServer {
       const s = this.stored.get(id);
       if (s?.draft !== undefined) {
         s.published = { revision: this.revision, published_at: '2026-12-14T10:05:00Z', ...(s.draft.hero_photo_id === undefined ? {} : { hero_photo_id: s.draft.hero_photo_id }), steps: s.draft.steps };
+        // The reverse pointer of every picture the revision shows (M10-T26a); only a withdrawal deletes it.
+        for (const photoId of [s.draft.hero_photo_id, ...s.draft.steps.map((x) => x.photo_id)]) if (photoId !== undefined) this.pointers.add(`${id}/${photoId}`);
         delete s.draft;
       }
       return this.json(200, { audit_id: ulid(901) });
+    }
+    if (method === 'POST' && (r = /^\/pictures\/([0-9A-Z]{26})\/withdrawal(\/dry_run)?$/.exec(rest)) !== null) {
+      // M10-T26a, as backend/src/repository/tutorial-store.ts does it: a published picture of this method only; the
+      // published state and the draft lose it, the published state under the next revision.
+      const photoId = r[1] ?? '';
+      const isDry = r[2] !== undefined;
+      const b = body as { expected_revision: number; confirmation_id?: string };
+      if (!this.pointers.has(`${id}/${photoId}`)) return new Response(null, { status: 404 });
+      if (b.expected_revision !== published) return new Response(null, { status: 409 });
+      const s = this.stored.get(id) ?? {};
+      const pub = s.published;
+      const stepsLosing = pub?.steps.filter((x) => x.photo_id === photoId).length ?? 0;
+      const heroLosing = pub?.hero_photo_id === photoId ? 1 : 0;
+      const changes = stepsLosing + heroLosing > 0;
+      if (isDry) {
+        return this.json(200, {
+          confirmation_id: ulid(950),
+          expires_at: '2026-12-14T10:10:00Z',
+          effect: { items_affected: 1 + (changes ? 1 : 0), photos_changed: stepsLosing, heroes_changed: heroLosing, ...(changes ? { to_revision: this.revision + 1 } : {}) },
+        });
+      }
+      if (b.confirmation_id !== ulid(950)) return new Response(null, { status: 409 });
+      this.pointers.delete(`${id}/${photoId}`);
+      const strip = (state: { hero_photo_id?: string; steps: { photo_id?: string }[] }): void => {
+        if (state.hero_photo_id === photoId) delete state.hero_photo_id;
+        for (const step of state.steps) if (step.photo_id === photoId) delete step.photo_id;
+      };
+      if (pub !== undefined && changes) {
+        this.revision += 1;
+        strip(pub);
+        pub.revision = this.revision;
+        if (s.draft !== undefined && s.draft.base_revision === published) s.draft.base_revision = this.revision;
+      }
+      if (s.draft !== undefined) strip(s.draft);
+      return this.json(200, { audit_id: ulid(951) });
     }
     return new Response(null, { status: 404 });
   }
@@ -218,6 +255,8 @@ export class FakeServer {
 
   /** Photo ids whose upload reached storage. */
   public readonly uploaded = new Set<string>();
+  /** `<method>/<photo id>` of every published picture that was not withdrawn (the server's reverse pointers). */
+  public readonly pointers = new Set<string>();
 
   private list(): unknown {
     const methods = METHODS.map((id) => {

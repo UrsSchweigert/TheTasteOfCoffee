@@ -8,20 +8,22 @@ import { METHOD_TEXTS, textFor, textKeys, tt } from '../src/tutorials/strings.ts
 
 const root = join(ADMIN_DIR, '..');
 const v5 = JSON.parse(readFileSync(join(root, 'contracts', 'audit', 'v5', 'audit.json'), 'utf8')) as { lists: Record<string, { id: string }[]> };
-const v6 = JSON.parse(readFileSync(join(root, 'contracts', 'audit', 'v6', 'audit.json'), 'utf8')) as { lists: Record<string, { id: string }[]> };
+const v7 = JSON.parse(readFileSync(join(root, 'contracts', 'audit', 'v7', 'audit.json'), 'utf8')) as { lists: Record<string, { id: string }[]> };
 
-describe('audit v6', () => {
-  it('is the audit list the page bundles (labels.ts no longer imports v5)', () => {
-    expect(readFileSync(join(ADMIN_DIR, 'src', 'labels.ts'), 'utf8')).toContain('contracts/audit/v6/audit.json');
+describe('audit v7 (v6 plus the picture withdrawal, M10-T26a)', () => {
+  it('is the audit list the page bundles (labels.ts no longer imports v5 or v6)', () => {
+    expect(readFileSync(join(ADMIN_DIR, 'src', 'labels.ts'), 'utf8')).toContain('contracts/audit/v7/audit.json');
     expect(readFileSync(join(ADMIN_DIR, 'src', 'labels.ts'), 'utf8')).not.toContain("audit/v5/audit.json'");
+    expect(readFileSync(join(ADMIN_DIR, 'src', 'labels.ts'), 'utf8')).not.toContain("audit/v6/audit.json'");
+    expect(idsOf('decisions')).toContain('tutorial_picture_withdrawn');
     expect(idsOf('processes')).toContain('tutorials');
     expect(idsOf('subject_kinds')).toContain('tutorial_method');
     expect(idsOf('decisions')).toContain('tutorial_published');
   });
 
-  it('has an English and a German label for every id audit v6 added to v5', () => {
+  it('has an English and a German label for every id audit v6 and v7 added to v5', () => {
     const added: string[] = [];
-    for (const [list, entries] of Object.entries(v6.lists)) {
+    for (const [list, entries] of Object.entries(v7.lists)) {
       const old = new Set((v5.lists[list] ?? []).map((e) => e.id));
       for (const entry of entries) if (!old.has(entry.id)) added.push(entry.id);
     }

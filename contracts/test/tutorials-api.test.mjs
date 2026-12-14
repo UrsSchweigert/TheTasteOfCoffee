@@ -135,13 +135,16 @@ const ADMIN_ROUTES = {
   'DELETE /admin/tutorials/{method_id}/hero_photo': 'adminRemoveTutorialHeroPhoto',
   'POST /admin/tutorials/{method_id}/publication': 'adminPublishTutorial',
   'POST /admin/tutorials/{method_id}/publication/dry_run': 'adminPublishTutorialDryRun',
+  // Since 0.11.0 (M10-T26a): the picture withdrawal pair.
+  'POST /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal': 'adminWithdrawTutorialPicture',
+  'POST /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal/dry_run': 'adminWithdrawTutorialPictureDryRun',
 };
 const opAt = (key) => { const [method, route] = key.split(' '); return admin.paths[route]?.[method.toLowerCase()]; };
 
-test('admin 0.10.0: the lint passes as a whole; audit v6 is the bound list', () => {
-  assert.equal(admin.info.version, '0.10.0');
+test('admin 0.11.0: the lint passes as a whole; audit v7 is the bound list', () => {
+  assert.equal(admin.info.version, '0.11.0');
   assert.deepEqual(checkAdminOpenApi(admin, loadAudit(), ['de', 'en'], context), []);
-  assert.equal(loadAudit().version, 6);
+  assert.equal(loadAudit().version, 7);
 });
 
 test('admin 0.10.0: the 409 of the publish pair names its reasons (M10-T27)', () => {
@@ -159,11 +162,11 @@ test('admin 0.10.0: the 409 of the publish pair names its reasons (M10-T27)', ()
 test('admin: the routes of the task exist with their operation ids', () => {
   for (const [key, operationId] of Object.entries(ADMIN_ROUTES)) assert.equal(opAt(key)?.operationId, operationId, key);
   const tutorialRoutes = Object.keys(admin.paths).filter((r) => r.startsWith('/admin/tutorials'));
-  assert.equal(tutorialRoutes.length, 10);
+  assert.equal(tutorialRoutes.length, 12);
   assert.deepEqual(checkAdminStructure(admin), []);
 });
 
-test('admin: only publish is a dry-run pair; the draft writes and photo routes are own-record writes with a stated reason', () => {
+test('admin: publish (and, since 0.11.0, the picture withdrawal) are the dry-run pairs; the draft writes and photo routes are own-record writes with a stated reason', () => {
   const own = ['adminSaveTutorialStep', 'adminDiscardTutorialDraft', 'adminCreateTutorialPhoto', 'adminCompleteTutorialPhoto', 'adminRemoveTutorialStepPhoto', 'adminRemoveTutorialHeroPhoto'];
   for (const id of own) assert.ok(ADMIN_OWN_RECORD_WRITES[id], id);
   const write = opAt('POST /admin/tutorials/{method_id}/publication');
@@ -268,11 +271,11 @@ test('admin: method ids bind the vocabulary list, step ids and photo ids are pat
   assert.deepEqual(validate('TutorialPhotoRequest', { step_id: 'fill_water', photo_id: ULID }), []);
 });
 
-test('the audit records of tutorial writes use the ids of audit/v6 and nothing else', () => {
+test('the audit records of tutorial writes use the ids of audit/v6 (v7 since admin 0.11.0) and nothing else', () => {
   const audit = loadAudit();
   const ids = (list) => audit.lists[list].map((e) => e.id);
   assert.ok(ids('processes').includes('tutorials') && ids('subject_kinds').includes('tutorial_method'));
-  for (const id of ['tutorial_draft_saved', 'tutorial_photo_set', 'tutorial_photo_removed', 'tutorial_draft_discarded', 'tutorial_published']) {
+  for (const id of ['tutorial_draft_saved', 'tutorial_photo_set', 'tutorial_photo_removed', 'tutorial_draft_discarded', 'tutorial_published', 'tutorial_picture_withdrawn']) {
     assert.ok(ids('decisions').includes(id), id);
     assert.ok(admin.components.schemas.Decision.enum.includes(id), id);
   }

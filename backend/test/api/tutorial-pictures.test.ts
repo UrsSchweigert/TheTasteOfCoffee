@@ -61,7 +61,7 @@ describe('the picture route', () => {
     expect((await getTutorialPicture(deps(w), second)).result.statusCode).toBe(404);
   });
 
-  it('keeps answering a picture that a later revision dropped (the pointer is never removed)', async () => {
+  it('keeps answering a picture that a later revision dropped (the pointer stays until the operator withdraws it, M10-T26a)', async () => {
     const w = photoWorld();
     const id = await heroPhoto(w, 'v60');
     await publish(w, 'v60', 0);

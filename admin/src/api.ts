@@ -481,6 +481,33 @@ export function parsePublishDryRun(value: unknown): PublishDryRun | undefined {
   };
 }
 
+/** The effect of a picture withdrawal's dry run (M10-T26a): counts only; `to_revision` only when the published state changes. */
+export interface WithdrawEffect {
+  readonly items_affected: number;
+  readonly photos_changed: number;
+  readonly heroes_changed: number;
+  readonly to_revision?: number;
+}
+
+export interface WithdrawDryRun {
+  readonly confirmation_id: string;
+  readonly effect: WithdrawEffect;
+}
+
+export function parseWithdrawDryRun(value: unknown): WithdrawDryRun | undefined {
+  if (!isObj(value) || typeof value.confirmation_id !== 'string' || !ULID.test(value.confirmation_id) || !isObj(value.effect)) return undefined;
+  const e = value.effect;
+  if (![e.items_affected, e.photos_changed, e.heroes_changed].every(isCount)) return undefined;
+  if (e.to_revision !== undefined && !isCount(e.to_revision)) return undefined;
+  return {
+    confirmation_id: value.confirmation_id,
+    effect: {
+      items_affected: e.items_affected as number, photos_changed: e.photos_changed as number, heroes_changed: e.heroes_changed as number,
+      ...(typeof e.to_revision === 'number' ? { to_revision: e.to_revision } : {}),
+    },
+  };
+}
+
 function parseId(field: string): (v: unknown) => string | undefined {
   return (v) => (isObj(v) && typeof v[field] === 'string' && ULID.test(v[field]) ? v[field] : undefined);
 }
@@ -669,6 +696,18 @@ export class AdminApi {
 
   public publishTutorial(methodId: string, expectedRevision: number, confirmationId: string): Promise<WriteResult<true>> {
     return this.send('POST', `/admin/tutorials/${methodId}/publication`, { expected_revision: expectedRevision, confirmation_id: confirmationId }, (v) => (isObj(v) ? true : undefined));
+  }
+
+  /** What withdrawing a published picture would change (M10-T26a). 404: not a published picture of the method; 409: stale. */
+  public withdrawTutorialPictureDryRun(methodId: string, photoId: string, expectedRevision: number): Promise<WriteResult<WithdrawDryRun>> {
+    if (!ULID.test(photoId)) return Promise.resolve({ kind: 'bad' });
+    return this.send('POST', `/admin/tutorials/${methodId}/pictures/${photoId}/withdrawal/dry_run`, { expected_revision: expectedRevision }, parseWithdrawDryRun);
+  }
+
+  /** Withdraws the picture with the dry run's confirmation: the app stops showing it at once. */
+  public withdrawTutorialPicture(methodId: string, photoId: string, expectedRevision: number, confirmationId: string): Promise<WriteResult<true>> {
+    if (!ULID.test(photoId)) return Promise.resolve({ kind: 'bad' });
+    return this.send('POST', `/admin/tutorials/${methodId}/pictures/${photoId}/withdrawal`, { expected_revision: expectedRevision, confirmation_id: confirmationId }, (v) => (isObj(v) ? true : undefined));
   }
 
   /** The stored JPEG of a draft or published tutorial photo (GET /admin/photos/{photo_id}). */

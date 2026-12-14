@@ -86,6 +86,17 @@ const TEXTS = {
   photoComplete: { en: 'The server could not accept the photo (not a JPEG, too big, or the draft is outdated). The draft is unchanged.', de: 'Der Server konnte das Foto nicht annehmen (kein JPEG, zu groß oder der Entwurf ist veraltet). Der Entwurf ist unverändert.' },
   photoRemoveError: { en: 'The photo could not be removed. The draft is unchanged.', de: 'Das Foto konnte nicht entfernt werden. Der Entwurf ist unverändert.' },
   photoLoadError: { en: 'The picture could not be loaded.', de: 'Das Bild konnte nicht geladen werden.' },
+  // Withdrawing a published picture at once (M10-T26a).
+  withdraw: { en: 'Withdraw published picture now', de: 'Veröffentlichtes Bild sofort zurückziehen' },
+  withdrawHint: { en: 'For a picture that must come down at once (a face or a brand mark by mistake). The app stops showing it right away; the other steps stay.', de: 'Für ein Bild, das sofort weg muss (versehentlich ein Gesicht oder ein Markenzeichen). Die App zeigt es sofort nicht mehr; die anderen Schritte bleiben.' },
+  withdrawChecking: { en: 'Checking what withdrawing the picture would change', de: 'Prüft, was das Zurückziehen des Bildes ändern würde' },
+  withdrawEffect: { en: 'Changes: {a} published steps lose the picture, {b} hero pictures.', de: 'Änderungen: {a} veröffentlichte Schritte verlieren das Bild, {b} Titelbilder.' },
+  withdrawAskRevision: { en: 'Withdraw this picture? The app shows the shipped picture again from revision {a}. The picture cannot come back; to show a photo here again, upload a new one.', de: 'Dieses Bild zurückziehen? Die App zeigt ab Version {a} wieder das mitgelieferte Bild. Das Bild kann nicht zurückkommen; für ein neues Foto hier lädst du ein neues hoch.' },
+  withdrawAsk: { en: 'Withdraw this picture? The app can no longer load it. The picture cannot come back.', de: 'Dieses Bild zurückziehen? Die App kann es nicht mehr laden. Das Bild kann nicht zurückkommen.' },
+  withdrawConfirm: { en: 'Yes, withdraw', de: 'Ja, zurückziehen' },
+  withdrawn: { en: 'Picture withdrawn. The app no longer shows it.', de: 'Bild zurückgezogen. Die App zeigt es nicht mehr.' },
+  withdrawGone: { en: 'This picture is not published any more (perhaps already withdrawn). Reload the method.', de: 'Dieses Bild ist nicht mehr veröffentlicht (vielleicht schon zurückgezogen). Lade die Methode neu.' },
+  withdrawError: { en: 'The picture could not be withdrawn. Nothing was changed. Try again.', de: 'Das Bild konnte nicht zurückgezogen werden. Es wurde nichts geändert. Bitte erneut versuchen.' },
 } as const satisfies Record<string, Texts>;
 
 export type Key = keyof typeof TEXTS;

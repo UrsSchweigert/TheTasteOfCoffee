@@ -186,6 +186,21 @@ struct ShelfEntryEditorScreen: View {
                 // The user's own averages for this bag (M2-T44), with the reference's bands. The rows carry the bean's
                 // community numbers when the server gave them (M4-T23).
                 CoffeeAveragesSection(averages: shownAverages, vocabulary: vocabulary, language: language, reference: model.tasteReference, expansion: $averagesGroup, community: community.state, choice: $averagesChoice)
+                // A rated catalogue coffee shares a rating card image (M12-T25): the catalogue's name and maker and the
+                // person's own means, never an own name, a note or a photo.
+                if let card = ratingCard {
+                    Section {
+                        ShareImageButton(
+                            title: L10n.bagShareRating,
+                            previewTitle: L10n.shareRatingTitle,
+                            identifier: "bag-share-rating",
+                            key: card
+                        ) { [locale] in
+                            ShareImageRenderer.image(of: RatingCardImageView(card: card, locale: locale), locale: locale)
+                        }
+                    }
+                    .surfaceRow()
+                }
                 // Always there and open, with no photos too (M2-T180).
                 if let photos {
                     BagPhotosSection(model: photos)
@@ -394,6 +409,15 @@ struct ShelfEntryEditorScreen: View {
     /// diagram and "My brews" both show.
     private var shownAverages: CoffeeAverages {
         model.averages.withCommunity(community.state.values)
+    }
+
+    /// The rating card of this bag (M12-T25): nil unless it is a catalogue coffee with a rated brew.
+    private var ratingCard: RatingCard? {
+        RatingCard.make(
+            summary: model.titleSummary.withCatalogueRoaster(shownRoaster?.name),
+            averages: model.averages,
+            labels: ShareCardLabels(vocabulary: vocabulary, language: language)
+        )
     }
 
     /// The score the shelf writes on this bag (`HomeBagScore`): the bag's own mean overall, nil without a rated brew.
