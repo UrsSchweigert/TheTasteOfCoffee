@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import dialin from '../../../contracts/reference/dialin.v1.json' with { type: 'json' };
 import brew7 from '../../../contracts/vocabulary/v7/brew.json' with { type: 'json' };
 import criteria7 from '../../../contracts/vocabulary/v7/criteria.json' with { type: 'json' };
+import { MARKUP_CHARACTERS } from '../../src/coach/answer.ts';
 import { allowedChanges, changesAllowed } from '../../src/coach/dialin.ts';
 import { CHANGE_PHRASES, PromptTooLargeError, buildCoachPrompt, estimateTokens, promptTokens } from '../../src/coach/prompt.ts';
 import { CoachExplanationRequestSchema } from '../../src/generated/contract.ts';
@@ -68,6 +69,13 @@ describe('the prompt builder', () => {
     expect(de.user).toContain('- grind_finer: feiner mahlen');
     expect(de.system).toContain('Write it in German.');
     expect(de.system).toContain('"du"');
+  });
+
+  it('names every character the answer form check bans, so the model avoids them', () => {
+    const { system } = buildCoachPrompt(espressoRequest(), config.inputTokenBound);
+    const rule = system.split('\n').find((line) => line.startsWith('3. ')) ?? '';
+    for (const character of MARKUP_CHARACTERS) expect(rule, character).toContain(` ${character}`);
+    expect(rule).toContain('"about 93 °C" instead of "~93 °C"');
   });
 
   it('limits the coach to coffee education and asks for the fixed answer form', () => {

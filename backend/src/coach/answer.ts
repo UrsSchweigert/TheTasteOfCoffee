@@ -43,7 +43,10 @@ const KEYS = new Set(['topic', 'change_ids', 'text']);
 
 const LINK = /(?:[a-z][a-z0-9+.-]*:\/\/|\bhttps?:|\bmailto:|\bwww\.|[^\s@]+@[^\s@]+\.[a-z]{2,}|\b[a-z0-9-]+\.(?:com|net|org|de|eu|at|ch|uk|io|co|info|shop|store|app|coffee|biz|me|ly)\b)/iu;
 /** Markdown, HTML and template characters. A plain explanation needs none of them; `_` also catches an id copied into the text. */
-const MARKUP = /[<>*_`#|~[\]{}\\^=]/u;
+export const MARKUP_CHARACTERS = '<>*_`#|~[]{}\\^=';
+const MARKUP = new RegExp(`[${MARKUP_CHARACTERS.replace(/[\\\]^[-]/g, '\\$&')}]`, 'u');
+/** Common abbreviations that end in a dot and are no web address; taken out before the link check, only where a space, a comma or the end follows. */
+const ABBREVIATIONS = /\b(?:z\.\s?B\.|e\.g\.|i\.e\.|etc\.|ca\.|bzw\.)(?=[\s,;:)]|$)/giu;
 const EMOJI = /\p{Extended_Pictographic}/u;
 /** Control and format characters (line breaks, tabs, zero-width and direction marks) and the line and paragraph separators. */
 const CONTROL = /[\p{Cc}\p{Cf}\u{2028}\u{2029}]/u;
@@ -72,7 +75,7 @@ export function inLanguage(text: string, language: Locale): boolean {
 function textRule(text: string, language: Locale): AnswerRule | undefined {
   if (!CoachAnswerTextSchema.safeParse(text).success || text.trim() === '') return 'text_length';
   if (CONTROL.test(text)) return 'control_character';
-  if (LINK.test(text)) return 'link';
+  if (LINK.test(text.replace(ABBREVIATIONS, ' '))) return 'link';
   if (MARKUP.test(text)) return 'markup';
   if (EMOJI.test(text)) return 'emoji';
   if (!inLanguage(text, language)) return 'wrong_language';

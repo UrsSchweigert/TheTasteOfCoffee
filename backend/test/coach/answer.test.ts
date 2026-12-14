@@ -1,7 +1,7 @@
 // The answer form check (M15-T5; ADR 0078 addendum of 2026-12-09, section 6): planted bad
 // answers for each rule, and the good ones that pass.
 import { describe, expect, it } from 'vitest';
-import { checkAnswer, inLanguage } from '../../src/coach/answer.ts';
+import { MARKUP_CHARACTERS, checkAnswer, inLanguage } from '../../src/coach/answer.ts';
 import type { AnswerRule } from '../../src/coach/answer.ts';
 import { GOOD_TEXT_DE, GOOD_TEXT_EN, answerText, espressoRequest, goodAnswer } from './support.ts';
 
@@ -76,6 +76,22 @@ describe('the answer form check', () => {
 
   it.each(planted)('drops a planted answer: %s', (rule, text, stopReason) => {
     expect(checkAnswer(end(text ?? '', stopReason ?? 'end_turn'), request)).toEqual({ ok: false, rule });
+  });
+
+  it.each(Array.from(MARKUP_CHARACTERS))('drops a text with the banned character %s (the rule stays strict)', (character) => {
+    expect(checkAnswer(end(goodAnswer({ text: `${GOOD_TEXT_EN} About ${character}93 degrees is best for you.` })), request)).toEqual({ ok: false, rule: 'markup' });
+  });
+
+  it('passes the common abbreviations z.B., e.g., etc., ca. and bzw.', () => {
+    const en = 'Your coffee tasted sour, e.g. like lemon, etc. so you should grind finer and use hotter water for the next brew of it.';
+    const de = 'Dein Kaffee war sauer, z.B. wie Zitrone, bzw. etwas spitz. Mahle feiner und nimm ca. 2 Grad heißeres Wasser, damit es runder wird. Das hilft z. B. bei hellen Röstungen.';
+    expect(checkAnswer(end(goodAnswer({ text: en })), request)).toMatchObject({ ok: true });
+    expect(checkAnswer(end(answerText({ topic: 'tasting', change_ids: [], text: de })), espressoRequest({ language: 'de' }))).toMatchObject({ ok: true });
+  });
+
+  it('still drops a web address that only starts like an abbreviation', () => {
+    const de = 'Dein Kaffee war sauer, mehr dazu auf ca.de und du mahlst feiner mit dem Wasser.';
+    expect(checkAnswer(end(answerText({ topic: 'tasting', change_ids: [], text: de })), espressoRequest({ language: 'de' }))).toEqual({ ok: false, rule: 'link' });
   });
 
   it('drops an English text for a German request', () => {
