@@ -40,6 +40,8 @@ export const TUTORIAL_DATA_FILE = join(appDir, 'Generated', 'Tutorials.swift');
 export const INFOPLIST_CATALOG_FILE = join(appDir, 'InfoPlist.xcstrings');
 /** The explanations of origins, varieties and processes (M7-T114): keys are built from vocabulary ids, so they are not in L10n.swift; the app's unit tests check them against the vocabulary. */
 export const EXPLANATIONS_CATALOG_FILE = join(appDir, 'AttributeExplanations.xcstrings');
+/** The words of the dial-in changes (M12-T21): keys are built from the change ids of contracts/reference/dialin.v1.json, so they are not in L10n.swift; the app's unit tests check them against that file. */
+export const DIALIN_CATALOG_FILE = join(appDir, 'DialInPhrases.xcstrings');
 export const PROJECT_FILE = join(root, 'ios', 'Cupmark.xcodeproj', 'project.pbxproj');
 
 /** Number of format placeholders (`%@`, `%1$@`, `%d`, `%lld`) in a catalog key or value. */
@@ -513,6 +515,12 @@ function main() {
     problems.push(...checkCatalog(explanations).map((p) => `AttributeExplanations.xcstrings: ${p}`));
   } catch (err) {
     problems.push(`AttributeExplanations.xcstrings: cannot read: ${err instanceof Error ? err.message : err}`);
+  }
+  try {
+    const phrases = JSON.parse(readFileSync(DIALIN_CATALOG_FILE, 'utf8'));
+    problems.push(...checkCatalog(phrases).map((p) => `DialInPhrases.xcstrings: ${p}`));
+  } catch (err) {
+    problems.push(`DialInPhrases.xcstrings: cannot read: ${err instanceof Error ? err.message : err}`);
   }
   for (const file of swiftFiles(join(root, 'ios'))) {
     if (file === KEYS_FILE) continue;

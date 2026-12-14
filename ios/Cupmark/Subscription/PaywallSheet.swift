@@ -32,6 +32,7 @@ struct PaywallSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     introCard
+                    featuresCard
                     plansCard
                     if let notice = model.notice {
                         noticeLine(notice)
@@ -87,6 +88,38 @@ struct PaywallSheet: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .themeCardPanel()
+    }
+
+    /// The features the subscription includes: the personal ones first, the community ones after (M12-T19, ADR 0083 point b).
+    /// No identifier on the card itself: one on a container replaces the identifiers of the groups inside it, and the
+    /// UI test finds the two groups by theirs.
+    private var featuresCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            featureGroup(title: L10n.paywallFeaturesPersonal, features: PaywallFeatureList.shown(in: .personal), identifier: "paywall-features-personal")
+            featureGroup(title: L10n.paywallFeaturesCommunity, features: PaywallFeatureList.shown(in: .community), identifier: "paywall-features-community")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .themeCardPanel()
+    }
+
+    @ViewBuilder
+    private func featureGroup(title: LocalizedStringKey, features: [PaywallFeature], identifier: String) -> some View {
+        if !features.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(features, id: \.self) { feature in
+                    if let name = feature.name {
+                        Text(verbatim: name)
+                            .foregroundStyle(Theme.textPrimary)
+                    }
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(identifier)
+        }
     }
 
     private var situationLine: Text {
