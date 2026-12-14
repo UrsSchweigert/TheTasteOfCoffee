@@ -3,7 +3,6 @@
 // fixed measurement line and the expected result from the oracle.
 import { BatchWriteCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
-import { rebuild } from '../../src/aggregation/rebuild/rebuild.ts';
 import type { RebuildInput, RebuildResult } from '../../src/aggregation/rebuild/types.ts';
 import { createNightlyHandler } from '../../src/handlers/nightly-aggregates.ts';
 import { PREFIX } from '../../src/repository/keys.ts';
@@ -50,6 +49,23 @@ export interface ProbeOptions {
   readonly failOnScanPage?: number;
 }
 
+function blocksOf(items: Item[]): Item[][] {
+  const blocks: Item[][] = [];
+  for (const item of items) {
+    const last = blocks[blocks.length - 1];
+    if (last !== undefined && last[0]?.pk === item.pk) last.push(item);
+    else blocks.push([item]);
+  }
+  return blocks;
+}
+
+/** The first and the last partition of a page may continue on the neighbouring pages, so they stay where they are. */
+function shuffledBlocks(rng: Rng, items: Item[]): Item[] {
+  const blocks = blocksOf(items);
+  if (blocks.length < 4) return items;
+  return [blocks[0] ?? [], ...rng.shuffle(blocks.slice(1, -1)), blocks[blocks.length - 1] ?? []].flat();
+}
+
 /** Wraps a client: counts scan pages and write requests, samples the heap after every request. */
 export function probe(inner: DynamoDBDocumentClient, options: ProbeOptions = {}): { client: DynamoDBDocumentClient; stats: Stats } {
   const stats: Stats = { scanPages: 0, writeRequests: 0, peakHeapBytes: heapUsed() };
@@ -63,7 +79,8 @@ export function probe(inner: DynamoDBDocumentClient, options: ProbeOptions = {})
       stats.writeRequests += Object.values(command.input.RequestItems ?? {}).reduce((sum, list) => sum + list.length, 0);
     }
     const result = (await inner.send(command as never)) as { Items?: Item[] };
-    if (rng !== undefined && command instanceof ScanCommand && result.Items !== undefined) result.Items = rng.shuffle(result.Items);
+    // Shuffles the partitions of the page, never the items inside one: DynamoDB returns a partition's items together, in key order.
+    if (rng !== undefined && command instanceof ScanCommand && result.Items !== undefined) result.Items = shuffledBlocks(rng, result.Items);
     stats.peakHeapBytes = Math.max(stats.peakHeapBytes, heapUsed());
     return result;
   };
@@ -94,9 +111,7 @@ export async function runHandler(client: DynamoDBDocumentClient, tableName: stri
     store: repository,
     now: () => RUN_MS,
     log: (line) => lines.push(line),
-    rebuild: (input: RebuildInput): RebuildResult => {
-      probed.stats.peakHeapBytes = Math.max(probed.stats.peakHeapBytes, heapUsed());
-      const result = rebuild(input);
+    rebuild: (result: RebuildResult): RebuildResult => {
       probed.stats.peakHeapBytes = Math.max(probed.stats.peakHeapBytes, heapUsed());
       return result;
     },

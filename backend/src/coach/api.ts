@@ -36,6 +36,7 @@ import type { ProfileRecord } from '../repository/repository.ts';
 import { empty, hasNoBody, json, parseBody, parseQuery } from '../api/http.ts';
 import type { ApiEvent, ApiResult } from '../api/http.ts';
 import { methodRulesHold } from '../vocabulary/method-rules.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { checkAnswer } from './answer.ts';
 import type { AnswerRule } from './answer.ts';
 import { MIN_MODEL_CALL_MS, MODEL_DEADLINE_MARGIN_MS, UNITS_PER_CREDIT, unitsOf, wholeCredits } from './config.ts';
@@ -84,6 +85,8 @@ export interface CoachOutcome {
   /** An error class name or fixed code for the log. */
   readonly error?: string;
   readonly coach?: CoachLog;
+  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 const STATUS_OF: Readonly<Record<CoachErrorCode, number>> = {
@@ -312,6 +315,7 @@ export interface CoachLogEntry extends Partial<CoachLog> {
   readonly status: number;
   readonly request_id: string;
   readonly error?: string;
+  readonly fingerprint?: string;
 }
 
 export interface CoachApiDependencies extends CoachRequestOptions {
@@ -333,6 +337,7 @@ export function coachLogEntry(operation: string, requestId: string, outcome: Coa
     request_id: requestId,
     ...(outcome.error === undefined ? {} : { error: outcome.error }),
     ...outcome.coach,
+    ...fingerprintFields(outcome.result.statusCode ?? 500, outcome),
   };
 }
 
@@ -364,7 +369,7 @@ export function createCoachApi(deps: CoachApiDependencies): (event: ApiEvent) =>
     try {
       return done(route.operation, await route.handle(deps.coach, deps.profiles, event, user, deps));
     } catch (error) {
-      return done(route.operation, { result: empty(500), error: errorName(error) });
+      return done(route.operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }

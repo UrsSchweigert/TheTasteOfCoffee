@@ -58,6 +58,7 @@ import type { TutorialPhotoStore } from '../images/tutorial-photo-store.ts';
 import type { TutorialStore } from '../repository/tutorial-store.ts';
 import type { MethodTutorial } from '../tutorials/state.ts';
 import { baselineOf, differenceOf, hasDifference, seedSteps, shownOf } from '../tutorials/state.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { operatorFromEvent } from './operator.ts';
 
 /** What the routes need of the table: the admin side of the tutorial store. A fake of it is enough for the route tests. */
@@ -76,6 +77,8 @@ export interface AdminTutorialDependencies {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 interface RouteContext {
@@ -366,7 +369,7 @@ export function createAdminTutorialApi(deps: AdminTutorialDependencies): (event:
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const requestId = event.requestContext?.requestId ?? '';
     const finish = (operation: string, outcome: Outcome): ApiResult => {
-      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...fingerprintFields(outcome.result.statusCode ?? 0, outcome) });
       return outcome.result;
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
@@ -389,7 +392,7 @@ export function createAdminTutorialApi(deps: AdminTutorialDependencies): (event:
       }
       return finish(route.operation, await route.handle({ event, deps, operator, params }));
     } catch (error) {
-      return finish(route.operation, { result: empty(500), error: errorName(error) });
+      return finish(route.operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }

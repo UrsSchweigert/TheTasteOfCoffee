@@ -314,7 +314,7 @@ describe('GET /export', () => {
     const response = await h.call('GET', '/export');
     expect(response.status).toBe(500);
     expect(response.result.body).toBeUndefined();
-    expect(h.logs).toEqual([{ operation: 'exportData', status: 500, request_id: 'request-1', error: 'ExportTooLargeError' }]);
+    expect(h.logs).toEqual([{ operation: 'exportData', status: 500, request_id: 'request-1', error: 'ExportTooLargeError', fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) }]);
   });
 
   it('the documented capacity holds: a full brew row is under 400 bytes, so over 13,000 brews fit', () => {

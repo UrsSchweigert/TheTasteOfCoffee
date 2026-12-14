@@ -266,7 +266,7 @@ describe('fail closed', () => {
     let writes = 0;
     const h = harness(crowdTable(), {
       store: () => ({
-        scanForRebuild: () => Promise.reject(new Error('scan down')),
+        scanAndRebuild: () => Promise.reject(new Error('scan down')),
         replaceAggregates: () => {
           writes += 1;
           return Promise.reject(new Error('must not be called'));

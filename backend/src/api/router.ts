@@ -139,6 +139,7 @@ import {
 import type { CoffeeDbDependencies, PickFlowOutcome } from './catalogue-coffees.ts';
 import { getCatalogueDaily } from './catalogue-daily.ts';
 import { LOOK_CANDIDATE_DEFAULT, LOOK_CANDIDATE_MAX } from '../coffeedb/daily.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { putLookResult } from './look-result.ts';
 import { ENTITLEMENT_REQUIRED, requirePaid } from './paid.ts';
 import type { LookResultStore } from './look-result.ts';
@@ -178,6 +179,8 @@ export interface LogEntry {
   readonly answer_rule?: string;
   readonly model_failure?: string;
   readonly spend_warning?: true;
+  /** On a 500 only: a short hash of the error class and the first frames of its stack, paths stripped (M19-T25). Never a message. */
+  readonly fingerprint?: string;
 }
 
 export interface ApiDependencies {
@@ -279,6 +282,8 @@ interface Outcome {
   readonly image?: string;
   readonly dropped?: number;
   readonly coach?: CoachLog;
+  /** Set on a 500 that was thrown (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 interface Route {
@@ -320,7 +325,7 @@ const BAD_REQUEST: Outcome = { result: empty(400) };
 const NOT_FOUND: Outcome = { result: empty(404) };
 
 function failed(status: number, error: unknown): Outcome {
-  return { result: empty(status), error: error instanceof Error ? error.name : 'unknown' };
+  return { result: empty(status), error: error instanceof Error ? error.name : 'unknown', ...(status === 500 ? { fingerprint: fingerprintOf(error) } : {}) };
 }
 
 /** Maps a repository error to its status. Messages are never used (they are safe, but the status is the answer). */
@@ -1129,6 +1134,7 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
         ...(outcome.image === undefined ? {} : { image: outcome.image }),
         ...(outcome.dropped === undefined ? {} : { dropped: outcome.dropped }),
         ...outcome.coach,
+        ...fingerprintFields(outcome.result.statusCode ?? 500, outcome),
       });
       return outcome.result;
     };

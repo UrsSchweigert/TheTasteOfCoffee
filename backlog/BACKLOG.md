@@ -10721,7 +10721,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A script `scripts/ops/backfill-rated-markers.mjs` has a dry run that prints counts only (no user ids), an `--apply` that writes missing markers with a conditional put, is idempotent, rate-limited and resumable, and refuses any stage but the one named; tests with the local DynamoDB fake. Dev first; prod only with the owner's yes recorded here.
 
 ### M19-T23 Backend: nightly job reads in parallel segments and streams per bean
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-backend-1
 - depends: none
@@ -10741,7 +10741,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Under concurrent increments the counter either succeeds (more attempts with jitter, or an atomic `ADD` update instead of read-modify-write) or the request is answered without error because a lost count of an event is acceptable only if docs/05 says so; the task states which and why. A test with a fake store that forces ten conflicts in a row shows no 500 and a correct total; invariant 4 counts are unchanged.
 
 ### M19-T25 Backend: an error fingerprint in 500 logs
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-backend-1
 - depends: none
@@ -10750,7 +10750,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Every 500 response writes one log line with a short hash of the stack (first frames, paths stripped) and the route id; never the request body, the user id, a token or any message text from user input. A test makes a handler throw and reads the log line; two throws from the same place give the same fingerprint, from different places different ones. docs/05 observability section says so.
 
 ### M19-T26 Backend and infra: bundle the AWS SDK or pin the runtime (decision by the lead, ADR)
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-backend-1
 - depends: none
@@ -11322,6 +11322,16 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: owner decision 2026-12-14
 - acceptance:
   - The full UI suite is green on the merged `main`; the result and the time are noted here and in `docs/design/quality-plan-2026-12.md`; a failure becomes a GitHub issue and a fix task before any build is requested.
+
+### M19-T88 Ops: measure the cold start after the SDK bundle (ADR 0099)
+- status: todo
+- owner: lead / infra-engineer
+- batch: alone (needs a dev deploy)
+- depends: M19-T26
+- needs: a dev deploy of the merged branch (ADR 0054); no prod.
+- implements: ADR 0099 "Cold start: not measured here"
+- acceptance:
+  - `Init Duration` of a cold `cupmark-dev-api` and `cupmark-dev-nightly-aggregates` invocation is read from the REPORT line before (the previous deploy) and after the SDK bundle, and the numbers are written into ADR 0099; the heap of the pictures function before a picture is decoded is checked against the constant in `backend/src/pictures/image.ts`. If the api init time is more than 100 ms worse, ADR 0099 is reopened (lazy `import()` of the rarely used clients).
 
 ### M19-T87 Contract: document 503 on postPlacementEvents (conflict exhaustion and invalid cap config)
 - status: todo

@@ -616,7 +616,7 @@ describe('DELETE /account', () => {
     const w = world({ config: { [part]: null } });
     await populate(w);
     expect(await w.del()).toBe(500);
-    expect(w.logs.at(-1)).toEqual({ operation: 'deleteAccount', status: 500, request_id: 'request-1', error: code });
+    expect(w.logs.at(-1)).toEqual({ operation: 'deleteAccount', status: 500, request_id: 'request-1', error: code, fingerprint: (expect.stringMatching(/^[0-9a-f]{8}$/) as string) });
     expect(w.journal).toEqual([]);
     expect(w.store.tombstones.size).toBe(0);
     expect((await w.call('POST', '/recipes', { json: recipeBody() })).status).toBe(201);
@@ -705,7 +705,7 @@ describe('DELETE /account', () => {
       expect(text).not.toContain(leaked);
     }
     for (const entry of w.logs) {
-      expect(Object.keys(entry).every((key) => ['operation', 'status', 'request_id', 'error'].includes(key))).toBe(true);
+      expect(Object.keys(entry).every((key) => ['operation', 'status', 'request_id', 'error', 'fingerprint'].includes(key))).toBe(true);
       for (const value of Object.values(entry)) if (typeof value === 'string') expect(value).toMatch(/^[A-Za-z0-9_-]*$/);
     }
     expect(w.logs.slice(start).map((entry) => [entry.operation, entry.status, entry.error])).toEqual([

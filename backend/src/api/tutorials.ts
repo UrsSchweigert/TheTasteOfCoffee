@@ -16,6 +16,7 @@ import { IdSchema, TutorialETagSchema, TutorialsSchema } from '../generated/cont
 import type { TutorialPictureReader } from '../images/tutorial-photo-store.ts';
 import type { TutorialReadStore } from '../repository/tutorial-store.ts';
 import { TUTORIAL_CONTRACT_VERSION, TUTORIAL_METHODS } from '../tutorials/reference.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { CATALOGUE_IMAGE_HEADERS } from './catalogue-images.ts';
 import { empty } from './http.ts';
 import type { ApiEvent, ApiResult } from './http.ts';
@@ -31,6 +32,8 @@ export interface TutorialsDependencies {
 export interface TutorialsOutcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 const PRIVATE = 'private, no-cache';
@@ -119,7 +122,7 @@ const PICTURE_PATH = /^\/tutorial_pictures\/([^/]+)$/;
 
 export interface TutorialsReadDependencies {
   readonly tutorials: TutorialsDependencies | undefined;
-  readonly log?: (entry: { readonly operation: string; readonly status: number; readonly request_id: string; readonly error?: string }) => void;
+  readonly log?: (entry: { readonly operation: string; readonly status: number; readonly request_id: string; readonly error?: string; readonly fingerprint?: string }) => void;
 }
 
 /**
@@ -132,7 +135,7 @@ export function createTutorialsReadApi(deps: TutorialsReadDependencies): (event:
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a malformed event may lack these
     const requestId = event.requestContext?.requestId ?? '';
     const done = (operation: string, outcome: TutorialsOutcome): ApiResult => {
-      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...fingerprintFields(outcome.result.statusCode ?? 0, outcome) });
       return outcome.result;
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- a malformed event may lack these
@@ -150,7 +153,7 @@ export function createTutorialsReadApi(deps: TutorialsReadDependencies): (event:
       }
       return done('unknown', { result: empty(404) });
     } catch (error) {
-      return done(method === 'GET' && event.rawPath === '/tutorials' ? 'getTutorials' : method === 'GET' && PICTURE_PATH.test(event.rawPath) ? 'getTutorialPicture' : 'unknown', { result: empty(500), error: error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error' });
+      return done(method === 'GET' && event.rawPath === '/tutorials' ? 'getTutorials' : method === 'GET' && PICTURE_PATH.test(event.rawPath) ? 'getTutorialPicture' : 'unknown', { result: empty(500), error: error instanceof Error && /^[A-Za-z]{1,64}$/.test(error.name) ? error.name : 'Error', fingerprint: fingerprintOf(error) });
     }
   };
 }

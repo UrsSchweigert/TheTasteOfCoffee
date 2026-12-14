@@ -55,6 +55,7 @@ import {
   ThresholdChangeSchema,
 } from '../generated/admin.ts';
 import type { AdminAction, AdminWriteStore, ApplyResult, Binding, DryRunResult } from '../repository/admin-write-repository.ts';
+import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { operatorFromEvent } from './operator.ts';
 
 export interface AdminWriteDependencies {
@@ -68,6 +69,8 @@ export interface AdminWriteDependencies {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
+  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  readonly fingerprint?: string;
 }
 
 /** Keys sorted at every level, so the same body always hashes the same. */
@@ -212,7 +215,7 @@ export function createAdminWriteApi(deps: AdminWriteDependencies): (event: ApiEv
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
     const requestId = event.requestContext?.requestId ?? '';
     const finish = (operation: string, outcome: Outcome): ApiResult => {
-      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }) });
+      log({ operation, status: outcome.result.statusCode ?? 0, request_id: requestId, ...(outcome.error === undefined ? {} : { error: outcome.error }), ...fingerprintFields(outcome.result.statusCode ?? 0, outcome) });
       return outcome.result;
     };
     // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack these at run time
@@ -235,7 +238,7 @@ export function createAdminWriteApi(deps: AdminWriteDependencies): (event: ApiEv
       if (typeof confirmationId !== 'string') return finish(matched.operation, { result: empty(400) });
       return finish(matched.operation, answerOf(await matched.apply(deps.store, operator, body as never, confirmationId, binding)));
     } catch (error) {
-      return finish(matched.operation, { result: empty(500), error: errorName(error) });
+      return finish(matched.operation, { result: empty(500), error: errorName(error), fingerprint: fingerprintOf(error) });
     }
   };
 }

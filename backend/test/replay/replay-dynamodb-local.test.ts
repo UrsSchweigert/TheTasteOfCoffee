@@ -57,7 +57,8 @@ describe.skipIf(!local.reachable)('the replay and load test on DynamoDB Local', 
     const failed = await runHandler(documentClient, tableName, { failOnScanPage: FAILING_PAGE });
     expect(failed.failed).toBe(true);
     expect(failed.log).toMatchObject({ status: 'FAILED', stage: 'scan' });
-    expect(failed.stats.scanPages).toBe(FAILING_PAGE);
+    expect(failed.stats.scanPages).toBeGreaterThanOrEqual(FAILING_PAGE);
+    expect(failed.stats.scanPages).toBeLessThanOrEqual(FAILING_PAGE + 4);
     expect(failed.stats.writeRequests).toBe(0);
     expect(dump(await everything())).toBe(before);
   });
