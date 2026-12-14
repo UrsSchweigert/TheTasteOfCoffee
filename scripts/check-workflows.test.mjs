@@ -8,7 +8,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkWorkflow, STRICT_FILES, URL_SCRIPTS } from './check-workflows.mjs';
+import { checkWorkflow, NOT_RUN_IN_CI, scriptTestFiles, STRICT_FILES, unrunTestFiles, URL_SCRIPTS } from './check-workflows.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHA = 'd23441a48e516b6c34aea4fa41551a30e30af803';
@@ -34,6 +34,7 @@ jobs:
 const strict = (text) => checkWorkflow(text, { strict: true, readOnly: true });
 // claude.yml / aws-oidc-check.yml profile: strict, with a job write allowlist.
 const strictWith = (text, jobWrites) => checkWorkflow(text, { strict: true, jobWrites });
+const yamlParser = () => createRequire(join(root, 'contracts', 'package.json'))('yaml');
 const readWorkflow = (name) => readFileSync(join(root, '.github', 'workflows', name), 'utf8');
 
 function has(findings, fragment) {
@@ -560,12 +561,11 @@ test('path filter: the Node tests directly under scripts/ci/ start no macOS run,
   const macJobs = [...Object.values(ci.jobs), ...Object.values(audits.jobs)].filter((job) => String(job['runs-on']).startsWith('macos'));
   assert.ok(macJobs.length >= 3, 'ios, ios-newest and the audits job');
   for (const job of macJobs) assert.doesNotMatch(JSON.stringify(job), /\.test\.mjs/);
-  const contractsRuns = ci.jobs.contracts.steps.map((s) => s.run ?? '').join('\n');
+  const contractsOnly = { ...ci, jobs: { contracts: ci.jobs.contracts } };
   const helperTests = readdirSync(join(root, 'scripts', 'ci')).filter((f) => f.endsWith('.test.mjs'));
   assert.ok(helperTests.length >= 3);
-  for (const file of helperTests) {
-    assert.ok(contractsRuns.includes(`node --test scripts/ci/${file}`), `the contracts job does not run scripts/ci/${file}`);
-  }
+  // Run in the contracts job itself (a need of ci-ok), by name or by glob.
+  assert.deepEqual(unrunTestFiles(JSON.stringify(contractsOnly), helperTests.map((f) => `scripts/ci/${f}`), yamlParser(), {}), []);
   assert.ok(ci.jobs['ci-ok'].needs.includes('contracts'));
 });
 
@@ -662,10 +662,10 @@ test('ci.yml: the ios job runs the unit bundle in one bounded step; the UI tests
   assert.ok(names.indexOf('Build for testing') < names.indexOf('Boot simulator'));
   assert.ok(names.indexOf('Boot simulator') < names.indexOf('Unit tests'));
   for (const step of [unit]) assert.equal(step.env.WATCHDOG_DIAGNOSE, '${{ github.workspace }}/scripts/ci/xcodebuild-diagnose.sh');
-  assert.ok(ci.jobs.contracts.steps.some((st) => /node --test scripts\/ci\/bounded\.test\.mjs/.test(st.run ?? '')));
+  assert.deepEqual(unrunTestFiles(JSON.stringify({ jobs: { contracts: ci.jobs.contracts } }), ['scripts/ci/bounded.test.mjs'], yamlParser(), {}), []);
   // The watchdog script and its tests are in the ios path filter and run in the contracts job.
   assert.ok(IOS_PATHS.includes('scripts/ci/'));
-  assert.ok(ci.jobs.contracts.steps.some((st) => /node --test scripts\/ci\/xcodebuild-watchdog\.test\.mjs/.test(st.run ?? '')));
+  assert.deepEqual(unrunTestFiles(JSON.stringify({ jobs: { contracts: ci.jobs.contracts } }), ['scripts/ci/xcodebuild-watchdog.test.mjs'], yamlParser(), {}), []);
   // The build step skips nothing: the class is still compiled, so ios-audits.yml can run it.
   assert.doesNotMatch(stepOf('ios', 'Build for testing').run, /-skip-testing|-only-testing/);
   const diag = stepOf('ios', 'Diagnostics after a failed test step');
@@ -1393,4 +1393,48 @@ ${run.split('\n').map((l) => `          ${l}`).join('\n')}
   assert.deepEqual(check('dev', 'npx cdk@2.1149.0 \\\n  deploy dev/core'), []);
   // Not cdk invocations: no finding.
   assert.deepEqual(check('dev', 'npm i aws-cdk-lib\ncat cdk.json\nnpx cdk synth -c x=deploy\necho cdk-deploy'), []);
+});
+
+// M19-T2: a script test that no step of ci.yml runs fails the check, and names the file.
+const ciWith = (run) => `jobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ${JSON.stringify(run)}\n`;
+
+test('every scripts/*.test.mjs and scripts/ci/*.test.mjs file is run by ci.yml or listed in the allowlist', () => {
+  const files = scriptTestFiles();
+  assert.ok(files.length >= 25, `found ${files.length} test files`);
+  assert.deepEqual(unrunTestFiles(readWorkflow('ci.yml'), files, yamlParser()), []);
+});
+
+test('the not-run allowlist starts empty and every entry has a reason', () => {
+  for (const [file, reason] of Object.entries(NOT_RUN_IN_CI)) {
+    assert.ok(existsSync(join(root, file)), `${file} does not exist`);
+    assert.ok(typeof reason === 'string' && reason.trim().length > 10, `${file} needs a reason`);
+  }
+});
+
+test('a test file that no ci.yml step runs is named; a glob, a name and the allowlist cover it', () => {
+  const fake = 'scripts/zz-fake-unrun.test.mjs';
+  const ci = readWorkflow('ci.yml');
+  // A temporary repo copy holding a fake test file (the real tree is never touched).
+  const tmpRoot = mkdtempSync(join(tmpdir(), 'unrun-'));
+  try {
+    mkdirSync(join(tmpRoot, 'scripts', 'ci'), { recursive: true });
+    writeFileSync(join(tmpRoot, fake), "import { test } from 'node:test';\ntest('x', () => {});\n");
+    writeFileSync(join(tmpRoot, 'scripts', 'ci', 'zz-helper.test.mjs'), '');
+    const found = scriptTestFiles(tmpRoot);
+    assert.deepEqual(found, ['scripts/zz-fake-unrun.test.mjs', 'scripts/ci/zz-helper.test.mjs']);
+    // The globs of ci.yml cover both files...
+    assert.deepEqual(unrunTestFiles(ci, found, yamlParser()), []);
+    // ...so take the glob step away to see the check fail, and name the file.
+    const noGlob = ci.replace('node --test scripts/*.test.mjs', 'echo skipped');
+    assert.notEqual(noGlob, ci);
+    assert.deepEqual(unrunTestFiles(noGlob, found, yamlParser()), [fake]);
+  } finally {
+    rmSync(tmpRoot, { recursive: true, force: true });
+  }
+  assert.deepEqual(unrunTestFiles(ciWith('node --test scripts/a.test.mjs'), ['scripts/a.test.mjs', 'scripts/b.test.mjs'], yamlParser(), {}), ['scripts/b.test.mjs']);
+  assert.deepEqual(unrunTestFiles(ciWith('node --test --test-concurrency=1 scripts/ci/*.test.mjs'), ['scripts/ci/a.test.mjs', 'scripts/b.test.mjs'], yamlParser(), {}), ['scripts/b.test.mjs']);
+  assert.deepEqual(unrunTestFiles(ciWith('node --test \\\n  scripts/a.test.mjs \\\n  scripts/b.test.mjs'), [fake, 'scripts/a.test.mjs', 'scripts/b.test.mjs'], yamlParser(), {}), [fake]);
+  assert.deepEqual(unrunTestFiles(ciWith('echo node --test'), [fake], yamlParser(), { [fake]: 'needs the Mac' }), []);
+  // A glob in one directory never covers a file one level deeper.
+  assert.deepEqual(unrunTestFiles(ciWith('node --test scripts/*.test.mjs'), ['scripts/ci/a.test.mjs'], yamlParser(), {}), ['scripts/ci/a.test.mjs']);
 });

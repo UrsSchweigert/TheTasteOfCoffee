@@ -2,7 +2,19 @@
 
 The work queue for the agent team. `/next-task` takes the first task with `status: todo` whose dependencies are `done`.
 
-Status values: `todo`, `in-progress`, `done`, `blocked`, `needs-mac-verification`.
+Status values (the first word after `- status:`; anything after it is a note; `scripts/backlog.test.mjs` fails on any other word). Counted 2026-12-14 from the `^- status:` lines:
+
+- `todo`: not started; `/next-task` takes the first one whose dependencies are `done`.
+- `in-progress`: an agent is building it now, or a branch with it is open.
+- `in-review`: built and waiting for the reviewer, the owner's reading or the pull request.
+- `done`: acceptance criteria met, tests pass, reviewer approved, merged.
+- `blocked`: cannot start or finish until something named in the status note (an owner decision, a person, another task) happens.
+- `needs-mac-verification`: written and reviewed on Linux or merged, but the Xcode tests have not yet run on the Mac.
+- `removed`: taken out of the plan on purpose; the status note says why and which task replaces it.
+- `superseded`: replaced by the tasks named in the status note.
+- `split`: cut into smaller tasks (suffix letters); the note says where each part stands.
+- `dropped`: the owner decided not to do it; the note keeps the reason in case it is reopened.
+- `idea`: a thought of the owner, not yet a task; nothing is built until it becomes `todo`.
 
 Owners: `contract-keeper`, `backend-engineer`, `infra-engineer`, `ios-engineer`, `planner`, `human`.
 
@@ -3036,10 +3048,12 @@ Planning notes (re-planned 2026-11-26 around the owner-approved redesign; this r
 
 ### M3-T16 Removed: stream aggregator, rater markers, difference-apply
 - status: removed (superseded by the nightly rebuild, 2026-11-26)
+- owner: backend-engineer
 - reason: the DynamoDB stream mapping and aggregator Lambda trigger, day-slot items, rater-marker maintenance and difference-apply logic are replaced by the nightly rebuild (M3-T5, M3-T7, M3-T8). Nothing is built for them; the earlier plan's ids for these tasks were not in this branch's backlog and are not reused.
 
 ### M3-T18 Removed: consent-change handling
 - status: removed (superseded by the nightly rebuild, 2026-11-26)
+- owner: backend-engineer
 - reason: withdrawal and re-consent are one profile write that the next successful nightly run applies; there is no consent-change task, no subtraction, no per-user recompute and no live-consent read.
 
 ## M4 Paid tier
@@ -9007,7 +9021,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - Unit tests with a fake version: shown on first start of a new version, shown again on the next start, hidden after the tick, shown again for the next version, never on a fresh install. UI test of the tick. Strings in English and German through the catalogue.
 
 ### M7-T144 iOS: test data for TestFlight checks
-- status: built (2026-12-10, alone because M10-T5 to T8 were not unblocked; Mac run green: all 2411 unit tests, the smoke set, `TestDataUITests`; waits for the reviewer and the PR)
+- status: in-review (built 2026-12-10, alone because M10-T5 to T8 were not unblocked; Mac run green: all 2411 unit tests, the smoke set, `TestDataUITests`; waits for the reviewer and the PR)
 - owner: ios-engineer
 - batch: ios-tutorials (built alone: M10-T5 to T8 are blocked by M10-T4, M10-T2 and M10-T3)
 - depends: M7-T136
@@ -9018,7 +9032,7 @@ Owner decisions in this milestone (the lead opened one GitHub issue with the lab
   - The rows are local-only: store schema 12 adds `LocalOnlyMark`; no outbox operation is ever made for a marked item or a brew of a marked bag (create, edit, rating, coffee change, delete); a delete removes the row at once. Documented in docs/04 and ADR 0091. Unit tests (gate, plan, add, twice, removing, local-only edits, a real bag still queues, migration 11 to 12) and a UI test.
 
 ### M7-T146 Server, contract and admin: the Highlight of the day is prepared on the server per country from a vetted pool, and the phone only shows it
-- status: in progress (contract done 2026-12-11: ADR 0095, API 0.29.0, admin API 0.7.0; backend done 2026-12-11, backend part 2 (phone reports, candidates, paid check) done 2026-12-11; infra and iOS follow; admin page done 2026-12-11) (added 2026-12-11, owner choice "v1" after the Highlight shelf went missing in build 103: the phone made bag looks one at a time with Vision text recognition and many CoffeeDB pictures gave no good look)
+- status: in-progress (contract done 2026-12-11: ADR 0095, API 0.29.0, admin API 0.7.0; backend done 2026-12-11, backend part 2 (phone reports, candidates, paid check) done 2026-12-11; infra and iOS follow; admin page done 2026-12-11) (added 2026-12-11, owner choice "v1" after the Highlight shelf went missing in build 103: the phone made bag looks one at a time with Vision text recognition and many CoffeeDB pictures gave no good look)
 - owner: contract-keeper first, then backend-engineer, infra-engineer, ios-engineer (never batched with other tasks: it changes the contract)
 - depends: M7-T137, ADR 0073, ADR 0093; the quick fix M14-T58 (Highlight comes back) is merged
 - cost: small and pay-per-use (one scheduled job a day, one small table or object per country); the owner chose it knowingly (2026-12-11)
@@ -10470,7 +10484,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
 The plan, the order, the batches, the owner questions and what is not planned are in `docs/design/quality-plan-2026-12.md`. Order: Q1 to Q7 are cheap and safe (checks, docs, alarms, small iOS fixes, two contracts); Q8 to Q14 are backend, infra and test refactors with behaviour unchanged; Q15 to Q19 are the iOS test diet, the sync and store work; Q20 holds every data migration and cost step, each behind `needs: owner decision`. Rules for every task: no behaviour change unless the task says so; never weaken a test to get green (a removed test needs an equivalent one); contract tasks are alone in their pull request and come first; agents use their file's model; where a task says "Opus recommended", the lead asks the owner before using it. The full UI suite (`scripts/local-check.sh --ui-full`) runs once, at the end (M19-T86). CLAUDE.md and `.claude/settings.json` are never edited by these tasks: where a text there should change, the task writes the proposed text to `docs/design/` and the lead applies it after the owner agrees.
 
 ### M19-T1 CI: run every `scripts/**/*.test.mjs` file
-- status: todo
+- status: done (2026-12-14: the contracts job runs `node --test scripts/*.test.mjs` and `--test-concurrency=1 scripts/ci/*.test.mjs`, so every file runs, the ten included; all ten pass with an empty environment, no network, no AWS, no `.env`; one test of art-site.test.mjs needs Python Pillow and is skipped with a stated reason when Pillow is missing, as art-tutorials.test.mjs already did; about 40 s added; the per-file steps were removed)
 - owner: infra-engineer
 - batch: q-ci (T1 to T5)
 - depends: none
@@ -10481,7 +10495,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `scripts/check-workflows.test.mjs` still passes.
 
 ### M19-T2 CI check: a test file that nothing runs fails the workflow check
-- status: todo
+- status: done (2026-12-14: `unrunTestFiles` and `NOT_RUN_IN_CI` (empty) in scripts/check-workflows.mjs; check-workflows.test.mjs and `node scripts/check-workflows.mjs` fail and name a test file that no ci.yml step or glob runs; a temporary fake file proves it)
 - owner: infra-engineer
 - batch: q-ci
 - depends: M19-T1
@@ -10491,7 +10505,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - A file that is deliberately not run in CI (for example a test that needs the Mac) must be listed in one allowlist inside the check with a reason; the list starts empty.
 
 ### M19-T3 CI: secret scan
-- status: todo
+- status: done (2026-12-14: gitleaks 8.30.1, MIT, the CLI as a run step pinned by version and sha256 in `scripts/ci/gitleaks.sh` (the Action needs a paid licence key for organisations and reads a secret); config `scripts/ci/gitleaks.toml` with exact-file path allowlist for 8 test files with made-up credentials; scans the tree and the commits of the PR or push; nothing is uploaded; tests in `scripts/ci/gitleaks.test.mjs` plant a made-up AWS-shaped key in a temporary directory at run time instead of committing it under scripts/ci/fixtures/, so no secret-shaped text is in the repo; `.claude/settings.json` deny for reading `.env` is the owner's to add)
 - owner: infra-engineer
 - batch: q-ci
 - depends: none
@@ -10503,7 +10517,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `.env` is already ignored by git; the task only mentions in its pull request that a `.claude/settings.json` deny for reading `.env` is the owner's to add.
 
 ### M19-T4 CI: Swift packages and SDKs outside an allowlist fail the build
-- status: todo
+- status: done (2026-12-14: `scripts/check-no-sdks.sh` (logic in check-no-sdks.mjs), allowlist `scripts/ci/sdk-allowlist.json` (no Swift package, Apple system frameworks only, SDK name list for npm); runs in ci.yml and `scripts/local-check.sh`; checks backend, infra, admin and contracts package.json files; tests in scripts/check-no-sdks.test.mjs)
 - owner: infra-engineer
 - batch: q-ci
 - depends: none
@@ -10513,7 +10527,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - It runs in `ci.yml` and in `scripts/local-check.sh`; tests cover a clean tree, a planted package and a planted npm name.
 
 ### M19-T5 Backlog: document the status values and test the parser
-- status: todo
+- status: done (2026-12-14: header lists the 11 status words in use; `in progress` became `in-progress`, `built` became `in-review`, M3-T16 and M3-T18 got `owner: backend-engineer`; reader `scripts/lib/backlog.mjs` (also reads the `### L<n>` ideas; ids in `depends:` are read up to the first `;`); tests in scripts/backlog.test.mjs)
 - owner: infra-engineer
 - batch: q-ci
 - depends: none

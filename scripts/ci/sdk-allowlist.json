@@ -1,0 +1,22 @@
+{
+  "_comment": "Invariant 7 (no third-party SDKs for analytics, ads, crash reporting or subscriptions), checked by scripts/check-no-sdks.sh (M19-T4). Adding an entry to an allow list needs an approved ADR; say which in the pull request.",
+  "swiftPackages": [],
+  "systemFrameworks": [
+    "Accelerate", "AVFoundation", "AuthenticationServices", "CoreImage", "CoreLocation", "CoreML", "CoreText",
+    "Foundation", "ImageIO", "MapKit", "Photos", "PhotosUI", "SafariServices", "StoreKit", "SwiftUI", "UIKit",
+    "UserNotifications", "Vision", "VisionKit", "WidgetKit", "XCTest", "Testing"
+  ],
+  "npmAllow": [],
+  "npmDenyNames": [
+    "@sentry/*", "@datadog/*", "@segment/*", "@amplitude/*", "@mixpanel/*", "@bugsnag/*", "@posthog/*", "@revenuecat/*",
+    "@adapty/*", "@firebase/*", "@react-native-firebase/*", "@google-analytics/*", "@microsoft/applicationinsights-*",
+    "@newrelic/*", "@launchdarkly/*", "@onesignal/*", "@braze/*", "@appsflyer/*", "@logrocket/*", "@fullstory/*",
+    "firebase", "firebase-*", "sentry*", "raven", "raven-js", "mixpanel*", "amplitude*", "posthog*", "segment", "segment-*", "analytics-node",
+    "bugsnag*", "rollbar*", "datadog*", "dd-trace", "newrelic", "appsflyer*", "adjust-sdk*", "react-native-adjust",
+    "revenuecat*", "purchases-*", "react-native-purchases*", "adapty*", "qonversion*", "superwall*", "apphud*", "glassfy*",
+    "logrocket*", "fullstory*", "hotjar*", "heap-api", "heap-analytics", "intercom*", "onesignal*", "braze*", "instabug*",
+    "kochava*", "singular-*", "react-ga*", "ga-gtag", "gtag*", "vue-gtag", "universal-analytics", "applicationinsights",
+    "google-ad*", "admob*", "applovin*", "ironsource*", "unity-ads*", "facebook-nodejs-business-sdk", "fb-sdk*"
+  ],
+  "npmDenyWords": ["analytics", "crashlytics", "admob", "adsense", "appsflyer", "mixpanel", "amplitude", "sentry", "bugsnag", "revenuecat"]
+}
