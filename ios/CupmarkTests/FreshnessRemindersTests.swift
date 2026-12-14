@@ -107,6 +107,53 @@ final class FreshnessRemindersTests: XCTestCase {
         XCTAssertEqual(plan.map(\.identifier), [bags[0], bags[1]].map { FreshnessReminderPlanner.identifier(for: $0.localID) })
     }
 
+    func testThePlanIsSoonestFirstAndKeepsAtMostSixty() throws {
+        // 70 open bags roasted on 70 different days after 2026-12-01: the 60 soonest stay, in order of their day.
+        let calendar = berlin
+        let startDay = try XCTUnwrap(calendar.date(from: DateComponents(year: 2026, month: 12, day: 1)))
+        let bags: [FreshnessBag] = (0..<70).reversed().compactMap { (offset: Int) -> FreshnessBag? in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: startDay) else {
+                return nil
+            }
+            let parts = calendar.dateComponents([.year, .month, .day], from: day)
+            guard let year = parts.year, let month = parts.month, let dayNumber = parts.day,
+                  let roast = API.CalendarDate(year: year, month: month, day: dayNumber) else {
+                return nil
+            }
+            return FreshnessBag(localID: UUID(), roastDate: roast, isOpen: true)
+        }
+        XCTAssertEqual(bags.count, 70)
+        let plan = FreshnessReminderPlanner.plan(bags: bags, days: .seven, now: now, calendar: berlin)
+        XCTAssertEqual(plan.count, FreshnessReminderPlanner.maximumPending)
+        XCTAssertEqual(FreshnessReminderPlanner.maximumPending, 60, "below the 64 pending notifications iOS keeps")
+        let moments = plan.compactMap { berlin.date(from: $0.fireDate) }
+        XCTAssertEqual(moments, moments.sorted(), "soonest first")
+        XCTAssertEqual(plan.first?.fireDate, components(2026, 12, 8))
+        XCTAssertEqual(plan.last?.fireDate, components(2027, 2, 5), "the ten latest are left out")
+        // The same bags in another order give the same plan.
+        XCTAssertEqual(FreshnessReminderPlanner.plan(bags: bags.shuffled(), days: .seven, now: now, calendar: berlin), plan)
+    }
+
+    func testTheServiceSchedulesAtMostSixty() async throws {
+        let center = FakeNotificationCenter(grants: true)
+        let (service, _) = makeService(center)
+        _ = await service.turnOn()
+        let roast = try date("2026-11-30")
+        let bags = (0..<70).map { _ in FreshnessBag(localID: UUID(), roastDate: roast, isOpen: true) }
+        await service.reconcile(bags: bags, isPaid: true)
+        XCTAssertEqual(center.pending.count, 60)
+    }
+
+    // MARK: - Refused line
+
+    func testTheRefusedLineGoesWhenThePermissionIsGivenInTheIPhoneSettings() {
+        XCTAssertFalse(FreshnessRefusedLine.isShown(wasShown: true, isOn: false, isAuthorized: true), "allowed again: the line goes")
+        XCTAssertFalse(FreshnessRefusedLine.isShown(wasShown: true, isOn: true, isAuthorized: true))
+        XCTAssertTrue(FreshnessRefusedLine.isShown(wasShown: false, isOn: true, isAuthorized: false), "taken away while on")
+        XCTAssertTrue(FreshnessRefusedLine.isShown(wasShown: true, isOn: false, isAuthorized: false), "a refusal just now stays")
+        XCTAssertFalse(FreshnessRefusedLine.isShown(wasShown: false, isOn: false, isAuthorized: false), "never asked: no line")
+    }
+
     // MARK: - Service
 
     func testTurningOnAsksThePermissionThenAndNotBefore() async throws {

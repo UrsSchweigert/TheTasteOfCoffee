@@ -11,6 +11,7 @@ struct FreshnessReminderRows: View {
     @Environment(\.entitlementProvider) private var entitlementProvider
     @Environment(\.subscriptionStore) private var subscriptionStore
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     /// Nil until read, which counts as free (never as paid).
     @State private var entitlement: Entitlement?
     @State private var isOn = false
@@ -47,6 +48,12 @@ struct FreshnessReminderRows: View {
             }
             .onReceive(NotificationCenter.default.publisher(for: ServerEntitlementProvider.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
                 Task { await reload() }
+            }
+            // Back from the iPhone Settings: the permission may have been given or taken there.
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active {
+                    Task { await reload() }
+                }
             }
     }
 
@@ -157,7 +164,7 @@ struct FreshnessReminderRows: View {
         entitlement = await entitlementProvider?.current() ?? .free
         isOn = setting.isOn
         days = setting.days
-        isRefused = isOn ? !(await service.isAuthorized()) : isRefused
+        isRefused = FreshnessRefusedLine.isShown(wasShown: isRefused, isOn: isOn, isAuthorized: await service.isAuthorized())
     }
 
     private func switchChanged(to value: Bool) {
@@ -194,5 +201,16 @@ struct FreshnessReminderRows: View {
             return
         }
         openURL(url)
+    }
+}
+
+/// Whether Settings shows the "notifications are off" line (M12-T26): gone as soon as the permission is given (also in
+/// the iPhone Settings), shown while the switch is on without it, and otherwise as it was (a refusal just now).
+enum FreshnessRefusedLine {
+    static func isShown(wasShown: Bool, isOn: Bool, isAuthorized: Bool) -> Bool {
+        if isAuthorized {
+            return false
+        }
+        return isOn || wasShown
     }
 }

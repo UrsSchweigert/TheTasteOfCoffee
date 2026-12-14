@@ -112,17 +112,26 @@ enum FreshnessReminderPlanner {
         return components
     }
 
-    /// The reminders of `bags`: one per open bag with a roast date whose moment is still ahead of `now`. A bag without a
-    /// roast date, a finished or removed bag and a moment already past get none.
+    /// At most this many reminders are pending at once. iOS keeps only 64 pending notifications per app and drops the
+    /// rest without telling which, so the app keeps the soonest 60 itself and the choice is always the same.
+    static let maximumPending = 60
+
+    /// The reminders of `bags`: one per open bag with a roast date whose moment is still ahead of `now`, soonest first
+    /// (ties by identifier), at most `maximumPending`. A bag without a roast date, a finished or removed bag and a moment
+    /// already past get none.
     static func plan(bags: [FreshnessBag], days: FreshnessReminderDays, now: Date, calendar: Calendar) -> [PlannedFreshnessReminder] {
-        bags.compactMap { bag in
+        let dated: [(moment: Date, reminder: PlannedFreshnessReminder)] = bags.compactMap { bag in
             guard bag.isOpen, let roastDate = bag.roastDate,
                   let components = fireDate(roastDate: roastDate, days: days, calendar: calendar),
                   let moment = calendar.date(from: components), moment > now else {
                 return nil
             }
-            return PlannedFreshnessReminder(identifier: identifier(for: bag.localID), fireDate: components)
+            return (moment, PlannedFreshnessReminder(identifier: identifier(for: bag.localID), fireDate: components))
         }
+        let sorted = dated.sorted { lhs, rhs in
+            lhs.moment != rhs.moment ? lhs.moment < rhs.moment : lhs.reminder.identifier < rhs.reminder.identifier
+        }
+        return sorted.prefix(maximumPending).map(\.reminder)
     }
 }
 
