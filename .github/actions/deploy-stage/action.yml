@@ -1,0 +1,94 @@
+# The steps that deploy-dev and deploy-prod of .github/workflows/deploy.yml share (M19-T44):
+# check out the commit the gate chose, install and build before any credentials exist, assume
+# the deploy role, deploy the one stage stack, and smoke test it. The stage is an input; the
+# job that calls this action names the same literal stage in its `environment:` and in
+# `with: stage:`, and scripts/check-workflows.mjs fails when they differ.
+#
+# What stays in the workflow, on purpose: the job's `environment`, `permissions` (id-token),
+# `concurrency`, `timeout-minutes`, its `if`, and the first step "Re-check the gate" (the off
+# switch and the tip-of-main check run before anything else, so they are visible there).
+#
+# A composite action cannot read the `secrets` or `vars` contexts, so the job passes them in as
+# inputs; GitHub masks a secret's value wherever it appears. Composite steps have no
+# `timeout-minutes`: the calling job's timeout bounds them. Third-party actions are pinned by
+# commit SHA, as everywhere (scripts/check-workflows.mjs checks this file too).
+name: Deploy a stage
+description: Install, build, deploy and smoke test one Cupmark stage (dev or prod).
+inputs:
+  stage:
+    description: The stage, dev or prod. Must equal the calling job's environment.
+    required: true
+  sha:
+    description: The commit to deploy (the gate's output).
+    required: true
+  role-arn:
+    description: The deploy role (secret AWS_DEPLOY_ROLE_ARN of the environment).
+    required: true
+  off-contact:
+    description: The Open Food Facts contact mailbox (environment secret OFF_CONTACT).
+    required: true
+  off-lookup-cap:
+    description: Optional lookup cap (variable OFF_LOOKUP_CAP).
+    required: false
+    default: ''
+  site-domain:
+    description: Prod only. The companion site's apex (secret SITE_DOMAIN).
+    required: false
+    default: ''
+  site-certificate-arn:
+    description: Prod only. The us-east-1 certificate (secret SITE_CERTIFICATE_ARN).
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Check the stage
+      shell: bash
+      env:
+        STAGE: ${{ inputs.stage }}
+      run: |
+        set -euo pipefail
+        case "$STAGE" in
+          dev|prod) ;;
+          *) echo "::error::stage must be dev or prod, not '$STAGE'"; exit 1 ;;
+        esac
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ inputs.sha }}
+        persist-credentials: false
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+    # Installs run before any AWS credentials exist in the job.
+    - name: Install backend
+      shell: bash
+      working-directory: backend
+      run: npm ci
+    - name: Build backend bundles
+      shell: bash
+      working-directory: backend
+      run: npm run build
+    - name: Install infra
+      shell: bash
+      working-directory: infra
+      run: npm ci
+    - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+      with:
+        role-to-assume: ${{ inputs.role-arn }}
+        aws-region: eu-central-1
+        role-session-name: cupmark-deploy-${{ inputs.stage }}
+    - name: Diff and deploy the stage stack
+      shell: bash
+      env:
+        STAGE: ${{ inputs.stage }}
+        OFF_CONTACT: ${{ inputs.off-contact }}
+        OFF_LOOKUP_CAP: ${{ inputs.off-lookup-cap }}
+        # Prod only (M18-T7, ADR 0094 addendum 2): both or neither; the script refuses them in dev.
+        SITE_DOMAIN: ${{ inputs.site-domain }}
+        SITE_CERTIFICATE_ARN: ${{ inputs.site-certificate-arn }}
+      run: scripts/deploy/deploy-stage.sh "$STAGE"
+    - name: Smoke test GET /health
+      shell: bash
+      env:
+        STAGE: ${{ inputs.stage }}
+      run: scripts/smoke/health.sh "$STAGE"

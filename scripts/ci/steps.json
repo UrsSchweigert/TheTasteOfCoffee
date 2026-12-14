@@ -1,0 +1,342 @@
+{
+  "about": "The checks that ci.yml and scripts/local-check.sh both run (M19-T43). ci.yml runs a step by `node scripts/ci/steps.mjs run <id>`; local-check.sh reads the list by `node scripts/ci/steps.mjs list <group>`, in this order within a group. group = the local-check group; ciJobs = the ci.yml jobs that run it; localIf = the local run needs this environment variable (CI always runs it). scripts/ci/steps.test.mjs fails when ci.yml or local-check.sh runs a command that is neither here nor in an allowlist below, with a reason.",
+  "steps": [
+    {
+      "id": "script-tests",
+      "name": "Script tests",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node --test scripts/*.test.mjs"
+    },
+    {
+      "id": "ci-helper-tests",
+      "name": "CI helper script tests",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node --test --test-concurrency=1 scripts/ci/*.test.mjs"
+    },
+    {
+      "id": "workflow-check",
+      "name": "Check workflow files",
+      "group": "scripts",
+      "ciJobs": [
+        "workflow-lint"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-workflows.mjs"
+    },
+    {
+      "id": "licences-contracts",
+      "name": "Licences",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-licences.mjs contracts"
+    },
+    {
+      "id": "no-free-text",
+      "name": "No free text",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "scripts/check-no-free-text.sh"
+    },
+    {
+      "id": "no-sdks",
+      "name": "No third-party SDKs",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "scripts/check-no-sdks.sh"
+    },
+    {
+      "id": "secret-scan",
+      "name": "Secret scan (working tree and the commits of this change)",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "scripts/ci/gitleaks.sh scan"
+    },
+    {
+      "id": "ios-vocabulary",
+      "name": "iOS generated vocabulary is up to date",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/generate-ios-vocabulary.mjs --check"
+    },
+    {
+      "id": "ios-api",
+      "name": "iOS generated API types are up to date",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/generate-ios-api.mjs --check"
+    },
+    {
+      "id": "ios-strings",
+      "name": "iOS String Catalog is complete",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-ios-strings.mjs"
+    },
+    {
+      "id": "whats-new",
+      "name": "What's new notes are complete",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-whats-new.mjs"
+    },
+    {
+      "id": "docs",
+      "name": "Docs checks (ADR status lines, links in docs/design)",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-docs.mjs"
+    },
+    {
+      "id": "xcode-project",
+      "name": "iOS project file is consistent",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-xcode-project.mjs"
+    },
+    {
+      "id": "ios-accessibility",
+      "name": "iOS accessibility and Debug-only checks",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-ios-accessibility.mjs"
+    },
+    {
+      "id": "ios-colours",
+      "name": "iOS colours are named, and contrast holds",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-ios-colours.mjs"
+    },
+    {
+      "id": "contracts-test",
+      "name": "Test",
+      "group": "contracts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": "contracts",
+      "cmd": "npm test"
+    },
+    {
+      "id": "licences-backend",
+      "name": "Licences",
+      "group": "backend",
+      "ciJobs": [
+        "backend"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-licences.mjs backend"
+    },
+    {
+      "id": "backend-lint",
+      "name": "Lint",
+      "group": "backend",
+      "ciJobs": [
+        "backend"
+      ],
+      "dir": "backend",
+      "cmd": "npm run lint"
+    },
+    {
+      "id": "backend-test",
+      "name": "Test",
+      "group": "backend",
+      "ciJobs": [
+        "backend"
+      ],
+      "dir": "backend",
+      "cmd": "npm test"
+    },
+    {
+      "id": "backend-integration",
+      "name": "Integration tests (DynamoDB Local)",
+      "group": "backend",
+      "ciJobs": [
+        "backend"
+      ],
+      "dir": "backend",
+      "cmd": "REQUIRE_DYNAMODB_LOCAL=1 npm run test:integration",
+      "localIf": "DYNAMODB_ENDPOINT"
+    },
+    {
+      "id": "backend-replay",
+      "name": "Replay tests (DynamoDB Local)",
+      "group": "backend",
+      "ciJobs": [
+        "backend"
+      ],
+      "dir": "backend",
+      "cmd": "REQUIRE_DYNAMODB_LOCAL=1 npm run test:replay",
+      "localIf": "DYNAMODB_ENDPOINT"
+    },
+    {
+      "id": "backend-build",
+      "name": "Build",
+      "group": "backend",
+      "ciJobs": [
+        "backend",
+        "infra"
+      ],
+      "dir": "backend",
+      "cmd": "npm run build"
+    },
+    {
+      "id": "backend-generated",
+      "name": "Generated contract is up to date",
+      "group": "backend",
+      "ciJobs": [
+        "backend"
+      ],
+      "dir": "backend",
+      "cmd": "npm run check:generated"
+    },
+    {
+      "id": "licences-infra",
+      "name": "Licences",
+      "group": "infra",
+      "ciJobs": [
+        "infra"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-licences.mjs infra"
+    },
+    {
+      "id": "infra-lint",
+      "name": "Lint",
+      "group": "infra",
+      "ciJobs": [
+        "infra"
+      ],
+      "dir": "infra",
+      "cmd": "npm run lint"
+    },
+    {
+      "id": "infra-test",
+      "name": "Test",
+      "group": "infra",
+      "ciJobs": [
+        "infra"
+      ],
+      "dir": "infra",
+      "cmd": "npm test"
+    },
+    {
+      "id": "infra-synth",
+      "name": "Synth",
+      "group": "infra",
+      "ciJobs": [
+        "infra"
+      ],
+      "dir": "infra",
+      "cmd": "npm run synth"
+    }
+  ],
+  "ciOnly": [
+    {
+      "job": "workflow-lint",
+      "name": "Install (contracts, for the yaml parser)",
+      "reason": "dependency install; local-check installs with its own `deps` helper when node_modules is stale"
+    },
+    {
+      "job": "workflow-lint",
+      "name": "Workflow tests",
+      "reason": "the four test files run locally through the script-tests glob (node --test scripts/*.test.mjs)"
+    },
+    {
+      "job": "contracts",
+      "name": "Install",
+      "reason": "dependency install; local-check has `deps`"
+    },
+    {
+      "job": "contracts",
+      "name": "Install gitleaks",
+      "reason": "CI downloads the pinned gitleaks binary; locally it is brew-installed or absent and the scan is optional (GITLEAKS_OPTIONAL)"
+    },
+    {
+      "job": "contracts",
+      "name": "Install Pillow",
+      "reason": "apt package of the runner image; a Mac has its own Python"
+    },
+    {
+      "job": "backend",
+      "name": "Install",
+      "reason": "dependency install; local-check has `deps`"
+    },
+    {
+      "job": "infra",
+      "name": "Install backend",
+      "reason": "dependency install; local-check has `deps`"
+    },
+    {
+      "job": "infra",
+      "name": "Install",
+      "reason": "dependency install; local-check has `deps`"
+    },
+    {
+      "job": "whats-new",
+      "name": "What's new follows the app",
+      "reason": "compares with the pull request base commit that only CI knows; local-check runs the same check with the merge base (local-only entry below)"
+    },
+    {
+      "job": "changes",
+      "name": "Paths that affect the app",
+      "reason": "decides the macOS job; local-check reads the same IOS_PATHS from ci.yml (affects_ios)"
+    },
+    {
+      "job": "ci-ok",
+      "name": "All jobs passed",
+      "reason": "the merge gate summary; has no local equivalent"
+    }
+  ],
+  "localOnly": [
+    {
+      "dir": ".",
+      "cmd": "node scripts/check-whats-new.mjs --diff-only --base $(git merge-base origin/main HEAD)",
+      "reason": "the CI whats-new job compares with the pull request base; this is the local equivalent"
+    }
+  ]
+}

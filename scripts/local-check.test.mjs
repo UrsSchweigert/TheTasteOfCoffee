@@ -9,12 +9,15 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadSteps, referencedIds } from './ci/steps.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SCRIPT = join(root, 'scripts', 'local-check.sh');
 const ci = createRequire(join(root, 'contracts', 'package.json'))('yaml').parse(
   readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8'),
 );
+
+const { steps } = loadSteps();
 
 function list(args = [], { script = SCRIPT, env = {} } = {}) {
   const r = spawnSync('bash', [script, '--list', ...args], {
@@ -40,7 +43,10 @@ function ciCommands(jobId) {
     if (!step.run) continue;
     const dir = step['working-directory'] ?? job.defaults?.run?.['working-directory'] ?? '.';
     for (const line of step.run.split('\n').map((l) => l.trim())) {
-      if (/^(node |npm |scripts\/)/.test(line)) out.push({ dir, cmd: line });
+      // A shared step (scripts/ci/steps.json, M19-T43) is its listed command in its listed directory.
+      const shared = steps.find((s) => referencedIds(line).includes(s.id));
+      if (shared) out.push({ dir: shared.dir, cmd: shared.cmd });
+      else if (/^(node |npm |scripts\/)/.test(line)) out.push({ dir, cmd: line });
     }
   }
   return out;
@@ -208,7 +214,7 @@ function stepsAfter(change, { base = 'main', args = [] } = {}) {
     writeFileSync(join(repo, path), text, { flag: 'a' });
   };
   try {
-    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/pr-skipped-ui-tests.txt', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
+    for (const f of ['scripts/local-check.sh', 'scripts/ci/steps.mjs', 'scripts/ci/steps.json', '.github/workflows/ci.yml', 'scripts/ci/pr-skipped-ui-tests.txt', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
       mkdirSync(dirname(join(repo, f)), { recursive: true });
       copyFileSync(join(root, f), join(repo, f));
     }
@@ -273,7 +279,7 @@ test('the ios group runs the smoke set by default when the change touches ios/Cu
 function smokeRun({ executed, list } = {}) {
   const repo = mkdtempSync(join(tmpdir(), 'local-check-smoke-'));
   try {
-    for (const f of ['scripts/local-check.sh', '.github/workflows/ci.yml', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
+    for (const f of ['scripts/local-check.sh', 'scripts/ci/steps.mjs', 'scripts/ci/steps.json', '.github/workflows/ci.yml', 'scripts/ci/smoke-ui-tests.txt', '.nvmrc']) {
       mkdirSync(dirname(join(repo, f)), { recursive: true });
       copyFileSync(join(root, f), join(repo, f));
     }

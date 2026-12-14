@@ -96,8 +96,8 @@ test('the step is wired: workflow_run only, after a positive decision, output wi
 });
 
 // ---- the path list ----
-const DEPLOYABLE = ['backend/src/x.ts', 'infra/lib/a.ts', 'contracts/openapi.yaml', 'scripts/deploy/deploy-stage.sh', '.nvmrc', '.github/workflows/deploy.yml', 'backend/a/b/c/d.json'];
-const NOT_DEPLOYABLE = ['ios/App/A.swift', 'docs/05.md', 'backlog/BACKLOG.md', 'scripts/aws/x.sh', 'scripts/smoke/health.sh', 'scripts/check-workflows.mjs', '.claude/agents/a.md', '.github/workflows/ci.yml', '.github/workflows/claude.yml', 'README.md', '.nvmrc.bak', 'backend', 'infra', 'backendx/a', 'xbackend/a', 'docs/backend/a.md', 'scripts/deploy', 'scripts/deployx/a', '.github/workflows/deploy.yml.bak', '.github/workflows/deploy.yaml', 'sub/.nvmrc'];
+const DEPLOYABLE = ['backend/src/x.ts', 'infra/lib/a.ts', 'contracts/openapi.yaml', 'scripts/deploy/deploy-stage.sh', '.nvmrc', '.github/workflows/deploy.yml', '.github/actions/deploy-stage/action.yml', 'backend/a/b/c/d.json'];
+const NOT_DEPLOYABLE = ['ios/App/A.swift', 'docs/05.md', 'backlog/BACKLOG.md', 'scripts/aws/x.sh', 'scripts/smoke/health.sh', 'scripts/check-workflows.mjs', '.claude/agents/a.md', '.github/workflows/ci.yml', '.github/workflows/claude.yml', 'README.md', '.nvmrc.bak', 'backend', 'infra', 'backendx/a', 'xbackend/a', 'docs/backend/a.md', 'scripts/deploy', 'scripts/deployx/a', '.github/workflows/deploy.yml.bak', '.github/actions/other/action.yml', '.github/actions/deploy-stage', '.github/workflows/deploy.yaml', 'sub/.nvmrc'];
 
 for (const p of DEPLOYABLE) {
   test(`deployable path deploys: ${p}`, opts, () => {

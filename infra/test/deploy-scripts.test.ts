@@ -263,9 +263,13 @@ describe('scripts/deploy/deploy-stage.sh', () => {
     const workflow = readFileSync(fileURLToPath(new URL('../../.github/workflows/deploy.yml', import.meta.url)), 'utf8');
     const prod = workflow.slice(workflow.indexOf('  deploy-prod:'));
     const dev = workflow.slice(workflow.indexOf('  deploy-dev:'), workflow.indexOf('  deploy-prod:'));
-    expect(prod).toContain('SITE_DOMAIN: ${{ secrets.SITE_DOMAIN }}');
-    expect(prod).toContain('SITE_CERTIFICATE_ARN: ${{ secrets.SITE_CERTIFICATE_ARN }}');
-    expect(dev).not.toMatch(/SITE_DOMAIN|SITE_CERTIFICATE_ARN/);
+    // Since M19-T44 the jobs pass them as inputs of the deploy-stage action, which sets the environment variables.
+    expect(prod).toContain('site-domain: ${{ secrets.SITE_DOMAIN }}');
+    expect(prod).toContain('site-certificate-arn: ${{ secrets.SITE_CERTIFICATE_ARN }}');
+    expect(dev).not.toMatch(/SITE_DOMAIN|SITE_CERTIFICATE_ARN|site-domain|site-certificate-arn/);
+    const action = readFileSync(fileURLToPath(new URL('../../.github/actions/deploy-stage/action.yml', import.meta.url)), 'utf8');
+    expect(action).toContain('SITE_DOMAIN: ${{ inputs.site-domain }}');
+    expect(action).toContain('SITE_CERTIFICATE_ARN: ${{ inputs.site-certificate-arn }}');
     // Secrets, never variables (a variable is printed in clear in the step's env header).
     expect(workflow).not.toMatch(/vars\.SITE_/);
   });
