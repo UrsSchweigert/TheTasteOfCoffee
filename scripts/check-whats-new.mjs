@@ -28,8 +28,15 @@ export const NOTES_FILE = join(root, NOTES_PATH);
 export const CATALOG_FILE = join(root, 'ios', 'Cupmark', 'Localizable.xcstrings');
 export const BACKLOG_FILE = join(root, 'backlog', 'BACKLOG.md');
 export const ALLOWED_LINES = { min: 2, max: 4 };
-/** App paths that do not reach a person: the UI-test stubs (Debug only) and the generated contract types. */
-export const QUIET_APP_PATHS = ['ios/Cupmark/UITestSupport/', 'ios/Cupmark/Generated/'];
+/**
+ * App paths that do not reach a person: the UI-test stubs (Debug only), the generated contract types and the Test data
+ * tool (made-up data for tests and the marketing screenshots, M7-T144; the row goes before launch, M7-T145).
+ */
+export const QUIET_APP_PATHS = [
+  'ios/Cupmark/UITestSupport/',
+  'ios/Cupmark/Generated/',
+  'ios/Cupmark/Settings/TestData/',
+];
 
 /** The task ids of the backlog (`### M14-T55 ...` headings). */
 export function backlogTasks(markdown) {

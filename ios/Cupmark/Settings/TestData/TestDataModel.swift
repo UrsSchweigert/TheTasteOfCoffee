@@ -34,7 +34,13 @@ final class TestDataModel {
     func add() {
         do {
             switch try store.addTestData(now: now()) {
-            case .added: result = .added
+            case .added:
+                result = .added
+                #if DEBUG
+                // Marketing screenshots only (ADR 0091 addendum 2026-12-14): names and photos for the test bags.
+                let store = store
+                Task { await MarketingBags.apply(to: store) }
+                #endif
             case .alreadyThere: result = .alreadyThere
             }
         } catch {
