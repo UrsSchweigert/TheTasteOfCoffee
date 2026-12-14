@@ -122,6 +122,7 @@ import {
   feedbackKey,
   isCoachReviewKey,
   placementCapKey,
+  writeRateKey,
   placementCounterKey,
   moderatedBeanKey,
   placementRegistryKey,
@@ -217,6 +218,10 @@ export type OpenFoodFactsCacheEntry =
 export const OPEN_FOOD_FACTS_MISS_TTL_SECONDS = 30 * 24 * 60 * 60;
 /** A daily lookup counter expires this long after the start of its UTC day (so 24 to 48 hours after its last use). */
 export const LOOKUP_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60;
+/** A write rate counter expires this long after the start of its UTC minute (M19-T28). */
+export const WRITE_RATE_TTL_SECONDS = 180;
+/** Transactions tried in total for one write rate count that meets a concurrent one on the same counter (M19-T28). */
+const WRITE_RATE_ATTEMPTS = 4;
 
 /** Feedback items expire this many calendar months after their timestamp (ADR 0043; the deletion is the table's TTL). */
 export const FEEDBACK_RETENTION_MONTHS = 12;
@@ -257,6 +262,7 @@ export const ITEM_TYPE = {
   feedbackDaily: 'FEEDBACK_DAILY',
   placementCounter: 'PLACEMENT_COUNTER',
   placementCap: 'PLACEMENT_CAP',
+  writeRate: 'WRITE_RATE',
   placementRegistry: 'PLACEMENT_REGISTRY',
   tombstone: 'ACCOUNT_TOMBSTONE',
   curatedMaker: 'CURATED_MAKER',
@@ -1490,6 +1496,55 @@ export class Repository {
     } catch (error) {
       if (failedConditions(error)?.includes(0)) return false;
       throw error;
+    }
+  }
+
+  // ---- write rate limit (M19-T28) ----
+
+  /**
+   * Counts one write request of the caller against `limit` for the current UTC minute
+   * (`USER#<sub>` / `WRITE_RATE#<YYYY-MM-DDTHH:MM>`, attribute `writes`): one atomic `ADD writes 1` on the
+   * condition that it is below the limit, so parallel requests cannot overshoot. True if counted, false if
+   * the minute's limit is used up (nothing is written then). The write is its own transaction, never part
+   * of a business write, so the repository's repeats of a raced business write do not count again. It
+   * carries the tombstone check, so a deleted account cannot get a counter back (AccountDeletedError; the
+   * route then refuses the request itself). `expires_at` is the start of the minute plus
+   * WRITE_RATE_TTL_SECONDS. Never read back: no method lists or exports it.
+   */
+  public async countWrite(user: UserId, limit: number): Promise<boolean> {
+    if (!Number.isSafeInteger(limit) || limit < 1) throw new InvalidValuesError('invalid write rate limit');
+    const minute = utcOf(this.#now()).slice(0, 16);
+    const expiresAt = epochSeconds(new Date(`${minute}:00.000Z`)) + WRITE_RATE_TTL_SECONDS;
+    const items: TransactItems = [
+      {
+        Update: {
+          TableName: this.#table,
+          Key: writeRateKey(user, minute),
+          UpdateExpression: 'SET #type = :type, expires_at = if_not_exists(expires_at, :expires) ADD #count :one',
+          ConditionExpression: 'attribute_not_exists(#count) OR #count < :limit',
+          ExpressionAttributeNames: { '#type': 'type', '#count': 'writes' },
+          ExpressionAttributeValues: { ':type': ITEM_TYPE.writeRate, ':expires': expiresAt, ':one': 1, ':limit': limit },
+        },
+      },
+    ];
+    // Parallel requests of one user can cancel each other's transaction on the same counter (nothing written):
+    // repeat a few times with a short jittered wait, then let the caller see the conflict (the route fails open).
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await this.#transactAs(user, items);
+        return true;
+      } catch (error) {
+        try {
+          if (failedConditions(error)?.includes(0)) return false;
+        } catch (conflict) {
+          if (conflict instanceof WriteConflictError && attempt < WRITE_RATE_ATTEMPTS) {
+            await this.#sleep(5 * attempt * (0.5 + Math.random() / 2));
+            continue;
+          }
+          throw conflict;
+        }
+        throw error;
+      }
     }
   }
 

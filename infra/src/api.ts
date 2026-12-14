@@ -17,7 +17,7 @@ import type * as cognito from 'aws-cdk-lib/aws-cognito';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import { Construct } from 'constructs';
-import { NAME_PREFIX, STAGE_SETTINGS } from './config.ts';
+import { NAME_PREFIX, STAGE_SETTINGS, WRITE_RATE_LIMIT } from './config.ts';
 import type { StageName } from './config.ts';
 import type { CupmarkData } from './data.ts';
 import { DELETION_LOG_PREFIX, LABEL_PHOTO_PREFIX, OPERATOR_UPLOAD_PREFIX, REVIEW_QUEUE_INDEX, UPLOAD_PHOTO_PREFIX } from './data.ts';
@@ -262,6 +262,9 @@ export class CupmarkApi extends Construct {
         ...(STAGE_SETTINGS[stage].lookReportDailyCap === undefined ? {} : { LOOK_REPORT_DAILY_CAP: STAGE_SETTINGS[stage].lookReportDailyCap }),
         // ADR 0073 point 3.6 (M7-T156): the source calls a day of the job; only the API function reads CoffeeDB.
         ...(STAGE_SETTINGS[stage].dailyJobCallCap === undefined ? {} : { DAILY_JOB_CALL_CAP: STAGE_SETTINGS[stage].dailyJobCallCap }),
+        // M19-T28: the per-user write rate limit; the backend counts only when ENABLED is exactly `true`.
+        WRITE_RATE_LIMIT_ENABLED: String(WRITE_RATE_LIMIT[stage].enabled),
+        WRITE_RATE_LIMIT_PER_MINUTE: String(WRITE_RATE_LIMIT[stage].perMinute),
         ...(backend.subscriptionProducts === undefined ? {} : { SUBSCRIPTION_PRODUCTS: backend.subscriptionProducts }),
         ...(backend.placementDailyCap === undefined ? {} : { PLACEMENT_DAILY_CAP: backend.placementDailyCap }),
         ...(backend.feedbackDailyLimit === undefined ? {} : { FEEDBACK_DAILY_LIMIT: backend.feedbackDailyLimit }),

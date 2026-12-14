@@ -17,6 +17,7 @@ export {
   PLACEMENT_WRITE_ATTEMPTS,
   Repository,
   TOMBSTONE_TTL_SECONDS,
+  WRITE_RATE_TTL_SECONDS,
 } from './repository.ts';
 export type { AccountPhotos, AccountTombstone, ExportFeedback, ExportItems, LabelPhoto, ProfileRecord } from './repository.ts';
 export type { BeanCatalogueCoffeeRef, BeanRecord, BeanStatus, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';

@@ -59,6 +59,8 @@ export const PREFIX = {
   placementCounter: 'PLACEMENT#',
   placementDay: 'DAY#',
   placementCap: 'PLACEMENT_CAP#',
+  /** `WRITE_RATE#<YYYY-MM-DDTHH:MM>`: the caller's write requests in that UTC minute (M19-T28). */
+  writeRate: 'WRITE_RATE#',
   config: 'CONFIG#',
   appleTransaction: 'APPLE_TX#',
   appleNotification: 'APPLE_NOTIF#',
@@ -340,6 +342,12 @@ export function placementCounterKey(placementId: string, utcDay: string): Key {
 /** `PLACEMENT_CAP#<YYYY-MM-DD>`: the events the caller sent that UTC day (the rate limit), in the caller's partition so account deletion removes it; TTL `expires_at`. */
 export function placementCapKey(user: UserId, utcDay: string): Key {
   return { pk: userPk(user), sk: `${PREFIX.placementCap}${calendarDate(utcDay, 'placement cap day')}` };
+}
+
+/** `WRITE_RATE#<YYYY-MM-DDTHH:MM>`: the caller's write requests in that UTC minute (the per-user write rate limit, M19-T28), in the caller's partition so account deletion removes it; TTL `expires_at`. */
+export function writeRateKey(user: UserId, utcMinute: string): Key {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(utcMinute)) throw new InvalidKeyError('invalid write rate minute');
+  return { pk: userPk(user), sk: `${PREFIX.writeRate}${calendarDate(utcMinute.slice(0, 10), 'write rate day')}${utcMinute.slice(10)}` };
 }
 
 /** `CONFIG#PLACEMENTS` / `META`: the one configuration item with the registered placement ids (the admin page edits it, M4-T36/T37). */
