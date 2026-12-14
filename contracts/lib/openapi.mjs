@@ -2183,6 +2183,40 @@ export function checkCoachText(doc) {
   return [...new Set(problems)];
 }
 
+/**
+ * The paid-tier marker (M19-T17, contract 0.38.0): an operation may carry `x-cupmark-entitlement: paid`, and
+ * `paid` is the only value; the marker may sit on an operation only. An operation without it is free.
+ */
+export const ENTITLEMENT_KEYWORD = 'x-cupmark-entitlement';
+export const ENTITLEMENT_VALUES = ['paid'];
+
+export function checkEntitlementMarker(doc) {
+  const problems = [];
+  const found = (value, where) => {
+    if (!isMap(value)) return;
+    for (const [key, v] of Object.entries(value)) {
+      if (key === ENTITLEMENT_KEYWORD) problems.push(`${where}: ${ENTITLEMENT_KEYWORD} is allowed on an operation only`);
+      else if (isMap(v)) found(v, `${where}.${key}`);
+      else if (Array.isArray(v)) v.forEach((x, i) => found(x, `${where}.${key}[${i}]`));
+    }
+  };
+  found(doc.components, 'components');
+  for (const [route, item] of Object.entries(isMap(doc.paths) ? doc.paths : {})) {
+    for (const [key, op] of Object.entries(isMap(item) ? item : {})) {
+      if (key === ENTITLEMENT_KEYWORD) problems.push(`path ${route}: ${ENTITLEMENT_KEYWORD} is allowed on an operation only`);
+      if (!HTTP_METHODS.includes(key) || !isMap(op)) continue;
+      const where = `${key.toUpperCase()} ${route}`;
+      if (op[ENTITLEMENT_KEYWORD] !== undefined && !ENTITLEMENT_VALUES.includes(op[ENTITLEMENT_KEYWORD])) {
+        problems.push(`${where}: ${ENTITLEMENT_KEYWORD} must be one of ${ENTITLEMENT_VALUES.join(', ')}`);
+      }
+      for (const [k, v] of Object.entries(op)) {
+        if (k !== ENTITLEMENT_KEYWORD) found({ [k]: v }, where);
+      }
+    }
+  }
+  return problems;
+}
+
 /** All checks together, as used by bin/lint-openapi.mjs. */
 export function checkOpenApi(doc, context) {
   const problems = [
@@ -2201,6 +2235,7 @@ export function checkOpenApi(doc, context) {
     ...findAggregateCounters(doc),
     ...checkVocabularyBindings(doc, context),
     ...checkCsvExport(doc),
+    ...checkEntitlementMarker(doc),
   ];
   try {
     compileComponentSchemas(doc);

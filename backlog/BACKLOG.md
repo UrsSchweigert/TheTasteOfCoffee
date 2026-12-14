@@ -10658,7 +10658,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The size-0 nodes the audit named are either removed from the accessibility tree (`accessibilityHidden(true)`) or labelled through the localisation catalogue; a UI or unit accessibility test lists no unlabeled interactive node on the A to Z screens. A What's new entry if the colour is visible. Smoke set passes.
 
 ### M19-T17 Contract: mark paid operations in openapi.yaml
-- status: todo
+- status: done
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none

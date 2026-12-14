@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.37.0
+  version: 0.38.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -51,7 +51,13 @@ info:
     text: written by the model on the server, at most 600 characters, marked x-free-text-from: model_generated
     on CoachAnswerText and nowhere else, never in a request. Since 0.36.0 (M12-T23a, ADR 0083 point f, ADR 0053
     point 5) CatalogueCoffee and CatalogueCoffeeDetail carry an optional flavour_categories array: the
-    roaster's tasting notes mapped by the server to vocabulary flavour category ids, never the words. Rules
+    roaster's tasting notes mapped by the server to vocabulary flavour category ids, never the words. Since 0.38.0 (M19-T17) an
+    operation that needs the paid tier (a subscription or the trial) carries x-cupmark-entitlement: paid, the
+    only value there is; an operation without the marker is free. A caller without the tier gets 403
+    entitlement_required (the coach routes answer a CoachError with not_entitled). The marker changes no field.
+    It is set on getBeanCommunity (one exception: a free user who has rated a brew of that bean is let through
+    and gets the overall_only answer), getBeanTopRecipes, listRankings, getCatalogueDaily,
+    putCatalogueCoffeeLookResult, postCoachExplanation and getCoachStatus. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -184,6 +190,7 @@ paths:
   /beans/{bean_id}/community:
     get:
       operationId: getBeanCommunity
+      x-cupmark-entitlement: paid
       summary: Read the community numbers of one bean (paid; give-to-get for a bean the caller rated).
       description: >-
         Paid (Explore, ADR 0046). Reads only through readAggregate, so every
@@ -225,6 +232,7 @@ paths:
   /beans/{bean_id}/recipes/top:
     get:
       operationId: getBeanTopRecipes
+      x-cupmark-entitlement: paid
       summary: Read the parameter ranges of the top-scoring quarter of cups of one bean and method (paid).
       description: >-
         Paid (Explore, ADR 0047 and 0046). There is no give-to-get here: a
@@ -273,6 +281,7 @@ paths:
   /rankings:
     get:
       operationId: listRankings
+      x-cupmark-entitlement: paid
       summary: Top beans, filtered by vocabulary ids (paid).
       description: >-
         Paid (Explore, ADR 0046); there is no give-to-get here, so a caller
@@ -510,9 +519,10 @@ paths:
   /catalogue_daily:
     get:
       operationId: getCatalogueDaily
+      x-cupmark-entitlement: paid
       summary: Up to three new coffees of the day, the same for everyone (ADR 0073, "New today"; ADR 0095).
       description: >-
-        Free. Since 0.27.0 (M7-T99, ADR 0073). The coffees the server picked
+        Paid since ADR 0093 (free from 0.27.0). Since 0.27.0 (M7-T99, ADR 0073). The coffees the server picked
         for the UTC day named in date: up to three offered coffees, one per
         roaster, the same for every caller on that date (the list of the
         country asked, else the global list; ADR 0095, since M7-T153 across
@@ -575,6 +585,7 @@ paths:
   /catalogue_coffees/{catalogue_coffee_id}/look_result:
     put:
       operationId: putCatalogueCoffeeLookResult
+      x-cupmark-entitlement: paid
       summary: A phone reports whether the bag look of a coffee's picture worked (ADR 0095 addendum, paid).
       description: >-
         Since 0.30.0 (M7-T146, ADR 0095 addendum of 2026-12-11). After a phone
@@ -1061,6 +1072,7 @@ paths:
   /coach/explanations:
     post:
       operationId: postCoachExplanation
+      x-cupmark-entitlement: paid
       summary: Explain the dial-in changes the phone chose, in plain words (ADR 0078). Paid tier, with consent.
       description: >-
         Since 0.35.0 (M15-T4). The phone's rule-based dial-in advisor chooses
@@ -1141,6 +1153,7 @@ paths:
   /coach/status:
     get:
       operationId: getCoachStatus
+      x-cupmark-entitlement: paid
       summary: Whether the coach can be asked now, and the caller's credits this month (ADR 0078 addendum section 1).
       description: >-
         Since 0.35.0 (M15-T4). Paid tier (the trial counts). available is
