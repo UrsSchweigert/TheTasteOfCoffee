@@ -10338,7 +10338,7 @@ The companion site (`site/`) moves from the old page on the DerSchweigert site t
   - `BrewDrawerUITests`, `BrewPathUITests` and the brew form audit stay green; no tap count changes.
 
 ### M14-T86 iOS: the brew drawer's floor is the brown marble, the birch wood stays as its outer frame (owner, 2026-12-14)
-- status: todo (lead, 2026-12-14; batch ios-appeal-2)
+- status: needs-mac-verification (`DrawerWoodBackground`: the light birch wood as the outer frame, not darkened (`frameShade` removed), the title screen's marble (`MarbleBackground`, flat espresso with Reduce Transparency) as the floor inside it, a cream hairline at 0.35 where they meet; the frame picture is now sized by the sheet, which also fixes a frame that the scaled-to-fill picture had pushed off the screen; three new pairings per appearance in `scripts/check-ios-colours.mjs` (cream on the note plate over the darkest and lightest marble pixel, the opaque plate with Reduce Transparency); `DrawerThemeTests` updated; `BrewDrawerUITests` passed in light and dark (screenshots `brew-drawer-open` in the builder's scratchpad), `BrewPathUITests` and the brew form audit run on the Mac simulator; the phone check is the owner's)
 - owner: ios-engineer
 - batch: ios-appeal-2, with M12-T29, M12-T23, M12-T24, M12-T25
 - depends: M14-T79 (the light birch wood, done)

@@ -259,6 +259,13 @@ export function imagePairings(sets, opacities = readOpacities()) {
     // (checked for any text that might).
     out.push({ label: `Cream on the espresso note plate over the drawer wood, lightest pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], unit(IMAGES.drawerWood.lightest), opacities.marblePlateOpacity)) });
     out.push({ label: `Espresso on the bare drawer wood, darkest pixel (${mode})`, ratio: contrastRatio(sets.Espresso[mode], unit(IMAGES.drawerWood.darkest)) });
+    // The drawer's floor (M14-T86): the title screen's marble inside the birch frame. Text there sits only on the espresso
+    // note plate (the worst marble pixel of each end), and with Reduce Transparency the plate is opaque and the floor is flat
+    // espresso. The form's rows are opaque Surface cards (the TextPrimary pairings); nothing is written on the bare marble.
+    for (const pixel of ['darkest', 'lightest']) {
+      out.push({ label: `Cream on the espresso note plate over the drawer's marble floor, ${pixel} marble pixel (${mode})`, ratio: contrastRatio(sets.Cream[mode], mix(sets.Espresso[mode], unit(IMAGES.marble[pixel]), opacities.marblePlateOpacity)) });
+    }
+    out.push({ label: `Cream on the opaque note plate over the drawer's floor with Reduce Transparency (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
     // coffeeDB's white logo mark sits on the opaque espresso tile of a More Artisans row (M7-T140).
     out.push({ label: `White coffeeDB mark on its espresso tile (${mode})`, ratio: contrastRatio([1, 1, 1], sets.Espresso[mode]) });
     out.push({ label: `Cream on the opaque plate and the title bar (${mode})`, ratio: contrastRatio(sets.Cream[mode], sets.Espresso[mode]) });
