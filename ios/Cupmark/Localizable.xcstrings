@@ -22906,13 +22906,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wenn du zufriedenes Feedback schickst, fragt Mokiva dich vielleicht nach einer Bewertung im App Store. In den Einstellungen unter Über die App gibt es außerdem für alle die Zeile Mokiva bewerten."
+            "value" : "Nach zufriedenem Feedback fragt Mokiva evtl. nach einer Bewertung. In den Einstellungen gibt es Mokiva bewerten."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "After you send happy feedback, Mokiva may ask you for a rating in the App Store. Settings, About also has a Rate Mokiva row for everyone."
+            "value" : "Happy feedback may bring a rating request. Settings has a Rate Mokiva row."
           }
         }
       }
@@ -22924,13 +22924,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lange Röster- und Kaffeelisten haben rechts eine Leiste von A bis Z. In der Kaffeeliste eines Rösters stehen die Kaffees, die du für eine Packung verwendet hast, ganz oben."
+            "value" : "Lange Röster- und Kaffeelisten haben eine A-bis-Z-Leiste, deine letzten Kaffees stehen oben."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Long roaster and coffee lists have an A to Z rail on the right, and a roaster's coffee list shows the coffees you used for a bag at the top."
+            "value" : "Long roaster and coffee lists have an A to Z rail, with your recent coffees on top."
           }
         }
       }
