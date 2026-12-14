@@ -12,6 +12,9 @@ const dir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'art-site');
 const MAKE = path.join(dir, 'make-site-art.mjs');
 const tmp = () => mkdtempSync(path.join(tmpdir(), 'sig-test-'));
 const py = (a) => spawnSync('python3', a, { encoding: 'utf8' });
+// finish-signature.py needs Pillow. CI installs it (python3-pil) and the test FAILS there when it is missing;
+// on a local machine without Pillow it is skipped with a stated reason (M19-T1).
+const hasPillow = py(['-c', 'import PIL']).status === 0;
 
 test('signature plan: 6 distinct seeds, landscape, the word, inside the cap', () => {
   const calls = plan(args(['--signature']));
@@ -43,7 +46,7 @@ test('--run needs --out', () => {
   assert.throws(() => args(['--signature', '--run']));
 });
 
-test('finishing: transparent white strokes, cropped, contact sheet, pick', () => {
+test('finishing: transparent white strokes, cropped, contact sheet, pick', { skip: !hasPillow && process.env.CI !== 'true' && 'Python 3 with Pillow is not installed' }, () => {
   const work = tmp();
   const out = tmp();
   const brand = tmp();

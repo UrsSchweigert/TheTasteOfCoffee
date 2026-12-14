@@ -321,6 +321,10 @@ if wanted scripts; then
   step scripts . "node scripts/check-workflows.mjs"
   step scripts . "node scripts/check-licences.mjs contracts"
   step scripts . "scripts/check-no-free-text.sh"
+  step scripts . "scripts/check-no-sdks.sh"
+  # Secret scan (M19-T3): runs when gitleaks is installed (brew install gitleaks, or GITLEAKS_BIN); CI always runs it.
+  export GITLEAKS_OPTIONAL=1
+  step scripts . "scripts/ci/gitleaks.sh scan"
   step scripts . "node scripts/generate-ios-vocabulary.mjs --check"
   step scripts . "node scripts/generate-ios-api.mjs --check"
   step scripts . "node scripts/check-ios-strings.mjs"

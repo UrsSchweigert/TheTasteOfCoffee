@@ -337,6 +337,85 @@ export function checkWorkflow(text, { strict, readOnly = false, jobWrites = {}, 
   return findings;
 }
 
+/**
+ * Test files that deliberately run in no ci.yml step (M19-T2): relative path -> reason.
+ * Starts empty. A test that needs the Mac, for example, is listed here with its reason.
+ * @type {Record<string, string>}
+ */
+export const NOT_RUN_IN_CI = {};
+
+/** Every `scripts/*.test.mjs` and `scripts/ci/*.test.mjs` file, as repo-relative paths. */
+export function scriptTestFiles(repoRoot = root) {
+  const found = [];
+  for (const sub of ['scripts', 'scripts/ci']) {
+    const dir = join(repoRoot, sub);
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).sort()) if (f.endsWith('.test.mjs')) found.push(`${sub}/${f}`);
+  }
+  return found;
+}
+
+function globToRegExp(glob) {
+  const body = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]');
+  return new RegExp(`^${body}$`);
+}
+
+/**
+ * The path arguments of every `node --test` command in the given `run` scripts (options are
+ * skipped; `\` line continuations are joined). A glob argument is matched like the shell does.
+ */
+export function nodeTestArguments(runs) {
+  const args = [];
+  for (const run of runs) {
+    for (const rawLine of run.replace(/\\\r?\n/g, ' ').split('\n')) {
+      const line = stripComment(rawLine);
+      for (const raw of line.split(/&&|\|\||[;|]/)) {
+        // `node` must be the first word of the command (after VAR=value words and then/do/else):
+        // `echo node --test x` and a quoted text do not run anything.
+        const command = raw.trim().replace(/^(?:(?:then|do|else)\s+|[A-Za-z_][A-Za-z0-9_]*=\S*\s+)+/, '');
+        const m = /^node\s+(?:--[\w-]+(?:=\S+)?\s+)*--test\b(.*)$/.exec(command);
+        if (!m) continue;
+        for (const token of m[1].trim().split(/\s+/)) {
+          if (token && !token.startsWith('-')) args.push(token.replace(/^["']|["']$/g, ''));
+        }
+      }
+    }
+  }
+  return args;
+}
+
+/** The line without a shell comment: everything from an unquoted `#` at a word start. */
+export function stripComment(line) {
+  let quote = '';
+  for (let i = 0; i < line.length; i += 1) {
+    const c = line[i];
+    if (quote) {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '#' && (i === 0 || /\s/.test(line[i - 1]))) return line.slice(0, i);
+  }
+  return line;
+}
+
+/**
+ * The script test files that no step of the workflow runs and that are not in NOT_RUN_IN_CI.
+ * @param {string} workflowText the text of ci.yml
+ * @param {string[]} files repo-relative test file paths
+ */
+export function unrunTestFiles(workflowText, files, yaml = loadYaml(), notRun = NOT_RUN_IN_CI) {
+  const doc = yaml.parse(workflowText);
+  const runs = [];
+  for (const job of Object.values(isObject(doc?.jobs) ? doc.jobs : {})) {
+    if (job?.if === false || String(job?.if).trim() === 'false') continue;
+    for (const step of Array.isArray(job?.steps) ? job.steps : []) {
+      if (step?.if === false || String(step?.if).trim() === 'false') continue; // a step that never runs covers nothing
+      if (typeof step?.run === 'string') runs.push(step.run);
+    }
+  }
+  const patterns = nodeTestArguments(runs).map((a) => (a.includes('*') || a.includes('?') ? globToRegExp(a) : new RegExp(`^${a.replace(/[.+^${}()|[\]\\]/g, '\\$&')}$`)));
+  return files.filter((f) => !(f in notRun) && !patterns.some((re) => re.test(f)));
+}
+
 function main() {
   const dir = resolve(process.argv[2] ?? join(root, '.github', 'workflows'));
   const yaml = loadYaml();
@@ -347,6 +426,14 @@ function main() {
   for (const name of STRICT_FILES.keys()) {
     if (!files.includes(name)) {
       console.log(`check-workflows: FAILED. ${name} is missing from ${dir}`);
+      failed = true;
+    }
+  }
+
+  if (process.argv[2] === undefined && files.includes('ci.yml')) {
+    const unrun = unrunTestFiles(readFileSync(join(dir, 'ci.yml'), 'utf8'), scriptTestFiles(), yaml);
+    for (const f of unrun) {
+      console.log(`check-workflows: FAILED. ${f} is run by no step of ci.yml (run it there, or list it in NOT_RUN_IN_CI with a reason)`);
       failed = true;
     }
   }
