@@ -229,6 +229,10 @@ jobs:
       - name: Install
         working-directory: contracts
         run: npm ci
+      # The comment tools (scripts/compare-stripped-sources.mjs) parse with the TypeScript package of backend/.
+      - name: Install (backend, for the TypeScript parser of the comment tools)
+        working-directory: backend
+        run: npm ci
       # Secret scan (M19-T3, invariant 8): the open-source gitleaks CLI (MIT), pinned by version
       # and sha256 in scripts/ci/gitleaks.sh, run on this runner. Nothing is uploaded; the only
       # download is the release file from github.com. The gitleaks GitHub Action is not used: it

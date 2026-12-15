@@ -292,6 +292,11 @@
       "reason": "dependency install; local-check installs with its own `deps` helper when node_modules is stale"
     },
     {
+      "job": "contracts",
+      "name": "Install (backend, for the TypeScript parser of the comment tools)",
+      "reason": "dependency install; local-check installs backend dependencies for its own backend group"
+    },
+    {
       "job": "workflow-lint",
       "name": "Workflow tests",
       "reason": "the four test files run locally through the script-tests glob (node --test scripts/*.test.mjs)"
