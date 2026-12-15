@@ -157,6 +157,8 @@ export class ConditionTable {
   /** Called once before the next TransactWriteItems is evaluated: a place to let a concurrent write in. */
   public beforeTransaction: (() => void) | undefined;
   public gets = 0;
+  /** The next this-many TransactWriteItems are cancelled as `TransactionConflict` (a concurrent transaction on an item), writing nothing. */
+  public conflictNext = 0;
   /** The most items one Query reads before it answers with a LastEvaluatedKey (DynamoDB's 1 MB page); unlimited when undefined. */
   public pageSize: number | undefined;
   public queries = 0;
@@ -289,6 +291,10 @@ export class ConditionTable {
     const hook = this.beforeTransaction;
     this.beforeTransaction = undefined;
     hook?.();
+    if (this.conflictNext > 0) {
+      this.conflictNext -= 1;
+      throw new TransactionCanceledException({ message: 'cancelled', $metadata: {}, CancellationReasons: entries.map(() => ({ Code: 'TransactionConflict' })) });
+    }
     const staged = new Map<string, Doc>();
     const removed = new Set<string>();
     const codes = entries.map((entry): string => {

@@ -2,9 +2,10 @@
 // transaction, expiry, and the refusal of anything that is not a UUID or a route.
 import { describe, expect, it } from 'vitest';
 import { RecipeInputSchema } from '../../src/generated/contract.ts';
+import { BrewInputSchema } from '../../src/generated/contract.ts';
 import { CorruptItemError, IDEMPOTENCY_TTL_SECONDS, IdempotencyKeyTakenError, InvalidKeyError, Repository, idempotencyKey, userPk } from '../../src/repository/index.ts';
 import { verifiedUserId } from '../events.ts';
-import { validRecipeInput } from '../fixtures.ts';
+import { validBrewInput, validRecipeInput } from '../fixtures.ts';
 import { ConditionTable } from './condition-table.ts';
 
 const ALICE = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
@@ -67,5 +68,55 @@ describe('a create with a key', () => {
     const { repo, table } = setup();
     table.put({ ...idempotencyKey(ALICE, 'recipes', KEY), type: 'IDEMPOTENCY', bodyHash: 'nope', resultId: 'x', expires_at: NOW / 1000 + 100 });
     await expect(repo.getIdempotencyEntry(ALICE, 'recipes', KEY)).rejects.toBeInstanceOf(CorruptItemError);
+  });
+});
+
+describe('a live key already stored: every create maps it to "key taken", never to exists or a 500', () => {
+  const BEAN = '01JDQ8Z6V3W4X5Y6Z7A8B9C0A1';
+  const COFFEE = '01JDQ8Z6V3W4X5Y6Z7A8B9C0C2';
+  const write = (route: 'beans' | 'shelf' | 'brews'): { route: typeof route; key: string; bodyHash: string } => ({ route, key: KEY, bodyHash: HASH });
+
+  function withLiveKey(route: 'beans' | 'shelf' | 'brews'): { repo: Repository; table: ConditionTable } {
+    const { repo, table } = setup();
+    table.put({ pk: `BEAN#${BEAN}`, sk: 'META', beanId: BEAN, status: 'verified' });
+    table.put({ ...idempotencyKey(ALICE, route, KEY), type: 'IDEMPOTENCY', bodyHash: HASH, resultId: 'first', expires_at: NOW / 1000 + 100 });
+    return { repo, table };
+  }
+  const shelfInput = { vocabulary_version: 1, bean_id: BEAN, purchase_date: '2026-11-20' };
+
+  it('a shelf entry', async () => {
+    const { repo, table } = withLiveKey('shelf');
+    await expect(repo.createShelfEntry(ALICE, shelfInput, write('shelf'))).rejects.toBeInstanceOf(IdempotencyKeyTakenError);
+    expect([...table.items.keys()].some((id) => id.includes('SHELF#'))).toBe(false);
+  });
+
+  it('a brew, unrated and rated (the key is one index later)', async () => {
+    for (const rated of [false, true]) {
+      const { repo, table } = withLiveKey('brews');
+      const entry = await repo.createShelfEntry(ALICE, shelfInput);
+      const { rating, ...rest } = validBrewInput();
+      const input = BrewInputSchema.parse({ ...rest, shelf_entry_id: entry.shelf_entry_id, ...(rated ? { rating } : {}) });
+      await expect(repo.createBrew(ALICE, input, write('brews'))).rejects.toBeInstanceOf(IdempotencyKeyTakenError);
+      expect([...table.items.keys()].some((id) => id.includes('BREW#'))).toBe(false);
+    }
+  });
+
+  it('a bean, plain and from a catalogue coffee', async () => {
+    const plain = withLiveKey('beans');
+    await expect(plain.repo.createBean({ vocabularyVersion: 1, openFoodFactsMatch: false, pickedAttributes: {} }, ALICE, write('beans'))).rejects.toBeInstanceOf(IdempotencyKeyTakenError);
+    const catalogue = withLiveKey('beans');
+    await expect(
+      catalogue.repo.createBean(
+        {
+          vocabularyVersion: 1,
+          openFoodFactsMatch: false,
+          pickedAttributes: {},
+          catalogueCoffee: { catalogueCoffeeId: COFFEE, roasterId: BEAN, keptRecord: { pk: `CDB#KEPT#${COFFEE}`, sk: 'KEPT' } },
+        },
+        ALICE,
+        write('beans'),
+      ),
+    ).rejects.toBeInstanceOf(IdempotencyKeyTakenError);
+    expect([...catalogue.table.items.keys()].some((id) => id.includes('CATCOFFEE#') || id.includes('CDB#'))).toBe(false);
   });
 });

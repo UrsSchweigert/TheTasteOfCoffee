@@ -16,10 +16,10 @@ import type { QueryCommandInput } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
-import { CorruptItemError, InvalidCursorError, InvalidValuesError } from './errors.ts';
+import { AccountDeletedError, CorruptItemError, InvalidCursorError, InvalidValuesError } from './errors.ts';
 import { idempotencyKey, parseSyncDeletedSortKey, syncDeletedKey, syncDeletedPrefix, syncMarkerKey, userPk, utcOf } from './keys.ts';
 import type { IdempotentRoute, SyncList } from './keys.ts';
-import { epochSeconds, getItem, limitOf } from './repository-core.ts';
+import { epochSeconds, failedConditions, getItem, limitOf, transactAs } from './repository-core.ts';
 import type { RepoContext, TransactItems } from './repository-core.ts';
 import { LastKey } from './repository-schemas.ts';
 import {
@@ -124,7 +124,14 @@ export async function listChanges<T>(
     const marker = await getItem(ctx, syncMarkerKey(user, list));
     const parsed = marker === undefined ? undefined : Marker.safeParse(marker);
     if (parsed !== undefined && !parsed.success) throw new CorruptItemError('stored change marker does not match its schema');
-    if (parsed?.data !== undefined && parsed.data.lastChangeAt < utcOf(new Date(Math.max(0, since - SYNC_MARKER_SLACK_MS)))) {
+    if (parsed === undefined) {
+      // No marker: an account that never wrote since the markers exist, or a deleted account that came back with the same user id and
+      // an old cursor. Its deletions cannot be known, so the app pulls in full. The marker is made now (never overwritten), so the next
+      // cursor, made after it, converges: one more read of the list, then the one-read answer.
+      await putMarkerIfAbsent(ctx, user, list);
+      return { items: [], deletedIds: [], fullResync: true };
+    }
+    if (parsed.data.lastChangeAt < utcOf(new Date(Math.max(0, since - SYNC_MARKER_SLACK_MS)))) {
       return { items: [], deletedIds: [], stamp: since };
     }
   }
@@ -155,6 +162,24 @@ export async function listChanges<T>(
   }
   const items = await changedItems(ctx, pk, itemPrefix, isItemSortKey, toRecord, limit, since, after);
   return { ...items, deletedIds, stamp };
+}
+
+async function putMarkerIfAbsent(ctx: RepoContext, user: UserId, list: SyncList): Promise<void> {
+  try {
+    // With the tombstone check, so a deleted account gets nothing written back into its emptied partition.
+    await transactAs(ctx, user, [
+      {
+        Put: {
+          TableName: ctx.table,
+          Item: { ...syncMarkerKey(user, list), type: ITEM_TYPE.syncMarker, lastChangeAt: utcOf(ctx.now()) },
+          ConditionExpression: 'attribute_not_exists(pk)',
+        },
+      },
+    ]);
+  } catch (error) {
+    // Already there (a write made it first), or the account is deleted: either way nothing to do.
+    if (!(error instanceof AccountDeletedError) && !(failedConditions(error)?.length)) throw error;
+  }
 }
 
 /** The items phase: newest first; with `since` only items changed at or after it (an item with no `updatedAt` counts as changed). */

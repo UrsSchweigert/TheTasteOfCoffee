@@ -204,6 +204,28 @@ describe('GET with updated_since (M19-T60)', () => {
     expect(bob).toBeDefined();
   });
 
+  it('a page cursor of one mode with the other mode is 400: a full pull with updated_since, an incremental one without, or with another time', async () => {
+    const { call, clock } = setup();
+    for (let i = 0; i < 3; i += 1) await call('POST', '/recipes', { json: recipeBody() });
+    clock.ms += 10 * MINUTE;
+    const full = (await call('GET', '/recipes', { query: 'limit=1' })).body as Page;
+    const since = full.sync_cursor ?? '';
+    clock.ms += 10 * MINUTE;
+    await call('POST', '/recipes', { json: recipeBody() });
+    await call('POST', '/recipes', { json: recipeBody() });
+    clock.ms += MINUTE;
+    const incremental = (await call('GET', '/recipes', { query: `updated_since=${since}&limit=1` })).body as Page;
+    expect(incremental.next_cursor).toBeDefined();
+    expect(full.next_cursor).toBeDefined();
+    expect((await call('GET', '/recipes', { query: `cursor=${full.next_cursor ?? ''}&updated_since=${since}` })).status).toBe(400);
+    expect((await call('GET', '/recipes', { query: `cursor=${incremental.next_cursor ?? ''}` })).status).toBe(400);
+    const other = ((await call('GET', '/recipes')).body as Page).sync_cursor ?? '';
+    expect((await call('GET', '/recipes', { query: `cursor=${incremental.next_cursor ?? ''}&updated_since=${other}` })).status).toBe(400);
+    // Each in its own mode still works.
+    expect((await call('GET', '/recipes', { query: `cursor=${full.next_cursor ?? ''}` })).status).toBe(200);
+    expect((await call('GET', '/recipes', { query: `cursor=${incremental.next_cursor ?? ''}&updated_since=${since}` })).status).toBe(200);
+  });
+
   it('malformed updated_since queries and unknown query names are 400', async () => {
     const { call } = setup();
     expect((await call('GET', '/shelf', { query: 'updated_since=' })).status).toBe(400);
@@ -320,6 +342,30 @@ describe('Idempotency-Key (M19-T63)', () => {
     expect(replies.map((reply) => reply.status).sort()).toEqual([200, 200, 201]);
     expect(new Set(replies.map((reply) => (reply.body as { recipe_id: string }).recipe_id)).size).toBe(1);
     expect(idsOf((await call('GET', '/recipes')).body as Page)).toHaveLength(1);
+  });
+
+  it('a parallel repeat whose transaction is cancelled by a conflict is repeated by the router, finds the key taken, and answers 200', async () => {
+    const { call, table } = setup();
+    table.conflictNext = 1;
+    const replies = await Promise.all([
+      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) }),
+      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) }),
+    ]);
+    expect(replies.map((reply) => reply.status).sort()).toEqual([200, 201]);
+    expect(new Set(replies.map((reply) => (reply.body as { recipe_id: string }).recipe_id)).size).toBe(1);
+    expect(idsOf((await call('GET', '/recipes')).body as Page)).toHaveLength(1);
+  });
+
+  it('a stored key that names a live record on another create path is a replay on shelf and brew too (key taken, not exists)', async () => {
+    const { call, table } = setup();
+    const entry = ((await call('POST', '/shelf', { json: shelfBody(), headers: keyHeader(KEY) })).body as { shelf_entry_id: string }).shelf_entry_id;
+    table.conflictNext = 1;
+    const brews = await Promise.all([
+      call('POST', '/brews', { json: brewBody(entry), headers: keyHeader(KEY2) }),
+      call('POST', '/brews', { json: brewBody(entry), headers: keyHeader(KEY2) }),
+    ]);
+    expect(brews.map((reply) => reply.status).sort()).toEqual([200, 201]);
+    expect(idsOf((await call('GET', '/brews')).body as Page)).toHaveLength(1);
   });
 
   it('a concurrent create with the same key and another body: one wins, the other is 409', async () => {

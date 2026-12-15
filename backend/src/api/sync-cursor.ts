@@ -28,3 +28,28 @@ export function readSyncTime(inner: string): number | undefined {
   const read = readTimeToken(inner);
   return read?.rest === '' ? read.ms : undefined;
 }
+
+/**
+ * The page cursor's inner part: the time of the pull, the mode (`F` a full pull; `S` an incremental one, then the `updated_since`
+ * time it was made for) and the position. A page cursor of one mode sent with the other mode's query is refused, so the position
+ * (deletions or items, filtered or not) is never read in the wrong mode.
+ */
+export function pageInner(stamp: number, since: number | undefined, position: string): string {
+  return `${timeToken(stamp)}${since === undefined ? 'F' : `S${timeToken(since)}`}${position}`;
+}
+
+export interface PageInner {
+  readonly stamp: number;
+  readonly since: number | undefined;
+  readonly position: string;
+}
+
+export function readPageInner(inner: string): PageInner | undefined {
+  const time = readTimeToken(inner);
+  if (time === undefined) return undefined;
+  const mode = time.rest.charAt(0);
+  if (mode === 'F') return { stamp: time.ms, since: undefined, position: time.rest.slice(1) };
+  if (mode !== 'S') return undefined;
+  const since = readTimeToken(time.rest.slice(1));
+  return since === undefined ? undefined : { stamp: time.ms, since: since.ms, position: since.rest };
+}

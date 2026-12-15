@@ -3,7 +3,7 @@
 import { IdSchema } from '../../generated/contract.ts';
 import { empty, hasNoBody, json, parseBody, parseLimit, parseQuery } from '../http.ts';
 import { idempotencyKeyOf, idempotently } from '../idempotency.ts';
-import { readSyncTime, readTimeToken, timeToken } from '../sync-cursor.ts';
+import { pageInner, readPageInner, readSyncTime, timeToken } from '../sync-cursor.ts';
 import type { ApiEvent } from '../http.ts';
 import type { Resource } from '../resources.ts';
 import { BAD_REQUEST, attempt, jitteredDelay, outcomeOf, run } from './kit.ts';
@@ -42,17 +42,17 @@ export function routesOf<I extends { vocabulary_version: number }, O>(resource: 
         // The page cursor: the time of this pull, then the position (made by the repository).
         const given = query.get('cursor');
         const inner = given === undefined ? undefined : signer.verify(resource.collection, user, given);
-        const read = inner === undefined ? undefined : readTimeToken(inner);
-        if (given !== undefined && read === undefined) return { result: empty(400), error: 'InvalidCursorError' };
+        const read = inner === undefined ? undefined : readPageInner(inner);
+        if (given !== undefined && (read === undefined || read.since !== since)) return { result: empty(400), error: 'InvalidCursorError' };
         return run(async () => {
           const change = await resource.changes(deps.store, user, {
             limit,
             ...(since === undefined ? {} : { since }),
-            ...(read === undefined ? {} : { stamp: read.ms, cursor: read.rest }),
+            ...(read === undefined ? {} : { stamp: read.stamp, cursor: read.position }),
           });
           if (change.fullResync === true) return json(200, { items: [], full_resync: true });
           const stamp = change.stamp ?? 0;
-          const next = change.nextCursor === undefined ? {} : { next_cursor: signer.sign(resource.collection, user, `${timeToken(stamp)}${change.nextCursor}`) };
+          const next = change.nextCursor === undefined ? {} : { next_cursor: signer.sign(resource.collection, user, pageInner(stamp, since, change.nextCursor)) };
           return json(200, {
             items: change.items,
             ...next,

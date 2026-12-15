@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { LIMIT_QUERY, ROASTER_LIMIT_QUERY } from '../../src/api/http.ts';
 import { PUBLIC_ROUTES, ROUTES } from '../../src/api/router.ts';
-import { timeToken } from '../../src/api/sync-cursor.ts';
+import { pageInner } from '../../src/api/sync-cursor.ts';
 import { BeanSchema, BrewPageSchema, BrewSchema, RecipePageSchema, RecipeSchema, ShelfEntryPageSchema, ShelfEntrySchema } from '../../src/generated/contract.ts';
 import { WriteConflictError, encodeCursor } from '../../src/repository/index.ts';
 import { OPENAPI_FILE, parseOpenApi } from '../../scripts/codegen/paths.ts';
@@ -484,7 +484,7 @@ describe('lists and signed cursors', () => {
   it('a cursor signed with another key is 400', async () => {
     const { h } = await filled(3);
     // A page cursor holds the time of its pull (8 characters), then the position `I` + the sort key (M19-T60).
-    const inner = `${timeToken(Date.UTC(2026, 11, 15))}I${encodeCursor(`RECIPE#${ID}`)}`;
+    const inner = pageInner(Date.UTC(2026, 11, 15), undefined, `I${encodeCursor(`RECIPE#${ID}`)}`);
     const other = testSigner().sign('recipes', verifiedUserId(ALICE_SUB), inner);
     expect((await pageOf(h, `cursor=${other}`)).status).toBe(400);
     const own = h.signer.sign('recipes', verifiedUserId(ALICE_SUB), inner);

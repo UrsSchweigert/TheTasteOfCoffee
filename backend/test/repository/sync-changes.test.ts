@@ -282,13 +282,31 @@ describe('shelf and brews', () => {
     expect(table.keys(userPk(ALICE)).some((key) => key.includes('SYNC_DELETED#'))).toBe(false);
   });
 
-  it('an account from before the marker (no marker item) counts as changed and is read', async () => {
+  it('with a cursor and no marker (an account from before the markers, or a deleted one that came back) the answer is full_resync, and the marker is made so the next cursor converges', async () => {
     const { repo, table, at } = setup();
     const entry = await repo.createShelfEntry(ALICE, shelfValues);
     table.items.delete(`${userPk(ALICE)}\u0000SYNC#shelf`);
     at(60);
     const page = await repo.listShelfChanges(ALICE, { since: START - MINUTE });
-    expect(page.items.map((item) => item.shelf_entry_id)).toEqual([entry.shelf_entry_id]);
+    expect(page).toEqual({ items: [], deletedIds: [], fullResync: true });
+    expect(table.get(userPk(ALICE), 'SYNC#shelf')).toMatchObject({ type: 'SYNC_MARKER', lastChangeAt: new Date(START + 60 * MINUTE).toISOString() });
+    // The full pull that follows, then the incremental pull after it: the list is read once more, then one read.
+    const full = await repo.listShelfChanges(ALICE, {});
+    expect(full.items.map((item) => item.shelf_entry_id)).toEqual([entry.shelf_entry_id]);
+    at(70);
+    const next = await repo.listShelfChanges(ALICE, { since: full.stamp ?? 0 });
+    expect(next.fullResync).toBeUndefined();
+    at(100);
+    const reads = table.queries;
+    expect(await repo.listShelfChanges(ALICE, { since: next.stamp ?? 0 })).toMatchObject({ items: [], deletedIds: [] });
+    expect(table.queries).toBe(reads);
+  });
+
+  it('a deleted account gets no marker written back by a read', async () => {
+    const { repo, table } = setup();
+    await repo.markAccountDeleted(ALICE);
+    expect((await repo.listShelfChanges(ALICE, { since: START - MINUTE })).fullResync).toBe(true);
+    expect(table.get(userPk(ALICE), 'SYNC#shelf')).toBeUndefined();
   });
 });
 
