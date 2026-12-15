@@ -111,9 +111,9 @@ enum PrivateNoteRules {
     }
 }
 
-extension CupmarkSchemaV8 {
-    /// One private note (schema version 8, M4-T19, ADR 0044). It names its subject by kind and
-    /// key, not by a relationship, so the models of version 7 keep their hashes. It holds no
+extension CupmarkSchemaV13 {
+    /// One private note (added in schema version 8, M4-T19, ADR 0044). It names its subject by kind and
+    /// key, not by a relationship, so no other model has to change for it. It holds no
     /// name, address or position of a place: only the identifier, as `subjectKey`.
     @Model
     final class PrivateNote {

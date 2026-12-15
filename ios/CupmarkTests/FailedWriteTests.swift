@@ -488,7 +488,7 @@ final class FailedWriteTests: XCTestCase {
             let schema = AccountStore.schema
             let url = directory.appending(path: fileName, directoryHint: .notDirectory)
             let configuration = ModelConfiguration("FailedWriteTests", schema: schema, url: url, allowsSave: allowsSave, cloudKitDatabase: .none)
-            return AccountStore(container: try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration))
+            return AccountStore(container: try ModelContainer(for: schema, configurations: configuration))
         }
 
         var entryID = UUID()

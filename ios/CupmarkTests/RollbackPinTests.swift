@@ -782,7 +782,7 @@ final class RollbackPinTests: XCTestCase {
         let schema = AccountStore.schema
         let url = directory.appending(path: "account.store", directoryHint: .notDirectory)
         let configuration = ModelConfiguration("RollbackPinTests", schema: schema, url: url, allowsSave: allowsSave, cloudKitDatabase: .none)
-        return try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration)
+        return try ModelContainer(for: schema, configurations: configuration)
     }
 
     /// Spins the run loop for up to 5 s while `isAlive` holds; true once it no longer does.

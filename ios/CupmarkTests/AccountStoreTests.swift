@@ -7,80 +7,21 @@ import XCTest
 final class AccountStoreTests: XCTestCase {
     // MARK: - Schema
 
-    func testTheSchemaIsAtVersion13WithLightweightStagesFromVersions1To12() {
-        XCTAssertEqual(CupmarkSchemaV1.versionIdentifier, Schema.Version(1, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV2.versionIdentifier, Schema.Version(2, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV3.versionIdentifier, Schema.Version(3, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV4.versionIdentifier, Schema.Version(4, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV5.versionIdentifier, Schema.Version(5, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV6.versionIdentifier, Schema.Version(6, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV7.versionIdentifier, Schema.Version(7, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV8.versionIdentifier, Schema.Version(8, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV9.versionIdentifier, Schema.Version(9, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV10.versionIdentifier, Schema.Version(10, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV11.versionIdentifier, Schema.Version(11, 0, 0))
-        XCTAssertEqual(CupmarkSchemaV12.versionIdentifier, Schema.Version(12, 0, 0))
+    /// One baseline (M19-T83): version 13, the twelve models of the app, no migration plan.
+    func testTheSchemaIsTheOneBaselineAtVersion13() {
         XCTAssertEqual(CupmarkSchemaV13.versionIdentifier, Schema.Version(13, 0, 0))
-        XCTAssertEqual(CupmarkMigrationPlan.schemas.count, 13)
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.first == CupmarkSchemaV1.self)
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.last == CupmarkSchemaV13.self)
-        XCTAssertEqual(CupmarkMigrationPlan.stages.count, 12)
-        // The app opens stores with the newest version's entities.
         XCTAssertEqual(
             Set(AccountStore.schema.entities.map(\.name)),
             Set(CupmarkSchemaV13.models.map { model in String(describing: model) })
         )
-        let names = Set(CupmarkSchemaV1.models.map { model in String(describing: model) })
-        // `OutboxOperation` joined version 1 before any release (M2-T16, ADR 0025).
-        XCTAssertEqual(names, ["StoredBean", "StoredShelfEntry", "StoredBrew", "StoredRecipe", "StoredProfile", "OutboxOperation"])
-        // Version 2 (M2-T25) keeps every model of version 1 and adds the label photo queue.
-        let second = Set(CupmarkSchemaV2.models.map { model in String(describing: model) })
-        XCTAssertEqual(second, names.union(["QueuedLabelPhoto"]))
-        // Version 3 (M2-T26) has the same entities; brews and recipes gain the grinder columns.
-        let third = Set(CupmarkSchemaV3.models.map { model in String(describing: model) })
-        XCTAssertEqual(third, second)
-        // Version 4 (M2-T42) keeps every model of version 3 and adds the brew photo.
-        let fourth = Set(CupmarkSchemaV4.models.map { model in String(describing: model) })
-        XCTAssertEqual(fourth, third.union(["StoredBrewPhoto"]))
-        XCTAssertEqual(CupmarkSchemaV4.models.count, CupmarkSchemaV3.models.count + 1)
-        // Version 5 (M2-T67, ADR 0038) has the same entities; shelf entries gain `finished`.
-        let fifth = Set(CupmarkSchemaV5.models.map { model in String(describing: model) })
-        XCTAssertEqual(fifth, fourth)
-        XCTAssertEqual(CupmarkSchemaV5.models.count, CupmarkSchemaV4.models.count)
-        // Version 6 (M2-T78, ADR 0041) has the same entities; shelf entries gain `position`.
-        let sixth = Set(CupmarkSchemaV6.models.map { model in String(describing: model) })
-        XCTAssertEqual(sixth, fifth)
-        XCTAssertEqual(CupmarkSchemaV6.models.count, CupmarkSchemaV5.models.count)
-        // Version 7 (M2-T104, ADR 0052) has the same entities; shelf entries gain the bag's own
-        // bean characteristics.
-        let seventh = Set(CupmarkSchemaV7.models.map { model in String(describing: model) })
-        XCTAssertEqual(seventh, sixth)
-        XCTAssertEqual(CupmarkSchemaV7.models.count, CupmarkSchemaV6.models.count)
-        // Version 8 (M4-T19, ADR 0044) keeps every model of version 7 and adds the private note.
-        let eighth = Set(CupmarkSchemaV8.models.map { model in String(describing: model) })
-        XCTAssertEqual(eighth, seventh.union(["PrivateNote"]))
-        // Version 9 (M2-T128, ADR 0058) keeps every model of version 8 and adds the bag texts.
-        let ninth = Set(CupmarkSchemaV9.models.map { model in String(describing: model) })
-        XCTAssertEqual(ninth, eighth.union(["OwnBagText"]))
-        XCTAssertEqual(CupmarkSchemaV9.models.count, CupmarkSchemaV8.models.count + 1)
-        // Version 10 (M7-T26, ADR 0067) has the same entities; beans gain their catalogue coffee.
-        let tenth = Set(CupmarkSchemaV10.models.map { model in String(describing: model) })
-        XCTAssertEqual(tenth, ninth)
-        XCTAssertEqual(CupmarkSchemaV10.models.count, CupmarkSchemaV9.models.count)
-        // Version 11 (M9-T4, ADR 0071) has the same entities; brews and recipes gain the machine
-        // wheels (`MachineSettingsStoreTests` checks the columns).
-        let eleventh = Set(CupmarkSchemaV11.models.map { model in String(describing: model) })
-        XCTAssertEqual(eleventh, tenth)
-        XCTAssertEqual(CupmarkSchemaV11.models.count, CupmarkSchemaV10.models.count)
-        // Version 12 (M7-T144, ADR 0091) keeps every model of version 11 and adds the local-only mark.
-        let twelfth = Set(CupmarkSchemaV12.models.map { model in String(describing: model) })
-        XCTAssertEqual(twelfth, eleventh.union(["LocalOnlyMark"]))
-        XCTAssertEqual(CupmarkSchemaV12.models.count, CupmarkSchemaV11.models.count + 1)
-        // Version 13 (M19-T61, M19-T64, ADR 0101) keeps every model of version 12 and adds the sync cursor; the outbox
-        // gains its idempotency key.
-        let current = Set(CupmarkSchemaV13.models.map { model in String(describing: model) })
-        XCTAssertEqual(current, twelfth.union(["StoredSyncCursor"]))
-        XCTAssertEqual(CupmarkSchemaV13.models.count, CupmarkSchemaV12.models.count + 1)
+        XCTAssertEqual(
+            Set(CupmarkSchemaV13.models.map { model in String(describing: model) }),
+            [
+                "StoredBean", "StoredShelfEntry", "StoredBrew", "StoredRecipe", "StoredProfile", "OutboxOperation",
+                "QueuedLabelPhoto", "StoredBrewPhoto", "PrivateNote", "OwnBagText", "LocalOnlyMark", "StoredSyncCursor",
+            ]
+        )
+        XCTAssertEqual(CupmarkSchemaV13.models.count, 12)
         let outbox = AccountStore.schema.entities.first { entity in entity.name == "OutboxOperation" }
         XCTAssertTrue(outbox?.attributes.contains { attribute in attribute.name == "idempotencyKey" } ?? false)
         let bean = AccountStore.schema.entities.first { entity in entity.name == "StoredBean" }
@@ -88,7 +29,6 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertTrue(beanAttributes.isSuperset(of: ["catalogueCoffeeID", "catalogueCoffeeName", "catalogueCoffeeURL"]))
         // Nothing of the roaster is a column (it is held for the session only).
         XCTAssertFalse(beanAttributes.contains { name in name.lowercased().contains("roaster") })
-        XCTAssertEqual(CupmarkSchemaV8.models.count, CupmarkSchemaV7.models.count + 1)
         let shelfEntry = AccountStore.schema.entities.first { entity in entity.name == "StoredShelfEntry" }
         XCTAssertTrue(shelfEntry?.attributes.contains { attribute in attribute.name == "finished" } ?? false)
         XCTAssertTrue(shelfEntry?.attributes.contains { attribute in attribute.name == "position" } ?? false)

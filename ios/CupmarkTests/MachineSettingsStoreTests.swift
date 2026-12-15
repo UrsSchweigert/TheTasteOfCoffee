@@ -2,8 +2,8 @@ import SwiftData
 import XCTest
 @testable import Cupmark
 
-/// The machine wheels in the local store and the sync (M9-T4, ADR 0071): store schema 11, the
-/// migration of a real store of schema 10, what the outbox sends and the pull reads, and that
+/// The machine wheels in the local store and the sync (M9-T4, ADR 0071): the two columns, the
+/// migration of a real store of schema 10 to the baseline (M19-T83), what the outbox sends and the pull reads, and that
 /// the sync stays idempotent and survives the end of the app.
 ///
 /// `Fixtures/schema10-build.store` is real old data: it was written by the app at commit 22c5f11
@@ -122,28 +122,11 @@ final class MachineSettingsStoreTests: XCTestCase {
 
     // MARK: - The schema
 
-    func testTheSchemaIsAtVersion11AndBrewsAndRecipesHaveTheTwoWheelColumns() throws {
-        XCTAssertEqual(CupmarkSchemaV11.versionIdentifier, Schema.Version(11, 0, 0))
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.contains { schema in schema == CupmarkSchemaV11.self })
-        XCTAssertEqual(CupmarkMigrationPlan.stages.count, CupmarkMigrationPlan.schemas.count - 1)
-        // The same entities as version 10: only columns are new.
-        XCTAssertEqual(
-            Set(CupmarkSchemaV11.models.map { model in String(describing: model) }),
-            Set(CupmarkSchemaV10.models.map { model in String(describing: model) })
-        )
-        XCTAssertEqual(CupmarkSchemaV11.models.count, CupmarkSchemaV10.models.count)
+    func testBrewsAndRecipesHaveTheTwoWheelColumns() throws {
         let wheelColumns: Set<String> = ["machineStrengthID", "machineAmountID"]
         for name in ["StoredBrew", "StoredRecipe"] {
             let current = AccountStore.schema.entities.first { entity in entity.name == name }
             XCTAssertTrue(Set(current?.attributes.map(\.name) ?? []).isSuperset(of: wheelColumns), name)
-            let before = Schema(versionedSchema: CupmarkSchemaV10.self).entities.first { entity in entity.name == name }
-            XCTAssertTrue(Set(before?.attributes.map(\.name) ?? []).isDisjoint(with: wheelColumns), "\(name) of version 10")
-            // Nothing else changed in the two entities: the stage is two added optional columns.
-            XCTAssertEqual(
-                Set(current?.attributes.map(\.name) ?? []).subtracting(wheelColumns),
-                Set(before?.attributes.map(\.name) ?? []),
-                name
-            )
         }
     }
 

@@ -16,8 +16,8 @@ enum LocalOnlyTag: String, CaseIterable, Sendable {
     case testData = "test_data"
 }
 
-extension CupmarkSchemaV12 {
-    /// The flag of one local-only item (schema version 12).
+extension CupmarkSchemaV13 {
+    /// The flag of one local-only item (added in schema version 12).
     @Model
     final class LocalOnlyMark {
         /// The `localID` of the flagged item (`StoredBean`, `StoredShelfEntry` or `StoredBrew`).

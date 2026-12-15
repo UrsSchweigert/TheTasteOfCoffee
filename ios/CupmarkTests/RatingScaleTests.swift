@@ -6,7 +6,7 @@ import XCTest
 /// scale of every published version, the one conversion against the contract's cases, the
 /// check that a rating is on the scale of the version it is stored and sent with, the writes
 /// that may raise a brew's version, the pull, and pending writes made before an update (also
-/// offline, across a restart, and from every earlier store schema).
+/// offline, across a restart, and of every earlier vocabulary version).
 ///
 /// The versions are named, not derived: the contract's cases name them too. v5 rates 1 to 10,
 /// v6 1 to 5 (the first change of scale). The app bundled v5 until M2-T140 and bundles v6 since;
@@ -536,9 +536,9 @@ final class RatingScaleTests: XCTestCase {
         XCTAssertTrue(try store.outboxOperations().isEmpty)
     }
 
-    // MARK: - Every earlier store schema
+    // MARK: - Every earlier vocabulary version
 
-    /// What every old store gets: a synced bean and shelf entry, a rated brew waiting for its
+    /// What every stored copy gets: a synced bean and shelf entry, a rated brew waiting for its
     /// create and a rated, synced brew waiting for its update, both of vocabulary `version`.
     private struct OldStoreSeed {
         let beanServerID: String
@@ -553,7 +553,10 @@ final class RatingScaleTests: XCTestCase {
         let updatedRating: Data
     }
 
-    private func writeOldStore(_ schema: Schema, account: AccountID, folder: URL, write: (ModelContext) throws -> Void) throws {
+    /// A store file written with the schema (the baseline, M19-T83) and items of the vocabulary version the seed names,
+    /// as a build that bundled that version left them.
+    private func seedOldStore(_ seed: OldStoreSeed, account: AccountID, folder: URL) throws {
+        let schema = AccountStore.schema
         let configuration = ModelConfiguration(
             try StoreLocation.fileStem(for: account),
             schema: schema,
@@ -564,142 +567,40 @@ final class RatingScaleTests: XCTestCase {
         let container = try ModelContainer(for: schema, configurations: configuration)
         let context = ModelContext(container)
         context.autosaveEnabled = false
-        try write(context)
+        let bean = StoredBean(serverID: seed.beanServerID, vocabularyVersion: seed.version)
+        bean.syncStateRaw = SyncState.synced.rawValue
+        let entry = StoredShelfEntry(serverID: seed.entryServerID, vocabularyVersion: seed.version, purchaseDate: seed.purchaseDate)
+        entry.syncStateRaw = SyncState.synced.rawValue
+        let first = StoredBrew(localID: seed.createdID, vocabularyVersion: seed.version, brewedAtMilliseconds: 1_000, methodID: seed.methodID)
+        first.ratingData = seed.createdRating
+        first.syncStateRaw = SyncState.pendingCreate.rawValue
+        let second = StoredBrew(localID: seed.updatedID, serverID: seed.updatedServerID, vocabularyVersion: seed.version, brewedAtMilliseconds: 2_000, methodID: seed.methodID)
+        second.ratingData = seed.updatedRating
+        second.syncStateRaw = SyncState.pendingUpdate.rawValue
+        for model in [bean, entry, first, second] as [any PersistentModel] {
+            context.insert(model)
+        }
+        entry.bean = bean
+        first.shelfEntry = entry
+        second.shelfEntry = entry
+        context.insert(OutboxOperation(sequence: 1, resourceRaw: "brew", actionRaw: "create", localID: seed.createdID))
+        context.insert(OutboxOperation(sequence: 2, resourceRaw: "brew", actionRaw: "update", localID: seed.updatedID))
         try context.save()
     }
 
-    private func outbox(_ context: ModelContext, _ seed: OldStoreSeed) {
-        context.insert(CupmarkSchemaV1.OutboxOperation(sequence: 1, resourceRaw: "brew", actionRaw: "create", localID: seed.createdID))
-        context.insert(CupmarkSchemaV1.OutboxOperation(sequence: 2, resourceRaw: "brew", actionRaw: "update", localID: seed.updatedID))
-    }
-
-    private func seedOldStore(schemaVersion: Int, _ seed: OldStoreSeed, account: AccountID, folder: URL) throws {
-        let created = SyncState.pendingCreate.rawValue
-        let updated = SyncState.pendingUpdate.rawValue
-        let synced = SyncState.synced.rawValue
-        switch schemaVersion {
-        case 1, 2:
-            let schema = schemaVersion == 1 ? Schema(versionedSchema: CupmarkSchemaV1.self) : Schema(versionedSchema: CupmarkSchemaV2.self)
-            try writeOldStore(schema, account: account, folder: folder) { context in
-                let bean = CupmarkSchemaV1.StoredBean(serverID: seed.beanServerID, vocabularyVersion: seed.version)
-                bean.syncStateRaw = synced
-                let entry = CupmarkSchemaV1.StoredShelfEntry(serverID: seed.entryServerID, vocabularyVersion: seed.version, purchaseDate: seed.purchaseDate)
-                entry.syncStateRaw = synced
-                let first = CupmarkSchemaV1.StoredBrew(localID: seed.createdID, vocabularyVersion: seed.version, brewedAtMilliseconds: 1_000, methodID: seed.methodID)
-                first.ratingData = seed.createdRating
-                first.syncStateRaw = created
-                let second = CupmarkSchemaV1.StoredBrew(localID: seed.updatedID, serverID: seed.updatedServerID, vocabularyVersion: seed.version, brewedAtMilliseconds: 2_000, methodID: seed.methodID)
-                second.ratingData = seed.updatedRating
-                second.syncStateRaw = updated
-                for model in [bean, entry, first, second] as [any PersistentModel] {
-                    context.insert(model)
-                }
-                entry.bean = bean
-                first.shelfEntry = entry
-                second.shelfEntry = entry
-                outbox(context, seed)
-            }
-        case 3, 4:
-            let schema = schemaVersion == 3 ? Schema(versionedSchema: CupmarkSchemaV3.self) : Schema(versionedSchema: CupmarkSchemaV4.self)
-            try writeOldStore(schema, account: account, folder: folder) { context in
-                let bean = CupmarkSchemaV3.StoredBean(serverID: seed.beanServerID, vocabularyVersion: seed.version)
-                bean.syncStateRaw = synced
-                let entry = CupmarkSchemaV3.StoredShelfEntry(serverID: seed.entryServerID, vocabularyVersion: seed.version, purchaseDate: seed.purchaseDate)
-                entry.syncStateRaw = synced
-                let first = CupmarkSchemaV3.StoredBrew(localID: seed.createdID, vocabularyVersion: seed.version, brewedAtMilliseconds: 1_000, methodID: seed.methodID)
-                first.ratingData = seed.createdRating
-                first.syncStateRaw = created
-                let second = CupmarkSchemaV3.StoredBrew(localID: seed.updatedID, serverID: seed.updatedServerID, vocabularyVersion: seed.version, brewedAtMilliseconds: 2_000, methodID: seed.methodID)
-                second.ratingData = seed.updatedRating
-                second.syncStateRaw = updated
-                for model in [bean, entry, first, second] as [any PersistentModel] {
-                    context.insert(model)
-                }
-                entry.bean = bean
-                first.shelfEntry = entry
-                second.shelfEntry = entry
-                outbox(context, seed)
-            }
-        case 5:
-            try writeOldStore(Schema(versionedSchema: CupmarkSchemaV5.self), account: account, folder: folder) { context in
-                let bean = CupmarkSchemaV5.StoredBean(serverID: seed.beanServerID, vocabularyVersion: seed.version)
-                bean.syncStateRaw = synced
-                let entry = CupmarkSchemaV5.StoredShelfEntry(serverID: seed.entryServerID, vocabularyVersion: seed.version, purchaseDate: seed.purchaseDate)
-                entry.syncStateRaw = synced
-                let first = CupmarkSchemaV5.StoredBrew(localID: seed.createdID, vocabularyVersion: seed.version, brewedAtMilliseconds: 1_000, methodID: seed.methodID)
-                first.ratingData = seed.createdRating
-                first.syncStateRaw = created
-                let second = CupmarkSchemaV5.StoredBrew(localID: seed.updatedID, serverID: seed.updatedServerID, vocabularyVersion: seed.version, brewedAtMilliseconds: 2_000, methodID: seed.methodID)
-                second.ratingData = seed.updatedRating
-                second.syncStateRaw = updated
-                for model in [bean, entry, first, second] as [any PersistentModel] {
-                    context.insert(model)
-                }
-                entry.bean = bean
-                first.shelfEntry = entry
-                second.shelfEntry = entry
-                outbox(context, seed)
-            }
-        case 6:
-            try writeOldStore(Schema(versionedSchema: CupmarkSchemaV6.self), account: account, folder: folder) { context in
-                let bean = CupmarkSchemaV6.StoredBean(serverID: seed.beanServerID, vocabularyVersion: seed.version)
-                bean.syncStateRaw = synced
-                let entry = CupmarkSchemaV6.StoredShelfEntry(serverID: seed.entryServerID, vocabularyVersion: seed.version, purchaseDate: seed.purchaseDate)
-                entry.syncStateRaw = synced
-                let first = CupmarkSchemaV6.StoredBrew(localID: seed.createdID, vocabularyVersion: seed.version, brewedAtMilliseconds: 1_000, methodID: seed.methodID)
-                first.ratingData = seed.createdRating
-                first.syncStateRaw = created
-                let second = CupmarkSchemaV6.StoredBrew(localID: seed.updatedID, serverID: seed.updatedServerID, vocabularyVersion: seed.version, brewedAtMilliseconds: 2_000, methodID: seed.methodID)
-                second.ratingData = seed.updatedRating
-                second.syncStateRaw = updated
-                for model in [bean, entry, first, second] as [any PersistentModel] {
-                    context.insert(model)
-                }
-                entry.bean = bean
-                first.shelfEntry = entry
-                second.shelfEntry = entry
-                outbox(context, seed)
-            }
-        default:
-            let schema = schemaVersion == 7 ? Schema(versionedSchema: CupmarkSchemaV7.self) : Schema(versionedSchema: CupmarkSchemaV8.self)
-            try writeOldStore(schema, account: account, folder: folder) { context in
-                let bean = CupmarkSchemaV7.StoredBean(serverID: seed.beanServerID, vocabularyVersion: seed.version)
-                bean.syncStateRaw = synced
-                let entry = CupmarkSchemaV7.StoredShelfEntry(serverID: seed.entryServerID, vocabularyVersion: seed.version, purchaseDate: seed.purchaseDate)
-                entry.syncStateRaw = synced
-                let first = CupmarkSchemaV7.StoredBrew(localID: seed.createdID, vocabularyVersion: seed.version, brewedAtMilliseconds: 1_000, methodID: seed.methodID)
-                first.ratingData = seed.createdRating
-                first.syncStateRaw = created
-                let second = CupmarkSchemaV7.StoredBrew(localID: seed.updatedID, serverID: seed.updatedServerID, vocabularyVersion: seed.version, brewedAtMilliseconds: 2_000, methodID: seed.methodID)
-                second.ratingData = seed.updatedRating
-                second.syncStateRaw = updated
-                for model in [bean, entry, first, second] as [any PersistentModel] {
-                    context.insert(model)
-                }
-                entry.bean = bean
-                first.shelfEntry = entry
-                second.shelfEntry = entry
-                outbox(context, seed)
-            }
-        }
-    }
-
-    /// A store of every earlier schema (1 to 8) with pending rated brews of the vocabulary that
-    /// build had opens with the current schema, keeps every rating byte for byte with its
-    /// version, and sends both with that version and the stored values, also after the app
-    /// bundles v6 (injected: a rating made then goes out with 6).
-    func testRatingsOfEveryEarlierStoreSchemaKeepTheirScaleAndAreSentWithTheirVersion() async throws {
-        // The vocabulary version a build of each schema version could have written.
-        let vocabularyBySchema: [Int: Int] = [1: 1, 2: 2, 3: 3, 4: 3, 5: 4, 6: 5, 7: 5, 8: 5]
-        let createdRating = RatingValues(try StoreFixtures.rating())
-        let updatedRating = ratingValues(9.5)
-        for schemaVersion in 1...8 {
+    /// A store with pending rated brews of each earlier vocabulary version (1 to 5, what builds of store schemas 1 to 8
+    /// wrote) opens, keeps every rating byte for byte with its version, and sends both with that version and the stored
+    /// values, also after the app bundles v6 (injected: a rating made then goes out with 6). The old store schemas
+    /// themselves were squashed into the baseline (M19-T83); `StoreBaselineTests` covers old store files.
+    func testRatingsOfEveryEarlierVocabularyVersionKeepTheirScaleAndAreSentWithTheirVersion() async throws {
+        for version in 1...5 {
+            let createdRating = RatingValues(try StoreFixtures.rating())
+            let updatedRating = ratingValues(9.5)
             let folder = FileManager.default.temporaryDirectory.appending(path: "RatingScaleTests-\(UUID().uuidString)", directoryHint: .isDirectory)
             folders.append(folder)
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let account = AccountID(subject: AuthFixtures.subject)
             let server = try FakeSyncServer()
-            let version = try XCTUnwrap(vocabularyBySchema[schemaVersion])
             let shelfValues = try StoreFixtures.shelfEntryInput()
             server.backend.seed(bean: serverBean(id(901)))
             var entryValues = shelfValues
@@ -715,7 +616,7 @@ final class RatingScaleTests: XCTestCase {
                 createdRating: try RatingValues.encoded(createdRating),
                 updatedRating: try RatingValues.encoded(updatedRating)
             )
-            try seedOldStore(schemaVersion: schemaVersion, seed, account: account, folder: folder)
+            try seedOldStore(seed, account: account, folder: folder)
             // The server has the synced brew as it was before its pending update.
             var serverBrew = try StoreFixtures.brewInput(rated: true)
             serverBrew.vocabularyVersion = version
@@ -724,24 +625,24 @@ final class RatingScaleTests: XCTestCase {
 
             let store = try AccountStore.open(for: account, in: folder)
 
-            let created = try XCTUnwrap(try store.brew(localID: seed.createdID), "schema \(schemaVersion)")
-            let updated = try XCTUnwrap(try store.brew(localID: seed.updatedID), "schema \(schemaVersion)")
-            XCTAssertEqual(created.ratingData, seed.createdRating, "schema \(schemaVersion): not rewritten")
-            XCTAssertEqual(updated.ratingData, seed.updatedRating, "schema \(schemaVersion): not rewritten")
-            XCTAssertEqual([created.vocabularyVersion, updated.vocabularyVersion], [version, version], "schema \(schemaVersion)")
-            XCTAssertEqual(try queue(store), ["create brew", "update brew"], "schema \(schemaVersion)")
-            XCTAssertNoThrow(try created.checkRatingScale(), "schema \(schemaVersion)")
+            let created = try XCTUnwrap(try store.brew(localID: seed.createdID), "vocabulary \(version)")
+            let updated = try XCTUnwrap(try store.brew(localID: seed.updatedID), "vocabulary \(version)")
+            XCTAssertEqual(created.ratingData, seed.createdRating, "vocabulary \(version): not rewritten")
+            XCTAssertEqual(updated.ratingData, seed.updatedRating, "vocabulary \(version): not rewritten")
+            XCTAssertEqual([created.vocabularyVersion, updated.vocabularyVersion], [version, version], "vocabulary \(version)")
+            XCTAssertEqual(try queue(store), ["create brew", "update brew"], "vocabulary \(version)")
+            XCTAssertNoThrow(try created.checkRatingScale(), "vocabulary \(version)")
 
             let result = await engine(store, server, clock: TestClock()).drain()
 
-            XCTAssertEqual(result, .idle, "schema \(schemaVersion)")
+            XCTAssertEqual(result, .idle, "vocabulary \(version)")
             let sent = try brewBodies(server)
-            XCTAssertEqual(sent.map(\.request), ["POST /brews", "PUT /brews/\(id(1))"], "schema \(schemaVersion)")
-            XCTAssertEqual(sent.map(\.body.vocabularyVersion), [version, version], "schema \(schemaVersion)")
-            XCTAssertEqual(sent.map { item in item.body.rating.map { rating in RatingValues(rating) } }, [createdRating, updatedRating], "schema \(schemaVersion)")
-            XCTAssertEqual(created.rating, createdRating, "schema \(schemaVersion)")
-            XCTAssertEqual(updated.rating, updatedRating, "schema \(schemaVersion)")
-            XCTAssertEqual([created.vocabularyVersion, updated.vocabularyVersion], [version, version], "schema \(schemaVersion)")
+            XCTAssertEqual(sent.map(\.request), ["POST /brews", "PUT /brews/\(id(1))"], "vocabulary \(version)")
+            XCTAssertEqual(sent.map(\.body.vocabularyVersion), [version, version], "vocabulary \(version)")
+            XCTAssertEqual(sent.map { item in item.body.rating.map { rating in RatingValues(rating) } }, [createdRating, updatedRating], "vocabulary \(version)")
+            XCTAssertEqual(created.rating, createdRating, "vocabulary \(version)")
+            XCTAssertEqual(updated.rating, updatedRating, "vocabulary \(version)")
+            XCTAssertEqual([created.vocabularyVersion, updated.vocabularyVersion], [version, version], "vocabulary \(version)")
         }
     }
 }

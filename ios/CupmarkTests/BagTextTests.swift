@@ -4,8 +4,8 @@ import XCTest
 
 /// The person's own name and maker for a bag (M2-T128, ADR 0058): its rules, the store, where the bag
 /// shows it, the add flow that requires it for a bag without a catalogue name, and what removes
-/// it. Isolation from the server is `BagTextIsolationTests`; the migration is in
-/// `StoreMigrationTests`.
+/// it. Isolation from the server is `BagTextIsolationTests`; old store files with bag texts are in
+/// `StoreBaselineTests`.
 @MainActor
 final class BagTextTests: XCTestCase {
     private var vocabulary: VocabularyStore!
