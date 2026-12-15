@@ -11417,6 +11417,17 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `/restapis` (old-style REST APIs): refused or tag-scoped like the HTTP APIs, or documented as not used by the stack, with a test that the stack has none.
   - The owner note is updated, with the apply commands and the rollback.
 
+### M14-T88 Highlight of the day: always three coffees, fill from earlier days when needed (owner, 2026-12-15)
+- status: todo
+- owner: backend-engineer (the list: `backend/src/coffeedb/daily.ts`, `highlight.ts`); ios-engineer only if the app needs a change
+- depends: none
+- implements: owner request of 2026-12-15: "there are only 2 highlights on my shelf today. Why? I want there to be three; go back in time if needed." Decided by: owner (the rule), lead (the design, ADR 0014; reads of items already stored, no new resource, no cost change).
+- notes: first find out why today shows two. The code says a dead coffee is dropped for the rest of the day with no replacement (ADR 0073 point 4), a short list is filled from the other good flags, one per roaster (ADR 0095 addendum M7-T160), and the day's lists are stored with a TTL of the end of the UTC day (so yesterday's list is gone). Read the one log line per request (counts) for the dev stage if the owner gives log access, or reproduce with a test over a store with two live good coffees. Then add the rule: when the day's list has fewer than three live coffees, fill it up to three from earlier days, newest first (the coffees that were on earlier days' lists, or, where those lists are gone, the good flags ordered by the day they were flagged, newest first), skipping dead coffees and repeats and keeping one coffee per roaster where possible; only when nothing is left the list stays short. The 24-hour rule of ADR 0073 holds: only ids are kept, display data comes from the 24-hour cache or one read by UUID.
+- acceptance:
+  - A test over a store with only two live coffees today and older ones in earlier days or flags returns three, today's first, then the newest earlier ones; dead and repeated coffees are skipped; with only two coffees in all, two are returned.
+  - The route, the contract and the app stay as they are unless the diagnosis shows otherwise (then `contract-keeper` first). An addendum to ADR 0095 records the rule.
+  - `npm test` in `backend/` passes; the owner checks on dev that the Highlight shows three.
+
 ### M19-T93 iOS: delete the old rollback code
 - status: todo
 - owner: ios-engineer
