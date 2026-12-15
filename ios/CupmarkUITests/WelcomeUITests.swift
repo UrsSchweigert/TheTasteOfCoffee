@@ -68,7 +68,7 @@ final class WelcomeUITests: XCTestCase {
 
         app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, entitlement, "trial"])
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
-        XCTAssertFalse(screen(in: app).waitForExistence(timeout: 5), "the second launch has no welcome")
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: app), anchor: app.buttons["shelf-scan"]), "the second launch has no welcome")
 
         // 0 taps to reach the home screen; the welcome is in Settings.
         app.buttons["shelf-settings"].tap()
@@ -99,7 +99,7 @@ final class WelcomeUITests: XCTestCase {
         app.terminate()
         app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, entitlement, "trial"])
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
-        XCTAssertFalse(screen(in: app).waitForExistence(timeout: 5), "opening it from Settings does not bring it back")
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: app), anchor: app.buttons["shelf-scan"]), "opening it from Settings does not bring it back")
     }
 
     /// After the first month and when subscribed the first month is never said to run, and the video link is hidden
@@ -125,7 +125,7 @@ final class WelcomeUITests: XCTestCase {
     func testWithoutTheLaunchArgumentTheTitleScreenHasNoWelcome() throws {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30))
-        XCTAssertFalse(screen(in: app).waitForExistence(timeout: 3))
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: app), anchor: app.buttons["shelf-scan"]))
     }
 
     /// The video is a row of Settings while there is one, and no row without.

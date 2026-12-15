@@ -229,7 +229,7 @@ final class NearbyUITests: XCTestCase {
         XCTAssertTrue(button.waitForExistence(timeout: 30), "the permission tile did not appear")
         // Touching the app would run the monitor if a prompt were up.
         XCTAssertTrue(UITestKit.scrollUntilHittable(button, in: app))
-        XCTAssertFalse(prompt.waitForExistence(timeout: 3), "a system prompt on the first showing")
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(prompt, anchor: button), "a system prompt on the first showing")
         XCTAssertEqual(prompts.value, 0, "a system prompt on the first showing")
 
         button.tap()

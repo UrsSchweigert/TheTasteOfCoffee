@@ -16,13 +16,13 @@ final class PaywallUITests: XCTestCase {
         for state in ["free", "expired", "trial"] {
             let shelf = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, state])
             XCTAssertTrue(shelf.buttons["shelf-scan"].waitForExistence(timeout: 30), "\(state): the shelf did not appear")
-            XCTAssertFalse(UITestKit.element("paywall", in: shelf).waitForExistence(timeout: 2), "\(state): no paywall at launch")
+            XCTAssertTrue(UITestKit.isAbsentOnceSettled(UITestKit.element("paywall", in: shelf), anchor: shelf.buttons["shelf-scan"]), "\(state): no paywall at launch")
             XCTAssertFalse(shelf.buttons["paywall-not-now"].exists, "\(state): no paywall at launch")
             shelf.terminate()
 
             let onboarding = UITestKit.launch(screen: "onboarding", extraArguments: [entitlementArgument, state])
             XCTAssertTrue(onboarding.buttons["onboarding-next"].waitForExistence(timeout: 30), "\(state): onboarding did not appear")
-            XCTAssertFalse(UITestKit.element("paywall", in: onboarding).waitForExistence(timeout: 2), "\(state): no paywall at onboarding")
+            XCTAssertTrue(UITestKit.isAbsentOnceSettled(UITestKit.element("paywall", in: onboarding), anchor: onboarding.buttons["onboarding-next"]), "\(state): no paywall at onboarding")
             XCTAssertFalse(onboarding.buttons["paywall-not-now"].exists, "\(state): no paywall at onboarding")
             onboarding.terminate()
         }
@@ -60,7 +60,7 @@ final class PaywallUITests: XCTestCase {
         XCTAssertTrue(UITestKit.element("paywall-notice", in: app).waitForExistence(timeout: 10), "restore says what happened")
         XCTAssertTrue(app.buttons["paywall-not-now"].isHittable, "Not now is within reach")
         app.buttons["paywall-not-now"].tap()
-        XCTAssertFalse(app.buttons["paywall-plan-annual"].waitForExistence(timeout: 2), "the paywall is closed")
+        XCTAssertTrue(UITestKit.waitUntilClosed(app.buttons["paywall-plan-annual"], behind: upgrade), "the paywall is closed")
     }
 
     /// Settings opened from the shelf's gear, as in the app, shows the account's entitlement: Settings is a pushed
@@ -103,8 +103,8 @@ final class PaywallUITests: XCTestCase {
 
             // Hide: the banner is gone and nothing stays in its place.
             app.buttons["trial-banner-hide"].tap()
-            let gone = NSPredicate(format: "exists == false")
-            _ = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: app.buttons["trial-banner-view-plans"])], timeout: 10)
+            // Positive sign: the title screen stands still without the banner (its scan tile can be hit and does not move).
+            XCTAssertTrue(UITestKit.isAbsentOnceSettled(app.buttons["trial-banner-view-plans"], anchor: app.buttons["shelf-scan"]), "\(daysLeft) days: the banner vanished")
             XCTAssertFalse(app.buttons["trial-banner-view-plans"].exists, "\(daysLeft) days: the banner vanished")
             XCTAssertFalse(app.buttons["trial-banner-hide"].exists, "\(daysLeft) days: Hide is gone with it")
             XCTAssertFalse(app.buttons["trial-banner-chip"].exists, "\(daysLeft) days: no chip stays")

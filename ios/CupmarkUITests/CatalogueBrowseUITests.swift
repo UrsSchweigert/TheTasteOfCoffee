@@ -206,7 +206,7 @@ final class CatalogueBrowseUITests: XCTestCase {
     /// (`ui-test-list-picture-requests`, `-CupmarkUITestPictureRequests`).
     @MainActor
     func testTheRoasterListAsksForNoPictureAndTheCoffeePageAsksForItsOwn() throws {
-        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "mixed", "-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLongRoaster", "-CupmarkUITestEntitlement", "subscribed", "-CupmarkUITestRankings", "many", "-CupmarkUITestBagMarkers", "-CupmarkUITestPictureRequests"])
+        let app = UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestNearby", "mixed", "-CupmarkUITestCataloguePick", "many", "-CupmarkUITestLongRoaster", "-CupmarkUITestEntitlement", "subscribed", "-CupmarkUITestRankings", "many", "-CupmarkUITestBagMarkers", "-CupmarkUITestPictureRequests", UITestKit.trafficArgument])
         let marker = element("ui-test-list-picture-requests", in: app)
         XCTAssertTrue(marker.waitForExistence(timeout: 20), "the picture request counter is shown")
 
@@ -221,8 +221,8 @@ final class CatalogueBrowseUITests: XCTestCase {
         for _ in 0..<6 {
             UITestKit.scrollDown(app)
         }
-        // Give any picture request of the rows a moment to reach the stub, then read the count.
-        Thread.sleep(forTimeInterval: 2)
+        // Positive sign: every request the stub got so far is answered (any picture request of the rows has reached it), then read the count.
+        XCTAssertTrue(UITestKit.waitForStubAnswers(atLeast: 1, in: app), "the stub still has requests in flight")
         XCTAssertEqual(marker.label, "0", "the list asks for no picture")
 
         // The coffee's own page asks for its picture when it opens.

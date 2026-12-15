@@ -22,6 +22,8 @@ final class OnboardingUITests: XCTestCase {
         XCTAssertTrue(app.buttons["info-onboarding-consent"].exists, "the full text is one tap away")
 
         last.tap()
-        XCTAssertTrue(last.waitForNonExistence(timeout: 10))
+        // Positive sign: the title screen shows after onboarding.
+        XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 10), "the title screen did not follow onboarding")
+        XCTAssertFalse(last.exists)
     }
 }

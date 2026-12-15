@@ -85,7 +85,7 @@ final class BrewShotUITests: XCTestCase {
         // Cancel: no camera and nothing saved.
         app.buttons["cup-shot-selection-cancel"].tap()
         XCTAssertTrue(brewShotPill(app).exists)
-        XCTAssertFalse(UITestKit.element("uitest-brew-shot-use", in: app).waitForExistence(timeout: 3), "a cancelled choice opens no camera")
+        XCTAssertTrue(UITestKit.isAbsentOnceSettled(UITestKit.element("uitest-brew-shot-use", in: app), anchor: brewShotPill(app)), "a cancelled choice opens no camera")
         XCTAssertFalse(UITestKit.element("home-cup-shot-saved", in: app).exists)
 
         // Again: the newest is chosen again. A tap on the middle one chooses it and nothing else.

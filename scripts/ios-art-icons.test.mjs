@@ -754,20 +754,11 @@ test('no non-destructive .borderedProminent is left in ios/Cupmark (M14-T85)', (
   }
 });
 
-// M14-T50: the UI tests wait on real state (UITestKit.poll, UITestKit.waitUntilSettled), not on fixed pauses. What is
-// left are windows that watch for something NOT to happen (nothing may appear or move in that time) and the pause
-// before a marketing screenshot; a new fixed pause in a UI test fails here unless it is one of those.
-test('UI tests hold no new fixed Thread.sleep pause (M14-T50)', () => {
+// M14-T50, M19-T52: the UI tests wait on real state (UITestKit.poll, UITestKit.waitUntilSettled, the positive markers),
+// never on a fixed pause: no Thread.sleep is left in ios/CupmarkUITests.
+test('UI tests hold no Thread.sleep pause (M14-T50, M19-T52)', () => {
   const base = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'ios', 'CupmarkUITests');
-  const allowed = {
-    'MarketingScreenshotsUITests.swift': 1,
-    'CommunityBeforeRatingUITests.swift': 1,
-    'CommunityNumbersUITests.swift': 2,
-    'CatalogueBrowseUITests.swift': 1,
-    'NewTodayUITests.swift': 2,
-    'HomeLoadUITests.swift': 3,
-    'BagPopInUITests.swift': 1,
-  };
+  const allowed = {};
   const found = {};
   for (const name of readdirSync(base)) {
     if (!name.endsWith('.swift')) continue;

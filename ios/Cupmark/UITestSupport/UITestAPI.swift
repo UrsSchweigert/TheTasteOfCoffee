@@ -171,8 +171,10 @@ final class UITestStubURLProtocol: URLProtocol {
     }
 
     override func startLoading() {
+        UITestTraffic.began()
         guard let url = request.url else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
+            UITestTraffic.ended()
             return
         }
         let method = request.httpMethod ?? "GET"
@@ -186,6 +188,7 @@ final class UITestStubURLProtocol: URLProtocol {
             headerFields: UITestAPI.headers(method: method, path: path, status: answer.status)
         ) else {
             client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+            UITestTraffic.ended()
             return
         }
         let delay = UITestFixtures.answerDelay(path: path)
@@ -203,6 +206,7 @@ final class UITestStubURLProtocol: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: body)
         client?.urlProtocolDidFinishLoading(self)
+        UITestTraffic.ended(path: request.url?.path(percentEncoded: true))
     }
 
     override func stopLoading() {}
@@ -434,6 +438,50 @@ enum UITestCatalogueMode: String, Sendable {
         return UITestCatalogueMode(rawValue: arguments[index + 1])
     }
 }
+/// The requests the stub has begun and answered (M19-T52), shown by `UITestTrafficMarker` when the launch asks for it
+/// (`UITestFixtures.trafficArgument`). A UI test waits for the positive sign "every request was answered" before it
+/// checks that something did NOT appear, instead of waiting out a timeout. The stub answers on a background queue, so
+/// the counts are locked; a change is announced on the main queue.
+enum UITestTraffic {
+    static let changed = Notification.Name("CupmarkUITestTrafficChanged")
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var begun = 0
+    nonisolated(unsafe) private static var answered = 0
+    nonisolated(unsafe) private static var answeredByPath: [String: Int] = [:]
+
+    static func began() {
+        lock.lock()
+        begun += 1
+        lock.unlock()
+        announce()
+    }
+
+    static func ended(path: String? = nil) {
+        lock.lock()
+        answered += 1
+        if let path {
+            answeredByPath[path, default: 0] += 1
+        }
+        lock.unlock()
+        announce()
+    }
+
+    /// "answered/begun" and then " <path>=<answers>" for every path answered, for example
+    /// "3/3 /catalogue_daily=1 /roaster_countries=2" when nothing is in flight.
+    static var reading: String {
+        lock.lock()
+        defer { lock.unlock() }
+        let paths = answeredByPath.sorted { $0.key < $1.key }.map { " \($0.key)=\($0.value)" }.joined()
+        return "\(answered)/\(begun)\(paths)"
+    }
+
+    private static func announce() {
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: changed, object: nil)
+        }
+    }
+}
+
 /// The picture requests the stub got for the made-up coffees of a roaster's list (M7-T148), read by the UI test through
 /// `UITestPictureRequestMarker`. The stub answers on a background queue, so the count is locked.
 enum UITestPictureRequests {

@@ -9,7 +9,7 @@ final class CommunityShelfUITests: XCTestCase {
 
     @MainActor
     private func launch(entitlement: String, rankings: String) -> XCUIApplication {
-        UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestEntitlement", entitlement, "-CupmarkUITestRankings", rankings])
+        UITestKit.launch(screen: "shelf", extraArguments: ["-CupmarkUITestEntitlement", entitlement, "-CupmarkUITestRankings", rankings, UITestKit.trafficArgument])
     }
 
     @MainActor
@@ -37,7 +37,12 @@ final class CommunityShelfUITests: XCTestCase {
             let app = launch(entitlement: entitlement, rankings: rankings)
             let row = app.buttons["home-explore-community"]
             XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "the community row")
-            XCTAssertFalse(app.buttons["home-community-bag"].waitForExistence(timeout: 3), "\(entitlement) \(rankings)")
+            // Positive sign: a subscribed account's ranking read is answered (an empty ranking); a free account asks for none,
+            // and its row stands still.
+            if entitlement == "subscribed" {
+                XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["/rankings": 1], in: app), "\(entitlement) \(rankings): the ranking was not answered")
+            }
+            XCTAssertTrue(UITestKit.isAbsentOnceSettled(app.buttons["home-community-bag"], anchor: row), "\(entitlement) \(rankings)")
             app.terminate()
         }
     }

@@ -490,6 +490,70 @@ enum UITestKit {
 
     // MARK: Waits on real state (M14-T50): no fixed pauses
 
+    // MARK: Positive markers instead of waiting for nothing (M19-T52)
+    //
+    // A test that says "X does not appear" used to wait out a timeout (or sleep) and then look. It now waits for a
+    // POSITIVE sign that the screen has settled, and only then looks once, with no wait: `exists` is false at once, or
+    // the test fails. The signs are an element the screen shows when it is done, or the stub's traffic marker.
+
+    /// The launch argument of the stub-traffic marker (`UITestFixtures.trafficArgument`): a hidden element
+    /// `ui-test-stub-traffic` whose label is "answered/begun" of the stub API's requests. The UI-test bundle cannot
+    /// import the app.
+    static let trafficArgument = "-CupmarkUITestStubTraffic"
+
+    /// Waits until the stub API has answered at least `atLeast` requests, at least the given number for each path of
+    /// `paths` (for example `["/catalogue_daily": 4]`), and none is in flight (the launch needs `trafficArgument`). The
+    /// positive sign for "the answer is in" before a test checks what the answer did NOT show.
+    @MainActor
+    @discardableResult
+    static func waitForStubAnswers(atLeast: Int = 1, paths: [String: Int] = [:], in app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
+        let marker = element("ui-test-stub-traffic", in: app)
+        return poll(timeout: timeout) {
+            guard marker.exists else {
+                return false
+            }
+            // "<answered>/<begun> <path>=<n> <path>=<n>"
+            let words = marker.label.split(separator: " ")
+            let counts = (words.first ?? "").split(separator: "/").compactMap { Int($0) }
+            guard counts.count == 2, counts[0] == counts[1], counts[0] >= atLeast else {
+                return false
+            }
+            var byPath: [String: Int] = [:]
+            for word in words.dropFirst() {
+                let pair = word.split(separator: "=", maxSplits: 1)
+                if pair.count == 2, let number = Int(pair[1]) {
+                    byPath[String(pair[0])] = number
+                }
+            }
+            return paths.allSatisfy { byPath[$0.key, default: 0] >= $0.value }
+        }
+    }
+
+    /// Waits until `marker` (an element of the screen that shows when `gone` has closed, for example the control
+    /// underneath) is hittable again, then reports whether `gone` is absent, with one look and no wait.
+    @MainActor
+    static func waitUntilClosed(_ gone: XCUIElement, behind marker: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        poll(timeout: timeout) { marker.exists && marker.isHittable } && !gone.exists
+    }
+
+    /// For "it does not show": waits for the positive sign that the screen has settled (`anchor` exists, can be hit and
+    /// its frame stands still), then reports whether `absent` is not there, with one look and no wait.
+    @MainActor
+    static func isAbsentOnceSettled(_ absent: XCUIElement, anchor: XCUIElement, timeout: TimeInterval = 10) -> Bool {
+        guard poll(timeout: timeout, until: { anchor.exists && anchor.isHittable }) else {
+            return false
+        }
+        waitUntilSettled(anchor)
+        return !absent.exists
+    }
+
+    /// Waits for the frame of `element` to stand still (the positive sign that a layout shift is over), then returns it.
+    @MainActor
+    static func settledFrame(of element: XCUIElement, timeout: TimeInterval = 5) -> CGRect {
+        waitUntilSettled(element, timeout: timeout)
+        return element.frame
+    }
+
     /// Polls `condition` until it holds or `timeout` passes; the run loop turns between the looks, there is no fixed pause.
     @MainActor
     @discardableResult

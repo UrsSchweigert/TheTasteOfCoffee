@@ -185,9 +185,8 @@ final class ExploreUITests: XCTestCase {
         XCTAssertTrue(v60.waitForExistence(timeout: 10), "the method menu did not open")
         v60.tap()
         XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-recipe-reference-ratio", in: app), in: app), "no reference ratio for V60")
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: element("explore-recipe-community-ratio", in: app))
-        waitForExpectations(timeout: 10)
+        // Positive sign: the V60 reference ratio is shown (above); the community ratio of espresso is then not.
+        XCTAssertFalse(element("explore-recipe-community-ratio", in: app).exists, "the community ratio of another method is still shown")
         XCTAssertTrue(UITestKit.scrollToMiddle(element("explore-recipes-footer", in: app), in: app), "no line on the two kinds of range")
     }
 

@@ -23,6 +23,11 @@ struct UITestRootView: View {
                             UITestPictureRequestMarker()
                         }
                     }
+                    .overlay(alignment: .topTrailing) {
+                        if ProcessInfo.processInfo.arguments.contains(UITestFixtures.trafficArgument) {
+                            UITestTrafficMarker()
+                        }
+                    }
             } else {
                 ProgressView()
                     .accessibilityLabel(Text(L10n.shelfLoading))
@@ -64,6 +69,24 @@ struct UITestPictureRequestMarker: View {
                 .accessibilityLabel(Text(verbatim: count))
                 .accessibilityIdentifier("ui-test-list-picture-requests")
         }
+    }
+}
+
+/// The hidden marker of the stub's traffic (M19-T52): its label is "answered/begun" (`UITestTraffic.reading`). It changes
+/// only when a request begins or ends (no timer), so it never keeps the app from being idle. Invisible, one point.
+struct UITestTrafficMarker: View {
+    @State private var reading = UITestTraffic.reading
+
+    var body: some View {
+        Text(verbatim: reading)
+            .font(.caption2)
+            .frame(width: 1, height: 1)
+            .clipped()
+            .accessibilityLabel(Text(verbatim: reading))
+            .accessibilityIdentifier("ui-test-stub-traffic")
+            .onReceive(NotificationCenter.default.publisher(for: UITestTraffic.changed)) { _ in
+                reading = UITestTraffic.reading
+            }
     }
 }
 
