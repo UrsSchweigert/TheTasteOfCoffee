@@ -301,6 +301,27 @@ describe('the admin pool routes', () => {
     expect((await a.call('GET', '/admin/highlight_pools')).status).toBe(404);
   });
 
+  it('GET keeps the quality and country filters while paging, and a new filter starts at the top', async () => {
+    const a = adminSetup();
+    for (let n = 1; n <= 6; n += 1) {
+      await a.know(n, n <= 4 ? 'fr' : 'de');
+      a.clock.now += 1000;
+      await a.call('PUT', put(n, 'good').path, { body: { quality: n === 3 || n === 5 ? 'poor' : 'good' } });
+    }
+    const fr = countryId('fr');
+    const first = AdminHighlightPoolPageSchema.parse((await a.call('GET', '/admin/highlight_pool', { query: `quality=good&country_id=${fr}&limit=1` })).body);
+    expect(first.items.map((i) => i.catalogue_coffee_id)).toStrictEqual([idOf(4)]);
+    const second = AdminHighlightPoolPageSchema.parse((await a.call('GET', '/admin/highlight_pool', { query: `quality=good&country_id=${fr}&limit=1&cursor=${first.next_cursor ?? ''}` })).body);
+    expect(second.items.map((i) => i.catalogue_coffee_id)).toStrictEqual([idOf(2)]);
+    expect(second.next_cursor).toBeDefined();
+    const last = AdminHighlightPoolPageSchema.parse((await a.call('GET', '/admin/highlight_pool', { query: `quality=good&country_id=${fr}&limit=1&cursor=${second.next_cursor ?? ''}` })).body);
+    expect(last.items.map((i) => i.catalogue_coffee_id)).toStrictEqual([idOf(1)]);
+    expect(last.next_cursor).toBeUndefined();
+    const poor = AdminHighlightPoolPageSchema.parse((await a.call('GET', '/admin/highlight_pool', { query: 'quality=poor' })).body);
+    expect(poor.items.map((i) => i.catalogue_coffee_id)).toStrictEqual([idOf(5), idOf(3)]);
+    expect(poor.items.every((i) => i.quality === 'poor')).toBe(true);
+  });
+
   it('GET lists newest flag first, filters by quality and country, pages by cursor, and never shows ids of the source', async () => {
     const a = adminSetup();
     for (let n = 1; n <= 5; n += 1) {

@@ -122,10 +122,8 @@ function trackedFiles() {
 // docs/design/other-project-names.sha256 lists SHA-256 hashes of lower-case names, so the list does
 // not repeat them. A file fails when one of its whole words (letters and digits, lower-cased) hashes
 // to a listed value. The owner's own site hosts (ALLOWED_HOSTS) are taken out of the text first.
-// docs/, backlog/ and .github/ are not scanned (CLAUDE.md, at the top level, is: it is listed in
-// KNOWN_UNTIL_CLAUDE_MD below until the owner applies docs/design/claude-md-proposed-changes.md).
+// docs/, backlog/ and .github/ are not scanned; CLAUDE.md, at the top level, is.
 const DENY_LIST = 'docs/design/other-project-names.sha256';
-const KNOWN_UNTIL_CLAUDE_MD = new Set(['CLAUDE.md']);
 
 export function loadDeniedHashes(text) {
   return new Set(text.split('\n').map((l) => l.trim()).filter((l) => /^[0-9a-f]{64}$/.test(l)));
@@ -180,7 +178,7 @@ test('no file outside docs/, backlog/ and .github/ names another project (hashes
   assert.ok(hashes.size >= 1, 'the deny list has entries');
   const problems = [];
   for (const f of trackedFiles()) {
-    if (f.startsWith('.github/') || KNOWN_UNTIL_CLAUDE_MD.has(f)) continue;
+    if (f.startsWith('.github/')) continue;
     let text;
     try {
       text = readFileSync(join(root, f), 'utf8');

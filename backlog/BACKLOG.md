@@ -10808,7 +10808,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The admin-read role's DynamoDB statement carries a `ForAllValues:StringLike` condition on `dynamodb:LeadingKeys` listing only the key prefixes that role reads (derived in the test from the handler's key builders); a test fails if a handler's key prefix is not covered. No other role changes in this task (the plan extends it later role by role). The lead runs the dev deploy and the admin smoke test after merge; the result is noted here.
 
 ### M19-T32 Guardrails: tag-scope `cognito-idp` and `apigateway`; other projects' names out of the public repo
-- status: blocked (human: apply)
+- status: done (2026-12-15: files and tests merged in #698; the owner applied the policies the same day (dry run, then `--apply`), the dev and prod pools and APIs carry `project=cupmark`, two dev deploys passed; the CLAUDE.md change of section 6 of `docs/design/claude-md-proposed-changes.md` applied with the owner's yes)
 - owner: infra-engineer
 - batch: q-infra-1
 - depends: none
@@ -11386,7 +11386,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Open question to settle with that photo test: `GET /admin/photos/{id}` serves contribution, label and curated photos from `contributions/`, `labels/` and `catalogue/`, while the admin-read role has `s3:GetObject` only on `tutorial/*` (`infra/src/admin.ts` around line 226); if those kinds answer 500, open a separate infra task to grant the exact prefixes.
 
 ### M14-T87 Admin page, Highlight tab: the Good / Poor filter does not work (owner, 2026-12-15)
-- status: todo
+- status: done
 - owner: backend-engineer (admin page is `admin/src/views/highlight.ts`; the server filter is the highlight pool route), ios-engineer not needed
 - depends: none
 - implements: owner report of 2026-12-15 on the dev admin page: the quality filter (All / Good / Poor) on the Highlight tab does nothing; it never worked. The Good and Poor buttons on each card (the operator's override) are a different control and are not part of this report.
@@ -11395,3 +11395,16 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Choosing Good shows only coffees whose quality is good, Poor only poor, All everything; the list restarts at the top and the count and "load more" follow the filter; combined with the country select it filters by both.
   - Tests cover the page and the server filter; `npm test` in `admin/` and `backend/` pass; no contract change unless the report shows the contract is wrong (then `contract-keeper` first).
   - The owner checks it once on the dev admin page after the dev deploy.
+
+### M19-T92 Guardrails follow-ups: a name-free Deny for foreign IAM roles, the `/tags` gap, REST APIs
+- status: todo (owner yes 2026-12-15; from the review of M19-T32)
+- owner: infra-engineer
+- batch: alone (infra)
+- depends: M19-T32
+- needs: human only for the apply of the policy files (the owner runs `scripts/aws/apply-guardrails.sh`, dry run then `--apply`); the task changes files and tests only
+- implements: review findings of M19-T32 (`docs/design/guardrail-change-2026-12.md`, "Two gaps")
+- acceptance:
+  - A Deny on `iam:*` for every role and policy that is not `role/cupmark-*`, `policy/cupmark-*` (and the shared CDK bootstrap roles the deploy needs), written with `NotResource`, no other project's name in any file; tests prove a foreign role is refused and every IAM action the stack's deploy uses still passes (the synthesised template is the proof). Size stays under the policy limit (split into the extra policy if needed).
+  - The `/tags` gap: API Gateway tagging through `arn:aws:apigateway:<region>::/tags/*` cannot retag an API that has another project's tag (a `ResourceTag` or `aws:TagKeys` condition where the service supports it); if it cannot be closed with IAM, the owner note says so plainly.
+  - `/restapis` (old-style REST APIs): refused or tag-scoped like the HTTP APIs, or documented as not used by the stack, with a test that the stack has none.
+  - The owner note is updated, with the apply commands and the rollback.

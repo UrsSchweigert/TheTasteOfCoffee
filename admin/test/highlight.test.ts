@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { signedIn, settle } from './helpers.ts';
 import type { Handler } from './helpers.ts';
@@ -121,5 +123,116 @@ describe('the Highlight pool tab', () => {
     await settle();
     expect(root.querySelector('[role="alert"]')?.textContent).toBe('The flag could not be saved. Try again.');
     expect(root.querySelector('ul.cards > li article')?.getAttribute('data-quality')).toBe('good');
+  });
+
+  it('marks All as chosen at the start, and the chosen filter looks different from the others', async () => {
+    const { root } = await openPool(() => ({ status: 200, body: { items: [itemA, itemB] } }));
+    const filters = [...root.querySelectorAll<HTMLButtonElement>('[role="group"] button')];
+    expect(filters.map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+    const css = readFileSync(resolve(process.cwd(), 'src/app.css'), 'utf8');
+    expect(css).toMatch(/\.kinds \.button\[aria-pressed="true"\]\s*\{/);
+  });
+
+  it('shows how many coffees the filter matches and whether more are waiting', async () => {
+    const { root } = await openPool((url) => {
+      if (url.pathname !== '/admin/highlight_pool') return { status: 404 };
+      return url.searchParams.get('quality') === 'poor'
+        ? { status: 200, body: { items: [itemB] } }
+        : { status: 200, body: { items: [itemA, itemB], next_cursor: 'abc_123-XYZ' } };
+    });
+    const status = root.querySelector('p.note[role="status"]');
+    expect(status?.textContent).toBe('2 coffees shown, more to load');
+    [...root.querySelectorAll<HTMLButtonElement>('[role="group"] button')][2]?.click();
+    await settle();
+    expect(status?.textContent).toBe('1 coffee shown');
+  });
+
+  it('restarts the list on a filter change: no cursor, and Load more continues the new filter', async () => {
+    const seen: string[] = [];
+    const { root } = await openPool((url) => {
+      if (url.pathname !== '/admin/highlight_pool') return { status: 404 };
+      seen.push(url.search);
+      if (url.searchParams.get('quality') === 'good') {
+        return url.searchParams.has('cursor') ? { status: 200, body: { items: [itemB] } } : { status: 200, body: { items: [itemA], next_cursor: 'good_next-1' } };
+      }
+      return { status: 200, body: { items: [itemA, itemB], next_cursor: 'all_next-1' } };
+    });
+    const more = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Load more');
+    more?.click();
+    await settle();
+    [...root.querySelectorAll<HTMLButtonElement>('[role="group"] button')][1]?.click();
+    await settle();
+    expect(root.querySelectorAll('ul.cards > li')).toHaveLength(1);
+    more?.click();
+    await settle();
+    expect(seen).toEqual(['', '?cursor=all_next-1', '?quality=good', '?quality=good&cursor=good_next-1']);
+  });
+
+  it('empties the list when the new filter cannot be loaded, so old cards never sit under the new choice', async () => {
+    const { root } = await openPool((url) =>
+      url.searchParams.get('quality') === 'poor' ? { status: 500 } : { status: 200, body: { items: [itemA, itemB] } },
+    );
+    [...root.querySelectorAll<HTMLButtonElement>('[role="group"] button')][2]?.click();
+    await settle();
+    expect(root.querySelectorAll('ul.cards > li')).toHaveLength(0);
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+  });
+
+  it.each(['save first', 'load first'])('a card save and a filter load in flight together both finish (%s)', async (order) => {
+    let releaseSave: () => void = () => undefined;
+    let releaseLoad: () => void = () => undefined;
+    const saveWait = new Promise<void>((r) => {
+      releaseSave = r;
+    });
+    const loadWait = new Promise<void>((r) => {
+      releaseLoad = r;
+    });
+    const { root } = await openPool((url, init) => {
+      if (init?.method === 'PUT') return { status: 200, body: { ...itemA, quality: 'poor', source: 'operator' }, wait: saveWait };
+      if (url.searchParams.get('quality') === 'poor') return { status: 200, body: { items: [itemB] }, wait: loadWait };
+      return { status: 200, body: { items: [itemA, itemB] } };
+    });
+    const status = root.querySelector('p.note[role="status"]');
+    [...root.querySelectorAll<HTMLButtonElement>('ul.cards button')].find((b) => b.textContent === 'Poor')?.click();
+    [...root.querySelectorAll<HTMLButtonElement>('[role="group"] button')][2]?.click();
+    await settle();
+    if (order === 'save first') {
+      releaseSave();
+      releaseLoad();
+    } else {
+      releaseLoad();
+      releaseSave();
+    }
+    await settle();
+    expect(status?.textContent).not.toBe('Loading');
+    expect(status?.textContent).not.toBe('Saving');
+    expect(root.querySelectorAll('ul.cards > li')).toHaveLength(1);
+    expect([...root.querySelectorAll<HTMLButtonElement>('ul.cards button')].every((b) => !b.disabled)).toBe(true);
+  });
+
+  it('with the Poor filter on, making a card Good removes it, updates the count and keeps Load more', async () => {
+    const seen: string[] = [];
+    const { root } = await openPool((url, init) => {
+      if (init?.method === 'PUT') return { status: 200, body: { ...itemB, quality: 'good', source: 'operator' } };
+      seen.push(url.search);
+      if (url.searchParams.has('cursor')) return { status: 200, body: { items: [{ ...itemB, catalogue_coffee_id: COFFEE_A }] } };
+      return url.searchParams.get('quality') === 'poor'
+        ? { status: 200, body: { items: [itemB, { ...itemB, catalogue_coffee_id: '01HZX3K9Q7M2N4P5R6S8T0V1WX' }], next_cursor: 'poor_next-1' } }
+        : { status: 200, body: { items: [] } };
+    });
+    [...root.querySelectorAll<HTMLButtonElement>('[role="group"] button')][2]?.click();
+    await settle();
+    expect(root.querySelectorAll('ul.cards > li')).toHaveLength(2);
+    [...root.querySelectorAll<HTMLButtonElement>('ul.cards li[data-coffee="' + COFFEE_B + '"] button')].find((b) => b.textContent === 'Good')?.click();
+    await settle();
+    expect(root.querySelectorAll('ul.cards > li')).toHaveLength(1);
+    expect(root.querySelector(`li[data-coffee="${COFFEE_B}"]`)).toBeNull();
+    expect(root.querySelector('p.note[role="status"]')?.textContent).toBe('1 coffee shown, more to load');
+    const more = [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Load more');
+    expect(more?.hidden).toBe(false);
+    more?.click();
+    await settle();
+    expect(seen.at(-1)).toBe('?quality=poor&cursor=poor_next-1');
+    expect(root.querySelectorAll('ul.cards > li')).toHaveLength(2);
   });
 });

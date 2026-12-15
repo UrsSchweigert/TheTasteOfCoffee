@@ -64,7 +64,7 @@ export interface Call {
   readonly init: RequestInit | undefined;
 }
 
-export type Handler = (url: URL, init: RequestInit | undefined) => { status: number; body?: unknown };
+export type Handler = (url: URL, init: RequestInit | undefined) => { status: number; body?: unknown; wait?: Promise<void> };
 
 /** A fetch that serves config.json, the token endpoint and the admin routes from fixed answers. */
 export function fakeFetch(handler: Handler): { fetchFn: typeof fetch; calls: Call[] } {
@@ -73,7 +73,8 @@ export function fakeFetch(handler: Handler): { fetchFn: typeof fetch; calls: Cal
     const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url, PAGE_URL);
     calls.push({ url: url.href, init });
     const answer = url.href === new URL('config.json', PAGE_URL).href ? { status: 200, body: CONFIG } : handler(url, init);
-    return Promise.resolve(new Response(answer.body === undefined ? null : JSON.stringify(answer.body), { status: answer.status }));
+    const response = new Response(answer.body === undefined ? null : JSON.stringify(answer.body), { status: answer.status });
+    return (answer as { wait?: Promise<void> }).wait?.then(() => response) ?? Promise.resolve(response);
   }) as typeof fetch;
   return { fetchFn, calls };
 }
