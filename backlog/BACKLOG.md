@@ -11362,7 +11362,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `contracts/openapi.yaml` lists a 503 (no body) for `postPlacementEvents`: a counter write that still conflicted after the repository's attempts, and an invalid placement cap setting (already answered 503 today); generated schemas and docs agree.
 
 ### M19-T90 Infra: drop the tutorial switch from the admin-tutorials role
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: alone (infra)
 - depends: M19-T30
