@@ -790,6 +790,112 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(bean.syncState, .synced)
     }
 
+    /// How a repeat of a create can be refused without saying what the server holds (review of M19-T64).
+    private enum Refusal: CaseIterable {
+        case neverConnected
+        case unauthorized
+        case throttled
+
+        /// How many POSTs the refusal takes: a 401 is refreshed and sent once more by the client.
+        var posts: Int { self == .unauthorized ? 2 : 1 }
+
+        func answer() throws -> StubResponse {
+            switch self {
+            case .neverConnected: throw URLError(.notConnectedToInternet)
+            case .unauthorized: return StubResponse(status: 401)
+            case .throttled: return StubResponse(status: 429)
+            }
+        }
+    }
+
+    /// The first POST is stored and its answer lost; the next `refusal.posts` POSTs are refused.
+    private func loseThenRefuse(_ backend: FakeSyncBackend, _ refusal: Refusal) {
+        let posts = Counter()
+        backend.setOverride { request in
+            guard request.method == "POST" else {
+                return nil
+            }
+            // `backend.respond` asks this override again: that inner call is count 1 and lets the fake answer.
+            let n = posts.next()
+            if n == 0 {
+                _ = try backend.respond(request)
+                throw URLError(.networkConnectionLost)
+            }
+            if (2...(1 + refusal.posts)).contains(n) {
+                return try refusal.answer()
+            }
+            return nil
+        }
+    }
+
+    /// Drains until idle, a minute apart; an engine that stopped for sign-in is replaced, as after a new sign-in.
+    private func drainUntilIdle(_ harness: Harness) async throws -> Harness {
+        var current = harness
+        for _ in 0..<6 {
+            let result = await current.engine.drain()
+            if result == .idle {
+                return current
+            }
+            if result == .signInRequired {
+                current = try makeHarness(store: harness.store, server: harness.server)
+            }
+            current.clock.advance(60)
+        }
+        XCTFail("the outbox did not drain")
+        return current
+    }
+
+    /// A lost answer, an edit, then a repeat that is refused without a word about the first send: the next repeat
+    /// still sends the first body with the first key, so the server answers it (no 409, no second recipe) and the
+    /// edit follows as the update.
+    func testARefusedRepeatKeepsTheKeyWithTheBodySentFirst() async throws {
+        for refusal in Refusal.allCases {
+            let harness = try makeHarness()
+            let backend = harness.server.backend
+            loseThenRefuse(backend, refusal)
+            let recipe = StoredRecipe(try recipeValues(dose: 150))
+            try harness.store.addRecipe(recipe)
+            _ = await harness.engine.drain()
+            recipe.doseDg = 160
+            try harness.store.markUpdated(recipe)
+
+            _ = try await drainUntilIdle(harness)
+
+            let label = "\(refusal)"
+            XCTAssertEqual(backend.storedRecipes.count, 1, label)
+            XCTAssertEqual(backend.storedRecipes.values.first?.parameters.doseDg, 160, label)
+            let posts = harness.server.requests.filter { request in request.method == "POST" }
+            XCTAssertEqual(posts.count, 2 + refusal.posts, label)
+            XCTAssertEqual(try posts.map { request in try body(API.RecipeInput.self, of: request).parameters.doseDg }, Array(repeating: 150, count: posts.count), label)
+            XCTAssertEqual(Set(posts.map { request in request.header("Idempotency-Key") }).count, 1, label)
+            XCTAssertEqual(harness.server.log.last, "PUT /recipes/\(id(1))", label)
+            XCTAssertEqual(recipe.serverID, id(1), label)
+            XCTAssertEqual(recipe.syncState, .synced, label)
+            XCTAssertTrue(try harness.store.outboxOperations().isEmpty, label)
+        }
+    }
+
+    /// The same refused repeat, then the item is deleted: the create may be on the server, so the delete goes too.
+    func testADeleteAfterARefusedRepeatStillReachesTheServer() async throws {
+        let harness = try makeHarness()
+        let backend = harness.server.backend
+        loseThenRefuse(backend, .neverConnected)
+        let recipe = StoredRecipe(try recipeValues(dose: 150))
+        try harness.store.addRecipe(recipe)
+        _ = await harness.engine.drain()
+        harness.clock.advance(60)
+        _ = await harness.engine.drain()
+        XCTAssertEqual(try harness.store.nextOutboxOperation()?.sentWithoutAnswer, true, "the refusal of a repeat proves nothing")
+
+        try harness.store.markDeleted(recipe)
+        XCTAssertEqual(try queue(harness.store), ["create recipe", "delete recipe"])
+        _ = try await drainUntilIdle(harness)
+
+        XCTAssertTrue(backend.storedRecipes.isEmpty)
+        XCTAssertEqual(harness.server.log.last, "DELETE /recipes/\(id(1))")
+        XCTAssertTrue(try harness.store.context.fetch(FetchDescriptor<StoredRecipe>()).isEmpty)
+    }
+
     func testA409ToTheKeyParksTheCreateInsteadOfMakingASecondItem() async throws {
         let harness = try makeHarness()
         harness.server.backend.setOverride { request in

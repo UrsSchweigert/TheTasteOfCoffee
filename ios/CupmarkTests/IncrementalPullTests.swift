@@ -332,6 +332,87 @@ final class IncrementalPullTests: XCTestCase {
         XCTAssertTrue(try store.context.fetch(FetchDescriptor<StoredSyncCursor>()).isEmpty)
     }
 
+    private struct SaveRefused: Error {}
+
+    func testAMergeWhoseSaveFailsKeepsTheOldCursorAndItsFullReadTime() async throws {
+        let server = try seededServer()
+        let store = try AccountStore.inMemory()
+        let clock = TestClock()
+        _ = try completed(await puller(store, server, clock: clock).pull())
+        let before = try SyncList.allCases.map { list in try XCTUnwrap(try store.syncCursor(for: list)) }.map { record in (record.cursor, record.fullPullAt) }
+        server.backend.seed(recipe: id(952), try recipeValues(dose: 199))
+        clock.advance(Puller.fullPullInterval)
+        store.willSave = { throw SaveRefused() }
+
+        let result = await puller(store, server, clock: clock).pull()
+
+        XCTAssertEqual(result, .storeFailed)
+        store.willSave = nil
+        let after = try SyncList.allCases.map { list in try XCTUnwrap(try store.syncCursor(for: list)) }.map { record in (record.cursor, record.fullPullAt) }
+        XCTAssertEqual(after.map(\.0), before.map(\.0))
+        XCTAssertEqual(after.map(\.1), before.map(\.1))
+        XCTAssertNil(try store.recipe(serverID: id(952)))
+        // The next pull still reads in full (the day has passed) and takes the recipe.
+        let report = try completed(await puller(store, server, clock: clock).pull())
+        XCTAssertEqual(report.incrementalLists, [])
+        XCTAssertNotNil(try store.recipe(serverID: id(952)))
+    }
+
+    // MARK: - Discarding a refused change (review of M19-T61)
+
+    /// An edit the server refuses (400) is parked; discarding it must give the item the server's values back, although
+    /// the item did not change on the server and an incremental read would not carry it.
+    func testDiscardingARefusedEditRestoresTheServerValuesOnTheNextPull() async throws {
+        let server = try seededServer()
+        let store = try AccountStore.inMemory()
+        let clock = TestClock()
+        _ = try completed(await puller(store, server, clock: clock).pull())
+        let recipe = try XCTUnwrap(try store.recipe(serverID: id(950)))
+        recipe.doseDg = 120
+        try store.markUpdated(recipe)
+        server.backend.setOverride { request in request.method == "PUT" ? StubResponse(status: 400) : nil }
+        let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
+        _ = await engine.drain()
+        let issue = try XCTUnwrap(try store.syncIssues().first { item in item.localID == recipe.localID })
+        XCTAssertTrue(issue.isParked)
+
+        try store.discard(issue)
+
+        XCTAssertNil(try store.syncCursor(for: .recipes), "the list is read in full next time")
+        XCTAssertNotNil(try store.syncCursor(for: .shelf))
+        let report = try completed(await puller(store, server, clock: clock).pull())
+        XCTAssertFalse(report.incrementalLists.contains(.recipes))
+        XCTAssertEqual(try store.recipe(serverID: id(950))?.doseDg, 150)
+        XCTAssertNotNil(try store.syncCursor(for: .recipes))
+    }
+
+    /// A brew made here on a bag that another device deleted keeps the bag until the brew is gone; when its create is
+    /// refused and discarded, the next pull reads the shelf in full and the bag goes too.
+    func testDiscardingABrewThatKeptADeletedBagLetsTheNextPullRemoveTheBag() async throws {
+        let server = try seededServer()
+        let store = try AccountStore.inMemory()
+        let clock = TestClock()
+        _ = try completed(await puller(store, server, clock: clock).pull())
+        let entry = try XCTUnwrap(try store.shelfEntry(serverID: id(903)))
+        let brew = try StoredBrew(try brewValues(shelfEntryID: id(903), minute: 30))
+        try store.addBrew(brew, shelfEntry: entry)
+        server.backend.remove(shelfEntry: id(903))
+        _ = try completed(await puller(store, server, clock: clock).pull())
+        XCTAssertNotNil(try store.shelfEntry(serverID: id(903)), "kept for the brew")
+        // The brew's create is refused: its bag is gone on the server (404 parks it).
+        let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
+        _ = await engine.drain()
+        let issue = try XCTUnwrap(try store.syncIssues().first { item in item.localID == brew.localID })
+
+        try store.discard(issue)
+
+        XCTAssertNil(try store.syncCursor(for: .brews))
+        XCTAssertNil(try store.syncCursor(for: .shelf))
+        let report = try completed(await puller(store, server, clock: clock).pull())
+        XCTAssertFalse(report.incrementalLists.contains(.shelf))
+        XCTAssertNil(try store.shelfEntry(serverID: id(903)))
+    }
+
     // MARK: - The daily full read
 
     /// A curator's publish is not a change of the person's data, so an incremental read does not carry it (ADR 0101);

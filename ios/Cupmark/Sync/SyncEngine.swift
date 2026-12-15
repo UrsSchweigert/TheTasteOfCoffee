@@ -458,6 +458,7 @@ final class SyncEngine {
             return try park(sequence, .notSendable, resource: resource, localID: localID)
         }
 
+        let repeated = try isRepeat(sequence)
         let sent = try bodyToSend(sequence, current: body)
         guard let key = try markSending(sequence, sentBody: try? JSONEncoder().encode(sent), idempotent: true) else {
             return try drop(sequence)
@@ -472,8 +473,17 @@ final class SyncEngine {
             // shelf entry does not exist. Sending it again cannot help.
             return try park(sequence, .rejected, resource: resource, localID: localID)
         case .failed(let error):
-            return try failure(error, sequence, resource: resource, localID: localID)
+            // A refusal of a repeat says nothing about the earlier send: the key stays tied to its body.
+            return try failure(error, sequence, resource: resource, localID: localID, answersTheWrite: !repeated)
         }
+    }
+
+    /// Whether this send of a create repeats one that may have reached the server (`sentWithoutAnswer`). Then only an
+    /// answer that says what the server holds (2xx) ends that: a refusal of the repeat (no connection made, 401, 409,
+    /// 429) leaves the flag, so the next send keeps the key with the body sent then, and a delete of the item still
+    /// goes to the server (`createMayHaveReachedServer`).
+    private func isRepeat(_ sequence: Int) throws -> Bool {
+        try store.outboxOperation(sequence: sequence)?.sentWithoutAnswer ?? false
     }
 
     /// The body of a create: after an answer that never came, the one sent then (so the same key goes with the same
@@ -544,6 +554,7 @@ final class SyncEngine {
         } catch {
             return try park(sequence, .notSendable, resource: .bean, localID: localID)
         }
+        let repeated = try isRepeat(sequence)
         let sent = try bodyToSend(sequence, current: body)
         let barcode = bean.barcode.flatMap { code in LookupBarcode(code) }
         let catalogueCoffeeID = sent.catalogueCoffeeId
@@ -553,7 +564,7 @@ final class SyncEngine {
         }
         let answer = await call({ try await self.client.createBean(sent, idempotencyKey: key) })
         if let catalogueCoffeeID {
-            return try await createdCatalogueBean(answer, catalogueCoffeeID, sequence, localID)
+            return try await createdCatalogueBean(answer, catalogueCoffeeID, sequence, localID, repeated: repeated)
         }
         switch answer {
         case .value(let server):
@@ -572,10 +583,11 @@ final class SyncEngine {
             case .failed(.notFound):
                 return try park(sequence, .rejected, resource: .bean, localID: localID)
             case .failed(let error):
-                return try failure(error, sequence, resource: .bean, localID: localID)
+                return try failure(error, sequence, resource: .bean, localID: localID, answersTheWrite: !repeated)
             }
         case .failed(let error):
-            return try failure(error, sequence, resource: .bean, localID: localID)
+            // As in `create`: a refused repeat leaves the key tied to the body sent then.
+            return try failure(error, sequence, resource: .bean, localID: localID, answersTheWrite: !repeated)
         }
     }
 
@@ -584,7 +596,8 @@ final class SyncEngine {
         _ answer: Answer<API.Bean>,
         _ catalogueCoffeeID: API.Id,
         _ sequence: Int,
-        _ localID: UUID
+        _ localID: UUID,
+        repeated: Bool
     ) async throws -> Outcome {
         switch answer {
         case .value(let server):
@@ -601,7 +614,7 @@ final class SyncEngine {
         case .failed(.notFound):
             return try park(sequence, .catalogueCoffeeNotFound, resource: .bean, localID: localID)
         case .failed(let error):
-            return try catalogueFailure(error, sequence, localID)
+            return try catalogueFailure(error, sequence, localID, answersTheWrite: !repeated)
         }
     }
 
