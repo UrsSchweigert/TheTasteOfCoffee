@@ -45,6 +45,8 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
   let countryId: string | undefined;
   let cursor: string | undefined;
   let load = 0;
+  let save = 0;
+  let loading = false;
   const countries = new Set<string>();
   const list = el('ul', { class: 'cards' });
   const status = el('p', { class: 'note', role: 'status' });
@@ -69,13 +71,13 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
     void fetchPage(false);
   };
 
-  const setQuality: SetQuality = (coffeeId, quality) => {
-    const mine = ++load;
+  const setQuality: SetQuality = (coffeeId, wanted) => {
+    const mine = ++save;
     for (const button of list.querySelectorAll('button')) button.disabled = true;
     status.setAttribute('role', 'status');
     status.textContent = 'Saving';
-    void api.setHighlightQuality(coffeeId, quality).then((result) => {
-      if (mine !== load) return;
+    void api.setHighlightQuality(coffeeId, wanted).then((result) => {
+      if (mine !== save) return;
       if (result.kind === 'unauthorized') {
         onUnauthorized();
         return;
@@ -86,14 +88,26 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
         for (const button of list.querySelectorAll('button')) button.disabled = false;
         return;
       }
-      list.querySelector(`li[data-coffee="${coffeeId}"]`)?.replaceWith(renderHighlight(result.value, setQuality));
+      const row = list.querySelector(`li[data-coffee="${coffeeId}"]`);
+      const leaves = quality !== undefined && result.value.quality !== quality;
+      if (leaves) row?.remove();
+      else row?.replaceWith(renderHighlight(result.value, setQuality));
+      for (const button of list.querySelectorAll('button')) button.disabled = false;
       status.setAttribute('role', 'status');
-      status.textContent = 'Saved';
+      if (loading) return;
+      if (leaves) showCount();
+      else status.textContent = 'Saved';
     });
+  };
+
+  const showCount = (): void => {
+    const shown = list.children.length;
+    status.textContent = shown === 0 ? 'No coffees match.' : `${shown} ${shown === 1 ? 'coffee' : 'coffees'} shown${cursor === undefined ? '' : ', more to load'}`;
   };
 
   const fetchPage = async (append: boolean): Promise<void> => {
     const mine = ++load;
+    loading = true;
     status.setAttribute('role', 'status');
     status.textContent = 'Loading';
     more.hidden = true;
@@ -103,6 +117,7 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
     };
     const result = await api.highlightPool(filter, append ? cursor : undefined);
     if (mine !== load) return;
+    loading = false;
     if (result.kind === 'unauthorized') {
       onUnauthorized();
       return;
@@ -120,8 +135,7 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
     syncCountries();
     cursor = result.value.next_cursor;
     more.hidden = cursor === undefined;
-    const shown = list.children.length;
-    status.textContent = shown === 0 ? 'No coffees match.' : `${shown} ${shown === 1 ? 'coffee' : 'coffees'} shown${cursor === undefined ? '' : ', more to load'}`;
+    showCount();
   };
 
   for (const { value, name } of QUALITY_FILTERS) {
