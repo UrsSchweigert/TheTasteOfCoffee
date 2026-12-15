@@ -24,6 +24,9 @@ interface Statement {
 /** Condition-key values of a request, besides `aws:RequestedRegion` (for example `aws:RequestTag/project`). */
 type RequestContext = Readonly<Record<string, string>>;
 
+/** The value for a condition key the request does not carry at all (a resource without the tag). */
+const NO_TAG = '(no tag)';
+
 /** A policy file with its `${ACCOUNT}` and `${REGION}` placeholders filled in, as the script does. */
 function policy(file: string): Statement[] {
   const text = readFileSync(new URL(`../../scripts/aws/${file}`, import.meta.url), 'utf8')
@@ -42,7 +45,7 @@ function matches(pattern: string, value: string, ignoreCase = false): boolean {
 
 /**
  * Whether a statement's condition holds for a request with the given condition-key values.
- * Only `StringEquals` and `StringNotEquals` are understood. A key the request does not
+ * Only `StringEquals`, `StringNotEquals` and `Null` are understood (`NO_TAG` stands for a missing tag). A key the request does not
  * carry, or any other operator, throws: silently treating the statement as not applying
  * would hide a Deny (for example a tag condition), so the test must name the value.
  */
@@ -51,6 +54,8 @@ function conditionHolds(s: Statement, context: RequestContext): boolean {
     Object.entries(keys).every(([key, value]) => {
       const actual = context[key];
       if (actual === undefined) throw new Error(`${s.Sid ?? 'statement'}: the request names no value for condition key ${key}`);
+      // `Null: false` holds when the key is present, `Null: true` when it is absent.
+      if (operator === 'Null') return (actual !== NO_TAG) === (value === 'false');
       if (operator === 'StringEquals') return value === actual;
       if (operator === 'StringNotEquals') return value !== actual;
       throw new Error(`${s.Sid ?? 'statement'}: condition operator ${operator} is not understood by this test`);
@@ -271,7 +276,7 @@ describe('CupmarkCfnExecution and IAM role tagging', () => {
       expect(allows(execution, action, role('cupmark-dev-api')), action).toBe(true);
       expect(allows(execution, action, role('other-dev-api')), action).toBe(false);
       expect(allows(execution, action, role('Cupmark-dev-api')), action).toBe(false);
-      expect(allows(execution, action, role('derschweigert-x')), action).toBe(false);
+      expect(allows(execution, action, role('otherproject-x')), action).toBe(false);
     }
     const tagging = execution.filter((s) => list(s.Action).some((a) => /^iam:(Un)?TagRole$/.test(a)));
     expect(tagging.map((s) => s.Sid)).toEqual(['CupmarkIamOther']);
@@ -335,7 +340,7 @@ describe('the boundary stays narrow', () => {
       const backups = `arn:aws:s3:::cupmark-${stage}-backups-${FAKE_ACCOUNT}`;
       for (const action of ['s3:AbortMultipartUpload', 's3:PutObjectAcl']) {
         expect(allows(boundary, action, `${backups}/exports/x`), action).toBe(true);
-        for (const other of [`${backups}/x`, `${backups}/entries/x`, `arn:aws:s3:::cupmark-${stage}-photos-${FAKE_ACCOUNT}/exports/x`, `arn:aws:s3:::cupmark-${stage}-deletion-log-${FAKE_ACCOUNT}/exports/x`, 'arn:aws:s3:::derschweigert-backups-1/exports/x']) {
+        for (const other of [`${backups}/x`, `${backups}/entries/x`, `arn:aws:s3:::cupmark-${stage}-photos-${FAKE_ACCOUNT}/exports/x`, `arn:aws:s3:::cupmark-${stage}-deletion-log-${FAKE_ACCOUNT}/exports/x`, 'arn:aws:s3:::otherproject-backups-1/exports/x']) {
           expect(allows(boundary, action, other), `${action} ${other}`).toBe(false);
         }
       }
@@ -352,7 +357,7 @@ describe('the boundary stays narrow', () => {
       for (const other of [
         `${table}/index/gsi1`,
         `${table}/stream/2026-01-01T00:00:00.000`,
-        `arn:aws:dynamodb:${REGION}:${FAKE_ACCOUNT}:table/derschweigert-main`,
+        `arn:aws:dynamodb:${REGION}:${FAKE_ACCOUNT}:table/otherproject-main`,
         `arn:aws:dynamodb:${REGION}:${FAKE_ACCOUNT}:table/other`,
         `arn:aws:dynamodb:eu-west-1:${FAKE_ACCOUNT}:table/cupmark-${stage}-main`,
         `arn:aws:dynamodb:${REGION}:999999999999:table/cupmark-${stage}-main`,
@@ -375,7 +380,7 @@ describe('the boundary stays narrow', () => {
       expect(allows(boundary, 'lambda:InvokeFunction', `arn:aws:lambda:${REGION}:${FAKE_ACCOUNT}:function:cupmark-${stage}-nightly-aggregates`)).toBe(true);
     }
     for (const other of [
-      `arn:aws:lambda:${REGION}:${FAKE_ACCOUNT}:function:derschweigert-site`,
+      `arn:aws:lambda:${REGION}:${FAKE_ACCOUNT}:function:otherproject-site`,
       `arn:aws:lambda:eu-west-1:${FAKE_ACCOUNT}:function:cupmark-dev-api`,
       `arn:aws:lambda:${REGION}:999999999999:function:cupmark-dev-api`,
     ]) {
@@ -399,9 +404,9 @@ describe('the boundary stays narrow', () => {
   it('allows version listing only on Cupmark photo buckets, and no bucket-level delete or reconfiguration', () => {
     const photos = `arn:aws:s3:::cupmark-dev-photos-${FAKE_ACCOUNT}`;
     expect(allows(boundary, 's3:ListBucketVersions', photos)).toBe(true);
-    expect(allows(boundary, 's3:ListBucketVersions', 'arn:aws:s3:::derschweigert-site')).toBe(false);
+    expect(allows(boundary, 's3:ListBucketVersions', 'arn:aws:s3:::otherproject-site')).toBe(false);
     for (const action of ['s3:DeleteObject', 's3:DeleteObjectVersion']) {
-      expect(allows(boundary, action, 'arn:aws:s3:::derschweigert-photos-x/labels/x.jpg')).toBe(false);
+      expect(allows(boundary, action, 'arn:aws:s3:::otherproject-photos-x/labels/x.jpg')).toBe(false);
       expect(allows(boundary, action, `arn:aws:s3:::cdk-cupmark-assets-${FAKE_ACCOUNT}-${REGION}/x.zip`)).toBe(false);
     }
     for (const action of ['s3:DeleteBucket', 's3:DeleteBucketPolicy', 's3:PutLifecycleConfiguration', 's3:PutBucketVersioning']) {
@@ -514,7 +519,7 @@ describe('CupmarkCfnExecution and the admin page CloudFront distribution (ADR 00
     expect(denies(execution, 'cloudfront:CreateDistribution', '*', REGION, { 'aws:RequestTag/project': 'other' })).toEqual(['DenyCloudFrontUntaggedCreate']);
     expect(allows(execution, 'cloudfront:CreateDistribution', '*', 'us-east-1', { 'aws:RequestTag/project': 'other' })).toBe(false);
     for (const action of ['cloudfront:UpdateDistribution', 'cloudfront:DeleteDistribution', 'cloudfront:TagResource', 'cloudfront:UntagResource']) {
-      expect(denies(execution, action, dist, REGION, { 'aws:ResourceTag/project': 'derschweigert' }), action).toEqual(['DenyCloudFrontForeignDistributions']);
+      expect(denies(execution, action, dist, REGION, { 'aws:ResourceTag/project': 'otherproject' }), action).toEqual(['DenyCloudFrontForeignDistributions']);
     }
   });
 
@@ -553,6 +558,10 @@ describe('CupmarkCfnExecution split into two managed policies (ADR 0094 addendum
       'DenyFixedFeeAndForeignServices',
       'DenyCloudFrontUntaggedCreate',
       'DenyCloudFrontForeignDistributions',
+      'DenyCognitoUntaggedCreate',
+      'DenyCognitoForeignPools',
+      'DenyApiUntaggedCreate',
+      'DenyApiForeignTagged',
       'DenyExistingSharedResources',
     ]);
   });
@@ -561,6 +570,7 @@ describe('CupmarkCfnExecution split into two managed policies (ADR 0094 addendum
     const sids = execution.map((s) => s.Sid);
     expect(new Set(sids).size).toBe(sids.length);
     expect(executionExtra.map((s) => s.Sid)).toEqual([
+      'ServicesThatCannotBeNameScoped',
       'CupmarkIamRolesWithBoundary',
       'CupmarkIamOther',
       'CupmarkCloudFrontCreate',
@@ -754,5 +764,99 @@ describe('the test helper', () => {
     expect(() => allows(s({ Resource: '*', Condition: { Bool: { 'kms:GrantIsForAWSResource': 'true' } } }), 'kms:DescribeKey', '*', REGION, { 'kms:GrantIsForAWSResource': 'true' })).toThrow(/Bool/);
     // ... but a statement about another action never needs its keys.
     expect(allows(s({ Resource: '*', Condition: { StringEquals: { 'kms:ViaService': 'x' } } }), 'kms:Decrypt', '*')).toBe(true);
+  });
+});
+
+describe('Cognito and API Gateway are limited to project=cupmark by Deny statements (M19-T32, invariant 9)', () => {
+  const ours = { 'aws:RequestTag/project': 'cupmark' };
+  const pool = `arn:aws:cognito-idp:${REGION}:${FAKE_ACCOUNT}:userpool/${REGION}_Example1`;
+  const apis = `arn:aws:apigateway:${REGION}::/apis`;
+  const api = `${apis}/abc123`;
+  const route = `${api}/routes/r1`;
+  const denyStatement = (sid: string) => executionMain.find((s) => s.Sid === sid);
+
+  it('pins the four Deny statements and keeps the broad Allow as it was', () => {
+    expect(denyStatement('DenyCognitoUntaggedCreate')).toMatchObject({
+      Action: 'cognito-idp:CreateUserPool',
+      Resource: '*',
+      Condition: { StringNotEquals: { 'aws:RequestTag/project': 'cupmark' } },
+    });
+    expect(denyStatement('DenyCognitoForeignPools')).toMatchObject({
+      Action: 'cognito-idp:*',
+      Resource: pool.replace(`${REGION}_Example1`, '*'),
+      Condition: { StringNotEquals: { 'aws:ResourceTag/project': 'cupmark' } },
+    });
+    expect(denyStatement('DenyApiUntaggedCreate')).toMatchObject({
+      Action: 'apigateway:POST',
+      Resource: apis,
+      Condition: { StringNotEquals: { 'aws:RequestTag/project': 'cupmark' } },
+    });
+    expect(denyStatement('DenyApiForeignTagged')).toMatchObject({
+      Action: 'apigateway:*',
+      Resource: `${apis}/*`,
+      Condition: { Null: { 'aws:ResourceTag/project': 'false' }, StringNotEquals: { 'aws:ResourceTag/project': 'cupmark' } },
+    });
+    const allow = executionExtra.find((s) => s.Sid === 'ServicesThatCannotBeNameScoped');
+    expect(list(allow?.Action)).toEqual(['apigateway:*', 'cognito-idp:*', 'cognito-identity:*']);
+    expect(allow?.Condition).toEqual({ StringEquals: { 'aws:RequestedRegion': REGION } });
+  });
+
+  it('lets a tagged user pool and a tagged HTTP API be created and managed', () => {
+    expect(allows(execution, 'cognito-idp:CreateUserPool', '*', REGION, ours)).toBe(true);
+    for (const action of ['cognito-idp:UpdateUserPool', 'cognito-idp:DeleteUserPool', 'cognito-idp:CreateUserPoolClient', 'cognito-idp:TagResource']) {
+      expect(allows(execution, action, pool, REGION, { 'aws:ResourceTag/project': 'cupmark' }), action).toBe(true);
+    }
+    expect(allows(execution, 'apigateway:POST', apis, REGION, ours)).toBe(true);
+    expect(allows(execution, 'apigateway:PATCH', api, REGION, { 'aws:ResourceTag/project': 'cupmark' })).toBe(true);
+    // Routes, integrations and authorizers carry no tag: a child of any API is let through
+    // (the Region condition still applies); only a tag that names another project is refused.
+    expect(allows(execution, 'apigateway:POST', `${api}/routes`, REGION, { 'aws:ResourceTag/project': NO_TAG })).toBe(true);
+    expect(allows(execution, 'apigateway:DELETE', route, REGION, { 'aws:ResourceTag/project': NO_TAG })).toBe(true);
+  });
+
+  it('refuses an untagged or differently tagged create', () => {
+    for (const tag of ['otherproject', NO_TAG]) {
+      expect(denies(execution, 'cognito-idp:CreateUserPool', '*', REGION, { 'aws:RequestTag/project': tag })).toEqual(['DenyCognitoUntaggedCreate']);
+      expect(allows(execution, 'cognito-idp:CreateUserPool', '*', REGION, { 'aws:RequestTag/project': tag })).toBe(false);
+      expect(denies(execution, 'apigateway:POST', apis, REGION, { 'aws:RequestTag/project': tag })).toEqual(['DenyApiUntaggedCreate']);
+    }
+  });
+
+  it('refuses every user pool that is not tagged project=cupmark, tagged otherwise or not tagged at all', () => {
+    for (const tag of ['otherproject', NO_TAG]) {
+      for (const action of ['cognito-idp:DeleteUserPool', 'cognito-idp:UpdateUserPool', 'cognito-idp:AdminDeleteUser', 'cognito-idp:TagResource']) {
+        expect(allows(execution, action, pool, REGION, { 'aws:ResourceTag/project': tag }), action).toBe(false);
+      }
+    }
+  });
+
+  it('refuses an API or stage tagged for another project, in any action', () => {
+    for (const action of ['apigateway:PATCH', 'apigateway:DELETE', 'apigateway:PUT', 'apigateway:GET']) {
+      expect(denies(execution, action, api, REGION, { 'aws:ResourceTag/project': 'otherproject' }), action).toEqual(['DenyApiForeignTagged']);
+    }
+    expect(denies(execution, 'apigateway:DELETE', api, REGION, { 'aws:ResourceTag/project': NO_TAG })).toEqual([]);
+  });
+
+  it('still refuses both services outside eu-central-1', () => {
+    expect(allows(execution, 'cognito-idp:CreateUserPool', '*', 'us-east-1', ours)).toBe(false);
+    expect(allows(execution, 'apigateway:POST', apis.replace(REGION, 'us-east-1'), 'us-east-1', ours)).toBe(false);
+  });
+
+  it.each(STAGES)('stage %s: the stack tags the user pool and every API with project=cupmark, so its creates pass the Deny', (stage) => {
+    const core = testApp({ context: { stage } }).stages[0]?.core;
+    if (core === undefined) throw new Error(`stage ${stage} missing`);
+    const t = Template.fromStack(core);
+    let pools = 0;
+    let httpApis = 0;
+    for (const [type, tagsKey] of [['AWS::Cognito::UserPool', 'UserPoolTags'], ['AWS::ApiGatewayV2::Api', 'Tags']] as const) {
+      for (const [id, r] of Object.entries(t.findResources(type))) {
+        const tags = (r.Properties as Record<string, unknown>)[tagsKey];
+        expect(tags, `${type} ${id}`).toMatchObject({ project: 'cupmark' });
+        if (type === 'AWS::Cognito::UserPool') pools += 1;
+        else httpApis += 1;
+      }
+    }
+    expect(pools).toBeGreaterThan(0);
+    expect(httpApis).toBeGreaterThan(0);
   });
 });

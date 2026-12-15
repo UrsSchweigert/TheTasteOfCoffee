@@ -90,7 +90,7 @@ test('the same input gives the same items', () => {
 test('refuses anything but the dev stage, a dev cupmark table and eu-central-1', () => {
   const ok = { stage: 'dev', table: 'cupmark-dev-main', region: 'eu-central-1' };
   checkTarget(ok);
-  for (const bad of [{ stage: 'prod' }, { stage: '' }, { table: 'cupmark-prod-main' }, { table: 'other-dev-main' }, { table: 'cupmark-dev-prod' }, { table: 'DerSchweigert' }, { region: 'us-east-1' }]) {
+  for (const bad of [{ stage: 'prod' }, { stage: '' }, { table: 'cupmark-prod-main' }, { table: 'other-dev-main' }, { table: 'cupmark-dev-prod' }, { table: 'OtherProject' }, { region: 'us-east-1' }]) {
     assert.throws(() => checkTarget({ ...ok, ...bad }), RefusedError);
   }
 });

@@ -85,7 +85,7 @@ describe('the presigned POST', () => {
   it('a store exists only for one of this project\'s buckets', () => {
     const client = new VersionedBucket(BUCKET).client;
     expect(s3CapturePhotoStore(client, undefined)).toBeUndefined();
-    expect(s3CapturePhotoStore(client, 'derschweigert-site')).toBeUndefined();
+    expect(s3CapturePhotoStore(client, 'otherproject-site')).toBeUndefined();
     expect(s3CapturePhotoStore(client, BUCKET)).toBeDefined();
   });
 });
