@@ -10950,7 +10950,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Assertions that pin a count or the formatting of source text are replaced by assertions about behaviour (the page parses, links resolve, the draft rules hold, the generated docs equal their sources); the invariant guards (no cookies, no external hosts, coming-soon rules, privacy sentences of M18-T9) stay. A list in the pull request shows each assertion removed and the one that replaces it or why it is kept. No assertion count goes down without such a pair.
 
 ### M19-T47 Tests: iOS script tests, part 1 (behaviour instead of source-grep)
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: q-tests-ios (T47, T48), one Mac run
 - depends: M19-T1
@@ -10959,7 +10959,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The first half of the file (by `describe` blocks, the task names the cut) is reviewed assertion by assertion: those that guard an invariant (no free text, no SDK, localisation only, What's new rules) stay; those that pin formatting or a name are replaced by an XCTest or a script test of behaviour, or deleted with the reason written in the pull request when the behaviour is already covered (name the test). Result: fewer lines, no loss of a guarded rule; unit tests and the smoke set pass.
 
 ### M19-T48 Tests: iOS script tests, part 2
-- status: todo
+- status: done
 - owner: ios-engineer
 - batch: q-tests-ios
 - depends: M19-T47

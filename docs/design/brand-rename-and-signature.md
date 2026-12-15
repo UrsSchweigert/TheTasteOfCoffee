@@ -64,7 +64,7 @@ There are no share or export cards with the name drawn on them, no widgets, no A
 | `ios/CupmarkUITests/WelcomeUITests.swift` (lines about 32, 87) | `navigationBars["Welcome to Cupmark"]` becomes "Welcome to Mokiva" |
 | `ios/CupmarkTests/WhatsNewTests.swift` (line about 150) | delete the assertion "the new app name stays out of the app" |
 | `ios/CupmarkTests/RetiredWordsTests.swift` | add `Cupmark` (case-insensitive) to the English and the German lists: "the app is called Mokiva" (this is the "no old name in user-facing strings" test, see 4.2) |
-| `scripts/ios-scripts.test.mjs` (line about 1247) | a test fixture with `CFBundleDisplayName = Cupmark`; it is fixture text for the parser, may stay; change it to Mokiva only if a new check reads it |
+| `scripts/ios-localisation.test.mjs` (the InfoPlist fixture) | a test fixture with `CFBundleDisplayName = Cupmark`; it is fixture text for the parser, may stay; change it to Mokiva only if a new check reads it |
 | UI-test fixture place names `"Cupmark Potsdam Roastery"` (`UITestSupport/UITestFixtures.swift`, `UITestNearby.swift`) and `RoastersNearMeUITests` (line about 42) | made-up place names in UI-test launches only; rename to "Mokiva Potsdam Roastery" / "Mokiva Potsdam Kaffeerösterei GmbH" together with the test, so a screenshot never shows the old name |
 
 ### 1.5 Docs that change in the batch
@@ -153,7 +153,7 @@ Unit tests:
 - `RetiredWordsTests`: no catalogue value in English or German contains "Cupmark" (case-insensitive); a second test reads `InfoPlist.xcstrings` and the app target's `INFOPLIST_KEY_*` lines in `project.pbxproj` for the same (the "no old name in user-facing strings" test).
 - `AppTitleStatusTests`: `trial` → Trial, `subscribed` → Premium, `expired` and `free` → nothing; a cached `trial` past its end date reads nothing (through `asOf`); the two keys exist in en and de with the same value.
 - The asset test: `UIImage(named: "BrandSignature")` loads, is 852 by 324 px, its set is `original`; the `Brand*` list of the icon test includes it; no image set name contains "mokiva" or "cupmark".
-- A static test (in `scripts/ios-scripts.test.mjs`, which already reads Swift): `ShelfScreen.titleRow` and `SignInView` contain no `Text(L10n.appTitle)` and use `BrandSignatureView` (no styled-letter name view is left in the two places).
+- A static test (in `scripts/ios-project.test.mjs`, which already reads Swift): `ShelfScreen.titleRow` and `SignInView` contain no `Text(L10n.appTitle)` and use `BrandSignatureView` (no styled-letter name view is left in the two places).
 - `HomeSceneLayoutTests` (`ios/CupmarkTests/HomeScreenTests.swift`) and `HomeColumnTests` unchanged and passing; a new layout test computes the plate width at 375 pt for Large and AX XXXL and both words (the table of 2.2).
 - `ExportTests`, the look log test, `WhatsNewTests` follow their changes; `ThemeColourTests` with the new pairing.
 
@@ -163,7 +163,7 @@ UI tests (run individually, then the smoke set):
 - A sign-in UI test: `sign-in-signature` exists, is a header with label "Mokiva", the title reads "Welcome", nothing visible reads "Cupmark".
 - `WelcomeUITests` ("Welcome to Mokiva"), `RoastersNearMeUITests` (fixture name), `OfferPreviewUITests` (still finds `shelf-title`).
 
-Checks: `scripts/check-no-free-text.sh`, `scripts/check-ios-strings.mjs`, `scripts/check-ios-colours.mjs`, `scripts/check-whats-new.mjs`, `node --test scripts/ios-scripts.test.mjs`, then `scripts/local-check.sh --only ios --ui-smoke` and the UI tests above. A last `grep -rn Cupmark ios/Cupmark/*.xcstrings` shows comments only.
+Checks: `scripts/check-no-free-text.sh`, `scripts/check-ios-strings.mjs`, `scripts/check-ios-colours.mjs`, `scripts/check-whats-new.mjs`, `node --test scripts/ios-*.test.mjs`, then `scripts/local-check.sh --only ios --ui-smoke` and the UI tests above. A last `grep -rn Cupmark ios/Cupmark/*.xcstrings` shows comments only.
 
 ## 5. Risks
 
