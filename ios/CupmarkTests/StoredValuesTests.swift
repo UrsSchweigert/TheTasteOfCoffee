@@ -14,8 +14,8 @@ final class StoredValuesTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let input = try StoreFixtures.brewInput()
-        let brew = try StoredBrew(input)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(input)
+        try store.addBrew(&brew, shelfEntry: entry)
 
         XCTAssertEqual(try brew.apiInput(), input)
         XCTAssertEqual(brew.method, input.parameters.method)
@@ -31,8 +31,8 @@ final class StoredValuesTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let input = try StoreFixtures.brewInput(rated: false)
-        let brew = try StoredBrew(input)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(input)
+        try store.addBrew(&brew, shelfEntry: entry)
         XCTAssertNil(brew.ratingData)
         XCTAssertNil(brew.rating)
         XCTAssertEqual(try brew.apiInput(), input)
@@ -120,8 +120,8 @@ final class StoredValuesTests: XCTestCase {
     func testAnUnknownIdReadsAsNilIsKeptAndIsNeverSent() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try store.addBrew(&brew, shelfEntry: entry)
 
         brew.methodID = unknownID
         brew.waterTypeID = unknownID
@@ -187,12 +187,12 @@ final class StoredValuesTests: XCTestCase {
 
     func testABrewIsNotSentBeforeItsShelfEntryHasAServerID() throws {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try store.addShelfEntry(entry, bean: bean)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try store.addBrew(brew, shelfEntry: entry)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try store.addShelfEntry(&entry, bean: bean)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try store.addBrew(&brew, shelfEntry: entry)
 
         XCTAssertThrowsError(try brew.apiInput()) { error in
             XCTAssertEqual(error as? LocalStoreError, .missingServerID)

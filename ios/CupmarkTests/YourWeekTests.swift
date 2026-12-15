@@ -105,16 +105,16 @@ final class YourWeekTests: XCTestCase {
     @MainActor
     func testTheModelReadsTheStore() throws {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(720))
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(720))
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         let recent = formatter.string(from: now.addingTimeInterval(-24 * 60 * 60))
         let old = formatter.string(from: now.addingTimeInterval(-10 * 24 * 60 * 60))
-        try store.addBrew(try StoredBrew(try StoreFixtures.brewInput(brewedAt: recent), serverID: FakeSyncBackend.id(721)), shelfEntry: entry, syncState: .synced)
-        try store.addBrew(try StoredBrew(try StoreFixtures.brewInput(brewedAt: old), serverID: FakeSyncBackend.id(722)), shelfEntry: entry, syncState: .synced)
+        try store.addBrew(shelfEntry: entry, syncState: .synced) { try StoredBrew(try StoreFixtures.brewInput(brewedAt: recent), serverID: FakeSyncBackend.id(721)) }
+        try store.addBrew(shelfEntry: entry, syncState: .synced) { try StoredBrew(try StoreFixtures.brewInput(brewedAt: old), serverID: FakeSyncBackend.id(722)) }
         let model = YourWeekModel(store: store, now: { self.now })
         XCTAssertTrue(model.week.isEmpty, "nothing is read before reload")
         model.reload()

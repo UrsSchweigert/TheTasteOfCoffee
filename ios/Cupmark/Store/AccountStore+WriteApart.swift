@@ -60,6 +60,8 @@ enum WriteApartError: Error, Equatable {
     case modelNotFound
     /// An earlier save of the same write failed.
     case earlierSaveFailed
+    /// A step that belongs inside a write's body (`markUpdated`) was called outside any write.
+    case outsideWrite
 }
 
 extension AccountStore {

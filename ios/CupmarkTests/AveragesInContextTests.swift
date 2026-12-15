@@ -24,9 +24,9 @@ final class AveragesInContextTests: XCTestCase {
         at brewedAt: String,
         rating: RatingValues?
     ) throws -> StoredBrew {
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: brewedAt, rated: false))
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: brewedAt, rated: false))
         try brew.setRating(rating)
-        try store.addBrew(brew, shelfEntry: entry)
+        try store.addBrew(&brew, shelfEntry: entry)
         return brew
     }
 

@@ -13,8 +13,8 @@ final class NoteRowModelTests: XCTestCase {
     }
 
     private func makeRecipe(in store: AccountStore) throws -> UUID {
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: nil)
-        try store.addRecipe(recipe, syncState: .pendingCreate)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: nil)
+        try store.addRecipe(&recipe, syncState: .pendingCreate)
         return recipe.localID
     }
 
@@ -179,8 +179,8 @@ final class NoteEntitlementArrivalTests: XCTestCase {
     }
 
     private func makeRecipe(in store: AccountStore) throws -> UUID {
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: nil)
-        try store.addRecipe(recipe, syncState: .pendingCreate)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: nil)
+        try store.addRecipe(&recipe, syncState: .pendingCreate)
         return recipe.localID
     }
 

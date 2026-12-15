@@ -49,8 +49,8 @@ final class RatingSavePillTests: XCTestCase {
     func testThePillEnablesWhenTheLastCriterionIsScored() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
+        try store.addBrew(&brew, shelfEntry: entry)
         let model = RatingFormModel(brew: brew.localID, store: store, haptics: HapticsSpy())
         let criteria = Vocabulary.Criterion.allCases
         XCTAssertFalse(criteria.isEmpty)

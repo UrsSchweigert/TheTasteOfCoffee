@@ -64,8 +64,8 @@ final class BrewPhotoViewerModelTests: XCTestCase {
     private func makeScenario(rated: Bool = true) throws -> Scenario {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: rated), serverID: nil)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: rated), serverID: nil)
+        try store.addBrew(&brew, shelfEntry: entry)
         let photo = try store.addBrewPhoto(to: brew, jpeg: try BrewPhotoFixtures.photo(), createdAt: BrewPhotoFixtures.at(minute: 1))
         return Scenario(store: store, entry: entry, brew: brew, photo: photo)
     }

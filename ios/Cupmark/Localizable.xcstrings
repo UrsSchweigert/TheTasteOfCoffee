@@ -23078,6 +23078,42 @@
           }
         }
       }
+    },
+    "whats_new.r42.line1" : {
+      "comment" : "What's new, line 1 of release 42 (M19-T68).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etikettfotos zum Hochladen sind sicherer: Klappt das Speichern einmal nicht, bleibt das Foto, wie es war, und kommt später dran."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Label photos waiting to upload are safer: if saving their progress fails, the photo stays as it was and goes later."
+          }
+        }
+      }
+    },
+    "whats_new.r42.line2" : {
+      "comment" : "What's new, line 2 of release 42 (M19-T68).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund speichert die App jetzt überall auf dieselbe sorgfältige Art: Nichts bleibt halb gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app now saves the same careful way everywhere: nothing is left half-saved."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

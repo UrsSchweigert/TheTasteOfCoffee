@@ -99,10 +99,10 @@ final class SyncEngineTests: XCTestCase {
         let values = try shelfValues(beanID: id(beanID))
         harness.server.backend.seed(bean: bean)
         harness.server.backend.seed(shelfEntry: id(entryID), values)
-        let local = StoredBean(bean)
-        try harness.store.addBean(local, syncState: .synced)
-        let entry = StoredShelfEntry(values, serverID: id(entryID))
-        try harness.store.addShelfEntry(entry, bean: local, syncState: .synced)
+        var local = StoredBean(bean)
+        try harness.store.addBean(&local, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: id(entryID))
+        try harness.store.addShelfEntry(&entry, bean: local, syncState: .synced)
         return entry
     }
 
@@ -132,15 +132,15 @@ final class SyncEngineTests: XCTestCase {
 
     func testEveryLocalWriteQueuesItsOperationInTheSameSave() throws {
         let store = try AccountStore.inMemory()
-        let bean = try newBean()
-        try store.addBean(bean)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try store.addShelfEntry(entry, bean: bean)
-        try store.addBrew(try StoredBrew(try StoreFixtures.brewInput()), shelfEntry: entry)
-        try store.addRecipe(StoredRecipe(try recipeValues()))
+        var bean = try newBean()
+        try store.addBean(&bean)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try store.addShelfEntry(&entry, bean: bean)
+        try store.addBrew(shelfEntry: entry) { try StoredBrew(try StoreFixtures.brewInput()) }
+        try store.addRecipe { StoredRecipe(try recipeValues()) }
         try store.setProfile(API.Profile(locale: VocabularyLanguage.fallback, consent: API.Consent(contributeToAggregates: false)))
         // Items read from the server queue nothing.
-        try store.addRecipe(StoredRecipe(try recipeValues(), serverID: id(1)), syncState: .synced)
+        try store.addRecipe(syncState: .synced) { StoredRecipe(try recipeValues(), serverID: id(1)) }
 
         XCTAssertEqual(try queue(store), ["create bean", "create shelf_entry", "create brew", "create recipe", "update profile"])
         XCTAssertEqual(try store.outboxOperations().map(\.sequence), [1, 2, 3, 4, 5])
@@ -152,26 +152,29 @@ final class SyncEngineTests: XCTestCase {
 
     func testEditsThatAreNotSentYetShareOneUpdate() throws {
         let store = try AccountStore.inMemory()
-        let recipe = StoredRecipe(try recipeValues(), serverID: id(1))
-        try store.addRecipe(recipe, syncState: .synced)
-        recipe.doseDg = 190
-        try store.markUpdated(recipe)
-        recipe.doseDg = 200
-        try store.markUpdated(recipe)
+        var recipe = StoredRecipe(try recipeValues(), serverID: id(1))
+        try store.addRecipe(&recipe, syncState: .synced)
+        try store.update(recipe) { item in
+            item.doseDg = 190
+        }
+        try store.update(recipe) { item in
+            item.doseDg = 200
+        }
         XCTAssertEqual(try queue(store), ["update recipe"])
 
         // A create that is not sent yet carries the edit itself.
-        let fresh = StoredRecipe(try recipeValues())
-        try store.addRecipe(fresh)
-        fresh.doseDg = 210
-        try store.markUpdated(fresh)
+        var fresh = StoredRecipe(try recipeValues())
+        try store.addRecipe(&fresh)
+        try store.update(fresh) { item in
+            item.doseDg = 210
+        }
         XCTAssertEqual(try queue(store), ["update recipe", "create recipe"])
     }
 
     func testDeletingACreateThatWasNeverSentRemovesItAndItsOperation() throws {
         let store = try AccountStore.inMemory()
-        let recipe = StoredRecipe(try recipeValues())
-        try store.addRecipe(recipe)
+        var recipe = StoredRecipe(try recipeValues())
+        try store.addRecipe(&recipe)
         try store.markDeleted(recipe)
         XCTAssertTrue(try store.outboxOperations().isEmpty)
         XCTAssertTrue(try store.context.fetch(FetchDescriptor<StoredRecipe>()).isEmpty)
@@ -179,8 +182,8 @@ final class SyncEngineTests: XCTestCase {
 
     func testDeletingACreateThatMayBeOnTheServerQueuesADeleteAfterIt() async throws {
         let harness = try makeHarness()
-        let recipe = StoredRecipe(try recipeValues())
-        try harness.store.addRecipe(recipe)
+        var recipe = StoredRecipe(try recipeValues())
+        try harness.store.addRecipe(&recipe)
         // As if the app had sent the create and been ended before the answer.
         let pending = try XCTUnwrap(try harness.store.nextOutboxOperation())
         pending.sentWithoutAnswer = true
@@ -202,14 +205,14 @@ final class SyncEngineTests: XCTestCase {
 
     func testOperationsGoOutInOrderAndReferencesGetTheServerIDs() async throws {
         let harness = try makeHarness()
-        let bean = try newBean()
-        try harness.store.addBean(bean)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try harness.store.addShelfEntry(entry, bean: bean)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try harness.store.addBrew(brew, shelfEntry: entry)
-        let recipe = StoredRecipe(try recipeValues())
-        try harness.store.addRecipe(recipe)
+        var bean = try newBean()
+        try harness.store.addBean(&bean)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try harness.store.addShelfEntry(&entry, bean: bean)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try harness.store.addBrew(&brew, shelfEntry: entry)
+        var recipe = StoredRecipe(try recipeValues())
+        try harness.store.addRecipe(&recipe)
 
         let result = await harness.engine.drain()
 
@@ -234,10 +237,10 @@ final class SyncEngineTests: XCTestCase {
         harness.server.backend.setOverride { request in
             request.path == "/beans" ? StubResponse(status: 400) : nil
         }
-        let bean = try newBean()
-        try harness.store.addBean(bean)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try harness.store.addShelfEntry(entry, bean: bean)
+        var bean = try newBean()
+        try harness.store.addBean(&bean)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try harness.store.addShelfEntry(&entry, bean: bean)
 
         let result = await harness.engine.drain()
 
@@ -254,8 +257,8 @@ final class SyncEngineTests: XCTestCase {
 
     func testA2xxStoresTheServerIDAndValues() async throws {
         let harness = try makeHarness()
-        let bean = try newBean()
-        try harness.store.addBean(bean)
+        var bean = try newBean()
+        try harness.store.addBean(&bean)
         try harness.store.setProfile(API.Profile(locale: VocabularyLanguage.fallback, consent: API.Consent(contributeToAggregates: true)))
 
         let result = await harness.engine.drain()
@@ -284,10 +287,10 @@ final class SyncEngineTests: XCTestCase {
             default: return nil
             }
         }
-        let first = StoredRecipe(try recipeValues(dose: 150))
-        try harness.store.addRecipe(first)
-        let second = StoredRecipe(try recipeValues(dose: 160))
-        try harness.store.addRecipe(second)
+        var first = StoredRecipe(try recipeValues(dose: 150))
+        try harness.store.addRecipe(&first)
+        var second = StoredRecipe(try recipeValues(dose: 160))
+        try harness.store.addRecipe(&second)
         let start = harness.clock.now
 
         // 429: 2 s (attempt 1, full jitter), then 4 s.
@@ -326,11 +329,12 @@ final class SyncEngineTests: XCTestCase {
             harness.server.backend.setOverride { request in
                 request.method == "PUT" && sent.next() == 0 ? StubResponse(status: status) : nil
             }
-            let recipe = StoredRecipe(try recipeValues(), serverID: id(700))
+            var recipe = StoredRecipe(try recipeValues(), serverID: id(700))
             harness.server.backend.seed(recipe: id(700), try recipeValues())
-            try harness.store.addRecipe(recipe, syncState: .synced)
-            recipe.doseDg = 200
-            try harness.store.markUpdated(recipe)
+            try harness.store.addRecipe(&recipe, syncState: .synced)
+            try harness.store.update(recipe) { item in
+                item.doseDg = 200
+            }
 
             let result = await harness.engine.drain()
             XCTAssertEqual(result, .waiting(until: harness.clock.now.addingTimeInterval(2)), "\(status)")
@@ -347,8 +351,8 @@ final class SyncEngineTests: XCTestCase {
         harness.server.backend.setOverride { request in
             request.header("Authorization") == "Bearer access-token-1" ? StubResponse(status: 401) : nil
         }
-        let recipe = StoredRecipe(try recipeValues())
-        try harness.store.addRecipe(recipe)
+        var recipe = StoredRecipe(try recipeValues())
+        try harness.store.addRecipe(&recipe)
 
         let result = await harness.engine.drain()
 
@@ -365,8 +369,8 @@ final class SyncEngineTests: XCTestCase {
         harness.server.backend.setOverride { _ in StubResponse(status: 401) }
         var asked = 0
         harness.engine.onSignInRequired = { asked += 1 }
-        try harness.store.addRecipe(StoredRecipe(try recipeValues()))
-        try harness.store.addRecipe(StoredRecipe(try recipeValues(dose: 200)))
+        try harness.store.addRecipe { StoredRecipe(try recipeValues()) }
+        try harness.store.addRecipe { StoredRecipe(try recipeValues(dose: 200)) }
 
         let result = await harness.engine.drain()
 
@@ -388,10 +392,10 @@ final class SyncEngineTests: XCTestCase {
         harness.server.backend.setOverride { request in
             request.method == "POST" && posts.next() == 0 ? StubResponse(status: 400) : nil
         }
-        let rejected = StoredRecipe(try recipeValues(dose: 150))
-        try harness.store.addRecipe(rejected)
-        let accepted = StoredRecipe(try recipeValues(dose: 160))
-        try harness.store.addRecipe(accepted)
+        var rejected = StoredRecipe(try recipeValues(dose: 150))
+        try harness.store.addRecipe(&rejected)
+        var accepted = StoredRecipe(try recipeValues(dose: 160))
+        try harness.store.addRecipe(&accepted)
 
         var result = await harness.engine.drain()
         XCTAssertEqual(result, .idle)
@@ -409,16 +413,17 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(rejected.syncState, .pendingCreate)
         XCTAssertEqual(accepted.syncState, .synced)
         // A parked item takes no more operations: an edit is not queued.
-        rejected.doseDg = 170
-        try harness.store.markUpdated(rejected)
+        try harness.store.update(rejected) { item in
+            item.doseDg = 170
+        }
         XCTAssertEqual(try harness.store.outboxOperations().count, 1)
     }
 
     func testA404OnADeleteCountsAsDone() async throws {
         let harness = try makeHarness()
         // On the device, no longer on the server.
-        let recipe = StoredRecipe(try recipeValues(), serverID: id(700))
-        try harness.store.addRecipe(recipe, syncState: .synced)
+        var recipe = StoredRecipe(try recipeValues(), serverID: id(700))
+        try harness.store.addRecipe(&recipe, syncState: .synced)
         try harness.store.markDeleted(recipe)
 
         let result = await harness.engine.drain()
@@ -433,10 +438,11 @@ final class SyncEngineTests: XCTestCase {
         let harness = try makeHarness()
         let entry = try syncedShelfEntry(harness)
         // A brew deleted on another device, edited here.
-        let brew = try StoredBrew(try brewValues(shelfEntryID: id(902)), serverID: id(703))
-        try harness.store.addBrew(brew, shelfEntry: entry, syncState: .synced)
-        brew.waterG = 320
-        try harness.store.markUpdated(brew)
+        var brew = try StoredBrew(try brewValues(shelfEntryID: id(902)), serverID: id(703))
+        try harness.store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
+        try harness.store.update(brew) { item in
+            item.waterG = 320
+        }
 
         let result = await harness.engine.drain()
 
@@ -455,10 +461,11 @@ final class SyncEngineTests: XCTestCase {
         harness.server.backend.setOverride { request in
             request.method == "PUT" ? StubResponse(status: 404) : nil
         }
-        let brew = try StoredBrew(values, serverID: id(703))
-        try harness.store.addBrew(brew, shelfEntry: entry, syncState: .synced)
-        brew.waterG = 320
-        try harness.store.markUpdated(brew)
+        var brew = try StoredBrew(values, serverID: id(703))
+        try harness.store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
+        try harness.store.update(brew) { item in
+            item.waterG = 320
+        }
 
         let result = await harness.engine.drain()
 
@@ -485,10 +492,11 @@ final class SyncEngineTests: XCTestCase {
             }
             return nil
         }
-        let recipe = StoredRecipe(try recipeValues(), serverID: id(700))
-        try harness.store.addRecipe(recipe, syncState: .synced)
-        recipe.doseDg = 200
-        try harness.store.markUpdated(recipe)
+        var recipe = StoredRecipe(try recipeValues(), serverID: id(700))
+        try harness.store.addRecipe(&recipe, syncState: .synced)
+        try harness.store.update(recipe) { item in
+            item.doseDg = 200
+        }
 
         let first = await harness.engine.drain()
         XCTAssertEqual(first, .waiting(until: harness.clock.now.addingTimeInterval(2)))
@@ -527,9 +535,9 @@ final class SyncEngineTests: XCTestCase {
         let entry = try syncedShelfEntry(harness)
         let oldBean = try XCTUnwrap(entry.bean)
         harness.server.backend.seed(brew: id(950), try brewValues(shelfEntryID: id(902)))
-        let otherBean = StoredBean(serverBean(id(903)))
+        var otherBean = StoredBean(serverBean(id(903)))
         harness.server.backend.seed(bean: serverBean(id(903)))
-        try harness.store.addBean(otherBean, syncState: .synced)
+        try harness.store.addBean(&otherBean, syncState: .synced)
         let newSize = try StoreFixtures.last(Vocabulary.BagSize.self)
 
         try harness.store.write {
@@ -558,8 +566,8 @@ final class SyncEngineTests: XCTestCase {
         harness.server.backend.setOverride { request in
             request.method == "POST" && request.path == "/beans" ? StubResponse(status: 409) : nil
         }
-        let bean = try newBean(barcode: "4006381333931")
-        try harness.store.addBean(bean)
+        var bean = try newBean(barcode: "4006381333931")
+        try harness.store.addBean(&bean)
 
         let result = await harness.engine.drain()
 
@@ -589,8 +597,8 @@ final class SyncEngineTests: XCTestCase {
             _ = try backend.respond(request)
             throw URLError(.networkConnectionLost)
         }
-        let brew = try StoredBrew(try brewValues(shelfEntryID: id(902)))
-        try harness.store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try brewValues(shelfEntryID: id(902)))
+        try harness.store.addBrew(&brew, shelfEntry: entry)
         // Another brew on the same entry at another time.
         backend.seed(brew: id(960), try brewValues(shelfEntryID: id(902), brewedAt: "2026-11-24T07:00:00.000Z"))
 
@@ -623,7 +631,7 @@ final class SyncEngineTests: XCTestCase {
             default: return nil
             }
         }
-        try harness.store.addRecipe(StoredRecipe(try recipeValues()))
+        try harness.store.addRecipe { StoredRecipe(try recipeValues()) }
         let start = harness.clock.now
 
         var result = await harness.engine.drain()
@@ -656,14 +664,15 @@ final class SyncEngineTests: XCTestCase {
             _ = try backend.respond(request)
             throw URLError(.networkConnectionLost)
         }
-        let recipe = StoredRecipe(try recipeValues(dose: 150))
-        try harness.store.addRecipe(recipe)
+        var recipe = StoredRecipe(try recipeValues(dose: 150))
+        try harness.store.addRecipe(&recipe)
         let first = await harness.engine.drain()
         XCTAssertEqual(first, .waiting(until: harness.clock.now.addingTimeInterval(2)))
 
         // Edited while the create's answer is unknown: the repeat sends what was sent, the edit follows as an update.
-        recipe.doseDg = 160
-        try harness.store.markUpdated(recipe)
+        try harness.store.update(recipe) { item in
+            item.doseDg = 160
+        }
         XCTAssertEqual(try queue(harness.store), ["create recipe", "update recipe"])
         harness.clock.advance(2)
         let second = await harness.engine.drain()
@@ -689,7 +698,7 @@ final class SyncEngineTests: XCTestCase {
             }
             return nil
         }
-        try harness.store.addRecipe(StoredRecipe(try recipeValues()))
+        try harness.store.addRecipe { StoredRecipe(try recipeValues()) }
 
         _ = await harness.engine.drain()
         XCTAssertEqual(try harness.store.nextOutboxOperation()?.sentWithoutAnswer, false)
@@ -706,8 +715,8 @@ final class SyncEngineTests: XCTestCase {
     func testACreateAnOlderBuildLeftWithoutAnAnswerGetsAKey() async throws {
         let harness = try makeHarness()
         let entry = try syncedShelfEntry(harness)
-        let twin = try StoredBrew(try brewValues(shelfEntryID: id(902)))
-        try harness.store.addBrew(twin, shelfEntry: entry)
+        var twin = try StoredBrew(try brewValues(shelfEntryID: id(902)))
+        try harness.store.addBrew(&twin, shelfEntry: entry)
         let pending = try XCTUnwrap(try harness.store.nextOutboxOperation())
         pending.sentWithoutAnswer = true
         try harness.store.save()
@@ -724,13 +733,13 @@ final class SyncEngineTests: XCTestCase {
     func testLostAnswersOfShelfEntryAndRecipeCreatesAreAnsweredByTheirKeys() async throws {
         let harness = try makeHarness()
         let backend = harness.server.backend
-        let bean = StoredBean(serverBean(id(901)))
+        var bean = StoredBean(serverBean(id(901)))
         backend.seed(bean: serverBean(id(901)))
-        try harness.store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
-        try harness.store.addShelfEntry(entry, bean: bean)
-        let recipe = StoredRecipe(try recipeValues(dose: 175))
-        try harness.store.addRecipe(recipe)
+        try harness.store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
+        try harness.store.addShelfEntry(&entry, bean: bean)
+        var recipe = StoredRecipe(try recipeValues(dose: 175))
+        try harness.store.addRecipe(&recipe)
         // An unrelated recipe with other values.
         backend.seed(recipe: id(979), try recipeValues(dose: 120))
         // The first answer of each create is lost after the server stored it.
@@ -775,8 +784,8 @@ final class SyncEngineTests: XCTestCase {
             throw URLError(.networkConnectionLost)
         }
         // No barcode: a 409 could not be resolved by a lookup, only the key finds it.
-        let bean = try newBean(barcode: nil)
-        try harness.store.addBean(bean)
+        var bean = try newBean(barcode: nil)
+        try harness.store.addBean(&bean)
 
         _ = await harness.engine.drain()
         harness.clock.advance(2)
@@ -853,11 +862,12 @@ final class SyncEngineTests: XCTestCase {
             let harness = try makeHarness()
             let backend = harness.server.backend
             loseThenRefuse(backend, refusal)
-            let recipe = StoredRecipe(try recipeValues(dose: 150))
-            try harness.store.addRecipe(recipe)
+            var recipe = StoredRecipe(try recipeValues(dose: 150))
+            try harness.store.addRecipe(&recipe)
             _ = await harness.engine.drain()
-            recipe.doseDg = 160
-            try harness.store.markUpdated(recipe)
+            try harness.store.update(recipe) { item in
+                item.doseDg = 160
+            }
 
             _ = try await drainUntilIdle(harness)
 
@@ -880,8 +890,8 @@ final class SyncEngineTests: XCTestCase {
         let harness = try makeHarness()
         let backend = harness.server.backend
         loseThenRefuse(backend, .neverConnected)
-        let recipe = StoredRecipe(try recipeValues(dose: 150))
-        try harness.store.addRecipe(recipe)
+        var recipe = StoredRecipe(try recipeValues(dose: 150))
+        try harness.store.addRecipe(&recipe)
         _ = await harness.engine.drain()
         harness.clock.advance(60)
         _ = await harness.engine.drain()
@@ -901,8 +911,8 @@ final class SyncEngineTests: XCTestCase {
         harness.server.backend.setOverride { request in
             request.method == "POST" ? StubResponse(status: 409) : nil
         }
-        let recipe = StoredRecipe(try recipeValues())
-        try harness.store.addRecipe(recipe)
+        var recipe = StoredRecipe(try recipeValues())
+        try harness.store.addRecipe(&recipe)
 
         let result = await harness.engine.drain()
 
@@ -922,8 +932,8 @@ final class SyncEngineTests: XCTestCase {
 
         do {
             let store = try AccountStore.open(for: account, in: folder)
-            try store.addRecipe(StoredRecipe(try recipeValues(dose: 150)))
-            try store.addRecipe(StoredRecipe(try recipeValues(dose: 160)))
+            try store.addRecipe { StoredRecipe(try recipeValues(dose: 150)) }
+            try store.addRecipe { StoredRecipe(try recipeValues(dose: 160)) }
             // Ended while the first create was on its way.
             let first = try XCTUnwrap(try store.nextOutboxOperation())
             first.attemptCount = 1
@@ -952,7 +962,7 @@ final class SyncEngineTests: XCTestCase {
 
     func testAStoppedEngineSendsNothing() async throws {
         let harness = try makeHarness()
-        try harness.store.addRecipe(StoredRecipe(try recipeValues()))
+        try harness.store.addRecipe { StoredRecipe(try recipeValues()) }
         harness.engine.stop()
 
         let result = await harness.engine.drain()
@@ -964,7 +974,7 @@ final class SyncEngineTests: XCTestCase {
 
     func testAnEngineWhoseAccountIsNoLongerSignedInStopsBeforeSending() async throws {
         let harness = try makeHarness(isCurrentAccount: { false })
-        try harness.store.addRecipe(StoredRecipe(try recipeValues()))
+        try harness.store.addRecipe { StoredRecipe(try recipeValues()) }
 
         let result = await harness.engine.drain()
 

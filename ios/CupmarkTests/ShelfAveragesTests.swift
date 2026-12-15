@@ -126,16 +126,16 @@ final class ShelfAveragesTests: XCTestCase {
 
     @discardableResult
     private func addBrew(_ store: AccountStore, to entry: StoredShelfEntry, score: Double?, at brewedAt: String) throws -> StoredBrew {
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: brewedAt, rated: false))
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: brewedAt, rated: false))
         try brew.setRating(score.map { value in rating(value) })
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
     private func secondBag(of entry: StoredShelfEntry, in store: AccountStore) throws -> StoredShelfEntry {
         let bean = try XCTUnwrap(entry.bean)
-        let second = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
-        try store.addShelfEntry(second, bean: bean, syncState: .synced)
+        var second = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
+        try store.addShelfEntry(&second, bean: bean, syncState: .synced)
         return second
     }
 

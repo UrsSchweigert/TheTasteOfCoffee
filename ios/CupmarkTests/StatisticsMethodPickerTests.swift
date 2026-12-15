@@ -192,8 +192,8 @@ final class StatisticsMethodPickerTests: XCTestCase {
     private func storeWithOneRatedBrew() throws -> AccountStore {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return store
     }
 
@@ -265,12 +265,12 @@ final class StatisticsMethodPickerTests: XCTestCase {
         // A rating recorded under an earlier vocabulary version.
         var olderInput = try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z")
         olderInput.vocabularyVersion = Vocabulary.version - 1
-        let older = try StoredBrew(olderInput, serverID: StoreFixtures.brewID)
-        try store.addBrew(older, shelfEntry: entry, syncState: .synced)
+        var older = try StoredBrew(olderInput, serverID: StoreFixtures.brewID)
+        try store.addBrew(&older, shelfEntry: entry, syncState: .synced)
         // A rating that scores only criteria this build does not know.
-        let unknown = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z"), serverID: StoreFixtures.brewID)
+        var unknown = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z"), serverID: StoreFixtures.brewID)
         try unknown.setRating(RatingValues(scores: ["criterion-of-a-newer-vocabulary": 5]))
-        try store.addBrew(unknown, shelfEntry: entry, syncState: .synced)
+        try store.addBrew(&unknown, shelfEntry: entry, syncState: .synced)
 
         let values = StatisticsBrew.values(of: try store.brewsNewestFirst())
         let offered = PersonalStatistics.ratedMethods(in: values)

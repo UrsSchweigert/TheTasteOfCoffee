@@ -104,16 +104,20 @@ final class LabelPhotoQueue {
                 // A stage of another bean (the bean was replaced) starts over.
                 stage: stored?.beanID == beanID ? (stored?.stage ?? .notStarted) : .notStarted
             )
-            photo.attemptCount += 1
-            try? store.save()
+            // Each write below is a write apart on the photo found again by its local id
+            // (`AccountStore.editQueuedLabelPhoto`): when its save fails, nothing of it is kept and
+            // the photo stays as it is on disk.
+            try? store.editQueuedLabelPhoto(localID: id) { queued in
+                queued.attemptCount += 1
+            }
 
             let result = await uploader.run(job)
 
-            // The job's new stage is only kept once a save below stores it. When that save
-            // fails, `AccountStore.save()` puts the photo's saved values back (ADR 0025, Addendum
-            // M2-T35): the stage from before this run, `notStarted` for a photo that never ran.
-            // The next run then repeats the S3 POST that already succeeded, and from
-            // `notStarted` asks for a new presigned POST first. That is safe:
+            // The job's new stage is only kept once a write below stores it. When that write
+            // fails, the photo keeps what is on disk: the stage from before this run,
+            // `notStarted` for a photo that never ran. The next run then repeats the S3 POST that
+            // already succeeded, and from `notStarted` asks for a new presigned POST first. That
+            // is safe:
             // - A presigned POST names one exact key, `uploads/<photo_id>.jpg` (ADR 0016). The
             //   same POST again writes the same bytes to the same key; a new one writes a new
             //   key. Nothing reads a raw upload but its completion call, and a lifecycle rule
@@ -122,35 +126,42 @@ final class LabelPhotoQueue {
             // - A photo is only stored by `POST /label_photos/{photo_id}/complete`, once per
             //   photo id: completing the same id again answers 409 and stores nothing.
             // - A new presigned POST counts against the daily cap of 20, and a run asks for at
-            //   most `LabelPhotoUploader.maxUploadsPerRun`, so a save that keeps failing costs
+            //   most `LabelPhotoUploader.maxUploadsPerRun`, so a write that keeps failing costs
             //   uploads of the day, never an unbounded number of requests.
             // After a 204 of completion the uploader has already deleted the file. If removing
             // the photo from the queue then fails, the next run sends no bytes: it finds no file,
             // S3 is never posted to (`refused`), and the photo ends as rejected. One presigned
             // POST of the day is the cost (none if the saved stage was `issued`), and the photo
             // stored by the 204 stays stored.
-            guard let current = try? store.queuedLabelPhoto(localID: id) else {
+            guard (try? store.queuedLabelPhoto(localID: id)) != nil else {
                 // Removed meanwhile (the bean was discarded): its file goes too.
                 files.delete(file)
                 continue
             }
+            let jobData = try? JSONEncoder().encode(result.job)
             switch result.outcome {
             case .completed, .rejected, .noMorePhotos:
                 finish(id, deleting: file)
             case .dailyLimitReached:
-                current.jobData = try? JSONEncoder().encode(result.job)
-                current.nextAttemptAt = now().addingTimeInterval(LabelPhotoQueue.limitWait)
-                try? store.save()
+                let next = now().addingTimeInterval(LabelPhotoQueue.limitWait)
+                try? store.editQueuedLabelPhoto(localID: id) { queued in
+                    queued.jobData = jobData
+                    queued.nextAttemptAt = next
+                }
             case .failed:
-                current.jobData = try? JSONEncoder().encode(result.job)
-                let wait = backoff.delay(afterAttempt: max(1, current.attemptCount), jitter: jitter())
-                current.nextAttemptAt = now().addingTimeInterval(wait)
-                try? store.save()
+                let current = now()
+                let jitterValue = jitter()
+                try? store.editQueuedLabelPhoto(localID: id) { queued in
+                    queued.jobData = jobData
+                    let wait = backoff.delay(afterAttempt: max(1, queued.attemptCount), jitter: jitterValue)
+                    queued.nextAttemptAt = current.addingTimeInterval(wait)
+                }
             case .signInRequired:
-                current.jobData = try? JSONEncoder().encode(result.job)
-                // Not counted: nothing was refused.
-                current.attemptCount = max(0, current.attemptCount - 1)
-                try? store.save()
+                try? store.editQueuedLabelPhoto(localID: id) { queued in
+                    queued.jobData = jobData
+                    // Not counted: nothing was refused.
+                    queued.attemptCount = max(0, queued.attemptCount - 1)
+                }
                 return .signInRequired
             }
         }
@@ -170,10 +181,7 @@ final class LabelPhotoQueue {
 
     /// Removes the photo from the queue and deletes its file.
     private func finish(_ id: UUID, deleting file: URL) {
-        if let photo = try? store.queuedLabelPhoto(localID: id) {
-            store.removeQueuedLabelPhoto(photo)
-            try? store.save()
-        }
+        try? store.dropQueuedLabelPhoto(localID: id)
         files.delete(file)
     }
 }

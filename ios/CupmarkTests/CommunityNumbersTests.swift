@@ -296,8 +296,8 @@ final class CommunityNumbersTests: XCTestCase {
     func testTheSecondMarkerAppearsOnlyAfterTheScoreIsSetAndOnlyForTheCriteriaTheServerReturned() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
+        try store.addBrew(&brew, shelfEntry: entry)
         let model = RatingFormModel(brew: brew.localID, store: store)
 
         // A free user's answer holds the overall only.

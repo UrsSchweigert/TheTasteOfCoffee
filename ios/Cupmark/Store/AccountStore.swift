@@ -10,10 +10,11 @@ import SwiftData
 /// `Sendable`. `SyncEngine` uses the same store, so screens and sync see one context.
 /// Screens must therefore edit drafts (plain values) and write them through these methods,
 /// never change a model in place and leave it unsaved: the engine's `save()` saves the
-/// shared context, and would send a half-made change with it. Some writes run apart, in a
-/// throwaway context that a failure simply drops (`writeApart`,
-/// `Store/AccountStore+WriteApart.swift`); the others still run in the shared context and are
-/// undone by hand when they fail (`write`, `Store/AccountStore+Write.swift`).
+/// shared context, and would send a half-made change with it. The writes of the screens, the
+/// fixtures and the label photo queue run apart, in a throwaway context that a failure simply
+/// drops (`writeApart`, `Store/AccountStore+WriteApart.swift`); the sync engine's and the pull's
+/// still run in the shared context and are undone by hand when they fail (`write`,
+/// `Store/AccountStore+Write.swift`).
 final class AccountStore {
     let container: ModelContainer
     /// The context every screen, the sync engine and the pull hold their models from.
@@ -166,29 +167,43 @@ final class AccountStore {
     // ADR 0025) before the one save, so the item change and the operation are on disk
     // together or not at all. Items read from the server (`syncState: .synced`) add none.
 
-    // The adds insert the model the caller passes. The caller keeps that instance (fixtures and
-    // tests go on with it), so a standalone add runs in the main context (`write { }`): a model
-    // inserted into a throwaway context would be gone with that context. The app's screens call
-    // them inside a write apart instead, with a model made in the body and the other end found in
-    // the write's context, and read the new model again by its local id afterwards (the brew form,
-    // the bag screen).
+    // The adds make the new model in the write's body (`make`) and return its local id. Each is a
+    // write apart (`writeApart`): the model is inserted into the write's own context, and a failure
+    // drops it with that context, the other end of its relationship and every other model of the
+    // main context untouched. The caller reads the new model again by its local id, through
+    // `context` (the main context once the write returned); a model of the throwaway context is
+    // never read after the write. Inside a caller's write apart they run in that write's context
+    // (the brew form, the bag screen), whose models the caller then reads before its body ends.
 
-    /// Adds a bean. `syncState` is `pendingCreate` for a bean made on the device and
-    /// `synced` for one read from the server.
-    func addBean(_ bean: StoredBean, syncState: SyncState = .pendingCreate) throws {
-        bean.syncState = syncState
-        context.insert(bean)
-        try enqueueCreate(of: bean)
-        try save()
+    /// Adds the bean `make` makes. `syncState` is `pendingCreate` for a bean made on the device
+    /// and `synced` for one read from the server. Returns the bean's local id.
+    @discardableResult
+    func addBean(syncState: SyncState = .pendingCreate, _ make: () throws -> StoredBean) throws -> UUID {
+        try writeApart {
+            let bean = try make()
+            bean.syncState = syncState
+            context.insert(bean)
+            try enqueueCreate(of: bean)
+            try save()
+            return bean.localID
+        }
     }
 
-    /// Adds a shelf entry for `bean`, which must be in this store. A write (`write { }`): on
-    /// failure the bean's `shelfEntries` are put back too, also inside a caller's write.
-    /// `inFront`: a new bag the user puts on the shelf joins the order of the current bags at
-    /// the front (M2-T78, ADR 0041, `placeInFront`), in the same save; other callers (fixtures,
-    /// tests) add the entry with the position it has.
-    func addShelfEntry(_ entry: StoredShelfEntry, bean: StoredBean, syncState: SyncState = .pendingCreate, inFront: Bool = false) throws {
-        try write {
+    /// Adds the shelf entry `make` makes for `bean`, which must be in this store (it is found
+    /// again in the write's context by its local id). `inFront`: a new bag the user puts on the
+    /// shelf joins the order of the current bags at the front (M2-T78, ADR 0041, `placeInFront`),
+    /// in the same save; other callers (fixtures, tests) add the entry with the position it has.
+    /// Returns the entry's local id.
+    @discardableResult
+    func addShelfEntry(
+        bean: StoredBean,
+        syncState: SyncState = .pendingCreate,
+        inFront: Bool = false,
+        _ make: () throws -> StoredShelfEntry
+    ) throws -> UUID {
+        try writeApart {
+            let bean = try sameItem(bean)
+            let entry = try make()
             entry.syncState = syncState
             // Insert first, then link: both ends are then in the same context.
             context.insert(entry)
@@ -198,35 +213,61 @@ final class AccountStore {
                 try placeInFront(entry)
             }
             try save()
+            return entry.localID
         }
     }
 
-    /// Adds a brew on `shelfEntry`, which must be in this store. `stageMore` runs after the
-    /// brew's create is queued and before the one save, so a write staged there (the recipe
-    /// kept with a brew, M2-T27) is saved with it and queued after it. A write (`write { }`):
-    /// when `stageMore` or the save throws, the brew is dropped and what `stageMore` changed is
-    /// put back, also inside a caller's write.
+    /// Adds the brew `make` makes on `shelfEntry`, which must be in this store (found again in the
+    /// write's context by its local id). `stageMore` runs after the brew's create is queued and
+    /// before the one save, so a write staged there (the recipe kept with a brew, M2-T27) is saved
+    /// with it and queued after it; when it or the save throws, nothing of the write is kept.
+    /// Returns the brew's local id.
+    @discardableResult
     func addBrew(
-        _ brew: StoredBrew,
         shelfEntry: StoredShelfEntry,
         syncState: SyncState = .pendingCreate,
+        _ make: () throws -> StoredBrew,
         then stageMore: () throws -> Void = {}
-    ) throws {
-        try write {
+    ) throws -> UUID {
+        try writeApart {
+            let entry = try sameItem(shelfEntry)
+            let brew = try make()
             brew.syncState = syncState
             context.insert(brew)
-            brew.shelfEntry = shelfEntry
+            brew.shelfEntry = entry
             try enqueueCreate(of: brew)
             try stageMore()
             try save()
+            return brew.localID
         }
     }
 
-    func addRecipe(_ recipe: StoredRecipe, syncState: SyncState = .pendingCreate) throws {
-        recipe.syncState = syncState
-        context.insert(recipe)
-        try enqueueCreate(of: recipe)
-        try save()
+    /// Adds the recipe `make` makes. Returns the recipe's local id.
+    @discardableResult
+    func addRecipe(syncState: SyncState = .pendingCreate, _ make: () throws -> StoredRecipe) throws -> UUID {
+        try writeApart {
+            let recipe = try make()
+            recipe.syncState = syncState
+            context.insert(recipe)
+            try enqueueCreate(of: recipe)
+            try save()
+            return recipe.localID
+        }
+    }
+
+    /// Adds the profile as the server has it (`synced`, nothing queued) to a store that has none:
+    /// a store filled on the device for a signed-in person (the UI test fixtures). A write apart.
+    /// Does nothing when the store has a profile.
+    func addSyncedProfile(_ values: API.Profile) throws {
+        try writeApart {
+            guard try profile() == nil else {
+                return
+            }
+            let created = StoredProfile(values)
+            created.syncState = .synced
+            context.insert(created)
+            try save()
+        }
     }
 
     /// Sets the profile, the one per store. A new profile is `pendingCreate`; an edit of a
@@ -256,17 +297,27 @@ final class AccountStore {
         return profile
     }
 
-    /// Records a local edit of `item`, made by the caller before this call, and queues it
-    /// (`enqueueEdit(of:)`). A bean edit is not sent: the API has no bean update. On failure
-    /// the edit is undone too (`write`); a caller that throws between its edit and this call
-    /// wraps both in `write` itself.
-    ///
-    /// It stays a `write { }`, not a write apart: the caller's edit is already a change of the
-    /// context `item` belongs to, so only the restore of `write` can undo it. The app's own edits
-    /// make the edit and this call inside a write apart, on the item of the write's context
-    /// (`rateBrew`, `setFinished`, the bag screen's `change`); there it saves the throwaway
-    /// context like any write apart.
+    /// Edits `item` and queues the edit, in one write apart (`writeApart`): `edit` gets the item
+    /// as the write's own context has it (found again by its local id) and changes that one, and
+    /// `markUpdated` queues it. A bean edit is not sent: the API has no bean update. On failure
+    /// nothing changes: neither the caller's item nor anything else of the main context.
+    func update<Model: PersistentModel & SyncTracked>(_ item: Model, _ edit: (Model) throws -> Void) throws {
+        try writeApart {
+            let same = try sameItem(item)
+            try edit(same)
+            try markUpdated(same)
+        }
+    }
+
+    /// Records a local edit of `item`, made inside the same write, and queues it
+    /// (`enqueueEdit(of:)`). Only inside a write's body, on the item of that write's context
+    /// (`update`, `rateBrew`, `setFinished`): an edit made in place on a model of the main context
+    /// outside a write could only be undone by hand, so a call outside a write throws
+    /// `WriteApartError.outsideWrite` and changes nothing.
     func markUpdated<Model: PersistentModel & SyncTracked>(_ item: Model) throws {
+        guard writeNesting.depth > 0 else {
+            throw WriteApartError.outsideWrite
+        }
         try write {
             item.syncState = item.syncState.afterLocalEdit
             try enqueueEdit(of: item)

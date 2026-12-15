@@ -59,8 +59,8 @@ final class BeanRatingSwitchTests: XCTestCase {
         input.rating = try scores.map { list in try apiRating(list) }
         let base = input.brewedAt.millisecondsSince1970
         input.brewedAt = try XCTUnwrap(API.Timestamp(millisecondsSince1970: base + Int64(minute) * 60_000))
-        let brew = try StoredBrew(input, serverID: serverID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(input, serverID: serverID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -202,8 +202,8 @@ final class BeanRatingSwitchTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let sameBean = try XCTUnwrap(entry.bean)
-        let otherBag = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
-        try store.addShelfEntry(otherBag, bean: sameBean, syncState: .synced)
+        var otherBag = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
+        try store.addShelfEntry(&otherBag, bean: sameBean, syncState: .synced)
         // The same coffee on another bag, rated on the 1 to 10 scale.
         try addBrew(store, to: otherBag, version: tenPointVersion, scores: tenPointScores, minute: 0)
         let current = try addBrew(store, to: entry, version: beanVersion, scores: nil, minute: 5)

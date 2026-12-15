@@ -73,8 +73,8 @@ final class ShelfFinishedTests: XCTestCase {
         if let cached = try harness.store.bean(serverID: bean.beanId) {
             return cached
         }
-        let local = StoredBean(bean)
-        try harness.store.addBean(local, syncState: .synced)
+        var local = StoredBean(bean)
+        try harness.store.addBean(&local, syncState: .synced)
         return local
     }
 
@@ -85,8 +85,8 @@ final class ShelfFinishedTests: XCTestCase {
         let bean = try syncedBean(harness)
         let values = try shelfValues(beanID: id(901), finished: serverFinished)
         harness.server.backend.seed(shelfEntry: id(entryID), values)
-        let entry = StoredShelfEntry(values, serverID: id(entryID))
-        try harness.store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: id(entryID))
+        try harness.store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         return entry
     }
 
@@ -166,8 +166,8 @@ final class ShelfFinishedTests: XCTestCase {
     func testSettingFinishedOnASyncedEntryQueuesOneUpdateAndLeavesTheBrews() throws {
         let harness = try makeHarness()
         let entry = try syncedShelfEntry(harness)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: id(950))
-        try harness.store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: id(950))
+        try harness.store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         XCTAssertEqual(try queue(harness.store), [])
 
         XCTAssertTrue(try harness.store.setFinished(true, for: entry))
@@ -236,8 +236,8 @@ final class ShelfFinishedTests: XCTestCase {
     func testSettingFinishedOnAnEntryWhoseCreateIsNotSentAddsNoOperationAndTheCreateCarriesIt() async throws {
         let harness = try makeHarness()
         let bean = try syncedBean(harness)
-        let entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
-        try harness.store.addShelfEntry(entry, bean: bean)
+        var entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
+        try harness.store.addShelfEntry(&entry, bean: bean)
         XCTAssertEqual(try queue(harness.store), ["create shelf_entry"])
 
         XCTAssertTrue(try harness.store.setFinished(true, for: entry))
@@ -465,8 +465,8 @@ final class ShelfFinishedTests: XCTestCase {
             _ = try backend.respond(request)
             throw URLError(.networkConnectionLost)
         }
-        let entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
-        try harness.store.addShelfEntry(entry, bean: bean)
+        var entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
+        try harness.store.addShelfEntry(&entry, bean: bean)
 
         let first = await harness.engine.drain()
         guard case .waiting = first else {
@@ -492,8 +492,8 @@ final class ShelfFinishedTests: XCTestCase {
     func testARepeatSendsAnOlderBuildsBodyAsItWas() async throws {
         let harness = try makeHarness()
         let bean = try syncedBean(harness)
-        let entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
-        try harness.store.addShelfEntry(entry, bean: bean)
+        var entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
+        try harness.store.addShelfEntry(&entry, bean: bean)
         var oldBody = try shelfValues(beanID: id(901))
         oldBody.finished = nil
         let operation = try XCTUnwrap(try harness.store.nextOutboxOperation())
@@ -539,9 +539,9 @@ final class ShelfFinishedTests: XCTestCase {
         var brewValues = try StoreFixtures.brewInput()
         brewValues.shelfEntryId = id(902)
         harness.server.backend.seed(brew: id(950), brewValues)
-        let otherBean = StoredBean(serverBean(id(903)))
+        var otherBean = StoredBean(serverBean(id(903)))
         harness.server.backend.seed(bean: serverBean(id(903)))
-        try harness.store.addBean(otherBean, syncState: .synced)
+        try harness.store.addBean(&otherBean, syncState: .synced)
 
         try harness.store.write {
             try harness.store.changeCoffee(of: entry, to: otherBean)
@@ -568,9 +568,9 @@ final class ShelfFinishedTests: XCTestCase {
         let bean = try syncedBean(harness)
         for finished in [false, true] {
             let draft = ShelfEntryDraft(purchaseDate: try StoreFixtures.day("2026-11-20"), finished: finished)
-            let entry = StoredShelfEntry(purchaseDate: try XCTUnwrap(draft.purchaseDate))
+            var entry = StoredShelfEntry(purchaseDate: try XCTUnwrap(draft.purchaseDate))
             draft.apply(to: entry)
-            try harness.store.addShelfEntry(entry, bean: bean)
+            try harness.store.addShelfEntry(&entry, bean: bean)
 
             let result = await harness.engine.drain()
 

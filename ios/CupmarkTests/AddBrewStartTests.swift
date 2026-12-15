@@ -16,8 +16,8 @@ final class AddBrewStartTests: XCTestCase {
     /// A second synced bag of the same bean.
     private func otherEntry(like entry: StoredShelfEntry, in store: AccountStore) throws -> StoredShelfEntry {
         let bean = try XCTUnwrap(entry.bean)
-        let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: AddBrewStartTests.otherShelfEntryID)
-        try store.addShelfEntry(other, bean: bean, syncState: .synced)
+        var other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: AddBrewStartTests.otherShelfEntryID)
+        try store.addShelfEntry(&other, bean: bean, syncState: .synced)
         return other
     }
 
@@ -25,8 +25,8 @@ final class AddBrewStartTests: XCTestCase {
     private func brew(on entry: StoredShelfEntry, at brewedAt: String, doseDg: Int, in store: AccountStore) throws -> StoredBrew {
         var values = try StoreFixtures.brewInput(brewedAt: brewedAt, rated: true)
         values.parameters.doseDg = doseDg
-        let brew = try StoredBrew(values)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(values)
+        try store.addBrew(&brew, shelfEntry: entry)
         return brew
     }
 

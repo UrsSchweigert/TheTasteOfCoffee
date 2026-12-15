@@ -675,14 +675,13 @@ test('a write apart never hands a model of its throwaway context out: its body r
 });
 
 test('the writes of the screens and the store families write apart, not in the shared context', () => {
-  // Each of these runs its body in a throwaway context (`writeApart`), so a failure leaves the shared context untouched.
-  // The adds that take a model the caller keeps (`addBean`, `addShelfEntry`, `addBrew`, `addRecipe`) and a
-  // `markUpdated` after a caller's own edit stay `write { }`; the screens call them inside a write apart.
+  // Each of these runs its body in a throwaway context (`writeApart`, or `update`, which is one), so a failure leaves
+  // the shared context untouched. The adds make their model in the write's body and return its local id.
   const sites = {
-    'Store/AccountStore.swift': ['func markDeleted<'],
+    'Store/AccountStore.swift': ['func addBean(', 'func addShelfEntry(', 'func addBrew(', 'func addRecipe(', 'func addSyncedProfile(', 'func update<', 'func markDeleted<'],
     'Store/AccountStore+Shelf.swift': ['func changeCoffee('],
     'Store/AccountStore+BrewPhotos.swift': ['func addBrewPhoto(to brew', 'func addBrewPhoto(toBrewsWithLocalIDs', 'func deleteBrewPhoto(localID', 'func sweepBrewPhotos('],
-    'Store/AccountStore+PendingBeans.swift': ['func addOfflineBean('],
+    'Store/AccountStore+PendingBeans.swift': ['func addOfflineBean(', 'func editQueuedLabelPhoto(', 'func dropQueuedLabelPhoto('],
     'Store/SyncIssues.swift': ['func discard('],
     'Settings/TestData/TestDataSeeder.swift': ['func addTestData(', 'func removeTestData('],
     'Brew/BrewFormModel.swift': ['func save() -> UUID?'],
@@ -695,8 +694,41 @@ test('the writes of the screens and the store families write apart, not in the s
       assert.ok(start >= 0, `${name}: ${signature} is there`);
       const rest = code.slice(start);
       const body = rest.slice(0, rest.indexOf('\n    }\n'));
-      assert.match(body, /\bwriteApart\s*\{/, `${name}: ${signature} writes apart`);
+      assert.match(body, /\bwriteApart\s*\{|\bstore\.update\(/, `${name}: ${signature} writes apart`);
       assert.doesNotMatch(body, /\bwrite\s*\{|\.write\s*\{|\bwrite\s*\{\s*\(/, `${name}: ${signature} does not write in the shared context`);
     }
   }
+});
+
+// Outside the store (`Store/`) and the sync engine and pull (`Sync/`, still in the shared context), nothing writes the
+// shared context itself: writes go through the store's writes apart.
+const sharedContextWrites = [
+  [/\bwrite\s*\{/, 'write { }'],
+  [/\bstore\s*\.\s*save\s*\(\s*\)/, 'store.save()'],
+  [/\b(?:mainContext|context)\s*\.\s*save\s*\(/, 'a context save'],
+  [/\bmarkUpdated\s*\(/, 'markUpdated (an edit goes through update)'],
+];
+
+function sharedContextWritesIn(code) {
+  return sharedContextWrites.filter(([pattern]) => pattern.test(code)).map(([, label]) => label);
+}
+
+test('outside Store/ and Sync/ the app never writes the shared context: no write { }, no store.save(), no markUpdated', () => {
+  const files = filesUnder('ios/Cupmark').filter((name) => name.endsWith('.swift'));
+  const outside = files.filter((file) => !/^ios\/Cupmark\/(?:Store|Sync)\//.test(file.split(sep).join('/')));
+  assert.ok(outside.length > 100, `the check reads the app's sources (found ${outside.length})`);
+  const offenders = [];
+  for (const file of outside) {
+    const found = sharedContextWritesIn(lexSwift(readFileSync(join(repoRoot, file), 'utf8')).masked);
+    if (found.length > 0) {
+      offenders.push(`${file}: ${found.join(', ')}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+  // The check itself catches each of them, and lets a write apart and an update through.
+  assert.deepEqual(sharedContextWritesIn('try store.write {\n}'), ['write { }']);
+  assert.deepEqual(sharedContextWritesIn('try? store.save()'), ['store.save()']);
+  assert.deepEqual(sharedContextWritesIn('try store.context.save()'), ['a context save']);
+  assert.deepEqual(sharedContextWritesIn('try store.markUpdated(entry)'), ['markUpdated (an edit goes through update)']);
+  assert.deepEqual(sharedContextWritesIn('try store.writeApart {\n}\ntry store.update(entry) { item in }\nmodel.save()'), []);
 });

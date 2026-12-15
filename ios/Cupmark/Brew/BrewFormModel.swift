@@ -99,7 +99,8 @@ final class BrewFormModel {
         methodSettings: BrewMethodSettings = .standard,
         appVersion: Int = Vocabulary.version,
         addBrew: @escaping (AccountStore, StoredBrew, StoredShelfEntry, () throws -> Void) throws -> Void = { store, brew, entry, stageMore in
-            try store.addBrew(brew, shelfEntry: entry, then: stageMore)
+            // The brew was made in the form's write apart: it is inserted into that write's context.
+            try store.addBrew(shelfEntry: entry, { brew }, then: stageMore)
         }
     ) {
         shelfEntryLocalID = localID

@@ -91,10 +91,10 @@ final class MachineSettingsStoreTests: XCTestCase {
         values.beanId = id(901)
         server.backend.seed(bean: bean)
         server.backend.seed(shelfEntry: id(902), values)
-        let local = StoredBean(bean)
-        try store.addBean(local, syncState: .synced)
-        let entry = StoredShelfEntry(values, serverID: id(902))
-        try store.addShelfEntry(entry, bean: local, syncState: .synced)
+        var local = StoredBean(bean)
+        try store.addBean(&local, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: id(902))
+        try store.addShelfEntry(&entry, bean: local, syncState: .synced)
         return entry
     }
 
@@ -292,11 +292,11 @@ final class MachineSettingsStoreTests: XCTestCase {
             let (store, opened) = try openFixture()
             folder = opened
             let entry = try XCTUnwrap(try store.shelfEntries().first)
-            let brew = try wheelBrew()
-            try store.addBrew(brew, shelfEntry: entry)
+            var brew = try wheelBrew()
+            try store.addBrew(&brew, shelfEntry: entry)
             brewID = brew.localID
-            let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: try MachineFixtures.wheelVersion(), parameters: parameters))
-            try store.addRecipe(recipe)
+            var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: try MachineFixtures.wheelVersion(), parameters: parameters))
+            try store.addRecipe(&recipe)
             recipeID = recipe.localID
         }
 
@@ -319,8 +319,8 @@ final class MachineSettingsStoreTests: XCTestCase {
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
         let input = try wheelBrewValues()
-        let brew = try StoredBrew(input, serverID: id(1))
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(input, serverID: id(1))
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
 
         XCTAssertEqual(brew.machineStrengthID, input.parameters.machineStrength?.rawValue)
         XCTAssertEqual(brew.machineAmountID, input.parameters.machineAmount?.rawValue)
@@ -343,9 +343,9 @@ final class MachineSettingsStoreTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
-        let brew = try wheelBrew()
+        var brew = try wheelBrew()
         brew.machineStrengthID = "a_step_of_a_newer_vocabulary"
-        try store.addBrew(brew, shelfEntry: entry)
+        try store.addBrew(&brew, shelfEntry: entry)
 
         XCTAssertThrowsError(try brew.apiParameters()) { error in
             XCTAssertEqual(error as? LocalStoreError, .unknownMachineStep(field: .machineStrength, id: "a_step_of_a_newer_vocabulary"))
@@ -371,8 +371,8 @@ final class MachineSettingsStoreTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
-        let brew = try wheelBrew()
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try wheelBrew()
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         let strength = brew.machineStrengthID
         let amount = brew.machineAmountID
         struct Stop: Error {}
@@ -395,12 +395,12 @@ final class MachineSettingsStoreTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
-        let brew = try wheelBrew()
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try wheelBrew()
+        try store.addBrew(&brew, shelfEntry: entry)
         let parameters = try MachineFixtures.wheelParameters()
         let wheels = try MachineFixtures.wheelVersion()
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: wheels, parameters: parameters))
-        try store.addRecipe(recipe)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: wheels, parameters: parameters))
+        try store.addRecipe(&recipe)
 
         let result = await engine(store, server).engine.drain()
 
@@ -427,8 +427,9 @@ final class MachineSettingsStoreTests: XCTestCase {
         // An edit of the wheels goes out as one PUT with the new steps.
         var edited = parameters
         edited.machineStrength = .mild
-        brew.setParameters(edited)
-        try store.markUpdated(brew)
+        try store.update(brew) { item in
+            item.setParameters(edited)
+        }
         let second = await engine(store, server).engine.drain()
         XCTAssertEqual(second, .idle)
         XCTAssertEqual(server.log.last, "PUT /brews/\(try XCTUnwrap(brew.serverID))")
@@ -494,12 +495,13 @@ final class MachineSettingsStoreTests: XCTestCase {
         let entry = try syncedShelfEntry(store, server)
         let values = try wheelBrewValues()
         server.backend.seed(brew: id(40), values)
-        let brew = try StoredBrew(values, serverID: id(40))
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(values, serverID: id(40))
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         var edited = values.parameters
         edited.machineStrength = .extraStrong
-        brew.setParameters(edited)
-        try store.markUpdated(brew)
+        try store.update(brew) { item in
+            item.setParameters(edited)
+        }
 
         let report = try await pull(store, server)
 
@@ -525,8 +527,8 @@ final class MachineSettingsStoreTests: XCTestCase {
             _ = try backend.respond(request)
             throw URLError(.networkConnectionLost)
         }
-        let brew = try wheelBrew()
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try wheelBrew()
+        try store.addBrew(&brew, shelfEntry: entry)
         let parameters = try MachineFixtures.wheelParameters()
         let (engine, clock) = engine(store, server)
 
@@ -564,11 +566,11 @@ final class MachineSettingsStoreTests: XCTestCase {
         do {
             let store = try AccountStore.open(for: account, in: folder)
             let entry = try syncedShelfEntry(store, server)
-            let brew = try wheelBrew()
-            try store.addBrew(brew, shelfEntry: entry)
+            var brew = try wheelBrew()
+            try store.addBrew(&brew, shelfEntry: entry)
             brewID = brew.localID
-            let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: try MachineFixtures.wheelVersion(), parameters: parameters))
-            try store.addRecipe(recipe)
+            var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: try MachineFixtures.wheelVersion(), parameters: parameters))
+            try store.addRecipe(&recipe)
             // Ended while the brew's create was on its way: the server never got it.
             let first = try XCTUnwrap(try store.nextOutboxOperation())
             first.attemptCount = 1

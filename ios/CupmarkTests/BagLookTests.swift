@@ -1016,10 +1016,10 @@ final class BagLookLibraryTests: XCTestCase {
             name: "Picked Lot",
             coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
         )
-        let bean = StoredBean(api)
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(api)
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         return entry
     }
 
@@ -1391,8 +1391,8 @@ final class BagLookLibraryTests: XCTestCase {
         values.barcode = nil
         values.openFoodFactsMatch = false
         values.openFoodFacts = nil
-        let other = StoredBean(values)
-        try store.addBean(other, syncState: .synced)
+        var other = StoredBean(values)
+        try store.addBean(&other, syncState: .synced)
 
         XCTAssertTrue(try store.changeCoffee(of: entry, to: other))
         XCTAssertFalse(isKept(id))

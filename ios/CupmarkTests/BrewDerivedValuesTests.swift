@@ -93,8 +93,8 @@ final class BrewDerivedValuesTests: XCTestCase {
     func testAStoredBrewReadsItsShelfEntrysRoastDate() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store, roastDate: "2026-11-20")
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T23:30:00Z"))
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T23:30:00Z"))
+        try store.addBrew(&brew, shelfEntry: entry)
 
         // The device travels from Berlin to New York: the stored instant stays, the count
         // follows the calendar the device has now.

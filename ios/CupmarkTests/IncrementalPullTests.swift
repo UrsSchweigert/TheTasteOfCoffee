@@ -219,8 +219,9 @@ final class IncrementalPullTests: XCTestCase {
         _ = try completed(await puller(store, server, clock: clock).pull())
         // Edited here and not sent: it keeps its values until its operation is answered.
         let edited = try XCTUnwrap(try store.recipe(serverID: id(951)))
-        edited.doseDg = 120
-        try store.markUpdated(edited)
+        try store.update(edited) { item in
+            item.doseDg = 120
+        }
         server.backend.remove(recipe: id(951))
         server.backend.remove(brew: id(1002))
         // An id this device never had.
@@ -243,7 +244,7 @@ final class IncrementalPullTests: XCTestCase {
         _ = try completed(await puller(store, server, clock: clock).pull())
         // A brew made here on the empty bag, not sent yet, while the bag is deleted on another device.
         let entry = try XCTUnwrap(try store.shelfEntry(serverID: id(903)))
-        try store.addBrew(try StoredBrew(try brewValues(shelfEntryID: id(903), minute: 30)), shelfEntry: entry)
+        try store.addBrew(shelfEntry: entry) { try StoredBrew(try brewValues(shelfEntryID: id(903), minute: 30)) }
         server.backend.remove(shelfEntry: id(903))
 
         let report = try completed(await puller(store, server, clock: clock).pull())
@@ -368,8 +369,9 @@ final class IncrementalPullTests: XCTestCase {
         let clock = TestClock()
         _ = try completed(await puller(store, server, clock: clock).pull())
         let recipe = try XCTUnwrap(try store.recipe(serverID: id(950)))
-        recipe.doseDg = 120
-        try store.markUpdated(recipe)
+        try store.update(recipe) { item in
+            item.doseDg = 120
+        }
         server.backend.setOverride { request in request.method == "PUT" ? StubResponse(status: 400) : nil }
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
         _ = await engine.drain()
@@ -394,8 +396,8 @@ final class IncrementalPullTests: XCTestCase {
         let clock = TestClock()
         _ = try completed(await puller(store, server, clock: clock).pull())
         let entry = try XCTUnwrap(try store.shelfEntry(serverID: id(903)))
-        let brew = try StoredBrew(try brewValues(shelfEntryID: id(903), minute: 30))
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try brewValues(shelfEntryID: id(903), minute: 30))
+        try store.addBrew(&brew, shelfEntry: entry)
         server.backend.remove(shelfEntry: id(903))
         _ = try completed(await puller(store, server, clock: clock).pull())
         XCTAssertNotNil(try store.shelfEntry(serverID: id(903)), "kept for the brew")

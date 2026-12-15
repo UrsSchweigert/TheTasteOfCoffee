@@ -99,8 +99,8 @@ final class CatalogueSessionTests: XCTestCase {
                 catalogueCoffeeId: coffee.catalogueCoffeeId
             )
             let bean = try store.addOfflineBean(create, catalogueCoffee: coffee).bean
-            let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-            try store.addShelfEntry(entry, bean: bean)
+            var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try store.addShelfEntry(&entry, bean: bean)
             let result = await engine.drain()
             XCTAssertEqual(result, .idle)
             beanID = try XCTUnwrap(bean.serverID)

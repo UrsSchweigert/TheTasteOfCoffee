@@ -404,6 +404,36 @@ extension AccountStore {
         context.delete(photo)
     }
 
+    /// Changes the queued label photo with `localID` and saves it, in a write apart
+    /// (`writeApart`): `edit` gets the photo of the write's own context. On failure nothing
+    /// changes, and the error is thrown. False, and nothing written, when the photo is gone.
+    @discardableResult
+    func editQueuedLabelPhoto(localID: UUID, _ edit: (QueuedLabelPhoto) throws -> Void) throws -> Bool {
+        try writeApart {
+            guard let photo = try queuedLabelPhoto(localID: localID) else {
+                return false
+            }
+            try edit(photo)
+            try save()
+            return true
+        }
+    }
+
+    /// Removes the queued label photo with `localID` and saves, in a write apart (`writeApart`):
+    /// on failure it stays. Does not touch the file. False, and nothing written, when the photo is
+    /// gone already.
+    @discardableResult
+    func dropQueuedLabelPhoto(localID: UUID) throws -> Bool {
+        try writeApart {
+            guard let photo = try queuedLabelPhoto(localID: localID) else {
+                return false
+            }
+            removeQueuedLabelPhoto(photo)
+            try save()
+            return true
+        }
+    }
+
     /// Moves the queued label photos of one local bean to another, when the engine merges a
     /// pending bean into the local copy of the same catalogue bean. Does not save.
     func moveQueuedLabelPhotos(from oldBean: UUID, to newBean: UUID) throws {

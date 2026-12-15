@@ -75,8 +75,8 @@ final class RatingReferenceLineTests: XCTestCase {
     }
 
     private func unratedBrew(in store: AccountStore, entry: StoredShelfEntry) throws -> StoredBrew {
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
+        try store.addBrew(&brew, shelfEntry: entry)
         return brew
     }
 

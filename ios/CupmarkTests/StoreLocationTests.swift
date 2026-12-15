@@ -78,7 +78,7 @@ final class StoreLocationTests: XCTestCase {
 
         do {
             let aliceStore = try AccountStore.open(for: alice, in: folder)
-            try aliceStore.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)))
+            try aliceStore.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)) }
             XCTAssertEqual(try aliceStore.recipes().count, 1)
         }
 

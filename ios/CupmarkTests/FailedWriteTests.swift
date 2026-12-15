@@ -56,7 +56,7 @@ final class FailedWriteTests: XCTestCase {
 
     /// A save that has nothing to do with the failed write: a new recipe and its create.
     private func unrelatedSave(_ store: AccountStore) throws {
-        try store.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())))
+        try store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
     }
 
     private func failSaves(_ store: AccountStore) {
@@ -137,7 +137,7 @@ final class FailedWriteTests: XCTestCase {
     }
 
     private func otherBean(in store: AccountStore) throws -> StoredBean {
-        let bean = StoredBean(API.Bean(
+        var bean = StoredBean(API.Bean(
             beanId: FailedWriteTests.otherBeanID,
             vocabularyVersion: Vocabulary.version,
             verified: false,
@@ -147,14 +147,14 @@ final class FailedWriteTests: XCTestCase {
             pickedAttributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self)),
             operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(bean, syncState: .synced)
+        try store.addBean(&bean, syncState: .synced)
         return bean
     }
 
     private func syncedBrew(in store: AccountStore) throws -> StoredBrew {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -326,12 +326,12 @@ final class FailedWriteTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let recorder = recordFaults(store)
         let bean = try otherBean(in: store)
-        let first = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(951))
-        try store.addShelfEntry(first, bean: bean, syncState: .synced)
+        var first = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(951))
+        try store.addShelfEntry(&first, bean: bean, syncState: .synced)
         try holdCapture(of: bean, in: store)
 
-        let second = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(952))
-        try store.addShelfEntry(second, bean: bean, syncState: .synced)
+        var second = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(952))
+        try store.addShelfEntry(&second, bean: bean, syncState: .synced)
 
         XCTAssertNil(store.failedSaveCaptures[ObjectIdentifier(bean)], "stale after the save")
         let report = store.discardUnsavedChangesReporting()
@@ -353,8 +353,8 @@ final class FailedWriteTests: XCTestCase {
         let recorder = recordFaults(store)
         let bean = try otherBean(in: store)
         // Made on the device and never sent, so its removal deletes it at once.
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try store.addShelfEntry(entry, bean: bean)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try store.addShelfEntry(&entry, bean: bean)
         try holdCapture(of: bean, in: store)
 
         try store.markDeleted(entry)
@@ -517,8 +517,8 @@ final class FailedWriteTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let brew = try syncedBrew(in: store)
         let entry = try XCTUnwrap(brew.shelfEntry)
-        let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(950))
-        try store.addShelfEntry(other, bean: try XCTUnwrap(entry.bean), syncState: .synced)
+        var other = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(950))
+        try store.addShelfEntry(&other, bean: try XCTUnwrap(entry.bean), syncState: .synced)
         let before = try brew.apiInput()
 
         XCTAssertThrowsError(try store.write {
@@ -581,12 +581,12 @@ final class FailedWriteTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let bean = try otherBean(in: store)
         let process = bean.pickedProcessID
-        let added = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        var added = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
         failSaves(store)
 
         XCTAssertThrowsError(try store.write {
             bean.pickedProcessID = try StoreFixtures.last(Vocabulary.Process.self).rawValue
-            try store.addShelfEntry(added, bean: bean)
+            try store.addShelfEntry(&added, bean: bean)
         })
 
         store.willSave = nil
@@ -604,10 +604,10 @@ final class FailedWriteTests: XCTestCase {
     func testAFailedShelfEntryAddOnItsOwnLeavesTheBeanAsItWas() throws {
         let store = try AccountStore.inMemory()
         let bean = try otherBean(in: store)
-        let added = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        var added = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
         failSaves(store)
 
-        XCTAssertThrowsError(try store.addShelfEntry(added, bean: bean))
+        XCTAssertThrowsError(try store.addShelfEntry(&added, bean: bean))
 
         store.willSave = nil
         XCTAssertFalse(store.context.hasChanges)
@@ -619,15 +619,15 @@ final class FailedWriteTests: XCTestCase {
     }
 
     /// `addBrew` on its own: a throw of its staged step (before any save) drops the brew and
-    /// puts back what the step changed on a saved model.
+    /// what the step changed on a saved model (of the write's context, where a staged step writes).
     func testABrewAddWhoseStagedStepThrowsLeavesNothingBehind() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let before = try entry.apiInput()
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
 
-        XCTAssertThrowsError(try store.addBrew(brew, shelfEntry: entry) {
-            entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
+        XCTAssertThrowsError(try store.addBrew(&brew, shelfEntry: entry) {
+            try store.sameItem(entry).bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
             throw WriteFailed()
         })
 
@@ -646,12 +646,12 @@ final class FailedWriteTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let before = try entry.apiInput()
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
         failSaves(store)
 
         XCTAssertThrowsError(try store.write {
             entry.roastDateRaw = nil
-            try store.addBrew(brew, shelfEntry: entry)
+            try store.addBrew(&brew, shelfEntry: entry)
         })
 
         store.willSave = nil
@@ -754,8 +754,8 @@ final class FailedWriteTests: XCTestCase {
             let writable = try openStore(in: written, allowsSave: true)
             writableContainer = writable.container
             let entry = try StoreFixtures.syncedShelfEntry(in: writable)
-            let brew = try StoredBrew(try StoreFixtures.brewInput())
-            try writable.addBrew(brew, shelfEntry: entry)
+            var brew = try StoredBrew(try StoreFixtures.brewInput())
+            try writable.addBrew(&brew, shelfEntry: entry)
             let scannedEntry = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try scanned), store: writable).save())
             entryID = entry.localID
             brewID = brew.localID
@@ -1206,8 +1206,8 @@ final class FailedWriteTests: XCTestCase {
     func testAFailedCoffeeChangeWithBrewsLeavesTheBagTheBrewsAndTheUnsentUpdate() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         try store.setFinished(true, for: entry)
         XCTAssertEqual(try queue(store), ["update shelf_entry"])
         let first = try XCTUnwrap(entry.bean)
@@ -1329,8 +1329,9 @@ final class FailedWriteTests: XCTestCase {
     /// A synced shelf entry with a refused (parked) update and its flag, saved.
     private func refusedUpdate(_ store: AccountStore) throws -> StoredShelfEntry {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
-        try store.markUpdated(entry)
+        try store.update(entry) { item in
+            item.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
+        }
         let operation = try XCTUnwrap(store.outboxOperations().first)
         operation.parked = true
         operation.parkReason = .rejected
@@ -1391,8 +1392,8 @@ final class FailedWriteTests: XCTestCase {
         let server = try FakeSyncServer()
         var values = API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())
         let localDose = values.parameters.doseDg
-        let recipe = StoredRecipe(values, serverID: FakeSyncBackend.id(20))
-        try store.addRecipe(recipe, syncState: .synced)
+        var recipe = StoredRecipe(values, serverID: FakeSyncBackend.id(20))
+        try store.addRecipe(&recipe, syncState: .synced)
         values.parameters.doseDg = 200
         server.backend.seed(recipe: FakeSyncBackend.id(20), values)
         failSaves(store)
@@ -1567,8 +1568,8 @@ final class FailedWriteTests: XCTestCase {
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
         let bean = try pendingScan(store)
         let entry = try XCTUnwrap(bean.shelfEntries.first)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try store.addBrew(&brew, shelfEntry: entry)
         server.backend.setOverride { request in
             request.path.hasPrefix("/barcodes/") ? StubResponse(status: 400) : nil
         }

@@ -38,10 +38,10 @@ final class BagTextTests: XCTestCase {
     /// A stored bag of a described bean, added with `name` (nil: an entry without a name, as an
     /// older store or another device's bag has it).
     private func describedBag(in store: AccountStore, name: String?) throws -> StoredShelfEntry {
-        let bean = StoredBean(try describedBean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(try describedBean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         if let name {
             try store.setOwnTexts(name: name, maker: nil, for: entry)
         }
@@ -152,8 +152,8 @@ final class BagTextTests: XCTestCase {
         XCTAssertEqual(title(form.bean), "Morning")
         XCTAssertEqual(form.bean.makerLine, "Corner")
         // The rating screen of a brew of the bag.
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         let rating = RatingFormModel(brew: brew.localID, store: store)
         XCTAssertEqual(title(rating.bean), "Morning")
         XCTAssertEqual(rating.bean.makerLine, "Corner")
@@ -310,12 +310,12 @@ final class BagTextTests: XCTestCase {
     func testTheTextsGoWithTheBagTheUserRemoves() throws {
         for syncState in [SyncState.synced, .pendingCreate] {
             let store = try AccountStore.inMemory()
-            let bean = StoredBean(try StoreFixtures.bean())
-            try store.addBean(bean, syncState: .synced)
-            let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-            try store.addShelfEntry(entry, bean: bean, syncState: syncState)
-            let other = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-            try store.addShelfEntry(other, bean: bean, syncState: .synced)
+            var bean = StoredBean(try StoreFixtures.bean())
+            try store.addBean(&bean, syncState: .synced)
+            var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try store.addShelfEntry(&entry, bean: bean, syncState: syncState)
+            var other = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try store.addShelfEntry(&other, bean: bean, syncState: .synced)
             try store.setOwnTexts(name: "Gone", maker: "Gone too", for: entry)
             try store.setOwnTexts(name: nil, maker: "Stays", for: other)
 

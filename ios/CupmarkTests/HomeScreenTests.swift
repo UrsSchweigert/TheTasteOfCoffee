@@ -525,8 +525,8 @@ final class CupShotModelTests: XCTestCase {
     @discardableResult
     private func addBrew(_ store: AccountStore, at timestamp: String, entry: StoredShelfEntry? = nil) throws -> StoredBrew {
         let shelfEntry = try entry ?? StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: timestamp), serverID: nil)
-        try store.addBrew(brew, shelfEntry: shelfEntry, syncState: .pendingCreate)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: timestamp), serverID: nil)
+        try store.addBrew(&brew, shelfEntry: shelfEntry, syncState: .pendingCreate)
         return brew
     }
 

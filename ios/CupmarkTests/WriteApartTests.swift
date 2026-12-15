@@ -23,8 +23,8 @@ final class WriteApartTests: XCTestCase {
     }
 
     private func savedRecipe(in store: AccountStore) throws -> StoredRecipe {
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try store.addRecipe(recipe, syncState: .synced)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try store.addRecipe(&recipe, syncState: .synced)
         return recipe
     }
 
@@ -39,8 +39,9 @@ final class WriteApartTests: XCTestCase {
         XCTAssertTrue(store.context === store.mainContext, "no throwaway context is left")
         XCTAssertEqual(try store.outboxOperations(for: entry.localID).map(\.actionRaw), [OutboxAction.update.rawValue])
         // The next write of the main context stores the entry with the written values.
-        entry.roastDateRaw = nil
-        try store.markUpdated(entry)
+        try store.update(entry) { item in
+            item.roastDateRaw = nil
+        }
         let disk = try XCTUnwrap(try ModelContext(store.container).fetch(FetchDescriptor<StoredShelfEntry>()).first)
         XCTAssertTrue(disk.finished)
         XCTAssertNil(disk.roastDateRaw)
@@ -221,7 +222,7 @@ final class WriteApartTests: XCTestCase {
         store.onDiscardFault = { fault in faults.faults.append(fault) }
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let bean = try XCTUnwrap(entry.bean)
-        let otherBean = StoredBean(API.Bean(
+        var otherBean = StoredBean(API.Bean(
             beanId: Self.otherBeanID,
             vocabularyVersion: Vocabulary.version,
             verified: false,
@@ -231,16 +232,16 @@ final class WriteApartTests: XCTestCase {
             pickedAttributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self)),
             operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(otherBean, syncState: .synced)
+        try store.addBean(&otherBean, syncState: .synced)
         let scannedID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try XCTUnwrap(CanonicalBarcode(Self.barcode))), store: store).save())
         let scannedEntry = try XCTUnwrap(try store.shelfEntry(localID: scannedID))
         let pendingBean = try XCTUnwrap(scannedEntry.bean)
-        let syncedBrew = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID)
-        try store.addBrew(syncedBrew, shelfEntry: entry, syncState: .synced)
-        let localBrew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T09:00:00.000Z"))
-        try store.addBrew(localBrew, shelfEntry: entry)
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try store.addRecipe(recipe)
+        var syncedBrew = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID)
+        try store.addBrew(&syncedBrew, shelfEntry: entry, syncState: .synced)
+        var localBrew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T09:00:00.000Z"))
+        try store.addBrew(&localBrew, shelfEntry: entry)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try store.addRecipe(&recipe)
         XCTAssertFalse(store.context.hasChanges)
         return World(
             store: store,
@@ -484,7 +485,7 @@ final class WriteApartTests: XCTestCase {
             throw WriteFailed()
         })
         XCTAssertTrue(world.store.brewPhotoFilesToRemove.isEmpty)
-        try world.store.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())))
+        try world.store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
         XCTAssertNotNil(photo.modelContext)
         XCTAssertEqual(BrewPhotoFixtures.names(in: files), [photo.fileName], "the next save left the file of the kept record")
         try assertMainContextIsTheDisk(world, "failed body after a save")
@@ -506,8 +507,8 @@ final class WriteApartTests: XCTestCase {
         XCTAssertFalse(afterWrite.keys.contains("StoredBrew \(removedID.uuidString)"), "the write is on disk")
 
         // The next unrelated write: a recipe and its create, and nothing else; the removed brew does not come back.
-        let unrelated = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try world.store.addRecipe(unrelated)
+        var unrelated = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try world.store.addRecipe(&unrelated)
         var after = try StoreSnapshot.saved(world.store)
         XCTAssertNotNil(after.removeValue(forKey: "StoredRecipe \(unrelated.localID.uuidString)"))
         let added = after.keys.filter { name in afterWrite[name] == nil }
@@ -525,8 +526,8 @@ final class WriteApartTests: XCTestCase {
         // write leaves the brew's bag as none, and the follow keeps it so in the main context.
         let world = try makeWorld()
         let values = try StoreFixtures.brewInput(brewedAt: "2026-11-27T10:00:00.000Z", rated: false)
-        let brew = try StoredBrew(values, serverID: FakeSyncBackend.id(960))
-        try world.store.addBrew(brew, shelfEntry: world.scannedEntry, syncState: .synced)
+        var brew = try StoredBrew(values, serverID: FakeSyncBackend.id(960))
+        try world.store.addBrew(&brew, shelfEntry: world.scannedEntry, syncState: .synced)
         try world.store.markDeleted(brew)
         XCTAssertEqual(brew.syncState, .pendingDelete)
         XCTAssertTrue(brew.shelfEntry === world.scannedEntry)
