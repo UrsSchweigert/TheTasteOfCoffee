@@ -10910,31 +10910,35 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `checkStack` becomes one function per guard family (naming, tags, forbidden types, region, distributions, IAM) returning findings; the list of findings for every existing guard test and for the full synthesised stacks is identical before and after (a snapshot test taken before the change); complexity at most 15 per function.
 
 ### M19-T43 CI: one step list for `ci.yml` and `scripts/local-check.sh`
-- status: todo
+- status: done
 - owner: infra-engineer
 - batch: q-tests (T43 to T46)
 - depends: M19-T1, M19-T2
 - implements: assessment B10
 - acceptance:
   - The checks that run in both (script tests, contracts, backend, infra, free-text, licences, whats-new, SDK check) come from one list `scripts/ci/steps.json` that `ci.yml` and `local-check.sh` both read; a test fails when a step is in one and not the other without an allowlisted reason (macOS-only steps stay local-only). `scripts/local-check.test.mjs` and `check-workflows.test.mjs` pass.
+- result: `scripts/ci/steps.json` (27 shared steps, with allowlists that carry a reason) is read by `ci.yml` (`node scripts/ci/steps.mjs run <id>`) and by `local-check.sh` (`steps.mjs list <group>`); `scripts/ci/steps.test.mjs` fails on drift in either direction. The macOS steps stay local-only (out of scope of the list).
 
 ### M19-T44 CI: composite action for the duplicated deploy jobs and the iOS steps
-- status: todo
+- status: in-progress
 - owner: infra-engineer
 - batch: q-tests
 - depends: M19-T43
 - implements: assessment B10 (`.github/workflows/deploy.yml` lines 224 to 373 duplicate deploy-dev and deploy-prod; the `ios` and `ios-newest` steps)
 - acceptance:
   - One local composite action holds the shared steps with stage as input; both jobs call it; third-party actions stay pinned by SHA; `scripts/deploy-gate.test.mjs` and `check-workflows.test.mjs` pass and a test compares the effective step list of both jobs with the old one (recorded). The dev deploy runs once after merge by the lead and passes (noted here); prod is not run.
+- result: `.github/actions/deploy-stage/action.yml` holds the shared deploy steps (stage as input); `deploy.yml` keeps the re-check of the gate, environment, permissions and concurrency in each job. `check-workflows.mjs` lints the action file and fails when a job's `with: stage:` differs from its environment; the effective step list of both jobs equals the recorded old one (`check-workflows.test.mjs`). The iOS steps stay in `ios` and `ios-newest`: a composite action cannot give each step a `timeout-minutes`, which the 54-minute budget pins; a test keeps the two copies from drifting instead.
+- pending: the dev deploy has NOT run. The lead runs `gh workflow run deploy.yml -f stage=dev` once after the merge and checks that it passes (this change touches `deploy.yml`, so the automatic dev deploy also fires). Prod is not run.
 
 ### M19-T45 Backend: fix the differential test's cause, not its 60 s timeout
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-tests
 - depends: none
 - implements: assessment B10 (`backend/test/differential.test.ts` line 293, `DIFFERENTIAL_TIMEOUT_MS = 60_000`)
 - acceptance:
   - The task measures where the time goes (written in the pull request); the slow part is made cheaper (fewer generated cases with the same coverage, a cached fixture, or a faster comparison) so the test passes in under 15 s on the CI runner with the default timeout of the project; the timeout constant is removed; the same defects are still caught (a mutation of one aggregation rule makes the test fail).
+- result: the time went to (measured on the Mac, 582,766 candidates in all) zod 47%, cloning the whole fixture per candidate 41%, ajv 10%; most of the candidates (161 names times 84 pool values per object) were "add a property name of any other schema", all rejected by `additionalProperties: false`. The mutations now add only the names of the schema under test (following `$ref`), and edit the fixture in place and put it back. In-test time 5.6 s to 1.1 s for the whole file; slowest case (BrewPage) 1.5 s to 0.2 s, far below the 5 s default timeout; `DIFFERENTIAL_TIMEOUT_MS` is gone. The same defects are caught: four temporary mutations of generated cross-field rules fail the same number of tests before and after, and the one rule neither version catches (maker with maker_id) is the same.
 
 ### M19-T46 Tests: behaviour tests instead of source-grep for the site and docs scripts
 - status: done

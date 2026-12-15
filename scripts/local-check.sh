@@ -303,6 +303,24 @@ deps() {
   fi
 }
 
+# group_steps <group>: run the shared steps of a group, from scripts/ci/steps.json (M19-T43): the
+# list that ci.yml runs too (scripts/ci/steps.mjs). A step with a localIf variable runs only when
+# that variable is set (CI always runs it).
+group_steps() {
+  local group="$1" lines dir cond cmd
+  lines="$(node scripts/ci/steps.mjs list "$group")"
+  # fd 3, so a step's command never reads the list from its standard input.
+  while IFS='|' read -r -u 3 dir cond cmd; do
+    if [ "$cond" != "-" ] && [ -z "${!cond:-}" ]; then
+      [ "$list_only" = 1 ] || echo "local-check: note: $cond is not set, so \"$cmd\" runs only in CI."
+      continue
+    fi
+    step "$group" "$dir" "$cmd"
+  done 3<<EOF_STEPS
+$lines
+EOF_STEPS
+}
+
 if [ "$list_only" != 1 ]; then
   mkdir -p "$log_dir"
   rm -f "$log_dir"/*.log
@@ -315,45 +333,21 @@ fi
 
 if wanted scripts; then
   deps contracts scripts
-  # Every Node test of the scripts. The CI helper tests are timing tests: one file at a time.
-  step scripts . "node --test scripts/*.test.mjs"
-  step scripts . "node --test --test-concurrency=1 scripts/ci/*.test.mjs"
-  step scripts . "node scripts/check-workflows.mjs"
-  step scripts . "node scripts/check-licences.mjs contracts"
-  step scripts . "scripts/check-no-free-text.sh"
-  step scripts . "scripts/check-no-sdks.sh"
-  # Secret scan (M19-T3): runs when gitleaks is installed (brew install gitleaks, or GITLEAKS_BIN); CI always runs it.
+  # The secret scan runs when gitleaks is installed (brew install gitleaks, or GITLEAKS_BIN); CI always runs it (M19-T3).
   export GITLEAKS_OPTIONAL=1
-  step scripts . "scripts/ci/gitleaks.sh scan"
-  step scripts . "node scripts/generate-ios-vocabulary.mjs --check"
-  step scripts . "node scripts/generate-ios-api.mjs --check"
-  step scripts . "node scripts/check-ios-strings.mjs"
-  step scripts . "node scripts/check-whats-new.mjs"
-  step scripts . "node scripts/check-docs.mjs"
+  group_steps scripts
+  # The local equivalent of the CI whats-new job, which needs the pull request's base commit.
   step scripts . "node scripts/check-whats-new.mjs --diff-only --base \$(git merge-base origin/main HEAD)"
-  step scripts . "node scripts/check-xcode-project.mjs"
-  step scripts . "node scripts/check-ios-accessibility.mjs"
-  step scripts . "node scripts/check-ios-colours.mjs"
 fi
 
 if wanted contracts; then
   deps contracts contracts
-  step contracts contracts "npm test"
+  group_steps contracts
 fi
 
 if wanted backend; then
   deps backend backend
-  step backend . "node scripts/check-licences.mjs backend"
-  step backend backend "npm run lint"
-  step backend backend "npm test"
-  if [ -n "${DYNAMODB_ENDPOINT:-}" ]; then
-    step backend backend "REQUIRE_DYNAMODB_LOCAL=1 npm run test:integration"
-    step backend backend "REQUIRE_DYNAMODB_LOCAL=1 npm run test:replay"
-  elif [ "$list_only" != 1 ]; then
-    echo "local-check: note: DYNAMODB_ENDPOINT is not set, so the integration and replay tests run only in CI."
-  fi
-  step backend backend "npm run build"
-  step backend backend "npm run check:generated"
+  group_steps backend
 fi
 
 if wanted infra; then
@@ -361,10 +355,7 @@ if wanted infra; then
   deps backend infra
   wanted backend || step infra backend "npm run build"
   deps infra infra
-  step infra . "node scripts/check-licences.mjs infra"
-  step infra infra "npm run lint"
-  step infra infra "npm test"
-  step infra infra "npm run synth"
+  group_steps infra
 fi
 
 if [ "$run_ios" = 1 ]; then

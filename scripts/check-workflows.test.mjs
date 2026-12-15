@@ -1,5 +1,6 @@
 // Tests for scripts/check-workflows.mjs. Run: node --test scripts/check-workflows.test.mjs
 // (needs `npm ci` in contracts/ for the yaml package).
+import { loadSteps } from './ci/steps.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -8,7 +9,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { checkWorkflow, NOT_RUN_IN_CI, scriptTestFiles, STRICT_FILES, unrunTestFiles, URL_SCRIPTS } from './check-workflows.mjs';
+import { checkCompositeAction, checkWorkflow, NOT_RUN_IN_CI, scriptTestFiles, STRICT_FILES, unrunTestFiles, URL_SCRIPTS } from './check-workflows.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SHA = 'd23441a48e516b6c34aea4fa41551a30e30af803';
@@ -1071,6 +1072,56 @@ test('deploy.yml: dev after CI on main, prod and rollbacks only by hand', () => 
   assert.match(deploy.jobs['deploy-prod'].if, /^github\.event_name == 'workflow_dispatch' && /);
 });
 
+const deployAction = createRequire(join(root, 'contracts', 'package.json'))('yaml').parse(readFileSync(join(root, '.github', 'actions', 'deploy-stage', 'action.yml'), 'utf8'));
+
+// The deploy steps as they were before M19-T44 (recorded from deploy.yml at that commit), per stage:
+// what ran, in order, with which inputs. Step names are left out (they were text for the log).
+const OLD_EFFECTIVE_STEPS = (stage) => [
+  { env: { DEPLOY_ENABLED: '${{ vars.CUPMARK_DEPLOY_ENABLED }}', GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}', EVENT_NAME: '${{ github.event_name }}', SHA: '${{ needs.gate.outputs.sha }}' }, recheck: true },
+  { uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', with: { ref: '${{ needs.gate.outputs.sha }}', 'persist-credentials': false } },
+  { uses: 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce', with: { 'node-version-file': '.nvmrc' } },
+  { 'working-directory': 'backend', run: 'npm ci' },
+  { 'working-directory': 'backend', run: 'npm run build' },
+  { 'working-directory': 'infra', run: 'npm ci' },
+  { uses: 'aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e', with: { 'role-to-assume': '${{ secrets.AWS_DEPLOY_ROLE_ARN }}', 'aws-region': 'eu-central-1', 'role-session-name': `cupmark-deploy-${stage}` } },
+  {
+    env: { OFF_CONTACT: '${{ secrets.OFF_CONTACT }}', OFF_LOOKUP_CAP: '${{ vars.OFF_LOOKUP_CAP }}', ...(stage === 'prod' ? { SITE_DOMAIN: '${{ secrets.SITE_DOMAIN }}', SITE_CERTIFICATE_ARN: '${{ secrets.SITE_CERTIFICATE_ARN }}' } : {}) },
+    run: `scripts/deploy/deploy-stage.sh ${stage}`,
+  },
+  { run: `scripts/smoke/health.sh ${stage}` },
+];
+
+/**
+ * The steps a deploy job runs, with the composite action expanded: its inputs replaced by what the
+ * job passes, `"$STAGE"` by the stage, empty optional inputs dropped. Names are dropped.
+ */
+function effectiveDeploySteps(job) {
+  const call = job.steps.find((st) => st.uses === './.github/actions/deploy-stage');
+  const inputs = { ...Object.fromEntries(Object.entries(deployAction.inputs).map(([k, v]) => [k, v.default ?? undefined])), ...call.with };
+  const sub = (v) => (typeof v === 'string' ? v.replace(/\$\{\{ inputs\.([a-z-]+) \}\}/g, (_, k) => inputs[k] ?? '') : v);
+  const norm = (st) => {
+    const o = {};
+    if (st.uses !== undefined) o.uses = st.uses;
+    if (st.with !== undefined) o.with = Object.fromEntries(Object.entries(st.with).map(([k, v]) => [k, sub(v)]));
+    if (st.env !== undefined) {
+      const env = Object.fromEntries(Object.entries(st.env).map(([k, v]) => [k, sub(v)]).filter(([k, v]) => !(k !== 'STAGE' && v === '')));
+      if (st.name !== 'Re-check the gate') delete env.STAGE;
+      if (Object.keys(env).length > 0) o.env = env;
+    }
+    if (st['working-directory'] !== undefined) o['working-directory'] = st['working-directory'];
+    if (st.run !== undefined) o.run = st.name === 'Re-check the gate' ? '<recheck>' : st.run.replaceAll('"$STAGE"', inputs.stage);
+    return o;
+  };
+  const out = [];
+  for (const st of job.steps) {
+    if (st === call) {
+      // The stage check of the action is new (see the test below); everything after it is the old list.
+      for (const inner of deployAction.runs.steps.slice(1)) out.push(norm(inner));
+    } else if (st !== job.steps.find((s) => s.uses?.startsWith('actions/checkout@'))) out.push(norm(st));
+  }
+  return out;
+}
+
 for (const [stage, id] of Object.entries(DEPLOY_JOBS)) {
   test(`deploy.yml: ${id} runs in the literal environment ${stage}, with only id-token: write and contents: read`, () => {
     const job = deploy.jobs[id];
@@ -1080,31 +1131,8 @@ for (const [stage, id] of Object.entries(DEPLOY_JOBS)) {
     assert.match(job.if, new RegExp(`needs\\.gate\\.outputs\\.deploy == 'true' && needs\\.gate\\.outputs\\.stage == '${stage}'$`));
     assert.deepEqual(job.concurrency, { group: `deploy-${stage}`, 'cancel-in-progress': false });
     const steps = job.steps;
-    const uses = (prefix) => steps.findIndex((st) => typeof st.uses === 'string' && st.uses.startsWith(prefix));
-    const runs = (text) => steps.findIndex((st) => typeof st.run === 'string' && st.run.includes(text));
-    const checkout = steps[uses('actions/checkout@')];
-    assert.deepEqual(checkout.with, { ref: '${{ needs.gate.outputs.sha }}', 'persist-credentials': false });
-    const node = steps[uses('actions/setup-node@')];
-    assert.deepEqual(node.with, { 'node-version-file': '.nvmrc' }, 'no npm cache in a deploy');
-    assert.match(readFileSync(join(root, '.nvmrc'), 'utf8'), /^22\./);
-    const aws = steps[uses('aws-actions/configure-aws-credentials@')];
-    assert.deepEqual(aws.with, {
-      'role-to-assume': '${{ secrets.AWS_DEPLOY_ROLE_ARN }}',
-      'aws-region': 'eu-central-1',
-      'role-session-name': `cupmark-deploy-${stage}`,
-    });
-    // Order: install and build before any credentials, then deploy, then the smoke test.
-    const order = [steps.findIndex((st) => st.name === 'Re-check the gate'), uses('actions/checkout@'), uses('actions/setup-node@'), runs('npm ci'), runs('npm run build'), uses('aws-actions/configure-aws-credentials@'), runs('scripts/deploy/deploy-stage.sh'), runs('scripts/smoke/health.sh')];
-    assert.ok(order.every((i) => i >= 0), JSON.stringify(order));
-    assert.deepEqual([...order].sort((a, b) => a - b), order);
-    assert.equal(steps.filter((st) => typeof st.run === 'string' && st.run.includes('npm ci')).length, 2);
-    assert.deepEqual(steps.filter((st) => st['working-directory'] !== undefined).map((st) => st['working-directory']), ['backend', 'backend', 'infra']);
-    const deployStep = steps[runs('scripts/deploy/deploy-stage.sh')];
-    assert.equal(deployStep.run, `scripts/deploy/deploy-stage.sh ${stage}`);
-    // The mailbox is an environment secret (masked); a variable would be printed in clear.
-    // M18-T7: prod also gets the site's apex and certificate, as secrets.
-    const site = stage === 'prod' ? { SITE_DOMAIN: '${{ secrets.SITE_DOMAIN }}', SITE_CERTIFICATE_ARN: '${{ secrets.SITE_CERTIFICATE_ARN }}' } : {};
-    assert.deepEqual(deployStep.env, { OFF_CONTACT: '${{ secrets.OFF_CONTACT }}', OFF_LOOKUP_CAP: '${{ vars.OFF_LOOKUP_CAP }}', ...site });
+    assert.equal(steps.length, 3, 'the re-check, the checkout of the workflow commit, the action');
+    // The re-check of the gate is still the first step and still runs before anything else.
     assert.equal(steps[0].name, 'Re-check the gate', 'the re-check is the first step');
     assert.deepEqual(steps[0].env, {
       DEPLOY_ENABLED: '${{ vars.CUPMARK_DEPLOY_ENABLED }}',
@@ -1113,7 +1141,20 @@ for (const [stage, id] of Object.entries(DEPLOY_JOBS)) {
       EVENT_NAME: '${{ github.event_name }}',
       SHA: '${{ needs.gate.outputs.sha }}',
     });
-    assert.equal(steps[runs('scripts/smoke/health.sh')].run, `scripts/smoke/health.sh ${stage}`);
+    // The checkout that makes the local action available is the workflow's own commit, read-only, no credentials.
+    assert.deepEqual(steps[1], { uses: 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1', with: { 'persist-credentials': false } });
+    // The action call: the literal stage of this job's environment, the gate's commit, and the secrets by name.
+    assert.equal(steps[2].uses, './.github/actions/deploy-stage');
+    const site = stage === 'prod' ? { 'site-domain': '${{ secrets.SITE_DOMAIN }}', 'site-certificate-arn': '${{ secrets.SITE_CERTIFICATE_ARN }}' } : {};
+    assert.deepEqual(steps[2].with, {
+      stage,
+      sha: '${{ needs.gate.outputs.sha }}',
+      'role-arn': '${{ secrets.AWS_DEPLOY_ROLE_ARN }}',
+      'off-contact': '${{ secrets.OFF_CONTACT }}',
+      'off-lookup-cap': '${{ vars.OFF_LOOKUP_CAP }}',
+      ...site,
+    });
+    assert.match(readFileSync(join(root, '.nvmrc'), 'utf8'), /^22\./);
     // No secret or variable other than these reaches the job.
     const text = JSON.stringify(job);
     assert.deepEqual([...new Set(text.match(/\b(?:secrets|vars)\.[A-Z_]+/g))].sort(), [
@@ -1124,26 +1165,93 @@ for (const [stage, id] of Object.entries(DEPLOY_JOBS)) {
       'vars.OFF_LOOKUP_CAP',
     ]);
   });
+
+  // M19-T44: the effective step list of the job (the action expanded) is the recorded old one.
+  test(`deploy.yml: ${id} runs the same steps as before the composite action, in the same order`, () => {
+    assert.deepEqual(effectiveDeploySteps(deploy.jobs[id]), OLD_EFFECTIVE_STEPS(stage).map(({ recheck, ...st }) => (recheck ? { ...st, run: '<recheck>' } : st)));
+  });
 }
 
 test('deploy.yml: the prod job is the dev job with dev replaced by prod (they cannot drift apart)', () => {
-  // The one planned difference (M18-T7): the prod deploy step also gets SITE_DOMAIN and SITE_CERTIFICATE_ARN.
+  // The one planned difference (M18-T7): the prod call also passes the site's apex and certificate.
   const withoutSite = (job) => ({
     ...job,
     steps: job.steps.map((st) => {
-      if (st.env === undefined) return st;
-      const { SITE_DOMAIN: _d, SITE_CERTIFICATE_ARN: _a, ...env } = st.env;
-      return { ...st, env };
+      if (st.with === undefined) return st;
+      const { 'site-domain': _d, 'site-certificate-arn': _a, ...rest } = st.with;
+      return { ...st, with: rest };
     }),
   });
   const devJob = deploy.jobs['deploy-dev'];
   const prodJob = withoutSite(deploy.jobs['deploy-prod']);
-  const asProd = JSON.stringify(devJob.steps).replaceAll('dev', 'prod');
-  assert.equal(JSON.stringify(prodJob.steps), asProd);
+  assert.equal(JSON.stringify(prodJob.steps), JSON.stringify(devJob.steps).replaceAll('dev', 'prod'));
   const { if: devIf, ...devRest } = devJob;
   const { if: prodIf, ...prodRest } = prodJob;
   assert.equal(JSON.stringify(prodRest), JSON.stringify(devRest).replaceAll('dev', 'prod'));
   assert.equal(prodIf, `github.event_name == 'workflow_dispatch' && ${devIf.replace("'dev'", "'prod'")}`);
+});
+
+test('deploy action: the stage is checked first, in dev or prod only, no secrets context, no step timeouts to lose', () => {
+  const steps = deployAction.runs.steps;
+  assert.equal(deployAction.runs.using, 'composite');
+  assert.deepEqual(Object.keys(deployAction.inputs).sort(), ['off-contact', 'off-lookup-cap', 'role-arn', 'sha', 'site-certificate-arn', 'site-domain', 'stage']);
+  assert.equal(deployAction.inputs.stage.required, true);
+  assert.equal(steps[0].env.STAGE, '${{ inputs.stage }}');
+  assert.match(steps[0].run, /case "\$STAGE" in\s+dev\|prod\) ;;\s+\*\) .*exit 1/s);
+  assert.equal(steps[1].with.ref, '${{ inputs.sha }}');
+  assert.equal(steps[1].with['persist-credentials'], false);
+  const aws = steps.findIndex((st) => st.uses?.startsWith('aws-actions/configure-aws-credentials@'));
+  assert.ok(aws > steps.findLastIndex((st) => /npm (ci|run build)/.test(st.run ?? '')), 'installs and build come before credentials');
+  assert.equal(steps[aws].with['role-session-name'], 'cupmark-deploy-${{ inputs.stage }}');
+  assert.equal(steps[aws + 1].run, 'scripts/deploy/deploy-stage.sh "$STAGE"');
+  assert.equal(steps.at(-1).run, 'scripts/smoke/health.sh "$STAGE"');
+  assert.equal(steps.length - 1, aws + 2, 'nothing runs after the smoke test');
+  assert.equal(steps.filter((st) => st['timeout-minutes'] !== undefined).length, 0, 'composite steps cannot have one; the job timeout bounds them');
+  assert.doesNotMatch(readFileSync(join(root, '.github', 'actions', 'deploy-stage', 'action.yml'), 'utf8'), /\bsecrets\./);
+});
+
+test('deploy guards: a job must pass its own environment as the stage; the action file is linted', () => {
+  const job = (env, stage) => `
+name: d
+on: workflow_dispatch
+permissions: {}
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      id-token: write
+    environment: ${env}
+    steps:
+      - uses: ./.github/actions/deploy-stage
+        with:
+          stage: ${stage}
+`;
+  const check = (text) => checkWorkflow(text, { strict: true, jobWrites: { a: ['id-token'] } });
+  assert.deepEqual(check(job('dev', 'dev')), []);
+  assert.deepEqual(check(job('prod', 'prod')), []);
+  has(check(job('dev', 'prod')), 'must be given the stage of the job\'s environment (dev)');
+  has(check(job('prod', 'dev')), 'must be given the stage of the job\'s environment (prod)');
+  has(check(job('dev', '${{ github.event.inputs.stage }}')), 'as a literal');
+  // The action counts as assuming the AWS role: it needs the literal environment.
+  has(check(job('staging', 'dev')), 'configure-aws-credentials needs the literal environment');
+  // The action file: the shipped one is clean; each rule fails when broken.
+  const original = readFileSync(join(root, '.github', 'actions', 'deploy-stage', 'action.yml'), 'utf8');
+  assert.deepEqual(checkCompositeAction(original), []);
+  const broken = (from, to) => {
+    assert.ok(original.includes(from), from);
+    return checkCompositeAction(original.replace(from, to));
+  };
+  has(broken('aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e', 'aws-actions/configure-aws-credentials@v6'), 'not pinned');
+  has(broken('role-session-name: cupmark-deploy-${{ inputs.stage }}', 'role-session-name: cupmark-deploy-dev'), 'role-session-name');
+  has(broken('run: scripts/deploy/deploy-stage.sh "$STAGE"', 'run: scripts/deploy/deploy-stage.sh dev'), 'must be given "$STAGE"');
+  has(broken('run: scripts/smoke/health.sh "$STAGE"', 'run: scripts/smoke/health.sh prod'), 'must be given "$STAGE"');
+  has(broken('role-to-assume: ${{ inputs.role-arn }}', 'role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}'), 'secrets context');
+  has(broken('        persist-credentials: false\n    - uses: actions/setup-node', '        persist-credentials: true\n    - uses: actions/setup-node'), 'persist-credentials');
+  has(broken('          dev|prod) ;;', '          dev) ;;'), 'first step must check');
+  has(broken('aws-region: eu-central-1', 'aws-region: us-east-1'), 'eu-central-1');
+  has(broken('      run: scripts/deploy/deploy-stage.sh "$STAGE"', '      run: npx cdk deploy --all'), 'runs cdk deploy');
+  has(broken('      shell: bash\n      working-directory: backend\n      run: npm ci', '      working-directory: backend\n      run: npm ci'), 'needs a shell');
 });
 
 // The gate step, run as GitHub runs it, against a fake `gh` (no network).
@@ -1425,9 +1533,9 @@ test('a test file that no ci.yml step runs is named; a glob, a name and the allo
     // The globs of ci.yml cover both files...
     assert.deepEqual(unrunTestFiles(ci, found, yamlParser()), []);
     // ...so take the glob step away to see the check fail, and name the file.
-    const noGlob = ci.replace('node --test scripts/*.test.mjs', 'echo skipped');
-    assert.notEqual(noGlob, ci);
-    assert.deepEqual(unrunTestFiles(noGlob, found, yamlParser()), [fake]);
+    // (The glob lives in scripts/ci/steps.json since M19-T43: take that step out of the list.)
+    const withoutGlob = loadSteps().steps.filter((s) => s.id !== 'script-tests');
+    assert.deepEqual(unrunTestFiles(ci, found, yamlParser(), {}, withoutGlob), [fake]);
   } finally {
     rmSync(tmpRoot, { recursive: true, force: true });
   }
@@ -1451,4 +1559,20 @@ test('M19-T2: a commented-out, echoed, quoted or disabled node --test does not c
   assert.deepEqual(unrun('node --test scripts/a.test.mjs # all of it'), []);
   assert.deepEqual(unrun('set -e\nFOO=1 node --test scripts/a.test.mjs'), []);
   assert.deepEqual(unrun('cd x && node --test scripts/a.test.mjs'), []);
+});
+
+// M19-T44: the build and unit steps of `ios` and `ios-newest` are written twice. They stay in the two jobs
+// (a composite action cannot give each step its own timeout-minutes, which the budgets above pin), so this
+// test keeps the copies from drifting: same commands, same timeouts; the only allowed differences are named.
+test('ios and ios-newest: the build and unit steps are the same commands with the same timeouts', () => {
+  const code = (run) => run.split('\n').filter((l) => !l.trim().startsWith('#')).join('\n');
+  for (const name of ['Build for testing', 'Unit tests']) {
+    const a = stepOf('ios', name);
+    const b = stepOf('ios-newest', name);
+    assert.equal(code(a.run), code(b.run), name);
+    assert.equal(a['timeout-minutes'], b['timeout-minutes'], name);
+  }
+  // The pinned job also prints the diagnose script when the watchdog stalls; the newest job does not.
+  const { WATCHDOG_DIAGNOSE: _d, ...pinnedEnv } = stepOf('ios', 'Unit tests').env;
+  assert.deepEqual(pinnedEnv, stepOf('ios-newest', 'Unit tests').env);
 });
