@@ -253,8 +253,8 @@ describe('CupmarkCfnExecution and the bootstrap version parameter', () => {
   });
 
   it('names no bootstrap qualifier but cupmark under /cdk-bootstrap/', () => {
-    expect(executionText(EXECUTION_FILES[0]).match(/cdk-bootstrap\/[^/"]*/g)).toEqual(['cdk-bootstrap/cupmark']);
-    expect(executionText(EXECUTION_FILES[1])).not.toMatch(/cdk-bootstrap/);
+    expect(executionText(EXECUTION_FILES[1]).match(/cdk-bootstrap\/[^/"]*/g)).toEqual(['cdk-bootstrap/cupmark']);
+    expect(executionText(EXECUTION_FILES[0])).not.toMatch(/cdk-bootstrap/);
   });
 
   it('keeps ssm access to /cupmark/* and that one parameter, and a wildcard resource only for the region-scoped services', () => {
@@ -562,6 +562,8 @@ describe('CupmarkCfnExecution split into two managed policies (ADR 0094 addendum
       'DenyCognitoForeignPools',
       'DenyApiUntaggedCreate',
       'DenyApiForeignTagged',
+      'DenyForeignIam',
+      'DenyRestApis',
       'DenyExistingSharedResources',
     ]);
   });
@@ -577,6 +579,8 @@ describe('CupmarkCfnExecution split into two managed policies (ADR 0094 addendum
       'CupmarkCloudFrontManage',
       'CupmarkSiteCertificateRead',
       'CupmarkSiteCertificateList',
+      'LambdaCodeFromCupmarkBootstrapAssets',
+      'CupmarkBootstrapVersionParameter',
     ]);
   });
 });
@@ -858,5 +862,78 @@ describe('Cognito and API Gateway are limited to project=cupmark by Deny stateme
     }
     expect(pools).toBeGreaterThan(0);
     expect(httpApis).toBeGreaterThan(0);
+  });
+});
+
+describe('CupmarkCfnExecution refuses every IAM role and policy that is not cupmark-*, and every REST API', () => {
+  const role = (name: string) => `arn:aws:iam::${FAKE_ACCOUNT}:role/${name}`;
+  const managed = (name: string) => `arn:aws:iam::${FAKE_ACCOUNT}:policy/${name}`;
+  const foreignIam = executionMain.find((s) => s.Sid === 'DenyForeignIam');
+
+  it('pins the IAM Deny: NotResource of cupmark-* roles and policies, no condition, no name of another project', () => {
+    expect(foreignIam).toEqual({
+      Sid: 'DenyForeignIam',
+      Effect: 'Deny',
+      Action: 'iam:*',
+      NotResource: [role('cupmark-*'), managed('cupmark-*')],
+    });
+  });
+
+  it('refuses any action on a foreign role, a foreign policy and the shared bootstrap roles', () => {
+    const bounded = { 'iam:PermissionsBoundary': `arn:aws:iam::${FAKE_ACCOUNT}:policy/CupmarkBoundary` };
+    for (const action of ['iam:CreateRole', 'iam:DeleteRole', 'iam:PassRole', 'iam:GetRole', 'iam:AttachRolePolicy', 'iam:TagRole', 'iam:CreatePolicyVersion']) {
+      for (const arn of [role('otherproject-api'), role('cdk-hnb659fds-deploy-role'), role('Cupmark-dev-api'), role('CupmarkGitHubDeploy'), managed('otherproject-p'), managed('CupmarkBoundary'), managed('AdministratorAccess')]) {
+        expect(denies(execution, action, arn, REGION, bounded), `${action} ${arn}`).toContain('DenyForeignIam');
+        expect(allows(execution, action, arn, REGION, bounded), `${action} ${arn}`).toBe(false);
+      }
+    }
+    expect(denies(execution, 'iam:CreateOpenIDConnectProvider', `arn:aws:iam::${FAKE_ACCOUNT}:oidc-provider/example.test`)).toContain('DenyForeignIam');
+  });
+
+  it('keeps every IAM action the stack deploy uses on its own roles and policies', () => {
+    const bounded = { 'iam:PermissionsBoundary': `arn:aws:iam::${FAKE_ACCOUNT}:policy/CupmarkBoundary` };
+    for (const action of ['iam:CreateRole', 'iam:PutRolePolicy', 'iam:AttachRolePolicy', 'iam:DetachRolePolicy', 'iam:DeleteRolePolicy', 'iam:UpdateAssumeRolePolicy']) {
+      expect(allows(execution, action, role('cupmark-dev-api'), REGION, bounded), action).toBe(true);
+    }
+    for (const action of ['iam:DeleteRole', 'iam:TagRole', 'iam:UntagRole', 'iam:GetRole', 'iam:GetRolePolicy', 'iam:ListRolePolicies', 'iam:ListAttachedRolePolicies', 'iam:PassRole']) {
+      expect(allows(execution, action, role('cupmark-prod-api')), action).toBe(true);
+    }
+    for (const action of ['iam:CreatePolicy', 'iam:DeletePolicy', 'iam:GetPolicy', 'iam:CreatePolicyVersion', 'iam:DeletePolicyVersion', 'iam:ListPolicyVersions', 'iam:GetPolicyVersion']) {
+      expect(allows(execution, action, managed('cupmark-dev-x')), action).toBe(true);
+    }
+  });
+
+  it.each(STAGES)('stage %s: every IAM resource of the stack is a role named cupmark-*, so the Deny never meets the deploy', (stage) => {
+    const core = testApp({ context: { stage } }).stages[0]?.core;
+    if (core === undefined) throw new Error(`stage ${stage} missing`);
+    const iamResources = Object.values(Template.fromStack(core).toJSON().Resources as Record<string, { Type: string; Properties: Json }>).filter((r) => r.Type.startsWith('AWS::IAM::'));
+    expect(iamResources.length).toBeGreaterThan(0);
+    for (const r of iamResources) {
+      expect(r.Type).toBe('AWS::IAM::Role');
+      expect(String(r.Properties.RoleName)).toMatch(/^cupmark-/);
+    }
+  });
+
+  it('refuses every action on REST APIs, and the stacks hold none', () => {
+    const rest = `arn:aws:apigateway:${REGION}::/restapis`;
+    for (const action of ['apigateway:POST', 'apigateway:GET', 'apigateway:PUT', 'apigateway:DELETE', 'apigateway:PATCH']) {
+      expect(denies(execution, action, rest), action).toEqual(['DenyRestApis']);
+      expect(denies(execution, action, `${rest}/abc123/stages/x`), action).toEqual(['DenyRestApis']);
+    }
+    expect(denies(execution, 'apigateway:POST', `arn:aws:apigateway:${REGION}::/apis`, REGION, { 'aws:RequestTag/project': 'cupmark' })).toEqual([]);
+    for (const stage of STAGES) {
+      const stack = testApp({ context: { stage } }).stages[0]?.core;
+      if (stack === undefined) throw new Error(`stage ${stage} missing`);
+      const t = Template.fromStack(stack);
+      expect(Object.keys(t.findResources('AWS::ApiGateway::RestApi'))).toEqual([]);
+      expect(Object.keys(t.findResources('AWS::ApiGateway::Stage'))).toEqual([]);
+    }
+  });
+
+  it('says plainly in the owner note that API Gateway tagging through /tags is not closed by IAM', () => {
+    const note = readFileSync(new URL('../../docs/design/guardrail-change-2026-12b.md', import.meta.url), 'utf8');
+    expect(note).toMatch(/\/tags/);
+    expect(note).toMatch(/cannot be closed with IAM/);
+    expect(executionText(EXECUTION_FILES[0])).not.toMatch(/\/tags/);
   });
 });
