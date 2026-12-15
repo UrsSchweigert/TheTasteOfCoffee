@@ -175,6 +175,10 @@ extension AccountStore {
     /// - A parked update or delete: the parked operations are removed and the item counts as
     ///   synced again (pending, if another operation still waits), so the next pull gives it
     ///   the server's values. A rejected delete brings the item back into the lists.
+    /// - Either way the change cursor of the item's list is removed in the same save (M19-T61), so
+    ///   the next pull reads that list in full: an incremental read does not carry an item that
+    ///   did not change on the server. A brew also drops the shelf cursor, as a shelf entry the
+    ///   server deleted may have stayed only because this brew named it.
     /// - A flag only, or a row read before its operation was redone elsewhere (nothing of the
     ///   item is parked any more): the flag is cleared and nothing is removed.
     func discard(_ issue: SyncIssueItem) throws {
@@ -210,6 +214,9 @@ extension AccountStore {
         case nil:
             break
         }
+        for list in AccountStore.cursorLists(afterDiscarding: issue.resource) {
+            try stageSyncCursor(nil, fullPullAt: nil, for: list)
+        }
         if removesItem {
             try removeOutboxOperations(for: issue.localID)
             try deleteTrackedItem(issue.resource, issue.localID)
@@ -228,6 +235,16 @@ extension AccountStore {
     }
 
     // MARK: - Helpers
+
+    /// The lists whose change cursor a discard of an item of `resource` removes (M19-T61).
+    static func cursorLists(afterDiscarding resource: OutboxResource) -> [SyncList] {
+        switch resource {
+        case .shelfEntry: return [.shelf]
+        case .brew: return [.brews, .shelf]
+        case .recipe: return [.recipes]
+        case .bean, .profile: return []
+        }
+    }
 
     /// The sync state of a kept item whose parked operations were dropped, from the
     /// operations still waiting: a waiting delete keeps it `pendingDelete` (hidden), a waiting

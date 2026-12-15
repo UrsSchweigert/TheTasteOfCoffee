@@ -465,10 +465,120 @@ final class APIClientTests: XCTestCase {
     func testASuccessStatusOtherThanTheRoutesIsUnexpected() async throws {
         let shelfInput = try makeShelfEntryInput(beanID: try id(1))
         let body = try encoded(API.ShelfEntry(shelfEntryId: try id(2).rawValue, values: shelfInput))
-        let server = try StubServer { _ in StubResponse(status: 200, body: body) }
-        await assertThrows(.unexpectedStatus(200)) {
-            _ = try await self.makeClient(server).createShelfEntry(shelfInput)
+        let server = try StubServer { _ in StubResponse(status: 201, body: body) }
+        let entryID = try id(2)
+        await assertThrows(.unexpectedStatus(201)) {
+            _ = try await self.makeClient(server).replaceShelfEntry(entryID, with: shelfInput)
         }
+        let deleted = try StubServer { _ in StubResponse(status: 200) }
+        let brewID = try id(3)
+        await assertThrows(.unexpectedStatus(200)) {
+            try await self.makeClient(deleted).deleteBrew(brewID)
+        }
+    }
+
+    // MARK: - Idempotent creates (M19-T64, ADR 0101)
+
+    /// A repeat with the same `Idempotency-Key` is answered 200 with the first result: the four creates take it as a
+    /// success, as 201; no other route does (the generated table keeps one status per route).
+    func testTheFourCreatesAccept200AsWellAs201AndSendTheKey() async throws {
+        let key = "00000000-0000-4000-8000-0000000000a3"
+        let shelfInput = try makeShelfEntryInput(beanID: try id(1))
+        let brewInput = try makeBrewInput(shelfEntryID: try id(2))
+        let recipeInput = API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try makeParameters())
+        let beanCreate = API.BeanCreate(vocabularyVersion: Vocabulary.version, attributes: API.BeanAttributes())
+        let bean = API.Bean(
+            beanId: try id(1).rawValue, vocabularyVersion: Vocabulary.version, verified: false, barcode: nil,
+            openFoodFactsMatch: false, openFoodFacts: nil, pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
+        )
+        let bodies: [String: Data] = [
+            "/beans": try encoded(bean),
+            "/shelf": try encoded(API.ShelfEntry(shelfEntryId: try id(2).rawValue, values: shelfInput)),
+            "/brews": try encoded(API.Brew(brewId: try id(3).rawValue, values: brewInput)),
+            "/recipes": try encoded(API.Recipe(recipeId: try id(4).rawValue, values: recipeInput)),
+        ]
+        for status in [200, 201] {
+            let server = try StubServer { request in StubResponse(status: status, body: bodies[request.path] ?? Data()) }
+            let client = makeClient(server)
+            let madeBean = try await client.createBean(beanCreate, idempotencyKey: key)
+            let entry = try await client.createShelfEntry(shelfInput, idempotencyKey: key)
+            let brew = try await client.createBrew(brewInput, idempotencyKey: key)
+            let recipe = try await client.createRecipe(recipeInput)
+            XCTAssertEqual([madeBean.beanId, entry.shelfEntryId, brew.brewId, recipe.recipeId], try [1, 2, 3, 4].map { try id($0).rawValue })
+            XCTAssertEqual(server.requests.map { request in request.header("Idempotency-Key") }, [key, key, key, nil], "status \(status)")
+        }
+        XCTAssertTrue(APIClient.isSuccess(200, for: .createBean))
+        XCTAssertTrue(APIClient.isSuccess(201, for: .createRecipe))
+        XCTAssertFalse(APIClient.isSuccess(201, for: .replaceRecipe))
+        XCTAssertFalse(APIClient.isSuccess(200, for: .createLabelPhotoUpload), "only the four creates of ADR 0101")
+        XCTAssertFalse(APIClient.isSuccess(204, for: .createBrew))
+    }
+
+    func testAKeyThatIsNotAUUIDIsRefusedBeforeSending() async throws {
+        let server = try StubServer { _ in StubResponse(status: 201) }
+        let recipeInput = API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try makeParameters())
+        for bad in ["", "not-a-uuid", "3f2c1b0a9e8d4c7ba6f5e4d3c2b1a098", "3f2c1b0a-9e8d-4c7b-a6f5-e4d3c2b1a09g"] {
+            await assertThrows(.invalidRequest) {
+                _ = try await self.makeClient(server).createRecipe(recipeInput, idempotencyKey: bad)
+            }
+        }
+        XCTAssertTrue(server.requests.isEmpty)
+        XCTAssertTrue(APIClient.isValidIdempotencyKey(UUID().uuidString))
+        XCTAssertTrue(APIClient.isValidIdempotencyKey(UUID().uuidString.lowercased()))
+    }
+
+    // MARK: - The change cursor (M19-T61, ADR 0101)
+
+    func testUpdatedSinceGoesWithEveryPageAndTheLastPagesCursorAndAllDeletedIDsComeBack() async throws {
+        let first = try encoded(API.BrewPage(items: [], nextCursor: "page2", syncCursor: "sync1", deletedIds: [try id(7).rawValue]))
+        let second = try brewPage(ids: [1], next: nil)
+        var last = try XCTUnwrap(JSONSerialization.jsonObject(with: second) as? [String: Any])
+        last["sync_cursor"] = "sync1"
+        last["deleted_ids"] = [try id(8).rawValue]
+        let lastPage = try JSONSerialization.data(withJSONObject: last)
+        let server = try StubServer { request in
+            let hasCursor = request.queryItems.contains { item in item.name == "cursor" }
+            return StubResponse(status: 200, body: hasCursor ? lastPage : first)
+        }
+
+        let all = try await makeClient(server).allBrews(updatedSince: "sync0")
+
+        XCTAssertEqual(server.requests.map(query(of:)), [
+            ["limit": "100", "updated_since": "sync0"],
+            ["cursor": "page2", "limit": "100", "updated_since": "sync0"],
+        ])
+        XCTAssertEqual(all.syncCursor, "sync1")
+        XCTAssertEqual(all.deletedIDs, try [7, 8].map { try id($0).rawValue })
+        XCTAssertEqual(all.items.map(\.brewId), [try id(1).rawValue])
+        XCTAssertFalse(all.fullResync)
+    }
+
+    func testFullResyncEndsThePagingAndAnOldServerSendsNoCursor() async throws {
+        let resync = try encoded(API.RecipePage(items: [], fullResync: true))
+        let server = try StubServer { _ in StubResponse(status: 200, body: resync) }
+        let all = try await makeClient(server).allRecipes(updatedSince: "sync0")
+        XCTAssertTrue(all.fullResync)
+        XCTAssertNil(all.syncCursor)
+        XCTAssertEqual(server.requests.count, 1)
+
+        let old = try StubServer { _ in StubResponse(status: 200, body: try JSONEncoder().encode(API.RecipePage(items: []))) }
+        let plain = try await makeClient(old).allRecipes()
+        XCTAssertNil(plain.syncCursor)
+        XCTAssertEqual(plain.deletedIDs, [])
+        XCTAssertEqual(old.requests.map(query(of:)), [["limit": "100"]], "no updated_since without a cursor")
+    }
+
+    func testACursorThatBreaksThePatternIsNotSentOrKept() async throws {
+        let server = try StubServer { _ in
+            StubResponse(status: 200, body: try JSONEncoder().encode(API.ShelfEntryPage(items: [], syncCursor: "bad cursor!")))
+        }
+        let client = makeClient(server)
+        await assertThrows(.invalidRequest) {
+            _ = try await client.allShelfEntries(updatedSince: "has space")
+        }
+        XCTAssertTrue(server.requests.isEmpty)
+        let all = try await client.allShelfEntries()
+        XCTAssertNil(all.syncCursor, "a cursor the contract's pattern refuses is never stored")
     }
 
     func testABodyThatDoesNotDecodeIsUndecodable() async throws {

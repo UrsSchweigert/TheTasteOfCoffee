@@ -4,8 +4,9 @@ import XCTest
 
 /// The outbox and `SyncEngine` (M2-T16, ADR 0025) against `FakeSyncServer`, with in-memory
 /// stores (one on disk for the restart), a test clock and a fixed jitter: every status rule,
-/// the order, the rewrite of references from bean to shelf entry to brew, the adoption after
-/// an ambiguous create, sign-in required, stopping, and an outbox that survives a restart.
+/// the order, the rewrite of references from bean to shelf entry to brew, the `Idempotency-Key`
+/// of a create repeated after a lost answer (M19-T64), sign-in required, stopping, and an outbox
+/// that survives a restart.
 @MainActor
 final class SyncEngineTests: XCTestCase {
     private struct Harness {
@@ -191,7 +192,7 @@ final class SyncEngineTests: XCTestCase {
 
         let result = await harness.engine.drain()
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["GET /recipes", "POST /recipes", "DELETE /recipes/\(id(1))"])
+        XCTAssertEqual(harness.server.log, ["POST /recipes", "DELETE /recipes/\(id(1))"])
         XCTAssertTrue(harness.server.backend.storedRecipes.isEmpty)
         XCTAssertTrue(try harness.store.context.fetch(FetchDescriptor<StoredRecipe>()).isEmpty)
         XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
@@ -300,7 +301,7 @@ final class SyncEngineTests: XCTestCase {
         result = await harness.engine.drain()
         XCTAssertEqual(result, .waiting(until: start.addingTimeInterval(6)))
 
-        // A transport failure: 8 s, and the create is checked before it is sent again.
+        // A transport failure: 8 s, and the create is sent again with the same key (M19-T64).
         harness.clock.advance(4)
         result = await harness.engine.drain()
         XCTAssertEqual(result, .waiting(until: start.addingTimeInterval(14)))
@@ -309,9 +310,12 @@ final class SyncEngineTests: XCTestCase {
         harness.clock.advance(8)
         result = await harness.engine.drain()
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["POST /recipes", "POST /recipes", "POST /recipes", "GET /recipes", "POST /recipes", "POST /recipes"])
-        XCTAssertEqual(try body(API.RecipeInput.self, of: harness.server.requests[4]).parameters.doseDg, 150)
-        XCTAssertEqual(try body(API.RecipeInput.self, of: harness.server.requests[5]).parameters.doseDg, 160)
+        XCTAssertEqual(harness.server.log, ["POST /recipes", "POST /recipes", "POST /recipes", "POST /recipes", "POST /recipes"])
+        XCTAssertEqual(try body(API.RecipeInput.self, of: harness.server.requests[3]).parameters.doseDg, 150)
+        XCTAssertEqual(try body(API.RecipeInput.self, of: harness.server.requests[4]).parameters.doseDg, 160)
+        let keys = harness.server.requests.map { request in request.header("Idempotency-Key") }
+        XCTAssertEqual(Set(keys.prefix(4)).count, 1, "one key for every send of the first create")
+        XCTAssertNotEqual(keys[3], keys[4], "the second create has its own")
         XCTAssertEqual([first.syncState, second.syncState], [.synced, .synced])
     }
 
@@ -565,9 +569,14 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(bean.syncState, .synced)
     }
 
-    // MARK: - Ambiguous creates
+    // MARK: - Creates without an answer (M19-T64, ADR 0101)
 
-    func testABrewCreateWithoutAnAnswerIsAdoptedInsteadOfSentTwice() async throws {
+    /// The `Idempotency-Key` headers of the requests that match.
+    private func keys(_ server: FakeSyncServer, method: String = "POST", path: String) -> [String?] {
+        server.requests.filter { request in request.method == method && request.path == path }.map { request in request.header("Idempotency-Key") }
+    }
+
+    func testABrewCreateWithoutAnAnswerIsSentAgainWithItsKeyAndNotDuplicated() async throws {
         let harness = try makeHarness()
         let entry = try syncedShelfEntry(harness)
         let backend = harness.server.backend
@@ -582,33 +591,37 @@ final class SyncEngineTests: XCTestCase {
         }
         let brew = try StoredBrew(try brewValues(shelfEntryID: id(902)))
         try harness.store.addBrew(brew, shelfEntry: entry)
-        // Another brew on the same entry at another time must not be taken for it.
+        // Another brew on the same entry at another time.
         backend.seed(brew: id(960), try brewValues(shelfEntryID: id(902), brewedAt: "2026-11-24T07:00:00.000Z"))
 
         let first = await harness.engine.drain()
         XCTAssertEqual(first, .waiting(until: harness.clock.now.addingTimeInterval(2)))
+        let operation = try XCTUnwrap(try harness.store.nextOutboxOperation())
+        XCTAssertTrue(operation.sentWithoutAnswer)
+        let key = try XCTUnwrap(operation.idempotencyKey)
+        XCTAssertTrue(APIClient.isValidIdempotencyKey(key))
         harness.clock.advance(2)
         let second = await harness.engine.drain()
 
         XCTAssertEqual(second, .idle)
-        XCTAssertEqual(harness.server.log, ["POST /brews", "GET /brews"])
+        // No list is read: the repeat with the same key is answered with the first brew (200).
+        XCTAssertEqual(harness.server.log, ["POST /brews", "POST /brews"])
+        XCTAssertEqual(keys(harness.server, path: "/brews"), [key, key])
         XCTAssertEqual(backend.storedBrews.count, 2)
         XCTAssertEqual(brew.serverID, id(1))
         XCTAssertEqual(brew.syncState, .synced)
+        XCTAssertTrue(try harness.store.outboxOperations().isEmpty)
     }
 
-    func testAFailingCheckBacksOffLikeASend() async throws {
+    func testARepeatThatFailsBacksOffLikeASendAndKeepsItsKey() async throws {
         let harness = try makeHarness(jitter: 1)
         let posts = Counter()
-        let lists = Counter()
         harness.server.backend.setOverride { request in
-            if request.method == "POST", posts.next() == 0 {
-                throw URLError(.timedOut)
+            switch posts.next() {
+            case 0: throw URLError(.timedOut)
+            case 1, 2: return StubResponse(status: 503)
+            default: return nil
             }
-            if request.method == "GET", lists.next() < 2 {
-                return StubResponse(status: 503)
-            }
-            return nil
         }
         try harness.store.addRecipe(StoredRecipe(try recipeValues()))
         let start = harness.clock.now
@@ -617,7 +630,7 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(result, .waiting(until: start.addingTimeInterval(2)))
         harness.clock.advance(2)
         result = await harness.engine.drain()
-        XCTAssertEqual(result, .waiting(until: start.addingTimeInterval(6)), "the failed check is attempt 2: 4 s")
+        XCTAssertEqual(result, .waiting(until: start.addingTimeInterval(6)), "attempt 2: 4 s")
         harness.clock.advance(4)
         result = await harness.engine.drain()
         XCTAssertEqual(result, .waiting(until: start.addingTimeInterval(14)), "attempt 3: 8 s")
@@ -625,7 +638,10 @@ final class SyncEngineTests: XCTestCase {
         result = await harness.engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["POST /recipes", "GET /recipes", "GET /recipes", "GET /recipes", "POST /recipes"])
+        XCTAssertEqual(harness.server.log, ["POST /recipes", "POST /recipes", "POST /recipes", "POST /recipes"])
+        let sent = keys(harness.server, path: "/recipes")
+        XCTAssertEqual(Set(sent).count, 1)
+        XCTAssertNotNil(sent.first ?? nil)
         XCTAssertEqual(harness.server.backend.storedRecipes.count, 1)
     }
 
@@ -645,7 +661,7 @@ final class SyncEngineTests: XCTestCase {
         let first = await harness.engine.drain()
         XCTAssertEqual(first, .waiting(until: harness.clock.now.addingTimeInterval(2)))
 
-        // Edited while the create's answer is unknown: matched against what was sent.
+        // Edited while the create's answer is unknown: the repeat sends what was sent, the edit follows as an update.
         recipe.doseDg = 160
         try harness.store.markUpdated(recipe)
         XCTAssertEqual(try queue(harness.store), ["create recipe", "update recipe"])
@@ -653,7 +669,10 @@ final class SyncEngineTests: XCTestCase {
         let second = await harness.engine.drain()
 
         XCTAssertEqual(second, .idle)
-        XCTAssertEqual(harness.server.log, ["POST /recipes", "GET /recipes", "PUT /recipes/\(id(1))"])
+        XCTAssertEqual(harness.server.log, ["POST /recipes", "POST /recipes", "PUT /recipes/\(id(1))"])
+        let posted = harness.server.requests.filter { request in request.method == "POST" }
+        XCTAssertEqual(try posted.map { request in try body(API.RecipeInput.self, of: request).parameters.doseDg }, [150, 150])
+        XCTAssertEqual(Set(keys(harness.server, path: "/recipes")).count, 1)
         XCTAssertEqual(backend.storedRecipes.count, 1)
         XCTAssertEqual(backend.storedRecipes[id(1)]?.parameters.doseDg, 160)
         XCTAssertEqual(recipe.serverID, id(1))
@@ -661,7 +680,7 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(recipe.syncState, .synced)
     }
 
-    func testAConnectionThatWasNeverMadeNeedsNoCheck() async throws {
+    func testAConnectionThatWasNeverMadeIsSentAgainAsItIsNow() async throws {
         let harness = try makeHarness()
         let posts = Counter()
         harness.server.backend.setOverride { request in
@@ -679,55 +698,219 @@ final class SyncEngineTests: XCTestCase {
 
         XCTAssertEqual(result, .idle)
         XCTAssertEqual(harness.server.log, ["POST /recipes", "POST /recipes"])
+        XCTAssertEqual(Set(keys(harness.server, path: "/recipes")).count, 1)
     }
 
-    func testAServerItemWithALocalCounterpartIsNotAdopted() async throws {
+    /// An older build left the create without an answer and without a key: it goes out with a new key (that build
+    /// sent none, so the server has nothing to match it with).
+    func testACreateAnOlderBuildLeftWithoutAnAnswerGetsAKey() async throws {
         let harness = try makeHarness()
         let entry = try syncedShelfEntry(harness)
-        let values = try brewValues(shelfEntryID: id(902))
-        harness.server.backend.seed(brew: id(960), values)
-        try harness.store.addBrew(try StoredBrew(values, serverID: id(960)), shelfEntry: entry, syncState: .synced)
-        // A second brew at the same moment, whose create was sent before the app was ended.
-        let twin = try StoredBrew(values)
+        let twin = try StoredBrew(try brewValues(shelfEntryID: id(902)))
         try harness.store.addBrew(twin, shelfEntry: entry)
         let pending = try XCTUnwrap(try harness.store.nextOutboxOperation())
         pending.sentWithoutAnswer = true
         try harness.store.save()
+        XCTAssertNil(pending.idempotencyKey)
 
         let result = await harness.engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["GET /brews", "POST /brews"])
+        XCTAssertEqual(harness.server.log, ["POST /brews"])
+        XCTAssertNotNil(keys(harness.server, path: "/brews").first ?? nil)
         XCTAssertEqual(twin.serverID, id(1))
-        XCTAssertEqual(harness.server.backend.storedBrews.count, 2)
     }
 
-    func testAmbiguousShelfEntryAndRecipeCreatesAreAdopted() async throws {
+    func testLostAnswersOfShelfEntryAndRecipeCreatesAreAnsweredByTheirKeys() async throws {
         let harness = try makeHarness()
+        let backend = harness.server.backend
         let bean = StoredBean(serverBean(id(901)))
-        harness.server.backend.seed(bean: serverBean(id(901)))
+        backend.seed(bean: serverBean(id(901)))
         try harness.store.addBean(bean, syncState: .synced)
         let entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
         try harness.store.addShelfEntry(entry, bean: bean)
         let recipe = StoredRecipe(try recipeValues(dose: 175))
         try harness.store.addRecipe(recipe)
-        // The lost requests had created both: same bean and values, same parameters.
-        harness.server.backend.seed(shelfEntry: id(980), try shelfValues(beanID: id(901)))
-        harness.server.backend.seed(recipe: id(981), try recipeValues(dose: 175))
-        // And an unrelated recipe that must not be taken.
-        harness.server.backend.seed(recipe: id(979), try recipeValues(dose: 120))
-        for operation in try harness.store.outboxOperations() {
-            operation.sentWithoutAnswer = true
+        // An unrelated recipe with other values.
+        backend.seed(recipe: id(979), try recipeValues(dose: 120))
+        // The first answer of each create is lost after the server stored it.
+        let shelfPosts = Counter()
+        let recipePosts = Counter()
+        backend.setOverride { request in
+            guard request.method == "POST" else {
+                return nil
+            }
+            let counter = request.path == "/shelf" ? shelfPosts : recipePosts
+            guard counter.next() == 0 else {
+                return nil
+            }
+            _ = try backend.respond(request)
+            throw URLError(.networkConnectionLost)
         }
-        try harness.store.save()
+
+        _ = await harness.engine.drain()
+        harness.clock.advance(2)
+        _ = await harness.engine.drain()
+        harness.clock.advance(4)
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["POST /shelf", "POST /shelf", "POST /recipes", "POST /recipes"])
+        XCTAssertEqual(backend.shelfEntries.count, 1)
+        XCTAssertEqual(backend.storedRecipes.count, 2)
+        XCTAssertEqual(entry.serverID, backend.shelfEntries.keys.first)
+        XCTAssertEqual(recipe.serverID, backend.storedRecipes.first { _, values in values.parameters.doseDg == 175 }?.key)
+        XCTAssertEqual([entry.syncState, recipe.syncState], [.synced, .synced])
+    }
+
+    func testALostBeanCreateIsAnsweredByItsKey() async throws {
+        let harness = try makeHarness()
+        let backend = harness.server.backend
+        let posts = Counter()
+        backend.setOverride { request in
+            guard request.method == "POST", posts.next() == 0 else {
+                return nil
+            }
+            _ = try backend.respond(request)
+            throw URLError(.networkConnectionLost)
+        }
+        // No barcode: a 409 could not be resolved by a lookup, only the key finds it.
+        let bean = try newBean(barcode: nil)
+        try harness.store.addBean(bean)
+
+        _ = await harness.engine.drain()
+        harness.clock.advance(2)
+        let result = await harness.engine.drain()
+
+        XCTAssertEqual(result, .idle)
+        XCTAssertEqual(harness.server.log, ["POST /beans", "POST /beans"])
+        XCTAssertEqual(Set(keys(harness.server, path: "/beans")).count, 1)
+        XCTAssertEqual(backend.storedBeans.count, 1)
+        XCTAssertEqual(bean.serverID, id(1))
+        XCTAssertEqual(bean.syncState, .synced)
+    }
+
+    /// How a repeat of a create can be refused without saying what the server holds (review of M19-T64).
+    private enum Refusal: CaseIterable {
+        case neverConnected
+        case unauthorized
+        case throttled
+
+        /// How many POSTs the refusal takes: a 401 is refreshed and sent once more by the client.
+        var posts: Int { self == .unauthorized ? 2 : 1 }
+
+        func answer() throws -> StubResponse {
+            switch self {
+            case .neverConnected: throw URLError(.notConnectedToInternet)
+            case .unauthorized: return StubResponse(status: 401)
+            case .throttled: return StubResponse(status: 429)
+            }
+        }
+    }
+
+    /// The first POST is stored and its answer lost; the next `refusal.posts` POSTs are refused.
+    private func loseThenRefuse(_ backend: FakeSyncBackend, _ refusal: Refusal) {
+        let posts = Counter()
+        backend.setOverride { request in
+            guard request.method == "POST" else {
+                return nil
+            }
+            // `backend.respond` asks this override again: that inner call is count 1 and lets the fake answer.
+            let n = posts.next()
+            if n == 0 {
+                _ = try backend.respond(request)
+                throw URLError(.networkConnectionLost)
+            }
+            if (2...(1 + refusal.posts)).contains(n) {
+                return try refusal.answer()
+            }
+            return nil
+        }
+    }
+
+    /// Drains until idle, a minute apart; an engine that stopped for sign-in is replaced, as after a new sign-in.
+    private func drainUntilIdle(_ harness: Harness) async throws -> Harness {
+        var current = harness
+        for _ in 0..<6 {
+            let result = await current.engine.drain()
+            if result == .idle {
+                return current
+            }
+            if result == .signInRequired {
+                current = try makeHarness(store: harness.store, server: harness.server)
+            }
+            current.clock.advance(60)
+        }
+        XCTFail("the outbox did not drain")
+        return current
+    }
+
+    /// A lost answer, an edit, then a repeat that is refused without a word about the first send: the next repeat
+    /// still sends the first body with the first key, so the server answers it (no 409, no second recipe) and the
+    /// edit follows as the update.
+    func testARefusedRepeatKeepsTheKeyWithTheBodySentFirst() async throws {
+        for refusal in Refusal.allCases {
+            let harness = try makeHarness()
+            let backend = harness.server.backend
+            loseThenRefuse(backend, refusal)
+            let recipe = StoredRecipe(try recipeValues(dose: 150))
+            try harness.store.addRecipe(recipe)
+            _ = await harness.engine.drain()
+            recipe.doseDg = 160
+            try harness.store.markUpdated(recipe)
+
+            _ = try await drainUntilIdle(harness)
+
+            let label = "\(refusal)"
+            XCTAssertEqual(backend.storedRecipes.count, 1, label)
+            XCTAssertEqual(backend.storedRecipes.values.first?.parameters.doseDg, 160, label)
+            let posts = harness.server.requests.filter { request in request.method == "POST" }
+            XCTAssertEqual(posts.count, 2 + refusal.posts, label)
+            XCTAssertEqual(try posts.map { request in try body(API.RecipeInput.self, of: request).parameters.doseDg }, Array(repeating: 150, count: posts.count), label)
+            XCTAssertEqual(Set(posts.map { request in request.header("Idempotency-Key") }).count, 1, label)
+            XCTAssertEqual(harness.server.log.last, "PUT /recipes/\(id(1))", label)
+            XCTAssertEqual(recipe.serverID, id(1), label)
+            XCTAssertEqual(recipe.syncState, .synced, label)
+            XCTAssertTrue(try harness.store.outboxOperations().isEmpty, label)
+        }
+    }
+
+    /// The same refused repeat, then the item is deleted: the create may be on the server, so the delete goes too.
+    func testADeleteAfterARefusedRepeatStillReachesTheServer() async throws {
+        let harness = try makeHarness()
+        let backend = harness.server.backend
+        loseThenRefuse(backend, .neverConnected)
+        let recipe = StoredRecipe(try recipeValues(dose: 150))
+        try harness.store.addRecipe(recipe)
+        _ = await harness.engine.drain()
+        harness.clock.advance(60)
+        _ = await harness.engine.drain()
+        XCTAssertEqual(try harness.store.nextOutboxOperation()?.sentWithoutAnswer, true, "the refusal of a repeat proves nothing")
+
+        try harness.store.markDeleted(recipe)
+        XCTAssertEqual(try queue(harness.store), ["create recipe", "delete recipe"])
+        _ = try await drainUntilIdle(harness)
+
+        XCTAssertTrue(backend.storedRecipes.isEmpty)
+        XCTAssertEqual(harness.server.log.last, "DELETE /recipes/\(id(1))")
+        XCTAssertTrue(try harness.store.context.fetch(FetchDescriptor<StoredRecipe>()).isEmpty)
+    }
+
+    func testA409ToTheKeyParksTheCreateInsteadOfMakingASecondItem() async throws {
+        let harness = try makeHarness()
+        harness.server.backend.setOverride { request in
+            request.method == "POST" ? StubResponse(status: 409) : nil
+        }
+        let recipe = StoredRecipe(try recipeValues())
+        try harness.store.addRecipe(recipe)
 
         let result = await harness.engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["GET /shelf", "GET /recipes"])
-        XCTAssertEqual(entry.serverID, id(980))
-        XCTAssertEqual(recipe.serverID, id(981))
-        XCTAssertEqual([entry.syncState, recipe.syncState], [.synced, .synced])
+        XCTAssertEqual(harness.server.log, ["POST /recipes"])
+        XCTAssertEqual(try harness.store.outboxOperations().first?.parked, true)
+        XCTAssertEqual(recipe.syncIssue, .rejected)
+        XCTAssertNil(recipe.serverID)
     }
 
     // MARK: - Restart, stop and account
@@ -745,6 +928,7 @@ final class SyncEngineTests: XCTestCase {
             let first = try XCTUnwrap(try store.nextOutboxOperation())
             first.attemptCount = 1
             first.sentWithoutAnswer = true
+            first.idempotencyKey = "00000000-0000-4000-8000-0000000000a1"
             try store.save()
         }
 
@@ -753,12 +937,15 @@ final class SyncEngineTests: XCTestCase {
         XCTAssertEqual(operations.map(\.sequence), [1, 2])
         XCTAssertEqual(operations.map(\.sentWithoutAnswer), [true, false])
         XCTAssertEqual(operations.first?.attemptCount, 1)
+        XCTAssertEqual(operations.map(\.idempotencyKey), ["00000000-0000-4000-8000-0000000000a1", nil])
 
         let harness = try makeHarness(store: reopened)
         let result = await harness.engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["GET /recipes", "POST /recipes", "POST /recipes"])
+        XCTAssertEqual(harness.server.log, ["POST /recipes", "POST /recipes"])
+        // The key kept across the restart goes with the repeat.
+        XCTAssertEqual(keys(harness.server, path: "/recipes").first, "00000000-0000-4000-8000-0000000000a1")
         XCTAssertTrue(try reopened.outboxOperations().isEmpty)
         XCTAssertEqual(try reopened.recipes().map(\.syncState), [.synced, .synced])
     }

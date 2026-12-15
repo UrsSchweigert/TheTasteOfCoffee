@@ -9,6 +9,8 @@ import SwiftUI
 /// - The engine uses the app's one `APIClient` (M2-T14) and asks `AuthSession` before every
 ///   request whether its account is still the signed-in one.
 /// - A local write wakes the engine through `AccountStore.onSave`.
+/// - Leaving an account (sign-out, another account) removes its change cursors (M19-T61), so the
+///   pull after the next sign-in is a full one.
 /// - The pull (M2-T17, `Puller`) runs in the engine's idle slot, so it never overlaps a
 ///   drain and the local writes go out first. It runs once the outbox is empty after a
 ///   sign-in (`switchTo(_:)`), after the app came to the foreground (`sceneBecameActive()`),
@@ -160,6 +162,12 @@ final class SyncHost {
         engine?.onIdle = nil
         engine?.nextIdleWake = nil
         store?.onSave = nil
+        if !held {
+            // The change cursors (M19-T61) go with the session: the next sign-in pulls in full. A failure leaves them;
+            // the daily full pull and the server's `full_resync` still bound how stale a copy can be. While held the
+            // deletion removes the whole store.
+            try? store?.clearSyncCursors()
+        }
         engine = nil
         // No picture of a bag is made or kept once the store is closed (M2-T156).
         store?.lookLibrary?.stop()
