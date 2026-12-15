@@ -1,0 +1,71 @@
+// The Idempotency-Key items of the repository (M19-T63): the key, the stored item, the conditional put in the create's
+// transaction, expiry, and the refusal of anything that is not a UUID or a route.
+import { describe, expect, it } from 'vitest';
+import { RecipeInputSchema } from '../../src/generated/contract.ts';
+import { CorruptItemError, IDEMPOTENCY_TTL_SECONDS, IdempotencyKeyTakenError, InvalidKeyError, Repository, idempotencyKey, userPk } from '../../src/repository/index.ts';
+import { verifiedUserId } from '../events.ts';
+import { validRecipeInput } from '../fixtures.ts';
+import { ConditionTable } from './condition-table.ts';
+
+const ALICE = verifiedUserId('3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718');
+const KEY = '7b0c6a52-3d1e-4f60-9a8b-1c2d3e4f5a6b';
+const HASH = 'a'.repeat(64);
+const NOW = Date.parse('2026-12-01T12:00:00.000Z');
+
+function setup(): { repo: Repository; table: ConditionTable; clock: { ms: number } } {
+  const table = new ConditionTable();
+  const clock = { ms: NOW };
+  return { repo: new Repository({ client: table.client, tableName: 'cupmark-test-main', now: () => new Date(clock.ms), sleep: () => Promise.resolve() }), table, clock };
+}
+const recipe = RecipeInputSchema.parse(validRecipeInput());
+
+describe('idempotencyKey', () => {
+  it('is in the caller partition, per route, in lower case', () => {
+    expect(idempotencyKey(ALICE, 'shelf', KEY.toUpperCase())).toEqual({ pk: userPk(ALICE), sk: `IDEM#shelf#${KEY}` });
+  });
+  it('refuses another route and anything but a UUID', () => {
+    expect(() => idempotencyKey(ALICE, 'feedback' as 'shelf', KEY)).toThrow(InvalidKeyError);
+    for (const bad of ['', 'x', `${KEY}#`, `${KEY}0`, KEY.replaceAll('-', ''), '../..', 'g'.repeat(36)]) expect(() => idempotencyKey(ALICE, 'shelf', bad)).toThrow(InvalidKeyError);
+  });
+});
+
+describe('a create with a key', () => {
+  it('stores the key item in the same transaction as the create, last before the tombstone check, with a 24 hour TTL', async () => {
+    const { repo, table } = setup();
+    const made = await repo.createRecipe(ALICE, recipe, { route: 'recipes', key: KEY, bodyHash: HASH });
+    const transaction = table.transactions.at(-1) ?? [];
+    const keyPut = transaction.at(-2) as { Put?: { Item: { sk: string } } };
+    expect(keyPut.Put?.Item.sk).toBe(`IDEM#recipes#${KEY}`);
+    expect((transaction.at(-1) as { ConditionCheck?: unknown }).ConditionCheck).toBeDefined();
+    expect(table.get(userPk(ALICE), `IDEM#recipes#${KEY}`)).toEqual({
+      pk: userPk(ALICE),
+      sk: `IDEM#recipes#${KEY}`,
+      type: 'IDEMPOTENCY',
+      bodyHash: HASH,
+      resultId: made.recipe_id,
+      createdAt: new Date(NOW).toISOString(),
+      expires_at: NOW / 1000 + IDEMPOTENCY_TTL_SECONDS,
+    });
+    expect(await repo.getIdempotencyEntry(ALICE, 'recipes', KEY.toUpperCase())).toEqual({ bodyHash: HASH, resultId: made.recipe_id });
+    expect(await repo.getIdempotencyEntry(ALICE, 'shelf', KEY)).toBeUndefined();
+  });
+
+  it('a live key refuses a second create and writes nothing; an expired one, or one that names a deleted result, may be taken over', async () => {
+    const { repo, table, clock } = setup();
+    const first = await repo.createRecipe(ALICE, recipe, { route: 'recipes', key: KEY, bodyHash: HASH });
+    await expect(repo.createRecipe(ALICE, recipe, { route: 'recipes', key: KEY, bodyHash: HASH })).rejects.toBeInstanceOf(IdempotencyKeyTakenError);
+    expect([...table.items.keys()].filter((id) => id.includes('RECIPE#'))).toHaveLength(1);
+    await expect(repo.createRecipe(ALICE, recipe, { route: 'recipes', key: KEY, bodyHash: HASH, replaces: 'someone-else' })).rejects.toBeInstanceOf(IdempotencyKeyTakenError);
+    await repo.createRecipe(ALICE, recipe, { route: 'recipes', key: KEY, bodyHash: HASH, replaces: first.recipe_id });
+    clock.ms += (IDEMPOTENCY_TTL_SECONDS + 1) * 1000;
+    expect(await repo.getIdempotencyEntry(ALICE, 'recipes', KEY)).toBeUndefined();
+    await repo.createRecipe(ALICE, recipe, { route: 'recipes', key: KEY, bodyHash: HASH });
+    expect(await repo.getIdempotencyEntry(ALICE, 'recipes', KEY)).toBeDefined();
+  });
+
+  it('a stored key item that is not ours (a bad hash) is a corrupt item, never an answer', async () => {
+    const { repo, table } = setup();
+    table.put({ ...idempotencyKey(ALICE, 'recipes', KEY), type: 'IDEMPOTENCY', bodyHash: 'nope', resultId: 'x', expires_at: NOW / 1000 + 100 });
+    await expect(repo.getIdempotencyEntry(ALICE, 'recipes', KEY)).rejects.toBeInstanceOf(CorruptItemError);
+  });
+});

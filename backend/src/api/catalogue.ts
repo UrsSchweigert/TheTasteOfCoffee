@@ -17,7 +17,7 @@ import type { UserId } from '../auth/user-id.ts';
 import { BeanCreateSchema } from '../generated/contract.ts';
 import type { Bean, BeanCreate, OpenFoodFactsProduct } from '../generated/contract.ts';
 import { InvalidKeyError, OpenFoodFactsHitMissingError, canonicalBarcode } from '../repository/index.ts';
-import type { BeanRecord, Repository } from '../repository/index.ts';
+import type { BeanRecord, IdempotencyWrite, Repository } from '../repository/index.ts';
 import { createBeanFromCatalogueCoffee } from './catalogue-coffees.ts';
 import type { CoffeeDbDependencies } from './catalogue-coffees.ts';
 import { parseBody } from './http.ts';
@@ -103,9 +103,10 @@ export async function createBean(
   caller: UserId,
   coffeeDb?: CoffeeDbDependencies,
   now: Date = new Date(),
+  idempotency?: IdempotencyWrite,
 ): Promise<Bean> {
   const catalogueCoffeeId = input.catalogue_coffee_id;
-  if (catalogueCoffeeId !== undefined) return createBeanFromCatalogueCoffee(store, coffeeDb, { ...input, catalogue_coffee_id: catalogueCoffeeId }, caller, now);
+  if (catalogueCoffeeId !== undefined) return createBeanFromCatalogueCoffee(store, coffeeDb, { ...input, catalogue_coffee_id: catalogueCoffeeId }, caller, now, idempotency);
   const barcode = input.barcode === undefined ? undefined : canonicalBarcode(input.barcode);
   let openFoodFacts: OpenFoodFactsProduct | undefined;
   if (input.open_food_facts_confirmed === true) {
@@ -119,6 +120,6 @@ export async function createBean(
     openFoodFactsMatch: openFoodFacts !== undefined,
     ...(openFoodFacts === undefined ? {} : { openFoodFacts }),
     pickedAttributes: input.attributes,
-  }, caller);
+  }, caller, idempotency);
   return record.bean;
 }

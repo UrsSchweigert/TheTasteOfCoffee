@@ -47,7 +47,7 @@ import type { Bean, BeanCreate, CatalogueCoffee, Roaster, RoasterCountry, Roaste
 import { keptCoffeeItem } from '../repository/coffeedb-store.ts';
 import type { CoffeeDbStore, KeptCoffee } from '../repository/coffeedb-store.ts';
 import { CorruptItemError, InvalidCursorError, ItemNotFoundError } from '../repository/index.ts';
-import type { BeanRecord, Repository } from '../repository/index.ts';
+import type { BeanRecord, IdempotencyWrite, Repository } from '../repository/index.ts';
 import type { CursorList, CursorSigner } from './cursor.ts';
 import { ROASTER_LIMIT_QUERY, empty, parseLimit, privateJson } from './http.ts';
 import type { ApiResult } from './http.ts';
@@ -456,6 +456,7 @@ export async function createBeanFromCatalogueCoffee(
   input: BeanCreate & { readonly catalogue_coffee_id: string },
   caller: UserId,
   now: Date,
+  idempotency?: IdempotencyWrite,
 ): Promise<Bean> {
   const lookup = coffeeDb?.lookup;
   if (coffeeDb === undefined || lookup === undefined) throw new ItemNotFoundError('no such catalogue coffee');
@@ -481,6 +482,7 @@ export async function createBeanFromCatalogueCoffee(
       catalogueCoffee: { catalogueCoffeeId: id, roasterId: coffee.roasterId, keptRecord: keptCoffeeItem(kept, now) },
     },
     caller,
+    idempotency,
   );
   return withCatalogueCoffee(record, coffeeDb, caller, coffee);
 }

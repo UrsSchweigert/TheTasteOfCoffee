@@ -2,9 +2,11 @@
 // one resource definition (resources.ts).
 import { IdSchema } from '../../generated/contract.ts';
 import { empty, hasNoBody, json, parseBody, parseLimit, parseQuery } from '../http.ts';
+import { idempotencyKeyOf, idempotently } from '../idempotency.ts';
+import { readSyncTime, readTimeToken, timeToken } from '../sync-cursor.ts';
 import type { ApiEvent } from '../http.ts';
 import type { Resource } from '../resources.ts';
-import { BAD_REQUEST, attempt, jitteredDelay, run } from './kit.ts';
+import { BAD_REQUEST, attempt, jitteredDelay, outcomeOf, run } from './kit.ts';
 import type { Call, RouteDef } from './kit.ts';
 
 export function routesOf<I extends { vocabulary_version: number }, O>(resource: Resource<I, O>): RouteDef[] {
@@ -24,20 +26,39 @@ export function routesOf<I extends { vocabulary_version: number }, O>(resource: 
       parameters: none,
       operation: resource.operations.list,
       handle: async ({ event, user, deps }) => {
-        const query = parseQuery(event, ['cursor', 'limit']);
+        const query = parseQuery(event, ['cursor', 'limit', 'updated_since']);
         if (query === undefined || !hasNoBody(event)) return BAD_REQUEST;
         const limit = parseLimit(query.get('limit'));
         if (limit === undefined) return BAD_REQUEST;
         // Fail closed: without the key no cursor is accepted or issued.
         const signer = await deps.cursorSigner();
         if (signer === undefined) return { result: empty(500), error: 'CursorKeyUnavailable' };
+        const syncList = `sync#${resource.collection}` as const;
+        // The change cursor (ADR 0101): signed for this route, and a time inside; anything else is 400.
+        const sinceGiven = query.get('updated_since');
+        const sinceInner = sinceGiven === undefined ? undefined : signer.verify(syncList, user, sinceGiven);
+        const since = sinceInner === undefined ? undefined : readSyncTime(sinceInner);
+        if (sinceGiven !== undefined && since === undefined) return { result: empty(400), error: 'InvalidCursorError' };
+        // The page cursor: the time of this pull, then the position (made by the repository).
         const given = query.get('cursor');
         const inner = given === undefined ? undefined : signer.verify(resource.collection, user, given);
-        if (given !== undefined && inner === undefined) return { result: empty(400), error: 'InvalidCursorError' };
+        const read = inner === undefined ? undefined : readTimeToken(inner);
+        if (given !== undefined && read === undefined) return { result: empty(400), error: 'InvalidCursorError' };
         return run(async () => {
-          const page = await resource.list(deps.store, user, inner === undefined ? { limit } : { limit, cursor: inner });
-          const next = page.nextCursor === undefined ? {} : { next_cursor: signer.sign(resource.collection, user, page.nextCursor) };
-          return json(200, { items: page.items, ...next });
+          const change = await resource.changes(deps.store, user, {
+            limit,
+            ...(since === undefined ? {} : { since }),
+            ...(read === undefined ? {} : { stamp: read.ms, cursor: read.rest }),
+          });
+          if (change.fullResync === true) return json(200, { items: [], full_resync: true });
+          const stamp = change.stamp ?? 0;
+          const next = change.nextCursor === undefined ? {} : { next_cursor: signer.sign(resource.collection, user, `${timeToken(stamp)}${change.nextCursor}`) };
+          return json(200, {
+            items: change.items,
+            ...next,
+            sync_cursor: signer.sign(syncList, user, timeToken(stamp)),
+            ...(since === undefined ? {} : { deleted_ids: change.deletedIds }),
+          });
         });
       },
     },
@@ -51,7 +72,25 @@ export function routesOf<I extends { vocabulary_version: number }, O>(resource: 
       handle: async ({ event, user, deps }) => {
         const input = body(event);
         if (input === undefined) return BAD_REQUEST;
-        return run(async () => json(201, await attempt(() => resource.create(deps.store, user, input), deps.retryDelayMs ?? jitteredDelay)));
+        const given = idempotencyKeyOf(event);
+        if (given === undefined) return BAD_REQUEST;
+        const delay = deps.retryDelayMs ?? jitteredDelay;
+        try {
+          return await idempotently({
+            store: deps.store,
+            user,
+            route: resource.route,
+            key: given.key,
+            input,
+            create: async (write) => json(201, await attempt(() => resource.create(deps.store, user, input, write), delay)),
+            replay: async (id) => {
+              const first = await resource.get(deps.store, user, id);
+              return first === undefined ? undefined : json(200, first);
+            },
+          });
+        } catch (error) {
+          return outcomeOf(error);
+        }
       },
     },
     {

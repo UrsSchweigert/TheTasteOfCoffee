@@ -21,6 +21,15 @@ export {
 } from './repository.ts';
 export type { AccountPhotos, AccountTombstone, ExportFeedback, ExportItems, LabelPhoto, ProfileRecord } from './repository.ts';
 export type { BeanCatalogueCoffeeRef, BeanRecord, BeanStatus, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository.ts';
+export {
+  IDEMPOTENCY_TTL_SECONDS,
+  SYNC_DELETED_PAGE,
+  SYNC_DELETED_TTL_SECONDS,
+  SYNC_MARKER_SLACK_MS,
+  SYNC_OVERLAP_MS,
+  SYNC_RESYNC_WINDOW_MS,
+} from './repository-types.ts';
+export type { ChangePage, ChangeQuery, IdempotencyEntry, IdempotencyWrite } from './repository-sync.ts';
 export { REVIEW_QUEUE_INDEX, STREAM_VIEW_TYPE, TABLE_ATTRIBUTES, tableKeySchema } from './table.ts';
 export type { TableKeySchema } from './table.ts';
 export { AggregateRepository } from './aggregate-repository.ts';

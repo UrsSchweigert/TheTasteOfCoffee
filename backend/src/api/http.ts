@@ -44,7 +44,7 @@ export function empty(statusCode: number): ApiResult {
 const JSON_CONTENT_TYPE = /^application\/json(?:\s*;\s*charset=utf-8)?$/i;
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
-function header(event: ApiEvent, name: string): string | undefined {
+export function header(event: ApiEvent, name: string): string | undefined {
   // HTTP API lower-cases header names in payload format 2.0.
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- the event may lack headers at run time
   const headers = event.headers ?? {};

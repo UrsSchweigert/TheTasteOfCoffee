@@ -5,13 +5,15 @@ import type { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { BrewInputSchema, IdSchema } from '../generated/contract.ts';
 import type { Brew, BrewInput } from '../generated/contract.ts';
-import { AccountDeletedError, CorruptItemError, ItemExistsError, ItemNotFoundError, ShelfEntryNotFoundError, WriteConflictError } from './errors.ts';
+import { AccountDeletedError, CorruptItemError, IdempotencyKeyTakenError, ItemExistsError, ItemNotFoundError, ShelfEntryNotFoundError, WriteConflictError } from './errors.ts';
 import { PREFIX, brewKey, brewRefKey, brewSortKey, parseBrewSortKey, ratedMarkerKey, shelfEntryKey, userPk, utcOf } from './keys.ts';
 import { failedConditions, getItem, listUserItems, queryPages, storedItem, transactAs, transactOnExisting, validValues } from './repository-core.ts';
 import type { RepoContext, TransactItems } from './repository-core.ts';
 import type { ShelfItem} from './repository-schemas.ts';
 import { BrewItem, BrewRefItem, RatedMarkerItem, ShelfReference } from './repository-schemas.ts';
 import { shelfItem, shelfUnchanged } from './repository-shelf.ts';
+import { idempotencyPut, listChanges, syncDeleteItems, touchSync } from './repository-sync.ts';
+import type { ChangePage, ChangeQuery, IdempotencyWrite } from './repository-sync.ts';
 import { ITEM_TYPE } from './repository-types.ts';
 import type { ListOptions, Page } from './repository-types.ts';
 
@@ -20,7 +22,7 @@ import type { ListOptions, Page } from './repository-types.ts';
  * transaction counts the brew on that entry, on the condition that the entry
  * still exists and still names the bean that was read.
  */
-export async function createBrew(ctx: RepoContext, user: UserId, input: BrewInput): Promise<Brew> {
+export async function createBrew(ctx: RepoContext, user: UserId, input: BrewInput, idempotency?: IdempotencyWrite): Promise<Brew> {
   const values = validValues(BrewInputSchema, input, 'brew');
   const shelf = await shelfItem(ctx, user, values.shelf_entry_id);
   if (shelf === undefined) throw new ShelfEntryNotFoundError('no such shelf entry');
@@ -48,9 +50,13 @@ export async function createBrew(ctx: RepoContext, user: UserId, input: BrewInpu
       },
       { Update: countBrew(ctx, shelf, 1) },
       ...(values.rating === undefined ? [] : [{ Put: ratedMarkerPut(ctx, user, shelf.beanId) }]),
+      touchSync(ctx, user, 'brews'),
+      // Last, so the indices above hold; its failure is a repeat that another request stored first (M19-T63).
+      ...(idempotency === undefined ? [] : [idempotencyPut(ctx, user, idempotency, brewId)]),
     ]);
   } catch (error) {
     const failed = failedConditions(error);
+    if (idempotency !== undefined && failed?.includes(values.rating === undefined ? 4 : 5)) throw new IdempotencyKeyTakenError('the idempotency key was used');
     if (failed?.includes(2)) {
       if ((await shelfItem(ctx, user, values.shelf_entry_id)) === undefined) throw new ShelfEntryNotFoundError('no such shelf entry');
       throw new WriteConflictError('the shelf entry changed during the write');
@@ -174,7 +180,7 @@ export async function replaceBrew(ctx: RepoContext, user: UserId, brewId: string
   const oldBean = brew.values.rating === undefined ? undefined : oldShelf?.beanId;
   if (oldBean !== undefined && !(newRated && oldBean === shelf.beanId)) markerItems.push({ Delete: { TableName: ctx.table, Key: ratedMarkerKey(user, oldBean) } });
   try {
-    await transactAs(ctx, user, [...brewItems, ...shelfItems, ...markerItems]);
+    await transactAs(ctx, user, [...brewItems, ...shelfItems, ...markerItems, touchSync(ctx, user, 'brews')]);
   } catch (error) {
     const failed = failedConditions(error);
     if (!failed?.length) throw error;
@@ -216,6 +222,7 @@ export async function deleteBrew(ctx: RepoContext, user: UserId, brewId: string)
       },
       { Update: uncountBrew(ctx, user, brew.shelfEntryId, shelf?.beanId) },
       ...(shelf === undefined ? [] : [{ Delete: { TableName: ctx.table, Key: ratedMarkerKey(user, shelf.beanId) } }]),
+      ...syncDeleteItems(ctx, user, 'brews', brewId),
     ],
     () => brewRef(ctx, user, brewId),
   );
@@ -235,6 +242,15 @@ export async function listBrews(ctx: RepoContext, user: UserId, options: ListOpt
       return { brew_id: stored.brewId, values: stored.values };
     },
   );
+}
+
+/** The caller's brews changed since a cursor, with the ids deleted since (M19-T60), or the whole list when `since` is absent. */
+export async function listBrewChanges(ctx: RepoContext, user: UserId, query: ChangeQuery): Promise<ChangePage<Brew>> {
+  const pk = userPk(user);
+  return listChanges(ctx, user, 'brews', PREFIX.brew, (sk) => parseBrewSortKey(sk) !== undefined, (item) => {
+    const stored = storedItem(BrewItem, item, pk, 'brew');
+    return { brew_id: stored.brewId, values: stored.values };
+  }, query);
 }
 
 /**

@@ -6,13 +6,15 @@ import type { UserId } from '../auth/user-id.ts';
 import { BeanAttributesSchema, IdSchema, OpenFoodFactsProductSchema, VocabularyVersionSchema } from '../generated/contract.ts';
 import type { BeanAttributes } from '../generated/contract.ts';
 import { decodeCursor, encodeCursor } from './cursor.ts';
-import { BarcodeTakenError, BeanNotUnverifiedError, CatalogueCoffeeTakenError, CorruptItemError, CuratedRevisionsUnavailableError, InvalidKeyError, InvalidValuesError, ItemExistsError, ItemNotFoundError, WriteConflictError } from './errors.ts';
+import { BarcodeTakenError, BeanNotUnverifiedError, CatalogueCoffeeTakenError, CorruptItemError, CuratedRevisionsUnavailableError, IdempotencyKeyTakenError, InvalidKeyError, InvalidValuesError, ItemExistsError, ItemNotFoundError, WriteConflictError } from './errors.ts';
 import { PREFIX, REVIEW_QUEUE_PK, barcodeKey, beanMetaKey, canonicalBarcode, catalogueCoffeeBeanKey, parseBeanPk, parseReviewQueueSortKey, reviewQueueKey, utcOf } from './keys.ts';
 import type { Key } from './keys.ts';
 import { canonicalBarcodeValue, failedConditions, getItem, isConditionFailure, limitOf, rethrowConflict, storedItem, transactAs, validValues } from './repository-core.ts';
 import type { RepoContext, TransactItems } from './repository-core.ts';
 import { BarcodeItem, BeanItem, CuratedRevisionItem, KeyAttributes, LastKey, beanOf } from './repository-schemas.ts';
 import type { BeanItemShape } from './repository-schemas.ts';
+import { idempotencyPut } from './repository-sync.ts';
+import type { IdempotencyWrite } from './repository-sync.ts';
 import { CURATED_REVISION_ATTEMPTS, CURATED_REVISION_BATCH, ITEM_TYPE } from './repository-types.ts';
 import type { BeanRecord, ListOptions, NewBean, Page } from './repository-types.ts';
 import { REVIEW_QUEUE_INDEX } from './table.ts';
@@ -31,7 +33,7 @@ import { REVIEW_QUEUE_INDEX } from './table.ts';
  * it is never stored on the bean. The API always passes it; operator tooling
  * and test setup may leave it out.
  */
-export async function createBean(ctx: RepoContext, input: NewBean, caller?: UserId): Promise<BeanRecord> {
+export async function createBean(ctx: RepoContext, input: NewBean, caller?: UserId, idempotency?: IdempotencyWrite): Promise<BeanRecord> {
   const vocabularyVersion = validValues(VocabularyVersionSchema, input.vocabularyVersion, 'vocabulary version');
   const pickedAttributes = validValues(BeanAttributesSchema, input.pickedAttributes, 'bean attributes');
   // Stored and keyed in the canonical 13-digit form, so UPC-A and EAN-13 of one product collide.
@@ -93,11 +95,15 @@ export async function createBean(ctx: RepoContext, input: NewBean, caller?: User
       { Put: { TableName: ctx.table, Item: { ...catalogueCoffee.keptRecord } } },
     );
   }
+  // Last, so the indices below hold; its failure is a repeat that another request stored first (M19-T63). Needs a caller.
+  const idempotencyIndex = items.length;
+  if (idempotency !== undefined && caller !== undefined) items.push(idempotencyPut(ctx, caller, idempotency, beanId));
   try {
     if (caller === undefined) await ctx.client.send(new TransactWriteCommand({ TransactItems: items }));
     else await transactAs(ctx, caller, items);
   } catch (error) {
     const failed = failedConditions(error);
+    if (idempotency !== undefined && caller !== undefined && failed?.includes(idempotencyIndex)) throw new IdempotencyKeyTakenError('the idempotency key was used');
     if (failed?.includes(1)) {
       throw catalogueCoffee === undefined ? new BarcodeTakenError('barcode already points to a bean') : new CatalogueCoffeeTakenError('catalogue coffee has a bean');
     }

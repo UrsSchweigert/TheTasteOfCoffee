@@ -7,7 +7,7 @@
 // = <> < <= > >=, AND, OR and parentheses, with #names, :values and dotted paths.
 // Anything else throws, so a test notices a new expression shape.
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
-import { BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
+import { BatchGetCommand, BatchWriteCommand, DeleteCommand, GetCommand, PutCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 
 export type Doc = Record<string, unknown>;
@@ -80,7 +80,7 @@ export function evaluate(expression: string, item: Doc | undefined, names: Names
       case '<>':
         return left !== right;
       default: {
-        if (typeof left !== 'number' || typeof right !== 'number') return fail('ordering needs numbers');
+        if (!((typeof left === 'number' && typeof right === 'number') || (typeof left === 'string' && typeof right === 'string'))) return fail('ordering needs two numbers or two strings');
         if (op === '<') return left < right;
         if (op === '<=') return left <= right;
         if (op === '>') return left > right;
@@ -157,6 +157,8 @@ export class ConditionTable {
   /** Called once before the next TransactWriteItems is evaluated: a place to let a concurrent write in. */
   public beforeTransaction: (() => void) | undefined;
   public gets = 0;
+  /** The most items one Query reads before it answers with a LastEvaluatedKey (DynamoDB's 1 MB page); unlimited when undefined. */
+  public pageSize: number | undefined;
   public queries = 0;
   /** Single PutItem calls, and puts inside BatchWriteItem calls. */
   public puts = 0;
@@ -197,14 +199,26 @@ export class ConditionTable {
     if (command instanceof QueryCommand) {
       const values = command.input.ExpressionAttributeValues ?? {};
       const prefix = values[':prefix'] as string | undefined;
+      const between = /\bBETWEEN\b/.test(command.input.KeyConditionExpression ?? '');
       this.queries += 1;
       const filter = command.input.FilterExpression;
-      const found = [...this.items.values()]
-        .filter((item) => item.pk === values[':pk'] && (prefix === undefined || String(item.sk).startsWith(prefix)))
+      const inRange = [...this.items.values()]
+        .filter((item) => item.pk === values[':pk'])
+        .filter((item) => prefix === undefined || String(item.sk).startsWith(prefix))
+        .filter((item) => !between || (String(item.sk) >= String(values[':from']) && String(item.sk) <= String(values[':to'])))
+        .sort((a, b) => (String(a.sk) < String(b.sk) ? -1 : String(a.sk) > String(b.sk) ? 1 : 0));
+      const ordered = command.input.ScanIndexForward === false ? inRange.reverse() : inRange;
+      const startKey = command.input.ExclusiveStartKey as { sk?: string } | undefined;
+      const from = startKey?.sk === undefined ? 0 : ordered.findIndex((item) => String(item.sk) === startKey.sk) + 1;
+      // DynamoDB: Limit counts the items read, the filter then drops some of them.
+      const cap = command.input.Limit === undefined ? this.pageSize : Math.min(command.input.Limit, this.pageSize ?? Infinity);
+      const read = ordered.slice(from, cap === undefined ? undefined : from + cap);
+      const last = read.at(-1);
+      const more = from + read.length < ordered.length;
+      const found = read
         .filter((item) => filter === undefined || evaluate(filter, item, command.input.ExpressionAttributeNames, values))
-        .sort((a, b) => String(a.sk).localeCompare(String(b.sk)))
         .map((item) => structuredClone(item));
-      return { Items: found };
+      return { Items: found, ...(cap !== undefined && more && last !== undefined ? { LastEvaluatedKey: { pk: last.pk, sk: last.sk } } : {}) };
     }
     if (command instanceof PutCommand) {
       this.puts += 1;
@@ -238,6 +252,17 @@ export class ConditionTable {
       }
       this.items.delete(id(key));
       return {};
+    }
+    if (command instanceof BatchGetCommand) {
+      this.gets += 1;
+      const responses: Record<string, Doc[]> = {};
+      for (const [table, request] of Object.entries(command.input.RequestItems ?? {})) {
+        responses[table] = (request.Keys ?? []).flatMap((key) => {
+          const found = this.items.get(id(key as { pk: string; sk: string }));
+          return found === undefined ? [] : [structuredClone(found)];
+        });
+      }
+      return { Responses: responses };
     }
     if (command instanceof BatchWriteCommand) {
       for (const requests of Object.values(command.input.RequestItems ?? {})) {
