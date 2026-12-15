@@ -55,8 +55,8 @@ struct PullReport: Equatable, Sendable {
 ///   the pull, verified or not (M7-T78); one that is not cached yet is read (it needs its name,
 ///   link and credit). The read when a screen shows it (`CatalogueRoasterReader`) refreshes the
 ///   kept name and holds the roaster for the session (ADR 0067 point 3).
-/// - Nothing is written until every request has answered; then the merge runs in one go on
-///   the main actor and saves once. A failed request writes nothing.
+/// - Nothing is written until every request has answered; then the merge runs in one go and
+///   saves once. A failed request writes nothing.
 /// - The merge, per item:
 ///   - a server item with no local item is inserted as synced;
 ///   - a synced local item the server no longer has is removed: after a full read, one the list
@@ -70,10 +70,13 @@ struct PullReport: Equatable, Sendable {
 ///   whose bean or shelf entry the device cannot get.
 /// - `GET /profile` 404 means no profile yet: none is created.
 ///
-/// It runs on the main actor with the app's `AccountStore`, like `SyncEngine`, and only
-/// inside the engine's slot (`SyncHost`), so a pull never runs while the outbox drains.
-@MainActor
-final class Puller {
+/// It runs off the main actor, like `SyncEngine`: in its own actor with a sync store, its own
+/// context on the app store's container (`Store/AccountStore+SyncContext.swift`), whose save the
+/// app store's main context follows before `pull()` returns. It runs only inside the engine's
+/// slot (`SyncHost`), so a pull never runs while the outbox drains. A merge whose save would land
+/// on a write of the user it did not read (`SyncSaveError.mainStoreWroteMeanwhile`) runs again
+/// from the disk, with the same answers.
+actor Puller {
     enum Result: Equatable, Sendable {
         case completed(PullReport)
         /// The server refused the token, also after a refresh.
@@ -90,27 +93,57 @@ final class Puller {
     /// not carry a curator's publish or unpublish, so a curated change reaches the device within a day.
     nonisolated static let fullPullInterval: TimeInterval = 24 * 60 * 60
 
-    let store: AccountStore
+    /// How often a merge runs at most, when the user wrote while it ran.
+    nonisolated static let mergeAttempts = 3
+
+    /// The pull's sync store: its own context, only this actor uses it. Made at its first use, on
+    /// this actor, so its context is made there too and never on the main actor.
+    private lazy var store = AccountStore(syncingFor: source)
+    private let source: SyncStoreSource
     private let client: APIClient
     /// Asked before every request and before the merge; false ends the pull unwritten.
     private let isCurrentAccount: @Sendable () async -> Bool
     /// The device's clock, for the age of the last full read.
     private let now: @Sendable () -> Date
 
+    /// The pull of the app's `store`: it makes its own sync store on the store's container.
+    @MainActor
     init(
         store: AccountStore,
         client: APIClient,
         isCurrentAccount: @escaping @Sendable () async -> Bool = { true },
         now: @escaping @Sendable () -> Date = { Date() }
     ) {
-        self.store = store
+        self.init(source: store.syncSource(), client: client, isCurrentAccount: isCurrentAccount, now: now)
+    }
+
+    init(
+        source: SyncStoreSource,
+        client: APIClient,
+        isCurrentAccount: @escaping @Sendable () async -> Bool,
+        now: @escaping @Sendable () -> Date
+    ) {
+        self.source = source
         self.client = client
         self.isCurrentAccount = isCurrentAccount
         self.now = now
     }
 
-    /// One pull and merge: each list in full or with its change cursor (M19-T61).
+    /// One pull and merge: each list in full or with its change cursor (M19-T61). Returns once
+    /// the app store's main context followed the merge.
     func pull() async -> Result {
+        let result = await pullAndMerge()
+        await source.follower.flush()
+        return result
+    }
+
+    private func pullAndMerge() async -> Result {
+        // A closed store is not read: no context of this actor is made on it any more.
+        guard !source.shared.isClosed else {
+            return .cancelled
+        }
+        // Nothing read before a write of the user is kept.
+        store.beginSyncStep()
         let fetched: Fetched
         do {
             fetched = try await fetch()
@@ -128,18 +161,39 @@ final class Puller {
         } catch {
             return .cancelled
         }
-        guard !Task.isCancelled, await isCurrentAccount() else {
-            return .cancelled
+        for attempt in 1...Puller.mergeAttempts {
+            guard !Task.isCancelled, await isCurrentAccount() else {
+                return .cancelled
+            }
+            store.beginSyncStep()
+            do {
+                // A failed merge is dropped with the sync store's context, the server values it
+                // set on synced items too (`discardUnsavedChanges`, `saveFollowed`); nothing of it
+                // reached the main context. Screens write through `AccountStore`, which saves at
+                // once (ADR 0025), so nothing of the user's is lost.
+                let report: PullReport
+                do {
+                    report = try merge(fetched)
+                } catch {
+                    store.discardUnsavedChanges()
+                    throw error
+                }
+                if store.context.hasChanges {
+                    try await store.saveFollowed()
+                }
+                return .completed(report)
+            } catch SyncSaveError.mainStoreWroteMeanwhile where attempt < Puller.mergeAttempts {
+                // The user wrote while the merge ran: it runs again on what the disk has now.
+                continue
+            } catch SyncSaveError.storeClosed {
+                // Signed out meanwhile: nothing of the pull is kept, no cursor either, so the
+                // next sign-in reads every list in full.
+                return .cancelled
+            } catch {
+                return .storeFailed
+            }
         }
-        do {
-            // A failed merge is undone, the server values it set on synced items too
-            // (`AccountStore.write`). That discards only the merge's own unsaved changes:
-            // screens never leave a model changed and unsaved, they write drafts through
-            // `AccountStore`, which saves at once (ADR 0025). So nothing of the user's is lost.
-            return .completed(try store.write { try merge(fetched) })
-        } catch {
-            return .storeFailed
-        }
+        return .storeFailed
     }
 
     // MARK: - Fetch
@@ -210,7 +264,7 @@ final class Puller {
                 let bean = try await call { try await self.client.getBean(resource) }
                 beans[bean.beanId] = bean
                 // Held for the session only, never stored (M7-T26).
-                store.catalogueSession.take(bean)
+                store.holdInSession(bean)
             } catch Stop.failed(.notFound) {
                 // Gone or not visible to this account: a cached copy stays as it is, an entry
                 // without one is not stored.
@@ -332,8 +386,9 @@ final class Puller {
 
     // MARK: - Merge
 
-    /// Writes the fetched state into the store and saves once. Runs without a suspension, so
-    /// no local write can land between reading the store and saving it. After an incremental
+    /// Writes the fetched state into the sync store's context, for one save after it
+    /// (`pullAndMerge`). A write of the user that lands before that save makes it run again
+    /// (`SyncSaveError.mainStoreWroteMeanwhile`). After an incremental
     /// read only the local items whose server id the answer names are fetched (and the shelf
     /// entries the changed brews name, and the beans of the changed shelf entries); after a full
     /// read every local item is, as the removal of items the list no longer holds needs them all.
@@ -598,10 +653,6 @@ final class Puller {
         try stageCursor(fetched.shelf, list: .shelf, complete: fetched.shelf.undecodableItems.isEmpty && unresolvedAfterShelf == 0)
         try stageCursor(fetched.brews, list: .brews, complete: fetched.brews.undecodableItems.isEmpty && unresolvedBrews == 0)
         try stageCursor(fetched.recipes, list: .recipes, complete: fetched.recipes.undecodableItems.isEmpty)
-
-        if context.hasChanges {
-            try store.save()
-        }
         return report
     }
 

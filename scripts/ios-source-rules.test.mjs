@@ -700,8 +700,8 @@ test('the writes of the screens and the store families write apart, not in the s
   }
 });
 
-// Outside the store (`Store/`) and the sync engine and pull (`Sync/`, still in the shared context), nothing writes the
-// shared context itself: writes go through the store's writes apart.
+// Outside the store (`Store/`) and the sync engine and pull (`Sync/`, each with a sync store of its own), nothing writes
+// the shared context itself: writes go through the store's writes apart.
 const sharedContextWrites = [
   [/\bwrite\s*\{/, 'write { }'],
   [/\bstore\s*\.\s*save\s*\(\s*\)/, 'store.save()'],
@@ -731,4 +731,31 @@ test('outside Store/ and Sync/ the app never writes the shared context: no write
   assert.deepEqual(sharedContextWritesIn('try store.context.save()'), ['a context save']);
   assert.deepEqual(sharedContextWritesIn('try store.markUpdated(entry)'), ['markUpdated (an edit goes through update)']);
   assert.deepEqual(sharedContextWritesIn('try store.writeApart {\n}\ntry store.update(entry) { item in }\nmodel.save()'), []);
+});
+
+// ---- The sync engine and the pull off the main actor ----
+
+test('the sync engine and the pull are actors of their own, not on the main actor, and save only through saveFollowed', () => {
+  // Each works in its own actor with a sync store (`Store/AccountStore+SyncContext.swift`); the main actor only follows
+  // their saves. A `@MainActor` on the type would put every read, merge and save back on the main actor.
+  const declaration = /^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:final\s+)?(?:actor|class|struct)\s+(SyncEngine|Puller)\b/m;
+  for (const [file, name] of [['ios/Cupmark/Sync/SyncEngine.swift', 'SyncEngine'], ['ios/Cupmark/Sync/Puller.swift', 'Puller']]) {
+    const code = lexSwift(readFileSync(join(repoRoot, file), 'utf8')).masked;
+    const match = code.match(declaration);
+    assert.ok(match && match[1] === name, `${file}: declares ${name}`);
+    assert.match(match[0], new RegExp(`\\bactor\\s+${name}\\b`), `${file}: ${name} is an actor`);
+    assert.doesNotMatch(match[0], /@MainActor/, `${file}: ${name} is not on the main actor`);
+    // The attributes right before the declaration, also on the lines above it.
+    const before = code.slice(0, code.indexOf(match[0]) + match[0].length);
+    assert.doesNotMatch(before.slice(before.lastIndexOf('\n\n')), /@MainActor\s*(?:final\s+)?(?:actor|class)\s/, `${file}: no @MainActor on ${name}`);
+    // Its saves wait for the main context's read of what they delete (`saveFollowed`); `save()` and `write { }` of a
+    // sync store are not used.
+    assert.doesNotMatch(code, /\bstore\s*\.\s*save\s*\(\s*\)|\bstore\s*\.\s*write\s*\{/, `${file}: saves through saveFollowed`);
+    assert.match(code, /\bstore\.saveFollowed\(\)/, `${file}: saves through saveFollowed`);
+    assert.match(code, /\bAccountStore\(syncingFor: source\)/, `${file}: makes its own sync store`);
+  }
+  // The check catches a main-actor engine.
+  const sample = '@MainActor\nfinal class SyncEngine {\n}';
+  const found = sample.match(declaration);
+  assert.ok(found && /@MainActor/.test(sample.slice(0, sample.indexOf(found[0]) + found[0].length)));
 });

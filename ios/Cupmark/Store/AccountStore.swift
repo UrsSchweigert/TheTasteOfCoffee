@@ -7,18 +7,21 @@ import SwiftData
 /// Every write saves at once (autosave is off), so a write that returned is on disk.
 /// The outbox (M2-T16, `Store/Outbox.swift`) adds its operation in the same save. Use one
 /// `AccountStore` from one actor at a time, the main actor in the app; `ModelContext` is not
-/// `Sendable`. `SyncEngine` uses the same store, so screens and sync see one context.
-/// Screens must therefore edit drafts (plain values) and write them through these methods,
-/// never change a model in place and leave it unsaved: the engine's `save()` saves the
-/// shared context, and would send a half-made change with it. The writes of the screens, the
-/// fixtures and the label photo queue run apart, in a throwaway context that a failure simply
-/// drops (`writeApart`, `Store/AccountStore+WriteApart.swift`); the sync engine's and the pull's
-/// still run in the shared context and are undone by hand when they fail (`write`,
-/// `Store/AccountStore+Write.swift`).
+/// `Sendable`. Screens edit drafts (plain values) and write them through these methods, never
+/// change a model in place and leave it unsaved. The writes of the screens, the fixtures and the
+/// label photo queue run apart, in a throwaway context that a failure simply drops (`writeApart`,
+/// `Store/AccountStore+WriteApart.swift`).
+///
+/// The sync engine and the pull do not use this store's context: each runs in its own actor with
+/// a sync store of its own on the same container (`init(syncingFor:)`,
+/// `Store/AccountStore+SyncContext.swift`), whose saves this store's main context follows on the
+/// main actor as it follows a write apart.
 final class AccountStore {
     let container: ModelContainer
-    /// The context every screen, the sync engine and the pull hold their models from.
-    let mainContext: ModelContext
+    /// The context every screen holds its models from. A sync store (`follower` set) replaces its
+    /// own after a failed save or a write of the main store (`resetContext`); the app's store
+    /// never replaces it.
+    var mainContext: ModelContext
     /// The context the store's writes and reads go to: the throwaway context of a write apart
     /// while one runs (`writeApart`, `Store/AccountStore+WriteApart.swift`), else `mainContext`.
     var context: ModelContext {
@@ -30,7 +33,30 @@ final class AccountStore {
     var onSave: (@Sendable () -> Void)?
     /// Called before every save, with the changes still unsaved; a throw fails the save as a
     /// failed `ModelContext.save()` would. Nil in the app: tests use it to make a write fail.
-    var willSave: (() throws -> Void)?
+    /// Shared with the sync stores of this store (`StoreShared`), so it is called for their saves
+    /// too, on their actor.
+    var willSave: (() throws -> Void)? {
+        get { shared.willSave }
+        set { shared.willSave = newValue }
+    }
+    /// Like `willSave`, with the context about to be saved, so a test can fail only a save that
+    /// holds a certain change. Nil in the app. Shared with the sync stores like `willSave`.
+    var willSaveContext: ((ModelContext) throws -> Void)? {
+        get { shared.willSaveContext }
+        set { shared.willSaveContext = newValue }
+    }
+    /// What this store and its sync stores share: the test hooks above, `needsReopening`, and the
+    /// lock and count that keep a sync store's save from landing on a write of this store it has
+    /// not seen (`Store/AccountStore+SyncContext.swift`).
+    let shared: StoreShared
+    /// Set on a sync store only: where its saves go to be followed by the main context of the
+    /// store it syncs for (`Store/AccountStore+SyncContext.swift`).
+    let follower: StoreFollower?
+    /// A sync store's mark of the main store's writes when its current step began
+    /// (`beginSyncStep`). Its save is refused when the main store wrote since.
+    var syncStepMark = 0
+    /// True while a sync store's `saveFollowed()` waits for the main actor.
+    var isSavingFollowed = false
     /// Called after a write apart saved, before the main context saves the deletes that follow
     /// it (`Store/AccountStore+WriteApart.swift`); a throw fails that save. Nil in the app: tests
     /// use it to reach the path where the main context cannot follow.
@@ -49,8 +75,12 @@ final class AccountStore {
     /// change after its rollback (`followInMainContext`). Every later `save()` then throws
     /// `DiscardError.storeNeedsReopening` (ADR 0025 Addendum M2-T37). Only `reportDiscardFault`
     /// and `followInMainContext` set it; it is never cleared: a new `AccountStore` on the same
-    /// file starts without it.
-    var needsReopening = false
+    /// file starts without it. Shared with the sync stores (`StoreShared`), so they refuse their
+    /// saves too.
+    var needsReopening: Bool {
+        get { shared.needsReopening }
+        set { shared.needsReopening = newValue }
+    }
     /// The saved values captured before `ModelContext.save()` calls that failed, by live model,
     /// until that model is saved (`capturePendingSave`, `finishSave`, ADR 0025 Addendum
     /// M2-T37). Every discard uses them in place of reading the store again.
@@ -97,7 +127,9 @@ final class AccountStore {
         container: ModelContainer,
         brewPhotoFiles: BrewPhotoFileStore? = nil,
         bagLabelPhotos: BagLabelPhotoStore? = nil,
-        bagLooks: BagLookStore? = nil
+        bagLooks: BagLookStore? = nil,
+        shared: StoreShared = StoreShared(),
+        follower: StoreFollower? = nil
     ) {
         self.container = container
         self.mainContext = ModelContext(container)
@@ -105,6 +137,8 @@ final class AccountStore {
         self.brewPhotoFiles = brewPhotoFiles
         self.bagLabelPhotos = bagLabelPhotos
         self.bagLooks = bagLooks
+        self.shared = shared
+        self.follower = follower
     }
 
     // MARK: - Containers
@@ -438,19 +472,28 @@ final class AccountStore {
     /// discard until those models are saved (ADR 0025 Addendum M2-T37).
     ///
     /// Inside a write apart the save goes to its throwaway context instead (`saveApart`): a
-    /// failure there leaves the main context as it was, so nothing is discarded.
+    /// failure there leaves the main context as it was, so nothing is discarded. A sync store
+    /// saves only through `saveFollowed()`, which waits for the main actor: here it throws
+    /// `SyncSaveError.saveFollowedOnly` and saves nothing.
     func save() throws {
         if let apart = writeApartState {
             try saveApart(apart.context)
             return
+        }
+        if follower != nil {
+            assertionFailure("A sync store saves through saveFollowed().")
+            throw SyncSaveError.saveFollowedOnly
         }
         var pending = PendingSave()
         do {
             try refuseSaveAfterFailedInnerWrite()
             try refuseSaveWhileNeedsReopening()
             try willSave?()
+            try willSaveContext?(context)
             pending = capturePendingSave()
-            try context.save()
+            try shared.saveMainWrite {
+                try context.save()
+            }
         } catch {
             finishSave(pending, succeeded: false)
             discardUnsavedChanges()
@@ -463,9 +506,9 @@ final class AccountStore {
         NotificationCenter.default.post(name: AccountStore.didSaveNotification, object: self)
     }
 
-    /// Posted on the saving thread (the main actor in the app) after every successful
-    /// `save()`, by screen writes, the sync engine and the pull alike (M2-T18). The object is
-    /// the `AccountStore`.
+    /// Posted on the main actor after every successful `save()`, by screen writes, the sync
+    /// engine and the pull alike (M2-T18; a sync store's save once the main context followed it).
+    /// The object is the app's `AccountStore`.
     static let didSaveNotification = Notification.Name("app.cupmark.AccountStore.didSave")
 
     // MARK: - Reads (items removed on the device are left out)
