@@ -180,7 +180,7 @@ test('the shelf has no typed text, no hand-written vocabulary and writes only th
     assert.doesNotMatch(code, /\bcontext\s*\.\s*(insert|save|delete)\(/, `${file}: no direct insert, save or delete on the context`);
   }
   const editor = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorModel.swift'), 'utf8')).masked;
-  const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8')).masked;
+  const screen = lexSwift(['', '+Sections', '+Top', '+Support'].map((part) => readFileSync(join(repoRoot, `ios/Cupmark/Shelf/ShelfEntryEditorScreen${part}.swift`), 'utf8')).join('\n')).masked;
   assert.doesNotMatch(screen, /isChoosingBean|coffeeChange|ShelfBeanChoiceList|onChooseDifferentBean/, 'no coffee change on the bag screen');
   assert.doesNotMatch(editor, /chooseBean|takeReplacedBag|coffeeChangeMoves|stageCoffeeChange/, 'no coffee change in the editor model');
 });
@@ -247,7 +247,8 @@ test('the rating has no typed text, takes its lists, scale and limit from the vo
   for (const file of files.filter((name) => !name.endsWith('RatingDraft.swift'))) {
     assert.doesNotMatch(read(file), /Vocabulary\.(Ranges|Constants)/, `${file}: reads the scale and the limit through RatingDraft`);
   }
-  const screen = read('ios/Cupmark/Rating/RatingScreen.swift');
+  // M19-T71: the rating screen is split over `RatingScreen*.swift` and `RatingPickers.swift`.
+  const screen = ['RatingScreen', 'RatingScreen+Sections', 'RatingScreen+SavePill', 'RatingPickers'].map((name) => read(`ios/Cupmark/Rating/${name}.swift`)).join('\n');
   // M14-T18: the screen shows the criteria the model says (all of them, or Overall behind the fold); the model's list is the generated one.
   // M2-T140: one row of beans per criterion on the draft's scale, no slider.
   assert.doesNotMatch(screen, /\bSlider\(/, 'the rating has no slider (M2-T140)');
@@ -303,14 +304,14 @@ test('navigation: value destinations are registered at the stack root, never ins
   };
   walk(fileURLToPath(root));
   // UITestSupport/UITestRootView.swift is the stack root of the `settings` test screen (M2-T59).
-  assert.deepEqual(found.sort(), ['Brew/BrewRoutes.swift', 'Shelf/ShelfScreen.swift', 'UITestSupport/UITestRootView.swift']);
+  assert.deepEqual(found.sort(), ['Brew/BrewRoutes.swift', 'Shelf/ShelfScreen+Destinations.swift', 'UITestSupport/UITestRootView.swift']);
   assert.doesNotMatch(read('ios/Cupmark/Brew/BrewListScreen.swift'), /\.navigationDestination\(for:/);
 });
 
 // Every type used in `NavigationLink(value: X(...))` needs a `navigationDestination(for: X.self)` in
 // the files allowed to register one; without it SwiftUI shows an empty screen at run time (M2-T43,
 // from the M2-T40 review). `sources` maps a path below ios/Cupmark/ to its Swift source.
-const NAVIGATION_DESTINATION_FILES = ['Brew/BrewRoutes.swift', 'Shelf/ShelfScreen.swift'];
+const NAVIGATION_DESTINATION_FILES = ['Brew/BrewRoutes.swift', 'Shelf/ShelfScreen+Destinations.swift'];
 
 function navigationLinkProblems(sources, allowed = NAVIGATION_DESTINATION_FILES) {
   const linked = new Map();
@@ -347,15 +348,15 @@ test('navigation: a link to a value route without a destination at the stack roo
   const registered = 'extension View {\n  func routes() -> some View {\n    self\n      .navigationDestination(for: GalleryRoute.self) { _ in Text("g") }\n  }\n}\n';
 
   // Fails on a fixture: the link's type has no destination anywhere, or only outside the allowed files.
-  assert.deepEqual(navigationLinkProblems({ 'Shelf/Link.swift': link, 'Shelf/ShelfScreen.swift': '// nothing\n' }), [
-    'Shelf/Link.swift: NavigationLink(value: GalleryRoute(...)) has no .navigationDestination(for: GalleryRoute.self) in Brew/BrewRoutes.swift or Shelf/ShelfScreen.swift',
+  assert.deepEqual(navigationLinkProblems({ 'Shelf/Link.swift': link, 'Shelf/ShelfScreen+Destinations.swift': '// nothing\n' }), [
+    'Shelf/Link.swift: NavigationLink(value: GalleryRoute(...)) has no .navigationDestination(for: GalleryRoute.self) in Brew/BrewRoutes.swift or Shelf/ShelfScreen+Destinations.swift',
   ]);
   assert.equal(navigationLinkProblems({ 'Shelf/Link.swift': link, 'Shelf/Pushed.swift': registered }).length, 1);
   // Passes when a destination for the type is in an allowed file, whichever it is.
-  assert.deepEqual(navigationLinkProblems({ 'Shelf/Link.swift': link, 'Shelf/ShelfScreen.swift': registered }), []);
+  assert.deepEqual(navigationLinkProblems({ 'Shelf/Link.swift': link, 'Shelf/ShelfScreen+Destinations.swift': registered }), []);
   assert.deepEqual(navigationLinkProblems({ 'Shelf/Link.swift': link, 'Brew/BrewRoutes.swift': registered }), []);
   // A destination for another type does not count; a comment or a string does not count as a link.
-  assert.equal(navigationLinkProblems({ 'Shelf/Link.swift': link, 'Shelf/ShelfScreen.swift': registered.replace('GalleryRoute', 'OtherRoute') }).length, 1);
+  assert.equal(navigationLinkProblems({ 'Shelf/Link.swift': link, 'Shelf/ShelfScreen+Destinations.swift': registered.replace('GalleryRoute', 'OtherRoute') }).length, 1);
   assert.deepEqual(navigationLinkProblems({ 'Shelf/Link.swift': '// NavigationLink(value: GalleryRoute(id: 1))\nlet s = "NavigationLink(value: GalleryRoute(id: 1))"\n' }), []);
   // A link whose value is a variable, not a type, is not checked.
   assert.deepEqual(navigationLinkProblems({ 'Shelf/Link.swift': 'NavigationLink(value: route) { Text("x") }\n' }), []);
@@ -371,7 +372,7 @@ test('navigation: every NavigationLink value type in ios/Cupmark has its destina
   for (const type of ['ShelfEntryRoute', 'BrewListRoute', 'BrewRatingRoute', 'SettingsRoute', 'BrewPhotoRoute']) {
     assert.ok(linkedTypes.has(type), `${type} is not linked any more; update this list`);
   }
-  const shelf = lexSwift(sources['Shelf/ShelfScreen.swift']).masked;
+  const shelf = lexSwift(Object.entries(sources).filter(([path]) => /^Shelf\/(ShelfScreen|ShelfRoot)/.test(path)).map(([, source]) => source).join('\n')).masked;
   assert.doesNotMatch(shelf, /isOpeningGallery|navigationDestination\(isPresented: \$isOpeningGallery/);
   const gallery = lexSwift(sources['BrewPhoto/BrewPhotoGalleryScreen.swift']).masked;
   assert.doesNotMatch(gallery, /TextField|TextEditor|SecureField|searchable|UISearchBar|navigationDestination/);
@@ -452,7 +453,7 @@ test('averages in context: one implementation, no typed text, and the UI tests k
   const masked = (path) => lexSwift(readFileSync(join(repoRoot, path), 'utf8')).masked;
   const averages = masked('ios/Cupmark/Statistics/CoffeeAverages.swift');
   assert.equal(averages.match(/static func coffeeAverages\(/g)?.length, 1, 'one implementation');
-  for (const file of ['ios/Cupmark/Rating/RatingScreen.swift', 'ios/Cupmark/Rating/RatingFormModel.swift', 'ios/Cupmark/Brew/BrewListScreen.swift', 'ios/Cupmark/Brew/BrewListModel.swift', 'ios/Cupmark/Statistics/CoffeeAveragesSection.swift']) {
+  for (const file of ['ios/Cupmark/Rating/RatingScreen.swift', 'ios/Cupmark/Rating/RatingScreen+Sections.swift', 'ios/Cupmark/Rating/RatingPickers.swift', 'ios/Cupmark/Rating/RatingFormModel.swift', 'ios/Cupmark/Brew/BrewListScreen.swift', 'ios/Cupmark/Brew/BrewListModel.swift', 'ios/Cupmark/Statistics/CoffeeAveragesSection.swift']) {
     assert.doesNotMatch(masked(file), /\.searchable\b|\bTextField\b|\bTextEditor\b|\bSecureField\b/, `${file}: no typed text (invariant 1)`);
   }
   const ui = readFileSync(join(repoRoot, 'ios/CupmarkUITests/AveragesInContextUITests.swift'), 'utf8');
@@ -488,7 +489,7 @@ test('recipes: no name, no typed text, written through AccountStore inside a wri
     // A write apart (`writeApart`, a throwaway context): a failure leaves nothing behind.
     assert.match(body.slice(0, body.indexOf('\n    }\n')), /try writeApart \{/, `${name} writes inside writeApart { }`);
   }
-  const rating = masked('ios/Cupmark/Rating/RatingScreen.swift');
+  const rating = ['RatingScreen', 'RatingScreen+Sections'].map((name) => masked(`ios/Cupmark/Rating/${name}.swift`)).join('\n');
   for (const key of ['ratingUseLast', 'ratingUseLastSameBean', 'ratingUseLastRepeatedBrew']) {
     assert.match(rating, new RegExp(`L10n\\.${key}\\b`), `the offer can say ${key}`);
   }
@@ -523,7 +524,8 @@ test('onboarding and settings: no typed text, opt-in by default, written through
   assert.match(rules, /VocabularyLanguage\.resolving\(preferredLanguages: preferredLanguages\)/);
   assert.match(masked('ios/Cupmark/Vocabulary/VocabularyItem.swift'), /LanguageCode\.german[\s\S]*LanguageCode\.english[\s\S]*return \.fallback/);
   // The gate sits before the shelf, and Settings is one tap from it.
-  const shelf = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
+  // M19-T70: the title screen is split over `ShelfRoot.swift` and the `ShelfScreen*.swift` files.
+  const shelf = ['ShelfRoot', 'ShelfScreen', 'ShelfScreen+Rows', 'ShelfScreen+Destinations'].map((name) => masked(`ios/Cupmark/Shelf/${name}.swift`)).join('\n');
   assert.match(shelf, /OnboardingGate\(store: store, sync: sync\)\s*\{\s*ShelfScreen\(/);
   // Since M2-T59 the link is the gear in the title screen's toolbar (the bottom bar is gone), registered
   // here at the stack root; Statistics is the "Your week" card of the title screen (M14-T20).

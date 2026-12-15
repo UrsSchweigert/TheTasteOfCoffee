@@ -313,7 +313,8 @@ test('the A to Z letter-row heading is cream on an opaque espresso plate, 4.5:1 
   for (const mode of ['light', 'dark']) {
     assert.ok(colours.contrastRatio(sets.Cream[mode], sets.Espresso[mode]) >= 4.5, `letter row heading (${mode})`);
   }
-  const theme = readFileSync(join(colours.THEME_DIR, 'Theme.swift'), 'utf8');
+  // M19-T73: `Theme.swift` is split by topic; `letterRowPlate` is in `ThemeMarble.swift`.
+  const theme = readFileSync(join(colours.THEME_DIR, 'ThemeMarble.swift'), 'utf8');
   const plate = /func letterRowPlate\(\)[\s\S]*?\n    \}\n/.exec(theme)?.[0] ?? '';
   assert.match(plate, /foregroundStyle\(Theme\.cream\)/);
   assert.match(plate, /\.background\(Theme\.espresso, in:/, 'an opaque plate, not the see-through marble plate');

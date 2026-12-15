@@ -208,11 +208,17 @@ final class ThemeBlocksTests: XCTestCase {
         ]
         for (file, identifiers) in expected {
             let url = root.appendingPathComponent(file)
-            let source: String
+            var source: String
             do {
                 source = try String(contentsOf: url, encoding: .utf8)
             } catch {
                 throw XCTSkip("the sources are not readable from the test: \(error)")
+            }
+            // M19-T70 to M19-T73: a screen split into `Name+Part.swift` files keeps its identifiers in them.
+            let base = url.deletingPathExtension().lastPathComponent
+            let siblings = (try? FileManager.default.contentsOfDirectory(atPath: url.deletingLastPathComponent().path)) ?? []
+            for name in siblings.sorted() where name.hasPrefix(base + "+") && name.hasSuffix(".swift") {
+                source += try String(contentsOf: url.deletingLastPathComponent().appendingPathComponent(name), encoding: .utf8)
             }
             for identifier in identifiers {
                 XCTAssertTrue(source.contains("\"\(identifier)\""), "\(file) lost the identifier \(identifier)")

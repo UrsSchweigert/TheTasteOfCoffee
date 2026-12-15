@@ -471,13 +471,15 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // the photos row reads the store.
   // The bags and the photo tiles are value links (the bags in the carousel, the photo tiles in a grid) (a link straight in a list row
   // would make the row the link); the gallery link in the header is a button that pushes by `isPresented`.
-  assert.doesNotMatch(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /navigationDestination\(item:/);
-  const shelfCode = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
+  // M19-T70: the title screen is split over the `ShelfScreen*.swift` files; the rules read them together.
+  const shelfFiles = readdirSync(join(repoRoot, 'ios/Cupmark/Shelf')).filter((name) => /^ShelfScreen.*\.swift$/.test(name)).map((name) => `ios/Cupmark/Shelf/${name}`);
+  assert.doesNotMatch(shelfFiles.map(masked).join('\n'), /navigationDestination\(item:/);
+  const shelfCode = shelfFiles.map(masked).join('\n');
   // The only inset is the top row with the gear (M2-T60); none at the bottom.
   assert.doesNotMatch(shelfCode, /\.safeAreaInset\(edge: \.bottom|HomeBottomBar|ThemeBottomBar|topBarLeading/);
   const all = files.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
   assert.doesNotMatch(all, /HomeBottomBar|ThemeBottomBar|CremaPlate|cremaPill/);
-  const shelfFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
+  const shelfFile = shelfFiles.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
   const shelfRowFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfBagRowView.swift'), 'utf8');
   for (const id of ['shelf-scan', 'home-bag-tile', 'home-add-brew', 'home-cup-shot']) assert.ok(all.includes(`"${id}"`), id);
   // M14-T3 (ADR 0074 b): the Brew Shot pill is built only while a brew of the last 20 minutes exists, and the permanent
@@ -498,15 +500,17 @@ test('the title screen: no typed text, no network, device photos only, the old i
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
   assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 0, 'no typed name in the top row (M14-T51)');
   assert.equal((shelfCode.match(/BrandSignatureView\(height: 30, maximum: 40, relativeTo: \.title3\)/g) ?? []).length, 1, 'the signature is drawn once, in the top row (M14-T51)');
-  const carouselCode = masked(`${dir}/HomeCarouselView.swift`);
+  const carouselFiles = ['HomeCarouselView', 'HomeCarouselView+Scene', 'HomeCarouselView+Tiles', 'HomeCarouselSupport'].map((name) => `${dir}/${name}.swift`);
+  const carouselCode = carouselFiles.map(masked).join('\n');
   assert.doesNotMatch(carouselCode, /\.frame\(maxWidth: \.infinity\)\s*\n\s*\.background \{/);
-  const carousel = masked(`${dir}/HomeCarouselView.swift`);
-  const theme = masked('ios/Cupmark/Theme/Theme.swift');
+  const carousel = carouselCode;
+  // M19-T73: the theme is split by topic; the views named below are in these files.
+  const theme = ['ThemeMarble', 'ThemePills'].map((name) => masked(`ios/Cupmark/Theme/${name}.swift`)).join('\n');
   for (const view of ['MarbleBackground', 'TitlePillArt']) {
     const body = theme.slice(theme.indexOf(`struct ${view}:`), theme.indexOf('\n}\n', theme.indexOf(`struct ${view}:`)));
     assert.match(body, /\.allowsHitTesting\(false\)/, `${view} takes no touches`);
   }
-  const artFiles = [`${dir}/HomeCarouselView.swift`, `${dir}/HomeViews.swift`, 'ios/Cupmark/Theme/Theme.swift', 'ios/Cupmark/Shelf/ShelfScreen.swift', 'ios/Cupmark/Settings/SettingsScreen.swift'];
+  const artFiles = [...carouselFiles, `${dir}/HomeViews.swift`, 'ios/Cupmark/Theme/Theme.swift', 'ios/Cupmark/Theme/ThemeMarble.swift', 'ios/Cupmark/Theme/ThemePills.swift', 'ios/Cupmark/Theme/ThemeGhost.swift', ...shelfFiles, 'ios/Cupmark/Settings/SettingsScreen.swift'];
   for (const file of artFiles) {
     const lines = readFileSync(join(repoRoot, file), 'utf8').split('\n');
     lines.forEach((line, index) => {
