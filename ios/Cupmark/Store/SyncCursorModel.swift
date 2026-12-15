@@ -84,13 +84,13 @@ extension AccountStore {
 
     /// Removes every list's cursor and saves, so the next pull of this store is a full one (sign-out or another
     /// account, `SyncHost.switchTo(_:)`).
+    /// A write apart (`writeApart`): on failure every cursor stays.
     func clearSyncCursors() throws {
-        let records = try context.fetch(FetchDescriptor<StoredSyncCursor>())
-        guard !records.isEmpty else {
+        guard try !context.fetch(FetchDescriptor<StoredSyncCursor>()).isEmpty else {
             return
         }
-        try write {
-            for record in records {
+        try writeApart {
+            for record in try context.fetch(FetchDescriptor<StoredSyncCursor>()) {
                 context.delete(record)
             }
             try save()

@@ -234,6 +234,12 @@
       "date": "2026-12-15",
       "tasks": ["M19-T61", "M19-T64"],
       "lines": ["whats_new.r39.line1", "whats_new.r39.line2"]
+    },
+    {
+      "release": 40,
+      "date": "2026-12-15",
+      "tasks": ["M19-T66"],
+      "lines": ["whats_new.r40.line1", "whats_new.r40.line2"]
     }
   ]
 }

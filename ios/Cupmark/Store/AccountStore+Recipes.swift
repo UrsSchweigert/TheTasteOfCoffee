@@ -6,7 +6,8 @@ import SwiftData
 // has no name (invariant 1): it is shown by its method, dose, ratio, temperature and grind.
 //
 // Like every `AccountStore` write, each one changes the recipe and queues its operation in one
-// save, inside `write { }`, so a failure leaves nothing behind (ADR 0025, Addendum M2-T35).
+// save. Keeping and replacing a recipe are writes apart (`writeApart`): a failure leaves nothing
+// behind; a removal goes through `markDeleted` (`write { }`, ADR 0025, Addendum M2-T35).
 // The engine sends `POST /recipes`, `PUT` and `DELETE /recipes/{recipe_id}`.
 
 /// What a replacement did (`AccountStore.replaceRecipe`).
@@ -103,11 +104,17 @@ extension AccountStore {
         if let existing = try recipe(matching: copy.parameters) {
             return existing
         }
-        return try write {
+        // The body hands back the local id, a plain value: a model of the throwaway context is
+        // never read after the write (`writeApart`).
+        let localID = try writeApart { () throws -> UUID in
             let recipe = try stageNewRecipe(copy.parameters, storedWith: copy.version, createdAt: createdAt, appVersion: appVersion)
             try save()
-            return recipe
+            return recipe.localID
         }
+        guard let recipe = try self.recipe(localID: localID) else {
+            throw WriteApartError.modelNotFound
+        }
+        return recipe
     }
 
     /// Replaces every parameter of `recipe` with `parameters` (`PUT /recipes/{recipe_id}`
@@ -124,7 +131,11 @@ extension AccountStore {
         storedWith version: Int = Vocabulary.version,
         appVersion: Int = Vocabulary.version
     ) throws -> RecipeReplacement {
-        try write {
+        let localID = recipe.localID
+        return try writeApart { () throws -> RecipeReplacement in
+            guard let recipe = try self.recipe(localID: localID) else {
+                throw RecipeWriteError.notFound
+            }
             let result = try stageRecipeReplacement(recipe, with: parameters, storedWith: version, appVersion: appVersion)
             if result == .replaced {
                 try save()

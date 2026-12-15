@@ -58,13 +58,17 @@ extension AccountStore {
     /// may renumber the other current bags and queue them too).
     ///
     /// Returns false and writes nothing when the entry already has the value or is removed on the
-    /// device (`pendingDelete`). On failure nothing is changed (`write`).
+    /// device (`pendingDelete`). On failure nothing is changed: the write runs apart (`writeApart`).
     @discardableResult
     func setFinished(_ finished: Bool, for entry: StoredShelfEntry) throws -> Bool {
         guard entry.syncState != .pendingDelete, entry.finished != finished else {
             return false
         }
-        try write {
+        let localID = entry.localID
+        try writeApart {
+            guard let entry = try shelfEntry(localID: localID) else {
+                throw WriteApartError.modelNotFound
+            }
             entry.finished = finished
             if finished {
                 entry.position = nil

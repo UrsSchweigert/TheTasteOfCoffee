@@ -41,7 +41,7 @@ extension AccountStore {
     // MARK: - Add or edit
 
     /// Saves `text` as the note of `subject`: a new note, or the new text of the one it has. One
-    /// write (`write { }`): on failure nothing changes.
+    /// write apart (`writeApart`): on failure nothing changes.
     ///
     /// Refused, before anything changes, when the entitlement does not allow an add or an edit
     /// (`notEntitled`), when the text is over the limit (`textTooLong`, never cut) or empty
@@ -56,7 +56,9 @@ extension AccountStore {
         guard try privateNoteSubjectIsLive(subject) else {
             throw PrivateNoteError.subjectNotFound
         }
-        return try write { () throws -> PrivateNote in
+        // The body hands back the local id, a plain value: a model of the throwaway context is
+        // never read after the write (`writeApart`).
+        let localID = try writeApart { () throws -> UUID in
             let existing = try privateNoteRecords(for: subject)
             if let note = existing.first {
                 try note.replaceText(text, at: date)
@@ -65,24 +67,29 @@ extension AccountStore {
                     context.delete(extra)
                 }
                 try save()
-                return note
+                return note.localID
             }
             let note = try PrivateNote.make(subject: subject, text: text, at: date)
             context.insert(note)
             try save()
-            return note
+            return note.localID
         }
+        guard let note = try privateNoteRecords(for: subject).first(where: { record in record.localID == localID }) else {
+            throw WriteApartError.modelNotFound
+        }
+        return note
     }
 
     // MARK: - Delete
 
     /// Deletes the note of `subject`. A subject without a note changes nothing. Allowed in every
-    /// entitlement state that may read (ADR 0044: an ended subscription still deletes).
+    /// entitlement state that may read (ADR 0044: an ended subscription still deletes). A write
+    /// apart (`writeApart`): on failure nothing changes.
     func deletePrivateNote(for subject: PrivateNoteSubject, entitlement: Entitlement) throws {
         guard entitlement.canReadOrDeleteExistingContent() else {
             throw PrivateNoteError.notEntitled
         }
-        try write {
+        try writeApart {
             let notes = try privateNoteRecords(for: subject)
             if notes.isEmpty {
                 return

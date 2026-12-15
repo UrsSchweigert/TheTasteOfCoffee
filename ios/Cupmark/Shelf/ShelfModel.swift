@@ -229,7 +229,7 @@ final class ShelfModel {
         case moved
         /// The bag is at that place already, at an end, or not a current bag: nothing written.
         case nothingToMove
-        /// The write failed and was undone (`AccountStore.write`): the store and the scene keep
+        /// The write failed and left nothing (`AccountStore.writeApart`): the store and the scene keep
         /// the order they had, nothing else changes on screen.
         case failed
     }
