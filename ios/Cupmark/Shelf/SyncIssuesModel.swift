@@ -64,7 +64,7 @@ final class SyncIssuesModel {
             reload()
             return true
         } catch {
-            // `redo` and `discard` already put back what they changed (`AccountStore.write`).
+            // `redo` and `discard` ran apart (`AccountStore.writeApart`): nothing of them is left.
             failure = .saveFailed
             return false
         }
@@ -86,7 +86,7 @@ final class SyncIssuesModel {
             failure = .discardBlocked(.beanHasShelfEntries)
             return false
         } catch {
-            // `redo` and `discard` already put back what they changed (`AccountStore.write`).
+            // `redo` and `discard` ran apart (`AccountStore.writeApart`): nothing of them is left.
             failure = .saveFailed
             return false
         }

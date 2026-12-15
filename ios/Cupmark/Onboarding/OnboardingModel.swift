@@ -6,7 +6,7 @@ import Observation
 /// - The agree control starts off: not agreeing is the default.
 /// - "Skip", on any page, finishes with `contribute_to_aggregates` false, whatever the control
 ///   says.
-/// - Finishing writes the profile with `AccountStore.setProfile`, inside its `write { }`,
+/// - Finishing writes the profile with `AccountStore.setProfile`, a write apart (`writeApart`),
 ///   which queues `PUT /profile` in the same save; the outbox sends it when online.
 /// - If a profile reached the store meanwhile (a pull found the server's), nothing is written,
 ///   so the server's profile is never replaced by onboarding.

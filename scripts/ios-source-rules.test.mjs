@@ -673,3 +673,30 @@ test('a write apart never hands a model of its throwaway context out: its body r
   const sample = 'let x = try writeApart { () throws -> StoredRecipe in return r }';
   assert.ok([...sample.matchAll(returning)].some((match) => modelType.test(match[1].trim())));
 });
+
+test('the writes of the screens and the store families write apart, not in the shared context', () => {
+  // Each of these runs its body in a throwaway context (`writeApart`), so a failure leaves the shared context untouched.
+  // The adds that take a model the caller keeps (`addBean`, `addShelfEntry`, `addBrew`, `addRecipe`) and a
+  // `markUpdated` after a caller's own edit stay `write { }`; the screens call them inside a write apart.
+  const sites = {
+    'Store/AccountStore.swift': ['func markDeleted<'],
+    'Store/AccountStore+Shelf.swift': ['func changeCoffee('],
+    'Store/AccountStore+BrewPhotos.swift': ['func addBrewPhoto(to brew', 'func addBrewPhoto(toBrewsWithLocalIDs', 'func deleteBrewPhoto(localID', 'func sweepBrewPhotos('],
+    'Store/AccountStore+PendingBeans.swift': ['func addOfflineBean('],
+    'Store/SyncIssues.swift': ['func discard('],
+    'Settings/TestData/TestDataSeeder.swift': ['func addTestData(', 'func removeTestData('],
+    'Brew/BrewFormModel.swift': ['func save() -> UUID?'],
+    'Shelf/ShelfEntryEditorModel.swift': ['private func commit(', 'private func change('],
+  };
+  for (const [name, functions] of Object.entries(sites)) {
+    const code = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark', name), 'utf8')).masked;
+    for (const signature of functions) {
+      const start = code.indexOf(signature);
+      assert.ok(start >= 0, `${name}: ${signature} is there`);
+      const rest = code.slice(start);
+      const body = rest.slice(0, rest.indexOf('\n    }\n'));
+      assert.match(body, /\bwriteApart\s*\{/, `${name}: ${signature} writes apart`);
+      assert.doesNotMatch(body, /\bwrite\s*\{|\.write\s*\{|\bwrite\s*\{\s*\(/, `${name}: ${signature} does not write in the shared context`);
+    }
+  }
+});

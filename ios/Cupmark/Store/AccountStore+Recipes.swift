@@ -6,8 +6,8 @@ import SwiftData
 // has no name (invariant 1): it is shown by its method, dose, ratio, temperature and grind.
 //
 // Like every `AccountStore` write, each one changes the recipe and queues its operation in one
-// save. Keeping and replacing a recipe are writes apart (`writeApart`): a failure leaves nothing
-// behind; a removal goes through `markDeleted` (`write { }`, ADR 0025, Addendum M2-T35).
+// save. Keeping, replacing and removing a recipe are writes apart (`writeApart`; a removal goes
+// through `markDeleted`): a failure leaves nothing behind.
 // The engine sends `POST /recipes`, `PUT` and `DELETE /recipes/{recipe_id}`.
 
 /// What a replacement did (`AccountStore.replaceRecipe`).
@@ -150,7 +150,7 @@ extension AccountStore {
         try markDeleted(recipe)
     }
 
-    // MARK: - Staged writes (no save; the caller saves, inside `write { }`)
+    // MARK: - Staged writes (no save; the caller saves, inside a write)
 
     /// Inserts a recipe with `parameters` and queues its create, without saving, so the brew
     /// form saves it in the same save as the brew. Returns the recipe with the same parameters

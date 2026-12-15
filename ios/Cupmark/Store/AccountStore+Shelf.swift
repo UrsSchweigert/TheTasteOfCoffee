@@ -87,21 +87,22 @@ extension AccountStore {
     /// and notes follow, and the personal statistics with them. The bag keeps its dates, size, price, finished state,
     /// order, own characteristics, own name and own maker; its own package photo goes after the save (M2-T129).
     /// A pending scan the bag was the last live bag of is dropped with its operations. Returns false and writes
-    /// nothing when the bag already has that coffee or is removed on the device. On failure nothing is changed.
+    /// nothing when the bag already has that coffee or is removed on the device. On failure nothing is changed: the
+    /// write runs apart (`writeApart`), on the bag and the bean of its own context.
     @discardableResult
     func changeCoffee(of entry: StoredShelfEntry, to bean: StoredBean) throws -> Bool {
         guard entry.syncState != .pendingDelete, entry.bean?.localID != bean.localID else {
             return false
         }
-        try write {
-            try stageCoffeeChange(of: entry, to: bean)
+        try writeApart {
+            try stageCoffeeChange(of: try sameItem(entry), to: try sameItem(bean))
             try save()
         }
         return true
     }
 
-    /// The change of `changeCoffee` without the save, for a caller that saves it with other values of the bag in
-    /// one save (`ShelfEntryEditorModel`). Call it inside `write { }`. Does nothing for the same coffee.
+    /// The change of `changeCoffee` without the save. Call it inside a write, with models of its context. Does
+    /// nothing for the same coffee.
     func stageCoffeeChange(of entry: StoredShelfEntry, to bean: StoredBean) throws {
         guard entry.bean?.localID != bean.localID else {
             return

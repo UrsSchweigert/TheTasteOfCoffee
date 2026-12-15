@@ -30,6 +30,10 @@ final class AccountStore {
     /// Called before every save, with the changes still unsaved; a throw fails the save as a
     /// failed `ModelContext.save()` would. Nil in the app: tests use it to make a write fail.
     var willSave: (() throws -> Void)?
+    /// Called after a write apart saved, before the main context saves the deletes that follow
+    /// it (`Store/AccountStore+WriteApart.swift`); a throw fails that save. Nil in the app: tests
+    /// use it to reach the path where the main context cannot follow.
+    var willFollowWriteApart: (() throws -> Void)?
     /// The writes under way (`write { }`, `Store/AccountStore+Write.swift`). Only `write` and
     /// `writeApart` change it.
     var writeNesting = WriteNesting()
@@ -40,9 +44,11 @@ final class AccountStore {
         assertionFailure(fault.assertionMessage)
     }
     /// True once a discard left values the store does not have (`DiscardFault`,
-    /// `leavesUnsavedState`). Every later `save()` then throws `DiscardError.storeNeedsReopening`
-    /// (ADR 0025 Addendum M2-T37). Only `reportDiscardFault` sets it; it is never cleared: a
-    /// new `AccountStore` on the same file starts without it.
+    /// `leavesUnsavedState`), or once the main context could not follow a write apart and kept a
+    /// change after its rollback (`followInMainContext`). Every later `save()` then throws
+    /// `DiscardError.storeNeedsReopening` (ADR 0025 Addendum M2-T37). Only `reportDiscardFault`
+    /// and `followInMainContext` set it; it is never cleared: a new `AccountStore` on the same
+    /// file starts without it.
     var needsReopening = false
     /// The saved values captured before `ModelContext.save()` calls that failed, by live model,
     /// until that model is saved (`capturePendingSave`, `finishSave`, ADR 0025 Addendum
@@ -160,6 +166,13 @@ final class AccountStore {
     // ADR 0025) before the one save, so the item change and the operation are on disk
     // together or not at all. Items read from the server (`syncState: .synced`) add none.
 
+    // The adds insert the model the caller passes. The caller keeps that instance (fixtures and
+    // tests go on with it), so a standalone add runs in the main context (`write { }`): a model
+    // inserted into a throwaway context would be gone with that context. The app's screens call
+    // them inside a write apart instead, with a model made in the body and the other end found in
+    // the write's context, and read the new model again by its local id afterwards (the brew form,
+    // the bag screen).
+
     /// Adds a bean. `syncState` is `pendingCreate` for a bean made on the device and
     /// `synced` for one read from the server.
     func addBean(_ bean: StoredBean, syncState: SyncState = .pendingCreate) throws {
@@ -247,6 +260,12 @@ final class AccountStore {
     /// (`enqueueEdit(of:)`). A bean edit is not sent: the API has no bean update. On failure
     /// the edit is undone too (`write`); a caller that throws between its edit and this call
     /// wraps both in `write` itself.
+    ///
+    /// It stays a `write { }`, not a write apart: the caller's edit is already a change of the
+    /// context `item` belongs to, so only the restore of `write` can undo it. The app's own edits
+    /// make the edit and this call inside a write apart, on the item of the write's context
+    /// (`rateBrew`, `setFinished`, the bag screen's `change`); there it saves the throwaway
+    /// context like any write apart.
     func markUpdated<Model: PersistentModel & SyncTracked>(_ item: Model) throws {
         try write {
             item.syncState = item.syncState.afterLocalEdit
@@ -265,9 +284,13 @@ final class AccountStore {
     /// - A bean is only a local copy (the API has no bean delete), so it is deleted at once,
     ///   with any queued create, but never while any shelf entry still names it:
     ///   `beanHasShelfEntries`.
+    ///
+    /// A write apart (`writeApart`): the item is found again in the write's own context, so a
+    /// failure leaves the item, its photos, notes, own texts and operations as they were. After the
+    /// save the main context drops the deleted models it holds (`Store/AccountStore+WriteApart.swift`).
     func markDeleted<Model: PersistentModel & LocalDeletable>(_ item: Model) throws {
-        try write {
-            try removeLocally(item)
+        try writeApart {
+            try removeLocally(try sameItem(item))
         }
     }
 
