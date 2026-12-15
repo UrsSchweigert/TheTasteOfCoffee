@@ -23006,6 +23006,42 @@
           }
         }
       }
+    },
+    "whats_new.r40.line1" : {
+      "comment" : "What's new, line 1 of release 40 (M19-T66).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertungen, Notizen, Rezepte und Beutelnamen speichern sicherer: Geht etwas schief, bleibt nichts halb gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving a rating, note, recipe or bag name is safer: if something goes wrong, nothing half-saved is left."
+          }
+        }
+      }
+    },
+    "whats_new.r40.line2" : {
+      "comment" : "What's new, line 2 of release 40 (M19-T66).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach so einem Fehler kannst du es einfach noch einmal versuchen: Alles ist wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After such a failure you can simply try again: everything is as it was before."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

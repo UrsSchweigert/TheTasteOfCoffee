@@ -1017,6 +1017,8 @@ enum L10n {
     static var whatsNewR38Line2: LocalizedStringKey { "whats_new.r38.line2" }
     static var whatsNewR39Line1: LocalizedStringKey { "whats_new.r39.line1" }
     static var whatsNewR39Line2: LocalizedStringKey { "whats_new.r39.line2" }
+    static var whatsNewR40Line1: LocalizedStringKey { "whats_new.r40.line1" }
+    static var whatsNewR40Line2: LocalizedStringKey { "whats_new.r40.line2" }
     // The four headings of Settings (M14-T22).
     static var settingsGroupYourData: LocalizedStringKey { "settings.group.your_data" }
     static var settingsGroupPrivacy: LocalizedStringKey { "settings.group.privacy" }
