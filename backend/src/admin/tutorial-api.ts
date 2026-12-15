@@ -1,4 +1,4 @@
-// The admin tutorial routes (M10-T14 texts, M10-T16 photos; ADR 0092 points 3 to 6; contracts/admin.openapi.yaml 0.9.0).
+// The admin tutorial routes (texts and photos; ADR 0092 points 3 to 6; contracts/admin.openapi.yaml 0.9.0).
 // Their own Lambda and entry (src/handlers/admin-tutorials.ts), not part of the app's router: the app's routes never see an
 // operator token, and these routes never accept an app token.
 //
@@ -13,7 +13,7 @@
 //   DELETE /admin/tutorials/{method_id}/steps/{step_id}/photo     unlink a step's photo in the draft (no object is deleted)
 //   DELETE /admin/tutorials/{method_id}/hero_photo                unlink the hero picture in the draft
 //   POST   /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal/dry_run  what withdrawing a published picture would change
-//   POST   /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal          withdraw it (M10-T26a, admin 0.11.0): the pointer goes,
+//   POST   /admin/tutorials/{method_id}/pictures/{photo_id}/withdrawal          withdraw it (admin 0.11.0): the pointer goes,
 //                                                                               the app's picture route is 404, the object stays
 //
 // A photo goes to the staging key by the page's own presigned POST; on `complete` the server reads that object, checks that it
@@ -79,7 +79,7 @@ export interface AdminTutorialDependencies {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
-  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  /** Hash of the thrown error's place, set on a caught 500. */
   readonly fingerprint?: string;
 }
 
@@ -236,7 +236,7 @@ async function publish({ event, deps, operator, params }: RouteContext): Promise
   return reply(AppliedSchema, { audit_id: result.auditId });
 }
 
-// ---- photos (M10-T16) ----
+// ---- photos ----
 
 const photoIdParam = (value: string | undefined): string | undefined => {
   const parsed = IdSchema.safeParse(value);
@@ -304,7 +304,7 @@ async function removeHeroPhoto({ event, deps, operator, params }: RouteContext):
   return written.kind === 'ok' ? reply(AdminTutorialMethodSchema, methodBody(written.method)) : conflict('TutorialRevisionStale');
 }
 
-// ---- withdrawing a published picture (M10-T26a) ----
+// ---- withdrawing a published picture ----
 
 async function withdrawDryRun({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
   const method = methodParam(params[0]);

@@ -10968,7 +10968,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same as M19-T47 for the second half; at the end a tally of assertions kept, replaced and deleted is in the pull request, and `scripts/ios-scripts.test.mjs` is split into files per area if it is still over 1,500 lines.
 
 ### M19-T49 Backend: comment rule and sweep of the largest backend files
-- status: todo
+- status: done
 - owner: backend-engineer
 - batch: q-comments (T49 to T51)
 - depends: M19-T36, M19-T37, M19-T38

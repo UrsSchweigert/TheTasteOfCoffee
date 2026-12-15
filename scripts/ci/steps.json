@@ -112,6 +112,16 @@
       "cmd": "node scripts/check-whats-new.mjs"
     },
     {
+      "id": "comments",
+      "name": "No new task ids in comments (docs/design/code-comments.md)",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-comments.mjs"
+    },
+    {
       "id": "docs",
       "name": "Docs checks (ADR status lines, links in docs/design)",
       "group": "scripts",

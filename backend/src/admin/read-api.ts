@@ -1,4 +1,4 @@
-// The admin read routes (M4-T36; ADR 0048, ADR 0051; contracts/admin.openapi.yaml).
+// The admin read routes (ADR 0048, ADR 0051; contracts/admin.openapi.yaml).
 // Their own Lambda and entry (src/handlers/admin-read.ts), not part of the app's
 // router: the app's routes never see an operator token, and these routes never
 // accept an app token.
@@ -9,9 +9,8 @@
 //   /admin/rebuild_status, /admin/audit, /admin/proposals,
 //   /admin/moderated_beans, /admin/thresholds,
 //   /admin/contributions, /admin/unverified_beans, /admin/photos/{photo_id},
-//   /admin/curated_makers, /admin/curated_entries (M8-T10; ADR 0069 point 5).
-// The brand, roaster and contributor reads of the same contract belong to their own
-// tasks (M7, M8-T12); an unrouted path is 404, and so are the curated routes when the
+//   /admin/curated_makers, /admin/curated_entries (ADR 0069 point 5).
+// The brand, roaster and contributor reads of the same contract are not served here; an unrouted path is 404, and so are the curated routes when the
 // store behind them is not configured. The two review reads show typed text (a
 // contributor's name and maker) and the cached Open Food Facts text apart, as data;
 // the photo route answers the stored JPEG with `private, no-store`.
@@ -73,18 +72,18 @@ import { fingerprintFields, fingerprintOf } from '../log/fingerprint.ts';
 import { operatorFromEvent } from './operator.ts';
 import { listThresholds } from './thresholds.ts';
 
-/** The reads of the curated routes (M8-T10). Absent: those routes are 404. */
+/** The reads of the curated routes. Absent: those routes are 404. */
 export interface CuratedReadStore extends Pick<CuratedStore, 'listMakers' | 'listEntries' | 'listContributions' | 'findPhoto'> {
   listUnverifiedBeans(options: { readonly limit: number; readonly cursor?: string | undefined }): Promise<UnverifiedBeanPage>;
 }
 
 export interface AdminReadDependencies {
   readonly store: AdminReadStore;
-  /** The curated makers, entries, submissions and the unverified-bean queue (M8-T10). */
+  /** The curated makers, entries, submissions and the unverified-bean queue. */
   readonly curated?: CuratedReadStore | undefined;
-  /** The photo bucket, for `GET /admin/photos/{photo_id}` (M8-T10). */
+  /** The photo bucket, for `GET /admin/photos/{photo_id}`. */
   readonly photos?: AdminPhotoReader | undefined;
-  /** Whether a tutorial photo exists, so `GET /admin/photos/{photo_id}` also reads `tutorial/` (M10-T16; ADR 0092 point 5). Absent: tutorial photos are not served. */
+  /** Whether a tutorial photo exists, so `GET /admin/photos/{photo_id}` also reads `tutorial/` (ADR 0092 point 5). Absent: tutorial photos are not served. */
   readonly tutorials?: { readonly hasUploadedPhoto: (photoId: string) => Promise<boolean> } | undefined;
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
@@ -116,7 +115,7 @@ interface RouteContext {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
-  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  /** Hash of the thrown error's place, set on a caught 500. */
   readonly fingerprint?: string;
 }
 

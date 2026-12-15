@@ -1,4 +1,4 @@
-// The admin shop-capture routes (M11-T5 and M11-T26; ADR 0088 points 1 to 8 and
+// The admin shop-capture routes (ADR 0088 points 1 to 8 and
 // addendum 3; contracts/admin.openapi.yaml 0.5.0). Their own Lambda and entry
 // (src/handlers/admin-capture.ts), not part of the app's router: the app's
 // routes never see an operator token, and these routes never accept an app token.
@@ -13,12 +13,12 @@
 //   DELETE /admin/captures/{capture_id}                  delete a bag and its photos (audited)
 //   PUT  /admin/captures/{capture_id}/ean                set the bag's barcode (GS1 check)
 //   GET  /admin/barcodes/{barcode}                       cache-only lookup (reads, never writes)
-//   GET  /admin/nearby_shops                             shops near the tapped position, closed ids only (M11-T33)
-//   POST /admin/visits/{visit_id}/analysis/dry_run       what an analysis would take and cost; starts nothing (M11-T6)
-//   POST /admin/visits/{visit_id}/analysis               start it, with the dry run's confirmation (M11-T6)
-//   GET  /admin/runs/{run_id}                            one run's state, counts and spend (M11-T6)
-//   GET  /admin/capture_proposals                        the proposals, newest first (M11-T8)
-// The four analysis routes answer 404 until `analysis` is configured: the analysis is built dark (M11-T14 wires it).
+//   GET  /admin/nearby_shops                             shops near the tapped position, closed ids only
+//   POST /admin/visits/{visit_id}/analysis/dry_run       what an analysis would take and cost; starts nothing
+//   POST /admin/visits/{visit_id}/analysis               start it, with the dry run's confirmation
+//   GET  /admin/runs/{run_id}                            one run's state, counts and spend
+//   GET  /admin/capture_proposals                        the proposals, newest first
+// The four analysis routes answer 404 until `analysis` is configured: the analysis is built dark.
 //
 // Order of checks for every request:
 // 1. Route: method and `rawPath`. No match is 404, no body.
@@ -88,9 +88,9 @@ export interface AdminCaptureDependencies {
   /** The photo bucket. Absent: the photo routes answer 500 (the others work). */
   readonly photos: CapturePhotoStore | undefined;
   readonly barcodes: BarcodeCaches;
-  /** The nearby shops lookup (M11-T33). Absent: the route answers `available: false`. */
+  /** The nearby shops lookup. Absent: the route answers `available: false`. */
   readonly nearby?: NearbyShopsLookup;
-  /** The capture analysis (M11-T6, M11-T8). Absent: its four routes answer 404 (built dark). */
+  /** The capture analysis. Absent: its four routes answer 404 (built dark). */
   readonly analysis?: { readonly service: AnalysisService; readonly store: Pick<AnalysisStore, 'readRun' | 'listProposals'> };
   /** The operator app client id (OPERATOR_CLIENT_ID). Absent: every request is refused (403). */
   readonly operatorClientId: string | undefined;
@@ -101,7 +101,7 @@ export interface AdminCaptureDependencies {
 interface Outcome {
   readonly result: ApiResult;
   readonly error?: string;
-  /** Hash of the thrown error's place, set on a caught 500 (M19-T25). */
+  /** Hash of the thrown error's place, set on a caught 500. */
   readonly fingerprint?: string;
 }
 
@@ -308,7 +308,7 @@ async function nearbyShops({ event, deps, operator }: RouteContext): Promise<Out
   return reply(200, NearbyShopsSchema, found.body);
 }
 
-// ---- the analysis (M11-T6, M11-T8; ADR 0088 points 9 to 13) ----
+// ---- the analysis (ADR 0088 points 9 to 13) ----
 
 async function analysisDryRun({ event, deps, operator, params }: RouteContext): Promise<Outcome> {
   const visitId = idParam(params[0]);

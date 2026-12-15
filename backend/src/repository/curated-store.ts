@@ -1,5 +1,4 @@
-// Curated coffee entries, makers and trusted contributors' submissions (M8-T8,
-// M8-T10; ADR 0060, ADR 0069; docs/05-system-design.md, Data model). The only
+// Curated coffee entries, makers and trusted contributors' submissions (ADR 0060, ADR 0069; docs/05-system-design.md, Data model). The only
 // module that builds the keys of `CURATED_MAKERS`, `CURATED_ENTRIES` and
 // `CONTRIBUTION#` and the only one (with `repository.ts` for the read side of
 // the bean item) that writes the bean's `curated` group. It shares nothing with
@@ -18,8 +17,8 @@
 // - a submission: `CONTRIBUTION#<id>` / `META` (state, contributor code, the
 //   typed text, the picks, the photo ids; `gsi1` by state, oldest first) and
 //   one `CONTRIBUTION#<id>` / `PHOTO#<photoId>` item per stored photo.
-//   M8-T13 writes submissions (newContributionItems is its start); M8-T10
-//   reads and decides them.
+//   the contributor routes write submissions (newContributionItems builds the items);
+//   the operator's routes read and decide them.
 // None of these holds a user id. A published entry stays when its contributor
 // deletes the account (ADR 0069 point 8).
 //
@@ -173,7 +172,7 @@ export type Plan =
       /** The id of the bean or maker the write creates. */
       readonly createdId?: string;
       readonly audit: AuditPlan;
-      /** A promoted photo to copy to `catalogue/` before the items are written (M8-T11); the entry names `imageId`. */
+      /** A promoted photo to copy to `catalogue/` before the items are written; the entry names `imageId`. */
       readonly pictureCopy?: { readonly sourcePhotoId: string; readonly imageId: string; readonly jpeg: Uint8Array };
       /** Photos of a submission this write decides: their S3 objects are deleted after the transaction (ADR 0069 point 8). */
       readonly deletePhotoIds: readonly string[];
@@ -212,11 +211,11 @@ export interface EntrySaveInput {
   readonly removePicture?: boolean | undefined;
   /**
    * A new picture: an id from `mintImageId`, never the draft's current one. A picture is never replaced under its id, so a cache
-   * never shows an old one (ADR 0069 point 6); M8-T11 copies the promoted photo under this id before the entry names it.
+   * never shows an old one (ADR 0069 point 6); the promoted photo is copied under this id before the entry names it.
    */
   readonly imageId?: string | undefined;
   readonly contributionId?: string | undefined;
-  /** The photo of `contributionId` the save promotes (M8-T11): it must be one of that submission's photos, and still be when the write applies. */
+  /** The photo of `contributionId` the save promotes: it must be one of that submission's photos, and still be when the write applies. */
   readonly promotedPhotoId?: string | undefined;
   readonly expectedRevision?: number | undefined;
 }
@@ -783,7 +782,7 @@ export class CuratedStore {
   }
 
   /** Publishes the draft (copies it to the bean's `curated` group and `operatorAttributes`, verifies the bean) or unpublishes the entry. */
-  // eslint-disable-next-line complexity -- not part of M19-T39; its own split is a follow-up
+  // eslint-disable-next-line complexity -- its own split is a follow-up
   public async planPublication(input: PublicationInput): Promise<Plan> {
     const entry = await this.getEntry(input.beanId);
     if (entry === undefined) return { kind: 'not_found' };
@@ -938,8 +937,8 @@ export class CuratedStore {
   }
 
   /**
-   * The items of a new submission and its photo records (M8-T13 builds on this; M8-T10's tests seed with it). The queue index
-   * follows the state. A submission holds no user id here: the account's own pointer is M8-T13's.
+   * The items of a new submission and its photo records (the contributor routes build on this; the tests seed with it). The queue index
+   * follows the state. A submission holds no user id here: the account's own pointer belongs to the contributor routes.
    */
   public newContributionItems(input: {
     readonly contributionId: string;

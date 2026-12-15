@@ -1,4 +1,4 @@
-// The operator's reads (M4-T36; ADR 0048, ADR 0051). Read only: no method here
+// The operator's reads (ADR 0048, ADR 0051). Read only: no method here
 // writes, and none reads an aggregate or a ranking (those go through
 // readAggregate, ADR 0035 point 10; the admin routes show none). Everything that
 // is returned is already in the shapes of contracts/admin.openapi.yaml.
@@ -11,7 +11,7 @@
 // - placements: `CONFIG#PLACEMENTS` (registry) and `PLACEMENT#<id>` / `DAY#<day>`;
 // - one account: `USER#<sub>` (the profile and counts of kinds, never content),
 //   by the id the operator typed, which is a lookup key and not an identity claim;
-// - moderation: `MODERATED_BEANS` (written by M4-T37; absent items mean none).
+// - moderation: `MODERATED_BEANS` (written by the admin write repository; absent items mean none).
 import { GetCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { z } from 'zod';
@@ -111,7 +111,7 @@ export interface AdminReadStore {
   /** An account's audit records, newest first, of the given processes, at most `max`. */
   accountAudit(lookupId: string, processes: readonly AuditRecord['process_id'][], max: number): Promise<readonly AuditRecord[]>;
   auditPage(query: AuditQuery): Promise<AdminPage<AuditRecord>>;
-  /** The stored threshold changes (M4-T37), by setting id. */
+  /** The stored threshold changes, by setting id. */
   thresholdValues(): Promise<StoredThresholds>;
   moderatedBeans(options: { readonly limit: number; readonly cursor?: string | undefined; readonly state?: 'visible' | 'hidden' | 'blocked' | undefined }): Promise<AdminPage<ModeratedBean>>;
 }

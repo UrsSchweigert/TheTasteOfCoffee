@@ -1,4 +1,4 @@
-// The brew tutorials the operator manages (M10-T13; ADR 0092 points 2, 3 and 4; ADR 0082 amended). The only module
+// The brew tutorials the operator manages (ADR 0092 points 2, 3 and 4; ADR 0082 amended). The only module
 // that builds the keys of a tutorial item and the only one that writes them. It shares nothing with the app's
 // Repository, takes the operator's id as an argument from the validated token, and holds no S3 code: the routes
 // (src/admin/tutorial-api.ts) read and write the photo objects and this module the items.
@@ -12,7 +12,7 @@
 //   at its publish, so a method's revision names exactly one publish.
 // - `TUTORIAL_PICTURE#<photoId>` / `META`: written at publish for each picture the revision references first; the app's
 //   picture route serves only ids that have one. A picture a later revision dropped still answers, until the operator
-//   withdraws it (M10-T26a): the withdrawal deletes this item, and only the withdrawal does.
+//   withdraws it: the withdrawal deletes this item, and only the withdrawal does.
 // - `TUTORIAL_UPLOAD#<photoId>` / `META`: the method and step an upload target was issued for, and its state.
 // - `TUTORIAL_CONFIRM#<id>` / `META`: the dry run of a publish or of a picture withdrawal (10 minutes, single use, TTL). A
 //   withdrawal's carries `action: withdraw_picture` and the photo id; a publish's has no action. Neither is accepted for the other.
@@ -161,7 +161,7 @@ export type PublishApplied =
   | { readonly kind: 'not_found' }
   | { readonly kind: 'refused' };
 
-/** The dry run of a picture withdrawal (M10-T26a). */
+/** The dry run of a picture withdrawal. */
 export type WithdrawDryRun =
   | { readonly kind: 'ok'; readonly confirmationId: string; readonly expiresAt: string; readonly effect: Effect }
   /** An unknown method, or the picture is not a published picture of this method (never published, already withdrawn, another method's). */
@@ -627,7 +627,7 @@ export class TutorialStore implements TutorialAdminStore, TutorialReadStore {
     return { kind: 'refused' };
   }
 
-  // ---- withdrawing a published picture (M10-T26a) ----
+  // ---- withdrawing a published picture ----
 
   /** The method the picture's reverse pointer names, or undefined when there is none. */
   async #pictureMethod(photoId: string): Promise<string | undefined> {

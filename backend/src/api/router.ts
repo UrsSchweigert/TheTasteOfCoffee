@@ -1,29 +1,27 @@
 // The router of the API Lambda: one function behind the HTTP API, a fixed
-// table of routes. It dispatches only the routes that have landed: shelf,
-// brews and recipes, five operations each (task M1-T5), the bean
-// catalogue: GET /barcodes/{barcode}, POST /beans, GET /beans/{bean_id}
-// (task M1-T4a, catalogue.ts), the Open Food Facts lookup
-// GET /barcodes/{barcode}/open_food_facts (task M1-T4b, open-food-facts.ts)
-// the stored catalogue images GET /catalogue_images/{image_id} (task
-// M1-T4c, catalogue-images.ts) and the label photo upload
+// table of routes. It dispatches: shelf, brews and recipes (five
+// operations each), the bean catalogue: GET /barcodes/{barcode}, POST /beans, GET /beans/{bean_id}
+// (catalogue.ts), the Open Food Facts lookup
+// GET /barcodes/{barcode}/open_food_facts (open-food-facts.ts),
+// the stored catalogue images GET /catalogue_images/{image_id} (catalogue-images.ts) and the label photo upload
 // POST /beans/{bean_id}/label_photos and
-// POST /label_photos/{photo_id}/complete (task M1-T4d, label-photos.ts),
+// POST /label_photos/{photo_id}/complete (label-photos.ts),
 // and the profile, export and account deletion: GET and PUT /profile,
-// GET /export (export.ts) and DELETE /account (account.ts) (task M1-T6).
-// (M4-T11) the community numbers of one bean GET /beans/{bean_id}/community (community.ts: 404, then the
+// GET /export (export.ts) and DELETE /account (account.ts),
+// the community numbers of one bean GET /beans/{bean_id}/community (community.ts: 404, then the
 // entitlement or give-to-get, 403 with no body, then the numbers through readAggregate only).
 //
-// (M4-T10) POST /subscription/transactions (subscription.ts, token) and POST /apple/notifications (the one
+// POST /subscription/transactions (subscription.ts, token) and POST /apple/notifications (the one
 // route without a token, PUBLIC_ROUTES: matched before the caller is read, the authorizer is never used;
 // Apple's signature is the check).
 //
-// (M19-T38) The routes themselves are in routes/, one module per group (user-resources, beans, catalogue, photos,
+// The routes themselves are in routes/, one module per group (user-resources, beans, catalogue, photos,
 // community, placement, subscription, coach; the feedback route is in feedback.ts); this file holds the
 // dependencies, the account group (profile, export, account deletion: the one place that knows the coach review
 // port) and the assembly of the table. Order of the table: shelf, brews, recipes, beans, catalogue, photos, account,
 // community, feedback, placement, subscription, coach.
 //
-// (M19-T34) The route shape, the one matcher and the input guards (`guard: 'bare' | 'no_query'`) are in
+// The route shape, the one matcher and the input guards (`guard: 'bare' | 'no_query'`) are in
 // route-table.ts, shared with the admin routers; a route's `path` is its contract template.
 //
 // Order of checks for every request:
@@ -61,7 +59,7 @@
 // id, bean id, S3 key, presigned URL, policy, signature, credential or Open
 // Food Facts text.
 //
-// (M7-T22, M7-T23, M7-T13) The pick flow GET /roaster_countries, GET /roasters,
+// The pick flow GET /roaster_countries, GET /roasters,
 // GET /roasters/{roaster_id}/coffees and GET /catalogue_coffees/{id}, POST
 // /beans with a catalogue coffee, and `catalogue_coffee` and `roaster` on the
 // bean reads (catalogue-coffees.ts): free for every signed-in user; CoffeeDB
@@ -69,16 +67,16 @@
 // bean read never fails because of CoffeeDB. Their answers are
 // `Cache-Control: private, no-store`.
 //
-// (M7-T100) GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): the same
+// GET /catalogue_daily, "New today" (catalogue-daily.ts, ADR 0073): the same
 // up to three coffees for every caller on a UTC day; the caller is not read.
 //
-// (M15-T7) The AI coach: POST /coach/explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
+// The AI coach: POST /coach/explanations and GET /coach/status (coach/api.ts, ADR 0078), paid and
 // trial, with consent; refusals carry a CoachError body. Their log line adds the outcome code, the token counts
 // and the duration, never a prompt or an answer. A PUT /profile that sets `consent.coach_review` to false
-// deletes the session records and replaces the review key (M15-T19, through `coachReview`); DELETE /account
+// deletes the session records and replaces the review key (through `coachReview`); DELETE /account
 // deletes them too.
 //
-// (M4-T35) Export, account deletion, a consent withdrawal and the two
+// Export, account deletion, a consent withdrawal and the two
 // subscription routes also write an audit record (src/audit/writer.ts), after
 // the operation ran; it never changes the answer.
 import type { UserId } from '../auth/user-id.ts';
@@ -146,7 +144,7 @@ export interface LogEntry {
   readonly image?: string;
   /** How many source coffees a pick-flow list left out (a number; never a name or id). */
   readonly dropped?: number;
-  /** The coach routes' outcome code, token counts and duration (M15-T7; ADR 0078 point 9). Never a prompt, an answer or a user id. */
+  /** The coach routes' outcome code, token counts and duration (ADR 0078 point 9). Never a prompt, an answer or a user id. */
   readonly outcome?: string;
   readonly input_tokens?: number;
   readonly output_tokens?: number;
@@ -154,7 +152,7 @@ export interface LogEntry {
   readonly answer_rule?: string;
   readonly model_failure?: string;
   readonly spend_warning?: true;
-  /** On a 500 only: a short hash of the error class and the first frames of its stack, paths stripped (M19-T25). Never a message. */
+  /** On a 500 only: a short hash of the error class and the first frames of its stack, paths stripped. Never a message. */
   readonly fingerprint?: string;
 }
 
@@ -165,32 +163,32 @@ export interface ApiDependencies {
   /** The Open Food Facts client and the daily cap. Absent: the lookup answers from the cache only, else 503. */
   readonly openFoodFacts?: OpenFoodFactsLookupConfig;
   /**
-   * The CoffeeDB lookup and the kept records (M7-T22, M7-T23, M7-T13). Absent:
+   * The CoffeeDB lookup and the kept records. Absent:
    * as lookups off (the pick flow answers not_available, an empty page or 404);
    * a bean read of a bean from a catalogue coffee then answers 200 with the
    * bean as stored. With the kept records but no lookup: the kept name.
    */
   readonly coffeeDb?: CoffeeDbDependencies;
-  /** "New today" (M7-T100): GET /catalogue_daily. Absent: the route answers 503, as with the feature off. */
+  /** "New today": GET /catalogue_daily. Absent: the route answers 503, as with the feature off. */
   readonly daily?: DailyService;
-  /** The Highlight flags and the account's daily report count (M7-T146): PUT .../look_result. Absent: the route answers 404 after the entitlement check. */
+  /** The Highlight flags and the account's daily report count: PUT .../look_result. Absent: the route answers 404 after the entitlement check. */
   readonly lookReports?: LookResultStore;
-  /** The look reports per account and UTC day (LOOK_REPORT_DAILY_CAP, M7-T156). Absent: the contract's 30. */
+  /** The look reports per account and UTC day (LOOK_REPORT_DAILY_CAP). Absent: the contract's 30. */
   readonly lookReportDailyCap?: number;
   /** The catalogue image store in the photo bucket; absent without a usable PHOTO_BUCKET (no copies, GET is 404). */
   readonly catalogueImages?: CatalogueImageStore;
-  /** The picture service of CoffeeDB coffees (M7-T93): the switch, the way back, the bucket and the fetch. Absent: pictures are off (the route is 404). */
+  /** The picture service of CoffeeDB coffees: the switch, the way back, the bucket and the fetch. Absent: pictures are off (the route is 404). */
   readonly pictures?: PictureService;
-  /** The published tutorials and their switch (M10-T15; ADR 0092). Absent: GET /tutorials answers `available: false`. */
+  /** The published tutorials and their switch (ADR 0092). Absent: GET /tutorials answers `available: false`. */
   readonly tutorials?: TutorialsDependencies;
   /**
-   * The AI coach (M15-T7; ADR 0078): its configuration, switch, counters and model. Absent (the API function: the gateway
-   * sends the coach routes to the coach function, M15-T8): POST /coach/explanations answers not_available and GET
+   * The AI coach (ADR 0078): its configuration, switch, counters and model. Absent (the API function: the gateway
+   * sends the coach routes to the coach function): POST /coach/explanations answers not_available and GET
    * /coach/status 500.
    */
   readonly coach?: CoachDependencies;
   /**
-   * The coach's session records (M15-T19; ADR 0078 addendum section 7): deleted when a PUT /profile sets
+   * The coach's session records (ADR 0078 addendum section 7): deleted when a PUT /profile sets
    * `consent.coach_review` to false and on DELETE /account. Required: an unwired store would silently skip a deletion.
    */
   readonly coachReview: CoachReviewRecords;
@@ -202,18 +200,18 @@ export interface ApiDependencies {
   readonly feedback?: FeedbackConfig;
   /** The one read path of aggregate data (AggregateRepository); absent, the community route answers 500. */
   readonly aggregates?: CommunityReader & RankingReader & TopRecipesReader;
-  /** The placement counters (M4-T16): the registry read and the counter write; absent, the route answers 500. */
+  /** The placement counters: the registry read and the counter write; absent, the route answers 500. */
   readonly placements?: PlacementStore;
   /** The daily cap of POST /placement_events. Absent: the default; present with an undefined cap (a bad setting): the route is 503. */
   readonly placementConfig?: PlacementConfig;
-  /** The subscription writes (M4-T10); absent, both subscription routes answer 500. */
+  /** The subscription writes; absent, both subscription routes answer 500. */
   readonly subscriptions?: SubscriptionStore;
   /** The stage's accepted App Store environments and product map. Absent: the sandbox only and the placeholder products. */
   readonly subscriptionConfig?: SubscriptionConfig;
   readonly log?: (entry: LogEntry) => void;
-  /** The per-user write rate limit (M19-T28). Absent: off, the default in both stages; no counter is written. */
+  /** The per-user write rate limit. Absent: off, the default in both stages; no counter is written. */
   readonly writeRateLimit?: WriteRateLimit;
-  /** The audit writer (M4-T35). Absent: nothing is recorded. It never throws. */
+  /** The audit writer. Absent: nothing is recorded. It never throws. */
   readonly audit?: Audit;
   /** Receives the line of an audit step that could not be read (the writer logs its own failed writes); for tests. */
   readonly auditLog?: (line: string) => void;
@@ -224,7 +222,7 @@ export interface ApiDependencies {
 }
 
 
-// ---- audit records (M4-T35; ADR 0048 points 3, 4 and 7) ----
+// ---- audit records (ADR 0048 points 3, 4 and 7) ----
 // Written after the step ran, so they can neither gate nor change it; the writer
 // never throws. Without `deps.audit` nothing here reads or writes anything.
 
@@ -268,7 +266,7 @@ function defaultAuditLog(line: string): void {
   console.log(line);
 }
 
-/** The caller's profile, export and account deletion (M1-T6, ADR 0017). User-scoped. */
+/** The caller's profile, export and account deletion (ADR 0017). User-scoped. */
 const accountRoutes: RouteDef[] = [
   {
     method: 'GET',
@@ -298,7 +296,7 @@ const accountRoutes: RouteDef[] = [
       if (input === undefined) return BAD_REQUEST;
       const before = await consentBefore(deps, user, input);
       let outcome = await run(async () => json(200, await attempt(() => deps.store.putProfile(user, input), deps.retryDelayMs ?? jitteredDelay)));
-      // Switching the coach review off deletes the session records at once (ADR 0078 addendum section 7; M15-T19 owns the store).
+      // Switching the coach review off deletes the session records at once (ADR 0078 addendum section 7).
       if (outcome.result.statusCode === 200 && input.consent.coach_review === false) {
         try {
           await deps.coachReview.deleteAllOf(user);
@@ -454,7 +452,7 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
     }
 
     try {
-      // The write rate limit (M19-T28): one counter write per write request, only when switched on.
+      // The write rate limit: one counter write per write request, only when switched on.
       if (route.rateLimited === true && deps.writeRateLimit !== undefined) {
         const now = (deps.now ?? defaultNow)();
         const within = await countWrite(deps.writeRateLimit, user, log, requestId, route.operation);
@@ -463,7 +461,7 @@ export function createApi(deps: ApiDependencies): (event: ApiEvent) => Promise<A
           return done(route.operation, { result: { ...result, headers: { ...result.headers, 'retry-after': String(writeRateRetryAfter(now)) } }, error: 'WriteRateLimited' });
         }
       }
-      // The central paid check (M19-T18): once, before the handler, so before any data read.
+      // The central paid check: once, before the handler, so before any data read.
       let entitled = true;
       let bean: Bean | undefined;
       if (route.beforePaid !== undefined) {

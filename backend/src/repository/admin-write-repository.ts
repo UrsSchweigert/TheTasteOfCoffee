@@ -1,4 +1,4 @@
-// The operator's writes (M4-T37; ADR 0048 point 6, ADR 0051; contracts/admin.openapi.yaml).
+// The operator's writes (ADR 0048 point 6, ADR 0051; contracts/admin.openapi.yaml).
 // The only module that writes what the admin routes change, and the only one that
 // builds the keys of a confirmation, a closed decision and a stored threshold. It
 // shares nothing with the app's Repository.
@@ -24,7 +24,7 @@
 // an argument that the route took from the validated token; nothing here reads
 // an identity from anywhere else.
 //
-// Curated writes (M8-T10; ADR 0069): a maker, an entry draft, a publication and the
+// Curated writes (ADR 0069): a maker, an entry draft, a publication and the
 // rejection of a submission. Their plans (the items of the transaction, each
 // conditional on the state it read, and a fingerprint of that state) are built by
 // repository/curated-store.ts; the confirmation holds the fingerprint, an apply that
@@ -33,13 +33,13 @@
 // after it, every version; with photos to delete and no photo store configured the
 // write fails closed (500, nothing written).
 //
-// Confirming a `suggest_verify` proposal (M4-T41) verifies the bean: one transaction holds the spent
+// Confirming a `suggest_verify` proposal verifies the bean: one transaction holds the spent
 // confirmation, the closing marker of the proposal, the bean item rewritten as verified (conditional on
 // it still being unverified and unchanged since the dry run) and the audit record `verify`. The operator
 // attributes stay as they are, as Repository.verifyBean leaves them when it is given none; the bean
 // leaves the review queue.
 //
-// Not written here: brand links and contributors of the same contract (M7, M8-T12).
+// Not written here: brand links and contributors of the same contract (M7).
 import { ConditionalCheckFailedException, TransactionCanceledException } from '@aws-sdk/client-dynamodb';
 import { GetCommand, PutCommand, TransactWriteCommand } from '@aws-sdk/lib-dynamodb';
 import type { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
@@ -134,9 +134,9 @@ export interface AdminWriteRepositoryOptions {
   readonly tableName: string;
   /** Clock, for tests. */
   readonly now?: () => Date;
-  /** Deletes a decided submission's photos in S3 (M8-T10). Absent: a write that has photos to delete is not made. */
+  /** Deletes a decided submission's photos in S3. Absent: a write that has photos to delete is not made. */
   readonly photos?: ContributionPhotoDeleter | undefined;
-  /** Reads a contributor's photo and writes the promoted copy under `catalogue/` (M8-T11). Absent: a save that sets a picture is not made (500). */
+  /** Reads a contributor's photo and writes the promoted copy under `catalogue/`. Absent: a save that sets a picture is not made (500). */
   readonly pictures?: (AdminPhotoReader & CuratedPictureWriter) | undefined;
 }
 
@@ -519,7 +519,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     if (record === undefined) return { kind: 'not_found' };
     if (record.mode !== 'proposed' || record.actor === 'operator') return { kind: 'invalid' };
     if (decision.confirm) {
-      // A brand link is applied only by the brand route (ADR 0051). A verify verifies the bean (M4-T41).
+      // A brand link is applied only by the brand route (ADR 0051). A verify verifies the bean.
       if (record.decision_id === 'suggest_verify' && record.subject_kind === 'bean') {
         return (await this.#isClosed(record.audit_id)) ? { kind: 'closed' } : { kind: 'ok', record, target: undefined, verify: true };
       }
@@ -649,7 +649,7 @@ export class AdminWriteRepository implements AdminWriteStore {
     const done = await this.#commit([this.#spend(operator, binding, confirmationId), this.#close(record.audit_id, written.audit_id, await this.#expiryOf(record.audit_id)), ...this.#auditPuts(written)]);
     return done ? { kind: 'ok', auditId: written.audit_id } : { kind: 'refused' };
   }
-  // ---- curated makers, entries, publications and rejections (M8-T10; ADR 0069) ----
+  // ---- curated makers, entries, publications and rejections (ADR 0069) ----
 
   /** The dry run of a plan: its effect and a confirmation that holds its fingerprint. */
   async #dryPlan(operator: string, binding: Binding, plan: Plan): Promise<DryRunResult> {
