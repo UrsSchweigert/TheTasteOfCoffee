@@ -1532,9 +1532,10 @@ final class FailedWriteTests: XCTestCase {
         let clock = TestClock()
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
         let bean = try pendingScan(store)
-        // Only the save that turns the look-up into a question fails.
-        store.willSave = { [unowned store] in
-            if try store.outboxOperations().contains(where: { operation in operation.action == .awaitDescription }) {
+        // Only the save that turns the look-up into a question fails. The hook reads the context being saved: the
+        // engine's own, on its actor.
+        store.willSaveContext = { context in
+            if try context.fetch(FetchDescriptor<OutboxOperation>()).contains(where: { operation in operation.action == .awaitDescription }) {
                 throw WriteFailed()
             }
         }
@@ -1550,7 +1551,7 @@ final class FailedWriteTests: XCTestCase {
         XCTAssertTrue(try store.pendingBeanQuestions().isEmpty, "no question the store does not hold")
         XCTAssertEqual(try store.pendingBeanStates()[bean.localID], .lookingUp)
 
-        store.willSave = nil
+        store.willSaveContext = nil
         clock.advance(SyncBackoff().maximum + 1)
         let second = await engine.drain()
 

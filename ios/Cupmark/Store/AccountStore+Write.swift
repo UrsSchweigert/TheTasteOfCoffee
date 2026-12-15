@@ -606,7 +606,15 @@ extension AccountStore {
     ///
     /// What could not be put back is reported (`reportDiscardFault`); a relationship left as
     /// the failed save set it makes the store refuse later saves (ADR 0025 Addendum M2-T37).
+    ///
+    /// A sync store (`follower` set) puts nothing back: it drops its context and starts a new one
+    /// (`resetContext`, `Store/AccountStore+SyncContext.swift`), as a write apart drops its
+    /// throwaway context; the main context never saw its changes.
     func discardUnsavedChanges() {
+        if follower != nil {
+            resetContext()
+            return
+        }
         _ = discardUnsavedChangesReporting()
     }
 

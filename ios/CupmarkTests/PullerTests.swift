@@ -526,10 +526,19 @@ final class PullerTests: XCTestCase {
 
     // MARK: - SyncHost
 
-    private func makeHost(_ server: FakeSyncServer, tokens: FakeTokenProvider = FakeTokenProvider(), clock: TestClock = TestClock()) -> SyncHost {
+    private func makeHost(
+        _ server: FakeSyncServer,
+        tokens: FakeTokenProvider = FakeTokenProvider(),
+        clock: TestClock = TestClock(),
+        prepare: @escaping @MainActor @Sendable (AccountStore) throws -> Void = { _ in }
+    ) -> SyncHost {
         let client = server.client(tokens: tokens)
         return SyncHost(
-            makeStore: { _ in try AccountStore.inMemory() },
+            makeStore: { _ in
+                let store = try AccountStore.inMemory()
+                try prepare(store)
+                return store
+            },
             makeEngine: { _, store in SyncEngine(store: store, client: client) },
             makePuller: { _, store in Puller(store: store, client: client) },
             now: { clock.now },
@@ -552,12 +561,16 @@ final class PullerTests: XCTestCase {
     func testTheHostPullsAfterSignInOnceTheOutboxHasDrained() async throws {
         let server = try FakeSyncServer()
         server.backend.seed(recipe: id(500), try recipeValues(dose: 200))
-        let host = makeHost(server)
+        // The local write is in the store when the engine starts: the engine runs on its own actor, so a write made
+        // after the sign-in may come after its first, empty drain.
+        let local = try recipeValues(dose: 150)
+        let host = makeHost(server) { store in
+            try store.addRecipe { StoredRecipe(local) }
+        }
         defer { host.switchTo(nil) }
 
         host.switchTo(AccountID(subject: AuthFixtures.subject))
         let store = try XCTUnwrap(host.store)
-        try store.addRecipe { StoredRecipe(try recipeValues(dose: 150)) }
 
         try await waitUntil("first pull") { host.lastPull != nil }
 

@@ -150,6 +150,9 @@ final class SyncHost {
         guard next != account else {
             return
         }
+        // First: a sync step of the old account that ends after this saves nothing, no cursor
+        // and no data (`StoreShared.close`).
+        store?.shared.close()
         // While held nothing local is deleted before the deletion's 204 (ADR 0031): the screen
         // photos stay until the deletion removes the whole folder.
         if let previous = account, !held {
