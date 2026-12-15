@@ -99,12 +99,17 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(logs.Properties.RetentionInDays).toBe(14);
     });
 
-    it('has its own role with the boundary, names the switch parameter and can read exactly that one parameter', () => {
+    it('has its own role with the boundary; only tutorials-read names the switch parameter and can read exactly that one parameter', () => {
       expect(JSON.stringify(role.Properties.PermissionsBoundary)).toContain(':policy/CupmarkBoundary');
       const env = (fn.Properties.Environment as { Variables: Record<string, unknown> }).Variables;
-      expect(env.TUTORIALS_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/tutorials-enabled`);
       const reads = statements(role).filter((s) => list(s.Action).some((a) => a.startsWith('ssm:')));
-      expect(reads).toEqual([{ Sid: 'TutorialsSwitch', Effect: 'Allow', Action: 'ssm:GetParameter', Resource: parameterArn }]);
+      if (part === 'tutorials-read') {
+        expect(env.TUTORIALS_SWITCH_PARAMETER).toBe(`/cupmark/${stage}/tutorials-enabled`);
+        expect(reads).toEqual([{ Sid: 'TutorialsSwitch', Effect: 'Allow', Action: 'ssm:GetParameter', Resource: parameterArn }]);
+      } else {
+        expect(env.TUTORIALS_SWITCH_PARAMETER).toBeUndefined();
+        expect(reads).toEqual([]);
+      }
     });
 
     it('has no delete, no list and no wildcard resource on S3', () => {
@@ -129,14 +134,15 @@ describe.each(STAGES)('stage %s', (stage) => {
 
   describe('the admin function role', () => {
     const [, role] = one('AWS::IAM::Role', 'RoleName', `cupmark-${stage}-admin-tutorials`);
-    it('has exactly the tutorial items, the upload target and the tutorial photos', () => {
+    it('has exactly the tutorial items, the upload target and the tutorial photos, and no SSM action', () => {
       const withoutLogs = statements(role).filter((s) => s.Sid !== 'Logs');
-      expect(withoutLogs.map((s) => s.Sid)).toEqual(['Table', 'TutorialsSwitch', 'OperatorRawUploads', 'TutorialPhotos']);
-      const [table, , uploads, photos] = withoutLogs;
+      expect(withoutLogs.map((s) => s.Sid)).toEqual(['Table', 'OperatorRawUploads', 'TutorialPhotos']);
+      const [table, uploads, photos] = withoutLogs;
       expect(table?.Action).toEqual([...ADMIN_TUTORIALS_TABLE_ACTIONS]);
       expect(table?.Resource).toEqual(tableArn);
       expect(uploads).toMatchObject({ Effect: 'Allow', Action: ['s3:GetObject', 's3:PutObject'], Resource: objects('uploads/operator/') });
       expect(photos).toMatchObject({ Effect: 'Allow', Action: ['s3:GetObject', 's3:PutObject'], Resource: objects('tutorial/') });
+      expect(statements(role).flatMap((s) => list(s.Action)).filter((a) => a.startsWith('ssm:'))).toEqual([]);
       for (const s of withoutLogs) expect(list(s.Action).filter((a) => /scan|batch|list/i.test(a))).toEqual([]);
     });
   });
@@ -202,10 +208,10 @@ describe.each(STAGES)('stage %s', (stage) => {
       expect(params[0]?.[1].Properties.Tags).toMatchObject({ project: 'cupmark', stage });
     });
 
-    it('is readable by the two tutorial roles only', () => {
+    it('is readable by the tutorials-read role only', () => {
       for (const [, r] of ofType('AWS::IAM::Role')) {
         const mentions = JSON.stringify(r.Properties.Policies ?? []).includes('tutorials-enabled');
-        const isTutorialRole = [`cupmark-${stage}-admin-tutorials`, `cupmark-${stage}-tutorials-read`].includes(String(r.Properties.RoleName));
+        const isTutorialRole = r.Properties.RoleName === `cupmark-${stage}-tutorials-read`;
         expect(mentions, String(r.Properties.RoleName)).toBe(isTutorialRole);
       }
     });

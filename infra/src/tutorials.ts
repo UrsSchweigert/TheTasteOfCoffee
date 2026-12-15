@@ -10,8 +10,8 @@
 //   app API behind the app authorizer. Read only: GetItem on the table, GetObject on `tutorial/*`.
 //
 // The switch `/cupmark/<stage>/tutorials-enabled` is a standard (not secret) parameter, created OFF in
-// every stage; the lead turns it on by hand (value exactly `on`). Both functions may read it
-// (`ssm:GetParameter`, that one parameter), nothing else may. CloudFormation does not rewrite a
+// every stage; the lead turns it on by hand (value exactly `on`). Only tutorials-read may read it
+// (`ssm:GetParameter`, that one parameter); the admin routes work whatever it says (M19-T90). CloudFormation does not rewrite a
 // value a human changed while the template's value is unchanged, so a later deploy leaves it alone.
 //
 // No bucket, no CloudFront, no `sharp`, no new prefix lifecycle rule: `tutorial/` has none (kept
@@ -128,11 +128,9 @@ export class CupmarkAdminTutorials extends Construct {
         TABLE_NAME: data.table.tableName,
         OPERATOR_CLIENT_ID: props.operatorClientId,
         PHOTO_BUCKET: photos.bucketName,
-        TUTORIALS_SWITCH_PARAMETER: tutorialsSwitchParameter(stage),
       },
       statements: [
         new iam.PolicyStatement({ sid: 'Table', actions: [...ADMIN_TUTORIALS_TABLE_ACTIONS], resources: [data.table.tableArn] }),
-        switchReadStatement(this, stage),
         // The presigned POST is signed with this role; completion reads the raw upload. The 1-day lifecycle rule removes it.
         new iam.PolicyStatement({
           sid: 'OperatorRawUploads',
