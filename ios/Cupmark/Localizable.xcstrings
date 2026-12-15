@@ -22970,6 +22970,42 @@
           }
         }
       }
+    },
+    "whats_new.r39.line1" : {
+      "comment" : "What's new, line 1 of release 39 (M19-T61).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Kaffees und Brews sind schneller aktuell: Die App holt nur noch, was sich seit dem letzten Mal geändert hat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your coffees and brews update faster: the app now fetches only what changed since last time."
+          }
+        }
+      }
+    },
+    "whats_new.r39.line2" : {
+      "comment" : "What's new, line 2 of release 39 (M19-T64).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bricht beim Speichern die Verbindung ab, sendet die App es erneut, ohne etwas doppelt anzulegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the connection drops while saving, the app sends it again without making a duplicate."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

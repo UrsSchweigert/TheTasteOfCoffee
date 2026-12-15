@@ -511,7 +511,7 @@ final class MachineSettingsStoreTests: XCTestCase {
 
     // MARK: - Idempotent, and it survives the end of the app
 
-    func testAWheelBrewCreateWithoutAnAnswerIsAdoptedNotSentTwice() async throws {
+    func testAWheelBrewCreateWithoutAnAnswerIsAnsweredByItsKeyNotStoredTwice() async throws {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let entry = try syncedShelfEntry(store, server)
@@ -536,7 +536,8 @@ final class MachineSettingsStoreTests: XCTestCase {
         let second = await engine.drain()
 
         XCTAssertEqual(second, .idle)
-        XCTAssertEqual(server.log, ["POST /brews", "GET /brews"], "checked against the server's list, not sent again")
+        XCTAssertEqual(server.log, ["POST /brews", "POST /brews"], "sent again with its key (M19-T64), answered with the first brew")
+        XCTAssertEqual(Set(server.requests.map { request in request.header("Idempotency-Key") }).count, 1)
         XCTAssertEqual(backend.storedBrews.count, 1)
         XCTAssertEqual(backend.storedBrews.values.first?.parameters, parameters)
         XCTAssertNotNil(brew.serverID)
@@ -547,7 +548,7 @@ final class MachineSettingsStoreTests: XCTestCase {
         // Draining again, and pulling, sends and changes nothing more.
         let third = await engine.drain()
         XCTAssertEqual(third, .idle)
-        XCTAssertEqual(server.log.filter { line in line.hasPrefix("POST") || line.hasPrefix("PUT") }.count, 1)
+        XCTAssertEqual(server.log.filter { line in line.hasPrefix("POST") || line.hasPrefix("PUT") }.count, 2)
         let report = try await pull(store, server)
         XCTAssertEqual(report.updated, 0)
         XCTAssertEqual(report.inserted, 0)
@@ -584,7 +585,7 @@ final class MachineSettingsStoreTests: XCTestCase {
         let result = await engine(reopened, server).engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(server.log, ["GET /brews", "POST /brews", "POST /recipes"], "checked first, then sent once")
+        XCTAssertEqual(server.log, ["POST /brews", "POST /recipes"], "sent once, with a key (M19-T64)")
         XCTAssertEqual(server.backend.storedBrews.values.map(\.parameters), [parameters])
         XCTAssertEqual(server.backend.storedRecipes.values.map(\.parameters), [parameters])
         XCTAssertTrue(try reopened.outboxOperations().isEmpty)

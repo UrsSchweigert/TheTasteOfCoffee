@@ -11078,10 +11078,10 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Contract 0.41.0 (ADR 0101) names the shapes: query `updated_since`, response `sync_cursor`, `deleted_ids` (at most 100 a page), `full_resync`; the page cursor `next_cursor` is unchanged. Also drop `rateLimited` from the `postFeedback` route (M19-T89 option b) so its 429 means the daily limit only, with a router test; this must be done before the write rate limit (M19-T28) is switched on in any stage. An incremental pull returns only the caller's own changes (a curator publish is not one); the cursor is signed for its route (another list's cursor is 400).
 
 ### M19-T61 iOS: incremental pull with the cursor
-- status: todo
+- status: needs-mac-verification (unit tests and the smoke set passed on the Mac simulator; device check against dev left: a second pull sends `updated_since`, a delete on another device arrives. Cursor per list in `StoredSyncCursor` (local schema 13, migration test), full read without a cursor, daily, after `full_resync` or a refused cursor; cursors removed when the account is left; docs/05 "App (M19-T61, M19-T64)", ADR 0025 addendum. Done in one branch with M19-T64 at the lead's request, before M19-T66)
 - owner: ios-engineer
 - batch: q-sync-2 (T61 alone: it changes sync)
-- depends: M19-T60, M19-T66
+- depends: M19-T60, M19-T66 (M19-T66 waived by the lead on 2026-12-15: T61 and T64 were built before it, in one branch)
 - needs: owner decision to use Opus (recommended: Opus; store and sync change)
 - implements: assessment C1 (`Puller.swift`, `SyncHost.swift`; the merge fetches every local entity)
 - acceptance:
@@ -11109,7 +11109,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Contract 0.41.0 (ADR 0101): header `Idempotency-Key` (UUID), 200 on a same-body repeat (the contract documents 201 as the one 2xx), 409 on another body; allow the header in the API's CORS settings if CORS is configured.
 
 ### M19-T64 iOS: use the key instead of list-and-match
-- status: todo
+- status: needs-mac-verification (unit tests and the smoke set passed on the Mac simulator; device check against dev left: a create repeated after a lost answer makes no duplicate. `OutboxOperation.idempotencyKey` (local schema 13) made at the first send and kept; a repeat sends the same key and the body sent then; list-and-match removed; the four creates accept 200 (`APIClient.isSuccess`, generated file untouched))
 - owner: ios-engineer
 - batch: q-sync-2 (alone: sync)
 - depends: M19-T63, M19-T61
@@ -11128,7 +11128,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: assessment C4 (`ios/Cupmark/Store/AccountStore+Write.swift`, 1,083 lines: restores each attribute because `ModelContext.rollback()` does not)
 - acceptance:
   - For every write family of the file (the task lists them) there is a unit test that makes the write fail halfway and asserts every attribute and relationship is as before; the tests pass on the current code and become the safety net of the next tasks. No production code changes.
-
+  - Also pin the write families added by M19-T61 and M19-T64: the staging of `StoredSyncCursor` (in the pull's merge, `clearSyncCursors`, and the cursor removal in a sync-issues discard) and `OutboxOperation.idempotencyKey` (set by the engine's first send of a create).
 ### M19-T66 iOS: writes in a throwaway context, first half of the families
 - status: todo
 - owner: ios-engineer

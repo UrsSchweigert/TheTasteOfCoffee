@@ -7,7 +7,7 @@ import XCTest
 final class AccountStoreTests: XCTestCase {
     // MARK: - Schema
 
-    func testTheSchemaIsAtVersion11WithLightweightStagesFromVersions1To10() {
+    func testTheSchemaIsAtVersion13WithLightweightStagesFromVersions1To12() {
         XCTAssertEqual(CupmarkSchemaV1.versionIdentifier, Schema.Version(1, 0, 0))
         XCTAssertEqual(CupmarkSchemaV2.versionIdentifier, Schema.Version(2, 0, 0))
         XCTAssertEqual(CupmarkSchemaV3.versionIdentifier, Schema.Version(3, 0, 0))
@@ -20,14 +20,15 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(CupmarkSchemaV10.versionIdentifier, Schema.Version(10, 0, 0))
         XCTAssertEqual(CupmarkSchemaV11.versionIdentifier, Schema.Version(11, 0, 0))
         XCTAssertEqual(CupmarkSchemaV12.versionIdentifier, Schema.Version(12, 0, 0))
-        XCTAssertEqual(CupmarkMigrationPlan.schemas.count, 12)
+        XCTAssertEqual(CupmarkSchemaV13.versionIdentifier, Schema.Version(13, 0, 0))
+        XCTAssertEqual(CupmarkMigrationPlan.schemas.count, 13)
         XCTAssertTrue(CupmarkMigrationPlan.schemas.first == CupmarkSchemaV1.self)
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.last == CupmarkSchemaV12.self)
-        XCTAssertEqual(CupmarkMigrationPlan.stages.count, 11)
+        XCTAssertTrue(CupmarkMigrationPlan.schemas.last == CupmarkSchemaV13.self)
+        XCTAssertEqual(CupmarkMigrationPlan.stages.count, 12)
         // The app opens stores with the newest version's entities.
         XCTAssertEqual(
             Set(AccountStore.schema.entities.map(\.name)),
-            Set(CupmarkSchemaV12.models.map { model in String(describing: model) })
+            Set(CupmarkSchemaV13.models.map { model in String(describing: model) })
         )
         let names = Set(CupmarkSchemaV1.models.map { model in String(describing: model) })
         // `OutboxOperation` joined version 1 before any release (M2-T16, ADR 0025).
@@ -72,9 +73,16 @@ final class AccountStoreTests: XCTestCase {
         XCTAssertEqual(eleventh, tenth)
         XCTAssertEqual(CupmarkSchemaV11.models.count, CupmarkSchemaV10.models.count)
         // Version 12 (M7-T144, ADR 0091) keeps every model of version 11 and adds the local-only mark.
-        let current = Set(CupmarkSchemaV12.models.map { model in String(describing: model) })
-        XCTAssertEqual(current, eleventh.union(["LocalOnlyMark"]))
+        let twelfth = Set(CupmarkSchemaV12.models.map { model in String(describing: model) })
+        XCTAssertEqual(twelfth, eleventh.union(["LocalOnlyMark"]))
         XCTAssertEqual(CupmarkSchemaV12.models.count, CupmarkSchemaV11.models.count + 1)
+        // Version 13 (M19-T61, M19-T64, ADR 0101) keeps every model of version 12 and adds the sync cursor; the outbox
+        // gains its idempotency key.
+        let current = Set(CupmarkSchemaV13.models.map { model in String(describing: model) })
+        XCTAssertEqual(current, twelfth.union(["StoredSyncCursor"]))
+        XCTAssertEqual(CupmarkSchemaV13.models.count, CupmarkSchemaV12.models.count + 1)
+        let outbox = AccountStore.schema.entities.first { entity in entity.name == "OutboxOperation" }
+        XCTAssertTrue(outbox?.attributes.contains { attribute in attribute.name == "idempotencyKey" } ?? false)
         let bean = AccountStore.schema.entities.first { entity in entity.name == "StoredBean" }
         let beanAttributes = Set(bean?.attributes.map(\.name) ?? [])
         XCTAssertTrue(beanAttributes.isSuperset(of: ["catalogueCoffeeID", "catalogueCoffeeName", "catalogueCoffeeURL"]))
@@ -250,7 +258,7 @@ final class AccountStoreTests: XCTestCase {
     func testOnlyBeansShelfEntriesBrewsAndRecipesCanBeDeleted() {
         // `markDeleted` takes `LocalDeletable` models only, so the profile does not compile
         // as an argument. This pins the list of conforming models.
-        let deletable = CupmarkSchemaV12.models
+        let deletable = CupmarkSchemaV13.models
             .filter { model in model is any LocalDeletable.Type }
             .map { model in String(describing: model) }
         XCTAssertEqual(Set(deletable), ["StoredBean", "StoredShelfEntry", "StoredBrew", "StoredRecipe"])

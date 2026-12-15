@@ -25,7 +25,9 @@ import SwiftData
 // (M2-T128, ADR 0058) adds `OwnBagText`; version 10 (M7-T26, ADR 0067) the catalogue coffee of a
 // bean (`catalogueCoffeeID`, `catalogueCoffeeName`, `catalogueCoffeeURL`); version 11 (M9-T4,
 // ADR 0071) the two machine wheels of brews and recipes (`machineStrengthID`, `machineAmountID`); version 12
-// (M7-T144, ADR 0091) adds `LocalOnlyMark`, a flag on an item that never goes to the server.
+// (M7-T144, ADR 0091) adds `LocalOnlyMark`, a flag on an item that never goes to the server. Version 13 (M19-T61,
+// M19-T64, ADR 0101) adds the outbox's idempotency key and `StoredSyncCursor`, the change cursor of a list; the cursor is
+// not an item, so the sync rules above do not apply to it.
 //
 // `OutboxOperation` (M2-T16, ADR 0025) joined version 1 before any release: no store with
 // the shorter model list exists outside development, so no migration stage is needed.
@@ -327,8 +329,9 @@ enum CupmarkSchemaV1: VersionedSchema {
         /// Not sent again before this moment (backoff).
         var nextAttemptAt: Date = Date.distantPast
         /// True once the request may have reached the server without an answer that says
-        /// what happened. A create with this flag is checked against the server's list before
-        /// it is sent again (ADR 0025).
+        /// what happened. Version 1's rule (ADR 0025): a create with this flag was checked against
+        /// the server's list before it was sent again; since version 13 it is sent again with its
+        /// idempotency key (M19-T64).
         var sentWithoutAnswer: Bool = false
         /// The JSON body of the last send of a create, nil before. The check before a retry
         /// matches the server's items against it, not against the item's current values.
@@ -1982,6 +1985,80 @@ enum CupmarkSchemaV12: VersionedSchema {
     }
 }
 
+/// Version 13 of the local schema (M19-T61, M19-T64, ADR 0101): version 12's models, with two changes.
+/// - `OutboxOperation` gains `idempotencyKey`, the UUID sent as the `Idempotency-Key` header of a create; made once when
+///   the create is first sent and kept, so a repeat after a lost answer sends the same key (M19-T64). Optional, nil on
+///   every operation of an older store.
+/// - `StoredSyncCursor` is new: the change cursor of one list (`GET /shelf`, `/brews`, `/recipes`) and when that list
+///   was last pulled in full (M19-T61). It belongs to the account's store, so it goes with the store, and the host
+///   removes it when the account is left (`SyncHost.switchTo(_:)`).
+///
+/// An optional attribute and a new entity: a store written by version 12 migrates with one lightweight stage. No other
+/// model changes (none has a relationship to the outbox). The cursor model and its rules are in
+/// `Store/SyncCursorModel.swift`.
+enum CupmarkSchemaV13: VersionedSchema {
+    static var versionIdentifier: Schema.Version { Schema.Version(13, 0, 0) }
+
+    static var models: [any PersistentModel.Type] {
+        [
+            CupmarkSchemaV11.StoredBean.self, CupmarkSchemaV11.StoredShelfEntry.self, CupmarkSchemaV11.StoredBrew.self,
+            CupmarkSchemaV11.StoredRecipe.self, CupmarkSchemaV1.StoredProfile.self, OutboxOperation.self,
+            CupmarkSchemaV2.QueuedLabelPhoto.self, CupmarkSchemaV4.StoredBrewPhoto.self, CupmarkSchemaV8.PrivateNote.self,
+            CupmarkSchemaV9.OwnBagText.self, CupmarkSchemaV12.LocalOnlyMark.self, StoredSyncCursor.self,
+        ]
+    }
+
+    /// One local write that still has to reach the server (M2-T16, ADR 0025). Version 1's model and `idempotencyKey`.
+    @Model
+    final class OutboxOperation {
+        /// The order of the operations of this store: lower goes first. Not unique on
+        /// purpose; SwiftData would make a duplicate an upsert.
+        var sequence: Int = 0
+        /// An `OutboxResource` raw value.
+        var resourceRaw: String = ""
+        /// An `OutboxAction` raw value.
+        var actionRaw: String = ""
+        /// The `localID` of the item.
+        var localID: UUID = UUID()
+        var createdAt: Date = Date.now
+        /// How often it was sent. Counted before each send.
+        var attemptCount: Int = 0
+        /// Not sent again before this moment (backoff).
+        var nextAttemptAt: Date = Date.distantPast
+        /// True once the request may have reached the server without an answer that says
+        /// what happened. A create with this flag is sent again with the same body and the same
+        /// `idempotencyKey` (M19-T64, ADR 0101), so the server answers the first result.
+        var sentWithoutAnswer: Bool = false
+        /// The JSON body of the last send of a create, nil before. A repeat after a lost answer
+        /// sends this body again, not the item's current values (an edit made since is queued as
+        /// an update behind the create), because the server answers 409 to the same key with
+        /// another body.
+        var sentBody: Data?
+        /// A parked operation failed for good and is never sent again; the item is flagged.
+        var parked: Bool = false
+        /// An `OutboxParkReason` raw value, nil unless parked.
+        var parkReasonRaw: String?
+        /// The `Idempotency-Key` of a create (a UUID in text form, ADR 0101), nil until the create is first sent and
+        /// for every other action. Never typed, never a user id, never shown.
+        var idempotencyKey: String?
+
+        init(sequence: Int, resourceRaw: String, actionRaw: String, localID: UUID, createdAt: Date = Date.now) {
+            self.sequence = sequence
+            self.resourceRaw = resourceRaw
+            self.actionRaw = actionRaw
+            self.localID = localID
+            self.createdAt = createdAt
+            self.attemptCount = 0
+            self.nextAttemptAt = Date.distantPast
+            self.sentWithoutAnswer = false
+            self.sentBody = nil
+            self.parked = false
+            self.parkReasonRaw = nil
+            self.idempotencyKey = nil
+        }
+    }
+}
+
 /// Migrations between local schema versions. A new version adds its schema to `schemas` and
 /// a `MigrationStage` here.
 enum CupmarkMigrationPlan: SchemaMigrationPlan {
@@ -1989,7 +2066,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
         [
             CupmarkSchemaV1.self, CupmarkSchemaV2.self, CupmarkSchemaV3.self, CupmarkSchemaV4.self, CupmarkSchemaV5.self,
             CupmarkSchemaV6.self, CupmarkSchemaV7.self, CupmarkSchemaV8.self, CupmarkSchemaV9.self, CupmarkSchemaV10.self,
-            CupmarkSchemaV11.self, CupmarkSchemaV12.self,
+            CupmarkSchemaV11.self, CupmarkSchemaV12.self, CupmarkSchemaV13.self,
         ]
     }
 
@@ -2004,7 +2081,8 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
     /// to one entity (`StoredBean.catalogueCoffeeID`, `catalogueCoffeeName`, `catalogueCoffeeURL`,
     /// nil): lightweight. Version 10 to 11 adds two optional attributes to two entities
     /// (`machineStrengthID` and `machineAmountID` of `StoredBrew` and `StoredRecipe`, nil): lightweight. Version 11 to 12
-    /// adds an entity (`LocalOnlyMark`) and changes none: lightweight.
+    /// adds an entity (`LocalOnlyMark`) and changes none: lightweight. Version 12 to 13 adds one optional attribute
+    /// (`OutboxOperation.idempotencyKey`, nil) and an entity (`StoredSyncCursor`): lightweight.
     static var stages: [MigrationStage] {
         [
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV1.self, toVersion: CupmarkSchemaV2.self),
@@ -2018,6 +2096,7 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV9.self, toVersion: CupmarkSchemaV10.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV10.self, toVersion: CupmarkSchemaV11.self),
             MigrationStage.lightweight(fromVersion: CupmarkSchemaV11.self, toVersion: CupmarkSchemaV12.self),
+            MigrationStage.lightweight(fromVersion: CupmarkSchemaV12.self, toVersion: CupmarkSchemaV13.self),
         ]
     }
 }
@@ -2035,15 +2114,17 @@ enum CupmarkMigrationPlan: SchemaMigrationPlan {
 // their relationships, so those three aliases move to it. Version 11 (M9-T4) changes `StoredBrew`
 // and `StoredRecipe` (the machine wheels) and lists `StoredBean` and `StoredShelfEntry` again for
 // their relationships, so those four aliases move to it. Version 12 (M7-T144) changes none of them and adds the
-// local-only mark, so only that alias is new.
+// local-only mark, so only that alias is new. Version 13 (M19-T61, M19-T64) changes `OutboxOperation` (the idempotency
+// key) and adds the sync cursor, so those two aliases move to it.
 typealias StoredBean = CupmarkSchemaV11.StoredBean
 typealias StoredShelfEntry = CupmarkSchemaV11.StoredShelfEntry
 typealias StoredBrew = CupmarkSchemaV11.StoredBrew
 typealias StoredRecipe = CupmarkSchemaV11.StoredRecipe
 typealias StoredProfile = CupmarkSchemaV1.StoredProfile
-typealias OutboxOperation = CupmarkSchemaV1.OutboxOperation
+typealias OutboxOperation = CupmarkSchemaV13.OutboxOperation
 typealias QueuedLabelPhoto = CupmarkSchemaV2.QueuedLabelPhoto
 typealias StoredBrewPhoto = CupmarkSchemaV4.StoredBrewPhoto
 typealias PrivateNote = CupmarkSchemaV8.PrivateNote
 typealias OwnBagText = CupmarkSchemaV9.OwnBagText
 typealias LocalOnlyMark = CupmarkSchemaV12.LocalOnlyMark
+typealias StoredSyncCursor = CupmarkSchemaV13.StoredSyncCursor

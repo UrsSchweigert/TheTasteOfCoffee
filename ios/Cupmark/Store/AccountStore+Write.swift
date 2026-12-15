@@ -1041,6 +1041,7 @@ extension OutboxOperation: SavedValuesRestorable {
             .attribute("sentBody", \.sentBody),
             .attribute("parked", \.parked),
             .attribute("parkReasonRaw", \.parkReasonRaw),
+            .attribute("idempotencyKey", \.idempotencyKey),
         ]
     }
 }

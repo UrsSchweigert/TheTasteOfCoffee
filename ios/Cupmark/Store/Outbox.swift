@@ -400,6 +400,59 @@ extension AccountStore {
         descriptor.fetchLimit = 1
         return try context.fetch(descriptor).first
     }
+
+    // MARK: - Items by a set of server ids (the pull's merge, M19-T61)
+
+    // nil reads every item of the model, removed ones included; a set reads the items whose server id is in it. An
+    // incremental pull reads only the items its answer names.
+
+    func beans(serverIDs: Set<String>?) throws -> [StoredBean] {
+        guard let serverIDs else {
+            return try context.fetch(FetchDescriptor<StoredBean>())
+        }
+        // Optional elements, so the predicate compares the optional column as it is (SQL `IN`); a `??` is not
+        // translated to SQL.
+        let ids: [String?] = serverIDs.map { id in id }
+        return ids.isEmpty ? [] : try context.fetch(FetchDescriptor<StoredBean>(
+            predicate: #Predicate<StoredBean> { bean in ids.contains(bean.serverID) }
+        ))
+    }
+
+    func shelfEntries(serverIDs: Set<String>?) throws -> [StoredShelfEntry] {
+        guard let serverIDs else {
+            return try context.fetch(FetchDescriptor<StoredShelfEntry>())
+        }
+        // Optional elements, so the predicate compares the optional column as it is (SQL `IN`); a `??` is not
+        // translated to SQL.
+        let ids: [String?] = serverIDs.map { id in id }
+        return ids.isEmpty ? [] : try context.fetch(FetchDescriptor<StoredShelfEntry>(
+            predicate: #Predicate<StoredShelfEntry> { entry in ids.contains(entry.serverID) }
+        ))
+    }
+
+    func brews(serverIDs: Set<String>?) throws -> [StoredBrew] {
+        guard let serverIDs else {
+            return try context.fetch(FetchDescriptor<StoredBrew>())
+        }
+        // Optional elements, so the predicate compares the optional column as it is (SQL `IN`); a `??` is not
+        // translated to SQL.
+        let ids: [String?] = serverIDs.map { id in id }
+        return ids.isEmpty ? [] : try context.fetch(FetchDescriptor<StoredBrew>(
+            predicate: #Predicate<StoredBrew> { brew in ids.contains(brew.serverID) }
+        ))
+    }
+
+    func recipes(serverIDs: Set<String>?) throws -> [StoredRecipe] {
+        guard let serverIDs else {
+            return try context.fetch(FetchDescriptor<StoredRecipe>())
+        }
+        // Optional elements, so the predicate compares the optional column as it is (SQL `IN`); a `??` is not
+        // translated to SQL.
+        let ids: [String?] = serverIDs.map { id in id }
+        return ids.isEmpty ? [] : try context.fetch(FetchDescriptor<StoredRecipe>(
+            predicate: #Predicate<StoredRecipe> { recipe in ids.contains(recipe.serverID) }
+        ))
+    }
 }
 
 /// The unparked creates of beans and shelf entries, and the beans that wait, read once per
