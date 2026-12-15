@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.40.0
+  version: 0.41.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -59,7 +59,13 @@ info:
     and gets the overall_only answer), getBeanTopRecipes, listRankings, getCatalogueDaily,
     putCatalogueCoffeeLookResult, postCoachExplanation and getCoachStatus. Since 0.39.0 (M19-T19) every
     free-text string of this file is listed in contracts/free-text-exceptions.json; no field changed. Since 0.40.0
-    (M19-T87) postPlacementEvents lists a 503 with no body; no field changed. Rules
+    (M19-T87) postPlacementEvents lists a 503 with no body; no field changed. Since 0.41.0 (M19-T59, M19-T62,
+    M19-T89, ADR 0101) everything is optional and new: GET /shelf, /brews and /recipes accept updated_since and
+    answer sync_cursor, deleted_ids and full_resync (a change cursor; the sync cursor is a separate field from
+    the page cursor next_cursor on purpose); the four create routes (createBean, createShelfEntry, createBrew,
+    createRecipe) accept an Idempotency-Key header (a UUID the app generates, never typed, not a user id); the
+    shared 429 documents an optional Retry-After header; postFeedback's 429 always means the daily limit. A
+    client that sends none of the new inputs gets exactly the old behaviour. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -130,6 +136,8 @@ paths:
     post:
       operationId: createBean
       summary: Create an unverified catalogue entry from pick lists, a confirmed Open Food Facts hit or a picked catalogue coffee.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
         required: true
         content:
@@ -138,7 +146,12 @@ paths:
               $ref: '#/components/schemas/BeanCreate'
       responses:
         '201':
-          description: The new unverified bean.
+          description: >-
+            The new unverified bean. With an Idempotency-Key repeated with the same body (ADR
+            0101) the answer is 200, not 201, with the first result in the
+            same shape, and nothing is created (the one 2xx of the route in
+            this document). The current app accepts only 201 and is changed to
+            accept 200 as well in M19-T64.
           content:
             application/json:
               schema:
@@ -159,7 +172,8 @@ paths:
             open_food_facts_confirmed is set but the server holds no Open Food
             Facts hit for the barcode (look it up with GET
             /barcodes/{barcode}/open_food_facts first), or the catalogue coffee
-            already has a bean. There is no body, so the answer names nothing:
+            already has a bean, or (ADR 0101) the Idempotency-Key was used
+            before for a different body. There is no body, so the answer names nothing:
             for a catalogue coffee, read GET
             /catalogue_coffees/{catalogue_coffee_id} again and use its bean_id.
         '429':
@@ -1274,6 +1288,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/CursorQuery'
         - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/UpdatedSinceQuery'
       responses:
         '200':
           description: One page of shelf entries.
@@ -1290,6 +1305,8 @@ paths:
     post:
       operationId: createShelfEntry
       summary: Put a purchase on the caller's shelf.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
         required: true
         content:
@@ -1298,7 +1315,12 @@ paths:
               $ref: '#/components/schemas/ShelfEntryInput'
       responses:
         '201':
-          description: The new shelf entry.
+          description: >-
+            The new shelf entry. With an Idempotency-Key repeated with the same body (ADR
+            0101) the answer is 200, not 201, with the first result in the
+            same shape, and nothing is created (the one 2xx of the route in
+            this document). The current app accepts only 201 and is changed to
+            accept 200 as well in M19-T64.
           content:
             application/json:
               schema:
@@ -1309,6 +1331,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: The bean does not exist or was rejected.
+        '409':
+          description: >-
+            The Idempotency-Key was used before for a different body (ADR
+            0101). Nothing was created. No body.
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -1392,6 +1418,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/CursorQuery'
         - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/UpdatedSinceQuery'
       responses:
         '200':
           description: One page of brews.
@@ -1408,6 +1435,8 @@ paths:
     post:
       operationId: createBrew
       summary: Log a brew, optionally with its rating.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
         required: true
         content:
@@ -1416,7 +1445,12 @@ paths:
               $ref: '#/components/schemas/BrewInput'
       responses:
         '201':
-          description: The new brew.
+          description: >-
+            The new brew. With an Idempotency-Key repeated with the same body (ADR
+            0101) the answer is 200, not 201, with the first result in the
+            same shape, and nothing is created (the one 2xx of the route in
+            this document). The current app accepts only 201 and is changed to
+            accept 200 as well in M19-T64.
           content:
             application/json:
               schema:
@@ -1427,6 +1461,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           description: The shelf entry does not exist.
+        '409':
+          description: >-
+            The Idempotency-Key was used before for a different body (ADR
+            0101). Nothing was created. No body.
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -1498,6 +1536,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/CursorQuery'
         - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/UpdatedSinceQuery'
       responses:
         '200':
           description: One page of recipes.
@@ -1514,6 +1553,8 @@ paths:
     post:
       operationId: createRecipe
       summary: Save a parameter set as a recipe.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
       requestBody:
         required: true
         content:
@@ -1522,7 +1563,12 @@ paths:
               $ref: '#/components/schemas/RecipeInput'
       responses:
         '201':
-          description: The new recipe.
+          description: >-
+            The new recipe. With an Idempotency-Key repeated with the same body (ADR
+            0101) the answer is 200, not 201, with the first result in the
+            same shape, and nothing is created (the one 2xx of the route in
+            this document). The current app accepts only 201 and is changed to
+            accept 200 as well in M19-T64.
           content:
             application/json:
               schema:
@@ -1531,6 +1577,10 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: >-
+            The Idempotency-Key was used before for a different body (ADR
+            0101). Nothing was created. No body.
         '429':
           $ref: '#/components/responses/TooManyRequests'
 
@@ -2150,14 +2200,25 @@ components:
         routes (GET /beans/{bean_id}, GET /barcodes/{barcode}) the bean is not
         in the catalogue. A rejected bean counts as not found everywhere.
     TooManyRequests:
-      description: Throttled.
+      description: >-
+        Throttled, or the write rate limit (a minute, ADR 0100 and docs/05) is
+        reached. No body. `Retry-After`, when present, is the whole seconds to
+        wait (1 to 60); the throttle of the API stage may omit it.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfterShort'
     CatalogueTooManyRequests:
       description: >-
         The caller's own limit: throttled, or the caller's daily cap of
         CoffeeDB lookups (ADR 0067, addendum of 2026-12-06) is used up. Only
         lookups the server really sends to CoffeeDB count; answers from its
         cache do not. No body. CoffeeDB's own limit, or the shared budget of
-        all callers, is 503 (CoffeeDbUnavailable), never 429.
+        all callers, is 503 (CoffeeDbUnavailable), never 429. `Retry-After`,
+        when present, is the whole seconds to wait (1 to 60) when the write
+        rate limit or the throttle answers; it may be omitted.
+      headers:
+        Retry-After:
+          $ref: '#/components/headers/RetryAfterShort'
     CoffeeDbUnavailable:
       description: >-
         CoffeeDB could not be asked: it is down, it did not answer within the
@@ -2170,10 +2231,14 @@ components:
         Lookups that are off or not set up are not 503 (see each route).
     FeedbackTooManyRequests:
       description: >-
-        The per-user daily feedback limit is reached (ADR 0043), or the route
-        is throttled. No body. `Retry-After` is the whole seconds until the
-        limit resets (the next UTC midnight); a client that does not read it
-        waits for the next day.
+        The per-user daily feedback limit is reached (ADR 0043). No body.
+        `Retry-After` is the whole seconds until the limit resets (the next
+        UTC midnight); a client that does not read it waits for the next day.
+        Since 0.41.0 (M19-T89, ADR 0101) this 429 always means the daily
+        limit: POST /feedback is not under the per-minute write rate limit, so
+        no per-minute 429 with a short `Retry-After` can come from it. A 429
+        without `Retry-After` is the stage throttle and means "try again
+        soon", not the daily limit.
       headers:
         Retry-After:
           description: Whole seconds until the daily limit resets (RFC 9110), rounded up and clamped to 1..86400, never 0. Optional; the throttle answer may omit it.
@@ -2244,6 +2309,13 @@ components:
         type: string
         maxLength: 16
         pattern: '^(private, )?no-store$'
+    RetryAfterShort:
+      description: Whole seconds to wait before the next try (RFC 9110), 1 to 60. Optional (M19-T89).
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 60
     TutorialETag:
       description: The global tutorial revision in quotes, for example "12". Sent on 200 and 304 of GET /tutorials.
       required: true
@@ -2336,6 +2408,43 @@ components:
       required: false
       schema:
         $ref: '#/components/schemas/Cursor'
+    UpdatedSinceQuery:
+      name: updated_since
+      in: query
+      required: false
+      description: >-
+        Change cursor (ADR 0101): the sync_cursor of an earlier answer of the
+        same route. The answer then holds only the items created or changed
+        after it, and the ids deleted after it. Omitted: the whole list as
+        before. The server rejects (400) a value it did not issue, and a
+        cursor of another list (the cursor is signed for its route: one from
+        /shelf sent to /brews is 400). Not the page cursor `cursor`; both may
+        be sent together. An incremental pull returns only changes to the
+        caller's own data; a curator's publish or unpublish is not a change
+        of a shelf entry, so the `curated_revision` joined to shelf entries
+        (ADR 0069 point 7) is refreshed only by a full pull (no updated_since).
+        The app therefore pulls in full at least once a day, on first start
+        and after full_resync (ADR 0101).
+      schema:
+        $ref: '#/components/schemas/SyncCursor'
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: >-
+        Optional (ADR 0101). A UUID the app generates once per create and
+        sends again unchanged when it repeats the same create (for example
+        after a lost answer). Never typed by a person and never a user id; the
+        user is always the token's subject. The key counts per user and per
+        route for 24 hours. The server compares the parsed body, not the
+        bytes. The same key with the same body returns the first result with
+        200 (not 201) and creates nothing; the same key with a different body
+        is 409 and creates nothing. On createBean that 409 cannot be told
+        apart from its other 409s (no body); that is accepted. After 24 hours the key is
+        forgotten and the request creates again. Without the header the route
+        behaves as before.
+      schema:
+        $ref: '#/components/schemas/IdempotencyKey'
     LimitQuery:
       name: limit
       in: query
@@ -2396,6 +2505,19 @@ components:
         rejects any cursor it did not issue (implemented in M1-T5).
       type: string
       pattern: '^[A-Za-z0-9_-]{1,512}$'
+
+    SyncCursor:
+      description: >-
+        Opaque change cursor (ADR 0101), made and signed by the server like
+        Cursor, rejected (400) when the server did not issue it. Kept by the
+        app per resource and removed with the account's data.
+      type: string
+      pattern: '^[A-Za-z0-9_-]{1,512}$'
+
+    IdempotencyKey:
+      description: A UUID in text form (8-4-4-4-12 hex digits), generated by the app for one create. Not an id of any record and not a user id.
+      type: string
+      pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
     CalendarDate:
       type: string
@@ -3830,6 +3952,13 @@ components:
           $ref: '#/components/schemas/CuratedRevision'
 
     ShelfEntryPage:
+      description: >-
+        One page of shelf entries. With updated_since only the caller's own
+        changes are returned; the joined curated_revision of an entry changes
+        when a curator publishes or unpublishes, which is not a change of the
+        entry, so it is refreshed by a full pull (without updated_since),
+        which the app makes at least once a day, on first start and after
+        full_resync (ADR 0101, ADR 0069 point 7).
       type: object
       additionalProperties: false
       required: [items]
@@ -3841,6 +3970,31 @@ components:
             $ref: '#/components/schemas/ShelfEntry'
         next_cursor:
           $ref: '#/components/schemas/Cursor'
+        sync_cursor:
+          description: >-
+            The change cursor to send as updated_since next time (ADR 0101),
+            on the same route only (it is signed for its route).
+            The same on every page of one pull; the app keeps the one of the
+            last page, the page without next_cursor. Absent when full_resync
+            is true. Optional: an older server sends none.
+          $ref: '#/components/schemas/SyncCursor'
+        deleted_ids:
+          description: >-
+            Only when updated_since was sent: ids of items of this list that
+            were deleted after the cursor. At most 100 a page; a page may hold
+            only deleted ids, and next_cursor says whether more follow.
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+        full_resync:
+          description: >-
+            Only when updated_since was sent and the cursor is older than the
+            deletion log reaches (ADR 0101). The page is then empty, with no
+            next_cursor and no sync_cursor; the app pulls again without
+            updated_since and replaces its copy.
+          type: boolean
 
     # ---- Brew and rating (F2, F3) ----
 
@@ -4006,6 +4160,31 @@ components:
             $ref: '#/components/schemas/Brew'
         next_cursor:
           $ref: '#/components/schemas/Cursor'
+        sync_cursor:
+          description: >-
+            The change cursor to send as updated_since next time (ADR 0101),
+            on the same route only (it is signed for its route).
+            The same on every page of one pull; the app keeps the one of the
+            last page, the page without next_cursor. Absent when full_resync
+            is true. Optional: an older server sends none.
+          $ref: '#/components/schemas/SyncCursor'
+        deleted_ids:
+          description: >-
+            Only when updated_since was sent: ids of items of this list that
+            were deleted after the cursor. At most 100 a page; a page may hold
+            only deleted ids, and next_cursor says whether more follow.
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+        full_resync:
+          description: >-
+            Only when updated_since was sent and the cursor is older than the
+            deletion log reaches (ADR 0101). The page is then empty, with no
+            next_cursor and no sync_cursor; the app pulls again without
+            updated_since and replaces its copy.
+          type: boolean
 
     # ---- Recipe ----
 
@@ -4041,6 +4220,31 @@ components:
             $ref: '#/components/schemas/Recipe'
         next_cursor:
           $ref: '#/components/schemas/Cursor'
+        sync_cursor:
+          description: >-
+            The change cursor to send as updated_since next time (ADR 0101),
+            on the same route only (it is signed for its route).
+            The same on every page of one pull; the app keeps the one of the
+            last page, the page without next_cursor. Absent when full_resync
+            is true. Optional: an older server sends none.
+          $ref: '#/components/schemas/SyncCursor'
+        deleted_ids:
+          description: >-
+            Only when updated_since was sent: ids of items of this list that
+            were deleted after the cursor. At most 100 a page; a page may hold
+            only deleted ids, and next_cursor says whether more follow.
+          type: array
+          maxItems: 100
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/Id'
+        full_resync:
+          description: >-
+            Only when updated_since was sent and the cursor is older than the
+            deletion log reaches (ADR 0101). The page is then empty, with no
+            next_cursor and no sync_cursor; the app pulls again without
+            updated_since and replaces its copy.
+          type: boolean
 
     # ---- Profile ----
 

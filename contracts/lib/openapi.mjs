@@ -663,6 +663,19 @@ export const PICK_FLOW_ROUTES = [
 ];
 
 /**
+ * Since 0.41.0 (ADR 0101) the one other string a pick-flow request may carry: the
+ * `Idempotency-Key` header of POST /beans, a UUID the app makes. Allowed only as exactly this
+ * header parameter of exactly this operation, with exactly this shape; anywhere else it fails.
+ */
+export const PICK_FLOW_IDEMPOTENCY = {
+  method: 'post',
+  route: '/beans',
+  header: 'Idempotency-Key',
+  ref: SCHEMAS_PREFIX + 'IdempotencyKey',
+  pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+};
+
+/**
  * The only string components besides vocabulary enums that a request of those
  * routes may use, each with the shape it must keep: a server id, a barcode, an
  * ISO date and the paging cursor (opaque, and refused unless the server signed it).
@@ -723,6 +736,12 @@ export function checkPickFlowRequests(doc) {
     }
     for (const raw of [...(item.parameters ?? []), ...(op.parameters ?? [])]) {
       const param = deref(raw);
+      const key = PICK_FLOW_IDEMPOTENCY;
+      if (param?.in === 'header' && param?.name === key.header && method === key.method && route === key.route && param?.schema?.$ref === key.ref) {
+        const keySchema = doc?.components?.schemas?.IdempotencyKey;
+        if (keySchema?.type !== 'string' || keySchema.pattern !== key.pattern) problems.push(`components.schemas.IdempotencyKey must keep its shape (the ${key.header} header of ${label})`);
+        continue;
+      }
       if (!isMap(param?.schema)) problems.push(`${label}: the parameter ${param?.name} needs a schema`);
       else walk(param.schema, ['paths', route, method, 'parameters', param.name], label, new Set());
     }
@@ -751,7 +770,7 @@ export function checkPickFlowResponses(doc) {
   for (const name of Object.values(PICK_FLOW_RESPONSES)) {
     const response = doc?.components?.responses?.[name];
     if (!isMap(response)) problems.push(`components.responses.${name} is missing`);
-    else if (response.content !== undefined || response.headers !== undefined) problems.push(`components.responses.${name} has no body and no headers`);
+    else if (response.content !== undefined || (response.headers !== undefined && Object.keys(response.headers).some((h) => h !== 'Retry-After'))) problems.push(`components.responses.${name} has no body and no headers but Retry-After (0.41.0)`);
   }
   const pick = new Set(PICK_FLOW_ROUTES.map(({ method, route }) => `${method} ${route}`));
   const ours = new Set(Object.values(PICK_FLOW_RESPONSES).map((name) => prefix + name));

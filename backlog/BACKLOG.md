@@ -11058,7 +11058,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `scripts/local-check.sh --ui-full` is run once on the Mac with the new defaults; the wall time, test count and failures are written to `docs/design/quality-plan-2026-12.md` (results section) and to `ios/README.md`; if the time is over 30 minutes the task lists the five slowest classes and opens a follow-up in the Proposed list of the plan, it does not reduce coverage to reach the target.
 
 ### M19-T59 Contract: a change cursor for sync pulls
-- status: todo
+- status: done (contract 0.41.0, ADR 0101: `updated_since` query, `sync_cursor`, `deleted_ids`, `full_resync`; the cursor is its own field, not `next_cursor`). The three contract tasks T59, T62 and T89 share one pull request and one version bump (0.41.0) because each is additive and optional (owner/lead decision 2026-12-15).
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
@@ -11074,7 +11074,8 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - depends: M19-T59
 - implements: assessment C1
 - acceptance:
-  - Items carry or are indexed by an update marker that makes `updated_since` a bounded read (the task shows the access pattern in docs/05 and avoids a new GSI; if one is unavoidable the task stops and raises a `needs: owner decision` for the cost); deletions come from the existing deletion log; an unchanged account answers with an empty page and the same cursor (counting fake: one read). Tests: changes, deletes, stale cursor gives `full_resync`, another user's data never appears (invariant 3), nothing without the cursor changes.
+  - Items carry or are indexed by an update marker that makes `updated_since` a bounded read (the task shows the access pattern in docs/05 and avoids a new GSI; if one is unavoidable the task stops and raises a `needs: owner decision` for the cost); deletions come from a NEW per-user record of deleted shelf entries, brews and recipes (ids only; there is no per-item deletion log, only the account-deletion log in S3), with a TTL that sets the `full_resync` window, deleted with the account, kept out of the export and skipped by the nightly job (data model in docs/05); an unchanged account answers with an empty page and the same cursor (counting fake: one read). Tests: changes, deletes, stale cursor gives `full_resync`, another user's data never appears (invariant 3), nothing without the cursor changes.
+  - Contract 0.41.0 (ADR 0101) names the shapes: query `updated_since`, response `sync_cursor`, `deleted_ids` (at most 100 a page), `full_resync`; the page cursor `next_cursor` is unchanged. Also drop `rateLimited` from the `postFeedback` route (M19-T89 option b) so its 429 means the daily limit only, with a router test; this must be done before the write rate limit (M19-T28) is switched on in any stage. An incremental pull returns only the caller's own changes (a curator publish is not one); the cursor is signed for its route (another list's cursor is 400).
 
 ### M19-T61 iOS: incremental pull with the cursor
 - status: todo
@@ -11085,9 +11086,10 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: assessment C1 (`Puller.swift`, `SyncHost.swift`; the merge fetches every local entity)
 - acceptance:
   - The puller stores one cursor per resource, requests only changes, applies deletes, and falls back to a full pull on `full_resync`, on a missing cursor and after sign-out (the cursor is part of the account store and removed with it); the merge fetches only the local entities with a changed id. Tests: a recorded pull sequence proves the same local result as the full pull on the same data (differential), an unchanged account issues one small request per resource, a lost cursor recovers, a delete arrives; sync UI tests and the smoke set pass. Schema change (the cursor) goes through the existing migration path with a migration test.
+  - A full pull (no `updated_since`) at least once a day, on first start and after `full_resync`, because an incremental pull does not carry a curator's publish or unpublish (`curated_revision`, ADR 0069 point 7; lead decision 2026-12-15, ADR 0101); test: a curated change reaches a device within a day.
 
 ### M19-T62 Contract: idempotent creates
-- status: todo
+- status: done (contract 0.41.0, ADR 0101: optional `Idempotency-Key` UUID header on the four creates; repeat 200, other body 409). The three contract tasks T59, T62 and T89 share one pull request and one version bump (0.41.0) because each is additive and optional (owner/lead decision 2026-12-15).
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
@@ -11104,6 +11106,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: assessment C3
 - acceptance:
   - A conditional put of a key item (TTL 24 h, in the same transaction as the create) makes repeats safe; tests for repeat, concurrent repeat, different body, expiry; delete-account removes the key items; no user id is taken from the header.
+  - Contract 0.41.0 (ADR 0101): header `Idempotency-Key` (UUID), 200 on a same-body repeat (the contract documents 201 as the one 2xx), 409 on another body; allow the header in the API's CORS settings if CORS is configured.
 
 ### M19-T64 iOS: use the key instead of list-and-match
 - status: todo
@@ -11114,6 +11117,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: assessment C3
 - acceptance:
   - The outbox stores one key per create; a retry after a lost answer reuses it; the list-and-match recovery code is deleted; tests with a stub that loses the first answer prove no duplicate and that the local entity is linked to the server id; sync tests and the smoke set pass.
+  - The four creates accept 200 as well as 201 (`APIClient.send` requires `endpoint.successStatus`; contract 0.41.0 documents 201 only).
 
 ### M19-T65 iOS: tests that pin the current rollback behaviour
 - status: todo
@@ -11328,11 +11332,11 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The full UI suite is green on the merged `main`; the result and the time are noted here and in `docs/design/quality-plan-2026-12.md`; a failure becomes a GitHub issue and a fix task before any build is requested.
 
 ### M19-T89 Contract: Retry-After on TooManyRequests and the feedback 429 meaning
-- status: todo
+- status: done (contract 0.41.0, ADR 0101: optional `Retry-After` on the shared 429s; feedback 429 is the daily limit only, option b: the backend must drop `rateLimited` from `postFeedback`, moved to M19-T60). The three contract tasks T59, T62 and T89 share one pull request and one version bump (0.41.0) because each is additive and optional (owner/lead decision 2026-12-15).
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: M19-T28
-- needs: done before the write rate limit (M19-T28) is switched on in any stage
+- needs: the gate moved to M19-T60: `postFeedback` must leave the write rate limit before M19-T28 is switched on in any stage
 - implements: review of M19-T28
 - acceptance:
   - Every rate-limited route sends `Retry-After` (at most 60 seconds), but the shared `TooManyRequests` response in `contracts/openapi.yaml` documents none: document an optional `Retry-After` header there and on `CatalogueTooManyRequests`.
