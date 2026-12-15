@@ -38,21 +38,6 @@
       ]
     },
     {
-      "Sid": "LambdaCodeFromCupmarkBootstrapAssets",
-      "Effect": "Allow",
-      "Action": "s3:GetObject",
-      "Resource": "arn:aws:s3:::cdk-cupmark-assets-${ACCOUNT}-${REGION}/*"
-    },
-    {
-      "Sid": "CupmarkBootstrapVersionParameter",
-      "Effect": "Allow",
-      "Action": [
-        "ssm:GetParameter",
-        "ssm:GetParameters"
-      ],
-      "Resource": "arn:aws:ssm:${REGION}:${ACCOUNT}:parameter/cdk-bootstrap/cupmark/version"
-    },
-    {
       "Sid": "DenyEverythingOutsideEuCentral1",
       "Effect": "Deny",
       "NotAction": [
@@ -223,6 +208,24 @@
           "aws:ResourceTag/project": "cupmark"
         }
       }
+    },
+    {
+      "Sid": "DenyForeignIam",
+      "Effect": "Deny",
+      "Action": "iam:*",
+      "NotResource": [
+        "arn:aws:iam::${ACCOUNT}:role/cupmark-*",
+        "arn:aws:iam::${ACCOUNT}:policy/cupmark-*"
+      ]
+    },
+    {
+      "Sid": "DenyRestApis",
+      "Effect": "Deny",
+      "Action": "apigateway:*",
+      "Resource": [
+        "arn:aws:apigateway:${REGION}::/restapis",
+        "arn:aws:apigateway:${REGION}::/restapis/*"
+      ]
     },
     {
       "Sid": "DenyExistingSharedResources",

@@ -11405,7 +11405,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The owner checks it once on the dev admin page after the dev deploy.
 
 ### M19-T92 Guardrails follow-ups: a name-free Deny for foreign IAM roles, the `/tags` gap, REST APIs
-- status: todo (owner yes 2026-12-15; from the review of M19-T32)
+- status: blocked (human: apply; files and tests done, the owner runs `ALLOW_ROOT=1 scripts/aws/apply-guardrails.sh` then `--apply`, see `docs/design/guardrail-change-2026-12b.md`; the `/tags` gap cannot be closed with IAM, stated in that note)
 - owner: infra-engineer
 - batch: alone (infra)
 - depends: M19-T32

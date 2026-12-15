@@ -110,3 +110,5 @@ fixtures now use `otherproject`). The owner's own contact domain stays (it is th
 `scripts/repo-domains.test.mjs` fails on a listed name; the list is
 `docs/design/other-project-names.sha256` (hashes only). CLAUDE.md still names one: see
 `docs/design/claude-md-proposed-changes.md`.
+
+Part two (IAM Deny, REST APIs, the `/tags` gap): `guardrail-change-2026-12b.md`.
