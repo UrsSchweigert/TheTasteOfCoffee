@@ -14,6 +14,7 @@ final class BagLookUITests: XCTestCase {
         continueAfterFailure = false
     }
 
+    @MainActor
     private func tiles(_ app: XCUIApplication) -> XCUIElementQuery {
         app.buttons.matching(identifier: "home-bag-tile")
     }
@@ -45,6 +46,7 @@ final class BagLookUITests: XCTestCase {
     }
 
     /// The bag's body above its label is blue, the made-up package's colour.
+    @MainActor
     private func hasThePackagesColour(_ tile: XCUIElement) throws -> Bool {
         let body = try colour(of: tile.screenshot().image, x: 0.5, y: 0.17)
         return body.blue > body.red + 30

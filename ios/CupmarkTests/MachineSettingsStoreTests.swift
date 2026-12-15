@@ -21,12 +21,12 @@ import XCTest
 final class MachineSettingsStoreTests: XCTestCase {
     private var folders: [URL] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     private let fixtureAccount = StoreAccountID(stableID: "schema10-build-store")

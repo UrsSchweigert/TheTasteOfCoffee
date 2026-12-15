@@ -23,9 +23,9 @@ import XCTest
 @MainActor
 final class StoreKitTestSessionTests: XCTestCase {
     // Set and cleared only in setUp and tearDown, which XCTest runs on the main thread.
-    nonisolated(unsafe) private var suiteName = ""
-    nonisolated(unsafe) private var defaults = UserDefaults.standard
-    nonisolated(unsafe) private var stores: [StoreKitSubscriptionStore] = []
+    private var suiteName = ""
+    private var defaults = UserDefaults.standard
+    private var stores: [StoreKitSubscriptionStore] = []
 
     /// The first StoreKit use in a fresh CI simulator can take one to two minutes (the StoreKit
     /// daemon starting); later ones take seconds. The warm-up test, which sorts first, gets the
@@ -35,8 +35,8 @@ final class StoreKitTestSessionTests: XCTestCase {
     nonisolated static let warmUpLimit: Double = 150
     nonisolated static let stepLimit: Double = 60
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        try await super.setUp()
         // CI caps this at `-maximum-test-execution-time-allowance` (180 s for the unit tests).
         executionTimeAllowance = name.contains("test00WarmUpStoreKit")
             ? StoreKitTestSessionTests.warmUpAllowance
@@ -45,17 +45,15 @@ final class StoreKitTestSessionTests: XCTestCase {
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         let running = stores
         stores = []
-        MainActor.assumeIsolated {
-            for store in running {
-                store.detach()
-                store.stopListening()
-            }
+        for store in running {
+            store.detach()
+            store.stopListening()
         }
         defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Fixtures

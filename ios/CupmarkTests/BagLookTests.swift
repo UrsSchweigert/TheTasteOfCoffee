@@ -582,10 +582,10 @@ final class BagLookLibraryTests: XCTestCase {
         folders.looks(for: LabelPhotoFixtures.account)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         servers = []
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeStore(maskFails: Bool = false, maskRect: CGRect? = BagLookFixtures.package) throws -> AccountStore {
@@ -797,7 +797,7 @@ final class BagLookLibraryTests: XCTestCase {
 
     // MARK: - M7-T161: the whole picture on a shelf bag of a catalogue coffee
 
-    private static let freshPictureID = "01JD0000000000000000000PC2"
+    private nonisolated static let freshPictureID = "01JD0000000000000000000PC2"
 
     private func holdPickedCoffee(in store: AccountStore, imageID: String?) {
         store.catalogueSession.hold(API.CatalogueCoffeeDetail(
@@ -1001,8 +1001,8 @@ final class BagLookLibraryTests: XCTestCase {
         XCTAssertEqual(pictureReads.values.count, 1, "the picture is asked once")
     }
 
-    private static let pickedCoffeeID = "01JD0000000000000000000CF1"
-    private static let pickedPictureID = "01JD0000000000000000000PC1"
+    private nonisolated static let pickedCoffeeID = "01JD0000000000000000000CF1"
+    private nonisolated static let pickedPictureID = "01JD0000000000000000000PC1"
 
     /// A synced bag of a CoffeeDB coffee as the roaster's list adds it (M7-T27): the bean keeps the coffee's id, name and
     /// credit link, and no picture of any kind.

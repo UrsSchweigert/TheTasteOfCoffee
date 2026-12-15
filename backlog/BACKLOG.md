@@ -11225,7 +11225,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Split into files for creates, bean look-up and profile with no behaviour change; sync tests pass without edits; no file over 600 lines.
 
 ### M19-T75 iOS: Swift 6 language mode
-- status: todo
+- status: needs-mac-verification (one pull request: measured first, Swift 5 mode with complete checking gave 133 warnings, 36 app, 89 unit tests, 7 UI tests, 1 SDK header; all three targets now build in Swift 6 with no compiler warning on Xcode 27.2; the CI's Xcode 16.4 build is the check for Swift 6.1; the list of `@unchecked Sendable` and `nonisolated(unsafe)` with reasons is in the pull request; What's new release 48)
 - owner: ios-engineer
 - batch: q-views-2
 - depends: M19-T69, M19-T74

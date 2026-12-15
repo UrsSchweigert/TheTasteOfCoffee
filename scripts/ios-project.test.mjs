@@ -165,6 +165,20 @@ test('check-xcode-project: CupmarkUITests is a UI-test target of the app, built 
   }
 });
 
+test('check-xcode-project: every target builds in the Swift 6 language mode, set once on the project (M19-T75)', () => {
+  const project = xcodeProject.parsePbxproj(projectText());
+  const { objects } = project;
+  const root = objects[project.rootObject];
+  for (const id of objects[root.buildConfigurationList].buildConfigurations) {
+    assert.equal(objects[id].buildSettings.SWIFT_VERSION, '6.0', objects[id].name);
+  }
+  for (const targetID of root.targets) {
+    for (const id of objects[objects[targetID].buildConfigurationList].buildConfigurations) {
+      assert.equal(objects[id].buildSettings.SWIFT_VERSION, undefined, `${objects[targetID].name} ${objects[id].name} inherits it`);
+    }
+  }
+});
+
 test('check-xcode-project: the scheme tests both test targets; CI runs the unit bundle, the UI bundle runs on the Mac (ADR 0056)', () => {
   const testables = xcodeProject.schemeReferences(schemeText()).filter((ref) => ref.testable);
   assert.deepEqual(testables.map((ref) => ref.BlueprintName), ['CupmarkTests', 'CupmarkUITests']);

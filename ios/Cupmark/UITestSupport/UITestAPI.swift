@@ -194,8 +194,12 @@ final class UITestStubURLProtocol: URLProtocol {
             return
         }
         // A slow server (M14-T48): the answer comes later; other requests are not held up.
-        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [self] in
-            deliver(response, body: answer.body)
+        // `nonisolated(unsafe)` (M19-T75): a `URLProtocol` is not `Sendable`, but its client may be told from any
+        // thread, and nothing else touches this instance once loading started. UI-test launches only.
+        nonisolated(unsafe) let loader = self
+        let body = answer.body
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) {
+            loader.deliver(response, body: body)
         }
     }
 

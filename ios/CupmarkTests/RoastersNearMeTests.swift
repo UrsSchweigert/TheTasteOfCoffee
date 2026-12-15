@@ -7,7 +7,7 @@ import XCTest
 /// small fixture in the format of `contracts/reference/cities.v1.tsv`; every roaster is made up.
 @MainActor
 final class RoastersNearMeTests: XCTestCase {
-    nonisolated(unsafe) private var servers: [StubServer] = []
+    private var servers: [StubServer] = []
     private var appBundle: Bundle { Bundle(for: AppBundleToken.self) }
 
     override func tearDown() async throws {

@@ -8,14 +8,14 @@ import XCTest
 final class BagPopInTests: XCTestCase {
     private var ledger: BagPopInLedger!
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         ledger = BagPopInLedger()
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         ledger = nil
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - The first frame

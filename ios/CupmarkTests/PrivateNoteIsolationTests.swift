@@ -14,13 +14,13 @@ final class PrivateNoteIsolationTests: XCTestCase {
     private var folders: [URL] = []
     private var servers: [StubServer] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
         servers.removeAll()
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     private func place() throws -> PrivateNoteSubject {

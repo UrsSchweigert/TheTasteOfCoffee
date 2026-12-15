@@ -364,6 +364,7 @@ final class RoastersNearMeUITests: XCTestCase {
     /// (255/255/255, coffeeDB's mark) or cream (Theme.cream, 243/227/200, the roaster icon). The tile is 42 pt at the default
     /// text size and grows with it (at most 1.6 times), so the box is `tile` points square; the colour windows are tight enough
     /// that light text or a light background elsewhere does not match.
+    @MainActor
     private func markPixels(in element: XCUIElement, white: Bool, tile: Double = 42, leading: Double = 0) -> Int {
         guard let cgImage = element.screenshot().image.cgImage else { return 0 }
         let scale = Double(cgImage.width) / Double(max(element.frame.width, 1))

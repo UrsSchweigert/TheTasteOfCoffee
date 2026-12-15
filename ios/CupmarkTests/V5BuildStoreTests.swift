@@ -23,12 +23,12 @@ final class V5BuildStoreTests: XCTestCase {
     private let beanVersion = 6
     private var folders: [URL] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     private let account = StoreAccountID(stableID: "v5-build-store")

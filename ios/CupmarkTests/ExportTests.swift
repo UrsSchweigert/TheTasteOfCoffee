@@ -9,10 +9,10 @@ final class ExportTests: XCTestCase {
 
     private var servers: [StubServer] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         servers.removeAll()
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     /// A CSV as the contract describes it: quoted fields, CRLF after every row. Followed by

@@ -26,10 +26,10 @@ final class BrewPhotoStoreTests: XCTestCase {
         folders.files(for: account)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         servers = []
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private struct SaveRefused: Error {}

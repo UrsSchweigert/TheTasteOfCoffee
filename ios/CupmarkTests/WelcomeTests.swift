@@ -10,12 +10,12 @@ final class WelcomeTests: XCTestCase {
     private var suiteName = ""
     private var defaults = UserDefaults()
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         suiteName = "WelcomeTests-\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
     }
 

@@ -77,21 +77,25 @@ final class CatalogueBrowseTests: XCTestCase {
     }
 
     func testAFailureWhileReadingOnKeepsTheCursorForTryAgain() async {
-        var failing = true
+        // A class on the main actor, not a captured `var`: the fetch is a main-actor closure, so it is `Sendable`.
+        @MainActor final class Failing {
+            var on = true
+        }
+        let failing = Failing()
         var asked: [String?] = []
         let list = CataloguePageList<API.CatalogueCoffee> { cursor in
             asked.append(cursor)
             if cursor == nil {
                 return CataloguePickPage(items: [], nextCursor: "c1")
             }
-            if failing {
+            if failing.on {
                 throw APIError.invalidResponse
             }
             return CataloguePickPage(items: [self.coffee(801, name: "Made-up Lot")], nextCursor: nil)
         }
         await list.loadFirst()
         XCTAssertEqual(list.problem, .unreachable)
-        failing = false
+        failing.on = false
         await list.retry()
         XCTAssertEqual(asked, [nil, "c1", "c1"])
         XCTAssertEqual(list.items.count, 1)

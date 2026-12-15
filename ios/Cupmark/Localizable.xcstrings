@@ -23312,6 +23312,42 @@
           }
         }
       }
+    },
+    "whats_new.r48.line1" : {
+      "comment" : "What's new, line 1 of release 48 (M19-T75).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund nutzt die App jetzt die strengsten Prüfungen von Swift für Arbeit, die gleichzeitig läuft. So fallen solche Fehler schon vor einem Build auf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the app now uses Swift's strictest checks for work that runs at the same time, so mistakes of that kind are caught before a build."
+          }
+        }
+      }
+    },
+    "whats_new.r48.line2" : {
+      "comment" : "What's new, line 2 of release 48 (M19-T75).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts: alles sieht aus und funktioniert wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you: everything looks and works as before."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

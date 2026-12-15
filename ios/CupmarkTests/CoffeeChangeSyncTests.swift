@@ -23,12 +23,12 @@ final class CoffeeChangeSyncTests: XCTestCase {
 
     private var folders: [URL] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     private func makeHarness(store: AccountStore? = nil, server: FakeSyncServer? = nil) throws -> Harness {
