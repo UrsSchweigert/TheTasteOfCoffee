@@ -318,7 +318,8 @@ final class BagFigureTests: XCTestCase {
     /// The four places draw `BagFigure`; none draws the look's pictures itself, so they cannot differ again. The lower
     /// shelves of the title screen (Highlight, Community) draw their bags on `HomeShelfBoard` (M14-T49).
     func testEveryPlaceDrawsTheBagWithTheOneView() throws {
-        let places = ["Home/HomeCarouselView.swift", "Shelf/BagGraphic.swift", "Theme/Theme.swift", "Home/HomeShelfBoard.swift"]
+        // M19-T73: the carousel's bag face is in `HomeCarouselView+Tiles.swift`, the backdrop's in `ThemeBagBackdrop.swift`.
+        let places = ["Home/HomeCarouselView+Tiles.swift", "Shelf/BagGraphic.swift", "Theme/ThemeBagBackdrop.swift", "Home/HomeShelfBoard.swift"]
         for section in ["Shelf/NewTodaySection.swift", "Explore/CommunityShelf.swift"] {
             // The community shelf is pages of the same board (M14-T54).
             let text = try source(section)
