@@ -1,13 +1,13 @@
 // The pick flow and beans made from a catalogue coffee (ADR 0067 points 1 to 6
 // and its addendum of 2026-12-06; ADR 0053 points 3, 5, 6 and 7):
 //
-// - M7-T22, the four free read routes: GET /roaster_countries, GET /roasters,
+// - the four free read routes: GET /roaster_countries, GET /roasters,
 //   GET /roasters/{roaster_id}/coffees and GET /catalogue_coffees/{id};
-// - M7-T23, POST /beans with `catalogue_coffee_id`;
-// - M7-T13, `catalogue_coffee` and `roaster` on every bean read.
+// - POST /beans with `catalogue_coffee_id`;
+// - `catalogue_coffee` and `roaster` on every bean read.
 //
 // Everything from CoffeeDB comes through the lookup service
-// (src/coffeedb/lookup.ts, M7-T74), which owns the switch, the 24-hour cache,
+// (src/coffeedb/lookup.ts), which owns the switch, the 24-hour cache,
 // the way back from our ids and the limits; this module never calls CoffeeDB
 // and never sees the key. The caller is the token's subject, used by the
 // lookup for the caller's day cap only. No request field reaches CoffeeDB but
@@ -52,7 +52,7 @@ import type { CursorList, CursorSigner } from './cursor.ts';
 import { ROASTER_LIMIT_QUERY, empty, parseLimit, privateJson } from './http.ts';
 import type { ApiResult } from './http.ts';
 
-/** The kept record's reads and the rename (M7-T13). */
+/** The kept record's reads and the rename. */
 export type KeptCoffeeStore = Pick<CoffeeDbStore, 'readKeptCoffee' | 'renameKeptCoffee'>;
 
 /**
@@ -66,7 +66,7 @@ export interface CoffeeDbDependencies {
   readonly lookup?: CoffeeDbLookup;
   readonly kept: KeptCoffeeStore;
   /**
-   * Whether pictures are on (M7-T93: the `pictures-enabled` switch and a
+   * Whether pictures are on (the `pictures-enabled` switch and a
    * bucket). Absent or false: `image_id` is left out of every coffee, as if
    * the coffee had no picture.
    */
@@ -187,7 +187,7 @@ function refused(found: { readonly kind: 'not_reachable' } | { readonly kind: 'c
 
 const SUMMARY_WEBSITE_MAX = 200;
 
-/** M14-T77: the website of a list item, only if, trimmed and at most 200 characters (a longer one is dropped, never cut: a cut URL is another URL), it is an https URL with a host and no user or password. Never logged. */
+/** The website of a list item, only if, trimmed and at most 200 characters (a longer one is dropped, never cut: a cut URL is another URL), it is an https URL with a host and no user or password. Never logged. */
 export function httpsWebsiteOf(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
   const text = value.trim();
@@ -231,7 +231,7 @@ export function catalogueCoffeeOf(coffee: LookupCoffee, pictures: boolean): Cata
     prefill_attributes: prefill.attributes,
     coffeedb_url: coffee.coffeedbUrl,
     ...(pictures && coffee.imageId !== undefined ? { image_id: coffee.imageId } : {}),
-    // The roaster's declared categories (M12-T23a, ADR 0053 point 5): ids in the mapping's vocabulary version, left out when none maps.
+    // The roaster's declared categories (ADR 0053 point 5): ids in the mapping's vocabulary version, left out when none maps.
     ...(coffee.flavourCategories === undefined || coffee.flavourCategories.length === 0 ? {} : { flavour_categories: [...coffee.flavourCategories] }),
   };
 }
@@ -259,7 +259,7 @@ export function compareCoffees(a: CatalogueCoffee, b: CatalogueCoffee): number {
   return byCodeUnits(sortKey(a.name), sortKey(b.name)) || byCodeUnits(a.name, b.name) || byCodeUnits(a.catalogue_coffee_id, b.catalogue_coffee_id);
 }
 
-// ---- M7-T22: the four read routes ----
+// ---- the four read routes ----
 
 /** GET /roaster_countries. Off or not set up: `not_available` with no items, and no source call. */
 export async function listRoasterCountries(coffeeDb: CoffeeDbDependencies | undefined, user: UserId): Promise<PickFlowOutcome> {
@@ -288,7 +288,7 @@ export async function listRoasterCountries(coffeeDb: CoffeeDbDependencies | unde
 }
 
 /**
- * GET /roasters?country_id=: one page in CoffeeDB's A-to-Z order (M7-T82). The
+ * GET /roasters?country_id=: one page in CoffeeDB's A-to-Z order. The
  * source is read in fixed pages of 200 (cached per page), and the app's page,
  * of any limit up to 200 and from any cursor, is cut from them: at most two
  * source pages per request, none when they are cached. A list ends at the
@@ -333,7 +333,7 @@ export async function listRoasters(coffeeDb: CoffeeDbDependencies | undefined, s
 
 /**
  * GET /roasters/{roaster_id}/coffees: one page of the coffees the roaster
- * offers (M7-T81; ADR 0070 point 1). The source is asked with `available=true`
+ * offers (ADR 0070 point 1). The source is asked with `available=true`
  * in fixed pages of 200 (cached per page); anything archived or not available
  * that still arrives is dropped, and each source page is sorted A to Z. The
  * app's page is cut from the sorted pages. When dropping leaves a page short
@@ -406,7 +406,7 @@ export async function listRoasterCoffees(
 /**
  * GET /catalogue_coffees/{id}: the coffee (archived ones too, with available
  * false), its bean if one was made, and `roaster_description` while the
- * descriptions switch is on (M7-T116, ADR 0076). This is the only caller that
+ * descriptions switch is on (ADR 0076). This is the only caller that
  * asks the lookup for the description; the answer is `private, no-store`.
  */
 export async function getCatalogueCoffee(
@@ -438,7 +438,7 @@ export async function getCatalogueCoffee(
   }
 }
 
-// ---- M7-T23: a bean from a catalogue coffee ----
+// ---- a bean from a catalogue coffee ----
 
 /**
  * POST /beans with `catalogue_coffee_id` (the schema already refused it with a
@@ -485,7 +485,7 @@ export async function createBeanFromCatalogueCoffee(
   return withCatalogueCoffee(record, coffeeDb, caller, coffee);
 }
 
-// ---- M7-T13: the kept coffee name and the roaster on bean reads ----
+// ---- the kept coffee name and the roaster on bean reads ----
 
 /** A lookup whose table or account failure must not fail a bean read: it then counts as no answer. */
 async function quietly<T>(lookup: () => Promise<LookupResult<T>>): Promise<LookupResult<T> | undefined> {

@@ -112,6 +112,16 @@
       "cmd": "node scripts/check-whats-new.mjs"
     },
     {
+      "id": "comments",
+      "name": "No new task ids in comments (docs/design/code-comments.md)",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/check-comments.mjs"
+    },
+    {
       "id": "docs",
       "name": "Docs checks (ADR status lines, links in docs/design)",
       "group": "scripts",
@@ -280,6 +290,11 @@
       "job": "workflow-lint",
       "name": "Install (contracts, for the yaml parser)",
       "reason": "dependency install; local-check installs with its own `deps` helper when node_modules is stale"
+    },
+    {
+      "job": "contracts",
+      "name": "Install (backend, for the TypeScript parser of the comment tools)",
+      "reason": "dependency install; local-check installs backend dependencies for its own backend group"
     },
     {
       "job": "workflow-lint",

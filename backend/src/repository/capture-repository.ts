@@ -1,4 +1,4 @@
-// The operator's shop capture items (M11-T5; ADR 0088 points 2 to 8). The only
+// The operator's shop capture items (ADR 0088 points 2 to 8). The only
 // module that builds the keys of a visit, a bag and a photo, and the only one
 // that writes them. It shares nothing with the app's Repository, takes the
 // operator's id as an argument from the validated token, and holds no S3 code:
@@ -109,7 +109,7 @@ export type CompleteOutcome =
   /** The target is older than the pending window and the bag already holds 6 uploaded or live pending photos. */
   | { readonly kind: 'full' };
 
-/** A bag as the analysis reads it (M11-T6): its state, its checked barcode and its photos in id (upload) order. */
+/** A bag as the analysis reads it: its state, its checked barcode and its photos in id (upload) order. */
 export type CaptureRead =
   | { readonly kind: 'not_found' }
   | { readonly kind: 'found'; readonly visitId: string; readonly state: z.infer<typeof CaptureStateSchema>; readonly ean?: string; readonly photos: readonly { readonly photoId: string; readonly state: AdminCapturePhoto['state'] }[] };
@@ -136,7 +136,7 @@ export interface CaptureStore {
   removeCapture(operator: string, captureId: string): Promise<RemoveCaptureOutcome>;
   /** Stores the checked, 13-digit-form code on the bag. False if there is no such bag. */
   setEan(captureId: string, ean: string): Promise<boolean>;
-  /** The bag with its photos for the analysis (M11-T6). Pending targets are left out. */
+  /** The bag with its photos for the analysis. Pending targets are left out. */
   readCapture(captureId: string): Promise<CaptureRead>;
   /** Sets an uploaded photo to `person_removed` (the analysis found a person; its objects are deleted by the caller). Idempotent; false if there is no such photo. An uploaded bag left with no uploaded photo becomes empty. */
   markPersonRemoved(captureId: string, photoId: string): Promise<boolean>;
@@ -399,7 +399,7 @@ export class CaptureRepository implements CaptureStore {
     throw new WriteConflictError('the bag kept changing during the write');
   }
 
-  // ---- the analysis (M11-T6) ----
+  // ---- the analysis ----
 
   public async readCapture(captureId: string): Promise<CaptureRead> {
     if (!isId(captureId)) return { kind: 'not_found' };

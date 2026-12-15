@@ -1,4 +1,4 @@
-// "New today" and the Highlight's answer (M7-T100, ADR 0073; M7-T146, ADR 0095; M7-T160, ADR 0095 addendum 2026-12-11).
+// "New today" and the Highlight's answer (ADR 0073, ADR 0095, ADR 0095 addendum 2026-12-11).
 //
 // Order of a request (GET /catalogue_daily, api/catalogue-daily.ts):
 // 1. Both switches: `/cupmark/<stage>/coffeedb-daily-enabled` and the lookup
@@ -12,22 +12,22 @@
 //    report has not built it): the day's lists are built now from the good
 //    flags, once, by the job's own rule (buildDayListsIfMissing). No CoffeeDB
 //    call. With no good coffee nothing is written and each request reads the
-//    flags again. There is no unchecked random pick (M7-T160): a coffee is shown
+//    flags again. There is no unchecked random pick: a coffee is shown
 //    as checked only when a phone's look or the operator marked it good.
 // 3b. The shown list is live: a dead coffee is dropped; a short list is filled
 //    from the other good flags (the job's order, one per roaster); a country
-//    list with nothing live gives way to the global list (M7-T160).
+//    list with nothing live gives way to the global list.
 // 4. The display data of each listed coffee comes from the 24-hour coffee
 //    cache or one `GET coffee-lot` by its UUID; its roaster likewise. A coffee
 //    CoffeeDB no longer has (404) or no longer offers is dropped for the rest
 //    of the day, with no replacement. A cached coffee whose picture record has
 //    expired is read again (lookup.ts), so its picture id is live.
-// 5. Look candidates (M7-T150, M7-T156): the newest offered lots of every
-//    country with a picture and no flag, within CANDIDATES_BUDGET_MS (M7-T164). With fewer than three coffees listed
+// 5. Look candidates: the newest offered lots of every
+//    country with a picture and no flag, within CANDIDATES_BUDGET_MS. With fewer than three coffees listed
 //    the list is topped up with candidates marked `look_unchecked`; the phone
 //    tests their look and reports it.
 //
-// Time (M7-T165): the request has REQUEST_BUDGET_MS from its start. The list (steps 2 to 4) always comes first and its reads are
+// Time: the request has REQUEST_BUDGET_MS from its start. The list (steps 2 to 4) always comes first and its reads are
 // never cut; the fill, the candidates and the top-up get what is left (the candidates at most CANDIDATES_BUDGET_MS). The candidates
 // are kept per UTC day in the store for CANDIDATES_CACHE_MS, so a request reads them from there (no page, no flag query, no seed)
 // unless the cache is old, was cut short and holds fewer than asked, or was made for a smaller look limit. The first request of the
@@ -46,31 +46,31 @@ export { GLOBAL_LIST_SCOPE } from './highlight.ts';
 /** How many coffees the list shows at most (ADR 0073 point 1; ADR 0095 point 3). */
 export const PICK_SIZE = 3;
 /**
- * The look candidates (ADR 0095 addendum; M7-T150, M7-T153): the newest-first pages of every country, read to their end, up to
+ * The look candidates (ADR 0095 addendum): the newest-first pages of every country, read to their end, up to
  * CoffeeDB's list result limit of 1,000 (offsets 0 to 800). The pages are cached a day each, so at most five source calls a day.
  */
 export const CANDIDATE_POOL_OFFSETS = [0, 200, 400, 600, 800] as const;
 /**
  * How many look candidates a response carries by default, and at most when the caller asks for more (`look_limit`, the contract's
- * LookLimitQuery). 300 since API 0.32.0 (M7-T162): the same pool of 1,000 lots and the same CoffeeDB calls; a larger limit only
+ * LookLimitQuery). 300: the same pool of 1,000 lots and the same CoffeeDB calls; a larger limit only
  * reads more of the lots already in the pool, and seeds more of them in the store.
  */
 export const LOOK_CANDIDATE_DEFAULT = 30;
 export const LOOK_CANDIDATE_MAX = 300;
 /**
- * The time budget of one candidates call, in milliseconds, measured from its start (M7-T164). The API function times out at 10 s;
+ * The time budget of one candidates call, in milliseconds, measured from its start. The API function times out at 10 s;
  * a call that has spent this much stops reading further pages and starts no further group of seeds, and answers the candidates it
  * has (fewer than asked, 200, never a 500 for being slow). The seeds already written stay, so the next call goes on from there.
  */
 export const CANDIDATES_BUDGET_MS = 7000;
 /**
- * The time budget of one request, in milliseconds, from its start (M7-T165). The list is always read in full; the optional parts
+ * The time budget of one request, in milliseconds, from its start. The list is always read in full; the optional parts
  * (fill, candidates, top-up) are skipped or cut once it is spent. The API function times out at 10 s.
  */
 export const REQUEST_BUDGET_MS = 6500;
-/** How long a computed set of look candidates is used before it is computed again (M7-T165). */
+/** How long a computed set of look candidates is used before it is computed again. */
 export const CANDIDATES_CACHE_MS = 15 * 60 * 1000;
-/** How many other good flags are tried, at most, to fill a list whose coffees are dead (M7-T160). Cached dead coffees cost nothing; the job's cap bounds the rest. */
+/** How many other good flags are tried, at most, to fill a list whose coffees are dead. Cached dead coffees cost nothing; the job's cap bounds the rest. */
 export const FILL_ATTEMPTS = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -104,7 +104,7 @@ export type DailyOutcome =
       readonly date: string;
       readonly nextChangeAt: Date;
       readonly items: readonly DailyItem[];
-      /** The country (code) the list was prepared for; undefined when the global list served it (M7-T153). */
+      /** The country (code) the list was prepared for; undefined when the global list served it. */
       readonly countryCode: string | undefined;
       /** True when the default list was served (no country asked, or the asked one has no list; ADR 0095 point 2). */
       readonly isDefaultList: boolean;
@@ -114,7 +114,7 @@ export type DailyOutcome =
   /** Off, not set up, paused, or CoffeeDB cannot be asked and nothing can be served (503). */
   | { readonly kind: 'unavailable' };
 
-/** What the caller asked for: the country code of the `country_id` the app sent, when it sent one our list knows (ADR 0095). Nothing asked: the global list (M7-T153). */
+/** What the caller asked for: the country code of the `country_id` the app sent, when it sent one our list knows (ADR 0095). Nothing asked: the global list. */
 export interface DailyRequest {
   readonly countryCode?: string | undefined;
   /** How many look candidates to carry: 1 to LOOK_CANDIDATE_MAX, default LOOK_CANDIDATE_DEFAULT (the handler checks the query). */
@@ -144,29 +144,29 @@ export interface DailyLogLine {
   readonly dropped: number;
   /** The name of the error that stopped the day's build from the flags (outcome build_failed); no list is served from the flags then. */
   readonly error?: string;
-  /** Wall time of the whole request in milliseconds (M7-T165): a number only. */
+  /** Wall time of the whole request in milliseconds: a number only. */
   readonly duration_ms: number;
-  /** The first stage that found the request's time budget spent (M7-T165): none, list, fill, candidates or top_up. */
+  /** The first stage that found the request's time budget spent: none, list, fill, candidates or top_up. */
   readonly budget_stage: BudgetStage;
-  /** True when the look candidates were read from the day's cache (M7-T165), not computed by this request. */
+  /** True when the look candidates were read from the day's cache, not computed by this request. */
   readonly candidates_from_cache: boolean;
 }
 
-/** The stages of a request that the time budget can stop (M7-T165); `none` when nothing was cut. */
+/** The stages of a request that the time budget can stop; `none` when nothing was cut. */
 export type BudgetStage = 'none' | 'list' | 'fill' | 'candidates' | 'top_up';
 
-/** One look candidate as the service keeps it (M7-T165): our ids and a picture's id only. */
+/** One look candidate as the service keeps it: our ids and a picture's id only. */
 export type LookEntry = DailyLookEntry;
 
 /**
- * How the look candidates were read (M7-T156): `ok` (every page up to the list's end or the limit was read), `partial` (a later
+ * How the look candidates were read: `ok` (every page up to the list's end or the limit was read), `partial` (a later
  * page could not be read: the lots of the earlier pages are used), `not_reachable` (no page could be read: the job's cap or budget,
  * a pause, or CoffeeDB), `unavailable` (lookups are off), `error` (an unexpected error; its name is logged). `partial` is also the
- * answer of a read the time budget stopped after some pages (M7-T164).
+ * answer of a read the time budget stopped after some pages.
  */
 export type CandidateOutcome = 'ok' | 'partial' | 'not_reachable' | 'unavailable' | 'error';
 
-/** The one line per request that asks for the look candidates (M7-T156): counts, outcome and an error NAME only; no id, no text. */
+/** The one line per request that asks for the look candidates: counts, outcome and an error NAME only; no id, no text. */
 export interface CandidatesLogLine {
   readonly operation: 'coffeedb-candidates';
   readonly outcome: CandidateOutcome;
@@ -180,9 +180,9 @@ export interface CandidatesLogLine {
   readonly returned: number;
   /** The name of the first error met (a class name such as `AccessDeniedException`), when there was one. */
   readonly error?: string;
-  /** Wall time of the candidates' work in milliseconds (M7-T162 review): a number only. */
+  /** Wall time of the candidates' work in milliseconds: a number only. */
   readonly duration_ms: number;
-  /** True when the candidates' time budget (CANDIDATES_BUDGET_MS, M7-T164) stopped the page reads or the seeds: fewer than asked. */
+  /** True when the candidates' time budget (CANDIDATES_BUDGET_MS) stopped the page reads or the seeds: fewer than asked. */
   readonly budget_spent: boolean;
 }
 
@@ -197,7 +197,7 @@ export interface DailyServiceOptions {
   readonly log?: (line: DailyLogLine) => void;
   /** The candidates' line (CandidatesLogLine); its own callback so the request's line stays the last one. Default: the console. */
   readonly logCandidates?: (line: CandidatesLogLine) => void;
-  /** A monotonic clock in milliseconds, for the candidates' budget and wall time (M7-T164); tests pass a fake. Default: performance.now. */
+  /** A monotonic clock in milliseconds, for the candidates' budget and wall time; tests pass a fake. Default: performance.now. */
   readonly clockMs?: () => number;
 }
 
@@ -205,14 +205,14 @@ function defaultLog(line: DailyLogLine): void {
   console.log(JSON.stringify(line));
 }
 
-/** How many candidate lots are seeded at once (M7-T162 review): 300 lots take about 20 rounds of writes, not 300 in a row. */
+/** How many candidate lots are seeded at once: 300 lots take about 20 rounds of writes, not 300 in a row. */
 export const SEED_GROUP_SIZE = 16;
 
 /**
- * Seeds the lots in their order, in groups of `groupSize` written together, until `limit` lots are written (M7-T162 review).
+ * Seeds the lots in their order, in groups of `groupSize` written together, until `limit` lots are written.
  * A lot whose seed throws or writes nothing is left out; the others still count, and the order of the written lots is the
- * order of `lots`. Returns the first error's name (never its message) when one was met. `shouldStop` is asked before each group
- * (M7-T164): when it says yes while lots and the limit still ask for more, no further group starts and `stopped` is true.
+ * order of `lots`. Returns the first error's name (never its message) when one was met. `shouldStop` is asked before each group:
+ * when it says yes while lots and the limit still ask for more, no further group starts and `stopped` is true.
  */
 export async function seedInGroups<T>(
   lots: readonly T[],
@@ -271,7 +271,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   const log = options.log ?? defaultLog;
   const logCandidates = options.logCandidates ?? defaultLogCandidates;
   const clock = options.clockMs ?? (() => performance.now());
-  /** Whole milliseconds since `startedAt` on the service's clock (M7-T162 review, M7-T164). */
+  /** Whole milliseconds since `startedAt` on the service's clock. */
   const elapsedMs = (startedAt: number): number => Math.round(clock() - startedAt);
   const unavailable: DailyOutcome = { kind: 'unavailable' };
 
@@ -279,12 +279,11 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   type PageRead = { readonly page: JobResult<LookupPage<DailyLot>> } | { readonly failed: string };
 
   /**
-   * The offered lots of every country of the newest pages (CANDIDATE_POOL_OFFSETS), for the look candidates (ADR 0095 addendum;
-   * M7-T150, M7-T153, M7-T156). A page that cannot be read ends the read, and the lots of the pages read before it are kept: a
+   * The offered lots of every country of the newest pages (CANDIDATE_POOL_OFFSETS), for the look candidates (ADR 0095 addendum). A page that cannot be read ends the read, and the lots of the pages read before it are kept: a
    * refused page 800 (the job's cap of calls spent) must not empty a list of 600 lots. Never throws.
    *
-   * Two waves (M7-T165): page 0 alone, then the other pages together, and only when page 0 says the pool goes on. A short pool
-   * therefore costs one call, as before, while a cold day's pages come in one round instead of five. The time budget (M7-T164) is
+   * Two waves: page 0 alone, then the other pages together, and only when page 0 says the pool goes on. A short pool
+   * therefore costs one call, while a cold day's pages come in one round instead of five. The time budget is
    * asked before the second wave; a wave that runs past it keeps its pages (and seeds nothing, see candidatesFor).
    */
   async function readCandidatePages(
@@ -333,9 +332,9 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   }
 
   /**
-   * The day's look candidates kept by an earlier request (M7-T165): usable while it is younger than CANDIDATES_CACHE_MS, was made for
+   * The day's look candidates kept by an earlier request: usable while it is younger than CANDIDATES_CACHE_MS, was made for
    * at least `limit` (a larger limit is computed again), and is complete or holds `limit` lots (a list cut short by the budget is
-   * read on by the next request, as M7-T164 intends). Undefined on a miss or a failed read.
+   * read on by the next request, so a budget stop never freezes a short list). Undefined on a miss or a failed read.
    */
   async function cachedLook(date: string, limit: number, now: Date): Promise<readonly LookEntry[] | undefined> {
     let stored: DailyLookCache | undefined;
@@ -361,11 +360,11 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   }
 
   /**
-   * The look candidates of the day (M7-T150, M7-T153, M7-T156): coffees of all countries with a picture and no flag, newest release
+   * The look candidates of the day: coffees of all countries with a picture and no flag, newest release
    * first, ties by our id, at most `limit`. Each one is seeded on its own (a lot that cannot be seeded is left out, and the others
    * stay), so the phone can fetch its picture and a report can find the coffee. A failed flag read gives none (the error name is
-   * logged). Never throws. A cached set of the day is used when cachedLook allows it (M7-T165); the computed one is kept otherwise.
-   * `budgetMs` is the time this call may take (M7-T165: at most CANDIDATES_BUDGET_MS, less what the list took).
+   * logged). Never throws. A cached set of the day is used when cachedLook allows it; the computed one is kept otherwise.
+   * `budgetMs` is the time this call may take (at most CANDIDATES_BUDGET_MS, less what the list took).
    */
   async function candidatesFor(
     date: string,
@@ -385,7 +384,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         line: { operation: 'coffeedb-candidates', outcome: 'ok', pages_read: 0, lots: 0, unflagged: 0, returned: entries.length, duration_ms: elapsedMs(startedAt), budget_spent: false },
       };
     }
-    // One budget for the whole call (M7-T164): the pages and the seeds stop starting once it is spent.
+    // One budget for the whole call: the pages and the seeds stop starting once it is spent.
     const spent = (): boolean => clock() - startedAt >= budgetMs;
     const read = await readCandidatePages(date, spent);
     const base = { operation: 'coffeedb-candidates' as const, pages_read: read.pagesRead, lots: read.lots.length };
@@ -403,8 +402,8 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       .flatMap((lot) => (lot.imageId === undefined || flagged.has(lot.catalogueCoffeeId) ? [] : [{ lot, imageId: lot.imageId }]))
       .sort((a, b) => releasedDesc(a.lot, b.lot) || byCodeUnits(a.lot.catalogueCoffeeId, b.lot.catalogueCoffeeId));
     // Only a lot the source wrote is a candidate: a lot the cache could not take (its page has run out) is left out.
-    // The lots are seeded in groups (M7-T162 review), each lot on its own: one failure does not drop the others. No group starts
-    // once the budget is spent (M7-T164); the lots written so far are the answer.
+    // The lots are seeded in groups, each lot on its own: one failure does not drop the others. No group starts
+    // once the budget is spent; the lots written so far are the answer.
     const seeded = await seedInGroups(unflagged, limit, async (item) => (await source.seed([item.lot])).length === 1, SEED_GROUP_SIZE, spent);
     const entries: LookEntry[] = seeded.written.map(({ lot, imageId }) => ({
       catalogueCoffeeId: lot.catalogueCoffeeId,
@@ -430,7 +429,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
     return { entries, fromCache: false, line };
   }
 
-  /** The ids of every flagged coffee now (M7-T165: one query on the flag partition). Throws when the read fails. */
+  /** The ids of every flagged coffee now (one query on the flag partition). Throws when the read fails. */
   async function flaggedIds(): Promise<ReadonlySet<string>> {
     return new Set((await store.listHighlightFlags()).map((flag) => flag.catalogueCoffeeId));
   }
@@ -443,7 +442,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
 
   return {
     async get(now, request) {
-      // The request's own clock (M7-T165): every stage below is measured from here.
+      // The request's own clock: every stage below is measured from here.
       const started = clock();
       const date = now.toISOString().slice(0, 10);
       const counts = { picked: 0, shown: 0, dropped: 0 };
@@ -480,7 +479,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       let lists = await readLists(asked, date);
       let built = false;
       let buildError: string | undefined;
-      // The day has no global list: the job's rule builds the day's lists now, write-once (M7-T160). A build that cannot read the
+      // The day has no global list: the job's rule builds the day's lists now, write-once. A build that cannot read the
       // flags serves no checked coffee: the top-up only, and the next request tries again.
       if (lists.global === undefined) {
         try {
@@ -493,7 +492,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       }
 
       // The shown coffees, in order. A dead coffee (not offered, archived, not found) is dropped; a coffee that cannot be read now
-      // makes the answer unreachable for the rest (M7-T156). The reads of one list go together (M7-T165); they are never cut.
+      // makes the answer unreachable for the rest. The reads of one list go together; they are never cut.
       const shown: DailyItem[] = [];
       const shownIds = new Set<string>();
       const shownSlugs = new Set<string>();
@@ -505,7 +504,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         readonly outcome: 'shown' | 'dropped' | 'unreachable';
         readonly item?: DailyItem;
       }
-      // Read through functions: the flags are set inside the helpers below, which the control flow does not follow (M7-T165 lint).
+      // Read through functions: the flags are set inside the helpers below, which the control flow does not follow.
       const isUnreachable = (): boolean => reach.unreachable;
       const stageSoFar = (): BudgetStage => budgetStage;
       const readEntry = async (entry: DailyPickEntry): Promise<StepRead> => {
@@ -546,7 +545,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       const entries = lists.own ?? lists.global ?? [];
       counts.picked = entries.length;
       await readList(entries);
-      // A country list that shows nothing once its dead coffees are dropped gives way to the global list (M7-T160).
+      // A country list that shows nothing once its dead coffees are dropped gives way to the global list.
       const countryFellBack = ownServed && shown.length === 0 && lists.global !== undefined;
       if (countryFellBack) await readList(lists.global ?? []);
       cut('list');
@@ -570,7 +569,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
         }
       }
 
-      // Candidates for the phones' look test (all countries) within what the request has left (M7-T165); with fewer than three
+      // Candidates for the phones' look test (all countries) within what the request has left; with fewer than three
       // coffees the list is topped up from them with unflagged ones.
       const candidateBudget = Math.min(CANDIDATES_BUDGET_MS, Math.max(0, REQUEST_BUDGET_MS - (clock() - started)));
       const found = await candidatesFor(date, lookLimitOf(request?.lookLimit), now, candidateBudget);

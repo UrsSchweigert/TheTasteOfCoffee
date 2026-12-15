@@ -229,6 +229,10 @@ jobs:
       - name: Install
         working-directory: contracts
         run: npm ci
+      # The comment tools (scripts/compare-stripped-sources.mjs) parse with the TypeScript package of backend/.
+      - name: Install (backend, for the TypeScript parser of the comment tools)
+        working-directory: backend
+        run: npm ci
       # Secret scan (M19-T3, invariant 8): the open-source gitleaks CLI (MIT), pinned by version
       # and sha256 in scripts/ci/gitleaks.sh, run on this runner. Nothing is uploaded; the only
       # download is the release file from github.com. The gitleaks GitHub Action is not used: it
@@ -281,6 +285,12 @@ jobs:
         run: node scripts/ci/steps.mjs run ios-strings
       - name: What's new notes are complete
         run: node scripts/ci/steps.mjs run whats-new
+      # The comment rule (M19-T49): no new task id in a changed comment line; the diff against the pull
+      # request's base commit (empty on a push: nothing to compare).
+      - name: No new task ids in comments
+        env:
+          COMMENT_BASE: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/ci/steps.mjs run comments
       # The hand-written project file and scheme (M2-T33): every id defined once
       # and referenced ids defined, and both test targets in the test action.
       - name: iOS project file is consistent
