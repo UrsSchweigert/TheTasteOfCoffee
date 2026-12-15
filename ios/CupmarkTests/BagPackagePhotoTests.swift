@@ -94,11 +94,11 @@ final class BagPackagePhotoTests: XCTestCase {
 
     func testABeanWithoutAPictureAndWithoutAnOwnPhotoHasNoSource() throws {
         let store = try makeStore()
-        let bean = StoredBean(try StoreFixtures.bean())
+        var bean = StoredBean(try StoreFixtures.bean())
         bean.openFoodFactsImageID = nil
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
 
         XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store), [])
     }
@@ -106,11 +106,11 @@ final class BagPackagePhotoTests: XCTestCase {
     func testAPendingHitThatWaitsForConfirmationShowsNoCataloguePicture() throws {
         let store = try makeStore()
         // Made on the device, its Open Food Facts hit not confirmed yet (`showsOpenFoodFactsText` is false).
-        let bean = StoredBean(barcode: "4006381333931")
+        var bean = StoredBean(barcode: "4006381333931")
         bean.openFoodFactsImageID = try catalogueID().rawValue
-        try store.addBean(bean, syncState: .pendingCreate)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: nil)
-        try store.addShelfEntry(entry, bean: bean, syncState: .pendingCreate)
+        try store.addBean(&bean, syncState: .pendingCreate)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: nil)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .pendingCreate)
 
         XCTAssertEqual(BagPackagePhotoSource.candidates(ofShelfEntry: entry.localID, in: store), [])
     }
@@ -278,10 +278,10 @@ final class BagPackagePhotoTests: XCTestCase {
 
     func testRemovingABagTheServerNeverHadRemovesItsPhoto() throws {
         let store = try makeStore()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: nil)
-        try store.addShelfEntry(entry, bean: bean, syncState: .pendingCreate)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: nil)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .pendingCreate)
         let entryID = entry.localID
         try bags.write(labelPhoto: try uploadJPEG(), for: entryID)
 
@@ -308,12 +308,12 @@ final class BagPackagePhotoTests: XCTestCase {
     func testPuttingTheBagOnAnotherBeanRemovesItsPhotoAndEditingItKeepsIt() throws {
         let store = try makeStore()
         let entry = try bagWithOwnPhoto(in: store)
-        let otherBean = StoredBean(API.Bean(
+        var otherBean = StoredBean(API.Bean(
             beanId: id(903), vocabularyVersion: Vocabulary.version, verified: true, barcode: nil,
             openFoodFactsMatch: false, openFoodFacts: nil,
             pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(otherBean, syncState: .synced)
+        try store.addBean(&otherBean, syncState: .synced)
 
         // Another field: the photo stays.
         let editor = ShelfEntryEditorModel(mode: .edit(entry.localID), store: store)
@@ -366,7 +366,7 @@ final class BagPackagePhotoTests: XCTestCase {
             openFoodFactsMatch: false, openFoodFacts: nil,
             pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
         )
-        try store.addBean(StoredBean(otherBean), syncState: .synced)
+        try store.addBean(syncState: .synced) { StoredBean(otherBean) }
         server.backend.seed(bean: try StoreFixtures.bean())
         server.backend.seed(bean: otherBean)
         var moved = try StoreFixtures.shelfEntryInput()
@@ -472,8 +472,8 @@ final class BagPackagePhotoTests: XCTestCase {
     /// Another synced bag of the fixture bean (already in `store`), with its own photo.
     private func secondBagWithOwnPhoto(in store: AccountStore) throws -> StoredShelfEntry {
         let stored = try XCTUnwrap(try store.bean(serverID: StoreFixtures.beanID))
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: id(950 + bags.entries().count))
-        try store.addShelfEntry(entry, bean: stored, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: id(950 + bags.entries().count))
+        try store.addShelfEntry(&entry, bean: stored, syncState: .synced)
         try bags.write(labelPhoto: try uploadJPEG(), for: entry.localID)
         return entry
     }

@@ -148,8 +148,9 @@ final class ShelfEntryEditorModel {
         now: @escaping () -> Date = { Date() },
         calendar: Calendar = .current,
         addEntry: @escaping (AccountStore, StoredShelfEntry, StoredBean) throws -> Void = { store, entry, bean in
-            // A new bag joins the order of the shelf at the front (M2-T78, ADR 0041).
-            try store.addShelfEntry(entry, bean: bean, inFront: true)
+            // A new bag joins the order of the shelf at the front (M2-T78, ADR 0041). The entry was
+            // made in the editor's write apart, so it is inserted into that write's context.
+            try store.addShelfEntry(bean: bean, inFront: true) { entry }
         }
     ) {
         self.mode = mode
@@ -646,8 +647,8 @@ final class ShelfEntryEditorModel {
     /// is written and nothing queued. Else one write: the values on the bag and one queued update
     /// (`markUpdated`: an update or create not sent yet already carries it, so changes in a row stay
     /// one operation, sent with the last values; one on its way gets a new one behind it; a parked
-    /// one stops the queueing, ADR 0025). A failed write puts the stored values back, says so
-    /// (`failure`), and the screen shows them.
+    /// one stops the queueing, ADR 0025). A failed write changes nothing (it runs apart), says so
+    /// (`failure`), and the screen shows the stored values.
     private func change(_ edit: (inout ShelfEntryDraft) -> Void) {
         guard case .edit(let entryID) = mode else {
             edit(&draft)
@@ -674,14 +675,10 @@ final class ShelfEntryEditorModel {
                 take(entry)
                 return
             }
-            // A write apart (`AccountStore.writeApart`): the values go on the bag of the write's
-            // own context; the screen's bag shows them once the write is saved.
-            try store.writeApart {
-                guard let stored = try store.shelfEntry(localID: entryID) else {
-                    throw WriteApartError.modelNotFound
-                }
+            // A write apart (`AccountStore.update`): the values go on the bag of the write's own
+            // context; the screen's bag shows them once the write is saved.
+            try store.update(entry) { stored in
                 changed.apply(to: stored)
-                try store.markUpdated(stored)
             }
             clearChangeFailure()
             take(entry)

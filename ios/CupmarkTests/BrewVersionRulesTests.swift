@@ -35,7 +35,7 @@ final class BrewVersionRulesTests: XCTestCase {
     /// A synced machine brew in grams of the version before the wheels, on `entry`.
     private func gramBrew(in store: AccountStore, entry: StoredShelfEntry, version: Int? = nil, rated: Bool = false) throws -> StoredBrew {
         let parameters = try MachineFixtures.gramParameters()
-        let brew = StoredBrew(
+        var brew = StoredBrew(
             vocabularyVersion: try version ?? MachineFixtures.gramVersion(),
             brewedAtMilliseconds: 5_000,
             methodID: parameters.method.rawValue
@@ -44,7 +44,7 @@ final class BrewVersionRulesTests: XCTestCase {
         if rated {
             try brew.setRating(try MachineFixtures.rating())
         }
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -288,9 +288,9 @@ final class BrewVersionRulesTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         var parameters = try StoreFixtures.parameters()
         parameters.method = try MachineFixtures.gramMethod()
-        let old = StoredBrew(vocabularyVersion: wheels - 1, brewedAtMilliseconds: 5_000, methodID: parameters.method.rawValue)
+        var old = StoredBrew(vocabularyVersion: wheels - 1, brewedAtMilliseconds: 5_000, methodID: parameters.method.rawValue)
         old.setParameters(parameters)
-        try store.addBrew(old, shelfEntry: entry, syncState: .synced)
+        try store.addBrew(&old, shelfEntry: entry, syncState: .synced)
 
         let repeated = try form(entry, store, start: .lastBrew, appVersion: wheels)
 
@@ -421,9 +421,9 @@ final class BrewVersionRulesTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         var parameters = try StoreFixtures.parameters()
         parameters.method = try MachineFixtures.gramMethod()
-        let brew = StoredBrew(vocabularyVersion: wheels - 1, brewedAtMilliseconds: 5_000, methodID: parameters.method.rawValue)
+        var brew = StoredBrew(vocabularyVersion: wheels - 1, brewedAtMilliseconds: 5_000, methodID: parameters.method.rawValue)
         brew.setParameters(parameters)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         XCTAssertEqual(brew.versionWhenRated(appVersion: wheels), wheels)
         XCTAssertEqual(brew.versionWhenRated(), Vocabulary.version)
 

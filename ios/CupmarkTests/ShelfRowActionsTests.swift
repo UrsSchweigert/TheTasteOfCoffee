@@ -21,17 +21,17 @@ final class ShelfRowActionsTests: XCTestCase {
     @MainActor
     func testTheShelfModelSaysWhetherThereIsABrewToRepeat() throws {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(700))
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(700))
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         let model = ShelfModel(store: store)
         model.reload()
         XCTAssertFalse(model.canRepeatLastBrew)
         XCTAssertFalse(ShelfRowActions.offersRepeat(isFinished: false, canRepeatLastBrew: model.canRepeatLastBrew))
 
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:30:00.000Z"), serverID: FakeSyncBackend.id(701))
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:30:00.000Z"), serverID: FakeSyncBackend.id(701))
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         model.reload()
         XCTAssertTrue(model.canRepeatLastBrew)
         XCTAssertTrue(ShelfRowActions.offersRepeat(isFinished: false, canRepeatLastBrew: model.canRepeatLastBrew))

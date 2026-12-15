@@ -151,16 +151,16 @@ final class RollbackPinTests: XCTestCase {
 
         let current = try StoreFixtures.syncedShelfEntry(in: store)
         let beanA = try XCTUnwrap(current.bean)
-        let beanB = try Self.plainBean(Self.beanB)
-        try store.addBean(beanB, syncState: .synced)
-        let beanC = try Self.plainBean(Self.beanC)
-        try store.addBean(beanC, syncState: .synced)
-        let finished = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: Self.finishedEntryID)
-        try store.addShelfEntry(finished, bean: beanA, syncState: .synced)
+        var beanB = try Self.plainBean(Self.beanB)
+        try store.addBean(&beanB, syncState: .synced)
+        var beanC = try Self.plainBean(Self.beanC)
+        try store.addBean(&beanC, syncState: .synced)
+        var finished = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: Self.finishedEntryID)
+        try store.addShelfEntry(&finished, bean: beanA, syncState: .synced)
         var refusedValues = try StoreFixtures.shelfEntryInput(roastDate: nil)
         refusedValues.beanId = Self.beanB
-        let refused = StoredShelfEntry(refusedValues, serverID: Self.refusedEntryID)
-        try store.addShelfEntry(refused, bean: beanB, syncState: .synced)
+        var refused = StoredShelfEntry(refusedValues, serverID: Self.refusedEntryID)
+        try store.addShelfEntry(&refused, bean: beanB, syncState: .synced)
 
         // The scan first, while no bag has a position: it takes position 0 and queues no position edit.
         let scannedID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try XCTUnwrap(CanonicalBarcode(Self.barcode))), store: store).save())
@@ -169,26 +169,24 @@ final class RollbackPinTests: XCTestCase {
         store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: pendingBean.localID)
         try store.save()
 
-        let syncedBrew = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID)
-        try store.addBrew(syncedBrew, shelfEntry: current, syncState: .synced)
-        let localBrew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T09:00:00.000Z"))
-        try store.addBrew(localBrew, shelfEntry: current)
+        var syncedBrew = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID)
+        try store.addBrew(&syncedBrew, shelfEntry: current, syncState: .synced)
+        var localBrew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T09:00:00.000Z"))
+        try store.addBrew(&localBrew, shelfEntry: current)
         var refusedBrewValues = try StoreFixtures.brewInput(brewedAt: "2026-11-24T07:00:00.000Z", rated: false)
         refusedBrewValues.shelfEntryId = Self.refusedEntryID
-        let refusedBrew = try StoredBrew(refusedBrewValues, serverID: Self.refusedBrewID)
-        try store.addBrew(refusedBrew, shelfEntry: refused, syncState: .synced)
-        refusedBrew.doseDg = 200
-        try store.markUpdated(refusedBrew)
+        var refusedBrew = try StoredBrew(refusedBrewValues, serverID: Self.refusedBrewID)
+        try store.addBrew(&refusedBrew, shelfEntry: refused, syncState: .synced)
+        try store.update(refusedBrew) { brew in brew.doseDg = 200 }
         try Self.park(store, refusedBrew.localID, item: refusedBrew)
-        refused.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
-        try store.markUpdated(refused)
+        try store.update(refused) { entry in entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue }
         try Self.park(store, refused.localID, item: refused)
         try store.save()
 
-        let syncedRecipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try Self.parameters(dose: 160)), serverID: StoreFixtures.recipeID)
-        try store.addRecipe(syncedRecipe, syncState: .synced)
-        let localRecipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try Self.parameters(dose: 150)))
-        try store.addRecipe(localRecipe)
+        var syncedRecipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try Self.parameters(dose: 160)), serverID: StoreFixtures.recipeID)
+        try store.addRecipe(&syncedRecipe, syncState: .synced)
+        var localRecipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try Self.parameters(dose: 150)))
+        try store.addRecipe(&localRecipe)
 
         let photo = try store.addBrewPhoto(to: syncedBrew, jpeg: try BrewPhotoFixtures.photo(), createdAt: Self.start)
         // A record whose brew is gone, for the sweep.
@@ -316,8 +314,8 @@ final class RollbackPinTests: XCTestCase {
         XCTAssertFalse(store.needsReopening, family, file: file, line: line)
 
         // The next unrelated save: a recipe and its create, and nothing else.
-        let unrelated = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try Self.parameters(dose: 111)))
-        try store.addRecipe(unrelated)
+        var unrelated = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try Self.parameters(dose: 111)))
+        try store.addRecipe(&unrelated)
         var after = try snapshot(world, saved: true)
         XCTAssertNotNil(after.removeValue(forKey: "StoredRecipe \(unrelated.localID.uuidString)"), family, file: file, line: line)
         let added = after.keys.filter { name in before[name] == nil }
@@ -360,21 +358,23 @@ final class RollbackPinTests: XCTestCase {
 
     func testAddBean() async throws {
         try await pin("addBean") { world, _ in
-            try world.store.addBean(try Self.plainBean(FakeSyncBackend.id(970)))
+            try world.store.addBean { try Self.plainBean(FakeSyncBackend.id(970)) }
         }
     }
 
     func testAddShelfEntryInFront() async throws {
         try await pin("addShelfEntry, in front") { world, _ in
-            let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-            try world.store.addShelfEntry(entry, bean: world.beanC, inFront: true)
+            try world.store.addShelfEntry(bean: world.beanC, inFront: true) {
+                StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            }
         }
     }
 
     func testAddBrewWithAStagedRecipe() async throws {
         try await pin("addBrew with a staged recipe") { world, _ in
-            let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-27T10:00:00.000Z"))
-            try world.store.addBrew(brew, shelfEntry: world.refused) {
+            try world.store.addBrew(shelfEntry: world.refused) {
+                try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-27T10:00:00.000Z"))
+            } then: {
                 _ = try world.store.stageNewRecipe(try Self.parameters(dose: 222))
             }
         }
@@ -382,7 +382,7 @@ final class RollbackPinTests: XCTestCase {
 
     func testAddRecipe() async throws {
         try await pin("addRecipe") { world, _ in
-            try world.store.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try Self.parameters(dose: 140))))
+            try world.store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try Self.parameters(dose: 140))) }
         }
     }
 
@@ -394,17 +394,19 @@ final class RollbackPinTests: XCTestCase {
 
     func testMarkUpdatedAfterAnEdit() async throws {
         try await pin("markUpdated") { world, _ in
-            world.syncedBrew.doseDg = 111
-            world.syncedBrew.methodID = try StoreFixtures.last(Vocabulary.Method.self).rawValue
-            try world.store.markUpdated(world.syncedBrew)
+            try world.store.update(world.syncedBrew) { brew in
+                brew.doseDg = 111
+                brew.methodID = try StoreFixtures.last(Vocabulary.Method.self).rawValue
+            }
         }
     }
 
     func testMarkUpdatedOfABagAfterAnEdit() async throws {
         try await pin("markUpdated, bag") { world, _ in
-            world.current.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
-            world.current.roastDateRaw = nil
-            try world.store.markUpdated(world.current)
+            try world.store.update(world.current) { entry in
+                entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
+                entry.roastDateRaw = nil
+            }
         }
     }
 

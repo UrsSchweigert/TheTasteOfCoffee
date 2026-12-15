@@ -105,10 +105,10 @@ final class RatingScaleTests: XCTestCase {
         values.beanId = id(beanID)
         server.backend.seed(bean: bean)
         server.backend.seed(shelfEntry: id(entryID), values)
-        let local = StoredBean(bean)
-        try store.addBean(local, syncState: .synced)
-        let entry = StoredShelfEntry(values, serverID: id(entryID))
-        try store.addShelfEntry(entry, bean: local, syncState: .synced)
+        var local = StoredBean(bean)
+        try store.addBean(&local, syncState: .synced)
+        var entry = StoredShelfEntry(values, serverID: id(entryID))
+        try store.addShelfEntry(&entry, bean: local, syncState: .synced)
         return entry
     }
 
@@ -135,8 +135,8 @@ final class RatingScaleTests: XCTestCase {
     ) throws -> StoredBrew {
         let values = try brewValues(on: entry, version: version, rating: rating, minute: minute)
         server.backend.seed(brew: id(brewID), values)
-        let brew = try StoredBrew(values, serverID: id(brewID))
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(values, serverID: id(brewID))
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -274,13 +274,13 @@ final class RatingScaleTests: XCTestCase {
         XCTAssertEqual(rated.syncState, .synced)
 
         // A new brew made with v6 and a score of 8.
-        let made = try StoredBrew(try brewValues(on: entry, version: beanVersion, rating: try apiRating(8), minute: 5))
-        XCTAssertThrowsError(try store.addBrew(made, shelfEntry: entry))
-        XCTAssertNil(try store.brew(localID: made.localID), "the create is undone")
+        var made = try StoredBrew(try brewValues(on: entry, version: beanVersion, rating: try apiRating(8), minute: 5))
+        let madeID = made.localID
+        XCTAssertThrowsError(try store.addBrew(&made, shelfEntry: entry))
+        XCTAssertNil(try store.brew(localID: madeID), "the create is undone")
 
-        // A brew changed in place to v6 and queued as an edit.
-        rated.vocabularyVersion = beanVersion
-        XCTAssertThrowsError(try store.markUpdated(rated))
+        // A brew changed to v6 and queued as an edit.
+        XCTAssertThrowsError(try store.update(rated) { brew in brew.vocabularyVersion = beanVersion })
         XCTAssertEqual(rated.vocabularyVersion, tenPointVersion, "the edit is undone")
         XCTAssertEqual(rated.syncState, .synced)
 
@@ -429,8 +429,8 @@ final class RatingScaleTests: XCTestCase {
         do {
             let store = try AccountStore.open(for: account, in: folder)
             let entry = try syncedShelfEntry(store, server)
-            let new = try StoredBrew(try brewValues(on: entry, version: tenPointVersion, rating: try StoreFixtures.rating(), minute: 1))
-            try store.addBrew(new, shelfEntry: entry)
+            var new = try StoredBrew(try brewValues(on: entry, version: tenPointVersion, rating: try StoreFixtures.rating(), minute: 1))
+            try store.addBrew(&new, shelfEntry: entry)
             let edited = try syncedBrew(store, server, on: entry, brewID: 1, version: tenPointVersion, rating: try apiRating(6), minute: 2)
             try store.rateBrew(edited, rating: updatedRating, appVersion: tenPointVersion)
             let other = try syncedBrew(store, server, on: entry, brewID: 2, version: tenPointVersion, rating: nil, minute: 3)

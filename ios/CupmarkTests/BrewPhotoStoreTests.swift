@@ -198,7 +198,7 @@ final class BrewPhotoStoreTests: XCTestCase {
         XCTAssertEqual(try store.brewPhoto(localID: photoID)?.fileName, name)
         XCTAssertEqual(storedNames(), [name])
         // The failed delete's file is not deleted by the next, unrelated save.
-        try store.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())))
+        try store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
         XCTAssertEqual(storedNames(), [name])
         XCTAssertNoThrow(try store.brewPhotoFileURL(of: photo))
     }
@@ -432,16 +432,17 @@ final class BrewPhotoStoreTests: XCTestCase {
         entryValues.beanId = id(901)
         server.backend.seed(bean: bean)
         server.backend.seed(shelfEntry: id(902), entryValues)
-        let localBean = StoredBean(bean)
-        try store.addBean(localBean, syncState: .synced)
-        let entry = StoredShelfEntry(entryValues, serverID: id(902))
-        try store.addShelfEntry(entry, bean: localBean, syncState: .synced)
+        var localBean = StoredBean(bean)
+        try store.addBean(&localBean, syncState: .synced)
+        var entry = StoredShelfEntry(entryValues, serverID: id(902))
+        try store.addShelfEntry(&entry, bean: localBean, syncState: .synced)
         // Deleted on another device (the server does not have it), edited here.
         let brew = try BrewPhotoFixtures.brew(in: store, entry: entry, serverID: id(703))
         let brewID = brew.localID
         let photos = try brewsWithPhotos(store, brew: brew)
-        brew.waterG = 320
-        try store.markUpdated(brew)
+        try store.update(brew) { item in
+            item.waterG = 320
+        }
         let engine = SyncEngine(store: store, client: server.client(), now: { BrewPhotoFixtures.start }, jitter: { 1 }, sleep: { _ in })
 
         let result = await engine.drain()
@@ -464,10 +465,10 @@ final class BrewPhotoStoreTests: XCTestCase {
         entryValues.beanId = id(901)
         server.backend.seed(bean: bean)
         server.backend.seed(shelfEntry: id(902), entryValues)
-        let localBean = StoredBean(bean)
-        try store.addBean(localBean, syncState: .synced)
-        let entry = StoredShelfEntry(entryValues, serverID: id(902))
-        try store.addShelfEntry(entry, bean: localBean, syncState: .synced)
+        var localBean = StoredBean(bean)
+        try store.addBean(&localBean, syncState: .synced)
+        var entry = StoredShelfEntry(entryValues, serverID: id(902))
+        try store.addShelfEntry(&entry, bean: localBean, syncState: .synced)
         let brew = try BrewPhotoFixtures.brew(in: store, entry: entry, serverID: id(10))
         let brewID = brew.localID
         let photos = try brewsWithPhotos(store, brew: brew)

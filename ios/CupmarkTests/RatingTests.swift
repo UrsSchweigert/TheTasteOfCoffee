@@ -48,8 +48,8 @@ final class RatingTests: XCTestCase {
     /// A synced brew without a rating on a synced shelf entry, as the server has it.
     private func syncedBrew(in store: AccountStore, brewedAt: String = "2026-11-25T08:30:00.123Z") throws -> StoredBrew {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: brewedAt, rated: false), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: brewedAt, rated: false), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -326,8 +326,8 @@ final class RatingTests: XCTestCase {
     func testRatingABrewNotSentYetRidesOnItsCreate() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
+        try store.addBrew(&brew, shelfEntry: entry)
         let model = RatingFormModel(brew: brew.localID, store: store)
         model.draft = scoredDraft()
 
@@ -393,12 +393,12 @@ final class RatingTests: XCTestCase {
     func testAnUnratedBrewOffersTheLastRatingOfTheBag() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z", rated: true), serverID: StoreFixtures.brewID)
-        try store.addBrew(earlier, shelfEntry: entry, syncState: .synced)
-        let later = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:00:00.000Z", rated: false))
-        try store.addBrew(later, shelfEntry: entry)
-        let current = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
-        try store.addBrew(current, shelfEntry: entry)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z", rated: true), serverID: StoreFixtures.brewID)
+        try store.addBrew(&earlier, shelfEntry: entry, syncState: .synced)
+        var later = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:00:00.000Z", rated: false))
+        try store.addBrew(&later, shelfEntry: entry)
+        var current = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
+        try store.addBrew(&current, shelfEntry: entry)
 
         let model = RatingFormModel(brew: current.localID, store: store)
         XCTAssertTrue(model.offersLastRating)
@@ -424,10 +424,10 @@ final class RatingTests: XCTestCase {
     func testOnlyEarlierBrewsAreOfferedAndTheEarliestUnratedOneGetsNone() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earliest = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-23T08:00:00.000Z", rated: false))
-        try store.addBrew(earliest, shelfEntry: entry)
-        let rated = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: true))
-        try store.addBrew(rated, shelfEntry: entry)
+        var earliest = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-23T08:00:00.000Z", rated: false))
+        try store.addBrew(&earliest, shelfEntry: entry)
+        var rated = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: true))
+        try store.addBrew(&rated, shelfEntry: entry)
 
         let model = RatingFormModel(brew: earliest.localID, store: store)
         XCTAssertNil(model.lastRating, "a rating of a later brew is not offered")
@@ -441,8 +441,8 @@ final class RatingTests: XCTestCase {
     func testSavingAnUnchangedRatingWritesNothing() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: true), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: true), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         let writes = WriteCounter()
         let model = RatingFormModel(brew: brew.localID, store: store, rate: { store, brew, rating in
             writes.count += 1
@@ -467,8 +467,8 @@ final class RatingTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         var input = try StoreFixtures.brewInput(rated: true)
         input.vocabularyVersion = Vocabulary.version + 1
-        let brew = try StoredBrew(input, serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(input, serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         let stored = brew.ratingData
 
         let model = RatingFormModel(brew: brew.localID, store: store)
@@ -485,8 +485,8 @@ final class RatingTests: XCTestCase {
         let unratedInput = try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:00:00.000Z", rated: false)
         var newer = unratedInput
         newer.vocabularyVersion = Vocabulary.version + 1
-        let unrated = try StoredBrew(newer)
-        try store.addBrew(unrated, shelfEntry: entry)
+        var unrated = try StoredBrew(newer)
+        try store.addBrew(&unrated, shelfEntry: entry)
         let other = RatingFormModel(brew: unrated.localID, store: store)
         XCTAssertTrue(other.isReadOnly)
         XCTAssertFalse(other.offersLastRating)
@@ -500,16 +500,16 @@ final class RatingTests: XCTestCase {
 
         var olderInput = try StoreFixtures.brewInput(rated: false)
         olderInput.vocabularyVersion = Vocabulary.version - 1
-        let older = try StoredBrew(olderInput, serverID: StoreFixtures.brewID)
-        try store.addBrew(older, shelfEntry: entry, syncState: .synced)
+        var older = try StoredBrew(olderInput, serverID: StoreFixtures.brewID)
+        try store.addBrew(&older, shelfEntry: entry, syncState: .synced)
         try store.rateBrew(older, rating: rating)
         XCTAssertEqual(older.vocabularyVersion, Vocabulary.version, "the rating's ids are from the bundled version")
         XCTAssertEqual(try older.apiInput().vocabularyVersion, Vocabulary.version)
 
         var newerInput = try StoreFixtures.brewInput(brewedAt: "2026-11-26T08:00:00.000Z", rated: false)
         newerInput.vocabularyVersion = Vocabulary.version + 1
-        let newer = try StoredBrew(newerInput)
-        try store.addBrew(newer, shelfEntry: entry)
+        var newer = try StoredBrew(newerInput)
+        try store.addBrew(&newer, shelfEntry: entry)
         let queued = try queue(store)
         // M2-T137: a brew of a newer vocabulary is read-only in the store too, not only on the
         // screen; its scale may differ (v6 is 1 to 5), so a rating of the bundled scale is refused.
@@ -558,10 +558,10 @@ final class RatingTests: XCTestCase {
     func testTheBrewListShowsTheEntrysBrewsNewestFirstAndWhetherTheyAreRated() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let older = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z", rated: true))
-        try store.addBrew(older, shelfEntry: entry)
-        let newer = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
-        try store.addBrew(newer, shelfEntry: entry)
+        var older = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z", rated: true))
+        try store.addBrew(&older, shelfEntry: entry)
+        var newer = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
+        try store.addBrew(&newer, shelfEntry: entry)
         let list = BrewListModel(shelfEntry: entry.localID, store: store)
 
         list.reload()

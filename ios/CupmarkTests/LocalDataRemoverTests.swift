@@ -62,9 +62,9 @@ final class LocalDataRemoverTests: XCTestCase {
         let parameters = try StoreFixtures.parameters()
         do {
             let ownStore = try AccountStore.open(for: own, in: stores)
-            try ownStore.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)))
+            try ownStore.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)) }
             let otherStore = try AccountStore.open(for: other, in: stores)
-            try otherStore.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)))
+            try otherStore.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters)) }
             XCTAssertEqual(try otherStore.outboxOperations().count, 1)
         }
         XCTAssertEqual(try remover.otherAccountCount(keeping: own), 1)

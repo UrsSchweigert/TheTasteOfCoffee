@@ -11,10 +11,10 @@ final class RatingFoldTests: XCTestCase {
     private func bagWithARating() throws -> (store: AccountStore, entry: StoredShelfEntry, brew: StoredBrew) {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z", rated: true), serverID: StoreFixtures.brewID)
-        try store.addBrew(earlier, shelfEntry: entry, syncState: .synced)
-        let current = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
-        try store.addBrew(current, shelfEntry: entry)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z", rated: true), serverID: StoreFixtures.brewID)
+        try store.addBrew(&earlier, shelfEntry: entry, syncState: .synced)
+        var current = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
+        try store.addBrew(&current, shelfEntry: entry)
         return (store, entry, current)
     }
 
@@ -76,8 +76,8 @@ final class RatingFoldTests: XCTestCase {
     func testTheFirstRatingOfABagKeepsAllEightRowsOpenAndEmpty() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let first = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
-        try store.addBrew(first, shelfEntry: entry)
+        var first = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
+        try store.addBrew(&first, shelfEntry: entry)
         let model = RatingFormModel(brew: first.localID, store: store, layers: true)
         XCTAssertFalse(model.usesFold)
         XCTAssertFalse(model.showsFold)
@@ -127,8 +127,8 @@ final class RatingFoldTests: XCTestCase {
     func testOverallLeadsOnAFirstRatingWithAllEightRowsOpen() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let first = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
-        try store.addBrew(first, shelfEntry: entry)
+        var first = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false))
+        try store.addBrew(&first, shelfEntry: entry)
         let model = RatingFormModel(brew: first.localID, store: store, layers: true)
         XCTAssertTrue(model.overallLeads)
         XCTAssertEqual(model.scoresSectionCriteria, others, "the other seven stay in the scores section, in vocabulary order")

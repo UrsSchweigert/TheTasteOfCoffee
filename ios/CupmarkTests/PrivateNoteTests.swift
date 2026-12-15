@@ -36,8 +36,8 @@ final class PrivateNoteTests: XCTestCase {
 
     /// A recipe made on the device (`pendingCreate`), or read from the server (`synced`).
     private func makeRecipe(in store: AccountStore, serverID: String? = nil) throws -> StoredRecipe {
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: serverID)
-        try store.addRecipe(recipe, syncState: serverID == nil ? .pendingCreate : .synced)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()), serverID: serverID)
+        try store.addRecipe(&recipe, syncState: serverID == nil ? .pendingCreate : .synced)
         return recipe
     }
 

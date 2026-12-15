@@ -44,8 +44,8 @@ final class NextTimeCardTests: XCTestCase {
     func testTheChangesAreReadFromTheStoreAndNothingIsWritten() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         try brew.setRating(RatingValues(scores: ["overall": 2.5], intensities: ["acidity": "high"]))
         let queued = try store.outboxOperations().count
         let ratingBefore = brew.ratingData
@@ -63,13 +63,13 @@ final class NextTimeCardTests: XCTestCase {
     func testAnEarlierBrewOfAnotherMethodIsNotUsed() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T08:00:00.000Z", rated: false), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         try brew.setRating(RatingValues(scores: ["overall": 2.5], intensities: ["acidity": "high"]))
         let alone = RatingResult.nextTimeChanges(for: brew, store: store)
-        let other = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z", rated: false), serverID: StoreFixtures.brewID)
+        var other = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z", rated: false), serverID: StoreFixtures.brewID)
         other.methodID = brew.methodID == "v60" ? "chemex" : "v60"
-        try store.addBrew(other, shelfEntry: entry, syncState: .synced)
+        try store.addBrew(&other, shelfEntry: entry, syncState: .synced)
         XCTAssertEqual(RatingResult.nextTimeChanges(for: brew, store: store), alone)
     }
 }

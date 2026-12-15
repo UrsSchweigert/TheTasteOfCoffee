@@ -74,18 +74,18 @@ final class PrivateNoteIsolationTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let engine = SyncEngine(store: store, client: server.client(), isCurrentAccount: { true })
-        let bean = StoredBean(API.BeanCreate(
+        var bean = StoredBean(API.BeanCreate(
             vocabularyVersion: Vocabulary.version,
             barcode: "4006381333931",
             attributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self))
         ))
-        try store.addBean(bean)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try store.addShelfEntry(entry, bean: bean)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try store.addBrew(brew, shelfEntry: entry)
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try store.addRecipe(recipe)
+        try store.addBean(&bean)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try store.addShelfEntry(&entry, bean: bean)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try store.addBrew(&brew, shelfEntry: entry)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try store.addRecipe(&recipe)
         let notes = [
             try store.savePrivateNote("\(marker) brew", for: .brew(brew.localID), entitlement: paid),
             try store.savePrivateNote("\(marker) recipe", for: .recipe(recipe.localID), entitlement: paid),
@@ -101,8 +101,9 @@ final class PrivateNoteIsolationTests: XCTestCase {
         XCTAssertEqual(first, .idle)
         // An edit of the brew and of its note: only the brew's values are sent.
         try store.savePrivateNote("\(marker) brew, edited", for: .brew(brew.localID), entitlement: paid)
-        brew.waterG = 310
-        try store.markUpdated(brew)
+        try store.update(brew) { item in
+            item.waterG = 310
+        }
         XCTAssertEqual(try store.outboxOperations().map(\.resourceRaw), ["brew"])
         let second = await engine.drain()
         XCTAssertEqual(second, .idle)

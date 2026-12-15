@@ -68,7 +68,7 @@ final class BrewPhotoGalleryModelTests: XCTestCase {
     private func makeScenario(_ store: AccountStore) throws -> Scenario {
         XCTAssertNotEqual(firstMethod, lastMethod)
         let bagA = try StoreFixtures.syncedShelfEntry(in: store)
-        let beanB = StoredBean(API.Bean(
+        var beanB = StoredBean(API.Bean(
             beanId: otherBeanID,
             vocabularyVersion: Vocabulary.version,
             verified: false,
@@ -78,8 +78,8 @@ final class BrewPhotoGalleryModelTests: XCTestCase {
             pickedAttributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self)),
             operatorAttributes: API.BeanAttributes()
         ))
-        try store.addBean(beanB, syncState: .synced)
-        let bagB = StoredShelfEntry(
+        try store.addBean(&beanB, syncState: .synced)
+        var bagB = StoredShelfEntry(
             API.ShelfEntryInput(
                 vocabularyVersion: Vocabulary.version,
                 beanId: otherBeanID,
@@ -87,7 +87,7 @@ final class BrewPhotoGalleryModelTests: XCTestCase {
             ),
             serverID: otherShelfEntryID
         )
-        try store.addShelfEntry(bagB, bean: beanB, syncState: .synced)
+        try store.addShelfEntry(&bagB, bean: beanB, syncState: .synced)
 
         let brewA1 = try addBrew(in: store, to: bagA, method: firstMethod)
         let brewA2 = try addBrew(in: store, to: bagA, method: lastMethod)
@@ -100,9 +100,9 @@ final class BrewPhotoGalleryModelTests: XCTestCase {
     }
 
     private func addBrew(in store: AccountStore, to entry: StoredShelfEntry, method: Vocabulary.Method) throws -> StoredBrew {
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: nil)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: nil)
         brew.methodID = method.rawValue
-        try store.addBrew(brew, shelfEntry: entry)
+        try store.addBrew(&brew, shelfEntry: entry)
         return brew
     }
 

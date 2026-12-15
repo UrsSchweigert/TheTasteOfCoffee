@@ -171,10 +171,10 @@ final class CatalogueBagLookCacheTests: XCTestCase {
             name: "Picked Lot",
             coffeedbUrl: "https://coffeedb.pro/coffees/00000000-0000-0000-0000-000000000000"
         )
-        let bean = StoredBean(api)
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(api)
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: StoreFixtures.shelfEntryID)
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         return entry
     }
 

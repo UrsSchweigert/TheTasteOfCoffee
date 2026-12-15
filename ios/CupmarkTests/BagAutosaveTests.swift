@@ -143,12 +143,12 @@ final class BagAutosaveTests: XCTestCase {
     func testEveryChangeIsWrittenAsItIsMadeOfflineToo() throws {
         let harness = try makeHarness()
         let entry = try syncedBag(harness)
-        let other = StoredBean(API.Bean(
+        var other = StoredBean(API.Bean(
             beanId: FakeSyncBackend.id(903), vocabularyVersion: Vocabulary.version, verified: true, barcode: nil,
             openFoodFactsMatch: false, openFoodFacts: nil,
             pickedAttributes: API.BeanAttributes(), operatorAttributes: API.BeanAttributes()
         ))
-        try harness.store.addBean(other, syncState: .synced)
+        try harness.store.addBean(&other, syncState: .synced)
         let model = try editor(entry, harness.store)
         let size = try StoreFixtures.last(Vocabulary.BagSize.self)
         let band = try StoreFixtures.first(Vocabulary.PriceBand.self)
@@ -338,7 +338,7 @@ final class BagAutosaveTests: XCTestCase {
     func testAChangeOfABagWithAParkedOperationStaysOnTheDevice() throws {
         let harness = try makeHarness()
         let entry = try syncedBag(harness)
-        try harness.store.markUpdated(entry)
+        try harness.store.update(entry) { _ in }
         let operation = try XCTUnwrap(harness.store.outboxOperations().first)
         operation.parked = true
         operation.parkReason = .rejected

@@ -65,12 +65,12 @@ final class BagTextIsolationTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let server = try FakeSyncServer()
         let engine = SyncEngine(store: store, client: server.client(), isCurrentAccount: { true })
-        let bean = StoredBean(API.BeanCreate(
+        var bean = StoredBean(API.BeanCreate(
             vocabularyVersion: Vocabulary.version,
             barcode: "4006381333931",
             attributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self))
         ))
-        try store.addBean(bean)
+        try store.addBean(&bean)
         let editor = ShelfEntryEditorModel(mode: .addStored(bean.localID), store: store)
         editor.nameInput = "\(marker) one"
         let entryID = try XCTUnwrap(editor.save())
@@ -86,8 +86,9 @@ final class BagTextIsolationTests: XCTestCase {
         XCTAssertEqual(entry.syncState, .synced)
 
         // An edit of the bag itself sends its values and nothing of the name.
-        entry.bagSizeID = try StoreFixtures.first(Vocabulary.BagSize.self).rawValue
-        try store.markUpdated(entry)
+        try store.update(entry) { item in
+            item.bagSizeID = try StoreFixtures.first(Vocabulary.BagSize.self).rawValue
+        }
         let second = await engine.drain()
         XCTAssertEqual(second, .idle)
 

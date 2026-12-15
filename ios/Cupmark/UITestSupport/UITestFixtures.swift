@@ -268,10 +268,7 @@ enum UITestFixtures {
         )
         store.packageVision = packageVision
         if withProfile {
-            let profile = StoredProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
-            profile.syncState = .synced
-            store.context.insert(profile)
-            try store.save()
+            try store.addSyncedProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
         }
         return store
     }
@@ -300,72 +297,67 @@ enum UITestFixtures {
         )
         store.packageVision = packageVision
         if withProfile {
-            let profile = StoredProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
-            profile.syncState = .synced
-            store.context.insert(profile)
-            try store.save()
+            try store.addSyncedProfile(API.Profile(locale: VocabularyLanguage.current, consent: API.Consent(contributeToAggregates: false)))
         }
-        let catalogue = StoredBean(catalogueBean())
-        try store.addBean(catalogue, syncState: .synced)
-        let described = StoredBean(describedBean())
-        // With `recentCoffeeArgument` (M14-T32) a bag was made from the pick flow's coffee, so its roaster's list has a
-        // Recent entry. Off by default: other tests see the list as it is.
-        if ProcessInfo.processInfo.arguments.contains(recentCoffeeArgument) {
-            described.catalogueCoffeeID = pickCoffeeID
-        }
-        try store.addBean(described, syncState: .synced)
+        // Every add is a write apart that returns the new model's local id; the model is read again
+        // from the store afterwards.
+        let catalogue = try model(store.bean(localID: store.addBean(syncState: .synced) { StoredBean(catalogueBean()) }))
+        let described = try model(store.bean(localID: store.addBean(syncState: .synced) {
+            let bean = StoredBean(describedBean())
+            // With `recentCoffeeArgument` (M14-T32) a bag was made from the pick flow's coffee, so its roaster's list
+            // has a Recent entry. Off by default: other tests see the list as it is.
+            if ProcessInfo.processInfo.arguments.contains(recentCoffeeArgument) {
+                bean.catalogueCoffeeID = pickCoffeeID
+            }
+            return bean
+        }))
 
-        let entry = StoredShelfEntry(
-            try shelfEntryInput(beanID: catalogueBeanID, roastedDaysAgo: 9, now: now, calendar: calendar),
-            serverID: shelfEntryID
-        )
-        try store.addShelfEntry(entry, bean: catalogue, syncState: .synced)
+        let entryInput = try shelfEntryInput(beanID: catalogueBeanID, roastedDaysAgo: 9, now: now, calendar: calendar)
+        let entry = try model(store.shelfEntry(localID: store.addShelfEntry(bean: catalogue, syncState: .synced) {
+            StoredShelfEntry(entryInput, serverID: shelfEntryID)
+        }))
         // With `ownBagNameArgument` (M14-T3) the first bag has the person's own name (ADR 0058: on the device only),
         // so the Add Brew pill names it. Off by default: other tests read the catalogue's name.
         if ProcessInfo.processInfo.arguments.contains(ownBagNameArgument) || ProcessInfo.processInfo.arguments.contains(longBagNameArgument) {
             let name = ProcessInfo.processInfo.arguments.contains(longBagNameArgument) ? longBagName : ownBagName
-            try store.write {
-                try store.stageOwnTexts(name: name, maker: nil, ofShelfEntry: entry.localID)
-            }
+            try store.setOwnTexts(name: name, maker: nil, for: entry)
         }
         // The first bag's own label photo (M2-T129), as the add flow keeps it.
         if hasPackagePhotos {
             let large = ProcessInfo.processInfo.arguments.contains(packageLookArgument)
             try store.bagLabelPhotos?.write(labelPhoto: large ? packageJPEG() : UITestBrewPhotoPicker.fixtureJPEG(), for: entry.localID)
         }
-        let second = StoredShelfEntry(
-            try shelfEntryInput(beanID: describedBeanID, roastedDaysAgo: 20, now: now, calendar: calendar),
-            serverID: secondShelfEntryID
-        )
-        // With `-CupmarkUITestFinishedBag` (M2-T90) the second bag is finished, so the title screen shows
-        // the "Finished" header. Off by default: other tests count the fixture's two current bags.
-        if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestFinishedBag") {
-            second.finished = true
-            second.position = nil
-        }
-        try store.addShelfEntry(second, bean: described, syncState: .synced)
+        let secondInput = try shelfEntryInput(beanID: describedBeanID, roastedDaysAgo: 20, now: now, calendar: calendar)
+        let second = try model(store.shelfEntry(localID: store.addShelfEntry(bean: described, syncState: .synced) {
+            let bag = StoredShelfEntry(secondInput, serverID: secondShelfEntryID)
+            // With `-CupmarkUITestFinishedBag` (M2-T90) the second bag is finished, so the title screen shows
+            // the "Finished" header. Off by default: other tests count the fixture's two current bags.
+            if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestFinishedBag") {
+                bag.finished = true
+                bag.position = nil
+            }
+            return bag
+        }))
         // With `-CupmarkUITestManyBags` (M2-T107) two more bags stand on the shelf (four bags, five tiles), so the
         // row is wider than the scene and a squeezed tile would show. Off by default: other tests count two bags.
         if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestManyBags") {
             for (beanID, serverID, bean) in [(catalogueBeanID, "01JD00000000000000000000S3", catalogue), (describedBeanID, "01JD00000000000000000000S4", described)] {
-                let extra = StoredShelfEntry(
-                    try shelfEntryInput(beanID: beanID, roastedDaysAgo: 5, now: now, calendar: calendar),
-                    serverID: serverID
-                )
-                try store.addShelfEntry(extra, bean: bean, syncState: .synced)
+                let input = try shelfEntryInput(beanID: beanID, roastedDaysAgo: 5, now: now, calendar: calendar)
+                try store.addShelfEntry(bean: bean, syncState: .synced) {
+                    StoredShelfEntry(input, serverID: serverID)
+                }
             }
         }
 
         let methods = Array(Vocabulary.Method.allCases.prefix(3))
-        var ratedBrews: [StoredBrew] = []
+        var ratedBrewIDs: [UUID] = []
         for (index, method) in methods.enumerated() {
-            let brew = try StoredBrew(
-                try brewInput(method: method, index: index, daysAgo: methods.count - index + 1, rated: true, now: now),
-                serverID: brewID(index)
-            )
-            try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
-            ratedBrews.append(brew)
+            let input = try brewInput(method: method, index: index, daysAgo: methods.count - index + 1, rated: true, now: now)
+            ratedBrewIDs.append(try store.addBrew(shelfEntry: entry, syncState: .synced) {
+                try StoredBrew(input, serverID: brewID(index))
+            })
         }
+        let ratedBrews = try ratedBrewIDs.map { id in try model(store.brew(localID: id)) }
         // The gallery's photos (M2-T43): two on the brew of the first method, one on the second's.
         // The unrated brew has none, so the rating screen starts with an empty photo section.
         let photo = try BrewPhotoEncoder.encode(UITestBrewPhotoPicker.fixtureJPEG())
@@ -388,54 +380,58 @@ enum UITestFixtures {
         // so the bag's averages offer it in the method switcher. Off by default: other tests
         // count the fixture's three rated brews.
         if ProcessInfo.processInfo.arguments.contains("-CupmarkUITestSecondRatedBrew"), let firstMethod = methods.first {
-            let second = try StoredBrew(
-                try brewInput(method: firstMethod, index: methods.count + 1, daysAgo: 1, rated: true, now: now),
-                serverID: brewID(methods.count + 1)
-            )
-            try store.addBrew(second, shelfEntry: entry, syncState: .synced)
+            let input = try brewInput(method: firstMethod, index: methods.count + 1, daysAgo: 1, rated: true, now: now)
+            try store.addBrew(shelfEntry: entry, syncState: .synced) {
+                try StoredBrew(input, serverID: brewID(methods.count + 1))
+            }
         }
         let newestMethod = try methods.first ?? first(Vocabulary.Method.self)
         // With `recentBrewArgument` (M14-T3) the newest brew is two minutes old, inside the 20 minutes of the Brew
         // Shot, so the home screen shows that pill. Off by default: the brew is an hour old and the pill is not there.
         let recent = ProcessInfo.processInfo.arguments.contains(recentBrewArgument)
-        let unrated = try StoredBrew(
-            try brewInput(method: newestMethod, index: methods.count, daysAgo: 0, rated: false, now: now, secondsAgo: recent ? 120 : 3600),
-            serverID: brewID(methods.count)
-        )
-        try store.addBrew(unrated, shelfEntry: entry, syncState: .synced)
+        let unratedInput = try brewInput(method: newestMethod, index: methods.count, daysAgo: 0, rated: false, now: now, secondsAgo: recent ? 120 : 3600)
+        let unrated = try store.addBrew(shelfEntry: entry, syncState: .synced) {
+            try StoredBrew(unratedInput, serverID: brewID(methods.count))
+        }
         // With `threeRecentBrewsArgument` (M14-T34) two more brews are five and nine minutes old: with
         // `recentBrewArgument` three brews are inside the Brew Shot's 20 minutes. Added before the newest in time,
         // so the newest brew (and what "Add Brew" repeats) stays the same.
         if ProcessInfo.processInfo.arguments.contains(threeRecentBrewsArgument) {
             for (offset, seconds) in [300.0, 540.0].enumerated() {
-                let extra = try StoredBrew(
-                    try brewInput(method: newestMethod, index: methods.count + 2 + offset, daysAgo: 0, rated: false, now: now, secondsAgo: seconds),
-                    serverID: brewID(methods.count + 2 + offset)
-                )
-                try store.addBrew(extra, shelfEntry: entry, syncState: .synced)
+                let input = try brewInput(method: newestMethod, index: methods.count + 2 + offset, daysAgo: 0, rated: false, now: now, secondsAgo: seconds)
+                try store.addBrew(shelfEntry: entry, syncState: .synced) {
+                    try StoredBrew(input, serverID: brewID(methods.count + 2 + offset))
+                }
             }
         }
 
         // With `overallOnlyBrewArgument` (M2-T198) the second bag has one brew rated on `overall` only (a rating of
         // an older vocabulary may score fewer criteria; the store keeps what it has).
         if ProcessInfo.processInfo.arguments.contains(overallOnlyBrewArgument) {
-            let overallOnly = try StoredBrew(
-                try brewInput(method: newestMethod, index: methods.count + 4, daysAgo: 2, rated: false, now: now, shelfEntryID: secondShelfEntryID),
-                serverID: brewID(methods.count + 4)
-            )
-            try overallOnly.setRating(RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: Vocabulary.Ranges.scale.middle]))
-            try store.addBrew(overallOnly, shelfEntry: second, syncState: .synced)
+            let input = try brewInput(method: newestMethod, index: methods.count + 4, daysAgo: 2, rated: false, now: now, shelfEntryID: secondShelfEntryID)
+            try store.addBrew(shelfEntry: second, syncState: .synced) {
+                let overallOnly = try StoredBrew(input, serverID: brewID(methods.count + 4))
+                try overallOnly.setRating(RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: Vocabulary.Ranges.scale.middle]))
+                return overallOnly
+            }
         }
 
         let recipeMethods = Vocabulary.Method.allCases.prefix(BrewStartModel.inlineRecipeLimit + 1)
         for (index, method) in recipeMethods.enumerated() {
-            let recipe = StoredRecipe(
-                API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters(method: method, index: index)),
-                serverID: recipeID(index)
-            )
-            try store.addRecipe(recipe, syncState: .synced)
+            let input = API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: parameters(method: method, index: index))
+            try store.addRecipe(syncState: .synced) {
+                StoredRecipe(input, serverID: recipeID(index))
+            }
         }
-        return Seeded(store: store, shelfEntry: entry.localID, unratedBrew: unrated.localID)
+        return Seeded(store: store, shelfEntry: entry.localID, unratedBrew: unrated)
+    }
+
+    /// A model the fixture has just added, read again from the store.
+    private static func model<Model>(_ found: Model?) throws -> Model {
+        guard let found else {
+            throw WriteApartError.modelNotFound
+        }
+        return found
     }
 
     /// The brews that hold a photo, one entry per photo: the first rated brew twice, the second

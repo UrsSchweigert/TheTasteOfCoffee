@@ -532,12 +532,12 @@ final class BrewMethodRulesTests: XCTestCase {
         // Oldest first: grinders[0] twice, then the others, so the newest brew has the last.
         let order = [grinders[0]] + grinders
         for (index, grinder) in order.enumerated() {
-            let brew = StoredBrew(
+            var brew = StoredBrew(
                 brewedAtMilliseconds: Int64(1_000 + index),
                 methodID: method.rawValue
             )
             brew.grinder = grinder
-            try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+            try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         }
 
         let form = try model(entry, store)
@@ -556,14 +556,14 @@ final class BrewMethodRulesTests: XCTestCase {
     }
 
     private func oldBrew(in store: AccountStore, entry: StoredShelfEntry) throws -> StoredBrew {
-        let brew = StoredBrew(
+        var brew = StoredBrew(
             vocabularyVersion: Vocabulary.version - 1,
             brewedAtMilliseconds: 5_000,
             methodID: try methodWithoutTemperature().rawValue
         )
         brew.waterTempC = 94
         brew.doseDg = 180
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -612,8 +612,8 @@ final class BrewMethodRulesTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         var parameters = try StoreFixtures.parameters()
         parameters.method = try methodWithoutTemperature()
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version - 1, parameters: parameters))
-        try store.addRecipe(recipe, syncState: .synced)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version - 1, parameters: parameters))
+        try store.addRecipe(&recipe, syncState: .synced)
 
         let form = try model(entry, store, start: .recipe(recipe.localID))
 
@@ -723,8 +723,8 @@ final class BrewMethodRulesTests: XCTestCase {
         input.parameters.method = try XCTUnwrap(Vocabulary.Method.allCases.first { method in method.allows(.grinder) })
         input.parameters.grinder = grinder
         input.parameters.grindSetting = grinder.scale?.middle
-        let brew = try StoredBrew(input, serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(input, serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
 
         XCTAssertEqual(brew.grinder, grinder)
         XCTAssertEqual(brew.grindSetting, grinder.scale?.middle)

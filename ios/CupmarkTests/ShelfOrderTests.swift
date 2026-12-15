@@ -50,16 +50,16 @@ final class ShelfOrderTests: XCTestCase {
     private func shelf(_ positions: [Int?], in store: AccountStore, server: FakeSyncServer? = nil) throws -> [StoredShelfEntry] {
         let apiBean = try StoreFixtures.bean()
         server?.backend.seed(bean: apiBean)
-        let bean = StoredBean(apiBean)
-        try store.addBean(bean, syncState: .synced)
+        var bean = StoredBean(apiBean)
+        try store.addBean(&bean, syncState: .synced)
         var entries: [StoredShelfEntry] = []
         for (index, position) in positions.enumerated() {
             let serverID = FakeSyncBackend.id(300 + index)
             let input = try values(position: position)
             server?.backend.seed(shelfEntry: serverID, input)
-            let entry = StoredShelfEntry(input, serverID: serverID)
+            var entry = StoredShelfEntry(input, serverID: serverID)
             entry.createdAt = start.addingTimeInterval(Double(-60 * index))
-            try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+            try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
             entries.append(entry)
         }
         return entries
@@ -449,8 +449,9 @@ final class ShelfOrderTests: XCTestCase {
         XCTAssertEqual(harness.server.backend.shelfEntries[e[0].serverID ?? ""]?.position, 1)
 
         // Another edit of a bag sends its position again (a PUT is a full replace).
-        e[1].bagSize = try StoreFixtures.last(Vocabulary.BagSize.self)
-        try harness.store.markUpdated(e[1])
+        try harness.store.update(e[1]) { item in
+            item.bagSize = try StoreFixtures.last(Vocabulary.BagSize.self)
+        }
         result = await harness.engine.drain()
         XCTAssertEqual(result, .idle)
         XCTAssertEqual(try sentPosition(try XCTUnwrap(harness.server.requests.last)), 0)
@@ -518,8 +519,8 @@ final class ShelfOrderTests: XCTestCase {
         let harness = try makeHarness()
         let apiBean = try StoreFixtures.bean()
         harness.server.backend.seed(bean: apiBean)
-        let bean = StoredBean(apiBean)
-        try harness.store.addBean(bean, syncState: .synced)
+        var bean = StoredBean(apiBean)
+        try harness.store.addBean(&bean, syncState: .synced)
         let backend = harness.server.backend
         let posts = Counter()
         backend.setOverride { request in
@@ -529,8 +530,8 @@ final class ShelfOrderTests: XCTestCase {
             _ = try backend.respond(request)
             throw URLError(.networkConnectionLost)
         }
-        let entry = StoredShelfEntry(try values())
-        try harness.store.addShelfEntry(entry, bean: bean, inFront: true)
+        var entry = StoredShelfEntry(try values())
+        try harness.store.addShelfEntry(&entry, bean: bean, inFront: true)
         XCTAssertEqual(entry.position, 0)
 
         _ = await harness.engine.drain()

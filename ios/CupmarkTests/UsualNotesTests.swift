@@ -21,12 +21,12 @@ final class UsualNotesTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         for (index, notes) in history.enumerated() {
-            let brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-\(10 + index)T08:00:00.000Z", rated: false))
-            try store.addBrew(brew, shelfEntry: entry)
+            var brew = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-\(10 + index)T08:00:00.000Z", rated: false))
+            try store.addBrew(&brew, shelfEntry: entry)
             try store.rateBrew(brew, rating: rating(notes))
         }
-        let unrated = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-29T08:00:00.000Z", rated: false))
-        try store.addBrew(unrated, shelfEntry: entry)
+        var unrated = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-29T08:00:00.000Z", rated: false))
+        try store.addBrew(&unrated, shelfEntry: entry)
         return (store, unrated)
     }
 

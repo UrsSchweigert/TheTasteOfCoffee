@@ -44,15 +44,15 @@ final class HapticsTests: XCTestCase {
                 if failing {
                     throw WriteFailed()
                 }
-                try store.addBrew(brew, shelfEntry: entry, then: stageMore)
+                try store.addBrew(shelfEntry: entry, { brew }, then: stageMore)
             }
         )
     }
 
     private func unratedBrew(in store: AccountStore) throws -> StoredBrew {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
+        try store.addBrew(&brew, shelfEntry: entry)
         return brew
     }
 
@@ -230,10 +230,10 @@ final class HapticsTests: XCTestCase {
     func testStartingFromTheLastRatingIsNoBeanTick() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:30:00.123Z", rated: true))
-        try store.addBrew(earlier, shelfEntry: entry)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
-        try store.addBrew(brew, shelfEntry: entry)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:30:00.123Z", rated: true))
+        try store.addBrew(&earlier, shelfEntry: entry)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(rated: false))
+        try store.addBrew(&brew, shelfEntry: entry)
         let spy = HapticsSpy()
         let model = RatingFormModel(brew: brew.localID, store: store, haptics: spy)
         XCTAssertTrue(model.offersLastRating)

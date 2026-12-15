@@ -143,10 +143,10 @@ final class MachineStepsTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let strength: Vocabulary.MachineStrength = try step("extra_strong")
         let amount: Vocabulary.MachineAmount = try step("ristretto")
-        try store.addBrew(try gramBrew(), shelfEntry: entry)
+        try store.addBrew(shelfEntry: entry) { try gramBrew() }
         XCTAssertNil(BagLastBrew(of: entry)?.summary.draft.machineSteps, "the gram brew is the last one: grams")
-        let brew = try wheelBrew(strength: strength, amount: amount)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try wheelBrew(strength: strength, amount: amount)
+        try store.addBrew(&brew, shelfEntry: entry)
 
         // The bag screen's "last brew" row.
         let last = try XCTUnwrap(BagLastBrew(of: entry))
@@ -167,9 +167,9 @@ final class MachineStepsTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let strength: Vocabulary.MachineStrength = try step("medium")
         let amount: Vocabulary.MachineAmount = try step("espresso")
-        try store.addBrew(try gramBrew(), shelfEntry: entry)
-        try store.addBrew(try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-22T08:30:00.123Z", rated: false)), shelfEntry: entry)
-        try store.addBrew(try wheelBrew(.podMachine, strength: strength, amount: amount), shelfEntry: entry)
+        try store.addBrew(shelfEntry: entry) { try gramBrew() }
+        try store.addBrew(shelfEntry: entry) { try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-22T08:30:00.123Z", rated: false)) }
+        try store.addBrew(shelfEntry: entry) { try wheelBrew(.podMachine, strength: strength, amount: amount) }
 
         let model = BrewListModel(shelfEntry: entry.localID, store: store)
         model.reload()
@@ -208,8 +208,8 @@ final class MachineStepsTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let strong: Vocabulary.MachineStrength = try step("strong")
         let long: Vocabulary.MachineAmount = try step("long")
-        let brew = try wheelBrew(strength: strong, amount: long)
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try wheelBrew(strength: strong, amount: long)
+        try store.addBrew(&brew, shelfEntry: entry)
         let photo = try store.addBrewPhoto(to: brew, jpeg: try BrewPhotoFixtures.photo(), createdAt: BrewPhotoFixtures.at(minute: 1))
 
         let english = try XCTUnwrap(try viewer(store, photo, .en).content)
@@ -225,8 +225,8 @@ final class MachineStepsTests: XCTestCase {
     func testTheViewerShowsTheGramsOfAnOldFullyAutomaticBrew() throws {
         let store = try photoStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try gramBrew()
-        try store.addBrew(brew, shelfEntry: entry)
+        var brew = try gramBrew()
+        try store.addBrew(&brew, shelfEntry: entry)
         let photo = try store.addBrewPhoto(to: brew, jpeg: try BrewPhotoFixtures.photo(), createdAt: BrewPhotoFixtures.at(minute: 1))
 
         let content = try XCTUnwrap(try viewer(store, photo, .en).content)

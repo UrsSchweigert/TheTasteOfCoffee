@@ -33,10 +33,10 @@ final class BrewFormTests: XCTestCase {
 
     func testOnlyEspressoNamesTheWaterFieldInTheCupAndTheStoredValueIsTheSame() throws {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(300))
-        try store.addShelfEntry(entry, bean: bean, syncState: .synced)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: FakeSyncBackend.id(300))
+        try store.addShelfEntry(&entry, bean: bean, syncState: .synced)
         let model = try model(entry, store)
 
         XCTAssertFalse(model.isWaterInTheCup, "no method yet")
@@ -317,10 +317,10 @@ final class BrewFormTests: XCTestCase {
 
     func testABrewOnAnEntryTheServerHasNotGotYetIsQueuedAfterTheEntry() throws {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try store.addShelfEntry(entry, bean: bean)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try store.addShelfEntry(&entry, bean: bean)
         let model = try model(entry, store)
         model.draft.method = try StoreFixtures.first(Vocabulary.Method.self)
 
@@ -332,8 +332,8 @@ final class BrewFormTests: XCTestCase {
     func testTheMethodAndTheStepperStartsComeFromTheLatestBrew() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z"), serverID: StoreFixtures.brewID)
-        try store.addBrew(earlier, shelfEntry: entry, syncState: .synced)
+        var earlier = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-24T08:00:00.000Z"), serverID: StoreFixtures.brewID)
+        try store.addBrew(&earlier, shelfEntry: entry, syncState: .synced)
         let parameters = try StoreFixtures.parameters()
 
         let model = try model(entry, store)

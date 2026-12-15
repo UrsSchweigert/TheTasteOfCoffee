@@ -42,8 +42,8 @@ final class ShelfModelTests: XCTestCase {
 
     @discardableResult
     private func addBrew(to entry: StoredShelfEntry, in store: AccountStore) throws -> StoredBrew {
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
         return brew
     }
 
@@ -147,17 +147,17 @@ final class ShelfModelTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try addBrew(to: entry, in: store)
-        let unrated = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T09:00:00.000Z", rated: false), serverID: "01JD00000000000000000BREW2")
-        try store.addBrew(unrated, shelfEntry: entry, syncState: .synced)
-        let removed = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T10:00:00.000Z"), serverID: "01JD00000000000000000BREW3")
-        try store.addBrew(removed, shelfEntry: entry, syncState: .synced)
+        var unrated = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T09:00:00.000Z", rated: false), serverID: "01JD00000000000000000BREW2")
+        try store.addBrew(&unrated, shelfEntry: entry, syncState: .synced)
+        var removed = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T10:00:00.000Z"), serverID: "01JD00000000000000000BREW3")
+        try store.addBrew(&removed, shelfEntry: entry, syncState: .synced)
         try store.markDeleted(removed)
 
         XCTAssertEqual(entry.liveBrewCount, 2)
         XCTAssertEqual(entry.liveRatedBrewCount, 1)
 
-        let later = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T11:00:00.000Z"), serverID: "01JD00000000000000000BREW4")
-        try store.addBrew(later, shelfEntry: entry, syncState: .synced)
+        var later = try StoredBrew(try StoreFixtures.brewInput(brewedAt: "2026-11-25T11:00:00.000Z"), serverID: "01JD00000000000000000BREW4")
+        try store.addBrew(&later, shelfEntry: entry, syncState: .synced)
         XCTAssertEqual(entry.liveBrewCount, 3)
         XCTAssertEqual(entry.liveRatedBrewCount, 2)
     }
@@ -169,8 +169,8 @@ final class ShelfModelTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let brew = try addBrew(to: entry, in: store)
-        let other = StoredBean(try pickedBean(otherBeanID))
-        try store.addBean(other, syncState: .synced)
+        var other = StoredBean(try pickedBean(otherBeanID))
+        try store.addBean(&other, syncState: .synced)
         let purchase = entry.purchaseDate
         let model = try editor(.edit(entry.localID), store)
 
@@ -235,16 +235,16 @@ final class ShelfModelTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let sameBean = try XCTUnwrap(entry.bean)
-        let otherEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
-        try store.addShelfEntry(otherEntry, bean: sameBean, syncState: .synced)
+        var otherEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput(), serverID: "01JD00000000000000000SHEF2")
+        try store.addShelfEntry(&otherEntry, bean: sameBean, syncState: .synced)
         let model = try editor(.edit(entry.localID), store)
         XCTAssertTrue(model.averages.isEmpty, "no brews: the empty state")
 
         try addBrew(to: entry, in: store)
-        let unrated = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: "01JD00000000000000000BREW2")
-        try store.addBrew(unrated, shelfEntry: entry, syncState: .synced)
-        let elsewhere = try StoredBrew(try StoreFixtures.brewInput(), serverID: "01JD00000000000000000BREW3")
-        try store.addBrew(elsewhere, shelfEntry: otherEntry, syncState: .synced)
+        var unrated = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: "01JD00000000000000000BREW2")
+        try store.addBrew(&unrated, shelfEntry: entry, syncState: .synced)
+        var elsewhere = try StoredBrew(try StoreFixtures.brewInput(), serverID: "01JD00000000000000000BREW3")
+        try store.addBrew(&elsewhere, shelfEntry: otherEntry, syncState: .synced)
         model.refresh()
 
         XCTAssertEqual(model.averages.ratedBrews, 1, "the unrated brew and the other bag's brew do not count")
@@ -260,8 +260,8 @@ final class ShelfModelTests: XCTestCase {
     func testAValueChangedAfterACoffeeChangeRidesOnItsQueuedOperation() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let other = StoredBean(try pickedBean(otherBeanID))
-        try store.addBean(other, syncState: .synced)
+        var other = StoredBean(try pickedBean(otherBeanID))
+        try store.addBean(&other, syncState: .synced)
         let model = try editor(.edit(entry.localID), store)
         XCTAssertFalse(model.canSave, "a stored bag has no Save")
 
@@ -326,14 +326,14 @@ final class ShelfModelTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let named = try StoreFixtures.syncedShelfEntry(in: store, roastDate: "2026-11-18")
         try addBrew(to: named, in: store)
-        let picked = StoredBean(try pickedBean(otherBeanID))
-        try store.addBean(picked, syncState: .synced)
-        let unroasted = StoredShelfEntry(API.ShelfEntryInput(
+        var picked = StoredBean(try pickedBean(otherBeanID))
+        try store.addBean(&picked, syncState: .synced)
+        var unroasted = StoredShelfEntry(API.ShelfEntryInput(
             vocabularyVersion: Vocabulary.version,
             beanId: otherBeanID,
             purchaseDate: try StoreFixtures.day("2026-11-24")
         ))
-        try store.addShelfEntry(unroasted, bean: picked)
+        try store.addShelfEntry(&unroasted, bean: picked)
         let now = try today()
         let model = ShelfModel(store: store, now: { now }, calendar: try calendar())
 

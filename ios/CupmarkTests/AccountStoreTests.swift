@@ -118,16 +118,16 @@ final class AccountStoreTests: XCTestCase {
 
     func testCreatingABeanAShelfEntryAndABrewLinksThemAndMarksThemPending() throws {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(API.BeanCreate(
+        var bean = StoredBean(API.BeanCreate(
             vocabularyVersion: Vocabulary.version,
             barcode: "4006381333931",
             attributes: API.BeanAttributes(process: try StoreFixtures.first(Vocabulary.Process.self))
         ))
-        try store.addBean(bean)
-        let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
-        try store.addShelfEntry(entry, bean: bean)
-        let brew = try StoredBrew(try StoreFixtures.brewInput())
-        try store.addBrew(brew, shelfEntry: entry)
+        try store.addBean(&bean)
+        var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try store.addShelfEntry(&entry, bean: bean)
+        var brew = try StoredBrew(try StoreFixtures.brewInput())
+        try store.addBrew(&brew, shelfEntry: entry)
 
         let brews = try store.brewsNewestFirst()
         XCTAssertEqual(brews.map(\.localID), [brew.localID])
@@ -158,11 +158,12 @@ final class AccountStoreTests: XCTestCase {
     func testEditingASyncedItemMakesItAPendingUpdate() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
 
-        brew.waterG = 320
-        try store.markUpdated(brew)
+        try store.update(brew) { item in
+            item.waterG = 320
+        }
 
         let stored = try XCTUnwrap(try store.brewsNewestFirst().first)
         XCTAssertEqual(stored.waterG, 320)
@@ -172,11 +173,12 @@ final class AccountStoreTests: XCTestCase {
 
     func testEditingAnItemTheServerNeverHadKeepsItACreate() throws {
         let store = try AccountStore.inMemory()
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try store.addRecipe(recipe)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try store.addRecipe(&recipe)
 
-        recipe.doseDg = 200
-        try store.markUpdated(recipe)
+        try store.update(recipe) { item in
+            item.doseDg = 200
+        }
 
         XCTAssertEqual(try store.recipes().first?.doseDg, 200)
         XCTAssertEqual(recipe.syncState, .pendingCreate)
@@ -186,8 +188,8 @@ final class AccountStoreTests: XCTestCase {
 
     func testDeletingAnItemTheServerNeverHadRemovesIt() throws {
         let store = try AccountStore.inMemory()
-        let recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
-        try store.addRecipe(recipe)
+        var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters()))
+        try store.addRecipe(&recipe)
 
         try store.markDeleted(recipe)
 
@@ -198,8 +200,8 @@ final class AccountStoreTests: XCTestCase {
     func testDeletingASyncedItemKeepsItAsAPendingDeleteAndHidesIt() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
 
         try store.markDeleted(brew)
 
@@ -213,8 +215,8 @@ final class AccountStoreTests: XCTestCase {
     func testAShelfEntryWithBrewsCannotBeDeleted() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-        try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+        var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+        try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
 
         XCTAssertThrowsError(try store.markDeleted(entry)) { error in
             XCTAssertEqual(error as? LocalStoreError, .shelfEntryHasBrews)
@@ -246,8 +248,8 @@ final class AccountStoreTests: XCTestCase {
 
     func testABeanWithoutShelfEntriesIsRemovedAtOnceEvenWhenSynced() throws {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
 
         try store.markDeleted(bean)
 
@@ -276,7 +278,7 @@ final class AccountStoreTests: XCTestCase {
             "2026-11-25T07:00:00.000Z",
         ]
         for time in times {
-            try store.addBrew(try StoredBrew(try StoreFixtures.brewInput(brewedAt: time)), shelfEntry: entry)
+            try store.addBrew(shelfEntry: entry) { try StoredBrew(try StoreFixtures.brewInput(brewedAt: time)) }
         }
 
         let order = try store.brewsNewestFirst().map(\.brewedAtMilliseconds)
@@ -287,12 +289,12 @@ final class AccountStoreTests: XCTestCase {
 
     func testShelfEntriesComeLatestPurchaseFirst() throws {
         let store = try AccountStore.inMemory()
-        let bean = StoredBean(try StoreFixtures.bean())
-        try store.addBean(bean, syncState: .synced)
+        var bean = StoredBean(try StoreFixtures.bean())
+        try store.addBean(&bean, syncState: .synced)
         for day in ["2026-10-01", "2026-11-20", "2025-12-31"] {
             var input = try StoreFixtures.shelfEntryInput()
             input.purchaseDate = try StoreFixtures.day(day)
-            try store.addShelfEntry(StoredShelfEntry(input), bean: bean)
+            try store.addShelfEntry(bean: bean) { StoredShelfEntry(input) }
         }
         XCTAssertEqual(try store.shelfEntries().map(\.purchaseDateRaw), ["2026-11-20", "2026-10-01", "2025-12-31"])
     }
@@ -321,7 +323,7 @@ final class AccountStoreTests: XCTestCase {
     func testTwoInMemoryStoresShareNothing() throws {
         let first = try AccountStore.inMemory()
         let second = try AccountStore.inMemory()
-        try first.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())))
+        try first.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
         XCTAssertEqual(try first.recipes().count, 1)
         XCTAssertTrue(try second.recipes().isEmpty)
     }

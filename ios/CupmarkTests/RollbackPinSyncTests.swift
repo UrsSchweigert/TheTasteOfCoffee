@@ -176,7 +176,7 @@ final class RollbackPinSyncTests: XCTestCase {
         let server = try FakeSyncServer()
         let clock = TestClock()
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
-        try store.addRecipe(StoredRecipe(try recipeValues(dose: 150)))
+        try store.addRecipe { StoredRecipe(try recipeValues(dose: 150)) }
         let operation = try XCTUnwrap(store.outboxOperations().first)
         XCTAssertNil(operation.idempotencyKey)
         let before = try StoreSnapshot.live(store)
@@ -214,7 +214,7 @@ final class RollbackPinSyncTests: XCTestCase {
         let server = try FakeSyncServer()
         let clock = TestClock()
         let engine = SyncEngine(store: store, client: server.client(), now: { clock.now }, jitter: { 1 }, sleep: { _ in })
-        try store.addRecipe(StoredRecipe(try recipeValues(dose: 150)))
+        try store.addRecipe { StoredRecipe(try recipeValues(dose: 150)) }
         server.backend.setOverride { request in
             request.method == "POST" && request.path == "/recipes" ? StubResponse(status: 503) : nil
         }
@@ -325,8 +325,8 @@ final class RollbackPinSyncTests: XCTestCase {
     /// A recipe made on the device, with a synced one beside it.
     private func localRecipe() throws -> (AccountStore, FakeSyncServer) {
         let store = try AccountStore.inMemory()
-        try store.addRecipe(StoredRecipe(try recipeValues(dose: 140), serverID: StoreFixtures.recipeID), syncState: .synced)
-        try store.addRecipe(StoredRecipe(try recipeValues(dose: 150)))
+        try store.addRecipe(syncState: .synced) { StoredRecipe(try recipeValues(dose: 140), serverID: StoreFixtures.recipeID) }
+        try store.addRecipe { StoredRecipe(try recipeValues(dose: 150)) }
         return (store, try FakeSyncServer())
     }
 
@@ -339,10 +339,10 @@ final class RollbackPinSyncTests: XCTestCase {
     func testAFailedWriteOfACreatedBeanWithItsBagLeavesTheStoreAsBeforeTheAnswer() async throws {
         try await pinAnswer("engine: bean created, its bag waiting") {
             let store = try AccountStore.inMemory()
-            let bean = StoredBean(serverID: nil, barcode: nil)
+            var bean = StoredBean(serverID: nil, barcode: nil)
             bean.pickedProcessID = try StoreFixtures.first(Vocabulary.Process.self).rawValue
-            try store.addBean(bean)
-            try store.addShelfEntry(StoredShelfEntry(try StoreFixtures.shelfEntryInput()), bean: bean)
+            try store.addBean(&bean)
+            try store.addShelfEntry(bean: bean) { StoredShelfEntry(try StoreFixtures.shelfEntryInput()) }
             return (store, try FakeSyncServer())
         } run: { store, server in
             await self.drain(store, server)
@@ -353,10 +353,10 @@ final class RollbackPinSyncTests: XCTestCase {
         try await pinAnswer("engine: bag created") {
             let store = try AccountStore.inMemory()
             let server = try FakeSyncServer()
-            let bean = StoredBean(try StoreFixtures.bean())
-            try store.addBean(bean, syncState: .synced)
+            var bean = StoredBean(try StoreFixtures.bean())
+            try store.addBean(&bean, syncState: .synced)
             server.backend.seed(bean: try StoreFixtures.bean())
-            try store.addShelfEntry(StoredShelfEntry(try StoreFixtures.shelfEntryInput()), bean: bean, inFront: true)
+            try store.addShelfEntry(bean: bean, inFront: true) { StoredShelfEntry(try StoreFixtures.shelfEntryInput()) }
             return (store, server)
         } run: { store, server in
             await self.drain(store, server)
@@ -368,8 +368,8 @@ final class RollbackPinSyncTests: XCTestCase {
             let store = try AccountStore.inMemory()
             let server = try FakeSyncServer()
             let entry = try StoreFixtures.syncedShelfEntry(in: store)
-            let brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
-            try store.addBrew(brew, shelfEntry: entry, syncState: .synced)
+            var brew = try StoredBrew(try StoreFixtures.brewInput(), serverID: StoreFixtures.brewID)
+            try store.addBrew(&brew, shelfEntry: entry, syncState: .synced)
             server.backend.seed(brew: StoreFixtures.brewID, try StoreFixtures.brewInput())
             try store.markDeleted(brew)
             return (store, server)
@@ -450,8 +450,8 @@ final class RollbackPinSyncTests: XCTestCase {
         let files = LabelPhotoFolders(root: root).queue(for: LabelPhotoFixtures.account)
         try await pinAnswer("label photo queue: \(outcome)", file: file, line: line) {
             let store = try AccountStore.inMemory()
-            let bean = StoredBean(serverID: LabelPhotoFixtures.beanID, barcode: nil)
-            try store.addBean(bean, syncState: .synced)
+            var bean = StoredBean(serverID: LabelPhotoFixtures.beanID, barcode: nil)
+            try store.addBean(&bean, syncState: .synced)
             let photoFile = try files.write(LabelPhotoFixtures.jpeg)
             store.queueLabelPhoto(fileName: photoFile.lastPathComponent, beanLocalID: bean.localID)
             try store.save()

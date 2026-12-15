@@ -757,8 +757,8 @@ final class OnboardingTests: XCTestCase {
         // Shelf, brew and recipe writes queue and go out as before.
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         server.backend.seed(shelfEntry: StoreFixtures.shelfEntryID, try StoreFixtures.shelfEntryInput())
-        try store.addBrew(try StoredBrew(try StoreFixtures.brewInput()), shelfEntry: entry)
-        try store.addRecipe(StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())))
+        try store.addBrew(shelfEntry: entry) { try StoredBrew(try StoreFixtures.brewInput()) }
+        try store.addRecipe { StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try StoreFixtures.parameters())) }
         XCTAssertEqual(try queue(store), ["update profile", "create brew", "create recipe"])
 
         let result = await makeEngine(store, server).drain()

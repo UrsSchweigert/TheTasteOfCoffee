@@ -107,20 +107,20 @@ final class CataloguePickSectionsTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         func bean(_ coffee: String) throws -> StoredBean {
-            let bean = StoredBean(API.BeanCreate(vocabularyVersion: Vocabulary.version, barcode: nil, attributes: API.BeanAttributes()))
+            var bean = StoredBean(API.BeanCreate(vocabularyVersion: Vocabulary.version, barcode: nil, attributes: API.BeanAttributes()))
             bean.catalogueCoffeeID = coffee
-            try store.addBean(bean)
+            try store.addBean(&bean)
             return bean
         }
         let kept = try bean("kept")
         let deleted = try bean("deleted")
         _ = try bean("no-bag")
-        let keptEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        var keptEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
         keptEntry.createdAt = base
-        try store.addShelfEntry(keptEntry, bean: kept)
-        let deletedEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+        try store.addShelfEntry(&keptEntry, bean: kept)
+        var deletedEntry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
         deletedEntry.createdAt = base.addingTimeInterval(100)
-        try store.addShelfEntry(deletedEntry, bean: deleted)
+        try store.addShelfEntry(&deletedEntry, bean: deleted)
         deletedEntry.syncState = .pendingDelete
         XCTAssertEqual(store.recentCatalogueCoffeeIDs(), ["kept"])
     }
@@ -129,12 +129,12 @@ final class CataloguePickSectionsTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let base = Date(timeIntervalSince1970: 1_700_000_000)
         func addBag(coffee: String?, at date: Date) throws {
-            let bean = StoredBean(API.BeanCreate(vocabularyVersion: Vocabulary.version, barcode: nil, attributes: API.BeanAttributes()))
+            var bean = StoredBean(API.BeanCreate(vocabularyVersion: Vocabulary.version, barcode: nil, attributes: API.BeanAttributes()))
             bean.catalogueCoffeeID = coffee
-            try store.addBean(bean)
-            let entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
+            try store.addBean(&bean)
+            var entry = StoredShelfEntry(try StoreFixtures.shelfEntryInput())
             entry.createdAt = date
-            try store.addShelfEntry(entry, bean: bean)
+            try store.addShelfEntry(&entry, bean: bean)
         }
         XCTAssertEqual(store.recentCatalogueCoffeeIDs(), [], "nothing used yet")
         try addBag(coffee: "older", at: base)
