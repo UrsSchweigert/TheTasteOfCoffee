@@ -677,6 +677,8 @@ test('a write apart never hands a model of its throwaway context out: its body r
 test('the writes of the screens and the store families write apart, not in the shared context', () => {
   // Each of these runs its body in a throwaway context (`writeApart`, or `update`, which is one), so a failure leaves
   // the shared context untouched. The adds make their model in the write's body and return its local id.
+  // A site marked `update` may write through `store.update(...)` (itself a write apart) instead of its own `writeApart`;
+  // every other site must call `writeApart` itself.
   const sites = {
     'Store/AccountStore.swift': ['func addBean(', 'func addShelfEntry(', 'func addBrew(', 'func addRecipe(', 'func addSyncedProfile(', 'func update<', 'func markDeleted<'],
     'Store/AccountStore+Shelf.swift': ['func changeCoffee('],
@@ -685,19 +687,59 @@ test('the writes of the screens and the store families write apart, not in the s
     'Store/SyncIssues.swift': ['func discard('],
     'Settings/TestData/TestDataSeeder.swift': ['func addTestData(', 'func removeTestData('],
     'Brew/BrewFormModel.swift': ['func save() -> UUID?'],
-    'Shelf/ShelfEntryEditorModel.swift': ['private func commit(', 'private func change('],
+    'Shelf/ShelfEntryEditorModel.swift': ['private func commit(', { signature: 'private func change(', update: true }],
   };
   for (const [name, functions] of Object.entries(sites)) {
     const code = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark', name), 'utf8')).masked;
-    for (const signature of functions) {
+    for (const site of functions) {
+      const { signature, update } = typeof site === 'string' ? { signature: site, update: false } : site;
       const start = code.indexOf(signature);
       assert.ok(start >= 0, `${name}: ${signature} is there`);
       const rest = code.slice(start);
       const body = rest.slice(0, rest.indexOf('\n    }\n'));
-      assert.match(body, /\bwriteApart\s*\{|\bstore\.update\(/, `${name}: ${signature} writes apart`);
+      const writesApart = update ? /\bwriteApart\s*\{|\bstore\.update\(/ : /\bwriteApart\s*\{/;
+      assert.match(body, writesApart, `${name}: ${signature} writes apart`);
       assert.doesNotMatch(body, /\bwrite\s*\{|\.write\s*\{|\bwrite\s*\{\s*\(/, `${name}: ${signature} does not write in the shared context`);
     }
   }
+});
+
+// ---- No hand-built rollback ----
+
+// Every write runs apart and a failure drops its throwaway context (or a sync store's context): nothing is copied back
+// by hand. These are the shapes the old restore code had: its names, and a write through a key path (an attribute set
+// from a saved copy, `live[keyPath: keyPath] = value`).
+const restoreCopies = [
+  [/\brestoredProperties\b/, 'a restore list (restoredProperties)'],
+  [/\bSavedValuesRestorable\b/, 'SavedValuesRestorable'],
+  [/\b(?:RestoredProperty|SavedValuesCapture|SavedValuesRestore|failedSaveCaptures)\b/, 'a saved-values capture'],
+  [/\b(?:savedCopy|savedCopies|captureSavedValues|discardUnsavedChanges\w*|repairAfterRollback)\s*\(/, 'a function that copies saved values back'],
+  [/\[\s*keyPath\s*:\s*[^\]]+\]\s*=(?!=)/, 'an attribute set through a key path'],
+];
+
+function restoreCopiesIn(code) {
+  return restoreCopies.filter(([pattern]) => pattern.test(code)).map(([, label]) => label);
+}
+
+test('no restore-style copy of saved values back into a model is added again', () => {
+  const files = filesUnder('ios/Cupmark').filter((name) => name.endsWith('.swift'));
+  assert.ok(files.length > 100, `the check reads the app's sources (found ${files.length})`);
+  const offenders = [];
+  for (const file of files) {
+    const found = restoreCopiesIn(lexSwift(readFileSync(join(repoRoot, file), 'utf8')).masked);
+    if (found.length > 0) {
+      offenders.push(`${file}: ${found.join(', ')}`);
+    }
+  }
+  assert.deepEqual(offenders, []);
+  // The check itself catches each shape, and lets ordinary code through.
+  assert.deepEqual(restoreCopiesIn('static var restoredProperties: [RestoredProperty<StoredBean>] { [] }'), ['a restore list (restoredProperties)', 'a saved-values capture']);
+  assert.deepEqual(restoreCopiesIn('extension StoredBrew: SavedValuesRestorable {}'), ['SavedValuesRestorable']);
+  assert.deepEqual(restoreCopiesIn('let copy = try StoredBrew.savedCopy(of: brew, in: saved)'), ['a function that copies saved values back']);
+  assert.deepEqual(restoreCopiesIn('store.discardUnsavedChanges()'), ['a function that copies saved values back']);
+  assert.deepEqual(restoreCopiesIn('live[keyPath: keyPath] = value'), ['an attribute set through a key path']);
+  assert.deepEqual(restoreCopiesIn('if live[keyPath: path] == value { }'), []);
+  assert.deepEqual(restoreCopiesIn('try store.writeApart {\n    try store.save()\n}\nmainContext.rollback()'), []);
 });
 
 // Outside the store (`Store/`) and the sync engine and pull (`Sync/`, each with a sync store of its own), nothing writes

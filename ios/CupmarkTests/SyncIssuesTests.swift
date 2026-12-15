@@ -318,8 +318,9 @@ final class SyncIssuesTests: XCTestCase {
         XCTAssertNil(entry.syncIssue)
         XCTAssertEqual(try harness.store.syncIssues(), [])
 
-        entry.syncIssue = .beanChangeReverted
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            try harness.store.sameItem(entry).syncIssue = .beanChangeReverted
+        }
         try harness.store.redo(try onlyIssue(harness.store))
         XCTAssertNil(entry.syncIssue)
     }
@@ -415,8 +416,9 @@ final class SyncIssuesTests: XCTestCase {
         let entry = try await rejectedNewEntry(harness)
         let stale = try onlyIssue(harness.store)
         try harness.store.redo(stale)
-        entry.syncIssue = .rejected
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            try harness.store.sameItem(entry).syncIssue = .rejected
+        }
 
         try harness.store.discard(stale)
 
@@ -434,15 +436,18 @@ final class SyncIssuesTests: XCTestCase {
         try harness.store.update(entry) { item in
             item.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue
         }
-        let update = try XCTUnwrap(harness.store.outboxOperations().first)
-        update.sentWithoutAnswer = true
-        try harness.store.save()
+        let updateSequence = try XCTUnwrap(harness.store.outboxOperations().first).sequence
+        try harness.store.writeAndSave {
+            try XCTUnwrap(harness.store.outboxOperation(sequence: updateSequence)).sentWithoutAnswer = true
+        }
         try harness.store.markDeleted(entry)
-        update.sentWithoutAnswer = false
-        update.parked = true
-        update.parkReason = .rejected
-        entry.syncIssue = .rejected
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            let update = try XCTUnwrap(harness.store.outboxOperation(sequence: updateSequence))
+            update.sentWithoutAnswer = false
+            update.parked = true
+            update.parkReason = .rejected
+            try harness.store.sameItem(entry).syncIssue = .rejected
+        }
         XCTAssertEqual(try queue(harness.store), ["update shelf_entry parked", "delete shelf_entry"])
 
         let issue = try onlyIssue(harness.store)

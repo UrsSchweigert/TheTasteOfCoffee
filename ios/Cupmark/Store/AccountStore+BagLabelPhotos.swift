@@ -12,7 +12,7 @@ private let bagLabelPhotoLogger = Logger(subsystem: "Cupmark", category: "LabelP
 /// - the user's removal (`markDeleted`, also when the bag stays `pendingDelete`), a sync removal (`deleteFromDevice`:
 ///   the engine, the pull, a discarded sync issue), the user's bean change (`ShelfEntryEditorModel`) and a bean change
 ///   pulled from another device stage it (`stageBagLabelPhotoRemoval`); `save()` deletes the file after a successful
-///   save, a failed write forgets it (`discardUnsavedChanges`);
+///   save, a failed write forgets it (`writeApart`, or `resetContext` in a sync store);
 /// - the sweep at every store open (`sweepBagLabelPhotos`, `SyncHost`) deletes the photos of bags that are gone or
 ///   removed, so a file left by an app ended in between goes too;
 /// - account deletion and "Remove Data of Other Accounts" delete the whole label photo folder of the account

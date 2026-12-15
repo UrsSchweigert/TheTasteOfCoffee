@@ -168,14 +168,14 @@ actor Puller {
             store.beginSyncStep()
             do {
                 // A failed merge is dropped with the sync store's context, the server values it
-                // set on synced items too (`discardUnsavedChanges`, `saveFollowed`); nothing of it
+                // set on synced items too (`resetContext`, `saveFollowed`); nothing of it
                 // reached the main context. Screens write through `AccountStore`, which saves at
                 // once (ADR 0025), so nothing of the user's is lost.
                 let report: PullReport
                 do {
                     report = try merge(fetched)
                 } catch {
-                    store.discardUnsavedChanges()
+                    store.resetContext()
                     throw error
                 }
                 if store.context.hasChanges {

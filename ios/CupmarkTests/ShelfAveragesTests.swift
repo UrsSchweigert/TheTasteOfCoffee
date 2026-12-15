@@ -179,8 +179,9 @@ final class ShelfAveragesTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try addBrew(store, to: entry, score: 8, at: "2026-11-23T08:00:00.000Z")
         let removed = try addBrew(store, to: entry, score: 2, at: "2026-11-24T08:00:00.000Z")
-        removed.syncState = .pendingDelete
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(removed).syncState = .pendingDelete
+        }
         let model = try shelf(store)
         XCTAssertEqual(model.rows.first?.averages.bag, average(8, 1))
     }

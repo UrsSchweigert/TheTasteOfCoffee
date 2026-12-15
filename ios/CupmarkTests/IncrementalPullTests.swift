@@ -282,11 +282,12 @@ final class IncrementalPullTests: XCTestCase {
         let clock = TestClock()
         _ = try completed(await puller(store, server, clock: clock).pull())
         // Lost: no record. Broken: not the contract's pattern. Refused: the server answers 400 (here another list's).
-        try store.stageSyncCursor(nil, fullPullAt: nil, for: .shelf)
-        try XCTUnwrap(try store.syncCursor(for: .brews)).cursor = "not a cursor"
-        let recipes = try XCTUnwrap(try store.syncCursor(for: .recipes))
-        recipes.cursor = "c1xbrews"
-        try store.save()
+        try store.writeAndSave {
+            try store.stageSyncCursor(nil, fullPullAt: nil, for: .shelf)
+            try XCTUnwrap(try store.syncCursor(for: .brews)).cursor = "not a cursor"
+            let recipes = try XCTUnwrap(try store.syncCursor(for: .recipes))
+            recipes.cursor = "c1xbrews"
+        }
         server.backend.seed(recipe: id(952), try recipeValues(dose: 199))
         let start = server.requests.count
 
@@ -480,9 +481,10 @@ final class IncrementalPullTests: XCTestCase {
     func testClearingCursorsSavesAndAnEmptyStoreIsFine() throws {
         let store = try AccountStore.inMemory()
         try store.clearSyncCursors()
-        try store.stageSyncCursor("c1xshelf", fullPullAt: Date(timeIntervalSince1970: 1), for: .shelf)
-        try store.stageSyncCursor("c2xshelf", fullPullAt: nil, for: .shelf)
-        try store.save()
+        try store.writeAndSave {
+            try store.stageSyncCursor("c1xshelf", fullPullAt: Date(timeIntervalSince1970: 1), for: .shelf)
+            try store.stageSyncCursor("c2xshelf", fullPullAt: nil, for: .shelf)
+        }
         XCTAssertEqual(try store.syncCursor(for: .shelf)?.cursor, "c2xshelf")
         XCTAssertEqual(try store.syncCursor(for: .shelf)?.fullPullAt, Date(timeIntervalSince1970: 1))
 

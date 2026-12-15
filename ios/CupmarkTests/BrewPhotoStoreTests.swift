@@ -234,9 +234,12 @@ final class BrewPhotoStoreTests: XCTestCase {
         try Data([0xFF, 0xD8]).write(to: outside)
         let store = try makeStore()
         let brew = try BrewPhotoFixtures.brew(in: store)
-        let bad = StoredBrewPhoto(brewLocalID: brew.localID, fileName: "../../outside.jpg", createdAt: BrewPhotoFixtures.start)
-        store.context.insert(bad)
-        try store.save()
+        let made = StoredBrewPhoto(brewLocalID: brew.localID, fileName: "../../outside.jpg", createdAt: BrewPhotoFixtures.start)
+        let badID = made.localID
+        try store.writeAndSave {
+            store.context.insert(made)
+        }
+        let bad = try XCTUnwrap(try store.allBrewPhotos().first { photo in photo.localID == badID })
 
         XCTAssertThrowsError(try store.brewPhotoFileURL(of: bad)) { error in
             XCTAssertEqual(error as? BrewPhotoError, .fileMissing)
@@ -522,12 +525,15 @@ final class BrewPhotoStoreTests: XCTestCase {
         // A record whose brew is gone (an app ended between two saves of an older build, a
         // brew removed by a path that missed it), and one of a brew the user removed.
         let goneName = try files.write(jpeg)
-        store.context.insert(StoredBrewPhoto(brewLocalID: UUID(), fileName: goneName, createdAt: BrewPhotoFixtures.at(minute: 2)))
+        try store.writeAndSave {
+            store.context.insert(StoredBrewPhoto(brewLocalID: UUID(), fileName: goneName, createdAt: BrewPhotoFixtures.at(minute: 2)))
+        }
         let removed = try BrewPhotoFixtures.brew(in: store, entry: live.shelfEntry, serverID: id(40), minute: 3)
         try store.markDeleted(removed)
         let removedName = try files.write(jpeg)
-        store.context.insert(StoredBrewPhoto(brewLocalID: removed.localID, fileName: removedName, createdAt: BrewPhotoFixtures.at(minute: 3)))
-        try store.save()
+        try store.writeAndSave {
+            store.context.insert(StoredBrewPhoto(brewLocalID: removed.localID, fileName: removedName, createdAt: BrewPhotoFixtures.at(minute: 3)))
+        }
         XCTAssertEqual(storedNames().count, 3)
 
         let sweep = store.sweepBrewPhotos()
@@ -583,8 +589,10 @@ final class BrewPhotoStoreTests: XCTestCase {
         let jpeg = try BrewPhotoFixtures.photo()
         let kept = try store.addBrewPhoto(to: brew, jpeg: jpeg, createdAt: BrewPhotoFixtures.at(minute: 1))
         let orphan = try files.write(jpeg)
-        store.context.insert(StoredBrewPhoto(brewLocalID: UUID(), fileName: try files.write(jpeg), createdAt: BrewPhotoFixtures.at(minute: 2)))
-        try store.save()
+        let orphanRecordFile = try files.write(jpeg)
+        try store.writeAndSave {
+            store.context.insert(StoredBrewPhoto(brewLocalID: UUID(), fileName: orphanRecordFile, createdAt: BrewPhotoFixtures.at(minute: 2)))
+        }
         XCTAssertEqual(storedNames().count, 3)
         let host = try makeHost { _ in store }
 

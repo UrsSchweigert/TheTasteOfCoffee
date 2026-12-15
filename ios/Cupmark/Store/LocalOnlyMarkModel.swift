@@ -38,18 +38,3 @@ extension LocalOnlyMark {
         LocalOnlyTag(rawValue: tagRaw) ?? .testData
     }
 }
-
-extension LocalOnlyMark: SavedValuesRestorable {
-    static func savedCopy(of model: LocalOnlyMark, in context: ModelContext) throws -> LocalOnlyMark? {
-        let localID = model.localID
-        var descriptor = FetchDescriptor<LocalOnlyMark>(predicate: #Predicate<LocalOnlyMark> { mark in mark.localID == localID })
-        descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
-    }
-
-    static var restoredProperties: [RestoredProperty<LocalOnlyMark>] {
-        [
-            .attribute("tagRaw", \.tagRaw),
-        ]
-    }
-}

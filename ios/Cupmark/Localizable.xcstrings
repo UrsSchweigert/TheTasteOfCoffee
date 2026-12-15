@@ -23150,6 +23150,42 @@
           }
         }
       }
+    },
+    "whats_new.r44.line1" : {
+      "comment" : "What's new, line 1 of release 44 (M19-T93).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeichert wird jetzt nur noch auf eine saubere Art: Klappt es nicht, bleiben deine Kaffees, Beutel und Brühungen genau wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving now works one clean way only: if a save fails, your coffees, bags and brews stay exactly as they were."
+          }
+        }
+      }
+    },
+    "whats_new.r44.line2" : {
+      "comment" : "What's new, line 2 of release 44 (M19-T93).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der alte Reparaturcode für fehlgeschlagenes Speichern ist weg: Die App ist dadurch etwas schlanker und einfacher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The old repair code for failed saves is gone, so the app is a little smaller and simpler."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

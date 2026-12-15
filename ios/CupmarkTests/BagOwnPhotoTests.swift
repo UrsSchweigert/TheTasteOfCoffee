@@ -158,8 +158,9 @@ final class BagOwnPhotoTests: XCTestCase {
     func testAFinishedBagTakesAPhoto() async throws {
         let store = try makeStore()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        entry.finished = true
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(entry).finished = true
+        }
         let model = BagOwnPhotoModel(entryLocalID: entry.localID, store: store)
 
         await model.attach(try capture())
@@ -367,9 +368,10 @@ final class BagOwnPhotoTests: XCTestCase {
             await Task.yield()
         }
         // As the pull or the editor's save does it: another coffee, and the photo staged to go.
-        entry.bean = other
-        store.stageBagLabelPhotoRemoval(ofShelfEntry: id)
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(entry).bean = try store.sameItem(other)
+            store.stageBagLabelPhotoRemoval(ofShelfEntry: id)
+        }
         gate.open()
         await attaching.value
 

@@ -497,11 +497,14 @@ final class ShelfFinishedTests: XCTestCase {
         var oldBody = try shelfValues(beanID: id(901))
         oldBody.finished = nil
         let operation = try XCTUnwrap(try harness.store.nextOutboxOperation())
-        operation.sentWithoutAnswer = true
-        operation.sentBody = try JSONEncoder().encode(oldBody)
+        let oldBodyData = try JSONEncoder().encode(oldBody)
+        try harness.store.writeAndSave {
+            let same = try XCTUnwrap(try harness.store.nextOutboxOperation())
+            same.sentWithoutAnswer = true
+            same.sentBody = oldBodyData
+        }
         let kept = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(operation.sentBody)) as? [String: Any])
         XCTAssertNil(kept["finished"], "an older build's body")
-        try harness.store.save()
 
         let result = await harness.engine.drain()
 
@@ -543,7 +546,7 @@ final class ShelfFinishedTests: XCTestCase {
         harness.server.backend.seed(bean: serverBean(id(903)))
         try harness.store.addBean(&otherBean, syncState: .synced)
 
-        try harness.store.write {
+        try harness.store.writeApart {
             try harness.store.changeCoffee(of: entry, to: otherBean)
             try harness.store.setFinished(true, for: entry)
         }

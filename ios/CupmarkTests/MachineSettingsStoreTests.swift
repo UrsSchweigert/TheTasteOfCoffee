@@ -350,12 +350,15 @@ final class MachineSettingsStoreTests: XCTestCase {
         XCTAssertThrowsError(try brew.apiParameters()) { error in
             XCTAssertEqual(error as? LocalStoreError, .unknownMachineStep(field: .machineStrength, id: "a_step_of_a_newer_vocabulary"))
         }
-        brew.machineStrengthID = try MachineFixtures.wheelParameters().machineStrength?.rawValue
-        brew.machineAmountID = "another_unknown_step"
+        let knownStrength = try MachineFixtures.wheelParameters().machineStrength?.rawValue
+        try store.writeAndSave {
+            let same = try store.sameItem(brew)
+            same.machineStrengthID = knownStrength
+            same.machineAmountID = "another_unknown_step"
+        }
         XCTAssertThrowsError(try brew.apiParameters()) { error in
             XCTAssertEqual(error as? LocalStoreError, .unknownMachineStep(field: .machineAmount, id: "another_unknown_step"))
         }
-        try store.save()
 
         let result = await engine(store, server).engine.drain()
 
@@ -377,9 +380,10 @@ final class MachineSettingsStoreTests: XCTestCase {
         let amount = brew.machineAmountID
         struct Stop: Error {}
 
-        XCTAssertThrowsError(try store.write { () throws -> Void in
-            brew.machineStrengthID = nil
-            brew.machineAmountID = nil
+        XCTAssertThrowsError(try store.writeApart { () throws -> Void in
+            let same = try store.sameItem(brew)
+            same.machineStrengthID = nil
+            same.machineAmountID = nil
             throw Stop()
         })
 
@@ -572,10 +576,11 @@ final class MachineSettingsStoreTests: XCTestCase {
             var recipe = StoredRecipe(API.RecipeInput(vocabularyVersion: try MachineFixtures.wheelVersion(), parameters: parameters))
             try store.addRecipe(&recipe)
             // Ended while the brew's create was on its way: the server never got it.
-            let first = try XCTUnwrap(try store.nextOutboxOperation())
-            first.attemptCount = 1
-            first.sentWithoutAnswer = true
-            try store.save()
+            try store.writeAndSave {
+                let first = try XCTUnwrap(try store.nextOutboxOperation())
+                first.attemptCount = 1
+                first.sentWithoutAnswer = true
+            }
         }
 
         let reopened = try AccountStore.open(for: account, in: folder)

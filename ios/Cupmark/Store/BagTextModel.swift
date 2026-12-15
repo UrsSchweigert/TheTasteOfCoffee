@@ -95,20 +95,3 @@ extension OwnBagText {
         maker = other.maker
     }
 }
-
-extension OwnBagText: SavedValuesRestorable {
-    static func savedCopy(of model: OwnBagText, in context: ModelContext) throws -> OwnBagText? {
-        let localID = model.localID
-        var descriptor = FetchDescriptor<OwnBagText>(predicate: #Predicate<OwnBagText> { text in text.localID == localID })
-        descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
-    }
-
-    static var restoredProperties: [RestoredProperty<OwnBagText>] {
-        [
-            .attribute("shelfEntryLocalID", \.shelfEntryLocalID),
-            .attribute("name", \.name),
-            .attribute("maker", \.maker),
-        ]
-    }
-}

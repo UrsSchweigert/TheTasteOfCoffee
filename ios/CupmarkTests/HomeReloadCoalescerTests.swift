@@ -98,8 +98,9 @@ final class HomeReloadCoalescerTests: XCTestCase {
             MainActor.assumeIsolated { coalescer.saved() }
         }
         defer { NotificationCenter.default.removeObserver(token) }
-        try store.enqueue(.create, .brew, localID: UUID())
-        try store.save()
+        try store.writeAndSave {
+            try store.enqueue(.create, .brew, localID: UUID())
+        }
         clock.advance(by: .milliseconds(300))
         XCTAssertEqual(reloads, 1)
     }

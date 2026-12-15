@@ -12,8 +12,8 @@ import SwiftData
 //   the save fails, the file is deleted again.
 // - Deleting a record (one photo, or every photo of a brew that leaves the device) stages its
 //   file in `brewPhotoFilesToRemove`; `save()` deletes the file once the record is gone from
-//   disk, and a failed write forgets it, since the record stays (`writeApart`, or
-//   `discardUnsavedChanges()` for a write in the main context).
+//   disk, and a failed write forgets it, since the record stays (`writeApart`; a sync store
+//   drops it with its context, `resetContext`).
 // - An app ended between the two steps leaves at most a file without a record, which the sweep
 //   at the next store open deletes (`sweepBrewPhotos()`), with the records whose brew is gone.
 

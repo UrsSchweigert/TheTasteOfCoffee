@@ -13,7 +13,7 @@ final class WriteApartAddsTests: XCTestCase {
 
     private func store() throws -> AccountStore {
         let store = try AccountStore.inMemory()
-        store.onDiscardFault = { fault in XCTFail("discard fault \(fault)") }
+        store.onStoreFault = { fault in XCTFail("store fault \(fault)") }
         return store
     }
 

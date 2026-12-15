@@ -282,6 +282,9 @@ final class RatingScaleTests: XCTestCase {
         // A brew changed to v6 and queued as an edit.
         XCTAssertThrowsError(try store.update(rated) { brew in brew.vocabularyVersion = beanVersion })
         XCTAssertEqual(rated.vocabularyVersion, tenPointVersion, "the edit is undone")
+        let ratedID = rated.localID
+        let stored = try ModelContext(store.container).fetch(FetchDescriptor<StoredBrew>(predicate: #Predicate<StoredBrew> { brew in brew.localID == ratedID }))
+        XCTAssertEqual(stored.map(\.vocabularyVersion), [tenPointVersion], "the edit is undone on disk")
         XCTAssertEqual(rated.syncState, .synced)
 
         XCTAssertTrue(try queue(store).isEmpty)
@@ -294,10 +297,12 @@ final class RatingScaleTests: XCTestCase {
         let entry = try syncedShelfEntry(store, server)
         let brew = try syncedBrew(store, server, on: entry, brewID: 1, version: tenPointVersion, rating: try apiRating(8), minute: 0)
         // Past every write's check (no write does this): v6 with a score of 8, and an update.
-        brew.vocabularyVersion = beanVersion
-        brew.syncState = .pendingUpdate
-        _ = try store.enqueue(.update, .brew, localID: brew.localID)
-        try store.save()
+        try store.writeAndSave {
+            let same = try store.sameItem(brew)
+            same.vocabularyVersion = beanVersion
+            same.syncState = .pendingUpdate
+            _ = try store.enqueue(.update, .brew, localID: same.localID)
+        }
         XCTAssertThrowsError(try brew.apiInput())
 
         let result = await engine(store, server, clock: TestClock()).drain()

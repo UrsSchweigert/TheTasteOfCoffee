@@ -301,7 +301,7 @@ final class BagPackagePhotoTests: XCTestCase {
         store.willSave = nil
         XCTAssertNotNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID))
         XCTAssertTrue(store.bagLabelPhotosToRemove.isEmpty, "nothing is left to delete at the next save")
-        try store.save()
+        try store.writeAndSave {}
         XCTAssertNotNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID))
     }
 
@@ -332,9 +332,11 @@ final class BagPackagePhotoTests: XCTestCase {
         let store = try makeStore()
         let entry = try bagWithOwnPhoto(in: store)
 
-        try store.deleteFromDevice(entry)
-        XCTAssertNotNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID), "the file goes after the save")
-        try store.save()
+        try store.writeApart {
+            try store.deleteFromDevice(try store.sameItem(entry))
+            XCTAssertNotNil(store.bagLabelPhotoFile(ofShelfEntry: entry.localID), "the file goes after the save")
+            try store.save()
+        }
 
         XCTAssertTrue(bags.entries().isEmpty)
     }

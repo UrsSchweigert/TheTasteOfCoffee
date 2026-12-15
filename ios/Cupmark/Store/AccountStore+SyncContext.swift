@@ -320,7 +320,6 @@ extension AccountStore {
         mainContext = fresh
         brewPhotoFilesToRemove.removeAll()
         bagLabelPhotosToRemove.removeAll()
-        failedSaveCaptures.removeAll()
     }
 
     /// The save of a sync store: saves its context once and sends the save to the main context to
@@ -337,7 +336,6 @@ extension AccountStore {
         isSavingFollowed = true
         defer { isSavingFollowed = false }
         do {
-            try refuseSaveAfterFailedInnerWrite()
             try refuseSaveWhileNeedsReopening()
             try willSave?()
             try willSaveContext?(mainContext)
@@ -399,7 +397,6 @@ extension AccountStore {
                 followInMainContext(changed: changed, deleted: deleted, links: links)
             }
         }
-        dropStaleFailedSaveCaptures()
         brewPhotoFilesToRemove.formUnion(changes.brewPhotoFiles)
         removeBrewPhotoFilesOfSavedDeletes()
         bagLabelPhotosToRemove.formUnion(changes.bagLabelPhotos)

@@ -556,8 +556,9 @@ final class RecipeTests: XCTestCase {
     func testARecipeWithAnUnknownMethodIsListedWithoutOne() throws {
         let store = try AccountStore.inMemory()
         let recipe = try syncedRecipe(try parameters(), in: store)
-        recipe.methodID = "method_of_a_newer_vocabulary"
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(recipe).methodID = "method_of_a_newer_vocabulary"
+        }
 
         let row = RecipeRow(recipe)
 
@@ -644,8 +645,9 @@ final class RecipeTests: XCTestCase {
         let flow = try flow(entry, .recipe(recipe.localID), store)
         XCTAssertTrue(flow.form.replacesStartedRecipe)
         // As if a pull had brought the recipe from a newer app meanwhile.
-        recipe.vocabularyVersion = Vocabulary.version + 1
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(recipe).vocabularyVersion = Vocabulary.version + 1
+        }
         flow.form.increment(.dose)
         flow.form.keepsAsRecipe = true
 
@@ -661,10 +663,11 @@ final class RecipeTests: XCTestCase {
     func testARecipeWhoseCreateIsParkedMatchesNothing() throws {
         let store = try AccountStore.inMemory()
         let refused = try store.saveRecipe(try parameters())
-        let operation = try XCTUnwrap(try store.outboxOperations(for: refused.localID).first)
-        operation.parked = true
-        operation.parkReason = .rejected
-        try store.save()
+        try store.writeAndSave {
+            let operation = try XCTUnwrap(try store.outboxOperations(for: refused.localID).first)
+            operation.parked = true
+            operation.parkReason = .rejected
+        }
 
         XCTAssertNil(try store.recipe(matching: try parameters()))
         let kept = try store.saveRecipe(try parameters())

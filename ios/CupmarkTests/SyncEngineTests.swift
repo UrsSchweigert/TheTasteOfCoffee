@@ -185,9 +185,9 @@ final class SyncEngineTests: XCTestCase {
         var recipe = StoredRecipe(try recipeValues())
         try harness.store.addRecipe(&recipe)
         // As if the app had sent the create and been ended before the answer.
-        let pending = try XCTUnwrap(try harness.store.nextOutboxOperation())
-        pending.sentWithoutAnswer = true
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            try XCTUnwrap(try harness.store.nextOutboxOperation()).sentWithoutAnswer = true
+        }
 
         try harness.store.markDeleted(recipe)
         XCTAssertEqual(recipe.syncState, .pendingDelete)
@@ -540,10 +540,10 @@ final class SyncEngineTests: XCTestCase {
         try harness.store.addBean(&otherBean, syncState: .synced)
         let newSize = try StoreFixtures.last(Vocabulary.BagSize.self)
 
-        try harness.store.write {
-            try harness.store.stageCoffeeChange(of: entry, to: otherBean)
-            entry.bagSize = newSize
-            try harness.store.save()
+        try harness.store.writeAndSave {
+            let same = try harness.store.sameItem(entry)
+            try harness.store.stageCoffeeChange(of: same, to: try harness.store.sameItem(otherBean))
+            same.bagSize = newSize
         }
 
         let result = await harness.engine.drain()
@@ -718,8 +718,10 @@ final class SyncEngineTests: XCTestCase {
         var twin = try StoredBrew(try brewValues(shelfEntryID: id(902)))
         try harness.store.addBrew(&twin, shelfEntry: entry)
         let pending = try XCTUnwrap(try harness.store.nextOutboxOperation())
-        pending.sentWithoutAnswer = true
-        try harness.store.save()
+        try harness.store.writeAndSave {
+            try XCTUnwrap(try harness.store.nextOutboxOperation()).sentWithoutAnswer = true
+        }
+        XCTAssertTrue(pending.sentWithoutAnswer)
         XCTAssertNil(pending.idempotencyKey)
 
         let result = await harness.engine.drain()
@@ -935,11 +937,12 @@ final class SyncEngineTests: XCTestCase {
             try store.addRecipe { StoredRecipe(try recipeValues(dose: 150)) }
             try store.addRecipe { StoredRecipe(try recipeValues(dose: 160)) }
             // Ended while the first create was on its way.
-            let first = try XCTUnwrap(try store.nextOutboxOperation())
-            first.attemptCount = 1
-            first.sentWithoutAnswer = true
-            first.idempotencyKey = "00000000-0000-4000-8000-0000000000a1"
-            try store.save()
+            try store.writeAndSave {
+                let first = try XCTUnwrap(try store.nextOutboxOperation())
+                first.attemptCount = 1
+                first.sentWithoutAnswer = true
+                first.idempotencyKey = "00000000-0000-4000-8000-0000000000a1"
+            }
         }
 
         let reopened = try AccountStore.open(for: account, in: folder)
