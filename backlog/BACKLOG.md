@@ -11120,7 +11120,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The four creates accept 200 as well as 201 (`APIClient.send` requires `endpoint.successStatus`; contract 0.41.0 documents 201 only).
 
 ### M19-T65 iOS: tests that pin the current rollback behaviour
-- status: todo
+- status: done (tests only, no app code: `RollbackPinTests` runs 48 write paths twice on one rich store, once with working saves (must change the disk) and once with every save failing (every attribute and relationship of every model, live and on disk, the brew photo files and the bags' own photo files exactly as before; nothing inserted or deleted left; no discard fault; the next unrelated save stores only itself), compared through `StoreSnapshot`, written from the schema and not from the restore code; three deletion families also run against a real failure of `ModelContext.save()` on a read-only copy; `RollbackPinSyncTests` pins the cursor staging of the pull's merge and `clearSyncCursors`, the `idempotencyKey` of the engine's first send, and the engine's and the label photo queue's writes after an answer (first save passes, later ones fail: the store ends as it was before the answer); unit tests passed on the Mac simulator, iOS 27.2)
 - owner: ios-engineer
 - batch: q-store-1 (T65 alone: store)
 - depends: none
