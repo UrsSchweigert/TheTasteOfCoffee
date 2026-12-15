@@ -111,6 +111,9 @@ final class AccountStore {
     /// CoffeeDB text held for the session only, never in the store (M7-T26, ADR 0067): the roaster
     /// of a bean and the pick lists. It ends with this store.
     let catalogueSession = CatalogueSession()
+    /// How the store file was opened (M19-T83): `.reset` when it was of an old schema and its local copy was made new
+    /// (`StoreOpening`). Set once by `open(for:in:brewPhotos:labelPhotos:)`.
+    private(set) var openOutcome: StoreOpenOutcome = .opened
 
     init(
         container: ModelContainer,
@@ -132,7 +135,7 @@ final class AccountStore {
 
     // MARK: - Containers
 
-    /// The schema of the current version.
+    /// The schema: the one baseline (M19-T83, `StoreSchema.swift`). No migration plan while it is the only version.
     static var schema: Schema { Schema(versionedSchema: CupmarkSchemaV13.self) }
 
     /// The store of `account`: its own file in `directory` (`StoreLocation`). No other
@@ -155,13 +158,17 @@ final class AccountStore {
             allowsSave: true,
             cloudKitDatabase: .none
         )
-        let container = try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration)
+        // A file of an old schema the app can no longer read is reset to an empty store (the local copy only; the next
+        // pull fetches the server's data again); any other failure is thrown (`StoreOpening`, M19-T83).
+        let (container, outcome) = try StoreOpening.container(schema: schema, configuration: configuration, url: url)
         let accountID = AccountID(rawValue: account.stableID)
         let photoFiles = accountID.map { id in brewPhotos.files(for: id) }
         // The bags' own label photos (M2-T129) are in the account's label photo folder.
         let bagPhotos = accountID.map { id in labelPhotos.bags(for: id) }
         let looks = accountID.map { id in labelPhotos.looks(for: id) }
-        return AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks)
+        let store = AccountStore(container: container, brewPhotoFiles: photoFiles, bagLabelPhotos: bagPhotos, bagLooks: looks)
+        store.openOutcome = outcome
+        return store
     }
 
     /// A store that lives in memory only, for tests and previews. Each call is a new, empty
@@ -180,7 +187,7 @@ final class AccountStore {
             groupContainer: .none,
             cloudKitDatabase: .none
         )
-        let container = try ModelContainer(for: schema, migrationPlan: CupmarkMigrationPlan.self, configurations: configuration)
+        let container = try ModelContainer(for: schema, configurations: configuration)
         return AccountStore(container: container, brewPhotoFiles: brewPhotoFiles, bagLabelPhotos: bagLabelPhotos, bagLooks: bagLooks)
     }
 

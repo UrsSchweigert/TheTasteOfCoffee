@@ -54,8 +54,8 @@ enum BagTextRules {
     }
 }
 
-extension CupmarkSchemaV9 {
-    /// The own texts of one bag (schema version 9, M2-T128, ADR 0058). A record exists only while
+extension CupmarkSchemaV13 {
+    /// The own texts of one bag (added in schema version 9, M2-T128, ADR 0058). A record exists only while
     /// at least one of them is set.
     @Model
     final class OwnBagText {

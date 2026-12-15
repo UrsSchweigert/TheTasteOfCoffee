@@ -121,7 +121,7 @@ struct AccountLocalData: Sendable {
     }
 
     /// Removes `url`; a file or folder that is not there is not an error.
-    private static func removeIfPresent(_ url: URL) throws {
+    static func removeIfPresent(_ url: URL) throws {
         guard FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) else {
             return
         }

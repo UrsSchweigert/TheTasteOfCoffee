@@ -17,7 +17,7 @@ enum SyncList: String, CaseIterable, Sendable {
 }
 
 extension CupmarkSchemaV13 {
-    /// The change cursor of one list (schema version 13).
+    /// The change cursor of one list (added in schema version 13).
     @Model
     final class StoredSyncCursor {
         /// A `SyncList` raw value: one record per list.

@@ -23186,6 +23186,60 @@
           }
         }
       }
+    },
+    "whats_new.r45.line1" : {
+      "comment" : "What's new, line 1 of release 45 (M19-T83).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Daten der App auf deinem Telefon sind aufgeräumt: ein einfacher Aufbau statt dreizehn Stufen alter Versionen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The app's data on your phone is tidied up: one plain layout instead of thirteen steps of old versions."
+          }
+        }
+      }
+    },
+    "whats_new.r45.line2" : {
+      "comment" : "What's new, line 2 of release 45 (M19-T83).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kann die App eine sehr alte Kopie auf deinem Telefon nicht lesen, fängt sie neu an und lädt deine Kaffees, Beutel und Brühungen neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the app can't read a very old copy on your phone, it starts fresh and loads your coffees, bags and brews again from your account."
+          }
+        }
+      }
+    },
+    "whats_new.r45.line3" : {
+      "comment" : "What's new, line 3 of release 45 (M19-T83).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verloren geht dann nur, was allein auf dem Telefon war: nicht gesendete Änderungen, private Notizen, eigene Beutelnamen und Fotos."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only what was on the phone alone is lost then: unsent changes, private notes, your own bag names and photos."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

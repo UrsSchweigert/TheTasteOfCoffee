@@ -164,11 +164,10 @@ final class V5BuildStoreTests: XCTestCase {
         XCTAssertFalse(store.context.hasChanges)
     }
 
-    /// The fixture was written with store schema 9 by a real build; this build opens it with the current schema
-    /// (10 with M7-T26, 11 with M9-T4) through the lightweight stages. Its bean has no catalogue coffee, the queue is unchanged, opening rewrites
-    /// nothing, and a catalogue coffee given to the bean then is stored.
+    /// The fixture was written with store schema 9 by a real build; this build opens it with the one baseline schema
+    /// (version 13 since M19-T83), which SwiftData migrates to from the model the file keeps. Its bean has no catalogue
+    /// coffee, the queue is unchanged, opening rewrites nothing, and a catalogue coffee given to the bean then is stored.
     func testTheStoreOfAV5BuildOpensWithSchema10AndItsBeanHasNoCatalogueCoffee() throws {
-        XCTAssertTrue(CupmarkMigrationPlan.schemas.contains { schema in schema == CupmarkSchemaV11.self })
         let coffee = API.BeanCatalogueCoffee(
             catalogueCoffeeId: id(801),
             name: "Made-up Washed Lot",
