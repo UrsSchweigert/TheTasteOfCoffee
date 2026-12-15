@@ -10920,7 +10920,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - result: `scripts/ci/steps.json` (27 shared steps, with allowlists that carry a reason) is read by `ci.yml` (`node scripts/ci/steps.mjs run <id>`) and by `local-check.sh` (`steps.mjs list <group>`); `scripts/ci/steps.test.mjs` fails on drift in either direction. The macOS steps stay local-only (out of scope of the list).
 
 ### M19-T44 CI: composite action for the duplicated deploy jobs and the iOS steps
-- status: in-progress
+- status: done
 - owner: infra-engineer
 - batch: q-tests
 - depends: M19-T43
@@ -10928,7 +10928,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - acceptance:
   - One local composite action holds the shared steps with stage as input; both jobs call it; third-party actions stay pinned by SHA; `scripts/deploy-gate.test.mjs` and `check-workflows.test.mjs` pass and a test compares the effective step list of both jobs with the old one (recorded). The dev deploy runs once after merge by the lead and passes (noted here); prod is not run.
 - result: `.github/actions/deploy-stage/action.yml` holds the shared deploy steps (stage as input); `deploy.yml` keeps the re-check of the gate, environment, permissions and concurrency in each job. `check-workflows.mjs` lints the action file and fails when a job's `with: stage:` differs from its environment; the effective step list of both jobs equals the recorded old one (`check-workflows.test.mjs`). The iOS steps stay in `ios` and `ios-newest`: a composite action cannot give each step a `timeout-minutes`, which the 54-minute budget pins; a test keeps the two copies from drifting instead.
-- pending: the dev deploy has NOT run. The lead runs `gh workflow run deploy.yml -f stage=dev` once after the merge and checks that it passes (this change touches `deploy.yml`, so the automatic dev deploy also fires). Prod is not run.
+- result (2026-12-15): the dev deploy after the merge of #684 (run 49429176840, approved by the lead) passed: gate, deploy dev (first run of the composite action) and the health smoke test succeeded. Prod was not run.
 
 ### M19-T45 Backend: fix the differential test's cause, not its 60 s timeout
 - status: done
@@ -11375,4 +11375,5 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: review of M19-T31 (the admin-read role now has a `dynamodb:LeadingKeys` condition; a missed prefix would be AccessDenied)
 - acceptance:
   - Each admin read route answers 200 (or 404 for an unknown id) and `cupmark-dev-admin-read` logs show no AccessDenied: placements, placement_counters, feedback, subscriptions and data_requests (a live and a deleted account), rebuild_status, audit, proposals, moderated_beans, thresholds, contributions, unverified_beans (with one bean in the queue), curated_makers, curated_entries, photos (a tutorial photo, and a contribution or label photo). The result is written into M19-T31.
+- progress (2026-12-15): the dev deploy of M19-T31 ran. The lead has no admin token, so no admin route could be called. `cupmark-dev-admin-read` has no invocation since the deploy and no AccessDenied in its log. Waiting for the owner to open the admin page on dev once (a `human` item); then the lead reads the logs.
   - Open question to settle with that photo test: `GET /admin/photos/{id}` serves contribution, label and curated photos from `contributions/`, `labels/` and `catalogue/`, while the admin-read role has `s3:GetObject` only on `tutorial/*` (`infra/src/admin.ts` around line 226); if those kinds answer 500, open a separate infra task to grant the exact prefixes.
