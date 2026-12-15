@@ -16,7 +16,7 @@ const BOB = verifiedUserId('0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d');
 const START = Date.parse('2026-12-01T12:00:00.000Z');
 const MINUTE = 60_000;
 const BEAN = '01JDQ8Z6V3W4X5Y6Z7A8B9C0A1';
-const KEY = '7b0c6a52-3d1e-4f60-9a8b-1c2d3e4f5a6b';
+const REQUEST_UUID = '7b0c6a52-3d1e-4f60-9a8b-1c2d3e4f5a6b';
 const HASH = 'b'.repeat(64);
 
 describe.skipIf(!local.reachable)('change cursor and idempotency keys on DynamoDB Local', () => {
@@ -104,7 +104,7 @@ describe.skipIf(!local.reachable)('change cursor and idempotency keys on DynamoD
 
   it('parallel creates with one key make one record; the key item has a TTL attribute', async () => {
     at(300);
-    const write = { route: 'recipes' as const, key: KEY, bodyHash: HASH };
+    const write = { route: 'recipes' as const, key: REQUEST_UUID, bodyHash: HASH };
     const outcomes = await Promise.all(
       Array.from({ length: 6 }, () =>
         repo.createRecipe(ALICE, recipe, write).then(
@@ -118,8 +118,8 @@ describe.skipIf(!local.reachable)('change cursor and idempotency keys on DynamoD
     );
     const made = outcomes.filter((outcome) => outcome !== 'taken');
     expect(made).toHaveLength(1);
-    expect(await repo.getIdempotencyEntry(ALICE, 'recipes', KEY)).toEqual({ bodyHash: HASH, resultId: made[0] });
-    const item = (await partition(ALICE)).find((one) => one.sk === `IDEM#recipes#${KEY}`);
+    expect(await repo.getIdempotencyEntry(ALICE, 'recipes', REQUEST_UUID)).toEqual({ bodyHash: HASH, resultId: made[0] });
+    const item = (await partition(ALICE)).find((one) => one.sk === `IDEM#recipes#${REQUEST_UUID}`);
     expect(item?.expires_at).toBe(START / 1000 + 300 * 60 + 24 * 60 * 60);
   });
 

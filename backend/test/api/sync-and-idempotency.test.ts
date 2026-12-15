@@ -13,8 +13,8 @@ import type { RequestOptions } from './helpers.ts';
 
 const START = Date.parse('2026-12-01T12:00:00.000Z');
 const MINUTE = 60_000;
-const KEY = '7b0c6a52-3d1e-4f60-9a8b-1c2d3e4f5a6b';
-const KEY2 = '9f8e7d6c-5b4a-4392-8170-a1b2c3d4e5f6';
+const REQUEST_UUID = '7b0c6a52-3d1e-4f60-9a8b-1c2d3e4f5a6b';
+const REQUEST_UUID_2 = '9f8e7d6c-5b4a-4392-8170-a1b2c3d4e5f6';
 
 interface Reply {
   readonly status: number;
@@ -237,13 +237,13 @@ describe('GET with updated_since (M19-T60)', () => {
 describe('Idempotency-Key (M19-T63)', () => {
   it('a repeat with the same body answers 200 with the first result and creates nothing', async () => {
     const { call, table } = setup();
-    const first = await call('POST', '/shelf', { json: shelfBody(), headers: keyHeader(KEY) });
+    const first = await call('POST', '/shelf', { json: shelfBody(), headers: keyHeader(REQUEST_UUID) });
     expect(first.status).toBe(201);
-    const again = await call('POST', '/shelf', { json: shelfBody(), headers: keyHeader(KEY) });
+    const again = await call('POST', '/shelf', { json: shelfBody(), headers: keyHeader(REQUEST_UUID) });
     expect(again.status).toBe(200);
     expect(again.body).toEqual(first.body);
     expect(idsOf((await call('GET', '/shelf')).body as Page)).toHaveLength(1);
-    const item = table.get(userPk(verifiedUserId(ALICE_SUB)), `IDEM#shelf#${KEY}`);
+    const item = table.get(userPk(verifiedUserId(ALICE_SUB)), `IDEM#shelf#${REQUEST_UUID}`);
     expect(item).toMatchObject({ type: 'IDEMPOTENCY', resultId: (first.body as { shelf_entry_id: string }).shelf_entry_id, expires_at: Math.floor(START / 1000) + IDEMPOTENCY_TTL_SECONDS });
     // The item holds a hash of the parsed body, not the body.
     expect(JSON.stringify(item)).not.toContain('purchase_date');
@@ -253,17 +253,17 @@ describe('Idempotency-Key (M19-T63)', () => {
   it('compares the parsed body, not its bytes: spacing and key order do not matter', async () => {
     const { call } = setup();
     const body = shelfBody();
-    const first = await call('POST', '/shelf', { json: body, headers: keyHeader(KEY) });
+    const first = await call('POST', '/shelf', { json: body, headers: keyHeader(REQUEST_UUID) });
     const reordered = Object.fromEntries(Object.entries(body).reverse());
-    const again = await call('POST', '/shelf', { body: JSON.stringify(reordered, null, 3), headers: { 'content-type': 'application/json', ...keyHeader(KEY) } });
+    const again = await call('POST', '/shelf', { body: JSON.stringify(reordered, null, 3), headers: { 'content-type': 'application/json', ...keyHeader(REQUEST_UUID) } });
     expect(again.status).toBe(200);
     expect(again.body).toEqual(first.body);
   });
 
   it('the same key with another body is 409 with no body, and nothing is created', async () => {
     const { call } = setup();
-    await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) });
-    const other = await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(KEY) });
+    await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) });
+    const other = await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(REQUEST_UUID) });
     expect(other.status).toBe(409);
     expect(other.body).toBeUndefined();
     expect(idsOf((await call('GET', '/recipes')).body as Page)).toHaveLength(1);
@@ -278,49 +278,49 @@ describe('Idempotency-Key (M19-T63)', () => {
       ['/brews', brewBody(entry)],
       ['/recipes', recipeBody()],
     ] as const) {
-      const first = await call('POST', path, { json: body, headers: keyHeader(KEY) });
+      const first = await call('POST', path, { json: body, headers: keyHeader(REQUEST_UUID) });
       expect(first.status, path).toBe(201);
-      const again = await call('POST', path, { json: body, headers: keyHeader(KEY) });
+      const again = await call('POST', path, { json: body, headers: keyHeader(REQUEST_UUID) });
       expect(again.status, path).toBe(200);
       expect(again.body, path).toEqual(first.body);
     }
-    // One key on one route does not touch another route: the shelf entry above and the one made with KEY are two.
+    // One key on one route does not touch another route: the shelf entry above and the one made with REQUEST_UUID are two.
     expect(idsOf((await call('GET', '/shelf')).body as Page)).toHaveLength(2);
   });
 
   it('a bean repeat with another body is 409', async () => {
     const { call } = setup();
-    expect((await call('POST', '/beans', { json: beanBody(), headers: keyHeader(KEY) })).status).toBe(201);
-    expect((await call('POST', '/beans', { json: beanBody({}, { process: 'natural', roast_level: 'dark' }), headers: keyHeader(KEY) })).status).toBe(409);
+    expect((await call('POST', '/beans', { json: beanBody(), headers: keyHeader(REQUEST_UUID) })).status).toBe(201);
+    expect((await call('POST', '/beans', { json: beanBody({}, { process: 'natural', roast_level: 'dark' }), headers: keyHeader(REQUEST_UUID) })).status).toBe(409);
   });
 
   it('keys are per user: the same key and body for Bob creates his own record, and never returns Alice his', async () => {
     const { call } = setup();
-    const alice = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) });
-    const bob = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY), sub: BOB_SUB });
+    const alice = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) });
+    const bob = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID), sub: BOB_SUB });
     expect(bob.status).toBe(201);
     expect((bob.body as { recipe_id: string }).recipe_id).not.toBe((alice.body as { recipe_id: string }).recipe_id);
-    expect((await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(KEY), sub: BOB_SUB })).status).toBe(409);
+    expect((await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(REQUEST_UUID), sub: BOB_SUB })).status).toBe(409);
     expect(idsOf((await call('GET', '/recipes', { sub: BOB_SUB })).body as Page)).toEqual([(bob.body as { recipe_id: string }).recipe_id]);
   });
 
   it('takes no user from the header, and a body field cannot name one', async () => {
     const { call, table } = setup();
-    const reply = await call('POST', '/recipes', { json: recipeBody(), headers: { ...keyHeader(KEY), 'x-user-id': BOB_SUB } });
+    const reply = await call('POST', '/recipes', { json: recipeBody(), headers: { ...keyHeader(REQUEST_UUID), 'x-user-id': BOB_SUB } });
     expect(reply.status).toBe(201);
-    expect(table.get(userPk(verifiedUserId(BOB_SUB)), `IDEM#recipes#${KEY}`)).toBeUndefined();
-    expect(table.get(userPk(verifiedUserId(ALICE_SUB)), `IDEM#recipes#${KEY}`)).toBeDefined();
+    expect(table.get(userPk(verifiedUserId(BOB_SUB)), `IDEM#recipes#${REQUEST_UUID}`)).toBeUndefined();
+    expect(table.get(userPk(verifiedUserId(ALICE_SUB)), `IDEM#recipes#${REQUEST_UUID}`)).toBeDefined();
   });
 
   it('a header that is not a UUID is 400 and nothing is created; upper case is the same key', async () => {
     const { call } = setup();
-    for (const bad of ['', 'abc', `${KEY}0`, `${KEY},${KEY2}`, ' ' + KEY, KEY.replaceAll('-', '')]) {
+    for (const bad of ['', 'abc', `${REQUEST_UUID}0`, `${REQUEST_UUID},${REQUEST_UUID_2}`, ' ' + REQUEST_UUID, REQUEST_UUID.replaceAll('-', '')]) {
       const reply = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(bad) });
       expect(reply.status, bad).toBe(400);
     }
     expect(idsOf((await call('GET', '/recipes')).body as Page)).toHaveLength(0);
-    const first = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) });
-    const again = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY.toUpperCase()) });
+    const first = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) });
+    const again = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID.toUpperCase()) });
     expect(again.status).toBe(200);
     expect(again.body).toEqual(first.body);
   });
@@ -335,9 +335,9 @@ describe('Idempotency-Key (M19-T63)', () => {
   it('a concurrent repeat creates one record: one 201 and one 200', async () => {
     const { call } = setup();
     const replies = await Promise.all([
-      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) }),
-      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) }),
-      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) }),
+      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) }),
+      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) }),
+      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) }),
     ]);
     expect(replies.map((reply) => reply.status).sort()).toEqual([200, 200, 201]);
     expect(new Set(replies.map((reply) => (reply.body as { recipe_id: string }).recipe_id)).size).toBe(1);
@@ -348,8 +348,8 @@ describe('Idempotency-Key (M19-T63)', () => {
     const { call, table } = setup();
     table.conflictNext = 1;
     const replies = await Promise.all([
-      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) }),
-      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) }),
+      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) }),
+      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) }),
     ]);
     expect(replies.map((reply) => reply.status).sort()).toEqual([200, 201]);
     expect(new Set(replies.map((reply) => (reply.body as { recipe_id: string }).recipe_id)).size).toBe(1);
@@ -358,11 +358,11 @@ describe('Idempotency-Key (M19-T63)', () => {
 
   it('a stored key that names a live record on another create path is a replay on shelf and brew too (key taken, not exists)', async () => {
     const { call, table } = setup();
-    const entry = ((await call('POST', '/shelf', { json: shelfBody(), headers: keyHeader(KEY) })).body as { shelf_entry_id: string }).shelf_entry_id;
+    const entry = ((await call('POST', '/shelf', { json: shelfBody(), headers: keyHeader(REQUEST_UUID) })).body as { shelf_entry_id: string }).shelf_entry_id;
     table.conflictNext = 1;
     const brews = await Promise.all([
-      call('POST', '/brews', { json: brewBody(entry), headers: keyHeader(KEY2) }),
-      call('POST', '/brews', { json: brewBody(entry), headers: keyHeader(KEY2) }),
+      call('POST', '/brews', { json: brewBody(entry), headers: keyHeader(REQUEST_UUID_2) }),
+      call('POST', '/brews', { json: brewBody(entry), headers: keyHeader(REQUEST_UUID_2) }),
     ]);
     expect(brews.map((reply) => reply.status).sort()).toEqual([200, 201]);
     expect(idsOf((await call('GET', '/brews')).body as Page)).toHaveLength(1);
@@ -371,8 +371,8 @@ describe('Idempotency-Key (M19-T63)', () => {
   it('a concurrent create with the same key and another body: one wins, the other is 409', async () => {
     const { call } = setup();
     const replies = await Promise.all([
-      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) }),
-      call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(KEY) }),
+      call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) }),
+      call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(REQUEST_UUID) }),
     ]);
     expect(replies.map((reply) => reply.status).sort()).toEqual([201, 409]);
     expect(idsOf((await call('GET', '/recipes')).body as Page)).toHaveLength(1);
@@ -380,52 +380,52 @@ describe('Idempotency-Key (M19-T63)', () => {
 
   it('the key lives 24 hours: after that the same key creates again', async () => {
     const { call, clock } = setup();
-    const first = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) });
+    const first = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) });
     clock.ms += (IDEMPOTENCY_TTL_SECONDS - 1) * 1000;
-    expect((await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) })).status).toBe(200);
+    expect((await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) })).status).toBe(200);
     clock.ms += 2000;
-    const later = await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(KEY) });
+    const later = await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(REQUEST_UUID) });
     // An item the TTL has not removed yet is no key: another body is no conflict either.
     expect(later.status).toBe(201);
     expect((later.body as { recipe_id: string }).recipe_id).not.toBe((first.body as { recipe_id: string }).recipe_id);
-    expect((await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(KEY) })).status).toBe(200);
+    expect((await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(REQUEST_UUID) })).status).toBe(200);
   });
 
   it('a first result that was deleted in the meantime: the repeat creates it again and takes the key over', async () => {
     const { call } = setup();
-    const first = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) });
+    const first = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) });
     await call('DELETE', `/recipes/${(first.body as { recipe_id: string }).recipe_id}`);
-    const again = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) });
+    const again = await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) });
     expect(again.status).toBe(201);
     expect((again.body as { recipe_id: string }).recipe_id).not.toBe((first.body as { recipe_id: string }).recipe_id);
-    expect((await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) })).body).toEqual(again.body);
+    expect((await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) })).body).toEqual(again.body);
   });
 
   it('a refused create stores no key, so the same key can be tried again', async () => {
     const { call, table } = setup();
-    const refused = await call('POST', '/shelf', { json: shelfBody({ bean_id: '01JDQ8Z6V3W4X5Y6Z7A8B9C0ZZ' }), headers: keyHeader(KEY) });
+    const refused = await call('POST', '/shelf', { json: shelfBody({ bean_id: '01JDQ8Z6V3W4X5Y6Z7A8B9C0ZZ' }), headers: keyHeader(REQUEST_UUID) });
     expect(refused.status).toBe(404);
     expect(table.keys(userPk(verifiedUserId(ALICE_SUB))).some((key) => key.includes('IDEM#'))).toBe(false);
-    expect((await call('POST', '/shelf', { json: shelfBody(), headers: keyHeader(KEY) })).status).toBe(201);
+    expect((await call('POST', '/shelf', { json: shelfBody(), headers: keyHeader(REQUEST_UUID) })).status).toBe(201);
   });
 
   it('removes the key items with the account, and never logs a key or a body', async () => {
     const { call, repo, table, logs } = setup();
-    await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) });
-    await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) });
-    await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(KEY) });
-    expect(JSON.stringify(logs)).not.toContain(KEY);
+    await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) });
+    await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) });
+    await call('POST', '/recipes', { json: recipeBody({ dose_dg: 160 }), headers: keyHeader(REQUEST_UUID) });
+    expect(JSON.stringify(logs)).not.toContain(REQUEST_UUID);
     expect(JSON.stringify(logs)).not.toContain('dose_dg');
-    expect(table.get(idempotencyKey(verifiedUserId(ALICE_SUB), 'recipes', KEY).pk, idempotencyKey(verifiedUserId(ALICE_SUB), 'recipes', KEY).sk)).toBeDefined();
+    expect(table.get(idempotencyKey(verifiedUserId(ALICE_SUB), 'recipes', REQUEST_UUID).pk, idempotencyKey(verifiedUserId(ALICE_SUB), 'recipes', REQUEST_UUID).sk)).toBeDefined();
     await repo.deleteUserPartition(verifiedUserId(ALICE_SUB));
     expect(table.keys(userPk(verifiedUserId(ALICE_SUB)))).toEqual([]);
   });
 
   it('a deleted account cannot take a key (401), and the export does not list the key', async () => {
     const { call, repo } = setup();
-    await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY) });
-    expect(JSON.stringify(await repo.exportItems(verifiedUserId(ALICE_SUB)))).not.toContain(KEY);
+    await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID) });
+    expect(JSON.stringify(await repo.exportItems(verifiedUserId(ALICE_SUB)))).not.toContain(REQUEST_UUID);
     await repo.markAccountDeleted(verifiedUserId(ALICE_SUB));
-    expect((await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(KEY2) })).status).toBe(401);
+    expect((await call('POST', '/recipes', { json: recipeBody(), headers: keyHeader(REQUEST_UUID_2) })).status).toBe(401);
   });
 });
