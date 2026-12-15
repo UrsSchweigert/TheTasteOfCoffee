@@ -279,14 +279,14 @@ final class APITypesTests: XCTestCase {
             maxBytes: 8_388_608
         )
         let shelfEntry = try makeShelfEntry()
-        let shelfPage = API.ShelfEntryPage(items: [shelfEntry], nextCursor: "page_2")
+        let shelfPage = API.ShelfEntryPage(items: [shelfEntry], nextCursor: "page_2", syncCursor: "sync_1", deletedIds: [id(1)], fullResync: false)
         let brew = try makeBrew()
         let rating = try XCTUnwrap(brew.values.rating)
         let intensities = try XCTUnwrap(rating.intensities)
         let bareParameters = API.BrewParameters(method: brew.values.parameters.method)
-        let brewPage = API.BrewPage(items: [brew, brew], nextCursor: "page_3")
+        let brewPage = API.BrewPage(items: [brew, brew], nextCursor: "page_3", syncCursor: "sync_2", deletedIds: [id(2)], fullResync: false)
         let recipe = try makeRecipe()
-        let recipePage = API.RecipePage(items: [recipe], nextCursor: "page_4")
+        let recipePage = API.RecipePage(items: [recipe], nextCursor: "page_4", syncCursor: "sync_3", deletedIds: [id(3)], fullResync: false)
         let consent = API.Consent(contributeToAggregates: true, aiCoach: true, coachReview: false)
         let locale = try XCTUnwrap(VocabularyLanguage.allCases.first)
         let subscription = try API.Subscription(
