@@ -35,9 +35,16 @@
 
 Every bundle grows by 0.35 to 0.62 MB. All fourteen load in Node 22 (`import()` of each file) without a missing module. The largest, api and pictures, stay under 1.8 MB, far below Lambda's 50 MB zipped limit.
 
-## Cold start: not measured here
+## Cold start: measured on dev (2026-12-15)
 
-The author has no AWS access, so cold start is **not measured**. To be measured by the lead after the dev deploy (ADR 0054): `Init Duration` in the REPORT line of a cold `cupmark-dev-api` and `cupmark-dev-nightly-aggregates` invocation, before (main) and after, and the pictures function's heap before a picture is decoded (the constant in `src/pictures/image.ts` says about 85 to 100 MB). Expectation, not a result: a larger file to parse (about 0.5 MB) against no module resolution into the runtime's SDK directory; the net effect is usually small either way. If the measured init time of the api function is worse by more than 100 ms, reopen this ADR (options: lazy `import()` of the rarely used clients such as Bedrock and Cognito, or the alternative below).
+`Init Duration` from the REPORT lines of `cupmark-dev-api` and `cupmark-dev-nightly-aggregates` (CloudWatch Logs, `filter-log-events`).
+- **api, before the bundle** (1 to 14 December, one value per cold start, daily medians): 635 to 721 ms; for 14 December before the deploy, median 721 ms (30 cold starts).
+- **api, after the bundle** (five parallel cold starts of the deployed version on 15 December): 495 to 504 ms. About 200 ms better, not worse.
+- **nightly-aggregates**: before (10 to 14 December, one run a night) 400 to 552 ms, median about 415 ms; after (the run of 15 December, 03:04): 500 ms. One sample, about 85 ms above the median and inside the daily spread (400 to 552), below the 100 ms limit; the next nightly runs add samples.
+- Memory of the api function: 144 to 152 MB before, 148 to 151 MB after (same).
+- Not measured: the pictures function's heap before a picture is decoded (needs a picture upload on dev; left to the owner's next device check). The constant in `src/pictures/image.ts` stays as it is.
+
+The limit "more than 100 ms worse for the api" is not reached, so this ADR is not reopened.
 
 ## Alternatives
 
@@ -48,4 +55,4 @@ The author has no AWS access, so cold start is **not measured**. To be measured 
 
 - A bundled SDK is not patched by AWS runtime updates; Dependabot updates of the pinned versions (M0-T8) are now how a SDK fix reaches production.
 - ESM bundling of the SDK relies on `mainFields: ['module', 'main']` and the Node `require` banner already in the build; both stay.
-- Cold start and the pictures function's memory budget are unmeasured until the dev deploy.
+- The api cold start is about 200 ms shorter; the pictures function's memory budget is still unmeasured.

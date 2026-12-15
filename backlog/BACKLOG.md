@@ -11343,7 +11343,8 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - `postFeedback`'s 429 means "daily limit" (`FeedbackTooManyRequests`, and the app's `ios/Cupmark/Feedback/FeedbackModel.swift` turns 429 with `Retry-After` into `.dailyLimit`): decide one of (a) a distinct documented meaning for the per-minute 429, (b) leave `postFeedback` out of the write rate limit (drop `rateLimited` in the route table), or (c) have the app tell them apart; record the choice in docs/05 and the contract; generated schemas agree.
 
 ### M19-T88 Ops: measure the cold start after the SDK bundle (ADR 0099)
-- status: todo
+- status: done
+- result (2026-12-15): api Init Duration about 700 ms before, about 500 ms after the bundle; nightly-aggregates about 415 ms before, 500 ms after (one sample, under the 100 ms limit). Written into ADR 0099. The pictures heap check is not done (needs a picture upload on dev); it stays open as a note in the ADR.
 - owner: lead / infra-engineer
 - batch: alone (needs a dev deploy)
 - depends: M19-T26
