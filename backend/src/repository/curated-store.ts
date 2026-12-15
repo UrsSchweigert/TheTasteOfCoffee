@@ -17,8 +17,8 @@
 // - a submission: `CONTRIBUTION#<id>` / `META` (state, contributor code, the
 //   typed text, the picks, the photo ids; `gsi1` by state, oldest first) and
 //   one `CONTRIBUTION#<id>` / `PHOTO#<photoId>` item per stored photo.
-//   the contributor routes write submissions (newContributionItems builds the items);
-//   the operator's routes read and decide them.
+//   no app route writes submissions yet (newContributionItems builds the items; the
+//   tests seed with it); the operator's routes read and decide them.
 // None of these holds a user id. A published entry stays when its contributor
 // deletes the account (ADR 0069 point 8).
 //
@@ -782,7 +782,7 @@ export class CuratedStore {
   }
 
   /** Publishes the draft (copies it to the bean's `curated` group and `operatorAttributes`, verifies the bean) or unpublishes the entry. */
-  // eslint-disable-next-line complexity -- its own split is a follow-up
+  // eslint-disable-next-line complexity -- a long but linear publish plan
   public async planPublication(input: PublicationInput): Promise<Plan> {
     const entry = await this.getEntry(input.beanId);
     if (entry === undefined) return { kind: 'not_found' };
@@ -937,8 +937,8 @@ export class CuratedStore {
   }
 
   /**
-   * The items of a new submission and its photo records (the contributor routes build on this; the tests seed with it). The queue index
-   * follows the state. A submission holds no user id here: the account's own pointer belongs to the contributor routes.
+   * The items of a new submission and its photo records (no app route writes submissions yet; the tests seed with it). The queue index
+   * follows the state. A submission holds no user id here: the account's own pointer is left to the route that will write submissions.
    */
   public newContributionItems(input: {
     readonly contributionId: string;

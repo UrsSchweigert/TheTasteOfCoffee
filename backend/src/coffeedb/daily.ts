@@ -334,7 +334,7 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
   /**
    * The day's look candidates kept by an earlier request: usable while it is younger than CANDIDATES_CACHE_MS, was made for
    * at least `limit` (a larger limit is computed again), and is complete or holds `limit` lots (a list cut short by the budget is
-   * read on by the next request, as intended). Undefined on a miss or a failed read.
+   * read on by the next request, so a budget stop never freezes a short list). Undefined on a miss or a failed read.
    */
   async function cachedLook(date: string, limit: number, now: Date): Promise<readonly LookEntry[] | undefined> {
     let stored: DailyLookCache | undefined;
