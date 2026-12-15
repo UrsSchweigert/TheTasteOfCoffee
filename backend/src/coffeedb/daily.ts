@@ -14,8 +14,9 @@
 //    call. With no good coffee nothing is written and each request reads the
 //    flags again. There is no unchecked random pick: a coffee is shown
 //    as checked only when a phone's look or the operator marked it good.
-// 3b. The shown list is live: a dead coffee is dropped; a short list is filled
-//    from the other good flags (the job's order, one per roaster); a country
+// 3b. The shown list is live: a dead coffee is dropped; a short list is filled up to three
+//    from the other good flags, the newest flagged first, one per roaster first
+//    (ADR 0095 addendum 2026-12-15); a country
 //    list with nothing live gives way to the global list.
 // 4. The display data of each listed coffee comes from the 24-hour coffee
 //    cache or one `GET coffee-lot` by its UUID; its roaster likewise. A coffee
@@ -38,7 +39,7 @@
 // is not read here at all. One log line per request with counts and fixed
 // words only.
 import type { CoffeeDbStore, DailyLookCache, DailyLookEntry, DailyPickEntry } from '../repository/coffeedb-store.ts';
-import { GLOBAL_LIST_SCOPE, buildDayListsIfMissing, highlightOrder } from './highlight.ts';
+import { GLOBAL_LIST_SCOPE, buildDayListsIfMissing } from './highlight.ts';
 import type { HighlightJobStore } from './highlight.ts';
 import type { DailyLot, DailySource, JobResult, LookupCoffee, LookupPage, LookupRoaster } from './lookup.ts';
 
@@ -550,18 +551,22 @@ export function createDailyService(options: DailyServiceOptions): DailyService {
       if (countryFellBack) await readList(lists.global ?? []);
       cut('list');
 
-      // Still short: the other good flags fill the list, in the job's order, one per roaster (flags are persistent and all count).
+      // Still short: the other good flags fill the list, the newest flagged first (earlier days' lists are gone, their TTL is the
+      // end of their day). One per roaster first; only when still short a second coffee of a roaster already shown. Dead coffees
+      // are skipped and every coffee is read once (flags are persistent and all count).
       if (shown.length < PICK_SIZE && !isUnreachable()) {
         try {
-          const good = (await store.listHighlightFlags()).filter((flag) => flag.quality === 'good' && !read.has(flag.catalogueCoffeeId) && !shownSlugs.has(flag.roasterSlug));
+          const good = (await store.listHighlightFlags()).filter((flag) => flag.quality === 'good');
+          const pool = [...good].sort((a, b) => byCodeUnits(b.setAt, a.setAt) || byCodeUnits(a.catalogueCoffeeId, b.catalogueCoffeeId)).map(entryOfFlag);
           let attempts = 0;
-          for (const flag of highlightOrder(good, GLOBAL_LIST_SCOPE, date)) {
-            if (shown.length >= PICK_SIZE || attempts >= FILL_ATTEMPTS || isUnreachable()) break;
-            if (shownSlugs.has(flag.roasterSlug) || read.has(flag.catalogueCoffeeId)) continue;
-            if (cut('fill')) break;
-            attempts += 1;
-            const entry = entryOfFlag(flag);
-            accept(entry, await readEntry(entry));
+          for (const onePerRoaster of [true, false]) {
+            for (const entry of pool) {
+              if (shown.length >= PICK_SIZE || attempts >= FILL_ATTEMPTS || isUnreachable()) break;
+              if (read.has(entry.catalogueCoffeeId) || (onePerRoaster && shownSlugs.has(entry.roasterSlug))) continue;
+              if (cut('fill')) break;
+              attempts += 1;
+              accept(entry, await readEntry(entry));
+            }
           }
         } catch (caught) {
           // A flag read that fails fills nothing: no checked coffee beyond the list (fail closed), and the top-up below still runs.
