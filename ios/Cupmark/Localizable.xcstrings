@@ -23114,6 +23114,42 @@
           }
         }
       }
+    },
+    "whats_new.r43.line1" : {
+      "comment" : "What's new, line 1 of release 43 (M19-T69).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Senden und Abholen deiner Änderungen läuft jetzt im Hintergrund, die App wartet nicht mehr darauf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sending and fetching your changes now runs in the background, so the app no longer waits for it."
+          }
+        }
+      }
+    },
+    "whats_new.r43.line2" : {
+      "comment" : "What's new, line 2 of release 43 (M19-T69).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Änderst du etwas, während das läuft, bleibt deine Änderung erhalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you change something while that runs, your change is kept."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftData
 
 /// The items that have a server id: everything but the profile.
@@ -43,12 +44,14 @@ extension StoredRecipe: ServerIdentified {}
 /// - When the outbox is empty the run loop runs `onIdle` in the drain's slot: `SyncHost`
 ///   pulls there (M2-T17), so a pull never overlaps a drain and local writes go out first.
 ///
-/// It runs on the main actor, where the app's `AccountStore` and its `ModelContext` live, so
-/// the screens and the engine work on one context and never see stale copies of each
-/// other's changes. Only the requests leave the main actor. Every item and operation is
-/// fetched again after a request, since the user may have changed or removed it meanwhile.
-@MainActor
-final class SyncEngine {
+/// It runs off the main actor, in its own actor with a sync store: its own context on the app
+/// store's container (`Store/AccountStore+SyncContext.swift`). The screens see its saves through
+/// the app store's main context, which follows each of them on the main actor, before `drain()`
+/// returns at the latest. Every item and operation is fetched again after a request, since the
+/// user may have changed or removed it meanwhile; a step whose save would land on a write of the
+/// user it did not read (`SyncSaveError.mainStoreWroteMeanwhile`) is run again from the disk.
+/// The run loop's state (`start`, `stop`, `kick` and the callbacks) is reachable from any actor.
+actor SyncEngine {
     enum DrainResult: Equatable, Sendable {
         /// Nothing is left to send now: parked operations are not counted, nor a bean look-up
         /// that waits and the operations that wait for its bean (M2-T25).
@@ -63,7 +66,10 @@ final class SyncEngine {
         case busy
     }
 
-    let store: AccountStore
+    /// The engine's sync store: its own context, only this actor uses it. Made at its first use, on
+    /// this actor, so its context is made there too and never on the main actor.
+    private lazy var store = AccountStore(syncingFor: source)
+    private let source: SyncStoreSource
     private let client: APIClient
     private let backoff: SyncBackoff
     private let now: @Sendable () -> Date
@@ -76,7 +82,10 @@ final class SyncEngine {
     private let idleWait: TimeInterval
 
     /// Called once when the engine stops because the user must sign in again.
-    var onSignInRequired: (@MainActor () -> Void)?
+    nonisolated var onSignInRequired: (@MainActor @Sendable () -> Void)? {
+        get { control.withLock { state in state.onSignInRequired } }
+        set { control.withLock { state in state.onSignInRequired = newValue } }
+    }
 
     /// What `onIdle` asks the engine to do next.
     enum IdleOutcome: Equatable, Sendable {
@@ -89,27 +98,59 @@ final class SyncEngine {
     /// Work that must not overlap a drain, run by the run loop each time the outbox is empty
     /// (`SyncHost` pulls here, M2-T17). While it runs, `drain()` answers `.busy`; a `kick()`
     /// meanwhile makes the loop drain again as soon as it returns.
-    var onIdle: (@MainActor () async -> IdleOutcome)?
+    nonisolated var onIdle: (@MainActor @Sendable () async -> IdleOutcome)? {
+        get { control.withLock { state in state.onIdle } }
+        set { control.withLock { state in state.onIdle = newValue } }
+    }
 
     /// The next moment the idle work wants to run again by itself (`SyncHost`: the label photo
     /// queue's next attempt), nil for none. The run loop rests no longer than that.
-    var nextIdleWake: (@MainActor () -> Date?)?
+    nonisolated var nextIdleWake: (@MainActor @Sendable () -> Date?)? {
+        get { control.withLock { state in state.nextIdleWake } }
+        set { control.withLock { state in state.nextIdleWake = newValue } }
+    }
 
     /// How long a bean look-up waits after the daily Open Food Facts lookup cap answered 429
     /// (M2-T25). Other operations go out meanwhile.
     nonisolated static let lookUpLimitWait: TimeInterval = 3600
 
+    /// How often a step is run again at once after the user wrote during it
+    /// (`SyncSaveError.mainStoreWroteMeanwhile`) before the operation backs off as usual.
+    nonisolated static let stepRepeats = 3
+
     /// How many operations the engine finished (sent, parked or dropped) since it was made.
     /// `SyncHost` pulls again when this has changed since its last pull.
-    private(set) var finishedOperations = 0
+    nonisolated var finishedOperations: Int {
+        control.withLock { state in state.finishedOperations }
+    }
 
-    private(set) var isStopped = false
-    private(set) var needsSignIn = false
+    nonisolated var isStopped: Bool {
+        control.withLock { state in state.isStopped }
+    }
+
+    nonisolated var needsSignIn: Bool {
+        control.withLock { state in state.needsSignIn }
+    }
+
+    /// The run loop's state, reachable from any actor: `SyncHost` starts, stops and wakes the
+    /// engine from the main actor.
+    private struct Control: Sendable {
+        var finishedOperations = 0
+        var isStopped = false
+        var needsSignIn = false
+        var loop: Task<Void, Never>?
+        var nap: Task<Void, Never>?
+        var kicked = false
+        var onSignInRequired: (@MainActor @Sendable () -> Void)?
+        var onIdle: (@MainActor @Sendable () async -> IdleOutcome)?
+        var nextIdleWake: (@MainActor @Sendable () -> Date?)?
+    }
+
+    private nonisolated let control = OSAllocatedUnfairLock(initialState: Control())
     private var isDraining = false
-    private var loop: Task<Void, Never>?
-    private var nap: Task<Void, Never>?
-    private var kicked = false
 
+    /// The engine of the app's `store`: it makes its own sync store on the store's container.
+    @MainActor
     init(
         store: AccountStore,
         client: APIClient,
@@ -120,7 +161,29 @@ final class SyncEngine {
         idleWait: TimeInterval = 3600,
         isCurrentAccount: @escaping @Sendable () async -> Bool = { true }
     ) {
-        self.store = store
+        self.init(
+            source: store.syncSource(),
+            client: client,
+            backoff: backoff,
+            now: now,
+            jitter: jitter,
+            sleep: sleep,
+            idleWait: idleWait,
+            isCurrentAccount: isCurrentAccount
+        )
+    }
+
+    init(
+        source: SyncStoreSource,
+        client: APIClient,
+        backoff: SyncBackoff,
+        now: @escaping @Sendable () -> Date,
+        jitter: @escaping @Sendable () -> Double,
+        sleep: @escaping @Sendable (TimeInterval) async throws -> Void,
+        idleWait: TimeInterval,
+        isCurrentAccount: @escaping @Sendable () async -> Bool
+    ) {
+        self.source = source
         self.client = client
         self.backoff = backoff
         self.now = now
@@ -133,29 +196,43 @@ final class SyncEngine {
     // MARK: - Running
 
     /// Starts the run loop: drain, then wait for the backoff, a `kick()` or `idleWait`.
-    func start() {
-        guard loop == nil, !isStopped, !needsSignIn else {
-            return
-        }
-        loop = Task { [weak self] in
-            await self?.run()
+    nonisolated func start() {
+        control.withLock { state in
+            guard state.loop == nil, !state.isStopped, !state.needsSignIn else {
+                return
+            }
+            state.loop = Task { [weak self] in
+                await self?.run()
+            }
         }
     }
 
     /// Stops for good: the request on its way is cancelled and nothing more is sent. The
     /// operations stay in the store. Sign-out calls this (`SyncHost`).
-    func stop() {
-        isStopped = true
-        loop?.cancel()
-        loop = nil
-        nap?.cancel()
-        nap = nil
+    nonisolated func stop() {
+        control.withLock { state in
+            state.isStopped = true
+            state.loop?.cancel()
+            state.loop = nil
+            state.nap?.cancel()
+            state.nap = nil
+        }
     }
 
     /// Asks the run loop to look at the outbox now, for example after a local write.
-    func kick() {
-        kicked = true
-        nap?.cancel()
+    nonisolated func kick() {
+        control.withLock { state in
+            state.kicked = true
+            state.nap?.cancel()
+        }
+    }
+
+    /// Marks that the user must sign in again and tells `onSignInRequired`, once.
+    private func requireSignIn() async {
+        control.withLock { state in state.needsSignIn = true }
+        if let onSignInRequired {
+            await onSignInRequired()
+        }
     }
 
     private func run() async {
@@ -165,7 +242,7 @@ final class SyncEngine {
                 guard await runIdleWork() else {
                     return
                 }
-                await rest(for: restAfterIdle())
+                await rest(for: await restAfterIdle())
             case .waiting(let until):
                 await rest(for: max(0, until.timeIntervalSince(now())))
             case .busy:
@@ -185,21 +262,21 @@ final class SyncEngine {
         let outcome = await onIdle()
         isDraining = false
         if outcome == .signInRequired, !isStopped {
-            needsSignIn = true
-            onSignInRequired?()
+            await requireSignIn()
             return false
         }
         return true
     }
 
     /// `idleWait`, or less when a bean look-up or the idle work wants to run again sooner.
-    private func restAfterIdle() -> TimeInterval {
+    private func restAfterIdle() async -> TimeInterval {
+        store.beginSyncStep()
         let current = now()
         var wakes: [Date] = []
         if let lookUp = try? store.nextLookUpAttempt(after: current) {
             wakes.append(lookUp)
         }
-        if let idle = nextIdleWake?() {
+        if let nextIdleWake, let idle = await nextIdleWake() {
             wakes.append(idle)
         }
         guard let first = wakes.min() else {
@@ -209,24 +286,43 @@ final class SyncEngine {
     }
 
     private func rest(for seconds: TimeInterval) async {
-        if kicked {
-            kicked = false
-            return
-        }
         let sleep = self.sleep
         let nap = Task<Void, Never> {
             _ = try? await sleep(seconds)
         }
-        self.nap = nap
+        // A kick before the nap is stored would find no nap to cancel: the check and the store
+        // are one step.
+        let started = control.withLock { state -> Bool in
+            if state.kicked {
+                state.kicked = false
+                return false
+            }
+            state.nap = nap
+            return true
+        }
+        guard started else {
+            nap.cancel()
+            return
+        }
         await nap.value
-        self.nap = nil
-        kicked = false
+        control.withLock { state in
+            state.nap = nil
+            state.kicked = false
+        }
     }
 
     /// Sends operations in order until the outbox is empty, an operation backs off, the
-    /// user must sign in, or the engine is stopped.
+    /// user must sign in, or the engine is stopped. Returns once the app store's main context
+    /// followed every save of the drain.
     func drain() async -> DrainResult {
-        if isStopped {
+        let result = await drainOutbox()
+        await source.follower.flush()
+        return result
+    }
+
+    private func drainOutbox() async -> DrainResult {
+        // A closed store is not read: no context of this actor is made on it any more.
+        if isStopped || source.shared.isClosed {
             return .stopped
         }
         if needsSignIn {
@@ -237,14 +333,19 @@ final class SyncEngine {
         }
         isDraining = true
         defer { isDraining = false }
+        // Every drain reads from a new context: no model of an earlier drain is kept.
+        store.freshSyncContext()
         // The operations deferred in this drain (a bean look-up that waits). They are not picked
         // again before the next drain, so the loop cannot spin on one that keeps deferring.
         var deferred = Set<Int>()
+        // Steps run again at once because the user wrote during them, in this drain.
+        var repeats = 0
 
         while true {
             if isStopped || Task.isCancelled {
                 return .stopped
             }
+            store.beginSyncStep()
             // A discard could not put everything back, so the store refuses every save until
             // it is opened again (ADR 0025 Addendum M2-T37). Nothing can be marked as sent, so
             // nothing is sent; the engine waits instead of retrying every few seconds.
@@ -268,6 +369,7 @@ final class SyncEngine {
                 stop()
                 return .stopped
             }
+            store.beginSyncStep()
             // Fetched again: the user may have changed the outbox during the check.
             guard let current = try? store.outboxOperation(sequence: sequence), !current.parked else {
                 continue
@@ -277,37 +379,79 @@ final class SyncEngine {
                 outcome = try await process(current)
             } catch {
                 // The store failed (fetch or save): try again later. What the operation changed
-                // and did not save is undone first, saved models included
+                // and did not save is dropped first, with the sync store's context
                 // (`AccountStore.discardUnsavedChanges()`), so the retry's save below stores none
                 // of it.
                 store.discardUnsavedChanges()
+                if case SyncSaveError.storeClosed = error {
+                    // Signed out or deleting the account: nothing more is written.
+                    return .stopped
+                }
+                if case SyncSaveError.mainStoreWroteMeanwhile = error, repeats < SyncEngine.stepRepeats {
+                    // The user wrote during the step: it runs again at once, from what the disk
+                    // has now. A step after a request sends it again, which the protocol allows
+                    // (the operation is marked as sent, so a create repeats with its key).
+                    repeats += 1
+                    continue
+                }
                 outcome = .retry
             }
             switch outcome {
             case .next:
-                finishedOperations += 1
+                control.withLock { state in state.finishedOperations += 1 }
                 continue
             case .deferred:
                 // A bean look-up waits (for its next attempt or for the user); the rest goes on.
                 deferred.insert(sequence)
                 continue
             case .retry:
-                guard let retried = try? store.outboxOperation(sequence: sequence) else {
+                guard let result = await backOff(sequence) else {
+                    // The operation is gone meanwhile: go on with the next.
                     continue
                 }
-                let wait = backoff.delay(afterAttempt: max(1, retried.attemptCount), jitter: jitter())
-                let until = now().addingTimeInterval(wait)
-                retried.nextAttemptAt = until
-                try? store.save()
-                return .waiting(until: until)
+                return result
             case .signInRequired:
-                needsSignIn = true
-                onSignInRequired?()
+                await requireSignIn()
                 return .signInRequired
             case .cancelled:
                 return .stopped
             }
         }
+    }
+
+    /// Stores when the operation `sequence` is tried again, after the backoff, and returns that
+    /// wait. The step begins again first, so the save is not refused for a write of the user the
+    /// failed step saw; a write meanwhile repeats it, up to `stepRepeats` times. A wait that could
+    /// not be stored still holds for this run loop; the next drain may then send it sooner. Nil
+    /// when the operation is gone.
+    private func backOff(_ sequence: Int) async -> DrainResult? {
+        var until = now().addingTimeInterval(backoff.maximum)
+        for _ in 0...SyncEngine.stepRepeats {
+            store.beginSyncStep()
+            let found: OutboxOperation?
+            do {
+                found = try store.outboxOperation(sequence: sequence)
+            } catch {
+                return .waiting(until: until)
+            }
+            guard let retried = found else {
+                return nil
+            }
+            let wait = backoff.delay(afterAttempt: max(1, retried.attemptCount), jitter: jitter())
+            until = now().addingTimeInterval(wait)
+            retried.nextAttemptAt = until
+            do {
+                try await store.saveFollowed()
+                return .waiting(until: until)
+            } catch SyncSaveError.mainStoreWroteMeanwhile {
+                continue
+            } catch SyncSaveError.storeClosed {
+                return .stopped
+            } catch {
+                return .waiting(until: until)
+            }
+        }
+        return .waiting(until: until)
     }
 
     // MARK: - Operations
@@ -334,7 +478,7 @@ final class SyncEngine {
         let sequence = operation.sequence
         let localID = operation.localID
         guard let resource = operation.resource, let action = operation.action else {
-            return try park(sequence, .unknownOperation, resource: nil, localID: localID)
+            return try await park(sequence, .unknownOperation, resource: nil, localID: localID)
         }
         switch (resource, action) {
         case (.bean, .create):
@@ -415,7 +559,7 @@ final class SyncEngine {
         case (.profile, .update):
             return try await putProfile(sequence, localID)
         default:
-            return try park(sequence, .unknownOperation, resource: resource, localID: localID)
+            return try await park(sequence, .unknownOperation, resource: resource, localID: localID)
         }
     }
 
@@ -440,41 +584,41 @@ final class SyncEngine {
         accept: (Model, Response) -> Void
     ) async throws -> Outcome {
         guard let item = try find(localID) else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         if item.serverID != nil {
             // Adopted or created meanwhile.
             let isLast = try complete(sequence, localID: localID)
             settle(item, isLast: isLast)
-            try store.save()
+            try await store.saveFollowed()
             return .next
         }
         let body: Body
         do {
             body = try makeBody(item)
         } catch LocalStoreError.missingServerID {
-            return try park(sequence, .missingReference, resource: resource, localID: localID)
+            return try await park(sequence, .missingReference, resource: resource, localID: localID)
         } catch {
-            return try park(sequence, .notSendable, resource: resource, localID: localID)
+            return try await park(sequence, .notSendable, resource: resource, localID: localID)
         }
 
         let repeated = try isRepeat(sequence)
         let sent = try bodyToSend(sequence, current: body)
-        guard let key = try markSending(sequence, sentBody: try? JSONEncoder().encode(sent), idempotent: true) else {
-            return try drop(sequence)
+        guard let key = try await markSending(sequence, sentBody: try? JSONEncoder().encode(sent), idempotent: true) else {
+            return try await drop(sequence)
         }
         switch await call({ try await post(sent, key) }) {
         case .value(let server):
-            return try created(sequence, localID, serverID: serverID(server), response: server, find: find, accept: accept)
+            return try await created(sequence, localID, serverID: serverID(server), response: server, find: find, accept: accept)
         case .cancelled:
             return .cancelled
         case .failed(.notFound):
             // `POST /shelf`: the bean does not exist or was rejected; `POST /brews`: the
             // shelf entry does not exist. Sending it again cannot help.
-            return try park(sequence, .rejected, resource: resource, localID: localID)
+            return try await park(sequence, .rejected, resource: resource, localID: localID)
         case .failed(let error):
             // A refusal of a repeat says nothing about the earlier send: the key stays tied to its body.
-            return try failure(error, sequence, resource: resource, localID: localID, answersTheWrite: !repeated)
+            return try await failure(error, sequence, resource: resource, localID: localID, answersTheWrite: !repeated)
         }
     }
 
@@ -504,9 +648,9 @@ final class SyncEngine {
         response: Response,
         find: (UUID) throws -> Model?,
         accept: (Model, Response) -> Void
-    ) throws -> Outcome {
+    ) async throws -> Outcome {
         guard let item = try find(localID) else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         let isLast = try complete(sequence, localID: localID)
         item.serverID = serverID
@@ -514,7 +658,7 @@ final class SyncEngine {
             accept(item, response)
         }
         settle(item, isLast: isLast)
-        try store.save()
+        try await store.saveFollowed()
         return .next
     }
 
@@ -540,27 +684,27 @@ final class SyncEngine {
     ///   bean is adopted.
     private func createBean(_ sequence: Int, _ localID: UUID) async throws -> Outcome {
         guard let bean = try store.bean(localID: localID) else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         if bean.serverID != nil {
             let isLast = try complete(sequence, localID: localID)
             settle(bean, isLast: isLast)
-            try store.save()
+            try await store.saveFollowed()
             return .next
         }
         let body: API.BeanCreate
         do {
             body = try bean.apiCreate()
         } catch {
-            return try park(sequence, .notSendable, resource: .bean, localID: localID)
+            return try await park(sequence, .notSendable, resource: .bean, localID: localID)
         }
         let repeated = try isRepeat(sequence)
         let sent = try bodyToSend(sequence, current: body)
         let barcode = bean.barcode.flatMap { code in LookupBarcode(code) }
         let catalogueCoffeeID = sent.catalogueCoffeeId
 
-        guard let key = try markSending(sequence, sentBody: try? JSONEncoder().encode(sent), idempotent: true) else {
-            return try drop(sequence)
+        guard let key = try await markSending(sequence, sentBody: try? JSONEncoder().encode(sent), idempotent: true) else {
+            return try await drop(sequence)
         }
         let answer = await call({ try await self.client.createBean(sent, idempotencyKey: key) })
         if let catalogueCoffeeID {
@@ -568,26 +712,26 @@ final class SyncEngine {
         }
         switch answer {
         case .value(let server):
-            return try adoptBean(server, sequence, localID)
+            return try await adoptBean(server, sequence, localID)
         case .cancelled:
             return .cancelled
         case .failed(.conflict):
             guard let barcode else {
-                return try park(sequence, .rejected, resource: .bean, localID: localID)
+                return try await park(sequence, .rejected, resource: .bean, localID: localID)
             }
             switch await call({ try await self.client.lookupBarcode(barcode) }) {
             case .value(let server):
-                return try adoptBean(server, sequence, localID)
+                return try await adoptBean(server, sequence, localID)
             case .cancelled:
                 return .cancelled
             case .failed(.notFound):
-                return try park(sequence, .rejected, resource: .bean, localID: localID)
+                return try await park(sequence, .rejected, resource: .bean, localID: localID)
             case .failed(let error):
-                return try failure(error, sequence, resource: .bean, localID: localID, answersTheWrite: !repeated)
+                return try await failure(error, sequence, resource: .bean, localID: localID, answersTheWrite: !repeated)
             }
         case .failed(let error):
             // As in `create`: a refused repeat leaves the key tied to the body sent then.
-            return try failure(error, sequence, resource: .bean, localID: localID, answersTheWrite: !repeated)
+            return try await failure(error, sequence, resource: .bean, localID: localID, answersTheWrite: !repeated)
         }
     }
 
@@ -601,20 +745,20 @@ final class SyncEngine {
     ) async throws -> Outcome {
         switch answer {
         case .value(let server):
-            return try adoptBean(server, sequence, localID)
+            return try await adoptBean(server, sequence, localID)
         case .cancelled:
             return .cancelled
         case .failed(.conflict):
             // The server wrote nothing; the coffee's bean is read instead.
             if let operation = try store.outboxOperation(sequence: sequence) {
                 operation.sentWithoutAnswer = false
-                try store.save()
+                try await store.saveFollowed()
             }
             return try await adoptCatalogueCoffeeBean(catalogueCoffeeID, sequence, localID)
         case .failed(.notFound):
-            return try park(sequence, .catalogueCoffeeNotFound, resource: .bean, localID: localID)
+            return try await park(sequence, .catalogueCoffeeNotFound, resource: .bean, localID: localID)
         case .failed(let error):
-            return try catalogueFailure(error, sequence, localID, answersTheWrite: !repeated)
+            return try await catalogueFailure(error, sequence, localID, answersTheWrite: !repeated)
         }
     }
 
@@ -622,52 +766,52 @@ final class SyncEngine {
     /// `GET /beans/{bean_id}` reads it, and it is adopted as a barcode's bean is.
     private func adoptCatalogueCoffeeBean(_ catalogueCoffeeID: API.Id, _ sequence: Int, _ localID: UUID) async throws -> Outcome {
         guard let coffeeID = ResourceID(catalogueCoffeeID) else {
-            return try park(sequence, .notSendable, resource: .bean, localID: localID)
+            return try await park(sequence, .notSendable, resource: .bean, localID: localID)
         }
         let beanID: ResourceID
         switch await call({ try await self.client.getCatalogueCoffee(coffeeID) }) {
         case .value(let coffee):
             guard let id = coffee.beanId.flatMap({ value in ResourceID(value) }) else {
                 // The coffee's bean was rejected: no bean to use, and none can be made.
-                return try park(sequence, .rejected, resource: .bean, localID: localID)
+                return try await park(sequence, .rejected, resource: .bean, localID: localID)
             }
             beanID = id
         case .cancelled:
             return .cancelled
         case .failed(.notFound):
-            return try park(sequence, .catalogueCoffeeNotFound, resource: .bean, localID: localID)
+            return try await park(sequence, .catalogueCoffeeNotFound, resource: .bean, localID: localID)
         case .failed(let error):
-            return try catalogueFailure(error, sequence, localID, answersTheWrite: false)
+            return try await catalogueFailure(error, sequence, localID, answersTheWrite: false)
         }
         switch await call({ try await self.client.getBean(beanID) }) {
         case .value(let server):
-            return try adoptBean(server, sequence, localID)
+            return try await adoptBean(server, sequence, localID)
         case .cancelled:
             return .cancelled
         case .failed(.notFound):
-            return try park(sequence, .rejected, resource: .bean, localID: localID)
+            return try await park(sequence, .rejected, resource: .bean, localID: localID)
         case .failed(let error):
-            return try catalogueFailure(error, sequence, localID, answersTheWrite: false)
+            return try await catalogueFailure(error, sequence, localID, answersTheWrite: false)
         }
     }
 
     /// A failure on the way to a bean from a catalogue coffee: as `failure`, but a retry waits
     /// for its next attempt without holding the queue (`createBean`).
-    private func catalogueFailure(_ error: APIError, _ sequence: Int, _ localID: UUID, answersTheWrite: Bool = true) throws -> Outcome {
-        let outcome = try failure(error, sequence, resource: .bean, localID: localID, answersTheWrite: answersTheWrite)
+    private func catalogueFailure(_ error: APIError, _ sequence: Int, _ localID: UUID, answersTheWrite: Bool = true) async throws -> Outcome {
+        let outcome = try await failure(error, sequence, resource: .bean, localID: localID, answersTheWrite: answersTheWrite)
         guard case .retry = outcome else {
             return outcome
         }
-        return try deferLookUp(sequence, by: backoffDelay(sequence))
+        return try await deferLookUp(sequence, by: backoffDelay(sequence))
     }
 
     /// Takes the server's bean. If another local bean already stands for it, the shelf
     /// entries move to that one and this copy goes, so one server bean has one local bean.
     /// Its roaster is held for the session only (M7-T26).
-    private func adoptBean(_ server: API.Bean, _ sequence: Int, _ localID: UUID) throws -> Outcome {
-        store.catalogueSession.take(server)
+    private func adoptBean(_ server: API.Bean, _ sequence: Int, _ localID: UUID) async throws -> Outcome {
+        store.holdInSession(server)
         guard let bean = try store.bean(localID: localID) else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         let isLast = try complete(sequence, localID: localID)
         if let existing = try store.bean(serverID: server.beanId), existing.localID != localID {
@@ -683,7 +827,7 @@ final class SyncEngine {
             bean.apply(server)
             settle(bean, isLast: isLast)
         }
-        try store.save()
+        try await store.saveFollowed()
         return .next
     }
 
@@ -704,18 +848,18 @@ final class SyncEngine {
     ///   without holding the queue.
     private func lookUpBean(_ sequence: Int, _ localID: UUID) async throws -> Outcome {
         guard let bean = try store.bean(localID: localID) else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         if bean.serverID != nil {
             let isLast = try complete(sequence, localID: localID)
             settle(bean, isLast: isLast)
-            try store.save()
+            try await store.saveFollowed()
             return .next
         }
         if !bean.hasLiveShelfEntries {
             // Nothing on the device needs it: no catalogue bean is made for it.
             try store.dropPendingBean(bean)
-            try store.save()
+            try await store.saveFollowed()
             return .next
         }
         guard let barcode = bean.barcode.flatMap({ code in LookupBarcode(code) }) else {
@@ -725,44 +869,43 @@ final class SyncEngine {
         // A look-up counts as an attempt, so a failing one backs off.
         if let operation = try store.outboxOperation(sequence: sequence) {
             operation.attemptCount += 1
-            try store.save()
+            try await store.saveFollowed()
         }
 
         switch await call({ try await self.client.lookupBarcode(barcode) }) {
         case .value(let server):
-            return try adoptBean(server, sequence, localID)
+            return try await adoptBean(server, sequence, localID)
         case .cancelled:
             return .cancelled
         case .failed(.notFound):
             break
         case .failed(let error):
-            return try lookUpFailed(error, sequence, localID, openFoodFactsRoute: false)
+            return try await lookUpFailed(error, sequence, localID, openFoodFactsRoute: false)
         }
 
         switch await call({ try await self.client.lookupOpenFoodFacts(barcode) }) {
         case .value(let product):
             guard let current = try store.bean(localID: localID),
                   let operation = try store.outboxOperation(sequence: sequence) else {
-                return try drop(sequence)
+                return try await drop(sequence)
             }
-            try store.write {
-                current.holdOpenFoodFactsProduct(product)
-                operation.actionRaw = OutboxAction.awaitConfirmation.rawValue
-                operation.attemptCount = 0
-                operation.nextAttemptAt = Date.distantPast
-                try store.save()
-            }
+            // A failed save drops these changes with the sync store's context (`saveFollowed`).
+            current.holdOpenFoodFactsProduct(product)
+            operation.actionRaw = OutboxAction.awaitConfirmation.rawValue
+            operation.attemptCount = 0
+            operation.nextAttemptAt = Date.distantPast
+            try await store.saveFollowed()
             return .deferred
         case .cancelled:
             return .cancelled
         case .failed(.notFound):
             // No product: the user describes the bean, or skips that, next time (F1 step 4).
-            return try askForDescription(sequence)
+            return try await askForDescription(sequence)
         case .failed(.conflict):
             // The barcode points to a bean now: the next attempt's catalogue lookup finds it.
-            return try deferLookUp(sequence, by: backoffDelay(sequence))
+            return try await deferLookUp(sequence, by: backoffDelay(sequence))
         case .failed(let error):
-            return try lookUpFailed(error, sequence, localID, openFoodFactsRoute: true)
+            return try await lookUpFailed(error, sequence, localID, openFoodFactsRoute: true)
         }
     }
 
@@ -772,48 +915,45 @@ final class SyncEngine {
         guard let operation = try store.outboxOperation(sequence: sequence) else {
             return .next
         }
-        try store.write {
-            operation.actionRaw = OutboxAction.create.rawValue
-            operation.attemptCount = 0
-            operation.nextAttemptAt = Date.distantPast
-            try store.save()
-        }
+        operation.actionRaw = OutboxAction.create.rawValue
+        operation.attemptCount = 0
+        operation.nextAttemptAt = Date.distantPast
+        try await store.saveFollowed()
         return try await createBean(sequence, localID)
     }
 
     /// The operation waits for the user's description (`awaitDescription`). When the save
-    /// fails the operation stays the look-up it was (`AccountStore.write`), so no question is
-    /// shown that the store does not hold, and the look-up is tried again.
-    private func askForDescription(_ sequence: Int) throws -> Outcome {
-        try store.write { () throws -> Outcome in
-            guard let operation = try store.outboxOperation(sequence: sequence) else {
-                return .next
-            }
-            operation.actionRaw = OutboxAction.awaitDescription.rawValue
-            operation.attemptCount = 0
-            operation.nextAttemptAt = Date.distantPast
-            try store.save()
-            return .deferred
+    /// fails the operation stays the look-up it was (the change is dropped with the sync store's
+    /// context, `saveFollowed`), so no question is shown that the store does not hold, and the
+    /// look-up is tried again.
+    private func askForDescription(_ sequence: Int) async throws -> Outcome {
+        guard let operation = try store.outboxOperation(sequence: sequence) else {
+            return .next
         }
+        operation.actionRaw = OutboxAction.awaitDescription.rawValue
+        operation.attemptCount = 0
+        operation.nextAttemptAt = Date.distantPast
+        try await store.saveFollowed()
+        return .deferred
     }
 
     /// A failed catalogue or Open Food Facts lookup. Nothing was written on the server, so
     /// there is nothing to check before the next attempt.
-    private func lookUpFailed(_ error: APIError, _ sequence: Int, _ localID: UUID, openFoodFactsRoute: Bool) throws -> Outcome {
+    private func lookUpFailed(_ error: APIError, _ sequence: Int, _ localID: UUID, openFoodFactsRoute: Bool) async throws -> Outcome {
         if openFoodFactsRoute, case .tooManyRequests = error {
             // The daily lookup cap: try again later, and let everything else go meanwhile.
-            return try deferLookUp(sequence, by: SyncEngine.lookUpLimitWait)
+            return try await deferLookUp(sequence, by: SyncEngine.lookUpLimitWait)
         }
         if error.isRetryable {
-            return try deferLookUp(sequence, by: backoffDelay(sequence))
+            return try await deferLookUp(sequence, by: backoffDelay(sequence))
         }
         switch error {
         case .unauthorized:
             return .signInRequired
         case .badRequest:
-            return try park(sequence, .rejected, resource: .bean, localID: localID)
+            return try await park(sequence, .rejected, resource: .bean, localID: localID)
         default:
-            return try park(sequence, .unexpectedResponse, resource: .bean, localID: localID)
+            return try await park(sequence, .unexpectedResponse, resource: .bean, localID: localID)
         }
     }
 
@@ -825,10 +965,10 @@ final class SyncEngine {
 
     /// The look-up (or the create of a bean from a catalogue coffee, M7-T26) waits `seconds`
     /// without holding the queue.
-    private func deferLookUp(_ sequence: Int, by seconds: TimeInterval) throws -> Outcome {
+    private func deferLookUp(_ sequence: Int, by seconds: TimeInterval) async throws -> Outcome {
         if let operation = try store.outboxOperation(sequence: sequence) {
             operation.nextAttemptAt = now().addingTimeInterval(seconds)
-            try store.save()
+            try await store.saveFollowed()
         }
         return .deferred
     }
@@ -848,39 +988,39 @@ final class SyncEngine {
         accept: (Model, Response) -> Void
     ) async throws -> Outcome {
         guard let item = try find(localID) else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         if item.syncState == .pendingDelete {
             // The delete behind it says the rest.
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         guard let serverID = item.serverID else {
-            return try park(sequence, .notOnServer, resource: resource, localID: localID)
+            return try await park(sequence, .notOnServer, resource: resource, localID: localID)
         }
         guard let id = ResourceID(serverID) else {
-            return try park(sequence, .unexpectedResponse, resource: resource, localID: localID)
+            return try await park(sequence, .unexpectedResponse, resource: resource, localID: localID)
         }
         let body: Body
         do {
             body = try makeBody(item)
         } catch LocalStoreError.missingServerID {
-            return try park(sequence, .missingReference, resource: resource, localID: localID)
+            return try await park(sequence, .missingReference, resource: resource, localID: localID)
         } catch {
-            return try park(sequence, .notSendable, resource: resource, localID: localID)
+            return try await park(sequence, .notSendable, resource: resource, localID: localID)
         }
 
-        try markSending(sequence, countsAttempt: countsAttempt)
+        try await markSending(sequence, countsAttempt: countsAttempt)
         switch await call({ try await put(id, body) }) {
         case .value(let server):
             guard let current = try find(localID) else {
-                return try drop(sequence)
+                return try await drop(sequence)
             }
             let isLast = try complete(sequence, localID: localID)
             if isLast, current.syncState != .pendingDelete {
                 accept(current, server)
             }
             settle(current, isLast: isLast)
-            try store.save()
+            try await store.saveFollowed()
             return .next
         case .cancelled:
             return .cancelled
@@ -889,19 +1029,19 @@ final class SyncEngine {
             // rejected bean, a deleted shelf entry): only a read of the item tells.
             switch await call({ try await get(id) }) {
             case .value:
-                return try park(sequence, .rejected, resource: resource, localID: localID)
+                return try await park(sequence, .rejected, resource: resource, localID: localID)
             case .failed(.notFound):
                 // Gone on the server (deleted on another device): gone here too.
-                return try removeLocally(sequence, localID, find: find)
+                return try await removeLocally(sequence, localID, find: find)
             case .cancelled:
                 return .cancelled
             case .failed(let error):
-                return try failure(error, sequence, resource: resource, localID: localID, answersTheWrite: false)
+                return try await failure(error, sequence, resource: resource, localID: localID, answersTheWrite: false)
             }
         case .failed(.conflict) where resource == .shelfEntry:
             return try await revertBean(sequence, localID, id: id)
         case .failed(let error):
-            return try failure(error, sequence, resource: resource, localID: localID)
+            return try await failure(error, sequence, resource: resource, localID: localID)
         }
     }
 
@@ -916,19 +1056,19 @@ final class SyncEngine {
         case .cancelled:
             return .cancelled
         case .failed(.notFound):
-            return try removeLocally(sequence, localID, find: store.shelfEntry(localID:))
+            return try await removeLocally(sequence, localID, find: store.shelfEntry(localID:))
         case .failed(let error):
-            return try failure(error, sequence, resource: .shelfEntry, localID: localID)
+            return try await failure(error, sequence, resource: .shelfEntry, localID: localID)
         }
 
         var bean = try store.bean(serverID: server.values.beanId)
         if bean == nil {
             guard let beanID = ResourceID(server.values.beanId) else {
-                return try park(sequence, .unexpectedResponse, resource: .shelfEntry, localID: localID)
+                return try await park(sequence, .unexpectedResponse, resource: .shelfEntry, localID: localID)
             }
             switch await call({ try await self.client.getBean(beanID) }) {
             case .value(let fetched):
-                store.catalogueSession.take(fetched)
+                store.holdInSession(fetched)
                 if let cached = try store.bean(serverID: fetched.beanId) {
                     bean = cached
                 } else {
@@ -940,18 +1080,18 @@ final class SyncEngine {
             case .cancelled:
                 return .cancelled
             case .failed(let error):
-                return try failure(error, sequence, resource: .shelfEntry, localID: localID)
+                return try await failure(error, sequence, resource: .shelfEntry, localID: localID)
             }
         }
         guard let entry = try store.shelfEntry(localID: localID) else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         entry.bean = bean
         entry.syncIssue = .beanChangeReverted
         if let operation = try store.outboxOperation(sequence: sequence) {
             operation.nextAttemptAt = Date.distantPast
         }
-        try store.save()
+        try await store.saveFollowed()
         return .next
     }
 
@@ -1021,7 +1161,7 @@ final class SyncEngine {
         // The read counts as an attempt, so a failing one backs off; the `PUT` after it is not counted again.
         if let operation = try store.outboxOperation(sequence: sequence) {
             operation.attemptCount += 1
-            try store.save()
+            try await store.saveFollowed()
         }
         let server: API.ShelfEntry
         switch await call({ try await self.client.getShelfEntry(id) }) {
@@ -1030,12 +1170,12 @@ final class SyncEngine {
         case .cancelled:
             return .finished(.cancelled)
         case .failed(.notFound):
-            return .finished(try removeLocally(sequence, localID, find: store.shelfEntry(localID:)))
+            return .finished(try await removeLocally(sequence, localID, find: store.shelfEntry(localID:)))
         case .failed(let error):
-            return .finished(try failure(error, sequence, resource: .shelfEntry, localID: localID, answersTheWrite: false))
+            return .finished(try await failure(error, sequence, resource: .shelfEntry, localID: localID, answersTheWrite: false))
         }
         guard let current = try store.shelfEntry(localID: localID) else {
-            return .finished(try drop(sequence))
+            return .finished(try await drop(sequence))
         }
         if try coffeeChangeQueued(sequence, localID) || current.bean?.serverID == server.values.beanId {
             return .proceed(counted: true)
@@ -1047,7 +1187,7 @@ final class SyncEngine {
             }
             switch await call({ try await self.client.getBean(beanID) }) {
             case .value(let fetched):
-                store.catalogueSession.take(fetched)
+                store.holdInSession(fetched)
                 bean = try store.bean(serverID: fetched.beanId)
                 if bean == nil {
                     let copy = StoredBean(fetched)
@@ -1063,31 +1203,30 @@ final class SyncEngine {
                 }
                 return .proceed(counted: true, serverBeanID: server.values.beanId)
             case .failed(let error):
-                return .finished(try failure(error, sequence, resource: .shelfEntry, localID: localID, answersTheWrite: false))
+                return .finished(try await failure(error, sequence, resource: .shelfEntry, localID: localID, answersTheWrite: false))
             }
         }
         guard let serverBean = bean, let entry = try store.shelfEntry(localID: localID), entry.syncState != .pendingDelete else {
-            return .finished(try drop(sequence))
+            return .finished(try await drop(sequence))
         }
         // A change of coffee made while the bean was fetched wins (nothing awaits from here to the write).
         if try coffeeChangeQueued(sequence, localID) {
             return .proceed(counted: true)
         }
-        try store.write {
-            if serverBean.modelContext == nil {
-                store.context.insert(serverBean)
-            }
-            var orphanedScan: StoredBean?
-            if let previous = entry.bean, try store.isOrphanedScan(previous, without: entry) {
-                orphanedScan = previous
-            }
-            entry.bean = serverBean
-            store.stageBagLabelPhotoRemoval(ofShelfEntry: entry.localID)
-            if let orphanedScan {
-                try store.dropPendingBean(orphanedScan)
-            }
-            try store.save()
+        // A throw or a failed save drops all of this with the sync store's context (`saveFollowed`).
+        if serverBean.modelContext == nil {
+            store.context.insert(serverBean)
         }
+        var orphanedScan: StoredBean?
+        if let previous = entry.bean, try store.isOrphanedScan(previous, without: entry) {
+            orphanedScan = previous
+        }
+        entry.bean = serverBean
+        store.stageBagLabelPhotoRemoval(ofShelfEntry: entry.localID)
+        if let orphanedScan {
+            try store.dropPendingBean(orphanedScan)
+        }
+        try await store.saveFollowed()
         return .proceed(counted: true)
     }
 
@@ -1103,34 +1242,34 @@ final class SyncEngine {
         send: (ResourceID) async throws -> Void
     ) async throws -> Outcome {
         guard let item = try find(localID) else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         guard let serverID = item.serverID else {
             // Its create never reached the server.
-            return try removeLocally(sequence, localID, find: find)
+            return try await removeLocally(sequence, localID, find: find)
         }
         guard let id = ResourceID(serverID) else {
-            return try park(sequence, .unexpectedResponse, resource: resource, localID: localID)
+            return try await park(sequence, .unexpectedResponse, resource: resource, localID: localID)
         }
 
-        try markSending(sequence)
+        try await markSending(sequence)
         switch await call({ try await send(id) }) {
         case .value, .failed(.notFound):
-            return try removeLocally(sequence, localID, find: find)
+            return try await removeLocally(sequence, localID, find: find)
         case .cancelled:
             return .cancelled
         case .failed(.conflict) where resource == .shelfEntry:
             // Brews the device does not have yet still reference the entry: it stays.
             guard let current = try find(localID) else {
-                return try drop(sequence)
+                return try await drop(sequence)
             }
             let isLast = try complete(sequence, localID: localID)
             current.syncState = isLast ? .synced : .pendingUpdate
             current.syncIssue = .deleteRestored
-            try store.save()
+            try await store.saveFollowed()
             return .next
         case .failed(let error):
-            return try failure(error, sequence, resource: resource, localID: localID)
+            return try await failure(error, sequence, resource: resource, localID: localID)
         }
     }
 
@@ -1150,7 +1289,7 @@ final class SyncEngine {
     /// flag stays until the screen's "OK" clears it (ADR 0025 addenda M2-T18 and M2-T37).
     private func putProfile(_ sequence: Int, _ localID: UUID) async throws -> Outcome {
         guard let checked = try store.profile(), checked.localID == localID else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         var counted = false
         if checked.syncState == .pendingCreate {
@@ -1161,41 +1300,37 @@ final class SyncEngine {
             // The check counts as an attempt, so a failing read backs off like a send.
             if let operation = try store.outboxOperation(sequence: sequence) {
                 operation.attemptCount += 1
-                try store.save()
+                try await store.saveFollowed()
                 counted = true
             }
             switch answer {
             case .value(let server):
                 // Read after the answer: the user may have changed it during the check.
                 guard let current = try store.profile(), current.localID == localID else {
-                    return try drop(sequence)
+                    return try await drop(sequence)
                 }
                 let resolved = SyncEngine.resolvedProfile(server: server, localConsent: current.contributeToAggregates)
-                let adopted = try store.write { () throws -> Bool in
-                    current.apply(resolved)
-                    // Locale and consent only: the server's answer also carries the entitlement
-                    // it computes (ADR 0046), which a client never writes.
-                    if resolved.input == server.input {
-                        try store.removeOutboxOperations(for: localID)
-                        current.syncState = .synced
-                        try store.save()
-                        return true
-                    }
-                    // Ours differs: keep this one operation and send the merged values. Every
-                    // other operation of the profile goes, parked ones too, as in the adopt
-                    // branch above (ADR 0025 Addendum M2-T37): the body is built from the
-                    // profile's current values, so a parked one has nothing else to send, and
-                    // kept it would stop every later edit from being queued (`enqueueEdit`).
-                    for operation in try store.outboxOperations(for: localID) where operation.sequence != sequence {
-                        store.context.delete(operation)
-                    }
-                    current.syncState = .pendingUpdate
-                    try store.save()
-                    return false
-                }
-                if adopted {
+                // A throw or a failed save drops all of this with the sync store's context
+                // (`saveFollowed`).
+                current.apply(resolved)
+                // Locale and consent only: the server's answer also carries the entitlement
+                // it computes (ADR 0046), which a client never writes.
+                if resolved.input == server.input {
+                    try store.removeOutboxOperations(for: localID)
+                    current.syncState = .synced
+                    try await store.saveFollowed()
                     return .next
                 }
+                // Ours differs: keep this one operation and send the merged values. Every
+                // other operation of the profile goes, parked ones too, as in the adopt
+                // branch above (ADR 0025 Addendum M2-T37): the body is built from the
+                // profile's current values, so a parked one has nothing else to send, and
+                // kept it would stop every later edit from being queued (`enqueueEdit`).
+                for operation in try store.outboxOperations(for: localID) where operation.sequence != sequence {
+                    store.context.delete(operation)
+                }
+                current.syncState = .pendingUpdate
+                try await store.saveFollowed()
             case .failed(.notFound):
                 // None on the server: ours goes out.
                 break
@@ -1203,37 +1338,37 @@ final class SyncEngine {
                 return .cancelled
             case .failed(let error):
                 // A read on the way; the PUT has not been sent.
-                return try failure(error, sequence, resource: .profile, localID: localID, answersTheWrite: false)
+                return try await failure(error, sequence, resource: .profile, localID: localID, answersTheWrite: false)
             }
         }
         // Read again: the user may have changed it during the check.
         guard let profile = try store.profile(), profile.localID == localID else {
-            return try drop(sequence)
+            return try await drop(sequence)
         }
         let body: API.ProfileInput
         do {
             body = try profile.apiProfile().input
         } catch {
-            return try park(sequence, .notSendable, resource: .profile, localID: localID)
+            return try await park(sequence, .notSendable, resource: .profile, localID: localID)
         }
 
-        try markSending(sequence, countsAttempt: !counted)
+        try await markSending(sequence, countsAttempt: !counted)
         switch await call({ try await self.client.putProfile(body) }) {
         case .value(let server):
             guard let current = try store.profile(), current.localID == localID else {
-                return try drop(sequence)
+                return try await drop(sequence)
             }
             let isLast = try complete(sequence, localID: localID)
             if isLast {
                 current.apply(server)
             }
             settle(current, isLast: isLast)
-            try store.save()
+            try await store.saveFollowed()
             return .next
         case .cancelled:
             return .cancelled
         case .failed(let error):
-            return try failure(error, sequence, resource: .profile, localID: localID)
+            return try await failure(error, sequence, resource: .profile, localID: localID)
         }
     }
 
@@ -1258,6 +1393,8 @@ final class SyncEngine {
             stop()
             return .cancelled
         }
+        // Whatever the answer, the step that writes it begins now: every item is read again.
+        defer { store.beginSyncStep() }
         do {
             return .value(try await request())
         } catch let error as APIError {
@@ -1278,7 +1415,7 @@ final class SyncEngine {
     /// is made now if it has none, saved in the same save, and returned; a repeat reuses it.
     /// Returns nil when the operation is gone.
     @discardableResult
-    private func markSending(_ sequence: Int, sentBody: Data? = nil, countsAttempt: Bool = true, idempotent: Bool = false) throws -> API.IdempotencyKey? {
+    private func markSending(_ sequence: Int, sentBody: Data? = nil, countsAttempt: Bool = true, idempotent: Bool = false) async throws -> API.IdempotencyKey? {
         guard let operation = try store.outboxOperation(sequence: sequence) else {
             return nil
         }
@@ -1292,7 +1429,7 @@ final class SyncEngine {
             operation.idempotencyKey = UUID().uuidString.lowercased()
         }
         operation.sentWithoutAnswer = true
-        try store.save()
+        try await store.saveFollowed()
         return idempotent ? operation.idempotencyKey : nil
     }
 
@@ -1305,11 +1442,11 @@ final class SyncEngine {
         resource: OutboxResource,
         localID: UUID,
         answersTheWrite: Bool = true
-    ) throws -> Outcome {
+    ) async throws -> Outcome {
         if answersTheWrite, !SyncEngine.mayHaveActed(error), let operation = try store.outboxOperation(sequence: sequence) {
             // The server said it did nothing, so no check is needed before the next send.
             operation.sentWithoutAnswer = false
-            try store.save()
+            try await store.saveFollowed()
         }
         if error.isRetryable {
             return .retry
@@ -1320,9 +1457,9 @@ final class SyncEngine {
             // write with a token of a deleted account (ADR 0017, Addendum).
             return .signInRequired
         case .badRequest:
-            return try park(sequence, .rejected, resource: resource, localID: localID)
+            return try await park(sequence, .rejected, resource: resource, localID: localID)
         default:
-            return try park(sequence, .unexpectedResponse, resource: resource, localID: localID)
+            return try await park(sequence, .unexpectedResponse, resource: resource, localID: localID)
         }
     }
 
@@ -1348,7 +1485,7 @@ final class SyncEngine {
     }
 
     /// Parks the operation for good and flags its item.
-    private func park(_ sequence: Int, _ reason: OutboxParkReason, resource: OutboxResource?, localID: UUID) throws -> Outcome {
+    private func park(_ sequence: Int, _ reason: OutboxParkReason, resource: OutboxResource?, localID: UUID) async throws -> Outcome {
         if let operation = try store.outboxOperation(sequence: sequence) {
             operation.parked = true
             operation.parkReason = reason
@@ -1356,27 +1493,27 @@ final class SyncEngine {
         if let resource, let item = try trackedItem(resource, localID) {
             item.syncIssue = .rejected
         }
-        try store.save()
+        try await store.saveFollowed()
         return .next
     }
 
     /// Removes an operation whose item is gone.
-    private func drop(_ sequence: Int) throws -> Outcome {
+    private func drop(_ sequence: Int) async throws -> Outcome {
         if let operation = try store.outboxOperation(sequence: sequence) {
             store.context.delete(operation)
         }
-        try store.save()
+        try await store.saveFollowed()
         return .next
     }
 
     /// Removes the item and every operation of it; a brew takes its photos with it (M2-T42,
     /// `AccountStore.deleteFromDevice(_:)`).
-    private func removeLocally<Model: PersistentModel>(_ sequence: Int, _ localID: UUID, find: (UUID) throws -> Model?) throws -> Outcome {
+    private func removeLocally<Model: PersistentModel>(_ sequence: Int, _ localID: UUID, find: (UUID) throws -> Model?) async throws -> Outcome {
         try store.removeOutboxOperations(for: localID)
         if let item = try find(localID) {
             try store.deleteFromDevice(item)
         }
-        try store.save()
+        try await store.saveFollowed()
         return .next
     }
 

@@ -28,7 +28,9 @@ import SwiftData
 // A write apart runs in the main context instead, exactly as `write { }`, in two cases: inside
 // another write (the outer write owns every change and discards them together), and while the
 // main context has unsaved changes (they would be clobbered by, or would clobber, the write's
-// own rows). The models a caller passes in belong to the main context; a body finds the same
+// own rows). In a sync store (`follower` set) it is `write { }` too: that store's context is
+// already one apart from the main context, and its saves are followed the same way
+// (`Store/AccountStore+SyncContext.swift`). The models a caller passes in belong to the main context; a body finds the same
 // model in the write's context by its local id before it changes it. A body never hands a model
 // of its throwaway context out: that context is gone once the write returns, and reading such a
 // model then may stop the app (iOS 17). It returns plain values (a local id), and the caller
@@ -71,7 +73,7 @@ extension AccountStore {
     /// is `write(body)`.
     @discardableResult
     func writeApart<Result>(_ body: () throws -> Result) throws -> Result {
-        guard writeNesting.depth == 0, writeApartState == nil, !mainContext.hasChanges else {
+        guard writeNesting.depth == 0, writeApartState == nil, follower == nil, !mainContext.hasChanges else {
             return try write(body)
         }
         let throwaway = ModelContext(container)
@@ -111,7 +113,9 @@ extension AccountStore {
     }
 
     /// `save()` inside a write apart: saves the throwaway context, then makes the main context
-    /// follow (see above). A failure changes nothing outside the throwaway context.
+    /// follow (see above). A failure changes nothing outside the throwaway context. The save and
+    /// the follow hold the store's save lock (`StoreShared`), so no sync store's save lands
+    /// between them, and the save counts as a write of the main store.
     func saveApart(_ throwaway: ModelContext) throws {
         var changed: [ModelGroup] = []
         var deleted: [any PersistentModel] = []
@@ -123,6 +127,7 @@ extension AccountStore {
             try refuseSaveAfterFailedInnerWrite()
             try refuseSaveWhileNeedsReopening()
             try willSave?()
+            try willSaveContext?(throwaway)
             if mainContext.hasChanges {
                 // The body changed a model of the main context in place: a bug of the write.
                 writeApartLogger.fault("A write apart changed a model of the main context.")
@@ -136,12 +141,14 @@ extension AccountStore {
             // The main context's own instances of the models the save deletes are read now,
             // while their rows are still on disk (see `mainContextInstances`).
             deleted = mainContextInstances(of: groupedByType(throwaway.deletedModelsArray))
-            try throwaway.save()
+            try shared.saveMainWrite {
+                try throwaway.save()
+                followInMainContext(changed: changed, deleted: deleted, links: links)
+            }
         } catch {
             writeApartState?.failed = true
             throw error
         }
-        followInMainContext(changed: changed, deleted: deleted, links: links)
         dropStaleFailedSaveCaptures()
         removeBrewPhotoFilesOfSavedDeletes()
         removeBagLabelPhotosOfSavedChanges()
@@ -167,7 +174,11 @@ extension AccountStore {
     /// changed by the write too (moved away or nullified there), so it is among them. The save that
     /// follows then writes only what is on disk already. `WriteApartTests` checks this against the
     /// disk for every family that deletes.
-    private func followInMainContext(changed: [ModelGroup], deleted: [any PersistentModel], links: ToOneLinks) {
+    ///
+    /// A sync store's save is followed through here too (`followSyncSave`,
+    /// `Store/AccountStore+SyncContext.swift`), with the deleted instances and the links it reads
+    /// itself.
+    func followInMainContext(changed: [ModelGroup], deleted: [any PersistentModel], links: ToOneLinks) {
         for group in changed {
             refetchInMainContext(group.type, group.ids)
         }
@@ -206,7 +217,7 @@ extension AccountStore {
         var ids: [PersistentIdentifier]
     }
 
-    private func groupedByType(_ models: [any PersistentModel]) -> [ModelGroup] {
+    func groupedByType(_ models: [any PersistentModel]) -> [ModelGroup] {
         var groups: [ObjectIdentifier: ModelGroup] = [:]
         for model in models {
             let type = Swift.type(of: model)
@@ -219,7 +230,7 @@ extension AccountStore {
     /// model inserted and saved in the main context could keep a temporary identifier there
     /// (ADR 0025), so that lookup may miss a model the main context holds. The fetch finds it by
     /// its row and gives it the stored values.
-    private func refetchInMainContext<Model: PersistentModel>(_ type: Model.Type, _ ids: [PersistentIdentifier]) {
+    func refetchInMainContext<Model: PersistentModel>(_ type: Model.Type, _ ids: [PersistentIdentifier]) {
         let descriptor = FetchDescriptor<Model>(predicate: #Predicate<Model> { model in ids.contains(model.persistentModelID) })
         do {
             _ = try mainContext.fetch(descriptor)
@@ -234,7 +245,7 @@ extension AccountStore {
     /// under a temporary identifier. The fetch also gives instances the main context did not hold;
     /// deleting those there too is only tidying. When a fetch fails, the models the main context
     /// holds under the same identifier are taken instead.
-    private func mainContextInstances(of groups: [ModelGroup]) -> [any PersistentModel] {
+    func mainContextInstances(of groups: [ModelGroup]) -> [any PersistentModel] {
         groups.flatMap { group in mainContextInstances(group.type, group.ids) }
     }
 
@@ -274,7 +285,7 @@ extension AccountStore {
     /// Sets each bag's bean and each brew's bag in the main context to what `links` says, where it
     /// differs (see `followInMainContext`). A target the main context does not find is left alone:
     /// a relationship is never set to nil in place of a model that could not be read.
-    private func relinkInMainContext(_ links: ToOneLinks) {
+    func relinkInMainContext(_ links: ToOneLinks) {
         do {
             if !links.beanOfShelfEntry.isEmpty {
                 let entryIDs = Array(links.beanOfShelfEntry.keys)
