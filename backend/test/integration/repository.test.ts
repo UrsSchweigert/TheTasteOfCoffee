@@ -79,7 +79,9 @@ describe.skipIf(!local.reachable)('repository on DynamoDB Local', () => {
     const result = await documentClient.send(
       new QueryCommand({ TableName: tableName, KeyConditionExpression: 'pk = :pk', ExpressionAttributeValues: { ':pk': pk } }),
     );
-    return (result.Items ?? []) as Record<string, unknown>[];
+    // Without the change cursor's bookkeeping (the markers and deletion records, M19-T60): these tests are about the items;
+    // test/integration/sync-changes.test.ts covers the bookkeeping.
+    return ((result.Items ?? []) as Record<string, unknown>[]).filter((item) => item.type !== 'SYNC_MARKER' && item.type !== 'SYNC_DELETED');
   }
 
   async function raw(key: { pk: string; sk: string }): Promise<Record<string, unknown> | undefined> {

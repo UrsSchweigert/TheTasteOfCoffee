@@ -5,6 +5,7 @@ import type { Bean } from '../../generated/contract.ts';
 import { BarcodeParameterSchema, createBean, getBeanRecord, lookupBarcode, parseBeanCreate } from '../catalogue.ts';
 import { withCatalogueCoffee } from '../catalogue-coffees.ts';
 import { empty, json, privateJson } from '../http.ts';
+import { idempotencyKeyOf, idempotently } from '../idempotency.ts';
 import type { ApiResult } from '../http.ts';
 import { lookupOpenFoodFacts } from '../open-food-facts.ts';
 import type { LookupResult } from '../open-food-facts.ts';
@@ -64,8 +65,25 @@ const beanRoutesTable: RouteDef[] = [
     handle: async ({ event, user, deps }) => {
       const input = parseBeanCreate(event);
       if (input === undefined) return BAD_REQUEST;
+      const given = idempotencyKeyOf(event);
+      if (given === undefined) return BAD_REQUEST;
       const now = (deps.now ?? defaultNow)();
-      return run(async () => beanAnswer(201, await attempt(() => createBean(deps.store, input, user, deps.coffeeDb, now), deps.retryDelayMs ?? jitteredDelay)));
+      try {
+        return await idempotently({
+          store: deps.store,
+          user,
+          route: 'beans',
+          key: given.key,
+          input,
+          create: async (write) => beanAnswer(201, await attempt(() => createBean(deps.store, input, user, deps.coffeeDb, now, write), deps.retryDelayMs ?? jitteredDelay)),
+          replay: async (id) => {
+            const first = await getBeanRecord(deps.store, id);
+            return first === undefined ? undefined : beanAnswer(200, await withCatalogueCoffee(first, deps.coffeeDb, user));
+          },
+        });
+      } catch (error) {
+        return outcomeOf(error);
+      }
     },
   },
   {

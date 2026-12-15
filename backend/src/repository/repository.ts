@@ -27,17 +27,20 @@ import type { UserId } from '../auth/user-id.ts';
 import type { BeanAttributes, Brew, BrewInput, PlacementEvent, Profile, ProfileInput, Recipe, RecipeInput, ShelfEntry, ShelfEntryInput } from '../generated/contract.ts';
 import { newUlid } from '../ids/ulid.ts';
 import { InvalidValuesError } from './errors.ts';
+import type { IdempotentRoute } from './keys.ts';
 import { accountPhotos, deleteUserPartition, exportItems, getAccountTombstone, isAccountDeleted, markAccountDeleted, markDeletionLogged, recordDeletedPhotos } from './repository-account.ts';
 import { createBean, curatedRevisions, findBeanIdByBarcode, findBeanIdByCatalogueCoffee, getBean, getBeanByBarcode, listReviewQueue, rejectBean, verifyBean } from './repository-beans.ts';
-import { createBrew, deleteBrew, getBrew, hasRatedBrewOfBean, listBrews, replaceBrew } from './repository-brews.ts';
+import { createBrew, deleteBrew, getBrew, hasRatedBrewOfBean, listBrewChanges, listBrews, replaceBrew } from './repository-brews.ts';
 import type { RepoContext } from './repository-core.ts';
 import { addPlacementEvents, countWrite, createFeedback, registeredPlacementIds } from './repository-counters.ts';
 import { cacheOpenFoodFactsResult, countLookup, getOpenFoodFactsCache } from './repository-lookups.ts';
 import { completeLabelPhoto, countLabelPhotoUpload, createPendingLabelPhoto, deleteBeanLabelPhoto, discardPendingLabelPhoto, getPendingLabelPhoto, hasLabelPhoto, labelPhotoCount } from './repository-photos.ts';
 import { getProfile, getProfileRecord, putProfile } from './repository-profile.ts';
-import { createRecipe, deleteRecipe, getRecipe, listRecipes, replaceRecipe } from './repository-recipes.ts';
+import { createRecipe, deleteRecipe, getRecipe, listRecipeChanges, listRecipes, replaceRecipe } from './repository-recipes.ts';
 import type { ProfileRecord } from './repository-schemas.ts';
-import { createShelfEntry, deleteShelfEntry, getShelfEntry, listShelfEntries, replaceShelfEntry } from './repository-shelf.ts';
+import { createShelfEntry, deleteShelfEntry, getShelfEntry, listShelfChanges, listShelfEntries, replaceShelfEntry } from './repository-shelf.ts';
+import { getIdempotencyEntry } from './repository-sync.ts';
+import type { ChangePage, ChangeQuery, IdempotencyEntry, IdempotencyWrite } from './repository-sync.ts';
 import type { AccountPhotos, AccountTombstone, BeanRecord, ExportItems, ListOptions, NewBean, NewFeedback, OpenFoodFactsCacheEntry, Page, PendingLabelPhoto, RepositoryOptions } from './repository-types.ts';
 import { randomUUID } from 'node:crypto';
 
@@ -112,8 +115,8 @@ export class Repository {
 
   // ---- shelf (repository-shelf.ts) ----
 
-  public createShelfEntry(user: UserId, input: ShelfEntryInput): Promise<ShelfEntry> {
-    return createShelfEntry(this.#ctx, user, input);
+  public createShelfEntry(user: UserId, input: ShelfEntryInput, idempotency?: IdempotencyWrite): Promise<ShelfEntry> {
+    return createShelfEntry(this.#ctx, user, input, idempotency);
   }
 
   public getShelfEntry(user: UserId, shelfEntryId: string): Promise<ShelfEntry | undefined> {
@@ -133,10 +136,28 @@ export class Repository {
   }
 
 
+  // ---- change cursor and idempotency keys (repository-sync.ts; M19-T60, M19-T63) ----
+
+  public listShelfChanges(user: UserId, query: ChangeQuery): Promise<ChangePage<ShelfEntry>> {
+    return listShelfChanges(this.#ctx, user, query);
+  }
+
+  public listBrewChanges(user: UserId, query: ChangeQuery): Promise<ChangePage<Brew>> {
+    return listBrewChanges(this.#ctx, user, query);
+  }
+
+  public listRecipeChanges(user: UserId, query: ChangeQuery): Promise<ChangePage<Recipe>> {
+    return listRecipeChanges(this.#ctx, user, query);
+  }
+
+  public getIdempotencyEntry(user: UserId, route: IdempotentRoute, key: string): Promise<IdempotencyEntry | undefined> {
+    return getIdempotencyEntry(this.#ctx, user, route, key);
+  }
+
   // ---- brews (repository-brews.ts) ----
 
-  public createBrew(user: UserId, input: BrewInput): Promise<Brew> {
-    return createBrew(this.#ctx, user, input);
+  public createBrew(user: UserId, input: BrewInput, idempotency?: IdempotencyWrite): Promise<Brew> {
+    return createBrew(this.#ctx, user, input, idempotency);
   }
 
   public getBrew(user: UserId, brewId: string): Promise<Brew | undefined> {
@@ -162,8 +183,8 @@ export class Repository {
 
   // ---- recipes (repository-recipes.ts) ----
 
-  public createRecipe(user: UserId, input: RecipeInput): Promise<Recipe> {
-    return createRecipe(this.#ctx, user, input);
+  public createRecipe(user: UserId, input: RecipeInput, idempotency?: IdempotencyWrite): Promise<Recipe> {
+    return createRecipe(this.#ctx, user, input, idempotency);
   }
 
   public getRecipe(user: UserId, recipeId: string): Promise<Recipe | undefined> {
@@ -185,8 +206,8 @@ export class Repository {
 
   // ---- beans (repository-beans.ts) ----
 
-  public createBean(input: NewBean, caller?: UserId): Promise<BeanRecord> {
-    return createBean(this.#ctx, input, caller);
+  public createBean(input: NewBean, caller?: UserId, idempotency?: IdempotencyWrite): Promise<BeanRecord> {
+    return createBean(this.#ctx, input, caller, idempotency);
   }
 
   public curatedRevisions(beanIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
