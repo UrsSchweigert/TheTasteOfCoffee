@@ -55,8 +55,9 @@ final class LabelPhotoFoldersTests: XCTestCase {
 
     /// A queued photo record for `file` in `store`.
     private func list(_ file: URL, in store: AccountStore) throws {
-        store.queueLabelPhoto(fileName: file.lastPathComponent, beanLocalID: UUID())
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: file.lastPathComponent, beanLocalID: UUID())
+        }
     }
 
     func testEachAccountHasItsOwnFolder() {

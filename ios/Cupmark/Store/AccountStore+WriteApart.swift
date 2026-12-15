@@ -2,13 +2,12 @@ import Foundation
 import os
 import SwiftData
 
-// Writes in a throwaway context (ADR 0025 and its addenda; the hand-built rollback of
-// `AccountStore+Write.swift` is being replaced by this one family at a time).
+// Writes in a throwaway context (ADR 0025 and its addenda): every write of the app's store.
 //
 // A write apart makes a new `ModelContext` on the store's container, runs its body there, and
 // saves that context once. The body reads and writes through `context`, which is the throwaway
 // context while the write runs, so every helper of the store works unchanged. The main context,
-// whose models the screens, the sync engine and the pull hold, is not touched by the body:
+// whose models the screens hold, is not touched by the body:
 //
 // - When the save fails (the `willSave` hook in tests, or `ModelContext.save()` itself), the
 //   throwaway context is dropped with everything it held. Nothing is put back, because nothing
@@ -25,17 +24,17 @@ import SwiftData
 //   `onSave` and `didSaveNotification` sent, after the throwaway context is gone, so a screen
 //   that reads again gets models of the main context.
 //
-// A write apart runs in the main context instead, exactly as `write { }`, in two cases: inside
-// another write (the outer write owns every change and discards them together), and while the
-// main context has unsaved changes (they would be clobbered by, or would clobber, the write's
-// own rows). In a sync store (`follower` set) it is `write { }` too: that store's context is
-// already one apart from the main context, and its saves are followed the same way
-// (`Store/AccountStore+SyncContext.swift`). The models a caller passes in belong to the main context; a body finds the same
-// model in the write's context by its local id before it changes it. A body never hands a model
-// of its throwaway context out: that context is gone once the write returns, and reading such a
-// model then may stop the app (iOS 17). It returns plain values (a local id), and the caller
-// reads the model again through `context` afterwards. `scripts/ios-source-rules.test.mjs`
-// refuses a write apart whose body returns a model type.
+// A write apart inside another one joins it: the body runs in the same throwaway context and the
+// outer write owns every change (`AccountStore+Write.swift`). While the main context holds a change
+// of its own, a write is refused (`refuseWhileMainContextHasChanges`): that is a programming
+// error, reported and never stored. A sync store does not write apart: its context is already one
+// apart from the main context, and its saves are followed the same way
+// (`Store/AccountStore+SyncContext.swift`). The models a caller passes in belong to the main
+// context; a body finds the same model in the write's context by its local id before it changes
+// it. A body never hands a model of its throwaway context out: that context is gone once the
+// write returns, and reading such a model then may stop the app (iOS 17). It returns plain values
+// (a local id), and the caller reads the model again through `context` afterwards.
+// `scripts/ios-source-rules.test.mjs` refuses a write apart whose body returns a model type.
 
 /// Fixed messages only: no ids, no values, no paths.
 private let writeApartLogger = Logger(subsystem: "Cupmark", category: "Store")
@@ -49,6 +48,9 @@ struct WriteApartState {
     /// A save of the write failed. Its context holds what failed, so every later save of the
     /// same write is refused.
     var failed = false
+    /// A write that joined this one threw. Every later save of this write and its end are
+    /// refused (`WriteNestingError.innerWriteFailed`).
+    var innerWriteFailed = false
     /// The photo files and bags staged for removal when the write began, and again after each
     /// of its saves. A body that throws puts the lists back to these: what it staged after its
     /// last save belongs to changes that are dropped with the throwaway context.
@@ -62,20 +64,30 @@ enum WriteApartError: Error, Equatable {
     case modelNotFound
     /// An earlier save of the same write failed.
     case earlierSaveFailed
-    /// A step that belongs inside a write's body (`markUpdated`) was called outside any write.
+    /// A step that belongs inside a write's body (`markUpdated`), or a save of the main context,
+    /// was called outside any write.
     case outsideWrite
+    /// The main context held a change of its own when the write began or saved: refused
+    /// (`StoreFault.mainContextChanged`).
+    case mainContextHasChanges
 }
 
 extension AccountStore {
     /// Runs `body`, a write that ends with `save()`, in a throwaway context (see above). When it
     /// throws, or its save fails, nothing of it reaches the main context or the disk, and the
-    /// error is thrown. Inside another write, or while the main context has unsaved changes, it
-    /// is `write(body)`.
+    /// error is thrown. Inside another write it joins that one. While the main context holds a
+    /// change of its own it is refused (`WriteApartError.mainContextHasChanges`, reported as a
+    /// fault) and runs nothing.
     @discardableResult
     func writeApart<Result>(_ body: () throws -> Result) throws -> Result {
-        guard writeNesting.depth == 0, writeApartState == nil, follower == nil, !mainContext.hasChanges else {
-            return try write(body)
+        if writeApartState != nil {
+            return try joinWrite(body)
         }
+        guard follower == nil else {
+            assertionFailure("A sync store writes in its own context and saves through saveFollowed().")
+            throw SyncSaveError.saveFollowedOnly
+        }
+        try refuseWhileMainContextHasChanges()
         let throwaway = ModelContext(container)
         throwaway.autosaveEnabled = false
         writeApartState = WriteApartState(
@@ -83,11 +95,9 @@ extension AccountStore {
             stagedBrewPhotoFiles: brewPhotoFilesToRemove,
             stagedBagLabelPhotos: bagLabelPhotosToRemove
         )
-        writeNesting = WriteNesting(depth: 1, innerWriteFailed: false)
         defer {
             let saved = writeApartState?.saved == true
             writeApartState = nil
-            writeNesting = WriteNesting()
             if saved {
                 onSave?()
                 NotificationCenter.default.post(name: AccountStore.didSaveNotification, object: self)
@@ -95,7 +105,7 @@ extension AccountStore {
         }
         do {
             let result = try body()
-            if writeNesting.innerWriteFailed {
+            if writeApartState?.innerWriteFailed == true {
                 writeApartLogger.error("A write went on after an inner write failed; its changes were dropped.")
                 throw WriteNestingError.innerWriteFailed
             }
@@ -108,6 +118,17 @@ extension AccountStore {
                 brewPhotoFilesToRemove = state.stagedBrewPhotoFiles
                 bagLabelPhotosToRemove = state.stagedBagLabelPhotos
             }
+            throw error
+        }
+    }
+
+    /// A write apart inside another one: `body` runs in the outer write's context, and an error
+    /// marks the outer write as failed before it goes up (see `AccountStore+Write.swift`).
+    private func joinWrite<Result>(_ body: () throws -> Result) throws -> Result {
+        do {
+            return try body()
+        } catch {
+            writeApartState?.innerWriteFailed = true
             throw error
         }
     }
@@ -128,11 +149,9 @@ extension AccountStore {
             try refuseSaveWhileNeedsReopening()
             try willSave?()
             try willSaveContext?(throwaway)
-            if mainContext.hasChanges {
-                // The body changed a model of the main context in place: a bug of the write.
-                writeApartLogger.fault("A write apart changed a model of the main context.")
-                assertionFailure("A write apart changed a model of the main context.")
-            }
+            // The body changed a model of the main context in place: a bug of the write. Its save
+            // is refused, so the follow below never stores that change.
+            try refuseWhileMainContextHasChanges()
             // The inverses of the relationships set and the delete rules are applied now, so
             // every model the save writes is listed.
             throwaway.processPendingChanges()
@@ -149,7 +168,6 @@ extension AccountStore {
             writeApartState?.failed = true
             throw error
         }
-        dropStaleFailedSaveCaptures()
         removeBrewPhotoFilesOfSavedDeletes()
         removeBagLabelPhotosOfSavedChanges()
         writeApartState?.saved = true
@@ -197,7 +215,7 @@ extension AccountStore {
             // The write is on disk; only the main context could not drop the deleted models.
             // It must not go on as if it had: the fault is reported (an assertion in the app),
             // and if the rollback leaves a change in the main context, no later save may store
-            // it (`needsReopening`, as after a discard that could not put everything back).
+            // it (`needsReopening`).
             mainContext.rollback()
             // What the rollback put back is read again from the disk, where a fetch reaches it.
             for group in changed {
@@ -207,7 +225,7 @@ extension AccountStore {
                 writeApartLogger.fault("The store refuses every save until it is opened again.")
                 needsReopening = true
             }
-            reportDiscardFault(.writeApartNotFollowed)
+            reportStoreFault(.writeApartNotFollowed)
         }
     }
 
@@ -337,7 +355,7 @@ extension AccountStore {
     // MARK: - The caller's item in the write's context
 
     /// `item`, a model the caller holds, as the context the write runs in has it: `item` itself
-    /// when it belongs to that context (a write in the main context), else the model with the same
+    /// when it belongs to that context (made or read in the same write), else the model with the same
     /// local id there, read by a fetch. Throws `modelNotFound` when the store does not have it.
     func sameItem<Model: PersistentModel & SyncTracked>(_ item: Model) throws -> Model {
         if item.modelContext === context {

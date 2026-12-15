@@ -262,8 +262,9 @@ final class BrewPhotoGalleryModelTests: XCTestCase {
         XCTAssertEqual(minutes(model), [4, 2, 1])
 
         // A brew kept as `pendingDelete` while its record is still there is hidden too.
-        scenario.brewB1.syncState = .pendingDelete
-        try scenario.store.save()
+        try scenario.store.writeAndSave {
+            try scenario.store.sameItem(scenario.brewB1).syncState = .pendingDelete
+        }
         model.reload()
         XCTAssertEqual(minutes(model), [4, 1])
         XCTAssertEqual(try scenario.store.allBrewPhotos().count, 3, "the record is still there; the gallery only hides it")
@@ -312,9 +313,11 @@ final class BrewPhotoGalleryModelTests: XCTestCase {
 
     func testABrewWithoutABagOrWithAnUnknownMethodHasTheFallbackParts() throws {
         let scenario = try makeScenario(try makeStore())
-        scenario.brewA2.shelfEntry = nil
-        scenario.brewA2.methodID = "method-from-a-newer-vocabulary"
-        try scenario.store.save()
+        try scenario.store.writeAndSave {
+            let same = try scenario.store.sameItem(scenario.brewA2)
+            same.shelfEntry = nil
+            same.methodID = "method-from-a-newer-vocabulary"
+        }
 
         let model = try makeModel(scenario.store)
         let item = try XCTUnwrap(model.items.first { $0.brewLocalID == scenario.brewA2.localID })

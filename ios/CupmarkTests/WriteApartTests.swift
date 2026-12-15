@@ -6,8 +6,8 @@ import XCTest
 /// Writes apart (`AccountStore.writeApart`): the write runs in a throwaway context and saves it once. A failure leaves
 /// the main context as it was without any discard; a success shows in the models the main context already holds (the
 /// changed ones read again, the deleted ones gone), and the screens hear of it only after the throwaway context is
-/// gone. Inside another write, or while the main context has unsaved changes, the write runs in the main context as
-/// before. The full before-and-after comparison of every family is `RollbackPinTests`.
+/// gone. Inside another write the write joins it; while the main context has unsaved changes it is refused. The full
+/// before-and-after comparison of every family is `RollbackPinTests`.
 @MainActor
 final class WriteApartTests: XCTestCase {
     private struct WriteFailed: Error {}
@@ -16,7 +16,7 @@ final class WriteApartTests: XCTestCase {
 
     private func storeWithEntry() throws -> (AccountStore, StoredShelfEntry) {
         let store = try AccountStore.inMemory()
-        store.onDiscardFault = { fault in XCTFail("discard fault \(fault)") }
+        store.onStoreFault = { fault in XCTFail("store fault \(fault)") }
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         XCTAssertFalse(store.context.hasChanges)
         return (store, entry)
@@ -69,8 +69,9 @@ final class WriteApartTests: XCTestCase {
         let (store, _) = try storeWithEntry()
         let recipe = try savedRecipe(in: store)
         let note = try store.savePrivateNote("Note", for: .recipe(recipe.localID), entitlement: Self.paid)
-        try store.stageSyncCursor("c0", fullPullAt: Date(timeIntervalSince1970: 0), for: .recipes)
-        try store.save()
+        try store.writeAndSave {
+            try store.stageSyncCursor("c0", fullPullAt: Date(timeIntervalSince1970: 0), for: .recipes)
+        }
         let cursor = try XCTUnwrap(try store.syncCursor(for: .recipes))
 
         try store.deletePrivateNote(for: .recipe(recipe.localID), entitlement: Self.paid)
@@ -102,7 +103,7 @@ final class WriteApartTests: XCTestCase {
         XCTAssertEqual(saves, 1)
     }
 
-    // MARK: - A failure leaves the main context as it was, without a discard
+    // MARK: - A failure leaves the main context as it was, with nothing put back
 
     func testAFailedWriteChangesNothingAndDiscardsNothing() throws {
         let (store, entry) = try storeWithEntry()
@@ -121,8 +122,6 @@ final class WriteApartTests: XCTestCase {
         XCTAssertEqual(entry.syncState, .synced)
         XCTAssertFalse(store.context.hasChanges)
         XCTAssertTrue(store.context === store.mainContext)
-        XCTAssertNil(store.lastDiscardReport, "nothing was put back: nothing in the main context changed")
-        XCTAssertTrue(store.failedSaveCaptures.isEmpty)
         XCTAssertEqual(heard, 0)
         store.willSave = nil
         XCTAssertTrue(try store.outboxOperations().isEmpty)
@@ -141,7 +140,6 @@ final class WriteApartTests: XCTestCase {
         XCTAssertFalse(entry.finished)
         XCTAssertFalse(store.context.hasChanges)
         XCTAssertTrue(store.context === store.mainContext)
-        XCTAssertNil(store.lastDiscardReport)
     }
 
     func testASecondSaveAfterAFailedOneIsRefused() throws {
@@ -165,30 +163,57 @@ final class WriteApartTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(try ModelContext(store.container).fetch(FetchDescriptor<StoredShelfEntry>()).first).finished)
     }
 
-    // MARK: - When the write runs in the main context
+    // MARK: - A write inside another one, and a main context with a change of its own
 
-    func testInsideAnotherWriteTheWriteRunsInTheMainContext() throws {
+    func testInsideAnotherWriteTheWriteJoinsIt() throws {
         let (store, entry) = try storeWithEntry()
+        let priceBand = entry.priceBandID
         store.willSave = { throw WriteFailed() }
-        XCTAssertThrowsError(try store.write {
-            entry.priceBandID = nil
+        XCTAssertThrowsError(try store.writeApart {
+            try store.sameItem(entry).priceBandID = nil
             _ = try store.setFinished(true, for: entry)
         })
-        XCTAssertNotNil(store.lastDiscardReport, "the outer write discarded")
         XCTAssertFalse(entry.finished)
+        XCTAssertEqual(entry.priceBandID, priceBand)
+        XCTAssertFalse(store.context.hasChanges)
+        XCTAssertTrue(store.context === store.mainContext)
+        let disk = try XCTUnwrap(try ModelContext(store.container).fetch(FetchDescriptor<StoredShelfEntry>()).first)
+        XCTAssertFalse(disk.finished)
+        XCTAssertEqual(disk.priceBandID, priceBand)
+
+        // With working saves both are written in the one write.
+        store.willSave = nil
+        try store.writeApart {
+            let outer = store.context
+            XCTAssertFalse(outer === store.mainContext)
+            try store.sameItem(entry).priceBandID = nil
+            _ = try store.setFinished(true, for: entry)
+            XCTAssertTrue(store.context === outer, "the inner write ran in the outer write's context")
+        }
+        XCTAssertTrue(entry.finished)
+        XCTAssertNil(entry.priceBandID)
         XCTAssertFalse(store.context.hasChanges)
     }
 
-    func testWithUnsavedChangesInTheMainContextTheWriteRunsThere() throws {
-        let (store, entry) = try storeWithEntry()
+    func testWithUnsavedChangesInTheMainContextTheWriteIsRefusedAndStoresNothing() throws {
+        let store = try AccountStore.inMemory()
+        var faults: [StoreFault] = []
+        store.onStoreFault = { fault in faults.append(fault) }
+        let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let recipe = try savedRecipe(in: store)
         recipe.doseDg = 123
         XCTAssertTrue(store.context.hasChanges)
-        XCTAssertTrue(try store.setFinished(true, for: entry))
-        // The main context's save stored the unsaved change with the write, as before.
-        let disk = try XCTUnwrap(try ModelContext(store.container).fetch(FetchDescriptor<StoredRecipe>()).first)
-        XCTAssertEqual(disk.doseDg, 123)
-        XCTAssertFalse(store.context.hasChanges)
+
+        XCTAssertThrowsError(try store.setFinished(true, for: entry)) { error in
+            XCTAssertEqual(error as? WriteApartError, .mainContextHasChanges)
+        }
+
+        XCTAssertEqual(faults, [.mainContextChanged], "a programming error, reported")
+        XCTAssertFalse(entry.finished)
+        let disk = ModelContext(store.container)
+        XCTAssertNotEqual(try XCTUnwrap(try disk.fetch(FetchDescriptor<StoredRecipe>()).first).doseDg, 123, "the stray change is not stored")
+        XCTAssertFalse(try XCTUnwrap(try disk.fetch(FetchDescriptor<StoredShelfEntry>()).first).finished, "the refused write is not stored")
+        XCTAssertTrue(try store.outboxOperations(for: entry.localID).isEmpty)
     }
 
     // MARK: - Deletes: the main context ends as the disk
@@ -197,7 +222,7 @@ final class WriteApartTests: XCTestCase {
     private static let otherBeanID = "01JD00000000000000000BEAN2"
 
     private final class FaultRecorder {
-        var faults: [DiscardFault] = []
+        var faults: [StoreFault] = []
     }
 
     /// A store with a synced bag (and its synced bean), a second synced bean with no bag, a pending scan (its bean and
@@ -219,7 +244,7 @@ final class WriteApartTests: XCTestCase {
     private func makeWorld(brewPhotoFiles: BrewPhotoFileStore? = nil) throws -> World {
         let store = try AccountStore.inMemory(brewPhotoFiles: brewPhotoFiles)
         let faults = FaultRecorder()
-        store.onDiscardFault = { fault in faults.faults.append(fault) }
+        store.onStoreFault = { fault in faults.faults.append(fault) }
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let bean = try XCTUnwrap(entry.bean)
         var otherBean = StoredBean(API.Bean(
@@ -375,11 +400,12 @@ final class WriteApartTests: XCTestCase {
 
     func testDiscardingAParkedCreateRemovesTheItemFromTheMainContext() throws {
         let world = try makeWorld()
-        let operation = try XCTUnwrap(try world.store.outboxOperations(for: world.localBrew.localID).first)
-        operation.parked = true
-        operation.parkReason = .rejected
-        world.localBrew.syncIssue = .rejected
-        try world.store.save()
+        try world.store.writeAndSave {
+            let operation = try XCTUnwrap(try world.store.outboxOperations(for: world.localBrew.localID).first)
+            operation.parked = true
+            operation.parkReason = .rejected
+            try world.store.sameItem(world.localBrew).syncIssue = .rejected
+        }
         try readEveryRelationship(world.store)
         let issue = try XCTUnwrap(try world.store.syncIssues().first { item in item.localID == world.localBrew.localID })
 

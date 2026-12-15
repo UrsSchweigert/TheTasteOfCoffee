@@ -8,9 +8,9 @@ import SwiftData
 /// The outbox (M2-T16, `Store/Outbox.swift`) adds its operation in the same save. Use one
 /// `AccountStore` from one actor at a time, the main actor in the app; `ModelContext` is not
 /// `Sendable`. Screens edit drafts (plain values) and write them through these methods, never
-/// change a model in place and leave it unsaved. The writes of the screens, the fixtures and the
-/// label photo queue run apart, in a throwaway context that a failure simply drops (`writeApart`,
-/// `Store/AccountStore+WriteApart.swift`).
+/// change a model in place and leave it unsaved. Every write runs apart, in a throwaway context
+/// that a failure simply drops (`writeApart`, `Store/AccountStore+WriteApart.swift`); nothing is
+/// ever put back by hand (`Store/AccountStore+Write.swift`).
 ///
 /// The sync engine and the pull do not use this store's context: each runs in its own actor with
 /// a sync store of its own on the same container (`init(syncingFor:)`,
@@ -61,39 +61,28 @@ final class AccountStore {
     /// it (`Store/AccountStore+WriteApart.swift`); a throw fails that save. Nil in the app: tests
     /// use it to reach the path where the main context cannot follow.
     var willFollowWriteApart: (() throws -> Void)?
-    /// The writes under way (`write { }`, `Store/AccountStore+Write.swift`). Only `write` and
-    /// `writeApart` change it.
-    var writeNesting = WriteNesting()
-    /// Called when a failed write's discard could not put everything back (`DiscardFault`),
-    /// after the fault was logged. An `assertionFailure` in the app; tests record the fault
-    /// instead, so that a test of that path does not stop a Debug run.
-    var onDiscardFault: (DiscardFault) -> Void = { fault in
+    /// Called when something that should never happen happened in a write (`StoreFault`), after
+    /// the fault was logged. An `assertionFailure` in the app; tests record the fault instead, so
+    /// that a test of that path does not stop a Debug run.
+    var onStoreFault: (StoreFault) -> Void = { fault in
         assertionFailure(fault.assertionMessage)
     }
-    /// True once a discard left values the store does not have (`DiscardFault`,
-    /// `leavesUnsavedState`), or once the main context could not follow a write apart and kept a
-    /// change after its rollback (`followInMainContext`). Every later `save()` then throws
-    /// `DiscardError.storeNeedsReopening` (ADR 0025 Addendum M2-T37). Only `reportDiscardFault`
-    /// and `followInMainContext` set it; it is never cleared: a new `AccountStore` on the same
-    /// file starts without it. Shared with the sync stores (`StoreShared`), so they refuse their
-    /// saves too.
+    /// True once the main context could not follow a write apart and kept a change after its
+    /// rollback (`followInMainContext`). Every later `save()` then throws
+    /// `StoreSaveError.storeNeedsReopening`. Only `followInMainContext` sets it (tests set it too);
+    /// it is never cleared: a new `AccountStore` on the same file starts without it. Shared with
+    /// the sync stores (`StoreShared`), so they refuse their saves too.
     var needsReopening: Bool {
         get { shared.needsReopening }
         set { shared.needsReopening = newValue }
     }
-    /// The saved values captured before `ModelContext.save()` calls that failed, by live model,
-    /// until that model is saved (`capturePendingSave`, `finishSave`, ADR 0025 Addendum
-    /// M2-T37). Every discard uses them in place of reading the store again.
-    var failedSaveCaptures: [ObjectIdentifier: SavedValuesCapture] = [:]
-    /// What the last discard saw and did, for tests (`DiscardReport`).
-    var lastDiscardReport: DiscardReport?
     /// The account's brew photo folder (M2-T42, ADR 0033), nil for a store that has none (an
     /// in-memory store without one, or an account whose id is not an `AccountID`). Without
     /// it no photo can be added; removals of records still work.
     let brewPhotoFiles: BrewPhotoFileStore?
     /// The files of brew photo records deleted in the unsaved changes. `save()` deletes them
-    /// once the records are gone from disk; a failed write forgets them, since its records come
-    /// back (`Store/AccountStore+BrewPhotos.swift`).
+    /// once the records are gone from disk; a failed write forgets them, since its records stay
+    /// (`Store/AccountStore+BrewPhotos.swift`).
     var brewPhotoFilesToRemove: Set<String> = []
     /// The last application of the device-backup setting to the brew photo folders could not
     /// set every flag (M2-T45); cleared by the next one that does. Set by `SyncHost` at store
@@ -103,7 +92,7 @@ final class AccountStore {
     /// in-memory store without one, or an account whose id is not an `AccountID`). Without it no bag has an own photo.
     let bagLabelPhotos: BagLabelPhotoStore?
     /// The bags whose own label photo goes after the next successful save: bags removed or put on another bean in the
-    /// unsaved changes. A failed write forgets them, since its changes come back
+    /// unsaved changes. A failed write forgets them, since its changes are dropped
     /// (`Store/AccountStore+BagLabelPhotos.swift`).
     var bagLabelPhotosToRemove: Set<UUID> = []
     /// How often each bag's own photo went with a saved change (its coffee changed, or it was removed), counted from
@@ -345,18 +334,15 @@ final class AccountStore {
 
     /// Records a local edit of `item`, made inside the same write, and queues it
     /// (`enqueueEdit(of:)`). Only inside a write's body, on the item of that write's context
-    /// (`update`, `rateBrew`, `setFinished`): an edit made in place on a model of the main context
-    /// outside a write could only be undone by hand, so a call outside a write throws
-    /// `WriteApartError.outsideWrite` and changes nothing.
+    /// (`update`, `rateBrew`, `setFinished`): the main context is never edited in place, so a call
+    /// outside a write throws `WriteApartError.outsideWrite` and changes nothing.
     func markUpdated<Model: PersistentModel & SyncTracked>(_ item: Model) throws {
-        guard writeNesting.depth > 0 else {
+        guard writeApartState != nil else {
             throw WriteApartError.outsideWrite
         }
-        try write {
-            item.syncState = item.syncState.afterLocalEdit
-            try enqueueEdit(of: item)
-            try save()
-        }
+        item.syncState = item.syncState.afterLocalEdit
+        try enqueueEdit(of: item)
+        try save()
     }
 
     /// Removes `item` on the device. Only `LocalDeletable` models can be removed: the profile
@@ -457,23 +443,19 @@ final class AccountStore {
         }
     }
 
-    /// Saves the context; on failure, every unsaved change is undone (`discardUnsavedChanges()`:
-    /// changed models take their saved values again, inserts and deletes are rolled back) and
-    /// the error thrown. After a save `onSave` is called, so the sync engine can look at the
-    /// outbox, and `didSaveNotification` is posted with this store as its object, so screens
-    /// read again. Once a discard could not put everything back (`needsReopening`) every save
-    /// is refused this way, with `DiscardError.storeNeedsReopening`. The files of brew photo
-    /// records the save deleted are deleted right after it (`brewPhotoFilesToRemove`); a file
-    /// left by an app ended in between goes at the next sweep (`sweepBrewPhotos()`).
+    /// Saves the write under way, in a write apart only (`saveApart`): a failure leaves the main
+    /// context as it was, so nothing is put back. After the save the main context follows, then
+    /// `onSave` is called, so the sync engine can look at the outbox, and `didSaveNotification`
+    /// is posted with this store as its object, so screens read again (at the end of the write).
+    /// Once the main context could not follow a write (`needsReopening`) every save is refused
+    /// with `StoreSaveError.storeNeedsReopening`. The files of brew photo records the save
+    /// deleted are deleted right after it (`brewPhotoFilesToRemove`); a file left by an app ended
+    /// in between goes at the next sweep (`sweepBrewPhotos()`).
     ///
-    /// Right before `ModelContext.save()`, the saved values of the changed and deleted models
-    /// are captured (`capturePendingSave`); if the save fails in the store they, not a read of
-    /// the store after the failure, are what the discard puts back, now and in every later
-    /// discard until those models are saved (ADR 0025 Addendum M2-T37).
-    ///
-    /// Inside a write apart the save goes to its throwaway context instead (`saveApart`): a
-    /// failure there leaves the main context as it was, so nothing is discarded. A sync store
-    /// saves only through `saveFollowed()`, which waits for the main actor: here it throws
+    /// Outside a write the main context is never saved: that is a programming error, reported
+    /// (`StoreFault.saveOutsideWrite`) and refused with `WriteApartError.outsideWrite`, nothing
+    /// saved (`Store/AccountStore+Write.swift`). A sync store saves only through
+    /// `saveFollowed()`, which waits for the main actor: here it throws
     /// `SyncSaveError.saveFollowedOnly` and saves nothing.
     func save() throws {
         if let apart = writeApartState {
@@ -484,26 +466,8 @@ final class AccountStore {
             assertionFailure("A sync store saves through saveFollowed().")
             throw SyncSaveError.saveFollowedOnly
         }
-        var pending = PendingSave()
-        do {
-            try refuseSaveAfterFailedInnerWrite()
-            try refuseSaveWhileNeedsReopening()
-            try willSave?()
-            try willSaveContext?(context)
-            pending = capturePendingSave()
-            try shared.saveMainWrite {
-                try context.save()
-            }
-        } catch {
-            finishSave(pending, succeeded: false)
-            discardUnsavedChanges()
-            throw error
-        }
-        finishSave(pending, succeeded: true)
-        removeBrewPhotoFilesOfSavedDeletes()
-        removeBagLabelPhotosOfSavedChanges()
-        onSave?()
-        NotificationCenter.default.post(name: AccountStore.didSaveNotification, object: self)
+        reportStoreFault(.saveOutsideWrite)
+        throw WriteApartError.outsideWrite
     }
 
     /// Posted on the main actor after every successful `save()`, by screen writes, the sync

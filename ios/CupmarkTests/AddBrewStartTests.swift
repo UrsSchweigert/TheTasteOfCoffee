@@ -153,8 +153,9 @@ final class AddBrewStartTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try brew(on: entry, at: "2026-11-25T08:30:00.123Z", doseDg: 185, in: store)
-        entry.finished = true
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(entry).finished = true
+        }
         XCTAssertEqual(store.addBrewStart(forBag: entry.localID), .blank)
     }
 

@@ -193,9 +193,8 @@ final class V5BuildStoreTests: XCTestCase {
             XCTAssertEqual(try queue(store), ["update brew", "create brew"])
             XCTAssertFalse(store.context.hasChanges, "opening rewrites nothing")
 
-            try store.write {
-                bean.catalogueCoffee = coffee
-                try store.save()
+            try store.writeAndSave {
+                try store.sameItem(bean).catalogueCoffee = coffee
             }
         }
         let reopened = try AccountStore.open(for: account, in: folder)

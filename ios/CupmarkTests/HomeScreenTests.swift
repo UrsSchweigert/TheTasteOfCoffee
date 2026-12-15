@@ -1031,9 +1031,8 @@ final class CupShotModelTests: XCTestCase {
         XCTAssertEqual(files.entryNames(), [name])
 
         // The first brew leaves the device (as after a delete that was synced).
-        try store.write {
-            try store.deleteFromDevice(brews[0])
-            try store.save()
+        try store.writeAndSave {
+            try store.deleteFromDevice(try store.sameItem(brews[0]))
         }
         XCTAssertTrue(files.fileExists(name), "the others still show the picture")
         XCTAssertEqual(try store.brewPhotos(of: brews[1]).count, 1)

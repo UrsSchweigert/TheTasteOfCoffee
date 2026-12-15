@@ -485,8 +485,14 @@ final class CoffeeChangeSyncTests: XCTestCase {
         let harness = try makeHarness()
         let bag = try syncedBagWithBrew(harness)
         let barcode = try XCTUnwrap(CanonicalBarcode(CoffeeChangeSyncTests.barcode))
-        let pending = try harness.store.pendingBean(barcode: barcode)
-        XCTAssertTrue(try harness.store.changeCoffee(of: bag.entry, to: pending))
+        // The pending bean is made in the same write as the change, as the scan flow of the bag screen does.
+        var pendingID = UUID()
+        XCTAssertTrue(try harness.store.writeApart { () throws -> Bool in
+            let made = try harness.store.pendingBean(barcode: barcode)
+            pendingID = made.localID
+            return try harness.store.changeCoffee(of: bag.entry, to: made)
+        })
+        let pending = try XCTUnwrap(harness.store.bean(localID: pendingID))
         XCTAssertEqual(bag.entry.bean?.localID, pending.localID)
         XCTAssertNil(pending.serverID)
         XCTAssertEqual(pending.barcode, CoffeeChangeSyncTests.barcode)

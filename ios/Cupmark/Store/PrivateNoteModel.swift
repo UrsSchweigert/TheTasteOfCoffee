@@ -161,22 +161,3 @@ extension PrivateNote {
         PrivateNoteSubject(kindRaw: kindRaw, key: subjectKey)
     }
 }
-
-extension PrivateNote: SavedValuesRestorable {
-    static func savedCopy(of model: PrivateNote, in context: ModelContext) throws -> PrivateNote? {
-        let localID = model.localID
-        var descriptor = FetchDescriptor<PrivateNote>(predicate: #Predicate<PrivateNote> { note in note.localID == localID })
-        descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
-    }
-
-    static var restoredProperties: [RestoredProperty<PrivateNote>] {
-        [
-            .attribute("kindRaw", \.kindRaw),
-            .attribute("subjectKey", \.subjectKey),
-            .attribute("text", \.text),
-            .attribute("createdAt", \.createdAt),
-            .attribute("updatedAt", \.updatedAt),
-        ]
-    }
-}

@@ -75,8 +75,9 @@ final class LabelPhotoQueueTests: XCTestCase {
     /// A queued photo of `bean`: its file in the queue folder and its record in the store.
     private func queuePhoto(for bean: StoredBean, in store: AccountStore) throws -> URL {
         let file = try queueFiles.write(LabelPhotoFixtures.jpeg)
-        store.queueLabelPhoto(fileName: file.lastPathComponent, beanLocalID: bean.localID)
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: file.lastPathComponent, beanLocalID: bean.localID)
+        }
         return file
     }
 
@@ -119,8 +120,9 @@ final class LabelPhotoQueueTests: XCTestCase {
         XCTAssertTrue(LabelPhotoFixtures.fileExists(file))
         XCTAssertNil(queue.nextAttempt())
 
-        pending.serverID = LabelPhotoFixtures.beanID
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(pending).serverID = LabelPhotoFixtures.beanID
+        }
         outcome = await queue.run()
 
         XCTAssertEqual(outcome, .done)
@@ -266,8 +268,9 @@ final class LabelPhotoQueueTests: XCTestCase {
         let uploader = QueueScriptedUploader(files: queueFiles)
         let verified = try queuePhoto(for: try bean(in: store, verified: true), in: store)
         let gone = try queueFiles.write(LabelPhotoFixtures.jpeg)
-        store.queueLabelPhoto(fileName: gone.lastPathComponent, beanLocalID: UUID())
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: gone.lastPathComponent, beanLocalID: UUID())
+        }
 
         _ = await makeQueue(store, uploader).run()
 

@@ -101,16 +101,18 @@ final class AccountStoreTests: XCTestCase {
     /// after the save (the engine finds an operation again by its sequence).
     func testOperationsQueuedBeforeOneSaveGetDistinctSequences() throws {
         let store = try AccountStore.inMemory()
-        let first = try store.enqueue(.create, .bean, localID: UUID())
-        let second = try store.enqueue(.create, .shelfEntry, localID: UUID())
-        let third = try store.enqueue(.create, .brew, localID: UUID())
-        XCTAssertEqual([first.sequence, second.sequence, third.sequence], [1, 2, 3])
-        try store.save()
+        try store.writeAndSave {
+            let first = try store.enqueue(.create, .bean, localID: UUID())
+            let second = try store.enqueue(.create, .shelfEntry, localID: UUID())
+            let third = try store.enqueue(.create, .brew, localID: UUID())
+            XCTAssertEqual([first.sequence, second.sequence, third.sequence], [1, 2, 3])
+        }
 
-        let fourth = try store.enqueue(.create, .recipe, localID: UUID())
-        let fifth = try store.enqueue(.create, .brew, localID: UUID())
-        XCTAssertEqual([fourth.sequence, fifth.sequence], [4, 5])
-        try store.save()
+        try store.writeAndSave {
+            let fourth = try store.enqueue(.create, .recipe, localID: UUID())
+            let fifth = try store.enqueue(.create, .brew, localID: UUID())
+            XCTAssertEqual([fourth.sequence, fifth.sequence], [4, 5])
+        }
         XCTAssertEqual(try store.outboxOperations().map(\.sequence), [1, 2, 3, 4, 5])
     }
 
@@ -308,8 +310,9 @@ final class AccountStoreTests: XCTestCase {
 
         let created = try store.setProfile(API.Profile(locale: language, consent: API.Consent(contributeToAggregates: false)))
         XCTAssertEqual(created.syncState, .pendingCreate)
-        created.syncState = .synced
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(created).syncState = .synced
+        }
 
         let edited = try store.setProfile(API.Profile(locale: language, consent: API.Consent(contributeToAggregates: true)))
         XCTAssertEqual(edited.localID, created.localID)

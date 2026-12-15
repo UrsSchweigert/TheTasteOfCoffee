@@ -366,8 +366,9 @@ final class ShelfModelTests: XCTestCase {
         model.reload()
         XCTAssertEqual(model.rows.count, 1)
 
-        entry.syncIssue = .deleteRestored
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(entry).syncIssue = .deleteRestored
+        }
         model.reload()
         XCTAssertEqual(model.rows.first?.issue, .deleteRestored)
         XCTAssertEqual(model.issueCount, 1)

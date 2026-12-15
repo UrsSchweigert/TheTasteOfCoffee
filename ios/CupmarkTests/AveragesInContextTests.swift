@@ -94,8 +94,9 @@ final class AveragesInContextTests: XCTestCase {
         XCTAssertNil(model.markers(for: criterion), "no other rated brew: nothing to show, no zero")
 
         // The only rated brew is the one being edited.
-        try current.setRating(values(4.5))
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(current).setRating(values(4.5))
+        }
         let editing = RatingFormModel(brew: current.localID, store: store)
         XCTAssertNil(editing.markers(for: criterion), "the brew's own rating is not its average")
     }

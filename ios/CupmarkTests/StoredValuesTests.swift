@@ -123,9 +123,11 @@ final class StoredValuesTests: XCTestCase {
         var brew = try StoredBrew(try StoreFixtures.brewInput())
         try store.addBrew(&brew, shelfEntry: entry)
 
-        brew.methodID = unknownID
-        brew.waterTypeID = unknownID
-        try store.save()
+        try store.writeAndSave {
+            let same = try store.sameItem(brew)
+            same.methodID = unknownID
+            same.waterTypeID = unknownID
+        }
 
         let stored = try XCTUnwrap(try store.brewsNewestFirst().first)
         XCTAssertNil(stored.method)

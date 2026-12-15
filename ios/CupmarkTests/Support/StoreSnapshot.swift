@@ -5,10 +5,9 @@ import XCTest
 
 /// Every stored attribute and relationship of every model of a store, read through one `ModelContext`, as text.
 ///
-/// Written by hand from the schema, not from `SavedValuesRestorable.restoredProperties`, so it stays a check from the
-/// outside when the hand-built rollback of `AccountStore+Write.swift` is replaced: a test that compares two snapshots
-/// keeps its meaning whatever puts the values back. `RollbackPinTests.testTheSnapshotReadsEveryStoredProperty` checks
-/// that the names below are exactly the schema's.
+/// Written by hand from the schema, not from the store's write code, so it stays a check from the outside: a test that
+/// compares two snapshots keeps its meaning however a failed write leaves the store as it was.
+/// `RollbackPinTests.testTheSnapshotReadsEveryStoredProperty` checks that the names below are exactly the schema's.
 ///
 /// A to-one relationship is the target's local id; a to-many one is the sorted list of the targets' local ids with
 /// duplicates kept, so a target listed twice shows. A model is keyed by its type and the key the app finds it by.

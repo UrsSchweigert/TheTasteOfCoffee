@@ -139,9 +139,8 @@ final class TestDataTests: XCTestCase {
         let rated = try XCTUnwrap(entry.liveBrewsNewestFirst.first)
 
         // Rating a test brew again, finishing and un-finishing a test bag, changing its coffee.
-        try store.write {
-            try rated.setRating(RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: Vocabulary.Ranges.scale.maximum]))
-            try store.markUpdated(rated)
+        try store.update(rated) { same in
+            try same.setRating(RatingValues(scores: [Vocabulary.Criterion.overall.rawValue: Vocabulary.Ranges.scale.maximum]))
         }
         try store.setFinished(true, for: entry)
         try store.setFinished(false, for: entry)

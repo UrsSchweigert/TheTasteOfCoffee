@@ -331,9 +331,8 @@ final class BagTextTests: XCTestCase {
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         try store.setOwnTexts(name: "Gone", maker: "Gone too", for: entry)
 
-        try store.write {
-            try store.deleteFromDevice(entry)
-            try store.save()
+        try store.writeAndSave {
+            try store.deleteFromDevice(try store.sameItem(entry))
         }
 
         XCTAssertEqual(try recordCount(store), 0)

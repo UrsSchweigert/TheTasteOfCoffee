@@ -397,8 +397,10 @@ final class PullerTests: XCTestCase {
         let server = try FakeSyncServer()
         let local = StoredProfile(profileValues(consent: false))
         local.syncState = .synced
-        store.context.insert(local)
-        try store.save()
+        let localID = local.localID
+        try store.writeAndSave {
+            store.context.insert(local)
+        }
         let newer = Data(#"{"locale":"zz_newer_language","consent":{"contribute_to_aggregates":true}}"#.utf8)
         server.backend.setOverride { request in
             request.method == "GET" && request.path == "/profile" ? StubResponse(status: 200, body: newer) : nil
@@ -412,7 +414,7 @@ final class PullerTests: XCTestCase {
         XCTAssertTrue(report.profileFound)
         XCTAssertEqual(report.updated, 0)
         let profile = try XCTUnwrap(try store.profile())
-        XCTAssertEqual(profile.localID, local.localID)
+        XCTAssertEqual(profile.localID, localID)
         XCTAssertFalse(profile.contributeToAggregates)
         XCTAssertEqual(profile.syncState, .synced)
     }
@@ -449,11 +451,12 @@ final class PullerTests: XCTestCase {
         try store.update(recipe) { item in
             item.doseDg = 150
         }
-        let operation = try XCTUnwrap(try store.outboxOperations(for: recipe.localID).first)
-        operation.parked = true
-        operation.parkReason = .rejected
-        recipe.syncState = .synced
-        try store.save()
+        try store.writeAndSave {
+            let operation = try XCTUnwrap(try store.outboxOperations(for: recipe.localID).first)
+            operation.parked = true
+            operation.parkReason = .rejected
+            try store.sameItem(recipe).syncState = .synced
+        }
 
         let report = try completed(await puller(store, server).pull())
 
@@ -489,10 +492,11 @@ final class PullerTests: XCTestCase {
 
         // Once the edit is answered (here: the operation removed and the profile synced), the
         // server's values win again.
-        let answered = try XCTUnwrap(try store.profile())
-        try store.removeOutboxOperations(for: answered.localID)
-        answered.syncState = .synced
-        try store.save()
+        try store.writeAndSave {
+            let answered = try XCTUnwrap(try store.profile())
+            try store.removeOutboxOperations(for: answered.localID)
+            answered.syncState = .synced
+        }
         let synced = try completed(await puller(store, server).pull())
         XCTAssertEqual(synced.updated, 1)
         XCTAssertEqual(try store.profile()?.contributeToAggregates, true)

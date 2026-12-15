@@ -394,8 +394,9 @@ final class PendingBeanSyncTests: XCTestCase {
         let firstEntry = try XCTUnwrap(store.shelfEntry(localID: first))
         let beanID = try XCTUnwrap(firstEntry.bean?.localID)
         XCTAssertEqual(try store.shelfEntry(localID: second)?.bean?.localID, beanID, "one bean per barcode")
-        store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: beanID)
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: beanID)
+        }
 
         try store.markDeleted(firstEntry)
         XCTAssertNotNil(try store.bean(localID: beanID), "still on the other entry")
@@ -410,9 +411,10 @@ final class PendingBeanSyncTests: XCTestCase {
     func testTheEngineDropsAPendingBeanWithoutAShelfEntry() async throws {
         let harness = try makeHarness()
         // As a form that was saved and its entry removed by a path that left the bean.
-        let bean = try harness.store.pendingBean(barcode: try scanned)
-        let beanID = bean.localID
-        try harness.store.save()
+        var beanID = UUID()
+        try harness.store.writeAndSave {
+            beanID = try harness.store.pendingBean(barcode: try scanned).localID
+        }
         comeOnline(harness)
 
         let result = await harness.engine.drain()
@@ -550,11 +552,13 @@ final class PendingBeanSyncTests: XCTestCase {
 
     func testAScanOfABarcodeTheDeviceKnowsReusesItsBean() throws {
         let store = try AccountStore.inMemory()
-        let first = try store.pendingBean(barcode: try scanned)
-        try store.save()
+        var firstID = UUID()
+        try store.writeAndSave {
+            firstID = try store.pendingBean(barcode: try scanned).localID
+        }
         let second = try store.pendingBean(barcode: try scanned)
 
-        XCTAssertEqual(first.localID, second.localID)
+        XCTAssertEqual(firstID, second.localID)
         XCTAssertEqual(try queue(store), ["look_up bean"])
     }
 

@@ -36,4 +36,15 @@ extension AccountStore {
         let localID = try addRecipe(syncState: syncState) { made }
         recipe = try XCTUnwrap(try self.recipe(localID: localID), "the added recipe is in the store")
     }
+
+    /// A test's own set-up write: `body` changes models of the write's context (read inside it, or
+    /// found again with `sameItem`) and the write saves them, apart, as every write of the store
+    /// does. The main context's models the test holds show the result afterwards; a model read
+    /// inside `body` is not read after it.
+    func writeAndSave(_ body: () throws -> Void) throws {
+        try writeApart {
+            try body()
+            try save()
+        }
+    }
 }

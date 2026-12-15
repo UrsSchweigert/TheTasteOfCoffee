@@ -335,6 +335,8 @@ Then the model is called once, the answer form is checked and the reservation is
 
 **App (M19-T69): sync off the main actor.** `SyncEngine` and `Puller` are actors of their own, each with a sync store (its own context on the account store's container); the screens' main context follows each of their saves on the main actor with the steps of a write apart (refetch, delete the instances it read before the save, relink, save) and then posts the usual save notification. A save of a sync step that would land on a write of the person it did not read is refused and the step runs again from the disk (ADR 0025, Addendum M19-T69). A sign-out closes the store first, so a sync step that ends after it saves nothing. The outbox rules, the idempotency keys and the cursors are unchanged.
 
+**App (M19-T93): one way to write.** Every write of the account store runs apart, in a throwaway context saved once; a failure drops that context, and nothing is put back by hand (the old restore code is deleted). A write inside another joins it; a change found in the screens' context outside a write is a programming error, reported and never stored (ADR 0025, Addendum M19-T93).
+
 ## Persistence and recovery
 
 - DynamoDB stores every write in three availability zones.

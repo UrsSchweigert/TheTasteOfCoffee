@@ -346,8 +346,8 @@ actor SyncEngine {
                 return .stopped
             }
             store.beginSyncStep()
-            // A discard could not put everything back, so the store refuses every save until
-            // it is opened again (ADR 0025 Addendum M2-T37). Nothing can be marked as sent, so
+            // The main context could not follow a write and kept a change, so the store refuses
+            // every save until it is opened again (ADR 0025). Nothing can be marked as sent, so
             // nothing is sent; the engine waits instead of retrying every few seconds.
             if store.needsReopening {
                 return .waiting(until: now().addingTimeInterval(backoff.maximum))
@@ -380,9 +380,8 @@ actor SyncEngine {
             } catch {
                 // The store failed (fetch or save): try again later. What the operation changed
                 // and did not save is dropped first, with the sync store's context
-                // (`AccountStore.discardUnsavedChanges()`), so the retry's save below stores none
-                // of it.
-                store.discardUnsavedChanges()
+                // (`AccountStore.resetContext()`), so the retry's save below stores none of it.
+                store.resetContext()
                 if case SyncSaveError.storeClosed = error {
                     // Signed out or deleting the account: nothing more is written.
                     return .stopped

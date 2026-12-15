@@ -271,10 +271,9 @@ final class PrivateNoteTests: XCTestCase {
         try store.savePrivateNote("Recipe", for: .recipe(recipe.localID), entitlement: paid)
         try store.savePrivateNote("Brew", for: .brew(brew.localID), entitlement: paid)
 
-        try store.write {
-            try store.deleteFromDevice(recipe)
-            try store.deleteFromDevice(brew)
-            try store.save()
+        try store.writeAndSave {
+            try store.deleteFromDevice(try store.sameItem(recipe))
+            try store.deleteFromDevice(try store.sameItem(brew))
         }
 
         XCTAssertTrue(try allNotes(in: store).isEmpty)

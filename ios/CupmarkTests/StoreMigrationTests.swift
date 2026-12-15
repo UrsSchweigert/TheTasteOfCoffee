@@ -75,12 +75,15 @@ final class StoreMigrationTests: XCTestCase {
         XCTAssertNil(brew.grinder)
         XCTAssertNil(brew.grindSetting)
         // The new models and columns work in the migrated store.
-        store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: beanID)
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: beanID)
+        }
         XCTAssertEqual(try store.queuedLabelPhotoFileNames(), ["label.jpg"])
-        brew.grinder = try XCTUnwrap(Vocabulary.Grinder.allCases.first { grinder in grinder.scale != nil })
-        brew.grindSetting = try XCTUnwrap(brew.grinder?.scale?.minimum)
-        try store.save()
+        try store.writeAndSave {
+            let same = try store.sameItem(brew)
+            same.grinder = try XCTUnwrap(Vocabulary.Grinder.allCases.first { grinder in grinder.scale != nil })
+            same.grindSetting = try XCTUnwrap(same.grinder?.scale?.minimum)
+        }
         XCTAssertNotNil(try store.brew(localID: brewID)?.grinder)
     }
 
@@ -438,9 +441,8 @@ final class StoreMigrationTests: XCTestCase {
 
             // The bag with a brew takes its own roast level: one update, the bean unchanged.
             let entry = try XCTUnwrap(try store.shelfEntry(localID: entryIDs[0]))
-            try store.write {
-                entry.attributeOverrideIDs = BeanAttributeIDs(roastLevel: dark.rawValue)
-                try store.markUpdated(entry)
+            try store.update(entry) { same in
+                same.attributeOverrideIDs = BeanAttributeIDs(roastLevel: dark.rawValue)
             }
             XCTAssertEqual(try store.outboxOperations().map { operation in "\(operation.actionRaw) \(operation.resourceRaw)" }, [
                 "create brew", "update shelf_entry",
@@ -664,9 +666,8 @@ final class StoreMigrationTests: XCTestCase {
             XCTAssertEqual(try store.outboxOperations().map(\.sequence), [1, 2])
             XCTAssertTrue(try store.catalogueBeansAwaitingCreate().isEmpty)
 
-            try store.write {
-                bean.catalogueCoffee = coffee
-                try store.save()
+            try store.writeAndSave {
+                try store.sameItem(bean).catalogueCoffee = coffee
             }
         }
 
@@ -744,10 +745,9 @@ final class StoreMigrationTests: XCTestCase {
             XCTAssertNil(recipe.machineAmountID)
             XCTAssertEqual(try store.outboxOperations().map(\.sequence), [1])
 
-            try store.write {
-                recipe.setParameters(wheels)
-                recipe.vocabularyVersion = try MachineFixtures.wheelVersion()
-                try store.markUpdated(recipe)
+            try store.update(recipe) { same in
+                same.setParameters(wheels)
+                same.vocabularyVersion = try MachineFixtures.wheelVersion()
             }
         }
 
@@ -822,9 +822,10 @@ final class StoreMigrationTests: XCTestCase {
                 XCTAssertNil(try store.syncCursor(for: list), "the first pull after the update is a full one")
             }
 
-            operation.idempotencyKey = "00000000-0000-4000-8000-0000000000a2"
-            try store.stageSyncCursor("c7xbrews", fullPullAt: start, for: .brews)
-            try store.save()
+            try store.writeAndSave {
+                try XCTUnwrap(try store.outboxOperations().first).idempotencyKey = "00000000-0000-4000-8000-0000000000a2"
+                try store.stageSyncCursor("c7xbrews", fullPullAt: start, for: .brews)
+            }
         }
 
         let reopened = try AccountStore.open(for: account, in: folder)
@@ -839,8 +840,9 @@ final class StoreMigrationTests: XCTestCase {
         let account = AccountID(subject: AuthFixtures.subject)
         do {
             let store = try AccountStore.open(for: account, in: folder)
-            store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: UUID())
-            try store.save()
+            try store.writeAndSave {
+                store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: UUID())
+            }
         }
 
         let reopened = try AccountStore.open(for: account, in: folder)

@@ -27,10 +27,9 @@ final class OnboardingTests: XCTestCase {
     /// A profile read from the server: synced, no operation.
     private func syncedProfile(_ store: AccountStore, consent: Bool) throws {
         let profile = try store.setProfile(profileValues(consent: consent))
-        try store.write {
+        try store.writeAndSave {
             try store.removeOutboxOperations(for: profile.localID)
-            profile.syncState = .synced
-            try store.save()
+            try store.sameItem(profile).syncState = .synced
         }
     }
 
@@ -501,10 +500,8 @@ final class OnboardingTests: XCTestCase {
     /// As if an earlier `PUT` had gone out without an answer: its operation no longer carries
     /// a later edit, so an edit queues a second one.
     private func markSentWithoutAnswer(_ store: AccountStore) throws {
-        let operation = try XCTUnwrap(try store.outboxOperations().first)
-        try store.write {
-            operation.sentWithoutAnswer = true
-            try store.save()
+        try store.writeAndSave {
+            try XCTUnwrap(try store.outboxOperations().first).sentWithoutAnswer = true
         }
     }
 
@@ -577,13 +574,12 @@ final class OnboardingTests: XCTestCase {
     /// another, which the engine then sends with the check.
     private func parkTheFirstAndQueueAnother(_ store: AccountStore) throws {
         let profile = try XCTUnwrap(try store.profile())
-        let first = try XCTUnwrap(try store.outboxOperations().first)
-        try store.write {
+        try store.writeAndSave {
+            let first = try XCTUnwrap(try store.outboxOperations().first)
             first.parked = true
             first.parkReason = .rejected
-            profile.syncIssue = .rejected
+            try store.sameItem(profile).syncIssue = .rejected
             try store.enqueue(.update, .profile, localID: profile.localID)
-            try store.save()
         }
         XCTAssertEqual(try store.outboxOperations().map(\.parked), [true, false])
         XCTAssertEqual(profile.syncState, .pendingCreate)
@@ -643,10 +639,8 @@ final class OnboardingTests: XCTestCase {
         let engine = makeEngine(store, server, clock: clock)
         onboard(store, agreed: false)
         // As if an earlier PUT had gone out without an answer: the read must not clear it.
-        let operation = try XCTUnwrap(try store.outboxOperations().first)
-        try store.write {
-            operation.sentWithoutAnswer = true
-            try store.save()
+        try store.writeAndSave {
+            try XCTUnwrap(try store.outboxOperations().first).sentWithoutAnswer = true
         }
 
         for cycle in 1...2 {
@@ -711,10 +705,9 @@ final class OnboardingTests: XCTestCase {
         server.backend.seed(profile: profileValues(consent: false, locale: .de))
         let store = try AccountStore.inMemory()
         let profile = try store.setProfile(profileValues(consent: false, locale: .de))
-        try store.write {
+        try store.writeAndSave {
             try store.removeOutboxOperations(for: profile.localID)
-            profile.syncState = .synced
-            try store.save()
+            try store.sameItem(profile).syncState = .synced
         }
         let settings = SettingsModel(store: store, preferredLanguages: { ["en-US"] })
         XCTAssertFalse(settings.contributesToAggregates)

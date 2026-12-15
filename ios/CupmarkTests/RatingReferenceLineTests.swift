@@ -137,8 +137,9 @@ final class RatingReferenceLineTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         let brew = try unratedBrew(in: store, entry: entry)
-        try brew.setRating(values(4))
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(brew).setRating(values(4))
+        }
         let model = RatingFormModel(brew: brew.localID, store: store)
         XCTAssertNotNil(model.referenceLine(for: .overall))
         XCTAssertNil(model.referenceLine(for: .sweetness))
@@ -148,8 +149,9 @@ final class RatingReferenceLineTests: XCTestCase {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
         // The bag's own species has no published group (ADR 0050 addendum): no line.
-        entry.attributeOverrideIDs = BeanAttributeIDs(species: Vocabulary.Species.liberica.rawValue)
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(entry).attributeOverrideIDs = BeanAttributeIDs(species: Vocabulary.Species.liberica.rawValue)
+        }
         let brew = try unratedBrew(in: store, entry: entry)
         let model = RatingFormModel(brew: brew.localID, store: store)
         model.setScore(3, for: .aroma)
@@ -159,8 +161,9 @@ final class RatingReferenceLineTests: XCTestCase {
     func testABagWithoutASpeciesShowsTheAssumedArabicaReference() throws {
         let store = try AccountStore.inMemory()
         let entry = try StoreFixtures.syncedShelfEntry(in: store)
-        entry.attributeOverrideIDs = BeanAttributeIDs(species: Vocabulary.Species.unknown.rawValue)
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(entry).attributeOverrideIDs = BeanAttributeIDs(species: Vocabulary.Species.unknown.rawValue)
+        }
         let brew = try unratedBrew(in: store, entry: entry)
         let model = RatingFormModel(brew: brew.localID, store: store)
         model.setScore(3, for: .aroma)

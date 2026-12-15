@@ -41,7 +41,7 @@ final class RollbackPinTests: XCTestCase {
         let files: BrewPhotoFileStore
         /// The bags' own photo files: `current`, `finished`, `refused` and `scannedEntry` have one.
         let bagPhotos: BagLabelPhotoStore
-        /// The discard faults of the store, recorded instead of the app's `assertionFailure`.
+        /// The store faults of the store, recorded instead of the app's `assertionFailure`.
         let faults: FaultRecorder
         let profile: StoredProfile
         /// The bean of `current` and `finished` (`StoreFixtures.bean`).
@@ -74,7 +74,7 @@ final class RollbackPinTests: XCTestCase {
     }
 
     final class FaultRecorder {
-        var faults: [DiscardFault] = []
+        var faults: [StoreFault] = []
     }
 
     static let barcode = "5901234123457"
@@ -111,16 +111,18 @@ final class RollbackPinTests: XCTestCase {
         return parameters
     }
 
-    /// Parks the only operation of `localID` as refused and flags the item, without saving.
-    private static func park(_ store: AccountStore, _ localID: UUID, item: any SyncTracked) throws {
-        let operations = try store.outboxOperations(for: localID)
-        XCTAssertEqual(operations.count, 1)
-        for operation in operations {
-            operation.parked = true
-            operation.parkReason = .rejected
-            operation.attemptCount = 3
+    /// Parks the only operation of `item` as refused and flags the item, in one write.
+    private static func park<Model: PersistentModel & SyncTracked>(_ store: AccountStore, _ item: Model) throws {
+        try store.writeAndSave {
+            let operations = try store.outboxOperations(for: item.localID)
+            XCTAssertEqual(operations.count, 1)
+            for operation in operations {
+                operation.parked = true
+                operation.parkReason = .rejected
+                operation.attemptCount = 3
+            }
+            try store.sameItem(item).syncIssue = .rejected
         }
-        item.syncIssue = .rejected
     }
 
     /// The photo folders of one world.
@@ -142,12 +144,13 @@ final class RollbackPinTests: XCTestCase {
             AccountStore(container: container, brewPhotoFiles: files, bagLabelPhotos: bagPhotos)
         } ?? AccountStore.inMemory(brewPhotoFiles: files, bagLabelPhotos: bagPhotos)
         let recorder = FaultRecorder()
-        store.onDiscardFault = { fault in recorder.faults.append(fault) }
+        store.onStoreFault = { fault in recorder.faults.append(fault) }
 
         let profile = try store.setProfile(API.Profile(locale: VocabularyLanguage.fallback, consent: API.Consent(contributeToAggregates: false)))
-        profile.syncState = .synced
-        try store.removeOutboxOperations(for: profile.localID)
-        try store.save()
+        try store.writeAndSave {
+            try store.sameItem(profile).syncState = .synced
+            try store.removeOutboxOperations(for: profile.localID)
+        }
 
         let current = try StoreFixtures.syncedShelfEntry(in: store)
         let beanA = try XCTUnwrap(current.bean)
@@ -166,8 +169,9 @@ final class RollbackPinTests: XCTestCase {
         let scannedID = try XCTUnwrap(ShelfEntryEditorModel(namedBag: .addScanned(try XCTUnwrap(CanonicalBarcode(Self.barcode))), store: store).save())
         let scannedEntry = try XCTUnwrap(store.shelfEntry(localID: scannedID))
         let pendingBean = try XCTUnwrap(scannedEntry.bean)
-        store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: pendingBean.localID)
-        try store.save()
+        try store.writeAndSave {
+            store.queueLabelPhoto(fileName: "label.jpg", beanLocalID: pendingBean.localID)
+        }
 
         var syncedBrew = try StoredBrew(try StoreFixtures.brewInput(rated: false), serverID: StoreFixtures.brewID)
         try store.addBrew(&syncedBrew, shelfEntry: current, syncState: .synced)
@@ -178,10 +182,9 @@ final class RollbackPinTests: XCTestCase {
         var refusedBrew = try StoredBrew(refusedBrewValues, serverID: Self.refusedBrewID)
         try store.addBrew(&refusedBrew, shelfEntry: refused, syncState: .synced)
         try store.update(refusedBrew) { brew in brew.doseDg = 200 }
-        try Self.park(store, refusedBrew.localID, item: refusedBrew)
+        try Self.park(store, refusedBrew)
         try store.update(refused) { entry in entry.bagSizeID = try StoreFixtures.last(Vocabulary.BagSize.self).rawValue }
-        try Self.park(store, refused.localID, item: refused)
-        try store.save()
+        try Self.park(store, refused)
 
         var syncedRecipe = StoredRecipe(API.RecipeInput(vocabularyVersion: Vocabulary.version, parameters: try Self.parameters(dose: 160)), serverID: StoreFixtures.recipeID)
         try store.addRecipe(&syncedRecipe, syncState: .synced)
@@ -190,8 +193,9 @@ final class RollbackPinTests: XCTestCase {
 
         let photo = try store.addBrewPhoto(to: syncedBrew, jpeg: try BrewPhotoFixtures.photo(), createdAt: Self.start)
         // A record whose brew is gone, for the sweep.
-        store.context.insert(StoredBrewPhoto(brewLocalID: UUID(), fileName: "orphan.jpg", createdAt: Self.start))
-        try store.save()
+        try store.writeAndSave {
+            store.context.insert(StoredBrewPhoto(brewLocalID: UUID(), fileName: "orphan.jpg", createdAt: Self.start))
+        }
 
         try store.savePrivateNote("Recipe note", for: .recipe(syncedRecipe.localID), entitlement: Self.paid, at: Self.start)
         try store.savePrivateNote("Brew note", for: .brew(syncedBrew.localID), entitlement: Self.paid, at: Self.start)
@@ -204,14 +208,16 @@ final class RollbackPinTests: XCTestCase {
         }
         XCTAssertEqual(bagPhotos.entries().count, 4)
 
-        current.position = 1
-        refused.position = 2
-        finished.finished = true
-        finished.position = nil
-        for list in SyncList.allCases {
-            try store.stageSyncCursor("c0x\(list.rawValue)", fullPullAt: Self.start, for: list)
+        try store.writeAndSave {
+            try store.sameItem(current).position = 1
+            try store.sameItem(refused).position = 2
+            let finishedBag = try store.sameItem(finished)
+            finishedBag.finished = true
+            finishedBag.position = nil
+            for list in SyncList.allCases {
+                try store.stageSyncCursor("c0x\(list.rawValue)", fullPullAt: Self.start, for: list)
+            }
         }
-        try store.save()
 
         XCTAssertFalse(store.context.hasChanges, "the world is saved")
         XCTAssertEqual(recorder.faults, [])
@@ -296,7 +302,7 @@ final class RollbackPinTests: XCTestCase {
         try checkAsBefore(world, before, family, file: file, line: line)
     }
 
-    /// Every model and relationship as `before`, live and on disk; nothing inserted or deleted is left; no discard
+    /// Every model and relationship as `before`, live and on disk; nothing inserted or deleted is left; no store
     /// fault; and the next unrelated save stores only itself.
     private func checkAsBefore(
         _ world: RollbackWorld,
@@ -310,7 +316,7 @@ final class RollbackPinTests: XCTestCase {
         XCTAssertTrue(store.context.deletedModelsArray.isEmpty, "\(family): a delete is left", file: file, line: line)
         StoreSnapshot.assertEqual(try snapshot(world, saved: false), before, "\(family), after: live", file: file, line: line)
         StoreSnapshot.assertEqual(try snapshot(world, saved: true), before, "\(family), after: disk", file: file, line: line)
-        XCTAssertEqual(world.faults.faults, [], "\(family): discard faults", file: file, line: line)
+        XCTAssertEqual(world.faults.faults, [], "\(family): store faults", file: file, line: line)
         XCTAssertFalse(store.needsReopening, family, file: file, line: line)
 
         // The next unrelated save: a recipe and its create, and nothing else.
@@ -558,12 +564,13 @@ final class RollbackPinTests: XCTestCase {
     /// Turns the pending scan's look-up into `action`, holding the Open Food Facts hit for a confirmation, saved.
     private func ask(_ action: OutboxAction) -> (RollbackWorld) throws -> Void {
         { world in
-            let operation = try XCTUnwrap(world.store.pendingScanOperation(of: world.pendingBean.localID))
-            operation.actionRaw = action.rawValue
-            if action == .awaitConfirmation {
-                world.pendingBean.holdOpenFoodFactsProduct(API.OpenFoodFactsProduct(name: "Test Roast", brand: "Test Roastery", imageId: FakeSyncBackend.id(990)))
+            try world.store.writeAndSave {
+                let operation = try XCTUnwrap(world.store.pendingScanOperation(of: world.pendingBean.localID))
+                operation.actionRaw = action.rawValue
+                if action == .awaitConfirmation {
+                    try world.store.sameItem(world.pendingBean).holdOpenFoodFactsProduct(API.OpenFoodFactsProduct(name: "Test Roast", brand: "Test Roastery", imageId: FakeSyncBackend.id(990)))
+                }
             }
-            try world.store.save()
         }
     }
 
@@ -670,8 +677,7 @@ final class RollbackPinTests: XCTestCase {
 
     func testDiscardAParkedCreateRemovesTheItemAndItsCursor() async throws {
         let parkCreate: (RollbackWorld) throws -> Void = { world in
-            try Self.park(world.store, world.localRecipe.localID, item: world.localRecipe)
-            try world.store.save()
+            try Self.park(world.store, world.localRecipe)
         }
         try await pin("discard, recipe create: item and recipes cursor", prepare: parkCreate) { world, _ in
             try world.store.discard(try self.issue(world, of: world.localRecipe.localID))
@@ -807,7 +813,7 @@ final class RollbackPinTests: XCTestCase {
 
     /// Builds the world in a writable store on disk, closes it, copies its file and opens the copy read-only, so
     /// `ModelContext.save()` itself fails; then `write` must throw and leave every model, relationship and photo file
-    /// exactly as before, live and on disk, with no discard fault.
+    /// exactly as before, live and on disk, with no store fault.
     private func pinRealFailure(
         _ family: String,
         file: StaticString = #filePath,
@@ -846,7 +852,7 @@ final class RollbackPinTests: XCTestCase {
             readOnlyContainer = container
             let store = AccountStore(container: container, brewPhotoFiles: folders.files, bagLabelPhotos: folders.bagPhotos)
             let recorder = FaultRecorder()
-            store.onDiscardFault = { fault in recorder.faults.append(fault) }
+            store.onStoreFault = { fault in recorder.faults.append(fault) }
             let before = try snapshot(store, folders, saved: false)
             StoreSnapshot.assertEqual(try snapshot(store, folders, saved: true), before, "\(family), before: disk", file: file, line: line)
             XCTAssertNil(store.willSave, "the store itself fails, not the hook", file: file, line: line)
@@ -857,7 +863,7 @@ final class RollbackPinTests: XCTestCase {
             XCTAssertTrue(store.context.deletedModelsArray.isEmpty, "\(family): a delete is left", file: file, line: line)
             StoreSnapshot.assertEqual(try snapshot(store, folders, saved: false), before, "\(family), after: live", file: file, line: line)
             StoreSnapshot.assertEqual(try snapshot(store, folders, saved: true), before, "\(family), after: disk", file: file, line: line)
-            XCTAssertEqual(recorder.faults, [], "\(family): discard faults", file: file, line: line)
+            XCTAssertEqual(recorder.faults, [], "\(family): store faults", file: file, line: line)
             XCTAssertFalse(store.needsReopening, family, file: file, line: line)
         }
     }

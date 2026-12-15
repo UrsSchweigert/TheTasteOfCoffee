@@ -21,9 +21,9 @@ final class RollbackPinSyncTests: XCTestCase {
         store.willSave = { throw WriteFailed() }
     }
 
-    private func recordFaults(_ store: AccountStore) -> () -> [DiscardFault] {
-        var faults: [DiscardFault] = []
-        store.onDiscardFault = { fault in faults.append(fault) }
+    private func recordFaults(_ store: AccountStore) -> () -> [StoreFault] {
+        var faults: [StoreFault] = []
+        store.onStoreFault = { fault in faults.append(fault) }
         return { faults }
     }
 
@@ -453,8 +453,9 @@ final class RollbackPinSyncTests: XCTestCase {
             var bean = StoredBean(serverID: LabelPhotoFixtures.beanID, barcode: nil)
             try store.addBean(&bean, syncState: .synced)
             let photoFile = try files.write(LabelPhotoFixtures.jpeg)
-            store.queueLabelPhoto(fileName: photoFile.lastPathComponent, beanLocalID: bean.localID)
-            try store.save()
+            try store.writeAndSave {
+                store.queueLabelPhoto(fileName: photoFile.lastPathComponent, beanLocalID: bean.localID)
+            }
             return (store, try FakeSyncServer())
         } run: { store, _ in
             let queue = LabelPhotoQueue(

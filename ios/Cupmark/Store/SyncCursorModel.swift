@@ -35,22 +35,6 @@ extension CupmarkSchemaV13 {
     }
 }
 
-extension StoredSyncCursor: SavedValuesRestorable {
-    static func savedCopy(of model: StoredSyncCursor, in context: ModelContext) throws -> StoredSyncCursor? {
-        let raw = model.listRaw
-        var descriptor = FetchDescriptor<StoredSyncCursor>(predicate: #Predicate<StoredSyncCursor> { record in record.listRaw == raw })
-        descriptor.fetchLimit = 1
-        return try context.fetch(descriptor).first
-    }
-
-    static var restoredProperties: [RestoredProperty<StoredSyncCursor>] {
-        [
-            .attribute("cursor", \.cursor),
-            .attribute("fullPullAt", \.fullPullAt),
-        ]
-    }
-}
-
 extension AccountStore {
     /// The stored cursor of `list`, nil when there is none.
     func syncCursor(for list: SyncList) throws -> StoredSyncCursor? {
