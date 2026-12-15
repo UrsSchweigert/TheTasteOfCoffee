@@ -67,7 +67,7 @@ After (exact text, replaces item 1):
 
 ## 6. No other project's name in invariant 9 (M19-T32)
 
-Status: proposed. Names of other projects are kept out of the repo: `scripts/repo-domains.test.mjs` fails on a listed name in any tracked file outside `docs/`, `backlog/` and `.github/`. The list is `docs/design/other-project-names.sha256` (hashes only). CLAUDE.md names one project in invariant 9.
+Status: applied (owner yes, 2026-12-15). Names of other projects are kept out of the repo: `scripts/repo-domains.test.mjs` fails on a listed name in any tracked file outside `docs/`, `backlog/` and `.github/`. The list is `docs/design/other-project-names.sha256` (hashes only). CLAUDE.md names one project in invariant 9.
 
 Change, first sentence of invariant 9:
 
