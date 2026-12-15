@@ -17,6 +17,13 @@ import {
 } from './check-ios-strings.mjs';
 
 
+/** `SyncEngine.swift` first, then its extensions `SyncEngine+*.swift` (split in M19-T74), as repo paths. */
+const syncEngineFamily = () => {
+  const dir = 'ios/Cupmark/Sync';
+  const extensions = readdirSync(join(repoRoot, dir)).filter((name) => /^SyncEngine\+\w+\.swift$/.test(name)).sort();
+  return [`${dir}/SyncEngine.swift`, ...extensions.map((name) => `${dir}/${name}`)];
+};
+
 // ---- Lookup and confirm flow (M2-T14, ADR 0005, ADR 0011) ----
 
 
@@ -534,7 +541,8 @@ test('onboarding and settings: no typed text, opt-in by default, written through
   assert.match(shelf, /SettingsScreen\(account: sync\?\.account, store: store/);
   // A profile made before the server answered is checked first and merged: consent only if
   // both say yes (ADR 0025, Addendum M2-T29).
-  const engine = masked('ios/Cupmark/Sync/SyncEngine.swift');
+  // The engine is split into `SyncEngine.swift` and its `SyncEngine+*.swift` extensions (M19-T74): read them as one.
+  const engine = syncEngineFamily().map(masked).join('\n');
   assert.match(engine, /if checked\.syncState == \.pendingCreate \{[\s\S]*?client\.getProfile\(\)/);
   assert.match(engine, /server\.consent\.contributeToAggregates && localConsent/);
 });
@@ -781,8 +789,11 @@ test('the sync engine and the pull are actors of their own, not on the main acto
   // Each works in its own actor with a sync store (`Store/AccountStore+SyncContext.swift`); the main actor only follows
   // their saves. A `@MainActor` on the type would put every read, merge and save back on the main actor.
   const declaration = /^\s*(?:@\w+(?:\([^)]*\))?\s+)*(?:final\s+)?(?:actor|class|struct)\s+(SyncEngine|Puller)\b/m;
-  for (const [file, name] of [['ios/Cupmark/Sync/SyncEngine.swift', 'SyncEngine'], ['ios/Cupmark/Sync/Puller.swift', 'Puller']]) {
-    const code = lexSwift(readFileSync(join(repoRoot, file), 'utf8')).masked;
+  // The engine is split into `SyncEngine.swift` and its `SyncEngine+*.swift` extensions (M19-T74): they are read as
+  // one, the declaring file first.
+  for (const [files, name] of [[syncEngineFamily(), 'SyncEngine'], [['ios/Cupmark/Sync/Puller.swift'], 'Puller']]) {
+    const file = files[0];
+    const code = files.map((path) => lexSwift(readFileSync(join(repoRoot, path), 'utf8')).masked).join('\n');
     const match = code.match(declaration);
     assert.ok(match && match[1] === name, `${file}: declares ${name}`);
     assert.match(match[0], new RegExp(`\\bactor\\s+${name}\\b`), `${file}: ${name} is an actor`);
