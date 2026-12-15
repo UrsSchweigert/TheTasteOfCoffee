@@ -125,10 +125,6 @@ const NOT_FROM_A_COMMAND: Readonly<Partial<Record<BackendHandler, Readonly<Recor
     'sqs:DeleteMessage': 'the SQS event source mapping deletes handled messages with the function role; the handler makes no SQS call',
     'sqs:GetQueueAttributes': 'the SQS event source mapping reads the queue attributes with the function role; the handler makes no SQS call',
   },
-  'admin-tutorials': {
-    'ssm:GetParameter':
-      'FINDING of M19-T30: granted with the switch parameter in M10-T18, but only tutorials-read reads the switch (no SSM client in this bundle). Remove the grant and the TUTORIALS_SWITCH_PARAMETER variable in a change of its own',
-  },
 };
 
 interface Statement {
