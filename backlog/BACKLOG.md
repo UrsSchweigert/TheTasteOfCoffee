@@ -11383,7 +11383,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - progress (2026-12-15): the dev deploy of M19-T31 ran. The lead has no admin token, so no admin route could be called. `cupmark-dev-admin-read` has no invocation since the deploy and no AccessDenied in its log. Waiting for the owner to open the admin page on dev once (a `human` item); then the lead reads the logs.
   - Open question to settle with that photo test: `GET /admin/photos/{id}` serves contribution, label and curated photos from `contributions/`, `labels/` and `catalogue/`, while the admin-read role has `s3:GetObject` only on `tutorial/*` (`infra/src/admin.ts` around line 226); if those kinds answer 500, open a separate infra task to grant the exact prefixes.
 
-### M14-T85 Admin page, Highlight tab: the Good / Poor filter does not work (owner, 2026-12-15)
+### M14-T87 Admin page, Highlight tab: the Good / Poor filter does not work (owner, 2026-12-15)
 - status: todo
 - owner: backend-engineer (admin page is `admin/src/views/highlight.ts`; the server filter is the highlight pool route), ios-engineer not needed
 - depends: none
