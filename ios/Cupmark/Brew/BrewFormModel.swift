@@ -83,8 +83,8 @@ final class BrewFormModel {
     /// The latest brews on the device, newest first.
     private let recentBrews: [BrewDraft]
     /// Adds the brew to the entry, runs the last argument (the recipe kept with it, staged
-    /// after the brew's create) and saves (`AccountStore.addBrew`). Tests replace it to make
-    /// the write fail.
+    /// after the brew's create) and saves (`AccountStore.addBrew`). Called inside the form's write
+    /// apart, with the bag of the write's context. Tests replace it to make the write fail.
     private let addBrew: (AccountStore, StoredBrew, StoredShelfEntry, () throws -> Void) throws -> Void
 
     init(
@@ -516,31 +516,36 @@ final class BrewFormModel {
             // The draft's version: the bundled one, or the older one whose rules a copied brew's
             // values need (a fully automatic brew in grams, M9-T4).
             let version = draft.vocabularyVersion
-            let brew = StoredBrew(
-                vocabularyVersion: version,
-                brewedAtMilliseconds: brewedAt.millisecondsSince1970,
-                methodID: parameters.method.rawValue
-            )
-            brew.setParameters(parameters)
-            // A failed write puts the entry's saved fields back (`AccountStore.write`), so
-            // nothing half-made stays in the shared context for the engine to save. The recipe,
-            // if kept, is staged after the brew and saved in the brew's one save, so its create
-            // goes out after the brew's and a recipe waiting for a retry never holds the brew
-            // and its rating.
-            let recipeID = try store.write { () throws -> UUID? in
-                var recipe: StoredRecipe?
-                try addBrew(store, brew, entry) {
+            let entryID = entry.localID
+            // A write apart (`AccountStore.writeApart`): the brew is made in its body and put on
+            // the bag of the write's own context, so a failure leaves nothing half-made in the
+            // shared context for the engine to save. The body hands back local ids only. The
+            // recipe, if kept, is staged after the brew and saved in the brew's one save, so its
+            // create goes out after the brew's and a recipe waiting for a retry never holds the
+            // brew and its rating.
+            let written = try store.writeApart { () throws -> (brew: UUID, recipe: UUID?) in
+                guard let stored = try store.shelfEntry(localID: entryID) else {
+                    throw WriteApartError.modelNotFound
+                }
+                let brew = StoredBrew(
+                    vocabularyVersion: version,
+                    brewedAtMilliseconds: brewedAt.millisecondsSince1970,
+                    methodID: parameters.method.rawValue
+                )
+                brew.setParameters(parameters)
+                var recipeID: UUID?
+                try addBrew(store, brew, stored) {
                     if self.keepsAsRecipe {
-                        recipe = try self.stageRecipe(parameters, storedWith: version)
+                        recipeID = try self.stageRecipe(parameters, storedWith: version).localID
                     }
                 }
-                return recipe?.localID
+                return (brew.localID, recipeID)
             }
             failure = nil
-            savedRecipeID = recipeID
-            savedBrewID = brew.localID
+            savedRecipeID = written.recipe
+            savedBrewID = written.brew
             haptics.play(.brewSaved)
-            return brew.localID
+            return written.brew
         } catch {
             failure = .saveFailed
             return nil

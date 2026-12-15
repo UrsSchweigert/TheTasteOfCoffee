@@ -150,17 +150,21 @@ extension AccountStore {
     /// network, so such a bean only gets here when its `POST /beans` could not be answered; there
     /// is no offline path into it.
     ///
-    /// On failure nothing is changed: an existing bean and its operation get their saved
-    /// values back (`write`).
+    /// On failure nothing is changed: the write runs apart (`writeApart`). Its body hands back the
+    /// bean's local id, and the result's bean is read again from the main context.
     @discardableResult
     func addOfflineBean(
         _ create: API.BeanCreate,
         catalogueCoffee: API.BeanCatalogueCoffee? = nil,
         labelPhotoFiles: [String] = []
     ) throws -> OfflineBeanResult {
-        try write {
+        let (beanID, picksKept) = try writeApart { () throws -> (UUID, Bool) in
             try storeOfflineBean(create, catalogueCoffee: catalogueCoffee, labelPhotoFiles: labelPhotoFiles)
         }
+        guard let bean = try bean(localID: beanID) else {
+            throw WriteApartError.modelNotFound
+        }
+        return OfflineBeanResult(bean: bean, picksKept: picksKept)
     }
 
     /// The bean on the device made from this catalogue coffee (M7-T26), if any: one that has the
@@ -186,11 +190,12 @@ extension AccountStore {
         return nil
     }
 
+    /// The bean's local id and whether its picks were kept.
     private func storeOfflineBean(
         _ create: API.BeanCreate,
         catalogueCoffee: API.BeanCatalogueCoffee?,
         labelPhotoFiles: [String]
-    ) throws -> OfflineBeanResult {
+    ) throws -> (UUID, Bool) {
         let bean: StoredBean
         var picksKept = true
         if let existing = try existingBean(for: create) {
@@ -222,7 +227,7 @@ extension AccountStore {
             queueLabelPhoto(fileName: fileName, beanLocalID: bean.localID)
         }
         try save()
-        return OfflineBeanResult(bean: bean, picksKept: picksKept)
+        return (bean.localID, picksKept)
     }
 
     /// The pending beans the user is asked about, in queue order: an Open Food Facts hit to

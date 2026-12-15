@@ -138,8 +138,8 @@ final class ShelfEntryEditorModel {
     let store: AccountStore
     private let now: () -> Date
     private let calendar: Calendar
-    /// Adds the new entry for the bean and saves (`AccountStore.addShelfEntry`). Tests replace
-    /// it to make the write fail.
+    /// Adds the new entry for the bean and saves (`AccountStore.addShelfEntry`), inside the
+    /// editor's write apart. Tests replace it to make the write fail.
     private let addEntry: (AccountStore, StoredShelfEntry, StoredBean) throws -> Void
 
     init(
@@ -529,10 +529,11 @@ final class ShelfEntryEditorModel {
             return nil
         }
         do {
-            // One write: when it throws, every model it changed gets its saved values back and
-            // its inserts are dropped (`AccountStore.write`), so nothing half-made stays in the
-            // shared context for the engine to save.
-            let written = try store.write { () throws -> UUID? in
+            // One write apart (`AccountStore.writeApart`): the bag is made in its body, on a bean
+            // of the write's own context, and only its local id comes out. When it throws, nothing
+            // of it reaches the shared context, so nothing half-made stays there for the engine
+            // to save.
+            let written = try store.writeApart { () throws -> UUID? in
                 switch mode {
                 case .add(let apiBean):
                     return try add(apiBean)
@@ -601,7 +602,7 @@ final class ShelfEntryEditorModel {
             failure = .hasBrews
             return false
         } catch {
-            // `markDeleted` already put back what it changed (`AccountStore.write`).
+            // `markDeleted` ran apart (`AccountStore.writeApart`): nothing of it is left.
             failure = .saveFailed
             return false
         }
@@ -673,14 +674,19 @@ final class ShelfEntryEditorModel {
                 take(entry)
                 return
             }
-            try store.write {
-                changed.apply(to: entry)
-                try store.markUpdated(entry)
+            // A write apart (`AccountStore.writeApart`): the values go on the bag of the write's
+            // own context; the screen's bag shows them once the write is saved.
+            try store.writeApart {
+                guard let stored = try store.shelfEntry(localID: entryID) else {
+                    throw WriteApartError.modelNotFound
+                }
+                changed.apply(to: stored)
+                try store.markUpdated(stored)
             }
             clearChangeFailure()
             take(entry)
         } catch {
-            // The write already put back what it changed (`AccountStore.write`).
+            // The write ran apart: nothing of it is left.
             failure = .saveFailed
             refresh()
         }

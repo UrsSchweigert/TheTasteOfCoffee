@@ -23042,6 +23042,42 @@
           }
         }
       }
+    },
+    "whats_new.r41.line1" : {
+      "comment" : "What's new, line 1 of release 41 (M19-T67).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beutel, Brühungen, Fotos und Testdaten speichern und löschen sicherer: Geht etwas schief, bleibt nichts halb gespeichert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving and removing bags, brews, photos and test data is safer: if something goes wrong, nothing half-saved is left."
+          }
+        }
+      }
+    },
+    "whats_new.r41.line2" : {
+      "comment" : "What's new, line 2 of release 41 (M19-T67).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klappt das Speichern einmal nicht, versuch es einfach noch einmal: Alles ist wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If a save does not work, simply try again: everything is as it was before."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

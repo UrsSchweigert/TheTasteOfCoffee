@@ -5,7 +5,7 @@ import Observation
 /// (M2-T30) and account deletion (M2-T31) add their own models next to it.
 ///
 /// - The toggle shows the stored profile's `contribute_to_aggregates`, false without a profile.
-/// - A change is written with `AccountStore.setProfile` (inside its `write { }`), which queues
+/// - A change is written with `AccountStore.setProfile` (a write apart, `writeApart`), which queues
 ///   `PUT /profile` in the same save; the outbox sends it when online. The locale stays as
 ///   stored, or follows the preferred language when the store has none.
 /// - Consent gates nothing on the device: with it off the shelf, brews, ratings, recipes and

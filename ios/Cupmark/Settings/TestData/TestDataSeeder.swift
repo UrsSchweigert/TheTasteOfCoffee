@@ -103,6 +103,7 @@ extension AccountStore {
     /// nothing does (the rows are inserted and linked here and saved once; no outbox operation is made, as for any item read
     /// from the server). Adding twice adds nothing the second time. A coffee the account already has from the catalogue is
     /// used for a bag (the bean stays as it is); for the other bags a bean is made from vocabulary picks, marked too.
+    /// A write apart (`writeApart`): on failure nothing is added.
     @discardableResult
     func addTestData(now: Date = Date(), calendar: Calendar = .current) throws -> TestDataOutcome {
         if try hasTestData() {
@@ -116,7 +117,7 @@ extension AccountStore {
             throw TestDataError.emptyVocabulary
         }
         var brewCount = 0
-        try write {
+        try writeApart {
             let cached = try cachedCatalogueBeans()
             for (bagIndex, plan) in TestDataPlan.bags.enumerated() {
                 let bean: StoredBean
@@ -173,7 +174,8 @@ extension AccountStore {
 
     /// Removes exactly what `addTestData` added, in one write: the marked brews, the brews added to a test bag, the marked
     /// bags and beans (with their photos, notes and own texts, as any removal on the device does), and the marks. A bean
-    /// the account had before stays. Returns what was removed; nothing is queued, since none of it was ever sent.
+    /// the account had before stays. Returns what was removed; nothing is queued, since none of it was ever sent. A write
+    /// apart (`writeApart`): on failure nothing is removed.
     @discardableResult
     func removeTestData() throws -> TestDataSummary {
         let marks = try localOnlyMarks(tag: .testData)
@@ -182,7 +184,7 @@ extension AccountStore {
         }
         let ids = Set(marks.map(\.localID))
         var removed = TestDataSummary()
-        try write {
+        try writeApart {
             let brews = try context.fetch(FetchDescriptor<StoredBrew>()).filter { brew in
                 ids.contains(brew.localID) || brew.shelfEntry.map { entry in ids.contains(entry.localID) } == true
             }
