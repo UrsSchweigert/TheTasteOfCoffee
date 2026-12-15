@@ -10,17 +10,28 @@ import SwiftData
 /// `Sendable`. `SyncEngine` uses the same store, so screens and sync see one context.
 /// Screens must therefore edit drafts (plain values) and write them through these methods,
 /// never change a model in place and leave it unsaved: the engine's `save()` saves the
-/// shared context, and would send a half-made change with it.
+/// shared context, and would send a half-made change with it. Some writes run apart, in a
+/// throwaway context that a failure simply drops (`writeApart`,
+/// `Store/AccountStore+WriteApart.swift`); the others still run in the shared context and are
+/// undone by hand when they fail (`write`, `Store/AccountStore+Write.swift`).
 final class AccountStore {
     let container: ModelContainer
-    let context: ModelContext
+    /// The context every screen, the sync engine and the pull hold their models from.
+    let mainContext: ModelContext
+    /// The context the store's writes and reads go to: the throwaway context of a write apart
+    /// while one runs (`writeApart`, `Store/AccountStore+WriteApart.swift`), else `mainContext`.
+    var context: ModelContext {
+        writeApartState?.context ?? mainContext
+    }
+    /// The write apart under way, nil outside one. Only `writeApart` and its save change it.
+    var writeApartState: WriteApartState?
     /// Called after every successful save. `SyncHost` uses it to wake the sync engine.
     var onSave: (@Sendable () -> Void)?
     /// Called before every save, with the changes still unsaved; a throw fails the save as a
     /// failed `ModelContext.save()` would. Nil in the app: tests use it to make a write fail.
     var willSave: (() throws -> Void)?
-    /// The writes under way (`write { }`, `Store/AccountStore+Write.swift`). Only `write`
-    /// changes it.
+    /// The writes under way (`write { }`, `Store/AccountStore+Write.swift`). Only `write` and
+    /// `writeApart` change it.
     var writeNesting = WriteNesting()
     /// Called when a failed write's discard could not put everything back (`DiscardFault`),
     /// after the fault was logged. An `assertionFailure` in the app; tests record the fault
@@ -82,8 +93,8 @@ final class AccountStore {
         bagLooks: BagLookStore? = nil
     ) {
         self.container = container
-        self.context = ModelContext(container)
-        self.context.autosaveEnabled = false
+        self.mainContext = ModelContext(container)
+        self.mainContext.autosaveEnabled = false
         self.brewPhotoFiles = brewPhotoFiles
         self.bagLabelPhotos = bagLabelPhotos
         self.bagLooks = bagLooks
@@ -206,24 +217,30 @@ final class AccountStore {
     }
 
     /// Sets the profile, the one per store. A new profile is `pendingCreate`; an edit of a
-    /// profile the server has is `pendingUpdate`. Either is sent as `PUT /profile`.
+    /// profile the server has is `pendingUpdate`. Either is sent as `PUT /profile`. A write
+    /// apart (`writeApart`): on failure nothing changes.
     @discardableResult
     func setProfile(_ values: API.Profile) throws -> StoredProfile {
-        try write { () throws -> StoredProfile in
+        // The body returns nothing: a model of the throwaway context is never read after the
+        // write (`writeApart`). The profile is the one per store, read again afterwards.
+        try writeApart {
             if let existing = try profile() {
                 existing.apply(values)
                 existing.syncState = existing.syncState.afterLocalEdit
                 try enqueueEdit(of: existing)
                 try save()
-                return existing
+                return
             }
             let created = StoredProfile(values)
             created.syncState = .pendingCreate
             context.insert(created)
             try enqueueEdit(of: created)
             try save()
-            return created
         }
+        guard let profile = try profile() else {
+            throw WriteApartError.modelNotFound
+        }
+        return profile
     }
 
     /// Records a local edit of `item`, made by the caller before this call, and queues it
@@ -345,7 +362,14 @@ final class AccountStore {
     /// are captured (`capturePendingSave`); if the save fails in the store they, not a read of
     /// the store after the failure, are what the discard puts back, now and in every later
     /// discard until those models are saved (ADR 0025 Addendum M2-T37).
+    ///
+    /// Inside a write apart the save goes to its throwaway context instead (`saveApart`): a
+    /// failure there leaves the main context as it was, so nothing is discarded.
     func save() throws {
+        if let apart = writeApartState {
+            try saveApart(apart.context)
+            return
+        }
         var pending = PendingSave()
         do {
             try refuseSaveAfterFailedInnerWrite()

@@ -429,7 +429,7 @@ test('statistics: read-only, offline, no typed text, thresholds only in Statisti
   for (const file of files) {
     const code = masked(file);
     assert.doesNotMatch(code, /\.searchable\b|\bTextField\b|\bTextEditor\b|\bSecureField\b/, `${file}: no typed text (invariant 1)`);
-    assert.doesNotMatch(code, /\bcontext\s*\.|\.write\s*\{|\bmark(Updated|Deleted)\(|\.add(Brew|Bean|ShelfEntry|Recipe)\(|\.save\(\)/, `${file}: never writes to the store`);
+    assert.doesNotMatch(code, /\bcontext\s*\.|\.write(Apart)?\s*\{|\bmark(Updated|Deleted)\(|\.add(Brew|Bean|ShelfEntry|Recipe)\(|\.save\(\)/, `${file}: never writes to the store`);
     assert.doesNotMatch(code, /\bapiClient\b|\bAPIClient\b|URLSession/, `${file}: no route (ADR 0027)`);
     assert.doesNotMatch(code, /\.rawValue\s*==|rawValue:\s*"/, `${file}: no vocabulary id as a string`);
   }
@@ -467,7 +467,7 @@ test('averages in context: one implementation, no typed text, and the UI tests k
 
 // ---- Recipes and one-tap repeat (M2-T27, docs/04 F2) ----
 
-test('recipes: no name, no typed text, written through AccountStore inside write { } (M2-T27)', () => {
+test('recipes: no name, no typed text, written through AccountStore inside a write apart (M2-T27)', () => {
   const masked = (path) => lexSwift(readFileSync(join(repoRoot, path), 'utf8')).masked;
   const files = ['Brew/BrewStart.swift', 'Brew/BrewStartModel.swift', 'Brew/BrewFlowModel.swift', 'Brew/RecipeViews.swift', 'Store/AccountStore+Recipes.swift']
     .map((name) => `ios/Cupmark/${name}`);
@@ -485,7 +485,8 @@ test('recipes: no name, no typed text, written through AccountStore inside write
   const store = masked('ios/Cupmark/Store/AccountStore+Recipes.swift');
   for (const name of ['saveRecipe', 'replaceRecipe']) {
     const body = store.slice(store.indexOf(`func ${name}(`));
-    assert.match(body.slice(0, body.indexOf('\n    }\n')), /try write \{/, `${name} writes inside write { }`);
+    // A write apart (`writeApart`, a throwaway context): a failure leaves nothing behind.
+    assert.match(body.slice(0, body.indexOf('\n    }\n')), /try writeApart \{/, `${name} writes inside writeApart { }`);
   }
   const rating = masked('ios/Cupmark/Rating/RatingScreen.swift');
   for (const key of ['ratingUseLast', 'ratingUseLastSameBean', 'ratingUseLastRepeatedBrew']) {
@@ -645,4 +646,30 @@ test('sign-out is in Settings only, not on any toolbar (M2-T51)', () => {
   const settings = masked('ios/Cupmark/Settings/SettingsScreen.swift');
   const account = settings.slice(settings.indexOf('private var signOutRows'));
   assert.ok(account.indexOf('isConfirmingSignOut') < account.indexOf('AccountDeletionDestination'), 'sign-out before deletion');
+});
+
+// ---- Writes apart (the throwaway context of AccountStore.writeApart) ----
+
+test('a write apart never hands a model of its throwaway context out: its body returns plain values', () => {
+  // The throwaway context is gone once the write returns; reading one of its models then may stop the app (iOS 17).
+  // A body returns a local id (or a Bool, an enum) and the caller reads the model again afterwards.
+  const modelType = /^\[?\s*(Stored[A-Za-z]*|OutboxOperation|QueuedLabelPhoto|PrivateNote|OwnBagText|LocalOnlyMark|OfflineBeanResult)\b/;
+  const returning = /\bwriteApart\s*\{\s*\(\s*\)\s*(?:throws\s*)?->\s*([^{}]+?)\s+in\b/g;
+  const offenders = [];
+  const files = filesUnder('ios/Cupmark').filter((name) => name.endsWith('.swift'));
+  let writes = 0;
+  for (const file of files) {
+    const code = lexSwift(readFileSync(join(repoRoot, file), 'utf8')).masked;
+    writes += (code.match(/\bwriteApart\s*\{/g) ?? []).length;
+    for (const match of code.matchAll(returning)) {
+      if (modelType.test(match[1].trim())) {
+        offenders.push(`${file}: writeApart returns ${match[1].trim()}`);
+      }
+    }
+  }
+  assert.ok(writes > 10, `the check reads the write sites (found ${writes})`);
+  assert.deepEqual(offenders, []);
+  // The check itself catches such a body.
+  const sample = 'let x = try writeApart { () throws -> StoredRecipe in return r }';
+  assert.ok([...sample.matchAll(returning)].some((match) => modelType.test(match[1].trim())));
 });

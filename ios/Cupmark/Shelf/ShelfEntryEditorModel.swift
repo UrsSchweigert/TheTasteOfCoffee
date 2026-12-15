@@ -406,7 +406,7 @@ final class ShelfEntryEditorModel {
             }
             return true
         } catch {
-            // The store already put back what it changed (`AccountStore.write`).
+            // The write ran apart (`AccountStore.writeApart`): nothing of it is left.
             failure = .saveFailed
             return false
         }
@@ -795,7 +795,7 @@ final class ShelfEntryEditorModel {
                 failure = nil
             }
         } catch {
-            // `setFinished` already put back what it changed (`AccountStore.write`).
+            // `setFinished` ran apart (`AccountStore.writeApart`): nothing of it is left.
             failure = .saveFailed
             refresh()
         }

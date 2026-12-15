@@ -55,15 +55,16 @@ extension AccountStore {
     }
 
     /// Saves the own name and maker of the stored bag `entry` (a blank one removes that value):
-    /// one write, no outbox operation, the entry itself unchanged. False, and nothing written,
-    /// for a bag removed on the device.
+    /// one write apart (`writeApart`: on failure nothing changes), no outbox operation, the entry
+    /// itself unchanged. False, and nothing written, for a bag removed on the device.
     @discardableResult
     func setOwnTexts(name: String?, maker: String?, for entry: StoredShelfEntry) throws -> Bool {
         guard entry.syncState != .pendingDelete else {
             return false
         }
-        try write {
-            try stageOwnTexts(name: name, maker: maker, ofShelfEntry: entry.localID)
+        let localID = entry.localID
+        try writeApart {
+            try stageOwnTexts(name: name, maker: maker, ofShelfEntry: localID)
             try save()
         }
         return true

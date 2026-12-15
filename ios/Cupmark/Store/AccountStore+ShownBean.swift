@@ -18,7 +18,12 @@ extension AccountStore {
         if let stored = try? local.apiBean(), stored == bean.storedPart {
             return false
         }
-        try write {
+        let serverID = bean.beanId
+        try writeApart {
+            // The same bean in the write's own context (`writeApart`): a failure changes nothing.
+            guard let local = try self.bean(serverID: serverID) else {
+                throw WriteApartError.modelNotFound
+            }
             local.apply(bean)
             try save()
         }

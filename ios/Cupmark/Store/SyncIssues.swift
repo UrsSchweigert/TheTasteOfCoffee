@@ -120,8 +120,8 @@ extension AccountStore {
     /// operations (a refused update or delete) stay parked with their flag: they are its own
     /// issues. The flags of the redone items are cleared. For a flag only, clearing it is all.
     func redo(_ issue: SyncIssueItem) throws {
-        // On failure every operation and flag goes back to its saved value (`write`).
-        try write {
+        // A write apart (`writeApart`): on failure no operation and no flag changes.
+        try writeApart {
             try redoParked(issue)
         }
     }

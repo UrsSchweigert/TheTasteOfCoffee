@@ -2,8 +2,8 @@ import Foundation
 import SwiftData
 
 // The rating write (M2-T20, docs/04 F3). Like every `AccountStore` write, it changes the
-// brew and queues its operation in one save on the caller's actor, so the sync engine, which
-// shares the context, never sees half of it (ADR 0025).
+// brew and queues its operation in one save on the caller's actor, so the sync engine never
+// sees half of it (ADR 0025). It runs apart (`writeApart`).
 
 extension AccountStore {
     /// Stores `rating` on `brew` and queues it, as a local edit of the brew:
@@ -31,13 +31,17 @@ extension AccountStore {
     /// (`incompleteRating`, `unknownVocabularyID`), when a score is not on the scale of
     /// `appVersion` (`scoreOffScale`), and when the brew was stored with a newer vocabulary than
     /// `appVersion` (`newerVocabulary`; such a brew is read-only, `RatingFormModel.isReadOnly`).
-    /// On any failure the brew gets its saved rating, version and sync state back (`write`).
+    /// On any failure nothing changes: the write runs apart (`writeApart`).
     func rateBrew(_ brew: StoredBrew, rating: RatingValues, appVersion: Int = Vocabulary.version) throws {
         guard brew.vocabularyVersion <= appVersion else {
             throw LocalStoreError.newerVocabulary(version: brew.vocabularyVersion)
         }
         _ = try rating.apiRating(vocabularyVersion: appVersion)
-        try write {
+        let localID = brew.localID
+        try writeApart {
+            guard let brew = try self.brew(localID: localID) else {
+                throw WriteApartError.modelNotFound
+            }
             try brew.setRating(rating)
             brew.vocabularyVersion = brew.versionWhenRated(appVersion: appVersion)
             try markUpdated(brew)

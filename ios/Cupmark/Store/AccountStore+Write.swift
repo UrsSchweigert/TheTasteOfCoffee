@@ -551,6 +551,12 @@ extension AccountStore {
         for key in pending.models {
             failedSaveCaptures[key] = nil
         }
+        dropStaleFailedSaveCaptures()
+    }
+
+    /// Drops every held capture that no longer matches the live model (see `finishSave`). Also
+    /// called after a write apart saved, which changes rows the main context may hold.
+    func dropStaleFailedSaveCaptures() {
         guard !failedSaveCaptures.isEmpty else {
             return
         }

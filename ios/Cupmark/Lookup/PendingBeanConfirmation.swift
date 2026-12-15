@@ -82,9 +82,8 @@ final class PendingBeansModel {
             picks = API.BeanAttributes()
             reload()
         } catch {
-            // The write changed nothing: `AccountStore.write` put the bean and its question back
-            // to their saved values and dropped what it inserted, so the same answer can be
-            // given again.
+            // The write changed nothing: it ran apart (`AccountStore.writeApart`), so the bean
+            // and its question are as they were, and the same answer can be given again.
             failed = true
         }
     }

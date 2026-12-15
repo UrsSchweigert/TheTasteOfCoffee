@@ -11130,14 +11130,15 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - For every write family of the file (the task lists them) there is a unit test that makes the write fail halfway and asserts every attribute and relationship is as before; the tests pass on the current code and become the safety net of the next tasks. No production code changes.
   - Also pin the write families added by M19-T61 and M19-T64: the staging of `StoredSyncCursor` (in the pull's merge, `clearSyncCursors`, and the cursor removal in a sync-issues discard) and `OutboxOperation.idempotencyKey` (set by the engine's first send of a create).
 ### M19-T66 iOS: writes in a throwaway context, first half of the families
-- status: todo
+- status: done (a write apart, `AccountStore.writeApart` in `ios/Cupmark/Store/AccountStore+WriteApart.swift`: the body runs in a new `ModelContext` on the store's container (`AccountStore.context` points to it while the write runs, `mainContext` is the one the screens, engine and pull hold) and saves it once; a failure drops the throwaway context, so the main context is untouched and no discard runs; after a successful save every changed model is fetched again through the main context and every deleted one the main context holds is deleted there and that delete saved, then `onSave` and `didSaveNotification` follow; models passed in are found again by local id, models returned are the main context's. Inside another write or while the main context has unsaved changes it runs as `write { }`. Families moved: `setProfile`, `saveRecipe`, `replaceRecipe`, `rateBrew`, `setFinished`, `moveShelfEntry`, `takeShownBean`, `savePrivateNote`, `deletePrivateNote`, `setOwnTexts`, `confirmOpenFoodFacts`, `rejectOpenFoodFacts`, `describePendingBean`, `skipDescription`, `redo` (sync issues), `clearSyncCursors` (21 of the 47 family pins of M19-T65); the rating screen's save (`RatingFormModel.save`) is a write apart too and hands `rate` the brew of the write's context; the recipe rule of `scripts/ios-source-rules.test.mjs` now asks for `writeApart`. Left for M19-T67: the writes that insert a model the caller holds (`addBean`, `addShelfEntry`, `addBrew`, `addRecipe`), `markUpdated` after a caller's in-place edit, `markDeleted` and `deleteRecipe`, `changeCoffee`, the brew photos, `addOfflineBean`, the sync-issue `discard`, the test data, the screens' own writes; the pull and the engine stay with M19-T69. The `SavedValuesRestorable` lists are per model type and every type is still written by a family that runs in the main context (and by the fallback above), so no restore list could go yet without breaking those; they go with M19-T67 and M19-T68. A write apart's body returns plain values (a local id), never a model of its throwaway context, which is gone after the write (a script rule in `scripts/ios-source-rules.test.mjs` refuses one that returns a model type). `scripts/local-check.sh --only ios --ui-smoke` passed on the Mac simulator, iOS 27.2: unit tests 2,917 executed, 0 failures (the M19-T65 pins unchanged, new `WriteApartTests`), and the smoke set passed ("local-check: OK ... 4 steps; ios unit and UI tests (smoke set ...) on iPhone 18 Pro, iOS 27.2"); that a fetch refreshes a held model is seen on iOS 27.2 only, the pinned iOS 18.6 job checks it)
 - owner: ios-engineer
 - batch: q-store-2 (T66 to T68, one Mac run each, no other store work)
 - depends: M19-T65
 - needs: owner decision to use Opus (recommended)
 - implements: assessment C4
 - acceptance:
-  - Half of the write families (named) write into a throwaway `ModelContext` and save once; a failure leaves the main context untouched with no manual restore; their part of the hand-built rollback is deleted; the tests of M19-T65 pass unchanged; sync and UI smoke pass.
+  - Half of the write families (named) write into a throwaway `ModelContext` and save once; a failure leaves the main context untouched with no manual restore; the tests of M19-T65 pass unchanged; sync and UI smoke pass.
+  - Amended after review: the restore lists (`SavedValuesRestorable.restoredProperties`) are per model type, not per family, and every type is still written by a family that runs in the main context, so none is deleted here; deleting them moves to M19-T68.
 
 ### M19-T67 iOS: writes in a throwaway context, second half
 - status: todo
@@ -11148,6 +11149,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - implements: assessment C4
 - acceptance:
   - Same for the other families.
+  - When the deletes of beans, shelf entries and brews move, re-check the delete cascades in the main context: a write apart deletes there the models the main context holds, which runs the schema's nullify rules (`StoreSchema.swift`, the `bean` and `shelfEntry` relationships) in the main context too; the deleted models' related models must end as on disk, with no change left in the main context.
 
 ### M19-T68 iOS: delete the old rollback code
 - status: todo
@@ -11156,7 +11158,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - depends: M19-T67
 - implements: assessment C4
 - acceptance:
-  - `AccountStore+Write.swift` loses the manual restore helpers; a check (script test) fails if a `restore`-style attribute copy is added again; the file is under 400 lines; all store, sync and UI smoke tests pass; ADR note records the approach.
+  - `AccountStore+Write.swift` loses the manual restore helpers, and every restore list (`SavedValuesRestorable` and its `restoredProperties` on every model type, also those in `PrivateNoteModel.swift`, `BagTextModel.swift`, `LocalOnlyMarkModel.swift`, `SyncCursorModel.swift`) is deleted; a check (script test) fails if a `restore`-style attribute copy is added again; the file is under 400 lines; all store, sync and UI smoke tests pass; ADR note records the approach.
 
 ### M19-T69 iOS: SyncEngine and Puller off the main actor
 - status: todo
