@@ -11240,6 +11240,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - depends: M19-T75
 - implements: assessment C8
 - needs: Opus (store and sync test hooks)
+- also (review of M19-T75, 2026-12-15): `ios/Cupmark/Auth/WebAuthenticator.swift` builds the `ASWebAuthenticationSession` completion closure inside a `@MainActor` method; the SDK type has no `@Sendable` marking, so Swift 6 checks it at run time and sign-in would trap if the system called it off the main thread. No test runs it (fakes). Mark the closure `@Sendable` (it captures only `ResumeOnce` and a weak `self`) or check it on the phone; `willFollowWriteApart` (`AccountStore.swift`) is the same kind of hook as the test hooks and is listed too.
 - acceptance:
   - `CupmarkTests` builds in Swift 6 (the project's setting; the target's `SWIFT_VERSION = 5.0` and its `InferSendableFromCaptures` flag are gone) with zero warnings. The store's test hooks (`StoreShared.willSave`, `willSaveContext`, nil in the app) are typed for the actor that calls them (for example `@Sendable`), and the about 45 tests that set them are rewritten to match, so no hook runs main-actor code on the sync actor; the store's isolation design (write apart, sync actors) is unchanged. Unit tests and the UI smoke set pass.
 
@@ -11345,7 +11346,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - status: blocked (waits for every iOS task of M19)
 - owner: human
 - batch: alone (Mac)
-- depends: M19-T14, M19-T15, M19-T16, M19-T58, M19-T61, M19-T64, M19-T69, M19-T75
+- depends: M19-T14, M19-T15, M19-T16, M19-T58, M19-T61, M19-T64, M19-T69, M19-T75, M19-T75b
 - needs: the lead runs it on the Mac (`scripts/local-check.sh --ui-full`), first reading `scripts/nightly/full-ui-run.sh --status`; a `human` issue is opened for any failure the lead cannot explain.
 - implements: owner decision 2026-12-14
 - acceptance:
