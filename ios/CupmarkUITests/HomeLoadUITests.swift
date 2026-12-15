@@ -71,15 +71,15 @@ final class HomeLoadUITests: XCTestCase {
         let watched = ["home-your-week", "nearby-roasters-header", "home-explore-near"]
         let first = frames(watched, in: app)
         // Watched until the positive sign that the held answers are all in (the stub answered every request, the reveal
-        // has run): the frames are the same at every look on the way, and at three looks in a row after it.
+        // has run): the frames are the same at every look on the way, and at five looks (a second) in a row after it.
         var calm = 0
-        UITestKit.poll(timeout: 10) {
+        UITestKit.poll(timeout: 10, interval: 0.2) {
             assertSame(first, frames(watched, in: app), "after the first draw")
             let answered = UITestKit.waitForStubAnswers(in: app, timeout: 0)
             calm = answered ? calm + 1 : 0
-            return calm >= 3
+            return calm >= 5
         }
-        XCTAssertGreaterThanOrEqual(calm, 3, "the stub did not finish its answers")
+        XCTAssertGreaterThanOrEqual(calm, 5, "the stub did not finish its answers")
         // Further down, the rest of the group is there without a wait of its own.
         XCTAssertTrue(UITestKit.scrollUntilHittable(element("home-new-today-header", in: app), in: app), "Highlight of the day")
         XCTAssertGreaterThan(app.buttons.matching(identifier: "home-new-today-card").count, 0, "its bags")
@@ -101,14 +101,14 @@ final class HomeLoadUITests: XCTestCase {
         let watched = ["home-new-today-header", "home-community-header"]
         let first = frames(watched, in: app)
         let cardFrames = cards.allElementsBoundByIndex.map(\.frame)
-        // Watched until the positive sign that every request is answered, at three looks in a row.
+        // Watched until the positive sign that every request is answered, at five looks (a second) in a row.
         var calm = 0
-        UITestKit.poll(timeout: 10) {
+        UITestKit.poll(timeout: 10, interval: 0.2) {
             assertSame(first, frames(watched, in: app), "while the screen stays")
             calm = UITestKit.waitForStubAnswers(in: app, timeout: 0) ? calm + 1 : 0
-            return calm >= 3
+            return calm >= 5
         }
-        XCTAssertGreaterThanOrEqual(calm, 3, "the stub did not finish its answers")
+        XCTAssertGreaterThanOrEqual(calm, 5, "the stub did not finish its answers")
 
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 10) || app.wait(for: .runningBackgroundSuspended, timeout: 10))

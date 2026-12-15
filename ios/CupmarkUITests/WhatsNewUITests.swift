@@ -68,6 +68,7 @@ final class WhatsNewUITests: XCTestCase {
         app.terminate()
         let again = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew])
         XCTAssertTrue(again.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
         XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: again), anchor: again.buttons["shelf-scan"]), "What's new showed after it was hidden for this version")
     }
 
@@ -87,6 +88,7 @@ final class WhatsNewUITests: XCTestCase {
         app.terminate()
         let again = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew])
         XCTAssertTrue(again.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
         XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: again), anchor: again.buttons["shelf-scan"]), "What's new showed after it was hidden for this version")
     }
 
@@ -97,10 +99,12 @@ final class WhatsNewUITests: XCTestCase {
         XCTAssertTrue(UITestKit.element("welcome", in: app).waitForExistence(timeout: 30), "the welcome did not appear")
         app.buttons["welcome-close"].tap()
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 10), "the title screen")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
         XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: app), anchor: app.buttons["shelf-scan"]), "What's new on a first install")
         app.terminate()
         let again = UITestKit.launch(screen: "shelf", extraArguments: [whatsNew, "-CupmarkUITestWelcome"])
         XCTAssertTrue(again.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
         XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: again), anchor: again.buttons["shelf-scan"]), "What's new at the second start")
     }
 

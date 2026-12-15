@@ -243,9 +243,8 @@ final class NearbyUITests: XCTestCase {
             prompts.value += 1
         }
         XCTAssertEqual(prompts.value, 1, "exactly one prompt after the tap")
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: prompt)
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 10), .completed, "the prompt stayed")
         XCTAssertTrue(button.waitForExistence(timeout: 10), "the tile follows the refusal")
+        XCTAssertFalse(prompt.exists, "the prompt stayed")
         XCTAssertFalse(UITestKit.element("nearby-roasters-header", in: app).exists, "no strips after a refusal")
     }
 

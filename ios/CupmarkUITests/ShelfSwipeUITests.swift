@@ -33,9 +33,9 @@ final class ShelfSwipeUITests: XCTestCase {
     /// Neither a menu, a bag screen nor the scanner is up, also not a moment later.
     @MainActor
     private func assertNothingOpened(_ app: XCUIApplication, _ after: String) {
-        // Positive sign: the page counter stands still (the drag and its spring-back are over); then one look.
-        let pages = UITestKit.element("home-carousel-pages", in: app)
-        XCTAssertTrue(UITestKit.isAbsentOnceSettled(app.buttons["home-bag-menu-more"], anchor: pages), "\(after) opened a tile's menu")
+        // A drag that must open nothing has no positive sign (the page counter does not move on a spring-back): a short
+        // bounded watch of the tile menu.
+        XCTAssertTrue(UITestKit.staysAbsent(app.buttons["home-bag-menu-more"]), "\(after) opened a tile's menu")
         XCTAssertFalse(UITestKit.element("shelf-entry-brew", in: app).exists, "\(after) opened a bag")
         XCTAssertEqual(app.navigationBars.count, 0, "\(after) left the title screen")
     }

@@ -156,8 +156,8 @@ final class CommunityBeforeRatingUITests: XCTestCase {
     func testTheConfirmScreenShowsNothingOffline() throws {
         let app = UITestKit.launch(screen: "lookup-result", extraArguments: [entitlementArgument, "subscribed", UITestKit.trafficArgument])
         XCTAssertTrue(app.buttons["shelf-entry-save"].waitForExistence(timeout: 30), "the confirm screen did not appear")
-        // Positive sign: the barcode lookup and the community read (503 here) are both answered.
-        XCTAssertTrue(UITestKit.waitForStubAnswers(atLeast: 2, in: app), "the community read was not answered")
+        // Positive sign: the community read (503 here) is answered.
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["community": 1], in: app), "the community read was not answered")
         UITestKit.scrollToEnd(app)
         for identifier in ["confirm-community-overall", "confirm-community-not-enough", "confirm-community-teaser"] {
             XCTAssertFalse(element(identifier, in: app).exists, "\(identifier) shows offline")

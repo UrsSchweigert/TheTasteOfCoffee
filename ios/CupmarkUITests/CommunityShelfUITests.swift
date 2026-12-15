@@ -37,11 +37,13 @@ final class CommunityShelfUITests: XCTestCase {
             let app = launch(entitlement: entitlement, rankings: rankings)
             let row = app.buttons["home-explore-community"]
             XCTAssertTrue(UITestKit.scrollUntilHittable(row, in: app), "the community row")
-            // Positive sign: a subscribed account's ranking read is answered (an empty ranking); a free account asks for none,
-            // and its row stands still.
+            // A subscribed account's ranking read is answered (an empty ranking); a free account asks for none. Either way
+            // the number of bags then stands still for three looks before the check (the free case has no request to
+            // wait for, so this is its short bounded dwell).
             if entitlement == "subscribed" {
                 XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["/rankings": 1], in: app), "\(entitlement) \(rankings): the ranking was not answered")
             }
+            XCTAssertTrue(UITestKit.waitForCalm { String(app.buttons.matching(identifier: "home-community-bag").count) }, "\(entitlement) \(rankings): the shelf did not come to rest")
             XCTAssertTrue(UITestKit.isAbsentOnceSettled(app.buttons["home-community-bag"], anchor: row), "\(entitlement) \(rankings)")
             app.terminate()
         }

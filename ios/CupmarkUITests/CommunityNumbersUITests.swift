@@ -194,7 +194,7 @@ final class CommunityNumbersUITests: XCTestCase {
         XCTAssertTrue(UITestKit.scrollToMiddle(row, in: app, band: 0.15...0.8), "the first row of beans did not scroll into view")
         let community = app.descendants(matching: .any).matching(NSPredicate(format: "identifier ENDSWITH %@", "-community"))
         // The read has arrived (positive sign: the stub answered it): the ring must still be absent because no score is set.
-        XCTAssertTrue(UITestKit.waitForStubAnswers(in: app), "the community read was not answered")
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["community": 1], in: app), "the community read was not answered")
         XCTAssertEqual(community.count, 0, "a community marker is shown before the score was set")
 
         var marker = community.firstMatch
@@ -221,7 +221,7 @@ final class CommunityNumbersUITests: XCTestCase {
         let app = UITestKit.launch(screen: "rating", extraArguments: [entitlementArgument, "free", communityArgument, "forbidden", UITestKit.trafficArgument])
         XCTAssertTrue(app.buttons["rating-save"].waitForExistence(timeout: 30), "rating did not appear")
         // The read has arrived (positive sign: the stub answered it, 403); the screen must stay without any community line.
-        XCTAssertTrue(UITestKit.waitForStubAnswers(in: app), "the community read was not answered")
+        XCTAssertTrue(UITestKit.waitForStubAnswers(paths: ["community": 1], in: app), "the community read was not answered")
         XCTAssertFalse(element("rating-community-upgrade", in: app).exists, "a locked line in the logging flow")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "subscri")).firstMatch.exists, "a subscription prompt in the logging flow")
         XCTAssertFalse(element("paywall", in: app).exists, "the paywall opened in the logging flow")

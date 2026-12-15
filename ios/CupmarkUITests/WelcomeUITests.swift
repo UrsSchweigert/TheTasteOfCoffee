@@ -68,6 +68,7 @@ final class WelcomeUITests: XCTestCase {
 
         app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, entitlement, "trial"])
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
         XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: app), anchor: app.buttons["shelf-scan"]), "the second launch has no welcome")
 
         // 0 taps to reach the home screen; the welcome is in Settings.
@@ -99,6 +100,7 @@ final class WelcomeUITests: XCTestCase {
         app.terminate()
         app = UITestKit.launch(screen: "shelf", extraArguments: [welcome, entitlement, "trial"])
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30), "the title screen")
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
         XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: app), anchor: app.buttons["shelf-scan"]), "opening it from Settings does not bring it back")
     }
 
@@ -125,6 +127,7 @@ final class WelcomeUITests: XCTestCase {
     func testWithoutTheLaunchArgumentTheTitleScreenHasNoWelcome() throws {
         let app = UITestKit.launch(screen: "shelf")
         XCTAssertTrue(app.buttons["shelf-scan"].waitForExistence(timeout: 30))
+        // Offers are decided synchronously in onAppear (ShelfScreen+Lifecycle.swift:37-39), so once the shelf stands it is settled.
         XCTAssertTrue(UITestKit.isAbsentOnceSettled(screen(in: app), anchor: app.buttons["shelf-scan"]))
     }
 

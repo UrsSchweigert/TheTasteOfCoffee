@@ -137,7 +137,8 @@ final class NoteEditorUITests: XCTestCase {
             XCTAssertFalse(element("note-add", in: app).exists, "\(state): no add action")
             XCTAssertFalse(app.textViews["note-editor-text"].exists, "\(state): no editor")
             upgrade.tap()
-            XCTAssertTrue(UITestKit.isAbsentOnceSettled(element("paywall", in: app), anchor: upgrade), "\(state): no paywall in the logging flow")
+            // A tap that must open nothing has no positive sign: a short bounded watch of the paywall.
+            XCTAssertTrue(UITestKit.staysAbsent(element("paywall", in: app)), "\(state): no paywall in the logging flow")
             XCTAssertFalse(app.buttons["paywall-not-now"].exists, "\(state): no paywall in the logging flow")
             app.terminate()
         }
@@ -174,7 +175,8 @@ final class NoteEditorUITests: XCTestCase {
             XCTAssertFalse(logging.buttons["note-upgrade"].exists, "\(state): in the logging flow it is not a button")
             XCTAssertFalse(element("note-add", in: logging).exists, "\(state): no add action")
             line.tap()
-            XCTAssertTrue(UITestKit.isAbsentOnceSettled(element("paywall", in: logging), anchor: line), "\(state): no paywall in the logging flow")
+            // A tap that must open nothing has no positive sign: a short bounded watch of the paywall.
+            XCTAssertTrue(UITestKit.staysAbsent(element("paywall", in: logging)), "\(state): no paywall in the logging flow")
             XCTAssertFalse(logging.buttons["paywall-not-now"].exists, "\(state): no paywall in the logging flow")
             logging.terminate()
         }

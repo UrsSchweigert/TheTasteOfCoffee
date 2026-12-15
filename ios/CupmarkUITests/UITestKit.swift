@@ -501,9 +501,14 @@ enum UITestKit {
     /// import the app.
     static let trafficArgument = "-CupmarkUITestStubTraffic"
 
-    /// Waits until the stub API has answered at least `atLeast` requests, at least the given number for each path of
-    /// `paths` (for example `["/catalogue_daily": 4]`), and none is in flight (the launch needs `trafficArgument`). The
-    /// positive sign for "the answer is in" before a test checks what the answer did NOT show.
+    /// Waits until the stub API has answered at least the given number of requests for each path of `paths` (a path
+    /// matches by its end, so `["community": 1]` is the community read of whatever bean, `["/rankings": 1]` the ranking),
+    /// and none is in flight (the launch needs `trafficArgument`). The positive sign for "the answer is in" before a
+    /// test checks what the answer did NOT show.
+    ///
+    /// Name the path of the read that matters. `atLeast` alone counts any request, including those of the launch, and
+    /// proves nothing about a request that has not begun; use it only together with `paths`, or to say "something was
+    /// answered since" with a count read before.
     @MainActor
     @discardableResult
     static func waitForStubAnswers(atLeast: Int = 1, paths: [String: Int] = [:], in app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
@@ -525,7 +530,7 @@ enum UITestKit {
                     byPath[String(pair[0])] = number
                 }
             }
-            return paths.allSatisfy { byPath[$0.key, default: 0] >= $0.value }
+            return paths.allSatisfy { wanted in byPath.filter { $0.key.hasSuffix(wanted.key) }.values.reduce(0, +) >= wanted.value }
         }
     }
 
@@ -545,6 +550,35 @@ enum UITestKit {
         }
         waitUntilSettled(anchor)
         return !absent.exists
+    }
+
+    /// For a claim that nothing happens after a tap or a drag, which has no positive sign of its own: watches `absent`
+    /// for a short bounded window (`seconds`, polled every 0.1 s, no sleep) and reports whether it never showed.
+    @MainActor
+    static func staysAbsent(_ absent: XCUIElement, for seconds: TimeInterval = 1) -> Bool {
+        !poll(timeout: seconds, interval: 0.1) { absent.exists }
+    }
+
+    /// The number of requests the stub has answered so far (the launch needs `trafficArgument`); 0 when unreadable.
+    @MainActor
+    static func stubAnswered(in app: XCUIApplication) -> Int {
+        let label = element("ui-test-stub-traffic", in: app).label
+        return Int((label.split(separator: " ").first ?? "").split(separator: "/").first ?? "") ?? 0
+    }
+
+    /// Waits until `reading` has given the same value at `calm` looks in a row and `condition` holds: "it came to rest",
+    /// used after a positive sign, so that something late that would still change the screen is seen.
+    @MainActor
+    @discardableResult
+    static func waitForCalm(looks calm: Int = 3, timeout: TimeInterval = 5, interval: TimeInterval = 0.2, _ reading: () -> String) -> Bool {
+        var last = reading()
+        var same = 1
+        return poll(timeout: timeout, interval: interval) {
+            let now = reading()
+            same = now == last ? same + 1 : 1
+            last = now
+            return same >= calm
+        }
     }
 
     /// Waits for the frame of `element` to stand still (the positive sign that a layout shift is over), then returns it.

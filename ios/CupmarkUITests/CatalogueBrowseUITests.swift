@@ -218,11 +218,15 @@ final class CatalogueBrowseUITests: XCTestCase {
         let firstRow = app.buttons["catalogue-browse-coffee-01JD0000000000000000000C01-learn"]
         XCTAssertTrue(firstRow.waitForExistence(timeout: 20), "the roaster's coffees are listed")
         // Scroll through part of the list: rows far down ask for nothing either.
+        let answeredBefore = UITestKit.stubAnswered(in: app)
         for _ in 0..<6 {
             UITestKit.scrollDown(app)
         }
-        // Positive sign: every request the stub got so far is answered (any picture request of the rows has reached it), then read the count.
-        XCTAssertTrue(UITestKit.waitForStubAnswers(atLeast: 1, in: app), "the stub still has requests in flight")
+        // Tied to the scroll: the stub has no request in flight and its traffic reading has stood still for three looks
+        // (a picture request of the rows would have shown as a change), then the count is read. The traffic before the
+        // scroll is `answeredBefore`; only what came after it counts.
+        XCTAssertTrue(UITestKit.waitForStubAnswers(atLeast: answeredBefore, in: app), "the stub still has requests in flight")
+        XCTAssertTrue(UITestKit.waitForCalm { UITestKit.element("ui-test-stub-traffic", in: app).label }, "the stub's traffic did not come to rest")
         XCTAssertEqual(marker.label, "0", "the list asks for no picture")
 
         // The coffee's own page asks for its picture when it opens.

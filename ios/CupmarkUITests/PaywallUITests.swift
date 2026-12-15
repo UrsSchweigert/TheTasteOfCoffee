@@ -16,6 +16,7 @@ final class PaywallUITests: XCTestCase {
         for state in ["free", "expired", "trial"] {
             let shelf = UITestKit.launch(screen: "shelf", extraArguments: [entitlementArgument, state])
             XCTAssertTrue(shelf.buttons["shelf-scan"].waitForExistence(timeout: 30), "\(state): the shelf did not appear")
+            // The paywall is only opened by a person's tap; nothing at launch decides it, so the settled shelf is the sign.
             XCTAssertTrue(UITestKit.isAbsentOnceSettled(UITestKit.element("paywall", in: shelf), anchor: shelf.buttons["shelf-scan"]), "\(state): no paywall at launch")
             XCTAssertFalse(shelf.buttons["paywall-not-now"].exists, "\(state): no paywall at launch")
             shelf.terminate()
@@ -103,9 +104,8 @@ final class PaywallUITests: XCTestCase {
 
             // Hide: the banner is gone and nothing stays in its place.
             app.buttons["trial-banner-hide"].tap()
-            // Positive sign: the title screen stands still without the banner (its scan tile can be hit and does not move).
-            XCTAssertTrue(UITestKit.isAbsentOnceSettled(app.buttons["trial-banner-view-plans"], anchor: app.buttons["shelf-scan"]), "\(daysLeft) days: the banner vanished")
-            XCTAssertFalse(app.buttons["trial-banner-view-plans"].exists, "\(daysLeft) days: the banner vanished")
+            // The banner going away is the event itself (no other sign exists): polled until it is gone.
+            XCTAssertTrue(app.buttons["trial-banner-view-plans"].waitForNonExistence(timeout: 10), "\(daysLeft) days: the banner vanished")
             XCTAssertFalse(app.buttons["trial-banner-hide"].exists, "\(daysLeft) days: Hide is gone with it")
             XCTAssertFalse(app.buttons["trial-banner-chip"].exists, "\(daysLeft) days: no chip stays")
             app.terminate()
