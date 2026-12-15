@@ -92,6 +92,16 @@
       "cmd": "node scripts/generate-ios-api.mjs --check"
     },
     {
+      "id": "ios-l10n",
+      "name": "iOS L10n.swift is up to date with the String Catalog",
+      "group": "scripts",
+      "ciJobs": [
+        "contracts"
+      ],
+      "dir": ".",
+      "cmd": "node scripts/generate-l10n.mjs --check"
+    },
+    {
       "id": "ios-strings",
       "name": "iOS String Catalog is complete",
       "group": "scripts",

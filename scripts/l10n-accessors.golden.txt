@@ -1,0 +1,1202 @@
+func bagMakerCatalogue(_ maker: String) -> String
+func bagNameCatalogue(_ name: String) -> String
+func bagNameCounter(_ count: String, _ limit: String) -> String
+func bagNameCounterSpoken(_ count: String, _ limit: String) -> String
+func beanRatingNotRated(bundle: Bundle = .main) -> String
+func brewBagChangeLabel(_ bag: String, bundle: Bundle = .main) -> String
+func brewListAverage(_ mean: String) -> String
+func brewListAverageSpoken(_ mean: String) -> String
+func brewListOverall(_ score: String) -> String
+func brewMachineSteps(_ strength: String, _ amount: String, bundle: Bundle = .main) -> String
+func brewPhotosCount(_ count: String, of limit: String, bundle: Bundle = .main) -> String
+func brewPhotosDelete(_ position: String, of count: String, bundle: Bundle = .main) -> String
+func brewPhotosItem(_ position: String, of count: String, bundle: Bundle = .main) -> String
+func brewPhotosLimitReached(_ limit: String) -> String
+func brewPhotosSummary(_ count: String, of limit: String, bundle: Bundle = .main) -> String
+func brewRatioValue(_ number: String, bundle: Bundle = .main) -> String
+func brewTimerAnnounceStopped(time: String) -> String
+func brewTimerValueRemaining(time: String) -> String
+func brewTimerValueTarget(time: String) -> String
+func buttonOffValue(_ reason: LocalizedStringKey) -> Text
+func catalogueCoffeeAddToShelfSpoken(_ coffee: String, bundle: Bundle = .main) -> String
+func catalogueCoffeeBuyNowSpoken(_ coffee: String, bundle: Bundle = .main) -> String
+func catalogueCoffeeLearnMoreSpoken(_ coffee: String, bundle: Bundle = .main) -> String
+func catalogueCreditText(bundle: Bundle = .main) -> String
+func catalogueRoasterAccessibility(name: String, bundle: Bundle = .main) -> String
+func catalogueRoasterCityAccessibility(name: String, city: String, bundle: Bundle = .main) -> String
+func coffeeAveragesCommunity(mean: String, raters: String) -> String
+func coffeeSummaryOverall(mean: String, brews: String) -> String
+func coffeeYearCostFrom(_ low: String, bundle: Bundle = .main) -> String
+func coffeeYearCostRange(_ low: String, _ high: String, bundle: Bundle = .main) -> String
+func coffeeYearCupsSummary(_ total: String, _ month: String, _ cups: String, bundle: Bundle = .main) -> String
+func coffeeYearCupsSummaryNone(bundle: Bundle = .main) -> String
+func coffeeYearTasteSummary(_ criterion: String, _ highMonth: String, _ high: String, _ lowMonth: String, _ low: String, bundle: Bundle = .main) -> String
+func coffeeYearTasteSummaryNone(_ criterion: String, bundle: Bundle = .main) -> String
+func coffeeYearTasteSummaryOne(_ criterion: String, _ month: String, _ value: String, bundle: Bundle = .main) -> String
+func communityNotVerifiedSpoken(_ text: String, bundle: Bundle = .main) -> String
+func communityRowsCaption(_ raters: String) -> String
+func exploreLevelShare(_ level: String, _ share: String, bundle: Bundle = .main) -> String
+func exploreMeanSpread(_ mean: String, _ spread: String, bundle: Bundle = .main) -> String
+func exploreMeanSpreadSpoken(_ mean: String, _ spread: String, bundle: Bundle = .main) -> String
+func exploreRankSpoken(_ rank: String, _ title: String, _ overall: String, bundle: Bundle = .main) -> String
+func exploreRaters(_ raters: String, bundle: Bundle = .main) -> String
+func exploreRecipeCommunity(bundle: Bundle = .main) -> String
+func exploreRecipeFrom(_ low: String, bundle: Bundle = .main) -> String
+func exploreRecipeMachineAmount(bundle: Bundle = .main) -> String
+func exploreRecipeMachineStrength(bundle: Bundle = .main) -> String
+func exploreRecipeMostChosen(bundle: Bundle = .main) -> String
+func exploreRecipeRange(_ low: String, _ high: String, bundle: Bundle = .main) -> String
+func exploreRecipeReference(bundle: Bundle = .main) -> String
+func exploreRecipeRowSpoken(_ parameter: String, _ source: String, bundle: Bundle = .main) -> String
+func exploreRecipeUpTo(_ high: String, bundle: Bundle = .main) -> String
+func feedbackCounter(_ count: String, _ limit: String) -> String
+func feedbackCounterSpoken(_ count: String, _ limit: String) -> String
+func feedbackLimitRetry(_ duration: String) -> String
+func feedbackTooLong(_ over: String) -> String
+func freshnessRemindersDaysOption(days: String) -> String
+func galleryBagOption(_ bean: String, bought date: String, bundle: Bundle = .main) -> String
+func galleryBeanUnnamed(bundle: Bundle = .main) -> String
+func galleryCount(_ count: String, bundle: Bundle = .main) -> String
+func galleryCountFiltered(_ count: String, filter: String, bundle: Bundle = .main) -> String
+func galleryCountValueFiltered(_ count: String, filter: String, bundle: Bundle = .main) -> String
+func galleryMethodUnknown(bundle: Bundle = .main) -> String
+func galleryNoBag(bundle: Bundle = .main) -> String
+func galleryPhotoBag(_ bean: String, bundle: Bundle = .main) -> String
+func galleryPhotoLabel(_ method: String, bag: String, date: String, bundle: Bundle = .main) -> String
+func homeAddBrewHint(_ bag: String, bundle: Bundle = .main) -> String
+func homeAddBrewWithBag(_ bag: String, bundle: Bundle = .main) -> String
+func homeBagAdded(_ name: String, bundle: Bundle = .main) -> String
+func homeCarouselPosition(_ position: String, of count: String, bundle: Bundle = .main) -> String
+func homeCupShotSaved(bundle: Bundle = .main) -> String
+func homeNewTodaySpoken(_ coffee: String, _ roaster: String, bundle: Bundle = .main) -> String
+func homePhotoCaption(_ method: String, day: String, bundle: Bundle = .main) -> String
+func homeWeekEmptySpoken(bundle: Bundle = .main) -> String
+func homeWeekNone(bundle: Bundle = .main) -> String
+func homeWeekSpoken(_ brews: String, _ average: String, _ note: String, bundle: Bundle = .main) -> String
+func howToStepOf(_ step: String, _ total: String, bundle: Bundle = .main) -> String
+func infoLabel(subject: LocalizedStringKey) -> Text
+func nearMeNone(_ distance: String, bundle: Bundle = .main) -> String
+func nearMeRowClose(_ city: String, bundle: Bundle = .main) -> String
+func nearMeRowDistance(_ city: String, _ distance: String, bundle: Bundle = .main) -> String
+func nearMeRowSpoken(_ name: String, _ city: String, _ distance: String, bundle: Bundle = .main) -> String
+func nearMeRowSpokenClose(_ name: String, _ city: String, bundle: Bundle = .main) -> String
+func nearMeSourceApple(bundle: Bundle = .main) -> String
+func nearbyRoasterPhrase(bundle: Bundle = .main) -> String
+func nearbyRoasterPhraseAlt(bundle: Bundle = .main) -> String
+func nearbyRoasterSource(_ distance: String, bundle: Bundle = .main) -> String
+func nearbyRoasterSourceTown(_ distance: String, bundle: Bundle = .main) -> String
+func noteCounter(_ count: String, _ limit: String) -> String
+func noteCounterSpoken(_ count: String, _ limit: String) -> String
+func noteTooLong(_ over: String) -> String
+func onboardingStep(_ current: String, of total: String) -> String
+func paywallRenewalMonth(_ value: String) -> String
+func paywallRenewalYear(_ value: String) -> String
+func paywallSituationTrialDays(_ value: String) -> String
+func paywallSubscribeMonth(_ value: String) -> String
+func paywallSubscribeYear(_ value: String) -> String
+func radarValueCommunity(_ criterion: String, score: String, bundle: Bundle = .main) -> String
+func radarValueOwn(_ criterion: String, score: String, bundle: Bundle = .main) -> String
+func ratingMarkerCommunitySpoken(_ mean: String, raters: String, bundle: Bundle = .main) -> String
+func ratingMarkerOwn(_ mean: String) -> String
+func ratingMarkerOwnSpoken(_ mean: String) -> String
+func ratingReference(median: String, low: String, high: String, bundle: Bundle = .main) -> String
+func ratingReferenceAssumed(median: String, low: String, high: String, bundle: Bundle = .main) -> String
+func ratingReferenceAssumedSpoken(_ median: String, low: String, high: String, bundle: Bundle = .main) -> String
+func ratingReferenceSpoken(_ median: String, low: String, high: String, bundle: Bundle = .main) -> String
+func ratingResultAbove(_ difference: String, bundle: Bundle = .main) -> String
+func ratingResultBelow(_ difference: String, bundle: Bundle = .main) -> String
+func ratingResultBrewNumber(_ number: String, bundle: Bundle = .main) -> String
+func ratingResultSame(bundle: Bundle = .main) -> String
+func ratingSaveRemainingOne(bundle: Bundle = .main) -> String
+func ratingSaveRemainingOther(_ count: String, bundle: Bundle = .main) -> String
+func ratingSaveWithRemainingOne(bundle: Bundle = .main) -> String
+func ratingSaveWithRemainingOther(_ count: String, bundle: Bundle = .main) -> String
+func recipeGrindValue(_ value: String) -> String
+func referenceBandRange(low: String, high: String) -> String
+func referenceBandSpoken(low: String, high: String) -> String
+func referenceBandSpokenAssumed(low: String, high: String) -> String
+func referenceLevelSpecies(species: String, count: String) -> String
+func referenceLevelSpeciesOrigin(species: String, origin: String, count: String) -> String
+func referenceLevelSpeciesOriginProcess(species: String, origin: String, process: String, count: String) -> String
+func referenceLevelSpeciesProcess(species: String, process: String, count: String) -> String
+func referenceTendencyAccessibility(dimension: String) -> String
+func referenceTendencySpan(from: String, to: String) -> String
+func referenceUnavailable(species: String) -> String
+func settingsSubscriptionActiveUntil(_ value: String) -> String
+func settingsSubscriptionEndedOn(_ value: String) -> String
+func settingsSubscriptionTrialEnds(_ value: String) -> String
+func shareRatedBrews(_ brews: String) -> String
+func shareScoreOf(_ value: String, _ maximum: String) -> String
+func shareYearCups(_ cups: String) -> String
+func shelfEntryAttributeOwn(beanValue: String) -> String
+func shelfRowProductAverage(mean: String, brews: String) -> String
+func startingPointCopied(bundle: Bundle = .main) -> String
+func startingPointFieldCup(bundle: Bundle = .main) -> String
+func startingPointFieldDose(bundle: Bundle = .main) -> String
+func startingPointFieldGrind(bundle: Bundle = .main) -> String
+func startingPointFieldRatio(bundle: Bundle = .main) -> String
+func startingPointFieldTemperature(bundle: Bundle = .main) -> String
+func startingPointFieldTime(bundle: Bundle = .main) -> String
+func startingPointFieldWater(bundle: Bundle = .main) -> String
+func startingPointInferred(bundle: Bundle = .main) -> String
+func startingPointInferredSpoken(_ value: String, bundle: Bundle = .main) -> String
+func startingPointsGroupCount(_ count: String, bundle: Bundle = .main) -> String
+func statisticsBestFooter(brews: String) -> String
+func statisticsMethodsNone(brews: String) -> String
+func statisticsWeeksFooter(weeks: String) -> String
+func testDataLookAllTriedText(bundle: Bundle = .main) -> String
+func testDataLookCounts(_ offered: String, _ alreadyTested: String, _ new: String, bundle: Bundle = .main) -> String
+func testDataLookFailedText(bundle: Bundle = .main) -> String
+func testDataLookFinished(_ done: String, _ total: String, bundle: Bundle = .main) -> String
+func testDataLookNoneText(bundle: Bundle = .main) -> String
+func testDataLookProgress(_ done: String, _ total: String, bundle: Bundle = .main) -> String
+func testDataLookStopped(_ done: String, _ total: String, bundle: Bundle = .main) -> String
+func testDataLooksLast(_ stage: String, bundle: Bundle = .main) -> String
+func testDataLooksMade(_ good: String, _ fallback: String, _ poor: String, _ couldNotRun: String, bundle: Bundle = .main) -> String
+func testDataLooksPictures(_ read: String, _ notRead: String, bundle: Bundle = .main) -> String
+func testDataLooksStageArt(bundle: Bundle = .main) -> String
+func testDataLooksStageCrop(bundle: Bundle = .main) -> String
+func testDataLooksStageDecode(bundle: Bundle = .main) -> String
+func testDataLooksStageNone(bundle: Bundle = .main) -> String
+func testDataLooksStagePixels(bundle: Bundle = .main) -> String
+func testDataLooksStageVision(_ code: String, bundle: Bundle = .main) -> String
+func testDataSummary(_ bags: String, _ brews: String, bundle: Bundle = .main) -> String
+func trialBannerDays(_ value: String) -> String
+func trialBannerEndingBody(_ value: String) -> String
+func trialBannerIncluded(_ value: String) -> String
+func valueOfScale(_ value: String, of maximum: String, bundle: Bundle = .main) -> String
+func viewerDetailAmount(bundle: Bundle = .main) -> String
+func viewerDetailDose(bundle: Bundle = .main) -> String
+func viewerDetailGrind(bundle: Bundle = .main) -> String
+func viewerDetailMethod(bundle: Bundle = .main) -> String
+func viewerDetailRatio(bundle: Bundle = .main) -> String
+func viewerDetailStrength(bundle: Bundle = .main) -> String
+func viewerDetailTemperature(bundle: Bundle = .main) -> String
+func viewerTitleNoBag(bundle: Bundle = .main) -> String
+var accountDeletionCleanupFailed: LocalizedStringKey
+var accountDeletionConfirm: LocalizedStringKey
+var accountDeletionConfirmMessage: LocalizedStringKey
+var accountDeletionConfirmTitle: LocalizedStringKey
+var accountDeletionContinue: LocalizedStringKey
+var accountDeletionContinueHint: LocalizedStringKey
+var accountDeletionCouldNotStart: LocalizedStringKey
+var accountDeletionDeleteThisAccount: LocalizedStringKey
+var accountDeletionDeleteThisAccountHint: LocalizedStringKey
+var accountDeletionDifferentAccountMessage: LocalizedStringKey
+var accountDeletionExportHint: LocalizedStringKey
+var accountDeletionProgressMessage: LocalizedStringKey
+var accountDeletionProgressTitle: LocalizedStringKey
+var accountDeletionRetryNow: LocalizedStringKey
+var accountDeletionRetrying: LocalizedStringKey
+var accountDeletionSettingsFooter: LocalizedStringKey
+var accountDeletionSignInAgain: LocalizedStringKey
+var accountDeletionSignInNote: LocalizedStringKey
+var accountDeletionSignInRequired: LocalizedStringKey
+var accountDeletionSignOutInstead: LocalizedStringKey
+var accountDeletionSignOutInsteadHint: LocalizedStringKey
+var accountDeletionTitle: LocalizedStringKey
+var accountDeletionUnreadableRecordMessage: LocalizedStringKey
+var accountDeletionWhatData: LocalizedStringKey
+var accountDeletionWhatFooter: LocalizedStringKey
+var accountDeletionWhatHeader: LocalizedStringKey
+var accountDeletionWhatPhotos: LocalizedStringKey
+var accountDeletionWhatSignIn: LocalizedStringKey
+var accountSignOut: LocalizedStringKey
+var accountSignOutConfirmTitle: LocalizedStringKey
+var appStatusPremium: LocalizedStringKey
+var appStatusTrial: LocalizedStringKey
+var appTitle: LocalizedStringKey
+var authRestoring: LocalizedStringKey
+var bagMakerClear: LocalizedStringKey
+var bagMakerFieldLabel: LocalizedStringKey
+var bagMakerFieldPrompt: LocalizedStringKey
+var bagMakerHeader: LocalizedStringKey
+var bagNameClear: LocalizedStringKey
+var bagNameCounterLabel: LocalizedStringKey
+var bagNameDeviceInfo: LocalizedStringKey
+var bagNameEdit: LocalizedStringKey
+var bagNameFieldLabel: LocalizedStringKey
+var bagNameFieldPrompt: LocalizedStringKey
+var bagNameHeader: LocalizedStringKey
+var bagNamePlaceholderTitle: LocalizedStringKey
+var bagNameRequired: LocalizedStringKey
+var bagNameSheetTitle: LocalizedStringKey
+var bagNameTooLong: LocalizedStringKey
+var bagNext: LocalizedStringKey
+var bagPhotoAdd: LocalizedStringKey
+var bagPhotoMenu: LocalizedStringKey
+var bagPhotoPermissionDenied: LocalizedStringKey
+var bagPhotoRemoveTitle: LocalizedStringKey
+var bagPhotoStaysHint: LocalizedStringKey
+var bagPrevious: LocalizedStringKey
+var bagShareRating: LocalizedStringKey
+var beanAttributeOrigin: LocalizedStringKey
+var beanAttributeProcess: LocalizedStringKey
+var beanAttributeRoastLevel: LocalizedStringKey
+var beanAttributeSpecies: LocalizedStringKey
+var beanAttributeVariety: LocalizedStringKey
+var beanAttributesEmpty: LocalizedStringKey
+var beanAttributesHeader: LocalizedStringKey
+var beanEntryBarcode: LocalizedStringKey
+var beanEntryClear: LocalizedStringKey
+var beanEntryFailedMessage: LocalizedStringKey
+var beanEntryFailedTitle: LocalizedStringKey
+var beanEntryNext: LocalizedStringKey
+var beanEntryNoStoreMessage: LocalizedStringKey
+var beanEntryNoStoreTitle: LocalizedStringKey
+var beanEntryPhotoNotSavedMessage: LocalizedStringKey
+var beanEntryPhotoNotSavedTitle: LocalizedStringKey
+var beanEntryPicksNotKept: LocalizedStringKey
+var beanEntryRejectedMessage: LocalizedStringKey
+var beanEntryRejectedTitle: LocalizedStringKey
+var beanEntryRoastLevelClear: LocalizedStringKey
+var beanEntrySave: LocalizedStringKey
+var beanEntrySavedOfflineMessage: LocalizedStringKey
+var beanEntrySavedOfflineTitle: LocalizedStringKey
+var beanEntryTitle: LocalizedStringKey
+var beanSourceOperator: LocalizedStringKey
+var beanSourceOwn: LocalizedStringKey
+var beanSourcePicked: LocalizedStringKey
+var beanUnverified: LocalizedStringKey
+var beanUnverifiedMessage: LocalizedStringKey
+var beanVerified: LocalizedStringKey
+var beanVerifiedMessage: LocalizedStringKey
+var brewBagChange: LocalizedStringKey
+var brewBagChangeHint: LocalizedStringKey
+var brewBagChooseHint: LocalizedStringKey
+var brewBagChooseTitle: LocalizedStringKey
+var brewCancel: LocalizedStringKey
+var brewDose: LocalizedStringKey
+var brewDoseClear: LocalizedStringKey
+var brewGrind: LocalizedStringKey
+var brewGrindClear: LocalizedStringKey
+var brewGrindSetting: LocalizedStringKey
+var brewGrindSettingClear: LocalizedStringKey
+var brewGrinder: LocalizedStringKey
+var brewListDelete: LocalizedStringKey
+var brewListDeleteConfirm: LocalizedStringKey
+var brewListDeleteConfirmTitle: LocalizedStringKey
+var brewListDeleteFailed: LocalizedStringKey
+var brewListDeleteMessage: LocalizedStringKey
+var brewListEmpty: LocalizedStringKey
+var brewListIsRecipe: LocalizedStringKey
+var brewListNotRated: LocalizedStringKey
+var brewListRated: LocalizedStringKey
+var brewListRecipeSaveFailed: LocalizedStringKey
+var brewListSaveAsRecipe: LocalizedStringKey
+var brewListTitle: LocalizedStringKey
+var brewMachineAmount: LocalizedStringKey
+var brewMachineStrength: LocalizedStringKey
+var brewMethod: LocalizedStringKey
+var brewMethodChoose: LocalizedStringKey
+var brewMethodFooter: LocalizedStringKey
+var brewMilk: LocalizedStringKey
+var brewNotFound: LocalizedStringKey
+var brewNumberChoose: LocalizedStringKey
+var brewNumberDone: LocalizedStringKey
+var brewNumberTypical: LocalizedStringKey
+var brewOfflineNote: LocalizedStringKey
+var brewPhotosAdding: LocalizedStringKey
+var brewPhotosDeleteConfirm: LocalizedStringKey
+var brewPhotosDeleteMessage: LocalizedStringKey
+var brewPhotosDeleteShort: LocalizedStringKey
+var brewPhotosDeleteTitle: LocalizedStringKey
+var brewPhotosEmpty: LocalizedStringKey
+var brewPhotosFailedBrewNotFound: LocalizedStringKey
+var brewPhotosFailedLimit: LocalizedStringKey
+var brewPhotosFailedSave: LocalizedStringKey
+var brewPhotosFailedTooLarge: LocalizedStringKey
+var brewPhotosFailedUnreadable: LocalizedStringKey
+var brewPhotosFileMissing: LocalizedStringKey
+var brewPhotosFooter: LocalizedStringKey
+var brewPhotosHeader: LocalizedStringKey
+var brewPhotosPermissionDenied: LocalizedStringKey
+var brewPhotosPick: LocalizedStringKey
+var brewPhotosTake: LocalizedStringKey
+var brewRatio: LocalizedStringKey
+var brewRatioAccessibility: LocalizedStringKey
+var brewRatioMissing: LocalizedStringKey
+var brewRecipeAlreadyKept: LocalizedStringKey
+var brewRecipeSave: LocalizedStringKey
+var brewRecipeUpdate: LocalizedStringKey
+var brewRepeatFooter: LocalizedStringKey
+var brewRepeatHeader: LocalizedStringKey
+var brewRepeatHint: LocalizedStringKey
+var brewRepeatLast: LocalizedStringKey
+var brewSave: LocalizedStringKey
+var brewSaveFailed: LocalizedStringKey
+var brewStart: LocalizedStringKey
+var brewStartNotFound: LocalizedStringKey
+var brewStartedFromLastBrew: LocalizedStringKey
+var brewStartedFromRecipe: LocalizedStringKey
+var brewTemperature: LocalizedStringKey
+var brewTemperatureClear: LocalizedStringKey
+var brewTemperatureHeated: LocalizedStringKey
+var brewTemperatureValue: LocalizedStringKey
+var brewTimer: LocalizedStringKey
+var brewTimerAnnounceEnded: String
+var brewTimerAnnounceReset: String
+var brewTimerAnnounceStarted: String
+var brewTimerFooter: LocalizedStringKey
+var brewTimerReset: LocalizedStringKey
+var brewTimerResetHint: LocalizedStringKey
+var brewTimerStart: LocalizedStringKey
+var brewTimerStartHint: LocalizedStringKey
+var brewTimerStop: LocalizedStringKey
+var brewTimerStopHint: LocalizedStringKey
+var brewTimerTarget: LocalizedStringKey
+var brewTimerTargetHint: LocalizedStringKey
+var brewTitle: LocalizedStringKey
+var brewWater: LocalizedStringKey
+var brewWaterClear: LocalizedStringKey
+var brewWaterCup: LocalizedStringKey
+var brewWaterCupClear: LocalizedStringKey
+var brewWaterType: LocalizedStringKey
+var catalogueCoffee: LocalizedStringKey
+var catalogueCoffeeAddToShelf: LocalizedStringKey
+var catalogueCoffeeAddToShelfHint: LocalizedStringKey
+var catalogueCoffeeBuyNow: LocalizedStringKey
+var catalogueCoffeeBuyNowHint: LocalizedStringKey
+var catalogueCoffeeCreditHint: LocalizedStringKey
+var catalogueCoffeeHeader: LocalizedStringKey
+var catalogueCoffeeLearnMore: LocalizedStringKey
+var catalogueCredit: LocalizedStringKey
+var cataloguePickCoffeeUnavailable: LocalizedStringKey
+var cataloguePickCoffeeUnreachable: LocalizedStringKey
+var cataloguePickCountriesCreditHint: LocalizedStringKey
+var cataloguePickCountriesTitle: LocalizedStringKey
+var cataloguePickEntry: LocalizedStringKey
+var cataloguePickEntryHint: LocalizedStringKey
+var cataloguePickIndexLabel: LocalizedStringKey
+var cataloguePickListUnavailable: LocalizedStringKey
+var cataloguePickListUnreachable: LocalizedStringKey
+var cataloguePickLoading: LocalizedStringKey
+var cataloguePickLoadingMore: LocalizedStringKey
+var cataloguePickNoCoffees: LocalizedStringKey
+var cataloguePickNoRoasters: LocalizedStringKey
+var cataloguePickRecent: LocalizedStringKey
+var catalogueRoasterCreditHint: LocalizedStringKey
+var catalogueRoasterHeader: LocalizedStringKey
+var catalogueWebsite: LocalizedStringKey
+var catalogueWebsiteHint: LocalizedStringKey
+var coffeeAveragesCommunityNotEnough: LocalizedStringKey
+var coffeeAveragesCommunityUpgrade: LocalizedStringKey
+var coffeeAveragesEmpty: LocalizedStringKey
+var coffeeAveragesEmptyShort: LocalizedStringKey
+var coffeeAveragesFooterMany: LocalizedStringKey
+var coffeeAveragesFooterSingle: LocalizedStringKey
+var coffeeAveragesHeader: LocalizedStringKey
+var coffeeAveragesOwnBag: String
+var coffeeAveragesRatedCount: LocalizedStringKey
+var coffeeSummaryHint: LocalizedStringKey
+var coffeeSummaryLabel: LocalizedStringKey
+var coffeeYearBestHeader: LocalizedStringKey
+var coffeeYearCostFooter: LocalizedStringKey
+var coffeeYearCostHeader: LocalizedStringKey
+var coffeeYearCostNone: LocalizedStringKey
+var coffeeYearCostYear: LocalizedStringKey
+var coffeeYearCriterion: LocalizedStringKey
+var coffeeYearCupsAxis: LocalizedStringKey
+var coffeeYearCupsHeader: LocalizedStringKey
+var coffeeYearCupsTotal: LocalizedStringKey
+var coffeeYearEmpty: LocalizedStringKey
+var coffeeYearLocked: LocalizedStringKey
+var coffeeYearMonthAxis: LocalizedStringKey
+var coffeeYearOpen: LocalizedStringKey
+var coffeeYearOpenHint: LocalizedStringKey
+var coffeeYearPicker: LocalizedStringKey
+var coffeeYearShare: LocalizedStringKey
+var coffeeYearTasteFooter: LocalizedStringKey
+var coffeeYearTasteHeader: LocalizedStringKey
+var coffeeYearTitle: LocalizedStringKey
+var commonCancel: LocalizedStringKey
+var communityHeading: LocalizedStringKey
+var communityNotVerified: LocalizedStringKey
+var dialInNextTimeLocked: LocalizedStringKey
+var dialInNextTimeNote: LocalizedStringKey
+var dialInNextTimeTitle: LocalizedStringKey
+var exploreBeanLocked: LocalizedStringKey
+var exploreBeanOverallOnly: LocalizedStringKey
+var exploreBuyAgain: LocalizedStringKey
+var exploreCoffeeFallback: String
+var exploreCoffeesEmpty: LocalizedStringKey
+var exploreCoffeesHeader: LocalizedStringKey
+var exploreCriteriaHeader: LocalizedStringKey
+var exploreFacet: LocalizedStringKey
+var exploreFacetAll: LocalizedStringKey
+var exploreFailed: LocalizedStringKey
+var exploreFreshness: LocalizedStringKey
+var exploreIntensitiesHeader: LocalizedStringKey
+var exploreLoadMore: LocalizedStringKey
+var exploreLoading: LocalizedStringKey
+var exploreLocked: LocalizedStringKey
+var exploreMethodsHeader: LocalizedStringKey
+var exploreMinRaters: LocalizedStringKey
+var exploreNotAvailable: LocalizedStringKey
+var exploreNotes: LocalizedStringKey
+var exploreOverallHeader: LocalizedStringKey
+var explorePickValue: LocalizedStringKey
+var exploreRankingsEmpty: LocalizedStringKey
+var exploreRankingsHeader: LocalizedStringKey
+var exploreRecipesFailed: LocalizedStringKey
+var exploreRecipesFooter: LocalizedStringKey
+var exploreRecipesHeader: LocalizedStringKey
+var exploreRecipesMethod: LocalizedStringKey
+var exploreRecipesNone: LocalizedStringKey
+var exploreRecipesNote: LocalizedStringKey
+var exploreTasteHeader: LocalizedStringKey
+var exploreTitle: LocalizedStringKey
+var exportDone: LocalizedStringKey
+var exportFailedFile: LocalizedStringKey
+var exportFailedOffline: LocalizedStringKey
+var exportFailedSignIn: LocalizedStringKey
+var exportFailedTooLarge: LocalizedStringKey
+var exportFailedTooManyRequests: LocalizedStringKey
+var exportFailedUnavailable: LocalizedStringKey
+var exportFooter: LocalizedStringKey
+var exportPendingChanges: LocalizedStringKey
+var exportPreparing: LocalizedStringKey
+var exportScaleNote: LocalizedStringKey
+var exportShare: LocalizedStringKey
+var exportStart: LocalizedStringKey
+var exportTitle: LocalizedStringKey
+var feedbackCounterLabel: LocalizedStringKey
+var feedbackFailed: LocalizedStringKey
+var feedbackKeyboardDone: LocalizedStringKey
+var feedbackLimit: LocalizedStringKey
+var feedbackMessageLabel: LocalizedStringKey
+var feedbackNotice: LocalizedStringKey
+var feedbackOffline: LocalizedStringKey
+var feedbackOperatorReads: LocalizedStringKey
+var feedbackRejected: LocalizedStringKey
+var feedbackSatisfactionLabel: LocalizedStringKey
+var feedbackSatisfactionNone: LocalizedStringKey
+var feedbackSend: LocalizedStringKey
+var feedbackSending: LocalizedStringKey
+var feedbackSent: LocalizedStringKey
+var feedbackSignInRequired: LocalizedStringKey
+var feedbackTitle: LocalizedStringKey
+var feedbackTopicLabel: LocalizedStringKey
+var feedbackTryLater: LocalizedStringKey
+var freshnessReminderBody: String
+var galleryEmptyFiltered: LocalizedStringKey
+var galleryEmptyMessage: LocalizedStringKey
+var galleryEmptyTitle: LocalizedStringKey
+var galleryFilterAnyBag: LocalizedStringKey
+var galleryFilterAnyMethod: LocalizedStringKey
+var galleryFilterBag: LocalizedStringKey
+var galleryFilterClear: LocalizedStringKey
+var galleryFilterMethod: LocalizedStringKey
+var gallerySummaryLabel: LocalizedStringKey
+var galleryTitle: LocalizedStringKey
+var galleryViewerNotFound: LocalizedStringKey
+var homeAddBrew: LocalizedStringKey
+var homeAddBrewAllFinished: LocalizedStringKey
+var homeAddBrewNoBag: LocalizedStringKey
+var homeAllBags: LocalizedStringKey
+var homeBagMakeDefault: LocalizedStringKey
+var homeBagMoveDown: LocalizedStringKey
+var homeBagMoveUp: LocalizedStringKey
+var homeBagOpen: LocalizedStringKey
+var homeBagTileDefaultHint: LocalizedStringKey
+var homeBagTileHint: LocalizedStringKey
+var homeCarouselAdjustHint: LocalizedStringKey
+var homeCarouselNext: LocalizedStringKey
+var homeCarouselPages: LocalizedStringKey
+var homeCarouselPrevious: LocalizedStringKey
+var homeCollectionHeader: LocalizedStringKey
+var homeCommunityHeader: LocalizedStringKey
+var homeCupShot: LocalizedStringKey
+var homeCupShotHint: LocalizedStringKey
+var homeCupShotNoCamera: LocalizedStringKey
+var homeCupShotSelectNote: LocalizedStringKey
+var homeCupShotSelectTake: LocalizedStringKey
+var homeCupShotSelectTitle: LocalizedStringKey
+var homeExploreAll: LocalizedStringKey
+var homeExploreAllAccessibility: LocalizedStringKey
+var homeExploreBrowse: LocalizedStringKey
+var homeExploreCommunity: LocalizedStringKey
+var homeExploreNear: LocalizedStringKey
+var homeFirstBag: LocalizedStringKey
+var homeNewTodayGone: LocalizedStringKey
+var homeNewTodayHeader: LocalizedStringKey
+var homeNewTodayLoading: LocalizedStringKey
+var homeNewTodayWaiting: LocalizedStringKey
+var homePhotoHint: LocalizedStringKey
+var homePhotosHeader: LocalizedStringKey
+var homeShelfSpoken: LocalizedStringKey
+var homeWeekAverage: LocalizedStringKey
+var homeWeekBrews: LocalizedStringKey
+var homeWeekEmpty: LocalizedStringKey
+var homeWeekHint: LocalizedStringKey
+var homeWeekTitle: LocalizedStringKey
+var homeWeekTopNote: LocalizedStringKey
+var howToBack: LocalizedStringKey
+var howToButton: LocalizedStringKey
+var howToClose: LocalizedStringKey
+var howToHint: LocalizedStringKey
+var howToLockedHint: LocalizedStringKey
+var howToNext: LocalizedStringKey
+var howToTitle: LocalizedStringKey
+var infoClose: LocalizedStringKey
+var infoHint: LocalizedStringKey
+var labelPhotoAddAnother: LocalizedStringKey
+var labelPhotoAttachedAccessibility: LocalizedStringKey
+var labelPhotoDailyLimit: LocalizedStringKey
+var labelPhotoFailedMessage: LocalizedStringKey
+var labelPhotoFailedTitle: LocalizedStringKey
+var labelPhotoFooter: LocalizedStringKey
+var labelPhotoInfoSubject: LocalizedStringKey
+var labelPhotoNoMorePhotos: LocalizedStringKey
+var labelPhotoNotUploaded: LocalizedStringKey
+var labelPhotoPermissionDenied: LocalizedStringKey
+var labelPhotoPreparing: LocalizedStringKey
+var labelPhotoRejectedMessage: LocalizedStringKey
+var labelPhotoRejectedTitle: LocalizedStringKey
+var labelPhotoRemove: LocalizedStringKey
+var labelPhotoRetake: LocalizedStringKey
+var labelPhotoSignInMessage: LocalizedStringKey
+var labelPhotoTake: LocalizedStringKey
+var labelPhotoUploadFailedMessage: LocalizedStringKey
+var labelPhotoUploadFailedTitle: LocalizedStringKey
+var labelPhotoUploaded: LocalizedStringKey
+var labelPhotoUploadedMessage: LocalizedStringKey
+var labelPhotoUploading: LocalizedStringKey
+var labelPhotoUploadsFooter: LocalizedStringKey
+var labelPhotoUploadsHeader: LocalizedStringKey
+var localDataConfirmMessage: LocalizedStringKey
+var localDataConfirmTitle: LocalizedStringKey
+var localDataFailed: LocalizedStringKey
+var localDataFooter: LocalizedStringKey
+var localDataNone: LocalizedStringKey
+var localDataRemove: LocalizedStringKey
+var localDataRemoveConfirm: LocalizedStringKey
+var localDataRemoved: LocalizedStringKey
+var lookupCancel: LocalizedStringKey
+var lookupConfirm: LocalizedStringKey
+var lookupConfirmMessage: LocalizedStringKey
+var lookupConfirmTitle: LocalizedStringKey
+var lookupFailedMessage: LocalizedStringKey
+var lookupFailedTitle: LocalizedStringKey
+var lookupKeepForLater: LocalizedStringKey
+var lookupKeepForLaterHint: LocalizedStringKey
+var lookupLimitMessage: LocalizedStringKey
+var lookupLimitTitle: LocalizedStringKey
+var lookupLookingUp: LocalizedStringKey
+var lookupNoProductMessage: LocalizedStringKey
+var lookupNoProductTitle: LocalizedStringKey
+var lookupNotCoffeeMessage: LocalizedStringKey
+var lookupNotCoffeeTitle: LocalizedStringKey
+var lookupPendingMessage: LocalizedStringKey
+var lookupPendingTitle: LocalizedStringKey
+var lookupPickNotSet: LocalizedStringKey
+var lookupPicksHeader: LocalizedStringKey
+var lookupReject: LocalizedStringKey
+var lookupRejectedMessage: LocalizedStringKey
+var lookupRejectedTitle: LocalizedStringKey
+var lookupRetry: LocalizedStringKey
+var lookupSaving: LocalizedStringKey
+var lookupTitle: LocalizedStringKey
+var lookupUnavailableMessage: LocalizedStringKey
+var lookupUnavailableTitle: LocalizedStringKey
+var nearMeAppleCreditHint: LocalizedStringKey
+var nearMeCafeKind: LocalizedStringKey
+var nearMeCafesFailed: LocalizedStringKey
+var nearMeCafesHint: LocalizedStringKey
+var nearMeCafesNone: LocalizedStringKey
+var nearMeCafesToggle: LocalizedStringKey
+var nearMeCentre: LocalizedStringKey
+var nearMeDistanceLabel: LocalizedStringKey
+var nearMeHonest: LocalizedStringKey
+var nearMeIncomplete: LocalizedStringKey
+var nearMeLocating: LocalizedStringKey
+var nearMeNoMatch: LocalizedStringKey
+var nearMeNoteAppleFailed: LocalizedStringKey
+var nearMeNoteCatalogueFailed: LocalizedStringKey
+var nearMeNoteCatalogueOff: LocalizedStringKey
+var nearMePermissionAsk: LocalizedStringKey
+var nearMePermissionAskButton: LocalizedStringKey
+var nearMePermissionDenied: LocalizedStringKey
+var nearMePermissionSettingsButton: LocalizedStringKey
+var nearMePositionFailed: LocalizedStringKey
+var nearMeSearchClear: LocalizedStringKey
+var nearMeSearchHint: LocalizedStringKey
+var nearMeSearchLabel: LocalizedStringKey
+var nearMeSortDistance: LocalizedStringKey
+var nearMeSortLabel: LocalizedStringKey
+var nearMeSortName: LocalizedStringKey
+var nearMeUnavailable: LocalizedStringKey
+var nearMeUnrecognisedExplain: LocalizedStringKey
+var nearMeUnrecognisedHeader: LocalizedStringKey
+var nearMeWithinHeader: LocalizedStringKey
+var nearbyCoffeeShopsHeader: LocalizedStringKey
+var nearbyFailedOffline: LocalizedStringKey
+var nearbyFailedThrottled: LocalizedStringKey
+var nearbyFailedUnavailable: LocalizedStringKey
+var nearbyNoteButton: LocalizedStringKey
+var nearbyPermissionButton: LocalizedStringKey
+var nearbyPermissionHintAsk: LocalizedStringKey
+var nearbyPermissionHintSettings: LocalizedStringKey
+var nearbyPermissionMessage: LocalizedStringKey
+var nearbyPermissionShort: LocalizedStringKey
+var nearbyPermissionSubject: LocalizedStringKey
+var nearbyRetry: LocalizedStringKey
+var nearbyRoasterTileHint: LocalizedStringKey
+var nearbyRoastersHeader: LocalizedStringKey
+var nearbySearching: LocalizedStringKey
+var nearbyTileHint: LocalizedStringKey
+var nearbyTileHintSheet: LocalizedStringKey
+var nearbyWebsiteHint: LocalizedStringKey
+var nearbyWebsiteLabel: LocalizedStringKey
+var notConfiguredMessage: LocalizedStringKey
+var notConfiguredTitle: LocalizedStringKey
+var noteAdd: LocalizedStringKey
+var noteAddHint: LocalizedStringKey
+var noteCancel: LocalizedStringKey
+var noteClose: LocalizedStringKey
+var noteCounterLabel: LocalizedStringKey
+var noteDelete: LocalizedStringKey
+var noteDeleteConfirm: LocalizedStringKey
+var noteDeleteConfirmMessage: LocalizedStringKey
+var noteDeleteConfirmTitle: LocalizedStringKey
+var noteDeleteFailed: LocalizedStringKey
+var noteEditorTextLabel: LocalizedStringKey
+var noteEditorTitle: LocalizedStringKey
+var noteHeader: LocalizedStringKey
+var noteKeyboardDone: LocalizedStringKey
+var noteLoadFailed: LocalizedStringKey
+var noteRowEditHint: LocalizedStringKey
+var noteRowLabel: LocalizedStringKey
+var noteRowReadHint: LocalizedStringKey
+var noteSave: LocalizedStringKey
+var noteSaveFailed: LocalizedStringKey
+var noteUpgrade: LocalizedStringKey
+var noteValueNone: LocalizedStringKey
+var onboardingChecking: LocalizedStringKey
+var onboardingConsentAgree: LocalizedStringKey
+var onboardingConsentChangeLater: LocalizedStringKey
+var onboardingConsentMessage: LocalizedStringKey
+var onboardingConsentNotShared: LocalizedStringKey
+var onboardingConsentShortNever: LocalizedStringKey
+var onboardingConsentShortSeen: LocalizedStringKey
+var onboardingConsentShortShared: LocalizedStringKey
+var onboardingConsentTitle: LocalizedStringKey
+var onboardingContinue: LocalizedStringKey
+var onboardingFinish: LocalizedStringKey
+var onboardingIntroLog: LocalizedStringKey
+var onboardingIntroOffline: LocalizedStringKey
+var onboardingIntroPrivate: LocalizedStringKey
+var onboardingLogTitle: LocalizedStringKey
+var onboardingSaveFailed: LocalizedStringKey
+var onboardingSkip: LocalizedStringKey
+var onboardingSkipHint: LocalizedStringKey
+var openFoodFactsBrand: LocalizedStringKey
+var openFoodFactsHeader: LocalizedStringKey
+var openFoodFactsImageAccessibility: LocalizedStringKey
+var openFoodFactsImageLoading: LocalizedStringKey
+var openFoodFactsName: LocalizedStringKey
+var packagePhotoInstruction: String
+var packagePhotoNoLabel: String
+var packagePhotoNoLabelAllInView: String
+var packagePhotoNoLabelFront: String
+var packagePhotoNoLabelReadable: String
+var packagePhotoNoLabelSpaceAround: String
+var paywallCoverage: LocalizedStringKey
+var paywallFeatureCoffeeYear: String
+var paywallFeatureCoffeeYearSentence: String
+var paywallFeatureCommunityAverages: String
+var paywallFeatureCommunityAveragesSentence: String
+var paywallFeatureDialIn: String
+var paywallFeatureDialInSentence: String
+var paywallFeatureFreshnessReminders: String
+var paywallFeatureFreshnessRemindersSentence: String
+var paywallFeaturePrivateNotes: String
+var paywallFeaturePrivateNotesSentence: String
+var paywallFeatureRankings: String
+var paywallFeatureRankingsSentence: String
+var paywallFeaturesCommunity: LocalizedStringKey
+var paywallFeaturesPersonal: LocalizedStringKey
+var paywallIntroBody: LocalizedStringKey
+var paywallIntroTitle: LocalizedStringKey
+var paywallLinkUnavailable: LocalizedStringKey
+var paywallLoading: LocalizedStringKey
+var paywallNotNow: LocalizedStringKey
+var paywallNoticeFailed: LocalizedStringKey
+var paywallNoticeNotConfirmed: LocalizedStringKey
+var paywallNoticeNothingToRestore: LocalizedStringKey
+var paywallNoticePending: LocalizedStringKey
+var paywallNoticeRefused: LocalizedStringKey
+var paywallPrivacyLink: LocalizedStringKey
+var paywallRestore: LocalizedStringKey
+var paywallSituationFree: LocalizedStringKey
+var paywallSituationSubscribed: LocalizedStringKey
+var paywallSituationTrial: LocalizedStringKey
+var paywallTerms: LocalizedStringKey
+var paywallTermsLink: LocalizedStringKey
+var paywallTitle: LocalizedStringKey
+var paywallUnavailable: LocalizedStringKey
+var pendingBeansDone: LocalizedStringKey
+var pendingBeansLater: LocalizedStringKey
+var pendingBeansNoneMessage: LocalizedStringKey
+var pendingBeansNoneTitle: LocalizedStringKey
+var pendingBeansRow: LocalizedStringKey
+var pendingBeansSaveFailed: LocalizedStringKey
+var pendingBeansSkip: LocalizedStringKey
+var pendingBeansSkipHint: LocalizedStringKey
+var pendingBeansTitle: LocalizedStringKey
+var pickListRecent: LocalizedStringKey
+var placeClose: LocalizedStringKey
+var placeOpenMaps: LocalizedStringKey
+var placeSheetTitle: LocalizedStringKey
+var previewFree: LocalizedStringKey
+var previewPaid: LocalizedStringKey
+var previewSwitch: LocalizedStringKey
+var radarInfoSubject: LocalizedStringKey
+var radarLabel: String
+var radarLegendCommunity: String
+var radarLegendYou: String
+var ratingBrewHeader: LocalizedStringKey
+var ratingBrewedAt: LocalizedStringKey
+var ratingBuyAgain: LocalizedStringKey
+var ratingBuyAgainClear: LocalizedStringKey
+var ratingBuyAgainNo: LocalizedStringKey
+var ratingBuyAgainYes: LocalizedStringKey
+var ratingFold: LocalizedStringKey
+var ratingFoldHint: LocalizedStringKey
+var ratingIncomplete: LocalizedStringKey
+var ratingIntensityClear: LocalizedStringKey
+var ratingIntensityFooter: LocalizedStringKey
+var ratingIntensityHeader: LocalizedStringKey
+var ratingLater: LocalizedStringKey
+var ratingNotFound: LocalizedStringKey
+var ratingNoteRemoveHint: LocalizedStringKey
+var ratingNotesChoose: LocalizedStringKey
+var ratingNotesFooter: LocalizedStringKey
+var ratingNotesFull: LocalizedStringKey
+var ratingNotesHeader: LocalizedStringKey
+var ratingNotesMax: LocalizedStringKey
+var ratingNotesPicked: LocalizedStringKey
+var ratingNotesUsual: LocalizedStringKey
+var ratingNotesUsualHint: LocalizedStringKey
+var ratingReadOnly: LocalizedStringKey
+var ratingResultDone: LocalizedStringKey
+var ratingSave: LocalizedStringKey
+var ratingScoresFooter: LocalizedStringKey
+var ratingScoresHeader: LocalizedStringKey
+var ratingScoresMissing: LocalizedStringKey
+var ratingTitle: LocalizedStringKey
+var ratingUseLast: LocalizedStringKey
+var ratingUseLastFooter: LocalizedStringKey
+var ratingUseLastRepeatedBrew: LocalizedStringKey
+var ratingUseLastSameBean: LocalizedStringKey
+var recipeDeleteFailed: LocalizedStringKey
+var recipeDetailBrew: LocalizedStringKey
+var recipeDetailBrewHint: LocalizedStringKey
+var recipeDetailNotFound: LocalizedStringKey
+var recipeDetailTitle: LocalizedStringKey
+var recipeEmpty: LocalizedStringKey
+var recipeFooter: LocalizedStringKey
+var recipeListOwnHeader: LocalizedStringKey
+var recipeListTitle: LocalizedStringKey
+var recipeSummarySeparator: String
+var recipeUnknownMethod: LocalizedStringKey
+var referenceAssumedArabica: LocalizedStringKey
+var referenceAssumedHint: LocalizedStringKey
+var referenceAssumedSetHint: LocalizedStringKey
+var referenceLabel: LocalizedStringKey
+var referenceLegend: LocalizedStringKey
+var referenceNote: LocalizedStringKey
+var referenceRoastLabel: LocalizedStringKey
+var referenceStandardRobusta: LocalizedStringKey
+var referenceTendencyHeading: LocalizedStringKey
+var rootMethodsHeader: LocalizedStringKey
+var rootScanBag: LocalizedStringKey
+var rootVocabularyErrorMessage: LocalizedStringKey
+var rootVocabularyErrorTitle: LocalizedStringKey
+var scannerCameraAccessibility: LocalizedStringKey
+var scannerChecking: LocalizedStringKey
+var scannerHint: LocalizedStringKey
+var scannerNotAvailableMessage: LocalizedStringKey
+var scannerNotAvailableTitle: LocalizedStringKey
+var scannerOpenSettings: LocalizedStringKey
+var scannerPermissionDeniedMessage: LocalizedStringKey
+var scannerPermissionDeniedTitle: LocalizedStringKey
+var scannerPickListEntry: LocalizedStringKey
+var scannerScannedTitle: LocalizedStringKey
+var scannerTitle: LocalizedStringKey
+var scannerUnsupportedMessage: LocalizedStringKey
+var scannerUnsupportedTitle: LocalizedStringKey
+var settingsConsentFooter: LocalizedStringKey
+var settingsConsentHint: LocalizedStringKey
+var settingsConsentSaveFailed: LocalizedStringKey
+var settingsConsentSummary: LocalizedStringKey
+var settingsConsentToggle: LocalizedStringKey
+var settingsFeedbackFooter: LocalizedStringKey
+var settingsFeedbackRow: LocalizedStringKey
+var settingsFreshnessDays: LocalizedStringKey
+var settingsFreshnessHint: LocalizedStringKey
+var settingsFreshnessLocked: LocalizedStringKey
+var settingsFreshnessOpenSettings: LocalizedStringKey
+var settingsFreshnessRefused: LocalizedStringKey
+var settingsFreshnessSummary: LocalizedStringKey
+var settingsFreshnessToggle: LocalizedStringKey
+var settingsGroupAbout: LocalizedStringKey
+var settingsGroupPrivacy: LocalizedStringKey
+var settingsGroupSubscription: LocalizedStringKey
+var settingsGroupYourData: LocalizedStringKey
+var settingsLoadFailed: LocalizedStringKey
+var settingsMethodsAllAdvanced: LocalizedStringKey
+var settingsMethodsFooter: LocalizedStringKey
+var settingsMethodsTitle: LocalizedStringKey
+var settingsNearbyCoffeeShopRadius: LocalizedStringKey
+var settingsNearbyFooter: LocalizedStringKey
+var settingsNearbyNearMeDistance: LocalizedStringKey
+var settingsNearbyRoasterRadius: LocalizedStringKey
+var settingsNearbyToggle: LocalizedStringKey
+var settingsNotesFooter: LocalizedStringKey
+var settingsNotesRow: LocalizedStringKey
+var settingsPhotoBackupApplyFailed: LocalizedStringKey
+var settingsPhotoBackupFooterOff: LocalizedStringKey
+var settingsPhotoBackupFooterOn: LocalizedStringKey
+var settingsPhotoBackupToggle: LocalizedStringKey
+var settingsRateHint: LocalizedStringKey
+var settingsRateRow: LocalizedStringKey
+var settingsSubscriptionFooter: LocalizedStringKey
+var settingsSubscriptionManage: LocalizedStringKey
+var settingsSubscriptionManageHint: LocalizedStringKey
+var settingsSubscriptionPlans: LocalizedStringKey
+var settingsSubscriptionPlansHint: LocalizedStringKey
+var settingsSubscriptionRestored: LocalizedStringKey
+var settingsSubscriptionState: LocalizedStringKey
+var settingsSubscriptionStateExpired: LocalizedStringKey
+var settingsSubscriptionStateFree: LocalizedStringKey
+var settingsSubscriptionStateSubscribed: LocalizedStringKey
+var settingsSubscriptionStateTrial: LocalizedStringKey
+var settingsTestDataRow: LocalizedStringKey
+var settingsTitle: LocalizedStringKey
+var settingsWelcomeRow: LocalizedStringKey
+var settingsWelcomeRowHint: LocalizedStringKey
+var settingsWhatsNewRow: LocalizedStringKey
+var shareHint: LocalizedStringKey
+var shareMaking: LocalizedStringKey
+var shareRatingTitle: String
+var shareYearTitle: String
+var shelfAdd: LocalizedStringKey
+var shelfBeanUnnamed: LocalizedStringKey
+var shelfBrewCount: LocalizedStringKey
+var shelfDaysSinceRoast: LocalizedStringKey
+var shelfEmpty: LocalizedStringKey
+var shelfEntryActionBrew: String
+var shelfEntryActionRemove: String
+var shelfEntryActionRepeat: String
+var shelfEntryAddTitle: LocalizedStringKey
+var shelfEntryAttributeOwnBeanNone: String
+var shelfEntryAttributesFooter: LocalizedStringKey
+var shelfEntryAttributesHeader: LocalizedStringKey
+var shelfEntryAttributesOwnInfo: LocalizedStringKey
+var shelfEntryAttributesUseBeanOrigin: LocalizedStringKey
+var shelfEntryAttributesUseBeanProcess: LocalizedStringKey
+var shelfEntryAttributesUseBeanRoastLevel: LocalizedStringKey
+var shelfEntryAttributesUseBeanSpecies: LocalizedStringKey
+var shelfEntryAttributesUseBeanValue: LocalizedStringKey
+var shelfEntryAttributesUseBeanVariety: LocalizedStringKey
+var shelfEntryBagHeader: LocalizedStringKey
+var shelfEntryBagSize: LocalizedStringKey
+var shelfEntryBeanHeader: LocalizedStringKey
+var shelfEntryCancel: LocalizedStringKey
+var shelfEntryDatesHeader: LocalizedStringKey
+var shelfEntryDelete: LocalizedStringKey
+var shelfEntryDeleteConfirmTitle: LocalizedStringKey
+var shelfEntryDetailsHeader: LocalizedStringKey
+var shelfEntryEditTitle: LocalizedStringKey
+var shelfEntryFinished: String
+var shelfEntryFinishedFooter: LocalizedStringKey
+var shelfEntryFinishedHeader: LocalizedStringKey
+var shelfEntryFinishedOff: LocalizedStringKey
+var shelfEntryFinishedOn: LocalizedStringKey
+var shelfEntryInformationHeader: LocalizedStringKey
+var shelfEntryLastBrew: LocalizedStringKey
+var shelfEntryLockedReason: LocalizedStringKey
+var shelfEntryMakePrimaryHint: LocalizedStringKey
+var shelfEntryNeedsPurchaseDate: LocalizedStringKey
+var shelfEntryNotFound: LocalizedStringKey
+var shelfEntryOfflineNote: LocalizedStringKey
+var shelfEntryPhotosEmpty: LocalizedStringKey
+var shelfEntryPhotosEmptyShort: LocalizedStringKey
+var shelfEntryPhotosHeader: LocalizedStringKey
+var shelfEntryPriceBand: LocalizedStringKey
+var shelfEntryPrimaryText: String
+var shelfEntryRoastDateKnown: LocalizedStringKey
+var shelfEntrySave: LocalizedStringKey
+var shelfEntrySaveFailed: LocalizedStringKey
+var shelfEntryStatusInUse: LocalizedStringKey
+var shelfFinishedHeader: LocalizedStringKey
+var shelfFinishedMark: LocalizedStringKey
+var shelfFinishedPutBack: LocalizedStringKey
+var shelfLoading: LocalizedStringKey
+var shelfPurchaseDate: LocalizedStringKey
+var shelfRoastDate: LocalizedStringKey
+var shelfRoastDateUnknown: LocalizedStringKey
+var shelfRowBeanAwaitingConfirmation: LocalizedStringKey
+var shelfRowBeanAwaitingDescription: LocalizedStringKey
+var shelfRowBeanLookingUp: LocalizedStringKey
+var shelfRowIssue: LocalizedStringKey
+var shelfSectionCollapsed: LocalizedStringKey
+var shelfSectionExpanded: LocalizedStringKey
+var shelfSectionHint: LocalizedStringKey
+var shelfStoreErrorMessage: LocalizedStringKey
+var shelfStoreErrorTitle: LocalizedStringKey
+var signInAccountDeleted: LocalizedStringKey
+var signInAgainButton: LocalizedStringKey
+var signInAgainMessage: LocalizedStringKey
+var signInAgainTitle: LocalizedStringKey
+var signInFailed: LocalizedStringKey
+var signInInProgress: LocalizedStringKey
+var signInMessage: LocalizedStringKey
+var signInOffline: LocalizedStringKey
+var signInOtherAccountDeleted: LocalizedStringKey
+var signInRequiredByServer: LocalizedStringKey
+var signInSessionExpired: LocalizedStringKey
+var signInTitle: LocalizedStringKey
+var signInWithApple: LocalizedStringKey
+var sourcesCoffeeDBData: LocalizedStringKey
+var sourcesCoffeeDBName: LocalizedStringKey
+var sourcesCoffeeDBPictures: LocalizedStringKey
+var sourcesGeoNamesData: LocalizedStringKey
+var sourcesGeoNamesName: LocalizedStringKey
+var sourcesLinkAttribution: LocalizedStringKey
+var sourcesLinkAttributionShareAlike: LocalizedStringKey
+var sourcesLinkCoffeeDB: LocalizedStringKey
+var sourcesLinkGeoNames: LocalizedStringKey
+var sourcesLinkOpenDatabase: LocalizedStringKey
+var sourcesOpenFoodFactsData: LocalizedStringKey
+var sourcesOpenFoodFactsName: LocalizedStringKey
+var sourcesOpenFoodFactsPictures: LocalizedStringKey
+var sourcesTitle: LocalizedStringKey
+var startingPointCopy: LocalizedStringKey
+var startingPointCopyFailed: LocalizedStringKey
+var startingPointCopyHint: LocalizedStringKey
+var startingPointFooter: LocalizedStringKey
+var startingPointInferredFooter: LocalizedStringKey
+var startingPointInferredSubject: LocalizedStringKey
+var startingPointKept: LocalizedStringKey
+var startingPointRowHint: LocalizedStringKey
+var startingPointTitle: LocalizedStringKey
+var startingPointsFooter: LocalizedStringKey
+var startingPointsGroupHint: LocalizedStringKey
+var startingPointsTitle: LocalizedStringKey
+var statisticsBestBean: LocalizedStringKey
+var statisticsBestHeader: LocalizedStringKey
+var statisticsBestMethod: LocalizedStringKey
+var statisticsBestNone: LocalizedStringKey
+var statisticsBrewsEmpty: LocalizedStringKey
+var statisticsBrewsHeader: LocalizedStringKey
+var statisticsBrewsRated: LocalizedStringKey
+var statisticsBrewsTotal: LocalizedStringKey
+var statisticsBuyAgainAnswered: LocalizedStringKey
+var statisticsBuyAgainEmpty: LocalizedStringKey
+var statisticsBuyAgainFooter: LocalizedStringKey
+var statisticsBuyAgainHeader: LocalizedStringKey
+var statisticsBuyAgainShare: LocalizedStringKey
+var statisticsLoadFailed: LocalizedStringKey
+var statisticsLoading: LocalizedStringKey
+var statisticsMeanOverall: LocalizedStringKey
+var statisticsMethodAll: LocalizedStringKey
+var statisticsMethodPicker: LocalizedStringKey
+var statisticsNoKnownScores: LocalizedStringKey
+var statisticsNoRatings: LocalizedStringKey
+var statisticsNotesEmpty: LocalizedStringKey
+var statisticsNotesFooter: LocalizedStringKey
+var statisticsNotesHeader: LocalizedStringKey
+var statisticsTasteProfileFooter: LocalizedStringKey
+var statisticsTasteProfileHeader: LocalizedStringKey
+var statisticsTitle: LocalizedStringKey
+var statisticsWeeksHeader: LocalizedStringKey
+var syncIssuesBeanChangeRevertedMessage: LocalizedStringKey
+var syncIssuesBeanChangeRevertedTitle: LocalizedStringKey
+var syncIssuesBrew: LocalizedStringKey
+var syncIssuesCatalogueCoffeeNotFoundMessage: LocalizedStringKey
+var syncIssuesCatalogueCoffeeNotFoundTitle: LocalizedStringKey
+var syncIssuesDeleteRestoredMessage: LocalizedStringKey
+var syncIssuesDeleteRestoredTitle: LocalizedStringKey
+var syncIssuesDiscard: LocalizedStringKey
+var syncIssuesDiscardConfirmTitle: LocalizedStringKey
+var syncIssuesDiscardHasBrews: LocalizedStringKey
+var syncIssuesDiscardHasEntries: LocalizedStringKey
+var syncIssuesDismiss: LocalizedStringKey
+var syncIssuesLoadFailed: LocalizedStringKey
+var syncIssuesNone: LocalizedStringKey
+var syncIssuesProfile: LocalizedStringKey
+var syncIssuesRecipe: LocalizedStringKey
+var syncIssuesRejectedCreateMessage: LocalizedStringKey
+var syncIssuesRejectedCreateTitle: LocalizedStringKey
+var syncIssuesRejectedDeleteMessage: LocalizedStringKey
+var syncIssuesRejectedDeleteTitle: LocalizedStringKey
+var syncIssuesRejectedMessage: LocalizedStringKey
+var syncIssuesRejectedTitle: LocalizedStringKey
+var syncIssuesRejectedUpdateMessage: LocalizedStringKey
+var syncIssuesRejectedUpdateTitle: LocalizedStringKey
+var syncIssuesRetry: LocalizedStringKey
+var syncIssuesSaveFailed: LocalizedStringKey
+var syncIssuesTitle: LocalizedStringKey
+var testDataAdd: LocalizedStringKey
+var testDataAdded: LocalizedStringKey
+var testDataAlreadyThere: LocalizedStringKey
+var testDataFailed: LocalizedStringKey
+var testDataHint: LocalizedStringKey
+var testDataLogCopied: LocalizedStringKey
+var testDataLogCopy: LocalizedStringKey
+var testDataLookNext: LocalizedStringKey
+var testDataLookPaid: LocalizedStringKey
+var testDataLookStart: LocalizedStringKey
+var testDataLookStartOver: LocalizedStringKey
+var testDataLookStop: LocalizedStringKey
+var testDataLooksTitle: LocalizedStringKey
+var testDataRemove: LocalizedStringKey
+var testDataRemoveConfirmMessage: LocalizedStringKey
+var testDataRemoveConfirmTitle: LocalizedStringKey
+var testDataRemoved: LocalizedStringKey
+var testDataTitle: LocalizedStringKey
+var trialBannerEndingTitle: LocalizedStringKey
+var trialBannerHide: LocalizedStringKey
+var trialBannerHideHint: LocalizedStringKey
+var trialBannerStayFree: LocalizedStringKey
+var trialBannerStayFreeHint: LocalizedStringKey
+var trialBannerViewPlans: LocalizedStringKey
+var trialBannerViewPlansHint: LocalizedStringKey
+var upgradeEntryHint: LocalizedStringKey
+var viewerDeleteFailed: LocalizedStringKey
+var viewerDeleteLabel: LocalizedStringKey
+var viewerDetailsHeader: LocalizedStringKey
+var viewerLinkBag: LocalizedStringKey
+var viewerLinkBagHint: LocalizedStringKey
+var viewerLinkBrew: LocalizedStringKey
+var viewerLinkBrewHint: LocalizedStringKey
+var viewerLinkRecipe: LocalizedStringKey
+var viewerLinkRecipeHint: LocalizedStringKey
+var viewerLinksFooter: LocalizedStringKey
+var viewerLinksHeader: LocalizedStringKey
+var viewerTitle: LocalizedStringKey
+var welcomeAfterTrialBody: LocalizedStringKey
+var welcomeAfterTrialTitle: LocalizedStringKey
+var welcomeAfterwardsTitle: LocalizedStringKey
+var welcomeClose: LocalizedStringKey
+var welcomeFirstMonthBody: LocalizedStringKey
+var welcomeFirstMonthTitle: LocalizedStringKey
+var welcomeFreeBody: LocalizedStringKey
+var welcomeFreeTitle: LocalizedStringKey
+var welcomeSubscribedBody: LocalizedStringKey
+var welcomeSubscribedTitle: LocalizedStringKey
+var welcomeSubscriptionBody: LocalizedStringKey
+var welcomeSubscriptionTitle: LocalizedStringKey
+var welcomeTitle: LocalizedStringKey
+var welcomeTrialBody: LocalizedStringKey
+var welcomeTrialTitle: LocalizedStringKey
+var welcomeWatchVideo: LocalizedStringKey
+var welcomeWatchVideoHint: LocalizedStringKey
+var welcomeWaysTitle: LocalizedStringKey
+var whatsNewGotIt: LocalizedStringKey
+var whatsNewHideForVersion: LocalizedStringKey
+var whatsNewR10Line1: LocalizedStringKey
+var whatsNewR10Line2: LocalizedStringKey
+var whatsNewR11Line1: LocalizedStringKey
+var whatsNewR11Line2: LocalizedStringKey
+var whatsNewR12Line1: LocalizedStringKey
+var whatsNewR12Line2: LocalizedStringKey
+var whatsNewR13Line1: LocalizedStringKey
+var whatsNewR13Line2: LocalizedStringKey
+var whatsNewR14Line1: LocalizedStringKey
+var whatsNewR14Line2: LocalizedStringKey
+var whatsNewR15Line1: LocalizedStringKey
+var whatsNewR15Line2: LocalizedStringKey
+var whatsNewR16Line1: LocalizedStringKey
+var whatsNewR16Line2: LocalizedStringKey
+var whatsNewR17Line1: LocalizedStringKey
+var whatsNewR17Line2: LocalizedStringKey
+var whatsNewR18Line1: LocalizedStringKey
+var whatsNewR18Line2: LocalizedStringKey
+var whatsNewR19Line1: LocalizedStringKey
+var whatsNewR19Line2: LocalizedStringKey
+var whatsNewR1Line1: LocalizedStringKey
+var whatsNewR1Line2: LocalizedStringKey
+var whatsNewR1Line3: LocalizedStringKey
+var whatsNewR1Line4: LocalizedStringKey
+var whatsNewR20Line1: LocalizedStringKey
+var whatsNewR20Line2: LocalizedStringKey
+var whatsNewR21Line1: LocalizedStringKey
+var whatsNewR21Line2: LocalizedStringKey
+var whatsNewR22Line1: LocalizedStringKey
+var whatsNewR22Line2: LocalizedStringKey
+var whatsNewR23Line1: LocalizedStringKey
+var whatsNewR23Line2: LocalizedStringKey
+var whatsNewR24Line1: LocalizedStringKey
+var whatsNewR24Line2: LocalizedStringKey
+var whatsNewR24Line3: LocalizedStringKey
+var whatsNewR25Line1: LocalizedStringKey
+var whatsNewR25Line2: LocalizedStringKey
+var whatsNewR26Line1: LocalizedStringKey
+var whatsNewR26Line2: LocalizedStringKey
+var whatsNewR26Line3: LocalizedStringKey
+var whatsNewR27Line1: LocalizedStringKey
+var whatsNewR27Line2: LocalizedStringKey
+var whatsNewR28Line1: LocalizedStringKey
+var whatsNewR28Line2: LocalizedStringKey
+var whatsNewR29Line1: LocalizedStringKey
+var whatsNewR29Line2: LocalizedStringKey
+var whatsNewR2Line1: LocalizedStringKey
+var whatsNewR2Line2: LocalizedStringKey
+var whatsNewR2Line3: LocalizedStringKey
+var whatsNewR2Line4: LocalizedStringKey
+var whatsNewR30Line1: LocalizedStringKey
+var whatsNewR30Line2: LocalizedStringKey
+var whatsNewR31Line1: LocalizedStringKey
+var whatsNewR31Line2: LocalizedStringKey
+var whatsNewR32Line1: LocalizedStringKey
+var whatsNewR32Line2: LocalizedStringKey
+var whatsNewR33Line1: LocalizedStringKey
+var whatsNewR33Line2: LocalizedStringKey
+var whatsNewR34Line1: LocalizedStringKey
+var whatsNewR34Line2: LocalizedStringKey
+var whatsNewR35Line1: LocalizedStringKey
+var whatsNewR35Line2: LocalizedStringKey
+var whatsNewR35Line3: LocalizedStringKey
+var whatsNewR35Line4: LocalizedStringKey
+var whatsNewR36Line1: LocalizedStringKey
+var whatsNewR36Line2: LocalizedStringKey
+var whatsNewR37Line1: LocalizedStringKey
+var whatsNewR37Line2: LocalizedStringKey
+var whatsNewR38Line1: LocalizedStringKey
+var whatsNewR38Line2: LocalizedStringKey
+var whatsNewR39Line1: LocalizedStringKey
+var whatsNewR39Line2: LocalizedStringKey
+var whatsNewR3Line1: LocalizedStringKey
+var whatsNewR3Line2: LocalizedStringKey
+var whatsNewR40Line1: LocalizedStringKey
+var whatsNewR40Line2: LocalizedStringKey
+var whatsNewR41Line1: LocalizedStringKey
+var whatsNewR41Line2: LocalizedStringKey
+var whatsNewR42Line1: LocalizedStringKey
+var whatsNewR42Line2: LocalizedStringKey
+var whatsNewR43Line1: LocalizedStringKey
+var whatsNewR43Line2: LocalizedStringKey
+var whatsNewR44Line1: LocalizedStringKey
+var whatsNewR44Line2: LocalizedStringKey
+var whatsNewR45Line1: LocalizedStringKey
+var whatsNewR45Line2: LocalizedStringKey
+var whatsNewR45Line3: LocalizedStringKey
+var whatsNewR46Line1: LocalizedStringKey
+var whatsNewR46Line2: LocalizedStringKey
+var whatsNewR4Line1: LocalizedStringKey
+var whatsNewR4Line2: LocalizedStringKey
+var whatsNewR4Line3: LocalizedStringKey
+var whatsNewR5Line1: LocalizedStringKey
+var whatsNewR5Line2: LocalizedStringKey
+var whatsNewR6Line1: LocalizedStringKey
+var whatsNewR6Line2: LocalizedStringKey
+var whatsNewR7Line1: LocalizedStringKey
+var whatsNewR7Line2: LocalizedStringKey
+var whatsNewR8Line1: LocalizedStringKey
+var whatsNewR8Line2: LocalizedStringKey
+var whatsNewR9Line1: LocalizedStringKey
+var whatsNewR9Line2: LocalizedStringKey
+var whatsNewTitle: LocalizedStringKey
