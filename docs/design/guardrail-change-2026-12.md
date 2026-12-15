@@ -49,6 +49,11 @@ deploy. The create rule means everything this repo makes is tagged.
 `cognito-identity`: not used by the stack, no tag support worth using; unchanged. Custom domains and
 the other `apigateway` ARNs (`/domainnames`, `/tags`) are unchanged.
 
+Two gaps to know about, both found in review: (1) API Gateway tagging goes through `/tags/<arn>`, which
+this rule does not cover, so the role could in theory retag a foreign API as `project=cupmark` and then
+change it. (2) Old-style REST APIs (`/restapis`) are not covered; the stack has none today. A later
+task can add a name-free Deny on every IAM role that is not `cupmark-*`.
+
 ## What each condition does
 
 - `StringNotEquals aws:RequestTag/project cupmark` on a create: refuses the create when the request
