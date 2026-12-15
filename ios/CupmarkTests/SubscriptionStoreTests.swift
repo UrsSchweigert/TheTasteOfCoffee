@@ -7,29 +7,27 @@ import XCTest
 @MainActor
 final class SubscriptionStoreTests: XCTestCase {
     // Set and cleared only in setUp and tearDown, which XCTest runs on the main thread.
-    nonisolated(unsafe) private var suiteName = ""
-    nonisolated(unsafe) private var defaults = UserDefaults.standard
-    nonisolated(unsafe) private var stores: [StoreKitSubscriptionStore] = []
+    private var suiteName = ""
+    private var defaults = UserDefaults.standard
+    private var stores: [StoreKitSubscriptionStore] = []
 
     private let annual = "placeholder.explore.annual"
     private let monthly = "placeholder.explore.monthly"
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        try await super.setUp()
         suiteName = "cupmark-subscription-tests-\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         let running = stores
         stores = []
-        MainActor.assumeIsolated {
-            for store in running {
-                store.stopListening()
-            }
+        for store in running {
+            store.stopListening()
         }
         defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     // MARK: - Fixtures

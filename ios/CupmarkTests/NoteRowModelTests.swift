@@ -167,15 +167,15 @@ final class NoteEntitlementArrivalTests: XCTestCase {
     private var suiteName = ""
     private var defaults = UserDefaults.standard
 
-    override func setUp() {
-        super.setUp()
+    override func setUp() async throws {
+        try await super.setUp()
         suiteName = "cupmark-note-entitlement-tests-\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suiteName) ?? .standard
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func makeRecipe(in store: AccountStore) throws -> UUID {

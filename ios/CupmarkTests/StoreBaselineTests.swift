@@ -35,13 +35,13 @@ final class StoreBaselineTests: XCTestCase {
     private let account = AccountID(subject: AuthFixtures.subject)
     private var folders: [URL] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path(percentEncoded: false))
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     private func fixture(_ name: String) -> URL {

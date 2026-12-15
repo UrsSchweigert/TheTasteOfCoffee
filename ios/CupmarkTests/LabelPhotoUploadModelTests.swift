@@ -91,9 +91,9 @@ final class LabelPhotoUploadModelTests: XCTestCase {
     /// even when it ignores the one `makeEntry` returns.
     private var servers: [StubServer] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: store.directory)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func prepared() -> PreparedLabelPhoto {

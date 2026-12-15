@@ -12,11 +12,11 @@ final class LocalDataRemoverTests: XCTestCase {
     private var photos = LabelPhotoFixtures.temporaryDirectory()
     private var brewPhotos = BrewPhotoFixtures.temporaryDirectory()
 
-    override func tearDown() {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: stores)
         try? FileManager.default.removeItem(at: photos)
         try? FileManager.default.removeItem(at: brewPhotos)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private var remover: LocalDataRemover {

@@ -7,14 +7,14 @@ import XCTest
 /// lists live in `CatalogueSession` and never reach the disk.
 @MainActor
 final class CatalogueSessionTests: XCTestCase {
-    nonisolated(unsafe) private var folders: [URL] = []
+    private var folders: [URL] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     private func id(_ n: Int) -> String {

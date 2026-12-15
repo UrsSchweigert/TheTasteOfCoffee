@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 /// Settings, then Send Feedback (M4-T27, ADR 0043). Kept out of `Settings/`, like

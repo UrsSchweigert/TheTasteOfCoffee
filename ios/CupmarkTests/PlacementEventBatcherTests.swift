@@ -12,7 +12,7 @@ final class PlacementEventBatcherTests: XCTestCase {
     private var client = FakePlacementClient()
     private var consent = PlacementCountingConsent.accepted
 
-    override func setUpWithError() throws {
+    override func setUp() async throws {
         suiteName = "PlacementEventBatcherTests-\(UUID().uuidString)"
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
         clock = FakeClock()
@@ -20,7 +20,7 @@ final class PlacementEventBatcherTests: XCTestCase {
         consent = .accepted
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         defaults.removePersistentDomain(forName: suiteName)
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftData
 import XCTest
 @testable import Cupmark
@@ -85,31 +86,45 @@ final class WriteApartTests: XCTestCase {
         XCTAssertTrue(try ModelContext(store.container).fetch(FetchDescriptor<PrivateNote>()).isEmpty)
     }
 
+    /// What the observer of `testTheScreensHearOfTheWriteFromTheMainContext` reads and records, on the main actor (the
+    /// notification is posted there), so the observer's `@Sendable` block captures no non-`Sendable` value.
+    @MainActor
+    private final class SaveListener {
+        let store: AccountStore
+        let entry: StoredShelfEntry
+        var heard: [Bool] = []
+
+        init(store: AccountStore, entry: StoredShelfEntry) {
+            self.store = store
+            self.entry = entry
+        }
+    }
+
     func testTheScreensHearOfTheWriteFromTheMainContext() throws {
         let (store, entry) = try storeWithEntry()
-        var heard: [Bool] = []
+        let listener = SaveListener(store: store, entry: entry)
         let token = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { _ in
             MainActor.assumeIsolated {
-                heard.append(store.context === store.mainContext && entry.finished)
+                listener.heard.append(listener.store.context === listener.store.mainContext && listener.entry.finished)
             }
         }
         defer { NotificationCenter.default.removeObserver(token) }
-        var saves = 0
-        store.onSave = { saves += 1 }
+        let saves = OSAllocatedUnfairLock(initialState: 0)
+        store.onSave = { saves.withLock { $0 += 1 } }
 
         XCTAssertTrue(try store.setFinished(true, for: entry))
 
-        XCTAssertEqual(heard, [true], "once, after the throwaway context is gone, with the new value")
-        XCTAssertEqual(saves, 1)
+        XCTAssertEqual(listener.heard, [true], "once, after the throwaway context is gone, with the new value")
+        XCTAssertEqual(saves.withLock { $0 }, 1)
     }
 
     // MARK: - A failure leaves the main context as it was, with nothing put back
 
     func testAFailedWriteChangesNothingAndDiscardsNothing() throws {
         let (store, entry) = try storeWithEntry()
-        var heard = 0
+        let heard = OSAllocatedUnfairLock(initialState: 0)
         let token = NotificationCenter.default.addObserver(forName: AccountStore.didSaveNotification, object: store, queue: nil) { _ in
-            heard += 1
+            heard.withLock { $0 += 1 }
         }
         defer { NotificationCenter.default.removeObserver(token) }
         store.willSave = { throw WriteFailed() }
@@ -122,7 +137,7 @@ final class WriteApartTests: XCTestCase {
         XCTAssertEqual(entry.syncState, .synced)
         XCTAssertFalse(store.context.hasChanges)
         XCTAssertTrue(store.context === store.mainContext)
-        XCTAssertEqual(heard, 0)
+        XCTAssertEqual(heard.withLock { $0 }, 0)
         store.willSave = nil
         XCTAssertTrue(try store.outboxOperations().isEmpty)
         XCTAssertTrue(try store.setFinished(true, for: entry), "the next try writes")

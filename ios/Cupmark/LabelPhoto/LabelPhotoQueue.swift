@@ -107,7 +107,7 @@ final class LabelPhotoQueue {
             // Each write below is a write apart on the photo found again by its local id
             // (`AccountStore.editQueuedLabelPhoto`): when its save fails, nothing of it is kept and
             // the photo stays as it is on disk.
-            try? store.editQueuedLabelPhoto(localID: id) { queued in
+            _ = try? store.editQueuedLabelPhoto(localID: id) { queued in
                 queued.attemptCount += 1
             }
 
@@ -144,20 +144,20 @@ final class LabelPhotoQueue {
                 finish(id, deleting: file)
             case .dailyLimitReached:
                 let next = now().addingTimeInterval(LabelPhotoQueue.limitWait)
-                try? store.editQueuedLabelPhoto(localID: id) { queued in
+                _ = try? store.editQueuedLabelPhoto(localID: id) { queued in
                     queued.jobData = jobData
                     queued.nextAttemptAt = next
                 }
             case .failed:
                 let current = now()
                 let jitterValue = jitter()
-                try? store.editQueuedLabelPhoto(localID: id) { queued in
+                _ = try? store.editQueuedLabelPhoto(localID: id) { queued in
                     queued.jobData = jobData
                     let wait = backoff.delay(afterAttempt: max(1, queued.attemptCount), jitter: jitterValue)
                     queued.nextAttemptAt = current.addingTimeInterval(wait)
                 }
             case .signInRequired:
-                try? store.editQueuedLabelPhoto(localID: id) { queued in
+                _ = try? store.editQueuedLabelPhoto(localID: id) { queued in
                     queued.jobData = jobData
                     // Not counted: nothing was refused.
                     queued.attemptCount = max(0, queued.attemptCount - 1)
@@ -181,7 +181,7 @@ final class LabelPhotoQueue {
 
     /// Removes the photo from the queue and deletes its file.
     private func finish(_ id: UUID, deleting file: URL) {
-        try? store.dropQueuedLabelPhoto(localID: id)
+        _ = try? store.dropQueuedLabelPhoto(localID: id)
         files.delete(file)
     }
 }

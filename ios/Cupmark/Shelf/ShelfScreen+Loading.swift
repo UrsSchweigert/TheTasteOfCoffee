@@ -46,12 +46,13 @@ extension ShelfScreen {
         }
         let pictures = store.catalogueSession.pictures(reading: client)
         let looks = store.catalogueSession.cardLooks(maker: .app(vision: store.packageVision))
+        let read: NewTodayLooks.ReadPicture = { id in
+            await pictures.data(for: id)
+        }
         await withTaskGroup(of: Void.self) { group in
             for imageID in Set(imageIDs.compactMap { $0 }) {
-                group.addTask { @MainActor in
-                    await looks.load(imageID) { id in
-                        await pictures.data(for: id)
-                    }
+                group.addTask {
+                    await looks.load(imageID, read: read)
                 }
             }
         }
