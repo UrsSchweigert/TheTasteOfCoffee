@@ -11418,7 +11418,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The owner note is updated, with the apply commands and the rollback.
 
 ### M14-T88 Highlight of the day: always three coffees, fill from earlier days when needed (owner, 2026-12-15)
-- status: todo
+- status: done (backend done 2026-12-15; the owner checks on dev that the Highlight shows three)
 - owner: backend-engineer (the list: `backend/src/coffeedb/daily.ts`, `highlight.ts`); ios-engineer only if the app needs a change
 - depends: none
 - implements: owner request of 2026-12-15: "there are only 2 highlights on my shelf today. Why? I want there to be three; go back in time if needed." Decided by: owner (the rule), lead (the design, ADR 0014; reads of items already stored, no new resource, no cost change).
