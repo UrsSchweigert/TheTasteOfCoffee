@@ -23241,6 +23241,42 @@
         }
       }
     },
+    "whats_new.r46.line1" : {
+      "comment" : "What's new, line 1 of release 46 (M19-T70 to M19-T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Innere von Startseite, Beutel- und Bewertungsansicht ist aufgeräumt, damit die App künftig leichter zu pflegen ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The inside of the Home, bag and rating screens is tidied up, so the app is easier to look after from now on."
+          }
+        }
+      }
+    },
+    "whats_new.r46.line2" : {
+      "comment" : "What's new, line 2 of release 46 (M19-T70 to M19-T73).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du siehst keinen Unterschied: alles sieht aus und funktioniert wie vorher."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will not see a difference: everything looks and works as before."
+          }
+        }
+      }
+    },
     "whats_new.r47.line1" : {
       "comment" : "What's new, line 1 of release 47 (M19-T74).",
       "extractionState" : "manual",

@@ -127,7 +127,8 @@ test('the bag-name input is used only by its own views, and those only by the tw
     .filter((rel) => rel.endsWith('.swift') && pattern.test(readFileSync(new URL(rel, root), 'utf8')))
     .sort();
   assert.deepEqual(users(/\bBagNameField\s*\(/), ['BagName/BagNameSection.swift', 'BagName/BagNameSheet.swift']);
-  assert.deepEqual(users(/\bBagName(Section|Sheet)\s*\(/), ['Lookup/OpenFoodFactsViews.swift', 'Shelf/ShelfEntryEditorScreen.swift']);
+  // M19-T72: the bag screen is split; its two uses are in `+Sections` (the section) and `+Top` (the sheet), same screen.
+  assert.deepEqual(users(/\bBagName(Section|Sheet)\s*\(/), ['Lookup/OpenFoodFactsViews.swift', 'Shelf/ShelfEntryEditorScreen+Sections.swift', 'Shelf/ShelfEntryEditorScreen+Top.swift']);
 });
 
 // ---- The register (M19-T20) ----

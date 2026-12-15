@@ -183,7 +183,8 @@ function iosCupmarkSources() {
 // ---- The title screen's iconography and brown on the brew-side screens (M2-T79c) ----
 
 test('the bag screen sets the bag as primary through the move path of the scene (M2-T78, ADR 0041, M2-T178)', () => {
-  const raw = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8');
+  // M19-T72: the bag screen is split over `ShelfEntryEditorScreen*.swift`.
+  const raw = ['', '+Sections', '+Top', '+Support'].map((part) => readFileSync(join(repoRoot, `ios/Cupmark/Shelf/ShelfEntryEditorScreen${part}.swift`), 'utf8')).join('\n');
   const screen = lexSwift(raw).masked;
   assert.doesNotMatch(screen, /orderSection/, 'the group Order in shelf is gone from the bag screen');
   assert.doesNotMatch(raw, /shelf-entry-move-up|shelf-entry-move-down|form-order/, 'its buttons are gone');
@@ -194,7 +195,8 @@ test('the bag screen sets the bag as primary through the move path of the scene 
   const model = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorModel.swift'), 'utf8')).masked;
   assert.match(model, /store\.moveShelfEntry\(entryID, to: 0\)/, 'the same write as the shelf\'s Set as primary');
   assert.match(model, /ShelfOrder\.place\(of: entryID/, 'the same rule as the tiles');
-  const carousel = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Home/HomeCarouselView.swift'), 'utf8')).masked;
+  // M19-T73: the carousel is split over `HomeCarouselView*.swift` and `HomeCarouselSupport.swift`.
+  const carousel = lexSwift(['HomeCarouselView', 'HomeCarouselView+Scene', 'HomeCarouselView+Tiles', 'HomeCarouselSupport'].map((name) => readFileSync(join(repoRoot, `ios/Cupmark/Home/${name}.swift`), 'utf8')).join('\n')).masked;
   assert.match(carousel, /ShelfOrder\.place\(of: id/, 'the tiles use the shared rule');
   assert.doesNotMatch(carousel, /\.contextMenu\b/, 'no long-press menu on the tiles: unreliable next to the drag (ADR 0041)');
   assert.match(carousel, /struct ShelfTileButtonStyle: PrimitiveButtonStyle/, 'only a real tap triggers a tile');
@@ -470,9 +472,9 @@ const ICON_DRAWING_FILES = new Set(['Theme/ThemeIcon.swift', 'Theme/ThemeArt.swi
 const BRAND_MARKS = ['BrandAppBean', 'BrandCoffeeDBMarkWhite', 'BrandSignature'];
 /** The files of the title screen and Settings, where an SF Symbol is drawn only as a chevron. */
 const SYSTEM_SYMBOL_FILES = [
-  'Home/HomeColumn.swift', 'Home/HomeLinkRow.swift', 'Home/YourWeekSection.swift', 'Shelf/ShelfScreen.swift',
+  'Home/HomeColumn.swift', 'Home/HomeLinkRow.swift', 'Home/YourWeekSection.swift', 'Shelf/ShelfScreen.swift', 'Shelf/ShelfScreen+Rows.swift', 'Shelf/ShelfScreen+Lifecycle.swift', 'Shelf/ShelfScreen+Loading.swift', 'Shelf/ShelfScreen+Destinations.swift',
   'Shelf/ExploreSection.swift', 'Shelf/NewTodaySection.swift', 'Subscription/SubscriptionSettingsSection.swift',
-  'Nearby/NearbyViews.swift', 'Home/HomeCarouselView.swift', 'Home/HomeViews.swift', 'Subscription/TrialBannerSection.swift',
+  'Nearby/NearbyViews.swift', 'Home/HomeCarouselView.swift', 'Home/HomeCarouselView+Scene.swift', 'Home/HomeCarouselView+Tiles.swift', 'Home/HomeViews.swift', 'Subscription/TrialBannerSection.swift',
 ];
 
 /** (a) Files that draw an icon or brand asset themselves: `Image(` or `Image(decorative:` with an `Icon*` or `Brand*` name. */

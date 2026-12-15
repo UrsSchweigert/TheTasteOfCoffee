@@ -11179,7 +11179,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Sync work runs in a background `@ModelActor`; the main actor only gets results through the store's observation; no `@MainActor` on the engine or puller (script check); a test with a slow stub proves the main actor is free while a pull runs (the main-thread watchdog test of the repo, or a clock test); no Swift concurrency warning; sync tests, unit tests and smoke set pass.
 
 ### M19-T70 iOS: split `ShelfScreen`
-- status: todo
+- status: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46)
 - owner: ios-engineer
 - batch: q-views-1 (T70 to T73), one Mac run
 - depends: M19-T15
@@ -11188,7 +11188,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The file is split into small views and a model for the screen's state; no file over 500 lines; no visible change: snapshot or UI tests of the Shelf and Home pass without edits and a `ShelfScreen` unit test pins the state transitions that moved; accessibility ids unchanged.
 
 ### M19-T71 iOS: split `RatingScreen`
-- status: todo
+- status: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46)
 - owner: ios-engineer
 - batch: q-views-1
 - depends: none
@@ -11197,7 +11197,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same rules as M19-T70; rating results are unchanged for a table of recorded inputs (unit test).
 
 ### M19-T72 iOS: split `ShelfEntryEditorScreen`
-- status: todo
+- status: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46)
 - owner: ios-engineer
 - batch: q-views-1
 - depends: none
@@ -11206,7 +11206,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same rules as M19-T70; the editor's saves are unchanged for a table of recorded inputs; typed text stays only where invariant 1 allows (`scripts/check-no-free-text.sh` passes).
 
 ### M19-T73 iOS: split `HomeCarouselView` and `Theme.swift`
-- status: todo
+- status: needs-mac-verification (split done and verified by the batch's Mac run, see the pull request; What's new release 46)
 - owner: ios-engineer
 - batch: q-views-1
 - depends: M19-T14
@@ -11439,3 +11439,12 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Split off M19-T68 after the review of M19-T67: once every writer runs apart (M19-T68 for the screens, fixtures and label photo queue, M19-T69 for the Puller and the engine), nothing needs the hand-built rollback.
   - `AccountStore+Write.swift` loses the manual restore helpers, and every restore list (`SavedValuesRestorable` and its `restoredProperties` on every model type, also those in `PrivateNoteModel.swift`, `BagTextModel.swift`, `LocalOnlyMarkModel.swift`, `SyncCursorModel.swift`) is deleted; a check (script test) fails if a `restore`-style attribute copy is added again; the file is under 400 lines; all store, sync and UI smoke tests pass.
   - An ADR 0025 note records the write-apart approach (the throwaway context, the main context's follow: refetch, deletes found by fetch before the save, the to-one relink after the deletes, a failed follow reported); the ADR text is written in this task.
+
+### M19-T94 iOS: move ShelfScreen's state into an observable model
+- status: todo
+- owner: ios-engineer
+- batch: alone (screen state; needs the full UI suite)
+- depends: M19-T70
+- implements: follow-up of the M19-T70 review (the split kept the screen's `@State` on the view and moved only the pure rules into `ShelfScreenLogic`)
+- acceptance:
+  - The Shelf screen's `@State` (load gate, reload coalescer, primary hold, reveal and highlight state) lives in one `@Observable` model with unit tests of its transitions; no visible change; the full UI suite (`scripts/local-check.sh --ui-full`) passes, because view identity and update timing can change.
