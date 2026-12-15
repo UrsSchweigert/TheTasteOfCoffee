@@ -23,7 +23,7 @@ deleted the PNGs. To change an icon: edit `src/icons.mjs`, run `node art/icons/b
 - `svg/`: the exported files, one per icon, named like the image set (`IconBean.svg`). Never edit by hand.
 - `reference/old/`: the current PNGs at 96 px, for the sheet's "old icon" column. They stay until part 2 is merged: the sheet cannot be rebuilt without them, and the owner may ask for a new sheet after changes. After part 2 this folder is deleted and the sheet is frozen.
 - `reference/sf/`: the SF Symbols that stay, rendered at 96 px, for the sheet only. They are never copied into the asset catalogue (the app draws them with `Image(systemName:)`).
-- `check-icons.mjs`: the rules as a check. `node art/icons/check-icons.mjs` checks every `svg/*.svg` and exits 1 on a problem; `scripts/ios-scripts.test.mjs` runs it.
+- `check-icons.mjs`: the rules as a check. `node art/icons/check-icons.mjs` checks every `svg/*.svg` and exits 1 on a problem; `scripts/ios-art-icons.test.mjs` runs it.
 
 ## How to export and preview
 
