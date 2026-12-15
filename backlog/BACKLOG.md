@@ -11215,7 +11215,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same rules as M19-T70; `Theme.swift` is split by topic (colours, type, buttons, spacing); colour constants and the contrast tests are unchanged.
 
 ### M19-T74 iOS: split `SyncEngine.swift`
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - batch: q-views-2 (alone: sync)
 - depends: M19-T69

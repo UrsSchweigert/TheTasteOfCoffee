@@ -23276,6 +23276,42 @@
           }
         }
       }
+    },
+    "whats_new.r47.line1" : {
+      "comment" : "What's new, line 1 of release 47 (M19-T74).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Im Hintergrund ist der Teil, der deine Änderungen an dein Konto sendet, in kleinere Stücke aufgeteilt, damit er leichter richtig bleibt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behind the scenes, the part that sends your changes to your account is split into smaller pieces, so it is easier to keep right."
+          }
+        }
+      }
+    },
+    "whats_new.r47.line2" : {
+      "comment" : "What's new, line 2 of release 47 (M19-T74).",
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für dich ändert sich nichts: Deine Kaffees, Beutel und Brühungen werden wie bisher gesendet und abgeholt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing changes for you: your coffees, bags and brews are sent and fetched as before."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
