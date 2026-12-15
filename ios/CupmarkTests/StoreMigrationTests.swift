@@ -792,6 +792,48 @@ final class StoreMigrationTests: XCTestCase {
         XCTAssertNil(try reopened.localOnlyMark(for: entryID))
     }
 
+    /// Version 12 to 13 (M19-T61, M19-T64, ADR 0101) adds the outbox's idempotency key and the sync cursor: a store
+    /// written with version 12 opens with the current schema, keeps its items and its outbox (no key yet), has no
+    /// cursor, and a key and a cursor given then stay.
+    func testAVersion12StoreOpensWithVersion13WithoutKeysOrCursors() throws {
+        let folder = directory
+        let account = AccountID(subject: AuthFixtures.subject)
+        let recipeID = UUID()
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        try writeOldStore(Schema(versionedSchema: CupmarkSchemaV12.self), account: account) { context in
+            let recipe = CupmarkSchemaV11.StoredRecipe(localID: recipeID, methodID: try StoreFixtures.first(Vocabulary.Method.self).rawValue)
+            context.insert(recipe)
+            let operation = CupmarkSchemaV1.OutboxOperation(sequence: 1, resourceRaw: "recipe", actionRaw: "create", localID: recipeID)
+            operation.sentWithoutAnswer = true
+            operation.sentBody = Data("{}".utf8)
+            context.insert(operation)
+        }
+
+        do {
+            let store = try AccountStore.open(for: account, in: folder)
+
+            XCTAssertNotNil(try store.recipe(localID: recipeID))
+            let operation = try XCTUnwrap(try store.outboxOperations().first)
+            XCTAssertEqual(operation.sequence, 1)
+            XCTAssertTrue(operation.sentWithoutAnswer)
+            XCTAssertEqual(operation.sentBody, Data("{}".utf8))
+            XCTAssertNil(operation.idempotencyKey, "an older build sent no key")
+            for list in SyncList.allCases {
+                XCTAssertNil(try store.syncCursor(for: list), "the first pull after the update is a full one")
+            }
+
+            operation.idempotencyKey = "0b8e0f8a-1c2d-4e3f-8a9b-0c1d2e3f4a5b"
+            try store.stageSyncCursor("c7xbrews", fullPullAt: start, for: .brews)
+            try store.save()
+        }
+
+        let reopened = try AccountStore.open(for: account, in: folder)
+        XCTAssertEqual(try reopened.outboxOperations().first?.idempotencyKey, "0b8e0f8a-1c2d-4e3f-8a9b-0c1d2e3f4a5b")
+        XCTAssertEqual(try reopened.syncCursor(for: .brews)?.cursor, "c7xbrews")
+        XCTAssertEqual(try reopened.syncCursor(for: .brews)?.fullPullAt, start)
+        XCTAssertNil(try reopened.syncCursor(for: .shelf))
+    }
+
     func testAVersion2StoreOpensAgainWithItsQueuedPhotos() throws {
         let folder = directory
         let account = AccountID(subject: AuthFixtures.subject)

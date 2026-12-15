@@ -196,3 +196,9 @@ The pull no longer re-reads cached catalogue beans, which fewer requests then re
 - **The one refresh.** The read when a saved coffee is shown (bag screen, ADR 0067 Addendum M7-T16) refreshes the kept name and holds the roaster for the session.
 - **Consequence.** A cached catalogue bean whose coffee was renamed at CoffeeDB, verified or not, keeps its old kept name in the shelf list until its bag screen is opened.
 - Sync stays idempotent and the outbox is untouched.
+
+## Addendum (M19-T61, M19-T64, ios-engineer under the lead's delegation, ADR 0014 and ADR 0101; no cloud cost)
+
+- **Ambiguous creates use the idempotency key.** The check above (list the resource, adopt a matching item) is replaced. Every create from the outbox sends an `Idempotency-Key` (ADR 0101), a UUID made when the create is first sent and saved on the operation before the request leaves. A create that still has `sentWithoutAnswer` is sent again with the same key and the body it sent then (`sentBody`); the server answers the first result (200) or creates it now (201). An edit made meanwhile is the update queued behind the create, as before. A 409 on a shelf entry, brew or recipe create parks it. A create an older build left without an answer has no key and goes out with a new one; that is the only case left in which a lost answer can make a duplicate.
+- **Incremental pull.** The pull reads each list with its change cursor (ADR 0101) and removes the ids the server lists as deleted, under the same keep rules as the full pull (pending items, shelf entries that local brews name). A list is read in full without a cursor, once a day, and after `full_resync` or a refused cursor. The cursors live in the account's store and are removed when the account is left. Details: docs/05, the paragraph "App (M19-T61, M19-T64)".
+- Sync stays idempotent: a change that arrives twice is upserted by id, and a repeated create is answered by its key.

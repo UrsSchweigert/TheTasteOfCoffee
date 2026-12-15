@@ -449,11 +449,11 @@ final class ShelfFinishedTests: XCTestCase {
         }
     }
 
-    // MARK: - Adoption after an unanswered create (ADR 0025)
+    // MARK: - A create repeated after a lost answer (ADR 0025, M19-T64)
 
-    /// The create was stored on the server and its answer lost. The body sent said
-    /// `finished: false`, and the server stored that: the check finds it and adopts it.
-    func testAnUnansweredCreateWithAnExplicitFalseIsAdopted() async throws {
+    /// The create was stored on the server and its answer lost. The repeat carries the same `Idempotency-Key` and the
+    /// same body (`finished: false`), so the server answers the first entry and stores no second one.
+    func testAnUnansweredCreateIsAnsweredByItsKeyAndNotStoredTwice() async throws {
         let harness = try makeHarness()
         let bean = try syncedBean(harness)
         let backend = harness.server.backend
@@ -477,44 +477,25 @@ final class ShelfFinishedTests: XCTestCase {
         let second = await harness.engine.drain()
 
         XCTAssertEqual(second, .idle)
-        XCTAssertEqual(harness.server.log, ["POST /shelf", "GET /shelf"])
+        XCTAssertEqual(harness.server.log, ["POST /shelf", "POST /shelf"])
+        let keys = harness.server.requests.map { request in request.header("Idempotency-Key") }
+        XCTAssertEqual(Set(keys).count, 1)
+        XCTAssertEqual(try harness.server.requests.map { request in try sentFinished(request) }, [false, false])
         XCTAssertEqual(backend.shelfEntries.count, 1)
         XCTAssertEqual(entry.serverID, id(1))
         XCTAssertEqual(entry.syncState, .synced)
-    }
-
-    /// The server's entry has no `finished` (the send that made it came from an older build,
-    /// whose body is the operation's `sentBody`, or a server left it out) and the body the
-    /// device has says `false`: the same entry, adopted, not sent twice.
-    func testAnUnansweredCreateIsAdoptedWhenTheServerValueIsAbsent() async throws {
-        let harness = try makeHarness()
-        let bean = try syncedBean(harness)
-        let entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
-        try harness.store.addShelfEntry(entry, bean: bean)
-        harness.server.backend.seed(shelfEntry: id(980), try shelfValues(beanID: id(901)))
-        let operation = try XCTUnwrap(try harness.store.nextOutboxOperation())
-        operation.sentWithoutAnswer = true
-        try harness.store.save()
-
-        let result = await harness.engine.drain()
-
-        XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["GET /shelf"])
-        XCTAssertEqual(entry.serverID, id(980))
-        XCTAssertEqual(entry.syncState, .synced)
         XCTAssertFalse(entry.finished)
-        XCTAssertEqual(harness.server.backend.shelfEntries.count, 1)
     }
 
-    /// The same with an older build's sent body (no `finished`) kept on the operation, and the
-    /// server's copy of it: both absent, matched.
-    func testAnUnansweredCreateWhoseSentBodyHasNoFinishedIsAdopted() async throws {
+    /// An older build's body (no `finished`) kept on the operation is what goes out again, unchanged, so the server
+    /// compares the same body; the entry reads as not finished.
+    func testARepeatSendsAnOlderBuildsBodyAsItWas() async throws {
         let harness = try makeHarness()
         let bean = try syncedBean(harness)
         let entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
         try harness.store.addShelfEntry(entry, bean: bean)
-        let oldBody = try shelfValues(beanID: id(901))
-        harness.server.backend.seed(shelfEntry: id(980), oldBody)
+        var oldBody = try shelfValues(beanID: id(901))
+        oldBody.finished = nil
         let operation = try XCTUnwrap(try harness.store.nextOutboxOperation())
         operation.sentWithoutAnswer = true
         operation.sentBody = try JSONEncoder().encode(oldBody)
@@ -525,29 +506,11 @@ final class ShelfFinishedTests: XCTestCase {
         let result = await harness.engine.drain()
 
         XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["GET /shelf"])
-        XCTAssertEqual(entry.serverID, id(980))
-    }
-
-    /// A server entry that differs only in `finished: true` was not made by a send that said
-    /// `false`: it is not adopted, and the create goes out.
-    func testAnUnansweredCreateIsNotMatchedToAFinishedServerEntry() async throws {
-        let harness = try makeHarness()
-        let bean = try syncedBean(harness)
-        let entry = StoredShelfEntry(try shelfValues(beanID: id(901)))
-        try harness.store.addShelfEntry(entry, bean: bean)
-        harness.server.backend.seed(shelfEntry: id(980), try shelfValues(beanID: id(901), finished: true))
-        let operation = try XCTUnwrap(try harness.store.nextOutboxOperation())
-        operation.sentWithoutAnswer = true
-        try harness.store.save()
-
-        let result = await harness.engine.drain()
-
-        XCTAssertEqual(result, .idle)
-        XCTAssertEqual(harness.server.log, ["GET /shelf", "POST /shelf"])
+        XCTAssertEqual(harness.server.log, ["POST /shelf"])
+        XCTAssertNil(try sentFinished(harness.server.requests.last))
         XCTAssertEqual(entry.serverID, id(1))
-        XCTAssertEqual(try sentFinished(harness.server.requests.last), false)
-        XCTAssertEqual(harness.server.backend.shelfEntries.count, 2)
+        XCTAssertFalse(entry.finished)
+        XCTAssertEqual(harness.server.backend.shelfEntries.count, 1)
     }
 
     /// Counts POSTs across threads.

@@ -27,6 +27,9 @@ struct PullReport: Equatable, Sendable {
     /// (the answer to a posted subscription transaction) does not overwrite it.
     var profileRequestedAt: Date?
 
+    /// The lists (`SyncList`) read with their change cursor, only what changed (M19-T61); the others were read in full.
+    var incrementalLists: Set<SyncList> = []
+
     /// Everything the pull left out. A later screen shows a note when this is above 0.
     var skippedItems: Int { undecodableItems + unresolvedItems }
 }
@@ -35,6 +38,17 @@ struct PullReport: Equatable, Sendable {
 /// so a new device ends with a full copy and an edit or delete made on another device shows
 /// here.
 ///
+/// - Each list is read with its change cursor when it has one (M19-T61, ADR 0101): `updated_since`
+///   brings only what changed since and the ids deleted since. A list is read in full (no
+///   `updated_since`) when it has no stored cursor (first start, after a sign-out or another
+///   account, an older server that sends none), when its last full read is a day old or more
+///   (`fullPullInterval`; an incremental read carries no curator's publish, `curated_revision`,
+///   ADR 0069 point 7), and, in the same pull, when the server answers `full_resync` or 400 to the
+///   cursor. The answer's `sync_cursor` is stored with the merge, in the same save; a list whose
+///   pull left an item out (it did not decode, or its bean or shelf entry could not be had) keeps
+///   no cursor, so its next read is a full one that tries those items again, as before.
+/// - A change can arrive twice (the server's cursor overlaps by two minutes): items are upserted by
+///   id, so a repeat changes nothing.
 /// - It fetches, to the last page, `GET /shelf`, `/brews` and `/recipes`, then `GET /profile`,
 ///   then `GET /beans/{bean_id}` for every shelf bean that is not cached, for every cached
 ///   one that is not verified yet. A cached bean from a catalogue coffee is never read again by
@@ -45,9 +59,10 @@ struct PullReport: Equatable, Sendable {
 ///   the main actor and saves once. A failed request writes nothing.
 /// - The merge, per item:
 ///   - a server item with no local item is inserted as synced;
-///   - a synced local item the server no longer has is removed. Not when the list had an item
-///     that did not decode (it may be that one), and not a shelf entry that still has brews on
-///     the device;
+///   - a synced local item the server no longer has is removed: after a full read, one the list
+///     does not hold (not when the list had an item that did not decode: it may be that one);
+///     after an incremental read, one whose id is in `deleted_ids` (an id the device does not hold
+///     is ignored). Never a shelf entry that still has brews on the device;
 ///   - an item with any operation in the outbox (pending or parked), or not synced, keeps its
 ///     local values until the operation is answered;
 ///   - any other local item takes the server's values.
@@ -71,18 +86,30 @@ final class Puller {
         case cancelled
     }
 
+    /// A list is read in full again once its last full read is this old (a day, ADR 0101): an incremental read does
+    /// not carry a curator's publish or unpublish, so a curated change reaches the device within a day.
+    nonisolated static let fullPullInterval: TimeInterval = 24 * 60 * 60
+
     let store: AccountStore
     private let client: APIClient
     /// Asked before every request and before the merge; false ends the pull unwritten.
     private let isCurrentAccount: @Sendable () async -> Bool
+    /// The device's clock, for the age of the last full read.
+    private let now: @Sendable () -> Date
 
-    init(store: AccountStore, client: APIClient, isCurrentAccount: @escaping @Sendable () async -> Bool = { true }) {
+    init(
+        store: AccountStore,
+        client: APIClient,
+        isCurrentAccount: @escaping @Sendable () async -> Bool = { true },
+        now: @escaping @Sendable () -> Date = { Date() }
+    ) {
         self.store = store
         self.client = client
         self.isCurrentAccount = isCurrentAccount
+        self.now = now
     }
 
-    /// One full pull and merge.
+    /// One pull and merge: each list in full or with its change cursor (M19-T61).
     func pull() async -> Result {
         let fetched: Fetched
         do {
@@ -123,10 +150,23 @@ final class Puller {
         case failed(APIError)
     }
 
+    /// One list as read: every item (`incremental` false) or only the changes since the stored cursor.
+    private struct ListRead<Item: Sendable> {
+        var pages: AllPages<Item>
+        var incremental: Bool
+        /// When the read started; stored as the list's last full read when it was a full one.
+        var startedAt: Date
+
+        var items: [Item] { pages.items }
+        var undecodableItems: [API.UndecodableItem] { pages.undecodableItems }
+        /// The ids deleted since the cursor (incremental reads only).
+        var deletedIDs: Set<String> { incremental ? Set(pages.deletedIDs) : [] }
+    }
+
     private struct Fetched {
-        var shelf: AllPages<API.ShelfEntry>
-        var brews: AllPages<API.Brew>
-        var recipes: AllPages<API.Recipe>
+        var shelf: ListRead<API.ShelfEntry>
+        var brews: ListRead<API.Brew>
+        var recipes: ListRead<API.Recipe>
         var profile: API.Profile?
         /// False when `GET /profile` answered 404.
         var profileFound: Bool
@@ -139,9 +179,9 @@ final class Puller {
     }
 
     private func fetch() async throws -> Fetched {
-        let shelf = try await call { try await self.client.allShelfEntries() }
-        let brews = try await call { try await self.client.allBrews() }
-        let recipes = try await call { try await self.client.allRecipes() }
+        let shelf = try await read(.shelf) { since in try await self.client.allShelfEntries(updatedSince: since) }
+        let brews = try await read(.brews) { since in try await self.client.allBrews(updatedSince: since) }
+        let recipes = try await read(.recipes) { since in try await self.client.allRecipes(updatedSince: since) }
 
         var undecodable = 0
         var profile: API.Profile?
@@ -192,6 +232,52 @@ final class Puller {
             beans: beans,
             undecodableItems: undecodable
         )
+    }
+
+    /// The stored cursor of `list` to send as `updated_since`, nil for a full read: none stored, one that breaks the
+    /// pattern, or a last full read a day old or more (or in the future: the clock was set back).
+    private func cursorToSend(for list: SyncList) throws -> API.SyncCursor? {
+        let record: StoredSyncCursor?
+        do {
+            record = try store.syncCursor(for: list)
+        } catch {
+            throw Stop.store
+        }
+        guard let record, APIClient.isValidCursor(record.cursor) else {
+            return nil
+        }
+        let age = now().timeIntervalSince(record.fullPullAt)
+        guard age >= 0, age < Puller.fullPullInterval else {
+            return nil
+        }
+        return record.cursor
+    }
+
+    /// Reads one list: with its cursor when it has a usable one, else in full. `full_resync`, or a 400 to the cursor
+    /// (the server no longer accepts it, for example after a key rotation), reads it again in full in the same pull.
+    private func read<Item: Sendable>(
+        _ list: SyncList,
+        _ fetch: @escaping (API.SyncCursor?) async throws -> AllPages<Item>
+    ) async throws -> ListRead<Item> {
+        if let since = try cursorToSend(for: list) {
+            let startedAt = now()
+            do {
+                let pages = try await call { try await fetch(since) }
+                if !pages.fullResync {
+                    return ListRead(pages: pages, incremental: true, startedAt: startedAt)
+                }
+            } catch Stop.failed(.badRequest) {
+                // The cursor is not accepted: read the list in full below.
+            }
+        }
+        let startedAt = now()
+        var pages = try await call { try await fetch(nil) }
+        // `full_resync` answers only a read with a cursor; a server that sends it here breaks the contract.
+        if pages.fullResync {
+            throw Stop.failed(.invalidResponse)
+        }
+        pages.deletedIDs = []
+        return ListRead(pages: pages, incremental: false, startedAt: startedAt)
     }
 
     /// The beans of the server's and the device's shelf entries that are not cached, or are
@@ -247,7 +333,10 @@ final class Puller {
     // MARK: - Merge
 
     /// Writes the fetched state into the store and saves once. Runs without a suspension, so
-    /// no local write can land between reading the store and saving it.
+    /// no local write can land between reading the store and saving it. After an incremental
+    /// read only the local items whose server id the answer names are fetched (and the shelf
+    /// entries the changed brews name, and the beans of the changed shelf entries); after a full
+    /// read every local item is, as the removal of items the list no longer holds needs them all.
     private func merge(_ fetched: Fetched) throws -> PullReport {
         let context = store.context
         var report = PullReport()
@@ -255,6 +344,15 @@ final class Puller {
             + fetched.brews.undecodableItems.count
             + fetched.recipes.undecodableItems.count
             + fetched.undecodableItems
+        if fetched.shelf.incremental {
+            report.incrementalLists.insert(.shelf)
+        }
+        if fetched.brews.incremental {
+            report.incrementalLists.insert(.brews)
+        }
+        if fetched.recipes.incremental {
+            report.incrementalLists.insert(.recipes)
+        }
 
         // Every item with an operation in the outbox, parked ones included: those keep their
         // local values until the operation is answered (or the user discards it, M2-T18).
@@ -263,9 +361,22 @@ final class Puller {
             item.syncState != .synced || queued.contains(item.localID)
         }
 
+        // What the local side of the merge reads: nil is every local item.
+        let serverEntryIDs = Set(fetched.shelf.items.map(\.shelfEntryId))
+        let serverBrewIDs = Set(fetched.brews.items.map(\.brewId))
+        let serverRecipeIDs = Set(fetched.recipes.items.map(\.recipeId))
+        let entryScope: Set<String>? = fetched.shelf.incremental && fetched.brews.incremental
+            ? serverEntryIDs.union(fetched.shelf.deletedIDs).union(fetched.brews.items.map(\.values.shelfEntryId))
+            : nil
+        let brewScope: Set<String>? = fetched.brews.incremental ? serverBrewIDs.union(fetched.brews.deletedIDs) : nil
+        let recipeScope: Set<String>? = fetched.recipes.incremental ? serverRecipeIDs.union(fetched.recipes.deletedIDs) : nil
+        let beanScope: Set<String>? = fetched.shelf.incremental
+            ? Set(fetched.shelf.items.map(\.values.beanId)).union(fetched.beans.keys)
+            : nil
+
         // Beans: a cache of the catalogue, never removed here.
         var beans: [String: StoredBean] = [:]
-        for bean in try context.fetch(FetchDescriptor<StoredBean>()) {
+        for bean in try store.beans(serverIDs: beanScope) {
             if let id = bean.serverID, beans[id] == nil {
                 beans[id] = bean
             }
@@ -286,16 +397,14 @@ final class Puller {
         }
 
         // Shelf entries.
-        let localEntries = try context.fetch(FetchDescriptor<StoredShelfEntry>())
+        let localEntries = try store.shelfEntries(serverIDs: entryScope)
         var entries: [String: StoredShelfEntry] = [:]
         for entry in localEntries {
             if let id = entry.serverID, entries[id] == nil {
                 entries[id] = entry
             }
         }
-        var serverEntryIDs = Set<String>()
         for server in fetched.shelf.items {
-            serverEntryIDs.insert(server.shelfEntryId)
             let bean = beans[server.values.beanId]
             if let local = entries[server.shelfEntryId] {
                 if isPending(local) {
@@ -328,18 +437,17 @@ final class Puller {
                 report.inserted += 1
             }
         }
+        let unresolvedAfterShelf = report.unresolvedItems
 
         // Brews.
-        let localBrews = try context.fetch(FetchDescriptor<StoredBrew>())
+        let localBrews = try store.brews(serverIDs: brewScope)
         var brews: [String: StoredBrew] = [:]
         for brew in localBrews {
             if let id = brew.serverID, brews[id] == nil {
                 brews[id] = brew
             }
         }
-        var serverBrewIDs = Set<String>()
         for server in fetched.brews.items {
-            serverBrewIDs.insert(server.brewId)
             let entry = entries[server.values.shelfEntryId]
             if let local = brews[server.brewId] {
                 if isPending(local) {
@@ -375,8 +483,18 @@ final class Puller {
                 report.inserted += 1
             }
         }
+        let unresolvedBrews = report.unresolvedItems - unresolvedAfterShelf
         var removedBrews = Set<UUID>()
-        if fetched.brews.undecodableItems.isEmpty {
+        if fetched.brews.incremental {
+            for id in fetched.brews.deletedIDs.subtracting(serverBrewIDs).sorted() {
+                guard let local = brews[id], !isPending(local) else {
+                    continue
+                }
+                removedBrews.insert(local.localID)
+                try store.deleteFromDevice(local)
+                report.removed += 1
+            }
+        } else if fetched.brews.undecodableItems.isEmpty {
             for local in localBrews where isGone(local, from: serverBrewIDs) && !isPending(local) {
                 removedBrews.insert(local.localID)
                 // With its photos (M2-T42), whose files go after the save, and what else is the
@@ -388,20 +506,21 @@ final class Puller {
 
         // A shelf entry goes only once no brew on the device names it any more, so a brew
         // that is still waiting to be sent is never left without its entry.
-        if fetched.shelf.undecodableItems.isEmpty {
-            var entriesWithBrews = Set<UUID>()
-            for brew in brews.values where !removedBrews.contains(brew.localID) {
-                if let entryID = brew.shelfEntry?.localID {
-                    entriesWithBrews.insert(entryID)
-                }
+        if fetched.shelf.incremental || fetched.shelf.undecodableItems.isEmpty {
+            let candidates: [StoredShelfEntry]
+            if fetched.shelf.incremental {
+                candidates = fetched.shelf.deletedIDs.subtracting(serverEntryIDs).sorted().compactMap { id in entries[id] }
+            } else {
+                candidates = localEntries.filter { local in isGone(local, from: serverEntryIDs) }
             }
-            for brew in localBrews where brew.serverID == nil && !removedBrews.contains(brew.localID) {
-                if let entryID = brew.shelfEntry?.localID {
-                    entriesWithBrews.insert(entryID)
-                }
-            }
-            for local in localEntries where isGone(local, from: serverEntryIDs) && !isPending(local) {
-                if entriesWithBrews.contains(local.localID) {
+            let entriesWithBrews = fetched.brews.incremental
+                ? nil
+                : Puller.entriesWithBrews(brews: Array(brews.values), localBrews: localBrews, removed: removedBrews)
+            for local in candidates where !isPending(local) {
+                let hasBrews = entriesWithBrews?.contains(local.localID)
+                    // Only some brews were read: the relationship names every brew of the entry.
+                    ?? local.brews.contains { brew in !removedBrews.contains(brew.localID) }
+                if hasBrews {
                     continue
                 }
                 // Through the store, which takes the bag's own label photo with it after the save (M2-T129).
@@ -411,16 +530,14 @@ final class Puller {
         }
 
         // Recipes.
-        let localRecipes = try context.fetch(FetchDescriptor<StoredRecipe>())
+        let localRecipes = try store.recipes(serverIDs: recipeScope)
         var recipes: [String: StoredRecipe] = [:]
         for recipe in localRecipes {
             if let id = recipe.serverID, recipes[id] == nil {
                 recipes[id] = recipe
             }
         }
-        var serverRecipeIDs = Set<String>()
         for server in fetched.recipes.items {
-            serverRecipeIDs.insert(server.recipeId)
             if let local = recipes[server.recipeId] {
                 if isPending(local) {
                     report.keptPending += 1
@@ -438,7 +555,15 @@ final class Puller {
                 report.inserted += 1
             }
         }
-        if fetched.recipes.undecodableItems.isEmpty {
+        if fetched.recipes.incremental {
+            for id in fetched.recipes.deletedIDs.subtracting(serverRecipeIDs).sorted() {
+                guard let local = recipes[id], !isPending(local) else {
+                    continue
+                }
+                try store.deleteFromDevice(local)
+                report.removed += 1
+            }
+        } else if fetched.recipes.undecodableItems.isEmpty {
             for local in localRecipes where isGone(local, from: serverRecipeIDs) && !isPending(local) {
                 // Through the store, which removes what is the device's own with it (M4-T19).
                 try store.deleteFromDevice(local)
@@ -468,10 +593,40 @@ final class Puller {
             }
         }
 
+        // The change cursors (M19-T61), in the same save as the data they stand for. A list that left an item out
+        // keeps none, so its next read is a full one that tries the item again.
+        try stageCursor(fetched.shelf, list: .shelf, complete: fetched.shelf.undecodableItems.isEmpty && unresolvedAfterShelf == 0)
+        try stageCursor(fetched.brews, list: .brews, complete: fetched.brews.undecodableItems.isEmpty && unresolvedBrews == 0)
+        try stageCursor(fetched.recipes, list: .recipes, complete: fetched.recipes.undecodableItems.isEmpty)
+
         if context.hasChanges {
             try store.save()
         }
         return report
+    }
+
+    /// Stores the list's new cursor, or removes it when the server sent none (an older server) or the read left an
+    /// item out. A full read also stores when it started.
+    private func stageCursor<Item>(_ read: ListRead<Item>, list: SyncList, complete: Bool) throws {
+        let cursor = complete ? read.pages.syncCursor : nil
+        try store.stageSyncCursor(cursor, fullPullAt: read.incremental ? nil : read.startedAt, for: list)
+    }
+
+    /// The local ids of the shelf entries a brew on the device names, after a full read of the brews: every brew with
+    /// a server id (`brews`) and every brew without one, less the ones the merge removed.
+    private static func entriesWithBrews(brews: [StoredBrew], localBrews: [StoredBrew], removed: Set<UUID>) -> Set<UUID> {
+        var result = Set<UUID>()
+        for brew in brews where !removed.contains(brew.localID) {
+            if let entryID = brew.shelfEntry?.localID {
+                result.insert(entryID)
+            }
+        }
+        for brew in localBrews where brew.serverID == nil && !removed.contains(brew.localID) {
+            if let entryID = brew.shelfEntry?.localID {
+                result.insert(entryID)
+            }
+        }
+        return result
     }
 
     /// Whether a local brew already has the server's values. The order of `flavour_notes`

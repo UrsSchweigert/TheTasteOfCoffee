@@ -53,6 +53,24 @@ final class FakeSyncBackend: @unchecked Sendable {
     /// 404, and a bean read answers the kept coffee without the roaster.
     private var catalogueCoffees: [String: (coffee: API.BeanCatalogueCoffee, roaster: API.Roaster?)] = [:]
     private var catalogueOff = false
+    /// The change cursor (M19-T61, ADR 0101): off is a server before contract 0.41.0 (no `sync_cursor`, and a 400 for
+    /// `updated_since`, which it does not know). Every change is counted either way.
+    private var servesChangeCursor = false
+    /// A counter that goes up with every change of a shelf entry, brew or recipe.
+    private var revision = 0
+    /// The revision of the last change of each item, by `<list>/<id>`.
+    private var changedAt: [String: Int] = [:]
+    /// The deletions, in order: list, id, revision.
+    private var deletions: [(list: String, id: String, revision: Int)] = []
+    /// Cursors of a revision below this answer `full_resync` (the deletion log does not reach back).
+    private var oldestCursorRevision = 0
+    /// How many revisions an incremental answer reaches back before its cursor (the real server: 2 minutes), so a
+    /// change can arrive twice.
+    private var cursorOverlap = 0
+    /// The `Idempotency-Key`s of the creates (M19-T64), by `<list>/<key>`: the canonical body and the id made.
+    private var idempotencyKeys: [String: (body: Data, id: String)] = [:]
+    /// False: the server ignores the header, as one before contract 0.41.0.
+    private var honoursIdempotencyKey = true
     /// The pick lists (M7-T27): the countries, the roasters by country id, the listed coffees by roaster id.
     private var roasterCountries: [API.RoasterCountry] = []
     private var roastersByCountry: [String: [API.RoasterSummary]] = [:]
@@ -60,6 +78,26 @@ final class FakeSyncBackend: @unchecked Sendable {
 
     func setOverride(_ override: Override?) {
         lock.withLock { self.override = override }
+    }
+
+    /// Makes the fake answer like a server of contract 0.41.0 (true) or an older one (false, the default).
+    func setServesChangeCursor(_ serves: Bool) {
+        lock.withLock { servesChangeCursor = serves }
+    }
+
+    /// Cursors made before now answer `full_resync` from here on.
+    func expireChangeCursors() {
+        lock.withLock { oldestCursorRevision = revision + 1 }
+    }
+
+    /// An incremental answer reaches back `revisions` changes before its cursor.
+    func setCursorOverlap(_ revisions: Int) {
+        lock.withLock { cursorOverlap = revisions }
+    }
+
+    /// False: the server ignores `Idempotency-Key`, as one before contract 0.41.0.
+    func setHonoursIdempotencyKey(_ honours: Bool) {
+        lock.withLock { honoursIdempotencyKey = honours }
     }
 
     /// Makes the fake answer like a server without ADR 0064 (the 409 of D14).
@@ -86,15 +124,30 @@ final class FakeSyncBackend: @unchecked Sendable {
     }
 
     func seed(shelfEntry id: String, _ values: API.ShelfEntryInput) {
+        lock.withLock {
+            shelf[id] = values
+            changed("shelf", id)
+        }
+    }
+
+    /// Changes a shelf entry without counting it as a change, so an incremental answer does not carry it: as a
+    /// curator's publish, which changes what a full read joins to the entry (ADR 0101).
+    func seedQuietly(shelfEntry id: String, _ values: API.ShelfEntryInput) {
         lock.withLock { shelf[id] = values }
     }
 
     func seed(brew id: String, _ values: API.BrewInput) {
-        lock.withLock { brews[id] = values }
+        lock.withLock {
+            brews[id] = values
+            changed("brews", id)
+        }
     }
 
     func seed(recipe id: String, _ values: API.RecipeInput) {
-        lock.withLock { recipes[id] = values }
+        lock.withLock {
+            recipes[id] = values
+            changed("recipes", id)
+        }
     }
 
     func seed(profile values: API.Profile?) {
@@ -134,15 +187,27 @@ final class FakeSyncBackend: @unchecked Sendable {
 
     /// Removes an item as another device would (M2-T17).
     func remove(shelfEntry id: String) {
-        lock.withLock { shelf[id] = nil }
+        lock.withLock {
+            if shelf.removeValue(forKey: id) != nil {
+                deleted("shelf", id)
+            }
+        }
     }
 
     func remove(brew id: String) {
-        lock.withLock { brews[id] = nil }
+        lock.withLock {
+            if brews.removeValue(forKey: id) != nil {
+                deleted("brews", id)
+            }
+        }
     }
 
     func remove(recipe id: String) {
-        lock.withLock { recipes[id] = nil }
+        lock.withLock {
+            if recipes.removeValue(forKey: id) != nil {
+                deleted("recipes", id)
+            }
+        }
     }
 
     var storedProfile: API.Profile? { lock.withLock { profile } }
@@ -163,8 +228,15 @@ final class FakeSyncBackend: @unchecked Sendable {
             switch (request.method, parts.first ?? "", parts.count) {
             case ("POST", "beans", 1):
                 let create = try decode(API.BeanCreate.self, request)
+                if let repeated = try repeatOfCreate("beans", create, request, current: { id in beans[id] }) {
+                    return repeated
+                }
                 if let coffeeID = create.catalogueCoffeeId {
-                    return try createCatalogueBean(create, coffeeID)
+                    let answer = try createCatalogueBean(create, coffeeID)
+                    if answer.status == 201, let made = try? JSONDecoder().decode(API.Bean.self, from: answer.body) {
+                        try keep("beans", create, request, id: made.beanId)
+                    }
+                    return answer
                 }
                 // As the backend: a barcode has one bean, and a confirmation needs a cached hit.
                 if let barcode = create.barcode, beans.values.contains(where: { bean in bean.barcode == barcode }) {
@@ -188,6 +260,7 @@ final class FakeSyncBackend: @unchecked Sendable {
                     operatorAttributes: API.BeanAttributes()
                 )
                 beans[bean.beanId] = bean
+                try keep("beans", create, request, id: bean.beanId)
                 return try reply(201, bean)
             case ("GET", "beans", 2):
                 guard var bean = beans[parts[1]] else {
@@ -242,15 +315,32 @@ final class FakeSyncBackend: @unchecked Sendable {
             // clears a stored `true`.
             case ("POST", "shelf", 1):
                 let values = try decode(API.ShelfEntryInput.self, request)
+                if let repeated = try repeatOfCreate("shelf", values, request, current: { id in shelf[id].map { API.ShelfEntry(shelfEntryId: id, values: $0) } }) {
+                    return repeated
+                }
                 guard beans[values.beanId] != nil else {
                     return StubResponse(status: 404)
                 }
                 let id = nextServerID()
                 shelf[id] = values
+                changed("shelf", id)
+                try keep("shelf", values, request, id: id)
                 return try reply(201, API.ShelfEntry(shelfEntryId: id, values: values))
             case ("GET", "shelf", 1):
-                let page = try FakeSyncBackend.page(shelf.sorted { $0.key < $1.key }, request)
-                return try reply(200, API.ShelfEntryPage(items: page.items.map { API.ShelfEntry(shelfEntryId: $0.key, values: $0.value) }, nextCursor: page.next))
+                guard let change = changes("shelf", request) else {
+                    return StubResponse(status: 400)
+                }
+                if change.fullResync {
+                    return try reply(200, API.ShelfEntryPage(items: [], fullResync: true))
+                }
+                let all = shelf.sorted { $0.key < $1.key }.filter { change.includes($0.key) }
+                let page = try FakeSyncBackend.page(all, request)
+                return try reply(200, API.ShelfEntryPage(
+                    items: page.items.map { API.ShelfEntry(shelfEntryId: $0.key, values: $0.value) },
+                    nextCursor: page.next,
+                    syncCursor: change.syncCursor,
+                    deletedIds: change.deletedIDs
+                ))
             case ("GET", "shelf", 2):
                 return try shelf[parts[1]].map { values in try reply(200, API.ShelfEntry(shelfEntryId: parts[1], values: values)) } ?? StubResponse(status: 404)
             case ("PUT", "shelf", 2):
@@ -267,6 +357,7 @@ final class FakeSyncBackend: @unchecked Sendable {
                     return StubResponse(status: 404)
                 }
                 shelf[parts[1]] = values
+                changed("shelf", parts[1])
                 return try reply(200, API.ShelfEntry(shelfEntryId: parts[1], values: values))
             case ("DELETE", "shelf", 2):
                 guard shelf[parts[1]] != nil else {
@@ -276,19 +367,37 @@ final class FakeSyncBackend: @unchecked Sendable {
                     return StubResponse(status: 409)
                 }
                 shelf[parts[1]] = nil
+                deleted("shelf", parts[1])
                 return StubResponse(status: 204)
 
             case ("POST", "brews", 1):
                 let values = try decode(API.BrewInput.self, request)
+                if let repeated = try repeatOfCreate("brews", values, request, current: { id in brews[id].map { API.Brew(brewId: id, values: $0) } }) {
+                    return repeated
+                }
                 guard shelf[values.shelfEntryId] != nil else {
                     return StubResponse(status: 404)
                 }
                 let id = nextServerID()
                 brews[id] = values
+                changed("brews", id)
+                try keep("brews", values, request, id: id)
                 return try reply(201, API.Brew(brewId: id, values: values))
             case ("GET", "brews", 1):
-                let page = try FakeSyncBackend.page(brews.sorted { $0.key < $1.key }, request)
-                return try reply(200, API.BrewPage(items: page.items.map { API.Brew(brewId: $0.key, values: $0.value) }, nextCursor: page.next))
+                guard let change = changes("brews", request) else {
+                    return StubResponse(status: 400)
+                }
+                if change.fullResync {
+                    return try reply(200, API.BrewPage(items: [], fullResync: true))
+                }
+                let all = brews.sorted { $0.key < $1.key }.filter { change.includes($0.key) }
+                let page = try FakeSyncBackend.page(all, request)
+                return try reply(200, API.BrewPage(
+                    items: page.items.map { API.Brew(brewId: $0.key, values: $0.value) },
+                    nextCursor: page.next,
+                    syncCursor: change.syncCursor,
+                    deletedIds: change.deletedIDs
+                ))
             case ("GET", "brews", 2):
                 return try brews[parts[1]].map { values in try reply(200, API.Brew(brewId: parts[1], values: values)) } ?? StubResponse(status: 404)
             case ("PUT", "brews", 2):
@@ -297,21 +406,40 @@ final class FakeSyncBackend: @unchecked Sendable {
                     return StubResponse(status: 404)
                 }
                 brews[parts[1]] = values
+                changed("brews", parts[1])
                 return try reply(200, API.Brew(brewId: parts[1], values: values))
             case ("DELETE", "brews", 2):
                 guard brews.removeValue(forKey: parts[1]) != nil else {
                     return StubResponse(status: 404)
                 }
+                deleted("brews", parts[1])
                 return StubResponse(status: 204)
 
             case ("POST", "recipes", 1):
                 let values = try decode(API.RecipeInput.self, request)
+                if let repeated = try repeatOfCreate("recipes", values, request, current: { id in recipes[id].map { API.Recipe(recipeId: id, values: $0) } }) {
+                    return repeated
+                }
                 let id = nextServerID()
                 recipes[id] = values
+                changed("recipes", id)
+                try keep("recipes", values, request, id: id)
                 return try reply(201, API.Recipe(recipeId: id, values: values))
             case ("GET", "recipes", 1):
-                let page = try FakeSyncBackend.page(recipes.sorted { $0.key < $1.key }, request)
-                return try reply(200, API.RecipePage(items: page.items.map { API.Recipe(recipeId: $0.key, values: $0.value) }, nextCursor: page.next))
+                guard let change = changes("recipes", request) else {
+                    return StubResponse(status: 400)
+                }
+                if change.fullResync {
+                    return try reply(200, API.RecipePage(items: [], fullResync: true))
+                }
+                let all = recipes.sorted { $0.key < $1.key }.filter { change.includes($0.key) }
+                let page = try FakeSyncBackend.page(all, request)
+                return try reply(200, API.RecipePage(
+                    items: page.items.map { API.Recipe(recipeId: $0.key, values: $0.value) },
+                    nextCursor: page.next,
+                    syncCursor: change.syncCursor,
+                    deletedIds: change.deletedIDs
+                ))
             case ("GET", "recipes", 2):
                 return try recipes[parts[1]].map { values in try reply(200, API.Recipe(recipeId: parts[1], values: values)) } ?? StubResponse(status: 404)
             case ("PUT", "recipes", 2):
@@ -320,11 +448,13 @@ final class FakeSyncBackend: @unchecked Sendable {
                     return StubResponse(status: 404)
                 }
                 recipes[parts[1]] = values
+                changed("recipes", parts[1])
                 return try reply(200, API.Recipe(recipeId: parts[1], values: values))
             case ("DELETE", "recipes", 2):
                 guard recipes.removeValue(forKey: parts[1]) != nil else {
                     return StubResponse(status: 404)
                 }
+                deleted("recipes", parts[1])
                 return StubResponse(status: 204)
 
             case ("GET", "profile", 1):
@@ -378,6 +508,91 @@ final class FakeSyncBackend: @unchecked Sendable {
         )
         beans[bean.beanId] = bean
         return try reply(201, bean)
+    }
+
+    // MARK: - Change cursor and idempotency keys (called with the lock held)
+
+    private func changed(_ list: String, _ id: String) {
+        revision += 1
+        changedAt["\(list)/\(id)"] = revision
+    }
+
+    private func deleted(_ list: String, _ id: String) {
+        revision += 1
+        changedAt["\(list)/\(id)"] = nil
+        deletions.append((list, id, revision))
+    }
+
+    /// What a list answer holds: everything (no `updated_since`), or what changed after the cursor.
+    struct Change {
+        var since: Int?
+        var list: String
+        var changedAt: [String: Int]
+        var fullResync = false
+        var syncCursor: String?
+        var deletedIDs: [String]?
+
+        func includes(_ id: String) -> Bool {
+            guard let since else {
+                return true
+            }
+            return (changedAt["\(list)/\(id)"] ?? 0) > since
+        }
+    }
+
+    /// The change part of a list request. A cursor is `c<revision>x<list>`; another list's, or one the fake did not
+    /// make, is 400 (nil), as is `updated_since` on a server that does not serve cursors.
+    private func changes(_ list: String, _ request: RecordedRequest) -> Change? {
+        let given = request.queryItems.first { item in item.name == "updated_since" }?.value
+        let cursor = servesChangeCursor ? "c\(revision)x\(list)" : nil
+        guard let given else {
+            return Change(since: nil, list: list, changedAt: changedAt, syncCursor: cursor)
+        }
+        guard servesChangeCursor, given.hasPrefix("c"), given.hasSuffix("x\(list)"),
+              let since = Int(given.dropFirst().dropLast(list.count + 1)) else {
+            return nil
+        }
+        if since < oldestCursorRevision {
+            return Change(since: since, list: list, changedAt: changedAt, fullResync: true)
+        }
+        let from = since - cursorOverlap
+        let gone = deletions.filter { deletion in deletion.list == list && deletion.revision > from }.map(\.id)
+        return Change(since: from, list: list, changedAt: changedAt, syncCursor: cursor, deletedIDs: gone)
+    }
+
+    /// A create with an `Idempotency-Key` the fake knows: 200 with the item as it is now for the same body, 409 for
+    /// another (ADR 0101). Nil: create it (no key, an unknown key, a server that ignores keys, a deleted first result).
+    private func repeatOfCreate<Body: Encodable, Item: Encodable>(
+        _ list: String,
+        _ body: Body,
+        _ request: RecordedRequest,
+        current: (String) -> Item?
+    ) throws -> StubResponse? {
+        guard honoursIdempotencyKey, let key = request.header("Idempotency-Key")?.lowercased(),
+              let known = idempotencyKeys["\(list)/\(key)"] else {
+            return nil
+        }
+        guard known.body == (try canonical(body)) else {
+            return StubResponse(status: 409)
+        }
+        guard let item = current(known.id) else {
+            return nil
+        }
+        return try reply(200, item)
+    }
+
+    /// Keeps the key of a create that made `id`.
+    private func keep<Body: Encodable>(_ list: String, _ body: Body, _ request: RecordedRequest, id: String) throws {
+        guard honoursIdempotencyKey, let key = request.header("Idempotency-Key")?.lowercased() else {
+            return
+        }
+        idempotencyKeys["\(list)/\(key)"] = (try canonical(body), id)
+    }
+
+    private func canonical<Body: Encodable>(_ body: Body) throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try encoder.encode(body)
     }
 
     /// Called with the lock held.

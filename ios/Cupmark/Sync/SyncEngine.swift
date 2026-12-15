@@ -29,9 +29,11 @@ extension StoredRecipe: ServerIdentified {}
 ///   409 on a shelf replace reverts the bean (D14) and sends the rest again. A 404 on a
 ///   replace is followed by a read of the item: 404 removes the local item, 200 means a
 ///   reference was refused and parks the operation.
-/// - A create that was sent without a clear answer (`sentWithoutAnswer`, also after the
-///   app was ended mid-request) is checked first: the engine lists the resource and adopts a
-///   server item that matches and has no local counterpart, instead of creating a duplicate.
+/// - Every create carries an `Idempotency-Key` (M19-T64, ADR 0101): a UUID made when the create
+///   is first sent and kept on the operation. A create that was sent without a clear answer
+///   (`sentWithoutAnswer`, also after the app was ended mid-request) is sent again with the same
+///   key and the same body (`sentBody`), so a server that stored the first one answers it (200)
+///   and creates nothing. The engine no longer lists the resource to find it.
 /// - A pending bean (M2-T25) is looked up when its `lookUp` operation comes: `GET
 ///   /barcodes/{barcode}` (a known bean is used), then Open Food Facts through the backend (a
 ///   miss is created as it is, a hit waits for the user's confirmation). A look-up that cannot
@@ -346,15 +348,9 @@ final class SyncEngine {
             return try await create(
                 sequence, localID, resource: .shelfEntry,
                 find: store.shelfEntry(localID:),
-                findServer: store.shelfEntry(serverID:),
                 body: { (entry: StoredShelfEntry) in try entry.apiInput() },
-                list: { try await self.client.allShelfEntries().items },
                 serverID: { (entry: API.ShelfEntry) in entry.shelfEntryId },
-                // A shelf entry: the same bean and the same values, an absent `finished` read as
-                // false (M2-T67): the body sent says `false`, a server or an older build's body may
-                // leave it out.
-                matches: { (candidate: API.ShelfEntry, body: API.ShelfEntryInput) in candidate.values.hasSameValues(as: body) },
-                post: { body in try await self.client.createShelfEntry(body) },
+                post: { body, key in try await self.client.createShelfEntry(body, idempotencyKey: key) },
                 accept: { (entry: StoredShelfEntry, server: API.ShelfEntry) in entry.apply(server.values) }
             )
         case (.shelfEntry, .update):
@@ -376,15 +372,9 @@ final class SyncEngine {
             return try await create(
                 sequence, localID, resource: .brew,
                 find: store.brew(localID:),
-                findServer: store.brew(serverID:),
                 body: { (brew: StoredBrew) in try brew.apiInput() },
-                list: { try await self.client.allBrews().items },
                 serverID: { (brew: API.Brew) in brew.brewId },
-                // A brew: the same shelf entry and the same `brewed_at`.
-                matches: { (candidate: API.Brew, body: API.BrewInput) in
-                    candidate.values.shelfEntryId == body.shelfEntryId && candidate.values.brewedAt == body.brewedAt
-                },
-                post: { body in try await self.client.createBrew(body) },
+                post: { body, key in try await self.client.createBrew(body, idempotencyKey: key) },
                 accept: { (brew: StoredBrew, server: API.Brew) in _ = try? brew.apply(server.values) }
             )
         case (.brew, .update):
@@ -404,13 +394,9 @@ final class SyncEngine {
             return try await create(
                 sequence, localID, resource: .recipe,
                 find: store.recipe(localID:),
-                findServer: store.recipe(serverID:),
                 body: { (recipe: StoredRecipe) in try recipe.apiInput() },
-                list: { try await self.client.allRecipes().items },
                 serverID: { (recipe: API.Recipe) in recipe.recipeId },
-                // A recipe: the same parameters.
-                matches: { (candidate: API.Recipe, body: API.RecipeInput) in candidate.values.parameters == body.parameters },
-                post: { body in try await self.client.createRecipe(body) },
+                post: { body, key in try await self.client.createRecipe(body, idempotencyKey: key) },
                 accept: { (recipe: StoredRecipe, server: API.Recipe) in recipe.apply(server.values) }
             )
         case (.recipe, .update):
@@ -435,18 +421,22 @@ final class SyncEngine {
 
     // MARK: - Create
 
-    /// `POST` of a shelf entry, brew or recipe, with the check for an ambiguous earlier send.
+    /// `POST` of a shelf entry, brew or recipe, with the operation's `Idempotency-Key` (M19-T64, ADR 0101).
+    /// - A first send builds the body from the item as it is now.
+    /// - A repeat after an answer that never came (`sentWithoutAnswer`) sends the body it sent then, with the same key:
+    ///   the server answers the first result if it stored it (200), or creates it now (201). The user may have edited
+    ///   the item since; that edit is queued as an update behind this create (`enqueueEdit`), and the server would
+    ///   answer 409 to the same key with another body.
+    /// - 409 (the key was used for another body; it cannot happen while the body is kept) parks the operation: sending
+    ///   it again could make a second item.
     private func create<Model: PersistentModel & ServerIdentified, Body: Sendable & Codable, Response: Sendable>(
         _ sequence: Int,
         _ localID: UUID,
         resource: OutboxResource,
         find: (UUID) throws -> Model?,
-        findServer: (String) throws -> Model?,
         body makeBody: (Model) throws -> Body,
-        list: () async throws -> [Response],
         serverID: (Response) -> String,
-        matches: (Response, Body) -> Bool,
-        post: (Body) async throws -> Response,
+        post: (Body, API.IdempotencyKey) async throws -> Response,
         accept: (Model, Response) -> Void
     ) async throws -> Outcome {
         guard let item = try find(localID) else {
@@ -468,38 +458,11 @@ final class SyncEngine {
             return try park(sequence, .notSendable, resource: resource, localID: localID)
         }
 
-        var checked = false
-        if let operation = try store.outboxOperation(sequence: sequence), operation.sentWithoutAnswer {
-            // The check counts as an attempt, so a failing list backs off like a send.
-            operation.attemptCount += 1
-            try store.save()
-            checked = true
-            // Matched against what was sent, not against the item as it is now: the user may
-            // have edited it since (that edit is queued as an update behind this create).
-            let sent = operation.sentBody.flatMap { data in try? JSONDecoder().decode(Body.self, from: data) } ?? body
-            switch await call({ try await list() }) {
-            case .value(let items):
-                for candidate in items where matches(candidate, sent) {
-                    // Only a server item no local item stands for yet.
-                    if try findServer(serverID(candidate)) == nil {
-                        return try created(sequence, localID, serverID: serverID(candidate), response: candidate, find: find, accept: accept)
-                    }
-                }
-                // The earlier send created nothing.
-                if let operation = try store.outboxOperation(sequence: sequence) {
-                    operation.sentWithoutAnswer = false
-                    try store.save()
-                }
-            case .cancelled:
-                return .cancelled
-            case .failed(let error):
-                // An answer to the list says nothing about the earlier create: the check stays.
-                return try failure(error, sequence, resource: resource, localID: localID, answersTheWrite: false)
-            }
+        let sent = try bodyToSend(sequence, current: body)
+        guard let key = try markSending(sequence, sentBody: try? JSONEncoder().encode(sent), idempotent: true) else {
+            return try drop(sequence)
         }
-
-        try markSending(sequence, sentBody: try? JSONEncoder().encode(body), countsAttempt: !checked)
-        switch await call({ try await post(body) }) {
+        switch await call({ try await post(sent, key) }) {
         case .value(let server):
             return try created(sequence, localID, serverID: serverID(server), response: server, find: find, accept: accept)
         case .cancelled:
@@ -511,6 +474,16 @@ final class SyncEngine {
         case .failed(let error):
             return try failure(error, sequence, resource: resource, localID: localID)
         }
+    }
+
+    /// The body of a create: after an answer that never came, the one sent then (so the same key goes with the same
+    /// body, ADR 0101); otherwise `current`, the item as it is now.
+    private func bodyToSend<Body: Codable>(_ sequence: Int, current: Body) throws -> Body {
+        guard let operation = try store.outboxOperation(sequence: sequence), operation.sentWithoutAnswer,
+              let data = operation.sentBody, let sent = try? JSONDecoder().decode(Body.self, from: data) else {
+            return current
+        }
+        return sent
     }
 
     /// Stores the server id and, when no later operation changes the item, the server values.
@@ -552,7 +525,8 @@ final class SyncEngine {
     ///   another 5xx), of the create or of the reads after a 409, backs off with the usual delay
     ///   (ADR 0025) but does not hold the queue: only the operations that need this bean wait
     ///   (`AccountStore.nextOutboxOperation(at:)`), as for a waiting look-up (ADR 0067 point 6).
-    ///   A retried create after an answer that never came is safe: the server answers 409 and the
+    ///   A retried create after an answer that never came is safe: it carries the same
+    ///   `Idempotency-Key` (M19-T64), so the server answers the first bean (200), or 409 and the
     ///   bean is adopted.
     private func createBean(_ sequence: Int, _ localID: UUID) async throws -> Outcome {
         guard let bean = try store.bean(localID: localID) else {
@@ -570,11 +544,14 @@ final class SyncEngine {
         } catch {
             return try park(sequence, .notSendable, resource: .bean, localID: localID)
         }
+        let sent = try bodyToSend(sequence, current: body)
         let barcode = bean.barcode.flatMap { code in LookupBarcode(code) }
-        let catalogueCoffeeID = body.catalogueCoffeeId
+        let catalogueCoffeeID = sent.catalogueCoffeeId
 
-        try markSending(sequence)
-        let answer = await call({ try await self.client.createBean(body) })
+        guard let key = try markSending(sequence, sentBody: try? JSONEncoder().encode(sent), idempotent: true) else {
+            return try drop(sequence)
+        }
+        let answer = await call({ try await self.client.createBean(sent, idempotencyKey: key) })
         if let catalogueCoffeeID {
             return try await createdCatalogueBean(answer, catalogueCoffeeID, sequence, localID)
         }
@@ -1282,12 +1259,15 @@ final class SyncEngine {
 
     /// Counts the attempt and marks the operation as possibly on the server, on disk, before
     /// the request leaves. If the app is ended before the answer, the next launch knows.
-    /// `sentBody`, when given, is saved on the operation: the encoded body of a create, the
-    /// key of the check before it is sent again. `countsAttempt` is false right after a
-    /// check, which was counted already.
-    private func markSending(_ sequence: Int, sentBody: Data? = nil, countsAttempt: Bool = true) throws {
+    /// `sentBody`, when given, is saved on the operation: the encoded body of a create, sent
+    /// again after an answer that never came. `countsAttempt` is false right after a read that
+    /// was counted already. `idempotent` (a create, M19-T64): the operation's `Idempotency-Key`
+    /// is made now if it has none, saved in the same save, and returned; a repeat reuses it.
+    /// Returns nil when the operation is gone.
+    @discardableResult
+    private func markSending(_ sequence: Int, sentBody: Data? = nil, countsAttempt: Bool = true, idempotent: Bool = false) throws -> API.IdempotencyKey? {
         guard let operation = try store.outboxOperation(sequence: sequence) else {
-            return
+            return nil
         }
         if countsAttempt {
             operation.attemptCount += 1
@@ -1295,13 +1275,17 @@ final class SyncEngine {
         if let sentBody {
             operation.sentBody = sentBody
         }
+        if idempotent, operation.idempotencyKey.map(APIClient.isValidIdempotencyKey) != true {
+            operation.idempotencyKey = UUID().uuidString.lowercased()
+        }
         operation.sentWithoutAnswer = true
         try store.save()
+        return idempotent ? operation.idempotencyKey : nil
     }
 
     /// What an answer without a rule of its own means.
-    /// `answersTheWrite` is false for the answer to a read made on the way (the list of the
-    /// check): it then leaves `sentWithoutAnswer` as it is.
+    /// `answersTheWrite` is false for the answer to a read made on the way: it then leaves
+    /// `sentWithoutAnswer` as it is.
     private func failure(
         _ error: APIError,
         _ sequence: Int,

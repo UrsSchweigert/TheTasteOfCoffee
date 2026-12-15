@@ -207,10 +207,11 @@ final class FailedWriteTests: XCTestCase {
             "PrivateNote": (restored(PrivateNote.self), ["localID"]),
             "OwnBagText": (restored(OwnBagText.self), ["localID"]),
             "LocalOnlyMark": (restored(LocalOnlyMark.self), ["localID"]),
+            "StoredSyncCursor": (restored(StoredSyncCursor.self), ["listRaw"]),
         ]
         let entities = AccountStore.schema.entities
         XCTAssertEqual(Set(entities.map(\.name)), Set(expected.keys))
-        XCTAssertTrue(CupmarkSchemaV12.models.allSatisfy { model in model is any SavedValuesRestorable.Type })
+        XCTAssertTrue(CupmarkSchemaV13.models.allSatisfy { model in model is any SavedValuesRestorable.Type })
         for entity in entities {
             guard let names = expected[entity.name] else {
                 XCTFail("no restore for \(entity.name)")
@@ -243,6 +244,7 @@ final class FailedWriteTests: XCTestCase {
         check(OwnBagText.self)
         check(StoredBrewPhoto.self)
         check(PrivateNote.self)
+        check(StoredSyncCursor.self)
     }
 
     // MARK: - What a restore reports, and the faults of a discard (M2-T37)
