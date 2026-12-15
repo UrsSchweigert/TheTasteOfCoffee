@@ -80,6 +80,7 @@ jobs:
             scripts/generate-ios-vocabulary.mjs
             scripts/generate-ios-api.mjs
             scripts/generate-ios-tutorials.mjs
+            scripts/generate-l10n.mjs
             scripts/art/tutorials/heroes.v1.json
             contracts/lib/tutorials.mjs
             contracts/lib/tutorial-check.mjs
@@ -281,6 +282,9 @@ jobs:
       # The Swift API types match contracts/openapi.yaml (M2-T7, ADR 0022).
       - name: iOS generated API types are up to date
         run: node scripts/ci/steps.mjs run ios-api
+      # L10n.swift is generated from the String Catalog (M19-T51).
+      - name: iOS L10n.swift is up to date with the String Catalog
+        run: node scripts/ci/steps.mjs run ios-l10n
       - name: iOS String Catalog is complete
         run: node scripts/ci/steps.mjs run ios-strings
       - name: What's new notes are complete
