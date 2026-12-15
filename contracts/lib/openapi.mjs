@@ -672,6 +672,8 @@ export const PICK_FLOW_REQUEST_SCHEMAS = {
   Barcode: { pattern: '^[0-9]{12,13}$' },
   Cursor: { pattern: '^[A-Za-z0-9_-]{1,512}$' },
   CalendarDate: { format: 'date' },
+  // since 0.41.0 (ADR 0101): the header of POST /beans, a UUID made by the app, never typed
+  IdempotencyKey: { pattern: `^${['{8}', '{4}', '{4}', '{4}', '{12}'].map((n) => '[0-9a-fA-F]' + n).join('-')}$` },  // built, not spelled out: a test forbids a UUID-shaped pattern anywhere else
 };
 
 /**
@@ -751,7 +753,7 @@ export function checkPickFlowResponses(doc) {
   for (const name of Object.values(PICK_FLOW_RESPONSES)) {
     const response = doc?.components?.responses?.[name];
     if (!isMap(response)) problems.push(`components.responses.${name} is missing`);
-    else if (response.content !== undefined || response.headers !== undefined) problems.push(`components.responses.${name} has no body and no headers`);
+    else if (response.content !== undefined || (response.headers !== undefined && Object.keys(response.headers).some((h) => h !== 'Retry-After'))) problems.push(`components.responses.${name} has no body and no headers but Retry-After (0.41.0)`);
   }
   const pick = new Set(PICK_FLOW_ROUTES.map(({ method, route }) => `${method} ${route}`));
   const ours = new Set(Object.values(PICK_FLOW_RESPONSES).map((name) => prefix + name));

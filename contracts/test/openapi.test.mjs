@@ -1982,6 +1982,10 @@ test('no CoffeeDB id anywhere in the contract: no UUID pattern or value, no slug
     if (file.endsWith(`${sep}openapi.yaml`) && !file.endsWith('admin.openapi.yaml')) {
       assert.equal(text.split(ROASTER_URL).length - 1, 1, 'the link pattern is in openapi.yaml once');
       text = text.replace(ROASTER_URL, '');
+      // The one UUID-shaped pattern since 0.41.0 (ADR 0101): the app's idempotency key, a UUID the app makes; it is no CoffeeDB id.
+      const KEY_PATTERN = "pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'";
+      assert.equal(text.split(KEY_PATTERN).length - 1, 1, 'the idempotency key pattern is in openapi.yaml once');
+      text = text.replace(KEY_PATTERN, '');
     }
     assert.doesNotMatch(text, UUID_PATTERN, `${file} has a UUID-shaped pattern`);
   }
@@ -1992,7 +1996,7 @@ test('no CoffeeDB id anywhere in the contract: no UUID pattern or value, no slug
   forEachSchema(doc, (schema, path) => {
     if (schema?.type === 'string' && typeof schema.pattern === 'string' && new RegExp(schema.pattern, 'u').test(uuid)) accepting.push(path.join('/'));
   });
-  assert.deepEqual(accepting, ['#/components/schemas/Cursor']);
+  assert.deepEqual(accepting, ['#/components/schemas/Cursor', '#/components/schemas/SyncCursor', '#/components/schemas/IdempotencyKey']);  // the two since 0.41.0 (ADR 0101)
   for (const name of Object.keys(schemas(doc))) assert.doesNotMatch(name, /uuid|slug/i);
 });
 
@@ -2021,7 +2025,7 @@ test('the CSV export is unchanged by the roaster: catalogue data, not the user\'
 // ---- 0.16.0: Retry-After on the feedback 429 (M4-T43) ----
 
 test('feedback 429: the optional Retry-After header (whole seconds) is declared on /feedback only', () => {
-  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.16.0', '0.17.0', '0.18.0', '0.19.0', '0.20.0', '0.21.0', '0.22.0', '0.23.0', '0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
   const response = doc.components.responses.FeedbackTooManyRequests;
   assert.equal(doc.paths['/feedback'].post.responses['429'].$ref, '#/components/responses/FeedbackTooManyRequests');
   const header = response.headers['Retry-After'];
@@ -2052,14 +2056,15 @@ test('feedback 429: the optional Retry-After header (whole seconds) is declared 
           assert.deepEqual(r.headers, { 'Cache-Control': { $ref: '#/components/headers/NoStore' } });
           continue;
         }
+        if (code === '429' && ['#/components/responses/TooManyRequests', '#/components/responses/CatalogueTooManyRequests'].includes(r.$ref)) continue; // the shared ones carry an optional Retry-After since 0.41.0
         assert.equal(r.headers, undefined, `${method} ${route} ${code} declares no headers`);
       }
     }
   }
   assert.ok(others > 10);
-  assert.deepEqual(Object.keys(doc.components.responses).filter((n) => doc.components.responses[n].headers), ['FeedbackTooManyRequests']);
-  assert.equal(doc.components.responses.TooManyRequests.headers, undefined);
-  assert.deepEqual(Object.keys(doc.components.headers).sort(), ['NoStore', 'TutorialETag']); // NoStore since 0.35.0 (coach)
+  assert.deepEqual(Object.keys(doc.components.responses).filter((n) => doc.components.responses[n].headers), ['TooManyRequests', 'CatalogueTooManyRequests', 'FeedbackTooManyRequests']);
+  assert.deepEqual(Object.keys(doc.components.responses.TooManyRequests.headers), ['Retry-After']); // since 0.41.0 (M19-T89)
+  assert.deepEqual(Object.keys(doc.components.headers).sort(), ['NoStore', 'RetryAfterShort', 'TutorialETag']); // NoStore since 0.35.0 (coach)
   // The lint covers the header schema: an unbounded integer fails.
   assertProblem(lintSchemas(broken((d) => { delete d.components.responses.FeedbackTooManyRequests.headers['Retry-After'].schema.maximum; })), 'integer without maximum');
   assert.deepEqual(checkOpenApi(doc, context), []);
@@ -2347,7 +2352,8 @@ test('direct lookup: the five reads and POST /beans answer 503 when CoffeeDB cou
   assert.match(unavailable.description, /off or not set up are not 503/);
   assert.match(own.description, /^The caller's own limit/);
   assert.match(own.description, /is 503 \(CoffeeDbUnavailable\), never 429/);
-  for (const r of [unavailable, own]) assert.deepEqual([r.content, r.headers], [undefined, undefined]);
+  assert.deepEqual([unavailable.content, unavailable.headers, own.content], [undefined, undefined, undefined]);
+  assert.deepEqual(Object.keys(own.headers), ['Retry-After']); // optional, since 0.41.0 (M19-T89)
   // No other operation answers them: the bean reads never fail because of CoffeeDB.
   for (const [route, item] of Object.entries(doc.paths)) {
     for (const [method, op] of Object.entries(item)) {
@@ -2782,7 +2788,7 @@ test('account deletion names the submissions, their photos and the contributor c
 // ---- 0.24.0: offered-only coffee lists, roaster pages up to 200 (M7-T80, ADR 0070 points 1.1 to 1.3 and 3.4) ----
 
 test('0.24.0 is kept by later minors: the version is at least 0.24.0', () => {
-  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.24.0', '0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('GET /roasters takes its own limit, 1 to 200 (default 50); every other list keeps LimitQuery, 1 to 100', () => {
@@ -2858,7 +2864,7 @@ test('0.24.0 keeps the lint and the counter check clean', () => {
 // ---- 0.25.0: vocabulary v7, method tiers and machine brews (M9-T2, ADR 0071) ----
 
 test('0.25.0 is kept by later minors: the version is at least 0.25.0', () => {
-  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.25.0', '0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.25.0: the method list gains pod_machine, and the two wheels are bound to the v7 lists', () => {
@@ -2918,7 +2924,7 @@ test('0.25.0 keeps the lint and the counter check clean', () => {
 // ---- 0.26.0: the picture of catalogue coffees (M7-T92, ADR 0072 option A2) ----
 
 test('0.26.0 is kept by later minors: the version is at least 0.26.0', () => {
-  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.26.0', '0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.26.0: CatalogueCoffee and its detail carry an optional image_id, a server id, never required', () => {
@@ -2951,7 +2957,7 @@ test('0.26.0 keeps the lint and the counter check clean', () => {
 // ---- 0.27.0: the coffees of the day (M7-T99, ADR 0073) ----
 
 test('0.27.0: the version is 0.27.0 or later', () => {
-  assert.ok(['0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
+  assert.ok(['0.27.0', '0.28.0', '0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0'].includes(doc.info.version), doc.info.version);  // pinned by the 0.28.1 test below
 });
 
 test('0.27.0: GET /catalogue_daily needs the token, takes nothing and answers 200, 400, 401, 429, 503', () => {
@@ -3080,7 +3086,7 @@ test('0.32.0: GET /catalogue_daily look_limit goes up to 300, default 30; look_c
 });
 
 test('M7-T153: the default Highlight list is global (all countries), no field changed, version 0.31.0 or later', () => {
-  assert.ok(['0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0'].includes(doc.info.version), doc.info.version);
+  assert.ok(['0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0'].includes(doc.info.version), doc.info.version);
   const op = doc.paths['/catalogue_daily'].get;
   // Only the two query parameters of 0.29.0 and 0.31.0 (the maximum of look_limit moved in 0.32.0); no new field, no new parameter.
   const resolved = op.parameters.map((p) => (p.$ref === '#/components/parameters/LookLimitQuery' ? doc.components.parameters.LookLimitQuery : p));
@@ -3095,7 +3101,7 @@ test('M7-T153: the default Highlight list is global (all countries), no field ch
 });
 
 test('0.28.1: the version is pinned and RaterTotal starts at the minimum of 3', () => {
-  assert.ok(['0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0'].includes(doc.info.version), doc.info.version);
+  assert.ok(['0.28.1', '0.29.0', '0.30.0', '0.31.0', '0.32.0', '0.33.0', '0.34.0', '0.35.0', '0.36.0', '0.37.0', '0.38.0', '0.39.0', '0.40.0', '0.41.0'].includes(doc.info.version), doc.info.version);
   assert.equal(schemas(doc).RaterTotal.minimum, 3);
 });
 
@@ -3112,4 +3118,42 @@ test('RoasterSummary has an optional website, free text from coffeedb, response-
   assert.equal(w.readOnly, true);
   assert.equal(w['x-free-text-from'], 'coffeedb');
   assert.ok(!doc.components.schemas.RoasterSummary.required.includes('website'));
+});
+
+test('0.41.0: change cursor, idempotency key and Retry-After are optional and closed (M19-T59, M19-T62, M19-T89, ADR 0101)', () => {
+  const p = doc.components.parameters;
+  assert.equal(p.UpdatedSinceQuery.name, 'updated_since');
+  assert.equal(p.UpdatedSinceQuery.required, false);
+  assert.equal(p.IdempotencyKeyHeader.in, 'header');
+  assert.equal(p.IdempotencyKeyHeader.name, 'Idempotency-Key');
+  assert.equal(p.IdempotencyKeyHeader.required, false);
+  const sc = doc.components.schemas;
+  assert.ok(sc.SyncCursor.pattern && sc.IdempotencyKey.pattern);
+  assert.match('0b6f1c1e-3d2a-4e7b-9c1d-1234567890ab', new RegExp(sc.IdempotencyKey.pattern));
+  assert.doesNotMatch('not-a-uuid', new RegExp(sc.IdempotencyKey.pattern));
+  for (const [route, op, page] of [['/shelf', 'listShelfEntries', 'ShelfEntryPage'], ['/brews', 'listBrews', 'BrewPage'], ['/recipes', 'listRecipes', 'RecipePage']]) {
+    const get = doc.paths[route].get;
+    assert.equal(get.operationId, op);
+    assert.ok(get.parameters.some((x) => x.$ref === '#/components/parameters/UpdatedSinceQuery'), op);
+    const props = sc[page].properties;
+    assert.deepEqual(sc[page].required, ['items']);        // old clients: nothing new is required
+    assert.ok(props.sync_cursor && props.deleted_ids && props.full_resync && props.next_cursor, page);
+    assert.equal(props.deleted_ids.maxItems, 100);
+    assert.equal(props.full_resync.type, 'boolean');
+  }
+  for (const [route, op] of [['/beans', 'createBean'], ['/shelf', 'createShelfEntry'], ['/brews', 'createBrew'], ['/recipes', 'createRecipe']]) {
+    const post = doc.paths[route].post;
+    assert.equal(post.operationId, op);
+    assert.ok(post.parameters.some((x) => x.$ref === '#/components/parameters/IdempotencyKeyHeader'), op);
+    assert.ok(post.responses['409'], op);
+    assert.ok(post.responses['201'], op);
+  }
+  for (const r of ['TooManyRequests', 'CatalogueTooManyRequests']) {
+    const h = doc.components.responses[r].headers['Retry-After'];
+    assert.equal(h.$ref, '#/components/headers/RetryAfterShort', r);
+  }
+  const ra = doc.components.headers.RetryAfterShort;
+  assert.equal(ra.required, false);
+  assert.deepEqual([ra.schema.minimum, ra.schema.maximum], [1, 60]);
+  assert.match(doc.components.responses.FeedbackTooManyRequests.description, /always means the daily\s+limit/);
 });

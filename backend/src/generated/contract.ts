@@ -13,6 +13,12 @@ export type Barcode = z.infer<typeof BarcodeSchema>;
 export const CursorSchema = z.string().regex(new RegExp('^[A-Za-z0-9_-]{1,512}$', 'u'));
 export type Cursor = z.infer<typeof CursorSchema>;
 
+export const SyncCursorSchema = z.string().regex(new RegExp('^[A-Za-z0-9_-]{1,512}$', 'u'));
+export type SyncCursor = z.infer<typeof SyncCursorSchema>;
+
+export const IdempotencyKeySchema = z.string().regex(new RegExp('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$', 'u'));
+export type IdempotencyKey = z.infer<typeof IdempotencyKeySchema>;
+
 export const CalendarDateSchema = z.string().refine(isFullDate, { error: 'Invalid date' });
 export type CalendarDate = z.infer<typeof CalendarDateSchema>;
 
@@ -709,6 +715,9 @@ export type ShelfEntry = z.infer<typeof ShelfEntrySchema>;
 export const ShelfEntryPageSchema = z.strictObject({
   items: z.array(ShelfEntrySchema).max(100),
   next_cursor: CursorSchema.optional(),
+  sync_cursor: SyncCursorSchema.optional(),
+  deleted_ids: z.array(IdSchema).max(100).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  full_resync: z.boolean().optional(),
 });
 export type ShelfEntryPage = z.infer<typeof ShelfEntryPageSchema>;
 
@@ -781,6 +790,9 @@ export type Brew = z.infer<typeof BrewSchema>;
 export const BrewPageSchema = z.strictObject({
   items: z.array(BrewSchema).max(100),
   next_cursor: CursorSchema.optional(),
+  sync_cursor: SyncCursorSchema.optional(),
+  deleted_ids: z.array(IdSchema).max(100).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  full_resync: z.boolean().optional(),
 });
 export type BrewPage = z.infer<typeof BrewPageSchema>;
 
@@ -799,6 +811,9 @@ export type Recipe = z.infer<typeof RecipeSchema>;
 export const RecipePageSchema = z.strictObject({
   items: z.array(RecipeSchema).max(100),
   next_cursor: CursorSchema.optional(),
+  sync_cursor: SyncCursorSchema.optional(),
+  deleted_ids: z.array(IdSchema).max(100).refine(hasUniqueItems, { error: 'Items must be unique' }).optional(),
+  full_resync: z.boolean().optional(),
 });
 export type RecipePage = z.infer<typeof RecipePageSchema>;
 
@@ -1151,6 +1166,8 @@ export const componentSchemas = {
   Id: IdSchema,
   Barcode: BarcodeSchema,
   Cursor: CursorSchema,
+  SyncCursor: SyncCursorSchema,
+  IdempotencyKey: IdempotencyKeySchema,
   CalendarDate: CalendarDateSchema,
   Timestamp: TimestampSchema,
   VocabularyVersion: VocabularyVersionSchema,

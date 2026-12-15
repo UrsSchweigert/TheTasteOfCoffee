@@ -3070,6 +3070,8 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
   "Id": {},
   "Barcode": {},
   "Cursor": {},
+  "SyncCursor": {},
+  "IdempotencyKey": {},
   "CalendarDate": {},
   "Timestamp": {},
   "VocabularyVersion": {
@@ -3700,7 +3702,16 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "next_cursor": {
         "ref": "Cursor"
-      }
+      },
+      "sync_cursor": {
+        "ref": "SyncCursor"
+      },
+      "deleted_ids": {
+        "items": {
+          "ref": "Id"
+        }
+      },
+      "full_resync": {}
     }
   },
   "BrewParameters": {
@@ -3844,7 +3855,16 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "next_cursor": {
         "ref": "Cursor"
-      }
+      },
+      "sync_cursor": {
+        "ref": "SyncCursor"
+      },
+      "deleted_ids": {
+        "items": {
+          "ref": "Id"
+        }
+      },
+      "full_resync": {}
     }
   },
   "RecipeInput": {
@@ -3876,7 +3896,16 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "next_cursor": {
         "ref": "Cursor"
-      }
+      },
+      "sync_cursor": {
+        "ref": "SyncCursor"
+      },
+      "deleted_ids": {
+        "items": {
+          "ref": "Id"
+        }
+      },
+      "full_resync": {}
     }
   },
   "Consent": {
