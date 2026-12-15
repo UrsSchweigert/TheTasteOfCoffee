@@ -66,13 +66,17 @@ enum DiscardFault: Hashable, CaseIterable {
     case relationshipUnresolved
     /// A model the store has was not found again by the app's fetch after the discard.
     case savedModelNotFound
+    /// A write apart was saved, but the main context could not drop the models it deleted
+    /// (`AccountStore+WriteApart.swift`). The store refuses later saves only when the rollback
+    /// that follows leaves a change in the main context; the write apart decides that itself.
+    case writeApartNotFollowed
 
     /// Whether the context may still hold, as a change or in memory, a value the store does
     /// not have. Then the store refuses every later save until it is opened again.
     var leavesUnsavedState: Bool {
         switch self {
         case .savedValuesUnreadable, .relationshipsNotSettled, .relationshipUnresolved: return true
-        case .savedModelNotFound: return false
+        case .savedModelNotFound, .writeApartNotFollowed: return false
         }
     }
 
@@ -83,6 +87,7 @@ enum DiscardFault: Hashable, CaseIterable {
         case .relationshipsNotSettled: return "A failed write's restore passes (attributes and relationships) did not settle after the rollback."
         case .relationshipUnresolved: return "A failed write could not resolve a saved relationship target after the rollback."
         case .savedModelNotFound: return "A failed write left a saved model that a fetch does not find."
+        case .writeApartNotFollowed: return "The main context could not drop the models a write apart deleted."
         }
     }
 }
@@ -474,6 +479,8 @@ extension AccountStore {
             writeLogger.fault("A failed write could not resolve a saved relationship target after the rollback.")
         case .savedModelNotFound:
             writeLogger.fault("A failed write left a saved model that a fetch does not find.")
+        case .writeApartNotFollowed:
+            writeLogger.fault("The main context could not drop the models a write apart deleted.")
         }
         if fault.leavesUnsavedState {
             if !needsReopening {

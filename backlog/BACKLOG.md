@@ -11141,7 +11141,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Amended after review: the restore lists (`SavedValuesRestorable.restoredProperties`) are per model type, not per family, and every type is still written by a family that runs in the main context, so none is deleted here; deleting them moves to M19-T68.
 
 ### M19-T67 iOS: writes in a throwaway context, second half
-- status: todo
+- status: done (moved to the write apart of `AccountStore+WriteApart.swift`: `markDeleted` for beans, bags, brews and recipes, and `deleteRecipe` through it (the item is found again by local id in the write's context, `sameItem`); `changeCoffee`; the brew photos (`addBrewPhoto` to one brew and to several, `deleteBrewPhoto`, `sweepBrewPhotos`); `addOfflineBean`; the sync-issue `discard`; the test data (`addTestData`, `removeTestData`); and the screens' own writes: the brew form's save (`BrewFormModel.save`: the brew is made in the body and put on the bag of the write's context with `addBrew`, the body returns the brew's and the recipe's local ids) and the bag screen's add and per-field change (`ShelfEntryEditorModel`: the new bag is made in the body, its local id comes out; a change edits the bag of the write's context and calls `markUpdated` there). Every other screen write reaches the store through one of these (the rating screen's, brew list's and bag screen's deletes, the recipe list's delete, the sync issue screen, Cup Shot and the photo screens, the offline bean of the bean entry and the catalogue pick, the test data screen). How a caller gets a new model: the body returns plain values (local ids, a Bool), and the caller reads the model again from the main context (`addOfflineBean`'s result, `addBrewPhoto`'s records, the form's brew id); a script rule in `scripts/ios-source-rules.test.mjs` now also lists these write sites and fails if one goes back to `write { }`. What the review of M19-T66 asked: (b) the cascades were re-checked with tests, and one was wrong: a deleted model cannot be fetched again, so its main-context instance kept the relationships it had before the write, and deleting it there ran the nullify rule on them: a bag moved off a pending scan lost its new bean in the main context, and the follow save wrote that to disk (`FailedWriteTests.testMovingTheLastShelfEntryOffAPendingBeanDropsTheBean` caught it). The follow now sets every changed bag's bean and brew's bag again to what the write left (read from the write's context before its save) after the deletes and before the save; `WriteApartTests` compares the main context with the disk (every model and relationship, nothing left unsaved) for each deleting family, and pins the schema's four relationships so a new one cannot slip past this; (c) a failed follow save is reported as `DiscardFault.writeApartNotFollowed` (an assertion in the app), the changed models are read again, and the store refuses later saves if the main context still holds a change; a test reaches that path through the new `willFollowWriteApart` hook; (d) a body that saved, staged file removals and then threw puts the staged lists back to what they were after its last save, not to nothing (tested: the kept record's file stays); (e) the main context's instances of the deleted models are read by a fetch before the write's save, not by `registeredModel(for:)`; (a) no body hands out a model, and nothing of a throwaway model is read after its write. Left on `write { }`, with reasons: `addBean`, `addShelfEntry`, `addBrew` and `addRecipe` called on their own with an instance the caller keeps (the UI test fixtures and the unit tests: a model inserted into a throwaway context would be gone with it; in the app they only run inside a write apart), `markUpdated` after a caller's own in-place edit outside a write apart (the edit is already a change of the main context, only `write`'s restore undoes it; in the app every edit is made inside a write apart), the UI test fixtures' own `write`, the label photo queue (`LabelPhoto/LabelPhotoQueue.swift` changes a queued photo of the main context in place and calls `store.save()`; its comment relies on the restore code putting the photo's saved values back after a failed save), and the Puller and the engine (M19-T69). These go to M19-T68 (rescoped: the remaining main-context writers) and M19-T69; the old rollback code is deleted by M19-T93. No restore list could go: every model type is still written through `write { }` by the Puller or the engine (`deleteFromDevice` takes photos, notes, own texts and marks along; cursors, profiles) and by the standalone adds. `scripts/local-check.sh --only scripts` passed (17 steps). `scripts/local-check.sh --only ios --ui-smoke` passed on the Mac simulator, iOS 27.2 ("local-check: OK ... 4 steps; ios unit and UI tests (smoke set ...) on iPhone 18 Pro, iOS 27.2"; unit tests 2,935 executed, 0 failures, 5 skipped, smoke set 25 passed; `RollbackPinTests`, `RollbackPinSyncTests` and `FailedWriteTests` unchanged and passing, `WriteApartTests` 27 after review fixes). That a fetch refreshes a held model's relationships (to-one and to-many) is seen on iOS 27.2 only; the new `WriteApartTests` check it on the pinned iOS 18.6 job)
 - owner: ios-engineer
 - batch: q-store-2
 - depends: M19-T66
@@ -11151,14 +11151,21 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Same for the other families.
   - When the deletes of beans, shelf entries and brews move, re-check the delete cascades in the main context: a write apart deletes there the models the main context holds, which runs the schema's nullify rules (`StoreSchema.swift`, the `bean` and `shelfEntry` relationships) in the main context too; the deleted models' related models must end as on disk, with no change left in the main context.
 
-### M19-T68 iOS: delete the old rollback code
+### M19-T68 iOS: the remaining main-context writers move to a write apart
 - status: todo
 - owner: ios-engineer
 - batch: q-store-2
 - depends: M19-T67
+- needs: owner decision to use Opus (recommended; approved for the q-store batch)
 - implements: assessment C4
 - acceptance:
-  - `AccountStore+Write.swift` loses the manual restore helpers, and every restore list (`SavedValuesRestorable` and its `restoredProperties` on every model type, also those in `PrivateNoteModel.swift`, `BagTextModel.swift`, `LocalOnlyMarkModel.swift`, `SyncCursorModel.swift`) is deleted; a check (script test) fails if a `restore`-style attribute copy is added again; the file is under 400 lines; all store, sync and UI smoke tests pass; ADR note records the approach.
+  - Rescoped after the review of M19-T67 (the deletion of the old rollback code moved to M19-T93). Every writer outside the Puller and the engine that still writes the main context through `write { }` or in place moves to a write apart (`AccountStore.writeApart`), with a failure leaving the main context untouched:
+  - The standalone adds (`addBean`, `addShelfEntry`, `addBrew`, `addRecipe` with an instance the caller keeps) get value-taking forms that make the model in the write's body and return its local id; their callers (the UI test fixtures `UITestSupport/UITestFixtures.swift` and the unit tests' fixtures) read the model again from the main context. `RollbackPinTests` keeps its meaning for them (a failure changes nothing); a pin may change only to call the new form.
+  - `markUpdated` after a caller's own in-place edit: replaced by an edit made inside the write's body (for example an update that takes the item and an edit closure and applies it to the write's copy); the remaining callers move to it.
+  - The UI test fixtures' own `write { }`.
+  - The label photo queue (`LabelPhoto/LabelPhotoQueue.swift`): the attempt count, the job's stage and the next attempt are written in a write apart on the queued photo found by its local id, not changed on the main context's photo and saved with `store.save()`; its comment that relies on the restore code is rewritten; its tests show a failed save leaves the photo as it was.
+  - A script check fails if code under `ios/Cupmark` outside `Sync/` and the store itself calls `write {` or `store.save()` again.
+  - All store, sync and UI smoke tests pass.
 
 ### M19-T69 iOS: SyncEngine and Puller off the main actor
 - status: todo
@@ -11168,6 +11175,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - needs: owner decision to use Opus (recommended)
 - implements: assessment C2 (`SyncEngine.swift` lines 43 to 48 and `Puller.swift` lines 58 to 60 are `@MainActor`)
 - acceptance:
+  - The actor's saves are writes apart too: the main context follows them as it follows a write apart today. `followInMainContext`, `ToOneLinks` and `relinkInMainContext` (`Store/AccountStore+WriteApart.swift`, private since M19-T67) become reusable for that, not copied, so the deletes and the relationship relink after a save of the actor's context work the same way.
   - Sync work runs in a background `@ModelActor`; the main actor only gets results through the store's observation; no `@MainActor` on the engine or puller (script check); a test with a slow stub proves the main actor is free while a pull runs (the main-thread watchdog test of the repo, or a clock test); no Swift concurrency warning; sync tests, unit tests and smoke set pass.
 
 ### M19-T70 iOS: split `ShelfScreen`
@@ -11298,7 +11306,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - status: blocked (owner decision)
 - owner: ios-engineer
 - batch: alone (store)
-- depends: M19-T68
+- depends: M19-T93
 - needs: owner decision (affects data on TestFlight devices; see the plan, question 8). Opus recommended.
 - implements: assessment C8 (12 schema versions in `StoreSchema.swift`, 2,049 lines)
 - acceptance:
@@ -11408,3 +11416,15 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The `/tags` gap: API Gateway tagging through `arn:aws:apigateway:<region>::/tags/*` cannot retag an API that has another project's tag (a `ResourceTag` or `aws:TagKeys` condition where the service supports it); if it cannot be closed with IAM, the owner note says so plainly.
   - `/restapis` (old-style REST APIs): refused or tag-scoped like the HTTP APIs, or documented as not used by the stack, with a test that the stack has none.
   - The owner note is updated, with the apply commands and the rollback.
+
+### M19-T93 iOS: delete the old rollback code
+- status: todo
+- owner: ios-engineer
+- batch: q-store-4 (after the sync batch)
+- depends: M19-T69
+- needs: owner decision to use Opus (recommended; approved like M19-T68)
+- implements: assessment C4
+- acceptance:
+  - Split off M19-T68 after the review of M19-T67: once every writer runs apart (M19-T68 for the screens, fixtures and label photo queue, M19-T69 for the Puller and the engine), nothing needs the hand-built rollback.
+  - `AccountStore+Write.swift` loses the manual restore helpers, and every restore list (`SavedValuesRestorable` and its `restoredProperties` on every model type, also those in `PrivateNoteModel.swift`, `BagTextModel.swift`, `LocalOnlyMarkModel.swift`, `SyncCursorModel.swift`) is deleted; a check (script test) fails if a `restore`-style attribute copy is added again; the file is under 400 lines; all store, sync and UI smoke tests pass.
+  - An ADR 0025 note records the write-apart approach (the throwaway context, the main context's follow: refetch, deletes found by fetch before the save, the to-one relink after the deletes, a failed follow reported); the ADR text is written in this task.

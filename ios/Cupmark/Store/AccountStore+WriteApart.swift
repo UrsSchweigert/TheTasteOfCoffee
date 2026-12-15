@@ -17,9 +17,11 @@ import SwiftData
 //   delete rules; both happen only in the throwaway context.
 // - When the save succeeds, the main context follows the disk: each model the write changed is
 //   fetched again through it (a fetch gives a model the main context holds the stored values;
-//   seen on iOS 27.2, and `WriteApartTests` checks it on the pinned iOS 18.6 job), and each
-//   model the write deleted that the main context holds is deleted there too
-//   and that delete saved (it writes nothing new: the row is gone already). Only then are
+//   seen on iOS 27.2, and `WriteApartTests` checks it on the pinned iOS 18.6 job), each
+//   model the write deleted is deleted there too (its instance read by a fetch before the
+//   write's save), every changed bag's bean and brew's bag is set to what the write left (the
+//   delete rules run on the deleted instances' old relationships, `followInMainContext`), and
+//   that is saved (it writes nothing new: the disk has it already). Only then are
 //   `onSave` and `didSaveNotification` sent, after the throwaway context is gone, so a screen
 //   that reads again gets models of the main context.
 //
@@ -45,6 +47,11 @@ struct WriteApartState {
     /// A save of the write failed. Its context holds what failed, so every later save of the
     /// same write is refused.
     var failed = false
+    /// The photo files and bags staged for removal when the write began, and again after each
+    /// of its saves. A body that throws puts the lists back to these: what it staged after its
+    /// last save belongs to changes that are dropped with the throwaway context.
+    var stagedBrewPhotoFiles: Set<String>
+    var stagedBagLabelPhotos: Set<UUID>
 }
 
 /// Why a write apart wrote nothing.
@@ -67,9 +74,11 @@ extension AccountStore {
         }
         let throwaway = ModelContext(container)
         throwaway.autosaveEnabled = false
-        let stagedBrewPhotoFiles = brewPhotoFilesToRemove
-        let stagedBagLabelPhotos = bagLabelPhotosToRemove
-        writeApartState = WriteApartState(context: throwaway)
+        writeApartState = WriteApartState(
+            context: throwaway,
+            stagedBrewPhotoFiles: brewPhotoFilesToRemove,
+            stagedBagLabelPhotos: bagLabelPhotosToRemove
+        )
         writeNesting = WriteNesting(depth: 1, innerWriteFailed: false)
         defer {
             let saved = writeApartState?.saved == true
@@ -88,12 +97,12 @@ extension AccountStore {
             }
             return result
         } catch {
-            // Without a save, the files the failed body staged for removal stay (their records
-            // stay too). After a save the staged removals were done with it and nothing is put
-            // back.
-            if writeApartState?.saved != true {
-                brewPhotoFilesToRemove = stagedBrewPhotoFiles
-                bagLabelPhotosToRemove = stagedBagLabelPhotos
+            // The files and bags the body staged for removal after its last save (or, without a
+            // save, at all) stay: their records are dropped with the throwaway context, so the
+            // records stay on disk. What a save of the write removed is gone with that save.
+            if let state = writeApartState {
+                brewPhotoFilesToRemove = state.stagedBrewPhotoFiles
+                bagLabelPhotosToRemove = state.stagedBagLabelPhotos
             }
             throw error
         }
@@ -103,7 +112,8 @@ extension AccountStore {
     /// follow (see above). A failure changes nothing outside the throwaway context.
     func saveApart(_ throwaway: ModelContext) throws {
         var changed: [ModelGroup] = []
-        var deleted: [ModelGroup] = []
+        var deleted: [any PersistentModel] = []
+        var links = ToOneLinks()
         do {
             if writeApartState?.failed == true {
                 throw WriteApartError.earlierSaveFailed
@@ -120,41 +130,71 @@ extension AccountStore {
             // every model the save writes is listed.
             throwaway.processPendingChanges()
             changed = groupedByType(throwaway.changedModelsArray)
-            deleted = groupedByType(throwaway.deletedModelsArray)
+            links = ToOneLinks(of: throwaway.changedModelsArray)
+            // The main context's own instances of the models the save deletes are read now,
+            // while their rows are still on disk (see `mainContextInstances`).
+            deleted = mainContextInstances(of: groupedByType(throwaway.deletedModelsArray))
             try throwaway.save()
         } catch {
             writeApartState?.failed = true
             throw error
         }
-        followInMainContext(changed: changed, deleted: deleted)
+        followInMainContext(changed: changed, deleted: deleted, links: links)
         dropStaleFailedSaveCaptures()
         removeBrewPhotoFilesOfSavedDeletes()
         removeBagLabelPhotosOfSavedChanges()
         writeApartState?.saved = true
+        writeApartState?.stagedBrewPhotoFiles = brewPhotoFilesToRemove
+        writeApartState?.stagedBagLabelPhotos = bagLabelPhotosToRemove
     }
 
     // MARK: - The main context follows the disk
 
     /// Fetches again, through the main context, each model of `changed` it holds, then deletes
-    /// there each model of `deleted` it holds and saves that delete.
-    private func followInMainContext(changed: [ModelGroup], deleted: [ModelGroup]) {
+    /// there the instances of the deleted models (`deleted`), puts the to-one relationships of the
+    /// changed models where the write left them (`links`), and saves.
+    ///
+    /// Why the last step: a fetch gives a held model its stored values, relationships too (seen on
+    /// iOS 27.2), but a deleted model cannot be fetched, so its instance keeps the relationships it
+    /// had before the write. Deleting it runs the delete rule (nullify) on them, on every model it
+    /// was linked to then, also one the write had moved away: a bag whose coffee changed off a
+    /// pending scan lost its new bean that way, and the save after it would have stored that. So
+    /// every changed bag's bean and brew's bag is set again, after the deletes, to the model the
+    /// write's own context had (each one read from that context before its save, so no value of the
+    /// throwaway context is read after it). Every model that the stale relationships name was
+    /// changed by the write too (moved away or nullified there), so it is among them. The save that
+    /// follows then writes only what is on disk already. `WriteApartTests` checks this against the
+    /// disk for every family that deletes.
+    private func followInMainContext(changed: [ModelGroup], deleted: [any PersistentModel], links: ToOneLinks) {
         for group in changed {
             refetchInMainContext(group.type, group.ids)
         }
-        var evicted = false
-        for group in deleted {
-            evicted = deleteInMainContext(group.type, group.ids) || evicted
+        for model in deleted where !model.isDeleted {
+            mainContext.delete(model)
         }
-        guard evicted else {
+        mainContext.processPendingChanges()
+        relinkInMainContext(links)
+        guard mainContext.hasChanges else {
             return
         }
         do {
+            try willFollowWriteApart?()
             try mainContext.save()
         } catch {
-            // The rows are gone from the disk; a fetch does not find them. The main context
-            // keeps the deleted models until it is opened again.
+            // The write is on disk; only the main context could not drop the deleted models.
+            // It must not go on as if it had: the fault is reported (an assertion in the app),
+            // and if the rollback leaves a change in the main context, no later save may store
+            // it (`needsReopening`, as after a discard that could not put everything back).
             mainContext.rollback()
-            writeApartLogger.error("The main context could not drop the models a write apart deleted.")
+            // What the rollback put back is read again from the disk, where a fetch reaches it.
+            for group in changed {
+                refetchInMainContext(group.type, group.ids)
+            }
+            if mainContext.hasChanges {
+                writeApartLogger.fault("The store refuses every save until it is opened again.")
+                needsReopening = true
+            }
+            reportDiscardFault(.writeApartNotFollowed)
         }
     }
 
@@ -186,21 +226,123 @@ extension AccountStore {
         }
     }
 
-    /// True when the main context held one of the models.
-    ///
-    /// Unlike `refetchInMainContext`, this cannot fetch: the rows are gone, so a fetch finds
-    /// nothing. `registeredModel(for:)` is the only way to reach the held model. On iOS 17 a model
-    /// inserted and saved in the main context could keep a temporary identifier (ADR 0025), so this
-    /// may miss it; it then stays registered there, but no fetch finds it (the screens read by
-    /// fetch), and deleting it here is only tidying.
-    private func deleteInMainContext<Model: PersistentModel>(_ type: Model.Type, _ ids: [PersistentIdentifier]) -> Bool {
-        var held = false
-        for id in ids {
-            if let model: Model = mainContext.registeredModel(for: id) {
-                mainContext.delete(model)
-                held = true
+    /// The main context's instances of the models in `groups`, read by a fetch before the write's
+    /// save, while the rows are still there: for the same reason as `refetchInMainContext`, a
+    /// fetch, not `registeredModel(for:)`, which on iOS 17 may miss a model the main context holds
+    /// under a temporary identifier. The fetch also gives instances the main context did not hold;
+    /// deleting those there too is only tidying. When a fetch fails, the models the main context
+    /// holds under the same identifier are taken instead.
+    private func mainContextInstances(of groups: [ModelGroup]) -> [any PersistentModel] {
+        groups.flatMap { group in mainContextInstances(group.type, group.ids) }
+    }
+
+    private func mainContextInstances<Model: PersistentModel>(_ type: Model.Type, _ ids: [PersistentIdentifier]) -> [any PersistentModel] {
+        let descriptor = FetchDescriptor<Model>(predicate: #Predicate<Model> { model in ids.contains(model.persistentModelID) })
+        do {
+            return try mainContext.fetch(descriptor)
+        } catch {
+            writeApartLogger.error("The main context could not read the models a write apart deletes.")
+            return ids.compactMap { id in
+                let model: Model? = mainContext.registeredModel(for: id)
+                return model
             }
         }
-        return held
+    }
+
+    /// The to-one relationships of the changed bags and brews as the write left them, by local id
+    /// (nil: none). The schema has these two to-one relationships and their inverses only
+    /// (`StoreSchema.swift`); `WriteApartTests` fails when another one is added.
+    struct ToOneLinks {
+        var beanOfShelfEntry: [UUID: UUID?] = [:]
+        var shelfEntryOfBrew: [UUID: UUID?] = [:]
+
+        init() {}
+
+        init(of models: [any PersistentModel]) {
+            for model in models {
+                if let entry = model as? StoredShelfEntry {
+                    beanOfShelfEntry[entry.localID] = .some(entry.bean?.localID)
+                } else if let brew = model as? StoredBrew {
+                    shelfEntryOfBrew[brew.localID] = .some(brew.shelfEntry?.localID)
+                }
+            }
+        }
+    }
+
+    /// Sets each bag's bean and each brew's bag in the main context to what `links` says, where it
+    /// differs (see `followInMainContext`). A target the main context does not find is left alone:
+    /// a relationship is never set to nil in place of a model that could not be read.
+    private func relinkInMainContext(_ links: ToOneLinks) {
+        do {
+            if !links.beanOfShelfEntry.isEmpty {
+                let entryIDs = Array(links.beanOfShelfEntry.keys)
+                let beanIDs = Array(Set(links.beanOfShelfEntry.values.compactMap { id in id }))
+                let entries = try mainContext.fetch(FetchDescriptor<StoredShelfEntry>(predicate: #Predicate<StoredShelfEntry> { entry in entryIDs.contains(entry.localID) }))
+                let beans = try mainContext.fetch(FetchDescriptor<StoredBean>(predicate: #Predicate<StoredBean> { bean in beanIDs.contains(bean.localID) }))
+                let beansByID = Dictionary(beans.map { bean in (bean.localID, bean) }, uniquingKeysWith: { first, _ in first })
+                for entry in entries {
+                    guard let target = links.beanOfShelfEntry[entry.localID], entry.bean?.localID != target else {
+                        continue
+                    }
+                    if let target {
+                        guard let bean = beansByID[target] else {
+                            writeApartLogger.error("The main context could not read a bag's bean after a write apart.")
+                            continue
+                        }
+                        entry.bean = bean
+                    } else {
+                        entry.bean = nil
+                    }
+                }
+            }
+            if !links.shelfEntryOfBrew.isEmpty {
+                let brewIDs = Array(links.shelfEntryOfBrew.keys)
+                let entryIDs = Array(Set(links.shelfEntryOfBrew.values.compactMap { id in id }))
+                let brews = try mainContext.fetch(FetchDescriptor<StoredBrew>(predicate: #Predicate<StoredBrew> { brew in brewIDs.contains(brew.localID) }))
+                let entries = try mainContext.fetch(FetchDescriptor<StoredShelfEntry>(predicate: #Predicate<StoredShelfEntry> { entry in entryIDs.contains(entry.localID) }))
+                let entriesByID = Dictionary(entries.map { entry in (entry.localID, entry) }, uniquingKeysWith: { first, _ in first })
+                for brew in brews {
+                    guard let target = links.shelfEntryOfBrew[brew.localID], brew.shelfEntry?.localID != target else {
+                        continue
+                    }
+                    if let target {
+                        guard let entry = entriesByID[target] else {
+                            writeApartLogger.error("The main context could not read a brew's bag after a write apart.")
+                            continue
+                        }
+                        brew.shelfEntry = entry
+                    } else {
+                        brew.shelfEntry = nil
+                    }
+                }
+            }
+        } catch {
+            writeApartLogger.error("The main context could not read the bags and brews a write apart changed.")
+        }
+    }
+
+    // MARK: - The caller's item in the write's context
+
+    /// `item`, a model the caller holds, as the context the write runs in has it: `item` itself
+    /// when it belongs to that context (a write in the main context), else the model with the same
+    /// local id there, read by a fetch. Throws `modelNotFound` when the store does not have it.
+    func sameItem<Model: PersistentModel & SyncTracked>(_ item: Model) throws -> Model {
+        if item.modelContext === context {
+            return item
+        }
+        let localID = item.localID
+        let found: (any PersistentModel)?
+        switch item {
+        case is StoredBean: found = try bean(localID: localID)
+        case is StoredShelfEntry: found = try shelfEntry(localID: localID)
+        case is StoredBrew: found = try brew(localID: localID)
+        case is StoredRecipe: found = try recipe(localID: localID)
+        case is StoredProfile: found = try profile().flatMap { profile in profile.localID == localID ? profile : nil }
+        default: found = nil
+        }
+        guard let model = found as? Model else {
+            throw WriteApartError.modelNotFound
+        }
+        return model
     }
 }

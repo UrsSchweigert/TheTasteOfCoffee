@@ -182,9 +182,9 @@ extension AccountStore {
     /// - A flag only, or a row read before its operation was redone elsewhere (nothing of the
     ///   item is parked any more): the flag is cleared and nothing is removed.
     func discard(_ issue: SyncIssueItem) throws {
-        // On failure every operation, flag and sync state goes back to its saved value, and
-        // removed items come back (`write`).
-        try write {
+        // A write apart (`writeApart`): on failure no operation, flag, sync state or cursor
+        // changes, and no item goes.
+        try writeApart {
             try discardParked(issue)
         }
     }

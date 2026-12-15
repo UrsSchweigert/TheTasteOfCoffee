@@ -36,7 +36,7 @@ extension AccountStore {
 
     /// Puts the own name and maker of the bag with `entryLocalID` into the context, without
     /// saving: a blank or nil text removes that value. For the add flow, whose one save writes the
-    /// bag and its name together. Call it inside a `write { }`. Throws `BagTextError` before
+    /// bag and its name together. Call it inside a write. Throws `BagTextError` before
     /// anything changes.
     func stageOwnTexts(name: String?, maker: String?, ofShelfEntry entryLocalID: UUID) throws {
         let new = try OwnBagText.make(shelfEntry: entryLocalID, name: name, maker: maker)
