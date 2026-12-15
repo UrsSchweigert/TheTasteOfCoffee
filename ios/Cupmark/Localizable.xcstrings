@@ -23320,13 +23320,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Im Hintergrund nutzt die App jetzt die strengsten Prüfungen von Swift für Arbeit, die gleichzeitig läuft. So fallen solche Fehler schon vor einem Build auf."
+            "value" : "Im Hintergrund wird der Code der App jetzt strenger geprüft, damit Fehler auffallen, bevor sie dich erreichen."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Behind the scenes, the app now uses Swift's strictest checks for work that runs at the same time, so mistakes of that kind are caught before a build."
+            "value" : "Behind the scenes, the app's code is now checked more strictly, so mistakes are caught before they reach you."
           }
         }
       }

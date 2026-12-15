@@ -31,8 +31,8 @@ final class ExportTests: XCTestCase {
 
     private func makeModel(
         source: any ExportSource,
-        drain: @escaping @MainActor () async -> SyncEngine.DrainResult = { .idle },
-        pending: @escaping @MainActor () throws -> Int = { 0 },
+        drain: @escaping @MainActor @Sendable () async -> SyncEngine.DrainResult = { .idle },
+        pending: @escaping @MainActor @Sendable () throws -> Int = { 0 },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { _ in },
         root: URL? = nil
     ) throws -> ExportModel {

@@ -11225,13 +11225,23 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Split into files for creates, bean look-up and profile with no behaviour change; sync tests pass without edits; no file over 600 lines.
 
 ### M19-T75 iOS: Swift 6 language mode
-- status: needs-mac-verification (one pull request: measured first, Swift 5 mode with complete checking gave 133 warnings, 36 app, 89 unit tests, 7 UI tests, 1 SDK header; all three targets now build in Swift 6 with no compiler warning on Xcode 27.2; the CI's Xcode 16.4 build is the check for Swift 6.1; the list of `@unchecked Sendable` and `nonisolated(unsafe)` with reasons is in the pull request; What's new release 48)
+- status: needs-mac-verification (split by target, see below: the app and the UI tests build in Swift 6 with no compiler warning on Xcode 27.2, Debug and Release; the unit tests stay in Swift 5 mode with complete checking, also with no warning, and move in M19-T75b; the CI's Xcode 16.4 build is the check for Swift 6.1; the list of `@unchecked Sendable` and `nonisolated(unsafe)` with reasons is in the pull request; What's new release 48)
 - owner: ios-engineer
 - batch: q-views-2
 - depends: M19-T69, M19-T74
 - implements: assessment C8
 - acceptance:
   - The app and test targets build in Swift 6 language mode with zero warnings and no `@unchecked Sendable` outside a list kept in the pull request (each with a reason); unit tests, UI smoke set pass. If the work exceeds one pull request the task is split by target before it starts and the split is written here.
+- split (measured 2026-12-15): Swift 5 mode with complete checking gave 133 warnings (36 app, 89 unit tests, 7 UI tests, 1 SDK header). In Swift 6 the unit tests compile, but 9 of them crash at run time (`FailedWriteTests`, `RollbackPinSyncTests`): the store's test hooks `willSave` and `willSaveContext` (`StoreShared`) are set from main-actor tests and called on the sync actor, which Swift 6 checks at run time. This task: the app and `CupmarkUITests` in Swift 6, `CupmarkTests` warning-free in Swift 5 mode. The hooks and their tests are M19-T75b.
+
+### M19-T75b iOS: unit tests in Swift 6 language mode
+- status: todo
+- owner: ios-engineer
+- depends: M19-T75
+- implements: assessment C8
+- needs: Opus (store and sync test hooks)
+- acceptance:
+  - `CupmarkTests` builds in Swift 6 (the project's setting; the target's `SWIFT_VERSION = 5.0` and its `InferSendableFromCaptures` flag are gone) with zero warnings. The store's test hooks (`StoreShared.willSave`, `willSaveContext`, nil in the app) are typed for the actor that calls them (for example `@Sendable`), and the about 45 tests that set them are rewritten to match, so no hook runs main-actor code on the sync actor; the store's isolation design (write apart, sync actors) is unchanged. Unit tests and the UI smoke set pass.
 
 ### M19-T76 Backend: ADR and design for the brew sort key
 - status: blocked (owner decision)

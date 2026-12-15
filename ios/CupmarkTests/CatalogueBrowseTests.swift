@@ -175,7 +175,7 @@ final class CatalogueBrowseTests: XCTestCase {
 
     // MARK: - Add to shelf (M7-T95, ADR 0072)
 
-    private func browsingFlow(server: FakeSyncServer, store: AccountStore, saved: @escaping @MainActor (UUID) -> Void = { _ in }) throws -> CataloguePickFlow {
+    private func browsingFlow(server: FakeSyncServer, store: AccountStore, saved: @escaping @MainActor @Sendable (UUID) -> Void = { _ in }) throws -> CataloguePickFlow {
         let client = server.client()
         let shelf = ShelfAddContext(store: store, onSaved: saved)
         return CataloguePickFlow(client: client, shelf: shelf, vocabulary: try VocabularyStore.load(from: appBundle), language: .en) { picks in

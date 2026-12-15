@@ -165,7 +165,7 @@ test('check-xcode-project: CupmarkUITests is a UI-test target of the app, built 
   }
 });
 
-test('check-xcode-project: every target builds in the Swift 6 language mode, set once on the project (M19-T75)', () => {
+test('check-xcode-project: the app and the UI tests build in the Swift 6 language mode, set once on the project (M19-T75)', () => {
   const project = xcodeProject.parsePbxproj(projectText());
   const { objects } = project;
   const root = objects[project.rootObject];
@@ -173,8 +173,17 @@ test('check-xcode-project: every target builds in the Swift 6 language mode, set
     assert.equal(objects[id].buildSettings.SWIFT_VERSION, '6.0', objects[id].name);
   }
   for (const targetID of root.targets) {
+    const name = objects[targetID].name;
     for (const id of objects[objects[targetID].buildConfigurationList].buildConfigurations) {
-      assert.equal(objects[id].buildSettings.SWIFT_VERSION, undefined, `${objects[targetID].name} ${objects[id].name} inherits it`);
+      const settings = objects[id].buildSettings;
+      if (name === 'CupmarkTests') {
+        // M19-T75b moves the unit tests to Swift 6 once the store's test hooks are typed for the actor that calls them;
+        // until then Swift 5 mode with complete checking and the key path inference of Swift 6.
+        assert.equal(settings.SWIFT_VERSION, '5.0', `${name} ${objects[id].name}`);
+        assert.match(settings.OTHER_SWIFT_FLAGS ?? '', /-enable-upcoming-feature InferSendableFromCaptures/);
+      } else {
+        assert.equal(settings.SWIFT_VERSION, undefined, `${name} ${objects[id].name} inherits it`);
+      }
     }
   }
 });
