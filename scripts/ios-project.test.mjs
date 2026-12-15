@@ -2,62 +2,18 @@
 // Run: node --test scripts/ios-project.test.mjs (needs `npm ci` in contracts/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot, filesUnder } from './ios-scripts-helpers.mjs';
-import { LANGUAGES, loadVocabulary } from '../contracts/lib/vocabulary.mjs';
-import { loadOpenApi } from '../contracts/lib/openapi.mjs';
-import { checkFolder, checkSvg, pathBounds } from '../art/icons/check-icons.mjs';
-import { ORDER as ICON_ORDER } from '../art/icons/src/icons.mjs';
 import {
   GENERATED_FILE,
   PROJECT_FILE,
-  brewParameterFields,
-  checkProject,
-  describeVocabulary,
   generateSwift,
-  APP_VOCABULARY_VERSION,
-  appVocabularyVersion,
   latestPublishedVersion,
-  listSubject,
-  brewFieldLists,
-  publishedFieldRules,
-  publishedScoreScales,
-  lowerCamel,
-  singular,
-  swiftCase,
-  swiftMember,
-  swiftString,
-  upperCamel,
 } from './generate-ios-vocabulary.mjs';
 import {
-  EXCLUDED_OPERATIONS,
-  SERVER_CHECKED_EXCLUSIONS,
-  GENERATED_FILE as API_GENERATED_FILE,
-  describeApi,
-  describeOperations,
-  generateSwift as generateApiSwift,
-  reachableSchemas,
-} from './generate-ios-api.mjs';
-import {
-  checkCatalog,
-  checkExplanations,
-  checkHeaders,
-  checkNoLoneInfo,
-  wrappedLines,
-  CHARS_PER_LINE,
-  HEADER_MAX_CHARS,
-  TITLE_KEYS,
-  checkInfoPlistCatalog,
-  checkKeys,
-  keysInL10n,
-  keysInTutorialData,
   lexSwift,
-  literalBindings,
-  literalUiStrings,
   usageDescriptionSettings,
 } from './check-ios-strings.mjs';
 
@@ -516,14 +472,9 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // The bags and the photo tiles are value links (the bags in the carousel, the photo tiles in a grid) (a link straight in a list row
   // would make the row the link); the gallery link in the header is a button that pushes by `isPresented`.
   assert.doesNotMatch(masked('ios/Cupmark/Shelf/ShelfScreen.swift'), /navigationDestination\(item:/);
-  // The grid's tiles are buttons that push the viewer's route onto the root path (several links in one list row make the whole row
-  // the link: the macOS run of M2-T90 opened the wrong photo); only the one-per-row accessibility layout keeps a NavigationLink.
-  // M14-T20: the title screen has no photo grid any more, a "Your Brew Shots" row opens the gallery.
-  // M2-T59: nothing floats over the list any more: no bottom inset, no bottom bar, no pinned strip, no gallery icon in the bar.
   const shelfCode = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
   // The only inset is the top row with the gear (M2-T60); none at the bottom.
   assert.doesNotMatch(shelfCode, /\.safeAreaInset\(edge: \.bottom|HomeBottomBar|ThemeBottomBar|topBarLeading/);
-  // The identifiers the other tests find stay.
   const all = files.map((file) => readFileSync(join(repoRoot, file), 'utf8')).join('\n');
   assert.doesNotMatch(all, /HomeBottomBar|ThemeBottomBar|CremaPlate|cremaPill/);
   const shelfFile = readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8');
@@ -533,10 +484,8 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // "add a brew first" note is gone; Add Brew names its bag and VoiceOver reads both.
   assert.doesNotMatch(all, /homeCupShotNoBrew/, 'its string is gone');
   for (const id of ['shelf-settings', 'shelf-entry-row', 'shelf-entry-brew', 'shelf-entry-repeat', 'shelf-sync-issues', 'shelf-pending-beans']) {
-    // The bag rows moved to Shelf/ShelfBagRowView.swift with "All bags" (M14-T20).
     assert.ok(shelfFile.includes(`"${id}"`) || shelfRowFile.includes(`"${id}"`), id);
   }
-  // M2-T60: no brew menu before the picture; the brew is asked for after it, among the brews of the last 20 minutes.
   const cupShot = masked(`${dir}/CupShotModel.swift`);
   assert.doesNotMatch(cupShot, /candidateLimit|defaultBrew|hasChosen/);
   // M14-T34: with several recent brews a checklist sheet comes before the camera (the dialog after the picture is
@@ -547,30 +496,16 @@ test('the title screen: no typed text, no network, device photos only, the old i
   // M2-T64: the gear's row stays a reserved inset (nothing under it); the saving is the list's own top gap and the
   // scene row's top inset.
   assert.doesNotMatch(shelfCode, /ToolbarItem|\.principal|topBarTrailing|navigationBarTitleDisplayMode|toolbarBackground|toolbarColorScheme/);
-  // M14-T51: the name is no longer typed on Home; the signature (BrandSignatureView) draws it once, in the top row.
   assert.equal((shelfCode.match(/Text\(L10n\.appTitle\)\s*\n\s*\.font/g) ?? []).length, 0, 'no typed name in the top row (M14-T51)');
   assert.equal((shelfCode.match(/BrandSignatureView\(height: 30, maximum: 40, relativeTo: \.title3\)/g) ?? []).length, 1, 'the signature is drawn once, in the top row (M14-T51)');
-  // M2-T60: the carousel row takes its width from the list (a GeometryReader), never from its own content: the
-  // flexible frame that measured itself grew to the screen's width and the row clipped the arrows' outline.
   const carouselCode = masked(`${dir}/HomeCarouselView.swift`);
   assert.doesNotMatch(carouselCode, /\.frame\(maxWidth: \.infinity\)\s*\n\s*\.background \{/);
-  // The routes stay.
-  // The carousel pages without arrows: the dots are one adjustable element, Reduce Motion is honoured.
   const carousel = masked(`${dir}/HomeCarouselView.swift`);
-  // The scene's size is read from the screen, never a fixed number of points: the layout takes the
-  // screen height and the shelf screen passes it from a GeometryReader.
-  // A bag's name is drawn by the app: no bag picture holds text, the label is plain; scaled down with a line limit.
-  // (M7-T108: the name and the score on the bag are drawn by the shared `BagFigure`.)
-  // A scaled-to-fill (or oversized) image overflows its frame and takes touches unless told not to (the crema
-  // texture took every touch above the bottom bar): every art use is a decorative image with no hit-testing.
   const theme = masked('ios/Cupmark/Theme/Theme.swift');
   for (const view of ['MarbleBackground', 'TitlePillArt']) {
     const body = theme.slice(theme.indexOf(`struct ${view}:`), theme.indexOf('\n}\n', theme.indexOf(`struct ${view}:`)));
     assert.match(body, /\.allowsHitTesting\(false\)/, `${view} takes no touches`);
   }
-  // The pill's icon is drawn by `ThemeIcon`, which takes no touches itself (M14-T42).
-  // Every `Image(...)` of the art in app code is `Image(decorative:)`, and each is followed by hit-testing off
-  // within the same expression (a few lines), in Theme and Home and the two places the art is also used.
   const artFiles = [`${dir}/HomeCarouselView.swift`, `${dir}/HomeViews.swift`, 'ios/Cupmark/Theme/Theme.swift', 'ios/Cupmark/Shelf/ShelfScreen.swift', 'ios/Cupmark/Settings/SettingsScreen.swift'];
   for (const file of artFiles) {
     const lines = readFileSync(join(repoRoot, file), 'utf8').split('\n');
@@ -581,5 +516,4 @@ test('the title screen: no typed text, no network, device photos only, the old i
     });
     assert.doesNotMatch(lines.join('\n'), /Image\("(Title|Icon|Marble|Crema)/, `${file}: art is always Image(decorative:)`);
   }
-  // The pills are cut by a capsule clip from one scale of the art's straight middle, never stretched unevenly.
 });

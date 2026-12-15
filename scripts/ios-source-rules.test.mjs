@@ -2,63 +2,18 @@
 // Run: node --test scripts/ios-source-rules.test.mjs (needs `npm ci` in contracts/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { spawnSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { repoRoot, filesUnder } from './ios-scripts-helpers.mjs';
-import { LANGUAGES, loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import { loadOpenApi } from '../contracts/lib/openapi.mjs';
-import { checkFolder, checkSvg, pathBounds } from '../art/icons/check-icons.mjs';
-import { ORDER as ICON_ORDER } from '../art/icons/src/icons.mjs';
 import {
   GENERATED_FILE,
-  PROJECT_FILE,
-  brewParameterFields,
-  checkProject,
-  describeVocabulary,
   generateSwift,
-  APP_VOCABULARY_VERSION,
-  appVocabularyVersion,
-  latestPublishedVersion,
-  listSubject,
-  brewFieldLists,
-  publishedFieldRules,
-  publishedScoreScales,
   lowerCamel,
-  singular,
-  swiftCase,
-  swiftMember,
-  swiftString,
-  upperCamel,
 } from './generate-ios-vocabulary.mjs';
 import {
-  EXCLUDED_OPERATIONS,
-  SERVER_CHECKED_EXCLUSIONS,
-  GENERATED_FILE as API_GENERATED_FILE,
-  describeApi,
-  describeOperations,
-  generateSwift as generateApiSwift,
-  reachableSchemas,
-} from './generate-ios-api.mjs';
-import {
-  checkCatalog,
-  checkExplanations,
-  checkHeaders,
-  checkNoLoneInfo,
-  wrappedLines,
-  CHARS_PER_LINE,
-  HEADER_MAX_CHARS,
-  TITLE_KEYS,
-  checkInfoPlistCatalog,
-  checkKeys,
-  keysInL10n,
-  keysInTutorialData,
   lexSwift,
-  literalBindings,
-  literalUiStrings,
-  usageDescriptionSettings,
 } from './check-ios-strings.mjs';
 
 
@@ -89,7 +44,6 @@ test('the pick-list entry has no roaster, no typed text and no hand-written voca
   const files = filesUnder('ios/Cupmark/BeanEntry').filter((file) => file.endsWith('.swift'));
   assert.ok(files.some((file) => file.endsWith('BeanEntryModel.swift')), 'the bean entry sources are scanned');
   for (const file of files) {
-    // Comments and string contents blanked: only code counts.
     const code = lexSwift(readFileSync(join(repoRoot, file), 'utf8')).masked;
     assert.doesNotMatch(code, /roaster/i, `${file}: no roaster pick (ADR 0006)`);
     assert.doesNotMatch(code, /\.searchable\b|\bTextField\b|\bTextEditor\b/, `${file}: no typed text (invariant 1)`);
@@ -227,10 +181,7 @@ test('the shelf has no typed text, no hand-written vocabulary and writes only th
   }
   const editor = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorModel.swift'), 'utf8')).masked;
   const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfEntryEditorScreen.swift'), 'utf8')).masked;
-  // M2-T147: off but tappable, so the action itself guards and a tap says why.
-  // M2-T189: the screen has no control to change the coffee any more (the store path stays for the sync).
   assert.doesNotMatch(screen, /isChoosingBean|coffeeChange|ShelfBeanChoiceList|onChooseDifferentBean/, 'no coffee change on the bag screen');
-  // M2-T196: the editor's own change of the coffee is gone with its last caller; the store path stays for the sync.
   assert.doesNotMatch(editor, /chooseBean|takeReplacedBag|coffeeChangeMoves|stageCoffeeChange/, 'no coffee change in the editor model');
 });
 
@@ -250,7 +201,6 @@ test('the brew form has no typed text, takes its ranges from the vocabulary and 
     assert.match(draft, new RegExp(`Vocabulary\\.Ranges\\.${range}\\b`), `the ${range} stepper reads Vocabulary.Ranges.${range}`);
   }
 
-  // No range is written in the view: no stepper bounds or steps, and no number of any brew range.
   const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Brew/BrewFormScreen.swift'), 'utf8')).masked;
   assert.doesNotMatch(screen, /Stepper\s*\([^)]*\b(in|step|value)\s*:/s, 'steppers take no bounds or steps in the view');
   assert.doesNotMatch(screen, /Vocabulary\.Ranges/, 'the view reads ranges only through BrewNumberField');
@@ -263,26 +213,19 @@ test('the brew form has no typed text, takes its ranges from the vocabulary and 
   const literals = [...screen.matchAll(/(?<![\w.])\d+(?:\.\d+)?(?![\w.])/g)].map((match) => Number(match[0]));
   assert.deepEqual(literals.filter((value) => rangeNumbers.has(value)), [], 'no range bound or step in the view');
 
-  // Method rules and the grinder (M2-T26): the generated rules and scales, an A to Z list, no search.
-  // From M9-T4 the rules are those of the draft's vocabulary version (ADR 0071 point 5), read from the generated
-  // table of every published version; no version number and no method is typed in the rules or the draft.
   const versionRules = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Brew/BrewParameterRules.swift'), 'utf8')).masked;
   assert.doesNotMatch(versionRules, /\.fullyAutomatic\b|\.podMachine\b|\.espresso\b/, 'no method is named in the rules');
   assert.doesNotMatch(versionRules, /(version|Version)\s*(==|>=|<=|<|>)\s*[4-9]\b/, 'no version of the wheels is typed in the rules');
   assert.doesNotMatch(screen, /\.preGround\b|"pre_ground"|\.coldBrew\b|\.fullyAutomatic\b/, 'no method or grinder is named in the view');
 
-  // The brew starts from a shelf entry, in the sheet that then offers its rating (M2-T20).
-  const shelf = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Shelf/ShelfScreen.swift'), 'utf8')).masked;
-  const sheet = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Brew/BrewSheet.swift'), 'utf8')).masked;
-  // The sheet's flow builds the form for the route's shelf entry and start (M2-T27).
-  const flow = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Brew/BrewFlowModel.swift'), 'utf8')).masked;
 });
 
 // ---- Brew timer (M2-T21, docs/04 Input model "Timer") ----
 
-test('the brew timer measures from a start instant, takes brew_time_s from the vocabulary and writes no range in the view (M2-T21)', () => {
+test('the brew timer counts no ticks, takes brew_time_s from the vocabulary and its view writes no range (M2-T21)', () => {
   const read = (file) => lexSwift(readFileSync(join(repoRoot, file), 'utf8')).masked;
   const timer = read('ios/Cupmark/Brew/BrewTimer.swift');
+  assert.match(timer, /Vocabulary\.Ranges\.brewTimeS\b/, 'the clamp reads Vocabulary.Ranges.brewTimeS');
   assert.doesNotMatch(timer, /\bTimer\.(publish|scheduledTimer)\b|\+= *1\b/, 'no counted-up ticks');
   const row = read('ios/Cupmark/Brew/BrewTimerRow.swift');
   assert.doesNotMatch(row, /Vocabulary\.Ranges/, 'the view reads no range');
@@ -300,22 +243,49 @@ test('the rating has no typed text, takes its lists, scale and limit from the vo
     assert.doesNotMatch(code, /\.rawValue\s*==|rawValue:\s*"/, `${file}: no vocabulary id as a string`);
     assert.doesNotMatch(code, /\bcontext\s*\.\s*(insert|save|delete)\(/, `${file}: no direct insert, save or delete on the context`);
   }
-  // The scale and the limit are read in one place, the draft; the views go through it.
   const draft = read('ios/Cupmark/Rating/RatingDraft.swift');
   for (const file of files.filter((name) => !name.endsWith('RatingDraft.swift'))) {
     assert.doesNotMatch(read(file), /Vocabulary\.(Ranges|Constants)/, `${file}: reads the scale and the limit through RatingDraft`);
   }
-  // Every list is the generated one, in vocabulary order.
   const screen = read('ios/Cupmark/Rating/RatingScreen.swift');
   // M14-T18: the screen shows the criteria the model says (all of them, or Overall behind the fold); the model's list is the generated one.
   // M2-T140: one row of beans per criterion on the draft's scale, no slider.
   assert.doesNotMatch(screen, /\bSlider\(/, 'the rating has no slider (M2-T140)');
   const lists = read('ios/Cupmark/Rating/FlavourNoteLists.swift');
-  // The write goes through AccountStore and queues the brew's update.
   const model = read('ios/Cupmark/Rating/RatingFormModel.swift');
-  // Rated right after the brew, or later from the shelf entry's brew list.
   const list = read('ios/Cupmark/Brew/BrewListScreen.swift');
+  assert.match(read('ios/Cupmark/Rating/RatingFormModel.swift'), /Vocabulary\.Criterion\.allCases/);
+  assert.match(screen, /ForEach\(Vocabulary\.IntensityDimension\.allCases\)/);
+  assert.match(screen, /ForEach\(Vocabulary\.IntensityLevel\.allCases\)/);
+  assert.match(read('ios/Cupmark/Rating/FlavourNoteLists.swift'), /ForEach\(Vocabulary\.FlavourCategory\.allCases\)/);
 });
+
+test('the scanner stops its camera when its screen goes away (M2-T22)', () => {
+  const screen = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Scanner/ScannerScreen.swift'), 'utf8')).masked;
+  assert.match(screen, /\.onDisappear\s*\{[^}]*source\?\.stop\(\)/);
+  const model = lexSwift(readFileSync(join(repoRoot, 'ios/Cupmark/Scanner/ScannerViewModel.swift'), 'utf8')).masked;
+  assert.match(model, /Task\.isCancelled[^}]*source\.stop\(\)/);
+});
+
+test('section headers and footers never use secondaryText() on the bare marble (M2-T79)', () => {
+  const root = join(repoRoot, 'ios/Cupmark');
+  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)]));
+  for (const file of walk(root).filter((f) => f.endsWith('.swift') && !f.includes('/Theme/'))) {
+    const source = readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/\b(header|footer): \{/g)) {
+      let depth = 1;
+      let index = match.index + match[0].length;
+      while (depth > 0 && index < source.length) {
+        if (source[index] === '{') depth += 1;
+        if (source[index] === '}') depth -= 1;
+        index += 1;
+      }
+      const body = source.slice(match.index, index);
+      assert.doesNotMatch(body, /\.secondaryText\(\)/, `${file.slice(root.length + 1)}: a header or footer uses sectionNotePlate()`);
+    }
+  }
+});
+
 
 test('navigation: value destinations are registered at the stack root, never inside a pushed screen (M2-T40)', () => {
   const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -401,13 +371,8 @@ test('navigation: every NavigationLink value type in ios/Cupmark has its destina
   for (const type of ['ShelfEntryRoute', 'BrewListRoute', 'BrewRatingRoute', 'SettingsRoute', 'BrewPhotoRoute']) {
     assert.ok(linkedTypes.has(type), `${type} is not linked any more; update this list`);
   }
-  // Statistics is pushed from the "Your week" card through the root path (M14-T20): one tap from the title screen.
-  // The gallery and the viewer are value routes registered in ShelfScreen.swift. The gallery is pushed from the
-  // photo section's header through the root path; never with `isPresented`, which cannot push value links (the
-  // gallery's cells did nothing in macOS run 46267056641).
   const shelf = lexSwift(sources['Shelf/ShelfScreen.swift']).masked;
   assert.doesNotMatch(shelf, /isOpeningGallery|navigationDestination\(isPresented: \$isOpeningGallery/);
-  // The gallery has pick lists only: no text input, no search (invariant 1), no destination of its own.
   const gallery = lexSwift(sources['BrewPhoto/BrewPhotoGalleryScreen.swift']).masked;
   assert.doesNotMatch(gallery, /TextField|TextEditor|SecureField|searchable|UISearchBar|navigationDestination/);
 });
@@ -451,12 +416,9 @@ test('offline scan: pending beans write through AccountStore and never send Open
     assert.doesNotMatch(code, /\bcontext\s*\.\s*(insert|save|delete)\(/, 'writes go through AccountStore (ADR 0025)');
     assert.doesNotMatch(code, /\.searchable\b|\bTextField\b|\bTextEditor\b|\bSecureField\b/, 'no typed text (invariant 1)');
   }
-  // The confirmed create carries the flag and the picks, never the held product's text (ADR 0005).
   const values = masked('ios/Cupmark/Store/StoredValues.swift');
   const create = values.slice(values.indexOf('func apiCreate()'));
   assert.doesNotMatch(create.slice(0, create.indexOf('\n    }\n')), /openFoodFacts(Name|Brand|ImageID)/);
-  // The engine looks a pending bean up before anything that names it is sent.
-  const engine = masked('ios/Cupmark/Sync/SyncEngine.swift');
 });
 
 // ---- Personal statistics (M2-T28, ADR 0027) ----
@@ -471,7 +433,6 @@ test('statistics: read-only, offline, no typed text, thresholds only in Statisti
     assert.doesNotMatch(code, /\bapiClient\b|\bAPIClient\b|URLSession/, `${file}: no route (ADR 0027)`);
     assert.doesNotMatch(code, /\.rawValue\s*==|rawValue:\s*"/, `${file}: no vocabulary id as a string`);
   }
-  // The thresholds are defined once; the computation and the screen name them.
   const rules = masked('ios/Cupmark/Statistics/PersonalStatistics.swift');
   for (const name of ['minimumRatedBrews', 'weekCount', 'topFlavourNoteCount', 'meanFractionDigits']) {
     assert.equal(rules.match(new RegExp(`static let ${name}\\s*=`, 'g'))?.length, 1, `${name} is defined once`);
@@ -479,32 +440,25 @@ test('statistics: read-only, offline, no typed text, thresholds only in Statisti
   const screen = masked('ios/Cupmark/Statistics/StatisticsScreen.swift');
   assert.doesNotMatch(screen, /(>=|<=|[<>]|==)\s*\d|prefix\(\s*\d|fractionLength\(/, 'the screen hard-codes no threshold or decimal count');
   assert.doesNotMatch(screen, /\bText\(\s*(?!verbatim:)[^)\n]*\b(name|brand)\b/, 'Open Food Facts text only through Text(verbatim:)');
-  // My brews of this coffee (M2-T44): one pure function in StatisticsRules, on the shared threshold, with no number of its own;
-  // the view shows only what it is given, and the shelf entry screen hosts it for a stored entry.
   const averages = masked('ios/Cupmark/Statistics/CoffeeAverages.swift');
   assert.doesNotMatch(averages, /(>=|<=)\s*\d|fractionLength\(/, "no threshold or decimal count of its own in the averages");
   const section = masked('ios/Cupmark/Statistics/CoffeeAveragesSection.swift');
   assert.doesNotMatch(section, /\bColor\(|\.foregroundColor\(|\bChart\b|import Charts/, 'Theme colours only, no chart library');
-  // M2-T198: the diagram is its own card, of the same averages and the same choice as the section.
 });
 
 // ---- Averages in context (M2-T48) ----
 
-test('averages in context: one function with an exclusion, the marker only after the score, Theme colour, no typed text (M2-T48)', () => {
+test('averages in context: one implementation, no typed text, and the UI tests keep their identifiers (M2-T48)', () => {
   const masked = (path) => lexSwift(readFileSync(join(repoRoot, path), 'utf8')).masked;
   const averages = masked('ios/Cupmark/Statistics/CoffeeAverages.swift');
   assert.equal(averages.match(/static func coffeeAverages\(/g)?.length, 1, 'one implementation');
-  const screen = masked('ios/Cupmark/Rating/RatingScreen.swift');
-  // M2-T140: the markers are drawn on the row of beans, take no touch and are hidden from VoiceOver.
   for (const file of ['ios/Cupmark/Rating/RatingScreen.swift', 'ios/Cupmark/Rating/RatingFormModel.swift', 'ios/Cupmark/Brew/BrewListScreen.swift', 'ios/Cupmark/Brew/BrewListModel.swift', 'ios/Cupmark/Statistics/CoffeeAveragesSection.swift']) {
     assert.doesNotMatch(masked(file), /\.searchable\b|\bTextField\b|\bTextEditor\b|\bSecureField\b/, `${file}: no typed text (invariant 1)`);
   }
-  // The UI tests of the harness launches.
   const ui = readFileSync(join(repoRoot, 'ios/CupmarkUITests/AveragesInContextUITests.swift'), 'utf8');
   for (const name of ['"shelf"', 'coffee-summary', 'coffee-averages-count', 'brew-list-row']) {
     assert.ok(ui.includes(name), `the UI test uses ${name}`);
   }
-  // M2-T76: the marker test runs in the VoiceOver rating-score test (same launch of the rating screen).
   const voiceOver = readFileSync(join(repoRoot, 'ios/CupmarkUITests/AccessibilityAuditTests.swift'), 'utf8');
   for (const name of ['launch(.rating', 'rating-marker-', 'Your average for this coffee']) {
     assert.ok(voiceOver.includes(name), `the VoiceOver UI test uses ${name}`);
@@ -513,7 +467,7 @@ test('averages in context: one function with an exclusion, the marker only after
 
 // ---- Recipes and one-tap repeat (M2-T27, docs/04 F2) ----
 
-test('recipes: no name, no typed text, written through AccountStore, and one tap from a repeat (M2-T27)', () => {
+test('recipes: no name, no typed text, written through AccountStore inside write { } (M2-T27)', () => {
   const masked = (path) => lexSwift(readFileSync(join(repoRoot, path), 'utf8')).masked;
   const files = ['Brew/BrewStart.swift', 'Brew/BrewStartModel.swift', 'Brew/BrewFlowModel.swift', 'Brew/RecipeViews.swift', 'Store/AccountStore+Recipes.swift']
     .map((name) => `ios/Cupmark/${name}`);
@@ -528,19 +482,15 @@ test('recipes: no name, no typed text, written through AccountStore, and one tap
     assert.doesNotMatch(masked(file), /\bcontext\s*\.\s*(insert|save|delete)\(/, `${file}: writes go through AccountStore`);
     assert.doesNotMatch(masked(file), /Vocabulary\.(Ranges|Constants)/, `${file}: no range or limit outside BrewDraft`);
   }
-  // Every recipe write is inside write { } (ADR 0025, Addendum M2-T35) and queues its operation.
   const store = masked('ios/Cupmark/Store/AccountStore+Recipes.swift');
   for (const name of ['saveRecipe', 'replaceRecipe']) {
     const body = store.slice(store.indexOf(`func ${name}(`));
     assert.match(body.slice(0, body.indexOf('\n    }\n')), /try write \{/, `${name} writes inside write { }`);
   }
-  // The brew form keeps the recipe in the brew's one save, queued after the brew.
-  // The rating offer says where it comes from (ADR 0026, Addendum M2-T27).
   const rating = masked('ios/Cupmark/Rating/RatingScreen.swift');
   for (const key of ['ratingUseLast', 'ratingUseLastSameBean', 'ratingUseLastRepeatedBrew']) {
     assert.match(rating, new RegExp(`L10n\\.${key}\\b`), `the offer can say ${key}`);
   }
-  // A repeat is one tap: on the shelf row and on the entry's screen.
 });
 
 // ---- Onboarding with consent and Settings (M2-T29, docs/07 D1, ADR 0017) ----
@@ -561,15 +511,31 @@ test('onboarding and settings: no typed text, opt-in by default, written through
     assert.doesNotMatch(code, /\bapiClient\b|\bAPIClient\b|URLSession|putProfile\(/, `${file}: PUT /profile only through the outbox`);
   }
   // Not agreeing is the default, and skipping sends false (D1).
+  const model = masked('ios/Cupmark/Onboarding/OnboardingModel.swift');
+  assert.match(model, /var agrees = false/);
+  assert.match(model, /func skip\(\) \{\s*finish\(agreed: false\)/);
+  assert.match(model, /store\.setProfile\(/);
+  assert.match(masked('ios/Cupmark/Settings/SettingsModel.swift'), /store\.setProfile\(/);
   // The locale comes from the preferred languages, never a list typed here.
+  const rules = masked('ios/Cupmark/Onboarding/OnboardingRules.swift');
   // M2-T32: the rule moved to VocabularyLanguage.resolving, shared with the vocabulary labels.
+  assert.match(rules, /VocabularyLanguage\.resolving\(preferredLanguages: preferredLanguages\)/);
+  assert.match(masked('ios/Cupmark/Vocabulary/VocabularyItem.swift'), /LanguageCode\.german[\s\S]*LanguageCode\.english[\s\S]*return \.fallback/);
   // The gate sits before the shelf, and Settings is one tap from it.
   const shelf = masked('ios/Cupmark/Shelf/ShelfScreen.swift');
+  assert.match(shelf, /OnboardingGate\(store: store, sync: sync\)\s*\{\s*ShelfScreen\(/);
   // Since M2-T59 the link is the gear in the title screen's toolbar (the bottom bar is gone), registered
   // here at the stack root; Statistics is the "Your week" card of the title screen (M14-T20).
+  assert.match(shelf, /NavigationLink\(value: SettingsRoute\(\)\)/);
+  assert.match(masked('ios/Cupmark/Home/YourWeekSection.swift'), /append\(StatisticsRoute\(\)\)/);
   assert.doesNotMatch(masked('ios/Cupmark/Settings/SettingsScreen.swift'), /StatisticsRoute/);
+  assert.match(shelf, /\.navigationDestination\(for: SettingsRoute\.self\)/);
+  assert.match(shelf, /SettingsScreen\(account: sync\?\.account, store: store/);
   // A profile made before the server answered is checked first and merged: consent only if
   // both say yes (ADR 0025, Addendum M2-T29).
+  const engine = masked('ios/Cupmark/Sync/SyncEngine.swift');
+  assert.match(engine, /if checked\.syncState == \.pendingCreate \{[\s\S]*?client\.getProfile\(\)/);
+  assert.match(engine, /server\.consent\.contributeToAggregates && localConsent/);
 });
 
 // ---- Account deletion (M2-T31, ADR 0017 and its Addendum, ADR 0031) ----
@@ -588,6 +554,7 @@ test('account deletion: buttons only, outside Settings, the record first, no sig
   for (const file of swiftIn('ios/Cupmark/Settings')) {
     assert.doesNotMatch(masked(file), /\bapiClient\b|\bAPIClient\b|URLSession|putProfile\(|deleteAccount\(/, `${file}: no API client in Settings`);
   }
+  assert.match(masked('ios/Cupmark/Settings/SettingsScreen.swift'), /NavigationLink\s*\{\s*AccountDeletionDestination\(\)/);
 
   const model = masked('ios/Cupmark/AccountDeletion/AccountDeletionModel.swift');
   const body = (name) => {
@@ -596,38 +563,70 @@ test('account deletion: buttons only, outside Settings, the record first, no sig
     const rest = model.slice(start);
     return rest.slice(0, rest.indexOf('\n    }\n'));
   };
+  const inOrder = (text, parts, message) => {
+    let at = -1;
+    for (const part of parts) {
+      const next = text.indexOf(part, at + 1);
+      assert.ok(next > at, `${message}: ${part}`);
+      at = next;
+    }
+  };
   // The record is saved before the sync is held and before anything is sent.
+  inOrder(body('start'), ['try records.save(started)', 'sync?.holdForAccountDeletion()', 'launch()'], 'start');
   // The token is refreshed, then DELETE /account is sent.
   // Right before the request the saved sign-in is checked against the target again, and the
   // request takes only the target's token (review of PR #79).
+  inOrder(body('attempt'), ['requests.refreshToken(target)', 'await accountChange(from: target)', 'requests.deleteAccount(target)'], 'attempt');
+  assert.match(model, /client\.deleteAccount\(tokens: AccountTokenProvider\(session: session, account: account\)\)/);
+  assert.match(model, /refreshToken: \{ account in try await session\.refresh\(for: account\) \}/);
   // No run while a sign-in is under way, and a resume during one starts none.
+  assert.match(body('proceed'), /if auth\.isSigningInAgain \{\s*return\s*\}/);
+  assert.match(body('resume'), /if auth\.isSigningInAgain \|\| auth\.phase == \.signingIn \{\s*return\s*\}[^]*launch\(\)/);
   // "Delete This Account" only for the account the prompt was worked out for.
+  assert.match(body('deleteSignedInAccount'), /guard signedIn == confirmationAccount else/);
   // Two sign-outs only: the cleanup after the 204 (local data, sign-out, then the record), and
   // the explicit "Sign Out" of a different account's session, which deletes nothing (ADR 0031).
   assert.equal((model.match(/\bauth\.signOut\(/g) ?? []).length, 2, 'two sign-outs in the deletion model');
+  inOrder(body('finish'), ['localData.remove(', 'auth.signOut(reason: current.wasMovedToAnotherAccount ? .otherAccountDeleted : .accountDeleted)', 'records.delete()'], 'finish');
   const otherSignOut = body('signOutOfSignedInAccount');
+  assert.match(otherSignOut, /await auth\.signOut\(\)/);
   assert.doesNotMatch(otherSignOut, /records\.(save|delete)|localData|requests\./, 'signing out of another account keeps the record and deletes nothing');
   // A different account is never deleted without the tap: proceed stops before any attempt, and
   // only deleteSignedInAccount() moves the record.
+  inOrder(body('proceed'), ['case .serverDeleted:', 'await finish(current)', 'case .requested:', 'guard signedIn == current.account else', 'state = .confirmDifferentAccount', 'switch await attempt(for: current.account)'], 'proceed');
   assert.doesNotMatch(body('proceed'), /records\.save\(next\)|account: signedIn/, 'proceed never moves the record');
+  assert.match(body('deleteSignedInAccount'), /guard state == \.confirmDifferentAccount \|\| state == \.confirmUnreadableRecord/);
   // Every run refreshes first.
+  assert.match(body('proceed'), /^[^]*?tokenRefreshed = false/);
   // A record that cannot be decoded is kept and holds (ADR 0031).
   const recordFile = masked('ios/Cupmark/AccountDeletion/AccountDeletionRecord.swift');
   // The Keychain store's load, after the protocol's declaration.
   const load = recordFile.slice(recordFile.lastIndexOf('func load()'), recordFile.lastIndexOf('func save('));
   assert.doesNotMatch(load, /try delete\(\)/, 'an undecodable record is never deleted');
+  assert.match(load, /throw AccountDeletionStoreError\.unreadableRecord/);
   // The progress screen warns which account a sign-in deletes, as the sign-in screen does.
   const screen = masked('ios/Cupmark/AccountDeletion/AccountDeletionScreen.swift');
+  assert.match(screen, /case \.signInRequired:\s*message\(L10n\.accountDeletionSignInRequired\)\s*message\(L10n\.accountDeletionSignInNote\)/);
+  assert.match(masked('ios/Cupmark/Auth/SignInView.swift'), /L10n\.accountDeletionSignInNote/);
   // A cold start resumes after the sign-in is restored.
+  assert.match(masked('ios/Cupmark/Auth/AuthGate.swift'), /await auth\?\.start\(\)\s*deletion\?\.resume\(\)/);
 
   // Nothing is sent while a deletion is recorded: the host opens no store, and every sender asks
   // `maySend(as:)`, which reads the record.
   const host = masked('ios/Cupmark/Sync/SyncHost.swift');
+  assert.match(host, /let held = isHeld\(\)\s*let next = held \? nil : requested/);
+  assert.match(host, /if let previous = account, !held \{/, 'no label photo is deleted while held');
+  assert.match(host, /isHeld: \{ deletions\.holdsSending \}/);
   const live = host.slice(host.indexOf('static func live('), host.indexOf('func switchTo('));
   assert.doesNotMatch(live, /isSignedIn\(as:/, 'the live senders ask maySend(as:)');
   assert.equal((live.match(/session\.maySend\(as:/g) ?? []).length, 3);
+  assert.match(masked('ios/Cupmark/LabelPhoto/LabelPhotoFileStore.swift'), /await session\.maySend\(as: candidate\)/);
+  assert.match(masked('ios/Cupmark/Auth/AuthSession.swift'), /func maySend\(as account: AccountID\) -> Bool \{\s*!isSendingHeld\(\) && isSignedIn\(as: account\)/);
   // While a deletion runs the signed-in content, with its sign-out button, is replaced.
+  assert.match(masked('ios/Cupmark/Auth/AuthGate.swift'), /if let deletion, deletion\.isActive \{\s*AccountDeletionProgressView\(model: deletion\)\s*\} else \{\s*signedIn\(account, auth: auth\)/);
   // A sign-in-required stop of sync signs out with the reason (from the M2-T16 review).
+  assert.match(host, /await auth\.signOutAfterServerRefusal\(of: account\)/);
+  assert.match(masked('ios/Cupmark/Auth/AuthModel.swift'), /await signOut\(reason: \.signInRequired\)/);
 });
 
 test('sign-out is in Settings only, not on any toolbar (M2-T51)', () => {
@@ -644,8 +643,6 @@ test('sign-out is in Settings only, not on any toolbar (M2-T51)', () => {
   const gate = masked('ios/Cupmark/Auth/AuthGate.swift');
   assert.doesNotMatch(gate, /\.toolbar\b|signOut\(|confirmationDialog/, 'AuthGate adds no toolbar and no sign-out');
   const settings = masked('ios/Cupmark/Settings/SettingsScreen.swift');
-  // Sign-out sits in the account section, before the account deletion.
-  // (Privacy group since M14-T22: signOutRows, then deleteAccountRows.)
   const account = settings.slice(settings.indexOf('private var signOutRows'));
   assert.ok(account.indexOf('isConfirmingSignOut') < account.indexOf('AccountDeletionDestination'), 'sign-out before deletion');
 });

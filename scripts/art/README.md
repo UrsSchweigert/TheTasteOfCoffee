@@ -144,7 +144,7 @@ title set, so the share, sign out, the cloud with an issue, play, stop, reset an
 ## What the app relies on
 
 Names and pixel sizes are in `ios/Cupmark/Theme/ThemeArt.swift` and checked by `ThemeArtTests`
-(macOS) and `scripts/ios-scripts.test.mjs` (Linux). Total of the shipped image sets: see
+(macOS) and `scripts/ios-art-icons.test.mjs` (Linux). Total of the shipped image sets: see
 `art/title-screen/README.md`.
 
 ## M2-T89: 50 roast backgrounds

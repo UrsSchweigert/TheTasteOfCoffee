@@ -2,16 +2,12 @@
 // Run: node --test scripts/ios-vocabulary.test.mjs (needs `npm ci` in contracts/).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { tmpdir } from 'node:os';
-import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, resolve } from 'node:path';
 import { entry, fixture, repoRoot, unit } from './ios-scripts-helpers.mjs';
 import { LANGUAGES, loadVocabulary } from '../contracts/lib/vocabulary.mjs';
 import { loadOpenApi } from '../contracts/lib/openapi.mjs';
-import { checkFolder, checkSvg, pathBounds } from '../art/icons/check-icons.mjs';
-import { ORDER as ICON_ORDER } from '../art/icons/src/icons.mjs';
 import {
   GENERATED_FILE,
   PROJECT_FILE,
@@ -34,13 +30,7 @@ import {
   upperCamel,
 } from './generate-ios-vocabulary.mjs';
 import {
-  EXCLUDED_OPERATIONS,
-  SERVER_CHECKED_EXCLUSIONS,
   GENERATED_FILE as API_GENERATED_FILE,
-  describeApi,
-  describeOperations,
-  generateSwift as generateApiSwift,
-  reachableSchemas,
 } from './generate-ios-api.mjs';
 import {
   checkCatalog,
@@ -51,14 +41,11 @@ import {
   CHARS_PER_LINE,
   HEADER_MAX_CHARS,
   TITLE_KEYS,
-  checkInfoPlistCatalog,
   checkKeys,
   keysInL10n,
-  keysInTutorialData,
   lexSwift,
   literalBindings,
   literalUiStrings,
-  usageDescriptionSettings,
 } from './check-ios-strings.mjs';
 
 
