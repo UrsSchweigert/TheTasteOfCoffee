@@ -8,7 +8,7 @@ extension SyncEngine {
     /// Runs one request, after checking that the engine's account is still signed in (if
     /// not, the engine stops and nothing is sent). `APIClient` throws only `APIError` and
     /// `CancellationError`.
-    func call<Value>(_ request: () async throws -> Value) async -> Answer<Value> {
+    func call<Value: Sendable>(_ request: () async throws -> Value) async -> Answer<Value> {
         guard !isStopped, await isCurrentAccount(), !isStopped else {
             stop()
             return .cancelled

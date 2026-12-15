@@ -24,10 +24,10 @@ final class BagPackagePhotoTests: XCTestCase {
         folders.bags(for: LabelPhotoFixtures.account)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         servers = []
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private struct SaveRefused: Error {}

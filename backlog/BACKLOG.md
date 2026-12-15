@@ -11225,13 +11225,24 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Split into files for creates, bean look-up and profile with no behaviour change; sync tests pass without edits; no file over 600 lines.
 
 ### M19-T75 iOS: Swift 6 language mode
-- status: todo
+- status: needs-mac-verification (split by target, see below: the app and the UI tests build in Swift 6 with no compiler warning on Xcode 27.2, Debug and Release; the unit tests stay in Swift 5 mode with complete checking, also with no warning, and move in M19-T75b; the CI's Xcode 16.4 build is the check for Swift 6.1; the list of `@unchecked Sendable` and `nonisolated(unsafe)` with reasons is in the pull request; What's new release 48)
 - owner: ios-engineer
 - batch: q-views-2
 - depends: M19-T69, M19-T74
 - implements: assessment C8
 - acceptance:
   - The app and test targets build in Swift 6 language mode with zero warnings and no `@unchecked Sendable` outside a list kept in the pull request (each with a reason); unit tests, UI smoke set pass. If the work exceeds one pull request the task is split by target before it starts and the split is written here.
+- split (measured 2026-12-15): Swift 5 mode with complete checking gave 133 warnings (36 app, 89 unit tests, 7 UI tests, 1 SDK header). In Swift 6 the unit tests compile, but 9 of them crash at run time (`FailedWriteTests`, `RollbackPinSyncTests`): the store's test hooks `willSave` and `willSaveContext` (`StoreShared`) are set from main-actor tests and called on the sync actor, which Swift 6 checks at run time. This task: the app and `CupmarkUITests` in Swift 6, `CupmarkTests` warning-free in Swift 5 mode. The hooks and their tests are M19-T75b.
+
+### M19-T75b iOS: unit tests in Swift 6 language mode
+- status: todo
+- owner: ios-engineer
+- depends: M19-T75
+- implements: assessment C8
+- needs: Opus (store and sync test hooks)
+- also (review of M19-T75, 2026-12-15): `ios/Cupmark/Auth/WebAuthenticator.swift` builds the `ASWebAuthenticationSession` completion closure inside a `@MainActor` method; the SDK type has no `@Sendable` marking, so Swift 6 checks it at run time and sign-in would trap if the system called it off the main thread. No test runs it (fakes). Mark the closure `@Sendable` (it captures only `ResumeOnce` and a weak `self`) or check it on the phone; `willFollowWriteApart` (`AccountStore.swift`) is the same kind of hook as the test hooks and is listed too.
+- acceptance:
+  - `CupmarkTests` builds in Swift 6 (the project's setting; the target's `SWIFT_VERSION = 5.0` and its `InferSendableFromCaptures` flag are gone) with zero warnings. The store's test hooks (`StoreShared.willSave`, `willSaveContext`, nil in the app) are typed for the actor that calls them (for example `@Sendable`), and the about 45 tests that set them are rewritten to match, so no hook runs main-actor code on the sync actor; the store's isolation design (write apart, sync actors) is unchanged. Unit tests and the UI smoke set pass.
 
 ### M19-T76 Backend: ADR and design for the brew sort key
 - status: blocked (owner decision)
@@ -11335,7 +11346,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - status: blocked (waits for every iOS task of M19)
 - owner: human
 - batch: alone (Mac)
-- depends: M19-T14, M19-T15, M19-T16, M19-T58, M19-T61, M19-T64, M19-T69, M19-T75
+- depends: M19-T14, M19-T15, M19-T16, M19-T58, M19-T61, M19-T64, M19-T69, M19-T75, M19-T75b
 - needs: the lead runs it on the Mac (`scripts/local-check.sh --ui-full`), first reading `scripts/nightly/full-ui-run.sh --status`; a `human` issue is opened for any failure the lead cannot explain.
 - implements: owner decision 2026-12-14
 - acceptance:

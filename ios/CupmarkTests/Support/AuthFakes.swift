@@ -217,7 +217,7 @@ final class FakeWebAuthenticator: WebAuthenticator {
     private(set) var schemes: [String] = []
     var respond: (URL) throws -> URL
 
-    nonisolated init(respond: @escaping (URL) throws -> URL) {
+    init(respond: @escaping (URL) throws -> URL) {
         self.respond = respond
     }
 

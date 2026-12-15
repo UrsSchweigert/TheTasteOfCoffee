@@ -13,16 +13,16 @@ final class BrewMethodChoicesTests: XCTestCase {
     private let suiteName = "BrewMethodChoicesTests"
     private var defaults: UserDefaults!
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        try await super.setUp()
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
     }
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         defaults = nil
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     private var settings: BrewMethodSettings { BrewMethodSettings(defaults: defaults) }

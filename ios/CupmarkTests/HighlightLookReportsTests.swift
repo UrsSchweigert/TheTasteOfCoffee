@@ -37,11 +37,11 @@ final class HighlightLookReportsTests: XCTestCase {
         return HighlightDayLedger(defaults: UserDefaults(suiteName: name) ?? .standard, now: { clock.now }, calendar: calendar, bulkStep: bulkStep, bulkCeiling: bulkCeiling)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         for name in suites {
             UserDefaults().removePersistentDomain(forName: name)
         }
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private func reporter(_ ledger: HighlightDayLedger, sent: Sent) -> HighlightLookReporter {

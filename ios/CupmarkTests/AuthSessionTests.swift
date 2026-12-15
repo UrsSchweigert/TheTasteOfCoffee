@@ -78,7 +78,7 @@ final class AuthSessionTests: XCTestCase {
         await endpoint.holdRefreshes()
 
         // No token in memory yet, so the call refreshes, and the refresh is held.
-        let call = Task { try await session.accessToken(for: account) }
+        let call = Task { [account] in try await session.accessToken(for: account) }
         await endpoint.waitUntilARefreshIsHeld()
         try await session.signIn(code: "code-b", verifier: "verifier-b")
         await endpoint.releaseRefreshes()

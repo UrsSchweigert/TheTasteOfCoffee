@@ -9,10 +9,10 @@ final class ExportTests: XCTestCase {
 
     private var servers: [StubServer] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         servers.removeAll()
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     /// A CSV as the contract describes it: quoted fields, CRLF after every row. Followed by
@@ -31,8 +31,8 @@ final class ExportTests: XCTestCase {
 
     private func makeModel(
         source: any ExportSource,
-        drain: @escaping @MainActor () async -> SyncEngine.DrainResult = { .idle },
-        pending: @escaping @MainActor () throws -> Int = { 0 },
+        drain: @escaping @MainActor @Sendable () async -> SyncEngine.DrainResult = { .idle },
+        pending: @escaping @MainActor @Sendable () throws -> Int = { 0 },
         sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { _ in },
         root: URL? = nil
     ) throws -> ExportModel {

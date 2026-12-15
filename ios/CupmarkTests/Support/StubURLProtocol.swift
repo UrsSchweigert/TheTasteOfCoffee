@@ -149,8 +149,11 @@ final class StubURLProtocol: URLProtocol {
                 deliver(reply, for: url)
                 return
             }
-            DispatchQueue.global().asyncAfter(deadline: .now() + reply.delay) { [weak self] in
-                self?.deliver(reply, for: url)
+            // `nonisolated(unsafe)` (M19-T75): a `URLProtocol` is not `Sendable`; its client may be told from any thread
+            // and `deliver` reads the stop flag under `stopLock` (a stopped load is told nothing).
+            nonisolated(unsafe) let loader = self
+            DispatchQueue.global().asyncAfter(deadline: .now() + reply.delay) {
+                loader.deliver(reply, for: url)
             }
         } catch {
             client?.urlProtocol(self, didFailWithError: error)

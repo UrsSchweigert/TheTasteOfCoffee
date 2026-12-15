@@ -368,7 +368,7 @@ actor Puller {
 
     /// Runs one request after checking that the pull's account is still signed in.
     /// `APIClient` throws only `APIError` and `CancellationError`.
-    private func call<Value>(_ request: () async throws -> Value) async throws -> Value {
+    private func call<Value: Sendable>(_ request: () async throws -> Value) async throws -> Value {
         guard !Task.isCancelled, await isCurrentAccount() else {
             throw Stop.cancelled
         }

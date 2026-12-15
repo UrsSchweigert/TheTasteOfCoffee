@@ -58,7 +58,7 @@ final class BagLookDiagnostics {
     static let shared = BagLookDiagnostics()
 
     /// How many times the work may fail to run for one picture before it is left alone for the session.
-    static let couldNotRunLimit = 3
+    nonisolated static let couldNotRunLimit = 3
 
     /// What a made record is, for the counters.
     enum Kind: Equatable, Sendable {

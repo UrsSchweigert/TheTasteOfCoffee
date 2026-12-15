@@ -8,17 +8,17 @@ import XCTest
 /// paths. Every record is made up (ADR 0061); nothing reaches CoffeeDB.
 @MainActor
 final class CataloguePickTests: XCTestCase {
-    nonisolated(unsafe) private var folders: [URL] = []
+    private var folders: [URL] = []
     /// The stub servers of the test, kept alive until it ends (a released server answers nothing).
-    nonisolated(unsafe) private var servers: [StubServer] = []
+    private var servers: [StubServer] = []
 
-    override func tearDownWithError() throws {
+    override func tearDown() async throws {
         servers = []
         for folder in folders {
             try? FileManager.default.removeItem(at: folder)
         }
         folders = []
-        try super.tearDownWithError()
+        try await super.tearDown()
     }
 
     private func id(_ n: Int) -> String {

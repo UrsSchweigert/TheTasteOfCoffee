@@ -19,10 +19,10 @@ final class CatalogueBagLookCacheTests: XCTestCase {
     private let clock = Clock(Date())
     private var servers: [AnyObject] = []
 
-    override func tearDown() {
+    override func tearDown() async throws {
         servers = []
         try? FileManager.default.removeItem(at: root)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     private var folder: URL {
@@ -151,8 +151,8 @@ final class CatalogueBagLookCacheTests: XCTestCase {
         BagLookStore(directory: root.appending(path: "Own", directoryHint: .isDirectory))
     }
 
-    private static let pickedCoffeeID = "01JD0000000000000000000CF1"
-    private static let pickedPictureID = "01JD0000000000000000000PC1"
+    private nonisolated static let pickedCoffeeID = "01JD0000000000000000000CF1"
+    private nonisolated static let pickedPictureID = "01JD0000000000000000000PC1"
 
     private func makeStore(maskRect: CGRect? = BagLookFixtures.package, onMask: @escaping @Sendable () -> Void = {}) throws -> AccountStore {
         let store = try AccountStore.inMemory()

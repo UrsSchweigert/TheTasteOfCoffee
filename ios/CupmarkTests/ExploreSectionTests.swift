@@ -5,7 +5,7 @@ import XCTest
 /// Artisans" and the community row are always there, and nothing waits for the answer.
 @MainActor
 final class ExploreSectionTests: XCTestCase {
-    nonisolated(unsafe) private var servers: [StubServer] = []
+    private var servers: [StubServer] = []
 
     override func tearDown() async throws {
         servers = []

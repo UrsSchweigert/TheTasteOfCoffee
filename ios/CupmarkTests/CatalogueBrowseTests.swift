@@ -77,21 +77,25 @@ final class CatalogueBrowseTests: XCTestCase {
     }
 
     func testAFailureWhileReadingOnKeepsTheCursorForTryAgain() async {
-        var failing = true
+        // A class on the main actor, not a captured `var`: the fetch is a main-actor closure, so it is `Sendable`.
+        @MainActor final class Failing {
+            var on = true
+        }
+        let failing = Failing()
         var asked: [String?] = []
         let list = CataloguePageList<API.CatalogueCoffee> { cursor in
             asked.append(cursor)
             if cursor == nil {
                 return CataloguePickPage(items: [], nextCursor: "c1")
             }
-            if failing {
+            if failing.on {
                 throw APIError.invalidResponse
             }
             return CataloguePickPage(items: [self.coffee(801, name: "Made-up Lot")], nextCursor: nil)
         }
         await list.loadFirst()
         XCTAssertEqual(list.problem, .unreachable)
-        failing = false
+        failing.on = false
         await list.retry()
         XCTAssertEqual(asked, [nil, "c1", "c1"])
         XCTAssertEqual(list.items.count, 1)
@@ -171,7 +175,7 @@ final class CatalogueBrowseTests: XCTestCase {
 
     // MARK: - Add to shelf (M7-T95, ADR 0072)
 
-    private func browsingFlow(server: FakeSyncServer, store: AccountStore, saved: @escaping @MainActor (UUID) -> Void = { _ in }) throws -> CataloguePickFlow {
+    private func browsingFlow(server: FakeSyncServer, store: AccountStore, saved: @escaping @MainActor @Sendable (UUID) -> Void = { _ in }) throws -> CataloguePickFlow {
         let client = server.client()
         let shelf = ShelfAddContext(store: store, onSaved: saved)
         return CataloguePickFlow(client: client, shelf: shelf, vocabulary: try VocabularyStore.load(from: appBundle), language: .en) { picks in

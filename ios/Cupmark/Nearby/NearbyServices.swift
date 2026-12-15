@@ -44,7 +44,7 @@ extension NearbyServices {
 }
 
 private struct NearbyServicesKey: EnvironmentKey {
-    static let defaultValue: NearbyServices? = nil
+    static var defaultValue: NearbyServices? { nil }
 }
 
 extension EnvironmentValues {

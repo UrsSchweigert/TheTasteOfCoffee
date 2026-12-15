@@ -81,7 +81,7 @@ struct BagOwnPhotoRows: View {
 struct BagOwnPhotoButton: View {
     /// How far the button stands out over the bag's top leading corner (owner, 2026-12-08): its round badge then
     /// lies on the bag's folded top and beside it, clear of the name and the score written on the bag.
-    static let cornerOverhang: CGFloat = 10
+    nonisolated static let cornerOverhang: CGFloat = 10
 
     let model: BagOwnPhotoModel
     /// False at the end of a swipe that started on the title area (`ShelfDragClock.allowsTap`): such a tap is ignored.

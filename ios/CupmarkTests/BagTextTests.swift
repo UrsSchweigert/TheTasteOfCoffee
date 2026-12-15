@@ -11,14 +11,14 @@ final class BagTextTests: XCTestCase {
     private var vocabulary: VocabularyStore!
     private var folder = FileManager.default.temporaryDirectory.appending(path: "BagTextTests-\(UUID().uuidString)", directoryHint: .isDirectory)
 
-    override func setUpWithError() throws {
-        try super.setUpWithError()
+    override func setUp() async throws {
+        try await super.setUp()
         vocabulary = try VocabularyStore.load(from: .main)
     }
 
-    override func tearDown() {
+    override func tearDown() async throws {
         try? FileManager.default.removeItem(at: folder)
-        super.tearDown()
+        try await super.tearDown()
     }
 
     /// A catalogue bean without an Open Food Facts product: one the person described.

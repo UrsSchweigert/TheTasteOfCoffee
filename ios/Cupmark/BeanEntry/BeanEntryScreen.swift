@@ -237,7 +237,7 @@ struct BeanEntryScreen: View {
     }
 
     /// The locale the labels of `language` are sorted in.
-    static func locale(for language: VocabularyLanguage) -> Locale {
+    nonisolated static func locale(for language: VocabularyLanguage) -> Locale {
         Locale(identifier: language.rawValue)
     }
 
