@@ -11382,3 +11382,14 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Each admin read route answers 200 (or 404 for an unknown id) and `cupmark-dev-admin-read` logs show no AccessDenied: placements, placement_counters, feedback, subscriptions and data_requests (a live and a deleted account), rebuild_status, audit, proposals, moderated_beans, thresholds, contributions, unverified_beans (with one bean in the queue), curated_makers, curated_entries, photos (a tutorial photo, and a contribution or label photo). The result is written into M19-T31.
 - progress (2026-12-15): the dev deploy of M19-T31 ran. The lead has no admin token, so no admin route could be called. `cupmark-dev-admin-read` has no invocation since the deploy and no AccessDenied in its log. Waiting for the owner to open the admin page on dev once (a `human` item); then the lead reads the logs.
   - Open question to settle with that photo test: `GET /admin/photos/{id}` serves contribution, label and curated photos from `contributions/`, `labels/` and `catalogue/`, while the admin-read role has `s3:GetObject` only on `tutorial/*` (`infra/src/admin.ts` around line 226); if those kinds answer 500, open a separate infra task to grant the exact prefixes.
+
+### M14-T87 Admin page, Highlight tab: the Good / Poor filter does not work (owner, 2026-12-15)
+- status: todo
+- owner: backend-engineer (admin page is `admin/src/views/highlight.ts`; the server filter is the highlight pool route), ios-engineer not needed
+- depends: none
+- implements: owner report of 2026-12-15 on the dev admin page: the quality filter (All / Good / Poor) on the Highlight tab does nothing; it never worked. The Good and Poor buttons on each card (the operator's override) are a different control and are not part of this report.
+- notes: first find where it breaks: the filter button click in `highlight.ts` (`applyFilter`), the request the page sends (`api.highlightPool`), the query parameter name against `contracts/openapi.yaml`, and the server's filter and its paging cursor (a filter change must start a new list). Add a test that fails today (page test and server test), then fix.
+- acceptance:
+  - Choosing Good shows only coffees whose quality is good, Poor only poor, All everything; the list restarts at the top and the count and "load more" follow the filter; combined with the country select it filters by both.
+  - Tests cover the page and the server filter; `npm test` in `admin/` and `backend/` pass; no contract change unless the report shows the contract is wrong (then `contract-keeper` first).
+  - The owner checks it once on the dev admin page after the dev deploy.
