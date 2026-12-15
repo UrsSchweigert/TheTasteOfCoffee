@@ -266,9 +266,9 @@ describe('(b) region', () => {
 describe('(c) names', () => {
   it('fails on a bucket name without the cupmark-<stage>- prefix', () => {
     const violations = violationsAfter((stack) => {
-      new s3.Bucket(stack, 'ForeignBucket', { bucketName: 'derschweigert-site' });
+      new s3.Bucket(stack, 'ForeignBucket', { bucketName: 'otherproject-site' });
     });
-    expectViolation(violations, 'name', /BucketName "derschweigert-site" must start with cupmark-dev-/);
+    expectViolation(violations, 'name', /BucketName "otherproject-site" must start with cupmark-dev-/);
   });
 
   it('fails on an IAM role name without the prefix', () => {
@@ -337,10 +337,10 @@ describe('(c) names', () => {
     const violations = violationsAfter((_stack, { stages }) => {
       const dev = stages[0];
       if (dev === undefined) throw new Error('dev missing');
-      new Stack(dev, 'other', { stackName: 'derschweigert-site' });
+      new Stack(dev, 'other', { stackName: 'otherproject-site' });
     });
     expectViolation(violations, 'name', /must extend CupmarkStack/);
-    expectViolation(violations, 'name', /stack name derschweigert-site must start with cupmark-<stage>-/);
+    expectViolation(violations, 'name', /stack name otherproject-site must start with cupmark-<stage>-/);
     expectViolation(violations, 'bootstrap', /hnb659fds/);
   });
 });
@@ -367,7 +367,7 @@ describe('(d) project tag', () => {
 describe('(e) imports and lookups', () => {
   it('fails on Fn::ImportValue', () => {
     const violations = violationsAfter((stack) => {
-      new CfnOutput(stack, 'Imported', { value: Fn.importValue('derschweigert-site-bucket') });
+      new CfnOutput(stack, 'Imported', { value: Fn.importValue('otherproject-site-bucket') });
     });
     expectViolation(violations, 'import', /Fn::ImportValue is not allowed/);
   });
@@ -394,16 +394,16 @@ describe('(e) imports and lookups', () => {
 
   it('fails on a resource imported by name', () => {
     const violations = violationsAfter((stack) => {
-      s3.Bucket.fromBucketName(stack, 'Other', 'derschweigert-site');
+      s3.Bucket.fromBucketName(stack, 'Other', 'otherproject-site');
     });
     expectViolation(violations, 'import', /imported resource/);
   });
 
   it('fails on an SSM parameter that is not a Cupmark parameter of the stage', () => {
     const violations = violationsAfter((stack) => {
-      ssm.StringParameter.valueForStringParameter(stack, '/derschweigert/config');
+      ssm.StringParameter.valueForStringParameter(stack, '/otherproject/config');
     });
-    expectViolation(violations, 'import', /SSM parameter \/derschweigert\/config is not a Cupmark parameter/);
+    expectViolation(violations, 'import', /SSM parameter \/otherproject\/config is not a Cupmark parameter/);
   });
 
   it('fails on CfnInclude', () => {
@@ -623,7 +623,7 @@ describe('(g) IAM policies', () => {
   });
 
   it.each([
-    ['another project', 'arn:aws:s3:::derschweigert-site/*'],
+    ['another project', 'arn:aws:s3:::otherproject-site/*'],
     ['a wildcard name', 'arn:aws:dynamodb:eu-central-1:123456789012:table/*'],
     ['a prefix without the dash', 'arn:aws:dynamodb:eu-central-1:123456789012:table/cupmark*'],
     ['another account', 'arn:aws:dynamodb:eu-central-1:999999999999:table/cupmark-dev-main'],
@@ -639,7 +639,7 @@ describe('(g) IAM policies', () => {
   });
 
   it.each([
-    ['S3, cupmark- after another bucket', 'arn:aws:s3:::derschweigert/cupmark-x'],
+    ['S3, cupmark- after another bucket', 'arn:aws:s3:::otherproject/cupmark-x'],
     ['S3, cupmark- inside the bucket name', 'arn:aws:s3:::other-cupmark-x/*'],
     ['S3, the shared bootstrap bucket', 'arn:aws:s3:::cdk-hnb659fds-assets-123456789012-eu-central-1/*'],
     ['DynamoDB, an index named cupmark- of another table', 'arn:aws:dynamodb:eu-central-1:123456789012:table/other/index/cupmark-x'],

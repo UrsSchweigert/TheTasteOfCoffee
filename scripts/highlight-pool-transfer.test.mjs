@@ -283,7 +283,7 @@ test('a non-JSON file is refused by the import', async () => {
 test('the import refuses any table name but the stage main table', () => {
   assert.doesNotThrow(() => checkTableName('cupmark-dev-main', 'dev'));
   assert.doesNotThrow(() => checkTableName('cupmark-prod-main', 'prod'));
-  for (const bad of ['cupmark-prod-main-old', 'cupmark-prod-other', 'cupmark-dev-main ', 'DerSchweigert-main', 'cupmark-dev', 'cupmark-prod-main/index', undefined]) {
+  for (const bad of ['cupmark-prod-main-old', 'cupmark-prod-other', 'cupmark-dev-main ', 'OtherProject-main', 'cupmark-dev', 'cupmark-prod-main/index', undefined]) {
     assert.throws(() => checkTableName(bad, 'dev'), RefusedError, String(bad));
   }
   assert.throws(() => checkTableName('cupmark-dev-main', 'prod'), RefusedError);

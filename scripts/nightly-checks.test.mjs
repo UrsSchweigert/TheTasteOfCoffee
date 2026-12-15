@@ -223,7 +223,7 @@ const failures = [
   ['a wrong cron', (f) => { f['scheduler get-schedule cupmark-dev-nightly-aggregates'].ScheduleExpression = 'cron(0 5 * * ? *)'; }, /FAIL {2}schedule .*expected cron\(0 2/],
   ['a disabled dev schedule', (f) => { f['scheduler get-schedule cupmark-dev-nightly-aggregates'].State = 'DISABLED'; }, /FAIL {2}schedule .*ENABLED; got .* DISABLED/],
   ['a schedule input that is a dry run', (f) => { f['scheduler get-schedule cupmark-dev-nightly-aggregates'].Target.Input = '{"dry_run":true}'; }, /FAIL {2}schedule cupmark-dev-nightly-aggregates: expected the target/],
-  ['a function that uses a foreign role', (f) => { f['lambda get-function-configuration'].Role = `arn:aws:iam::${ACCOUNT}:role/DerSchweigert-api-role`; }, /FAIL {2}function role: expected the role cupmark-dev-nightly-aggregates, the function uses another role; its policy is not read/],
+  ['a function that uses a foreign role', (f) => { f['lambda get-function-configuration'].Role = `arn:aws:iam::${ACCOUNT}:role/OtherProject-api-role`; }, /FAIL {2}function role: expected the role cupmark-dev-nightly-aggregates, the function uses another role; its policy is not read/],
   ['a window that is not flexible', (f) => { f['scheduler get-schedule cupmark-dev-nightly-aggregates'].FlexibleTimeWindow = { Mode: 'OFF' }; }, /FAIL {2}schedule .*FLEXIBLE window of 15 minutes/],
   ['an export of another table', (f) => { f['scheduler get-schedule cupmark-dev-weekly-export'].Target.Input = JSON.stringify({ TableArn: 'arn:aws:dynamodb:eu-central-1:123456789012:table/other' }); }, /FAIL {2}schedule .*weekly-export: unexpected target/],
   ['a wrong weekly export cron', (f) => { f['scheduler get-schedule cupmark-dev-weekly-export'].ScheduleExpression = 'cron(0 3 * * ? *)'; }, /FAIL {2}schedule .*weekly-export: expected/],
@@ -406,7 +406,7 @@ test('the script source has no write verbs, no keys and no other project names',
     'lambda get-function-configuration', 'lambda get-function-event-invoke-config', 'lambda invoke', 'scheduler get-schedule',
     'sns get-topic-attributes',
   ]);
-  assert.doesNotMatch(src, /simulate-principal-policy|list-subscriptions|AKIA|ASIA|AWS_SECRET|AWS_ACCESS_KEY|DerSchweigert|--stack-name/);
+  assert.doesNotMatch(src, /simulate-principal-policy|list-subscriptions|AKIA|ASIA|AWS_SECRET|AWS_ACCESS_KEY|OtherProject|--stack-name/);
   assert.doesNotMatch(src, /\b(update|delete|put|create|set|attach|tag|add|remove)-[a-z-]+/);
   // Every resource name in the script is built from the cupmark-<stage> prefix.
   for (const m of src.matchAll(/^(?:FN|SCHEDULE|EXPORT_SCHEDULE|GROUP|SCHED_ROLE|TOPIC|ERRORS_ALARM|MISSING_ALARM|TABLE)="([^"]+)"/gm)) assert.match(m[1], /^\$P(-[a-z-]+)?$/);
@@ -415,12 +415,12 @@ test('the script source has no write verbs, no keys and no other project names',
 
 test('a foreign role is never read: no iam call names it', opts, () => {
   const f = world('dev');
-  f['lambda get-function-configuration'].Role = `arn:aws:iam::${ACCOUNT}:role/DerSchweigert-api-role`;
+  f['lambda get-function-configuration'].Role = `arn:aws:iam::${ACCOUNT}:role/OtherProject-api-role`;
   const r = run(f);
   assert.equal(r.status, 1);
-  for (const call of r.calls) assert.ok(!call.join(' ').includes('DerSchweigert'), call.join(' '));
+  for (const call of r.calls) assert.ok(!call.join(' ').includes('OtherProject'), call.join(' '));
   assert.ok(!r.calls.some((c) => c[0] === 'iam' && c.includes('cupmark-dev-nightly-aggregates')), 'no IAM call for the function role either');
-  assert.ok(!r.all.includes('DerSchweigert'));
+  assert.ok(!r.all.includes('OtherProject'));
 });
 
 test('aws_json refuses a verb that is not on the allow-list (exit 2), and aws is called only there', opts, () => {

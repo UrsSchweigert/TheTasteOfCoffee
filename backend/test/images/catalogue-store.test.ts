@@ -56,7 +56,7 @@ describe('keys and bucket', () => {
   it.each([
     ['missing', undefined, false],
     ['empty', '', false],
-    ['another project', 'derschweigert-photos', false],
+    ['another project', 'otherproject-photos', false],
     ['upper case', 'cupmark-DEV-photos', false],
     ['a slash', 'cupmark-dev/x', false],
     ['a double hyphen', 'cupmark--x', false],

@@ -1,0 +1,11 @@
+# M19-T32. SHA-256 of lower-case names of other projects that share the AWS account.
+# scripts/repo-domains.test.mjs fails when a whole word (letters and digits, lower-cased) of a
+# tracked file outside docs/, backlog/ and .github/ hashes to one of these lines. The names
+# themselves are never written down. To add one: sha256 of the lower-case name, one hex
+# value per line. Hashes of short names can be guessed; this keeps names out of search
+# results, it is not a secret.
+e7a581983234dc71dfa83a24396e456ba5f58f33d92a160e78712055e5989924
+c8237c3e96212c8fb3576237fd3f1b69786db058d27d5e09c57ab0c7d1bdb540
+98dd3b8b64a1aac064bdcadf415a597dc4a1df76385d738204508877c0b17f66
+b839fd4435ea89d22bd97e85d2926b23d2e53e1af5913f9c927fb12684916e6c
+448f5dc5b9876d45b3881259b133faa13e7b74adf123d31be06fd2b1041e6cd7

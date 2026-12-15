@@ -14,6 +14,7 @@
 // name under example.org, example.com, `.example`, `.invalid` or `.test`.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -117,6 +118,32 @@ function trackedFiles() {
     .filter((f) => f !== '' && !f.startsWith('docs/') && !f.startsWith('backlog/') && !BINARY.test(f));
 }
 
+// M19-T32: names of other projects that share the AWS account stay out of the repo (invariant 9).
+// docs/design/other-project-names.sha256 lists SHA-256 hashes of lower-case names, so the list does
+// not repeat them. A file fails when one of its whole words (letters and digits, lower-cased) hashes
+// to a listed value. The owner's own site hosts (ALLOWED_HOSTS) are taken out of the text first.
+// docs/, backlog/ and .github/ are not scanned (CLAUDE.md, at the top level, is: it is listed in
+// KNOWN_UNTIL_CLAUDE_MD below until the owner applies docs/design/claude-md-proposed-changes.md).
+const DENY_LIST = 'docs/design/other-project-names.sha256';
+const KNOWN_UNTIL_CLAUDE_MD = new Set(['CLAUDE.md']);
+
+export function loadDeniedHashes(text) {
+  return new Set(text.split('\n').map((l) => l.trim()).filter((l) => /^[0-9a-f]{64}$/.test(l)));
+}
+
+/** The words of `text` whose hash is in `hashes`, by hash only (never the word itself). */
+export function deniedWordCount(text, hashes) {
+  // A regex may escape the dots of a host, so backslashes go first.
+  let stripped = text.toLowerCase().replaceAll('\\', '');
+  for (const host of ALLOWED_HOSTS) stripped = stripped.split(host).join(' ');
+  let n = 0;
+  for (const word of new Set(stripped.split(/[^a-z0-9]+/))) {
+    if (word !== '' && hashes.has(createHash('sha256').update(word).digest('hex'))) n += 1;
+  }
+  return n;
+}
+
+
 test('no file outside docs/ and backlog/ names a domain other than the placeholders and the known hosts', () => {
   const files = trackedFiles();
   assert.ok(files.length > 500, 'git ls-files listed the repository');
@@ -146,4 +173,32 @@ test('the scan finds a new domain in each place it looks, and allows the placeho
   assert.deepEqual(unknown('infra/x.json', '"https://abc.execute-api.eu-central-1.amazonaws.com" "d111111abcdef8.cloudfront.net"'), []);
   assert.deepEqual(unknown('infra/src/x.ts', 'this.deps.store.save(); const host = `https://cupmark-${stage}.auth.eu-central-1.amazoncognito.com`;'), []);
   assert.deepEqual(unknown('scripts/x.sh', 'cp site/index.html out/ && echo ok@example.org'), []);
+});
+
+test('no file outside docs/, backlog/ and .github/ names another project (hashes in docs/design/other-project-names.sha256)', () => {
+  const hashes = loadDeniedHashes(readFileSync(join(root, DENY_LIST), 'utf8'));
+  assert.ok(hashes.size >= 1, 'the deny list has entries');
+  const problems = [];
+  for (const f of trackedFiles()) {
+    if (f.startsWith('.github/') || KNOWN_UNTIL_CLAUDE_MD.has(f)) continue;
+    let text;
+    try {
+      text = readFileSync(join(root, f), 'utf8');
+    } catch {
+      continue;
+    }
+    if (text.includes('\0')) continue;
+    const n = deniedWordCount(text, hashes);
+    if (n > 0) problems.push(`${f}: ${n} listed name(s); use a neutral word such as "other-project"`);
+  }
+  assert.deepEqual(problems, []);
+});
+
+test('the deny-list check finds a listed word, whole words only, and ignores the allowed hosts', () => {
+  const hashes = new Set([createHash('sha256').update('exampleproject').digest('hex')]);
+  assert.equal(deniedWordCount('role/ExampleProject-deploy', hashes), 1);
+  assert.equal(deniedWordCount('exampleproject_site and EXAMPLEPROJECT', hashes), 1);
+  assert.equal(deniedWordCount('exampleprojects, myexampleproject', hashes), 0);
+  assert.equal(deniedWordCount('mail to info@' + [...ALLOWED_HOSTS][0], hashes), 0);
+  assert.equal(loadDeniedHashes('# comment\n' + [...hashes][0] + '\nnot-a-hash\n').size, 1);
 });
