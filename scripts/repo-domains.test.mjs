@@ -115,7 +115,8 @@ export function hostsIn(path, text) {
 function trackedFiles() {
   return execFileSync('git', ['ls-files', '-z'], { cwd: root, encoding: 'utf8' })
     .split('\0')
-    .filter((f) => f !== '' && !f.startsWith('docs/') && !f.startsWith('backlog/') && !BINARY.test(f));
+    // L10n.accessors.json (M19-T51) lists catalogue key ids such as `catalogue.header.coffee`; they are names, not hosts.
+    .filter((f) => f !== '' && !f.startsWith('docs/') && !f.startsWith('backlog/') && f !== 'ios/Cupmark/L10n.accessors.json' && !BINARY.test(f));
 }
 
 // M19-T32: names of other projects that share the AWS account stay out of the repo (invariant 9).
