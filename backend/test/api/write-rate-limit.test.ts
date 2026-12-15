@@ -147,6 +147,25 @@ describe('write rate limit', () => {
     expect(h.logs.some((entry) => entry.reason === 'write_rate_account_deleted')).toBe(true);
   });
 
+  it('POST /feedback is never counted nor refused by the write rate limit; its 429 stays the daily limit (ADR 0101)', async () => {
+    const clock = { now: new Date(NOW) };
+    let writes = 0;
+    const counter: WriteRateCounter = { countWrite: () => ((writes += 1), Promise.resolve(false)) };
+    const h = limited(1, counter, clock);
+    const feedback = { vocabulary_version: 5, topic: 'wish', satisfaction: 4, app_version: '1.2.3', message: 'one' };
+    const response = await h.call('POST', '/feedback', { json: feedback });
+    expect(response.status).toBe(204);
+    expect(writes).toBe(0);
+    // The counter refuses every write, and still a shelf write is the one that gets the 429.
+    expect((await h.call('POST', '/shelf', { json: shelfBody() })).status).toBe(429);
+    expect(writes).toBe(1);
+    // Over the daily limit the answer is 429 with Retry-After from the feedback's own limit, not from the minute.
+    const limitedDaily = harness({ store: h.store, now: () => clock.now, feedback: { dailyLimit: 1 }, writeRateLimit: { counter, perMinute: 1 } });
+    const second = await limitedDaily.call('POST', '/feedback', { json: feedback });
+    expect(second.status).toBe(429);
+    expect(Number(second.result.headers?.['retry-after'])).toBeGreaterThan(60);
+  });
+
   it('DELETE /account is never limited', async () => {
     const clock = { now: new Date(NOW) };
     const h = limited(1, { countWrite: () => Promise.resolve(false) }, clock);
@@ -160,8 +179,9 @@ describe('the route table', () => {
   const responses = new Map<string, Record<string, unknown>>();
   for (const item of Object.values(contract.paths)) for (const op of Object.values(item)) if (op.operationId !== undefined) responses.set(op.operationId, op.responses ?? {});
 
-  it('marks every write route except DELETE /account and the coach, and no read route', () => {
-    const exempt = new Set(['deleteAccount', 'postCoachExplanation']);
+  it('marks every write route except DELETE /account, the feedback and the coach, and no read route', () => {
+    // postFeedback: its own daily limit; its 429 means only that (ADR 0101).
+    const exempt = new Set(['deleteAccount', 'postCoachExplanation', 'postFeedback']);
     for (const route of ROUTES) {
       const expected = route.method !== 'GET' && !exempt.has(route.operation);
       expect({ operation: route.operation, marked: route.rateLimited === true }).toEqual({ operation: route.operation, marked: expected });

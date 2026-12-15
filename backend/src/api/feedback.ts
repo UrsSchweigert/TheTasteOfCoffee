@@ -114,7 +114,7 @@ const feedbackRoutesTable: RouteDef[] = [
     parameters: {},
     operation: 'postFeedback',
     guard: 'no_query',
-    rateLimited: true,
+    // Not `rateLimited` (ADR 0101): the feedback has its own daily limit, and its 429 means that limit only (the app reads it as `.dailyLimit`).
     handle: async ({ event, user, deps }) => {
       const input = parseFeedback(event);
       if (input === undefined) return BAD_REQUEST;

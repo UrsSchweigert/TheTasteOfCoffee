@@ -3,16 +3,18 @@ import type { z } from 'zod';
 import type { UserId } from '../auth/user-id.ts';
 import { ShelfEntryInputSchema } from '../generated/contract.ts';
 import type { ShelfEntry, ShelfEntryInput } from '../generated/contract.ts';
-import { BeanNotFoundError, CorruptItemError, ItemExistsError, ItemNotFoundError, ShelfEntryInUseError, WriteConflictError } from './errors.ts';
+import { BeanNotFoundError, CorruptItemError, IdempotencyKeyTakenError, ItemExistsError, ItemNotFoundError, ShelfEntryInUseError, WriteConflictError } from './errors.ts';
 import { PREFIX, beanMetaKey, moderatedBeanKey, parseShelfSortKey, ratedMarkerKey, shelfEntryKey, userPk, utcOf } from './keys.ts';
 import type { Key } from './keys.ts';
 import { failedConditions, getItem, listUserItems, storedItem, transactAs, validValues } from './repository-core.ts';
 import type { RepoContext } from './repository-core.ts';
 import { ShelfItem } from './repository-schemas.ts';
+import { idempotencyPut, listChanges, syncDeleteItems, touchSync } from './repository-sync.ts';
+import type { ChangePage, ChangeQuery, IdempotencyWrite } from './repository-sync.ts';
 import { ITEM_TYPE } from './repository-types.ts';
 import type { ListOptions, Page } from './repository-types.ts';
 
-export async function createShelfEntry(ctx: RepoContext, user: UserId, input: ShelfEntryInput): Promise<ShelfEntry> {
+export async function createShelfEntry(ctx: RepoContext, user: UserId, input: ShelfEntryInput, idempotency?: IdempotencyWrite): Promise<ShelfEntry> {
   const values = validValues(ShelfEntryInputSchema, input, 'shelf entry');
   const now = ctx.now();
   const shelfEntryId = ctx.newId(now);
@@ -35,9 +37,13 @@ export async function createShelfEntry(ctx: RepoContext, user: UserId, input: Sh
       // A bean the operator blocked takes no new shelf entry (M4-T37): the same answer as an unknown bean.
       { ConditionCheck: beanNotBlocked(ctx, values.bean_id) },
       { Put: { TableName: ctx.table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } },
+      touchSync(ctx, user, 'shelf'),
+      // Last, so the indices above hold; its failure is a repeat that another request stored first.
+      ...(idempotency === undefined ? [] : [idempotencyPut(ctx, user, idempotency, shelfEntryId)]),
     ]);
   } catch (error) {
     const failed = failedConditions(error);
+    if (idempotency !== undefined && failed?.includes(4)) throw new IdempotencyKeyTakenError('the idempotency key was used');
     if (failed?.includes(0) || failed?.includes(1)) throw new BeanNotFoundError('no such bean');
     if (failed?.length) throw new ItemExistsError('shelf entry exists');
     throw error;
@@ -88,6 +94,7 @@ export async function replaceShelfEntry(ctx: RepoContext, user: UserId, shelfEnt
       { ConditionCheck: beanNotBlocked(ctx, values.bean_id) },
       { Update: update },
       ...(leaving === undefined ? [] : [{ Delete: { TableName: ctx.table, Key: ratedMarkerKey(user, leaving) } }]),
+      touchSync(ctx, user, 'shelf'),
     ]);
   } catch (error) {
     const failed = failedConditions(error);
@@ -119,6 +126,7 @@ async function replaceKeepingBean(ctx: RepoContext, user: UserId, key: Key, valu
     await transactAs(ctx, user, [
       { ConditionCheck: beanExists(ctx, values.bean_id) },
       { Update: shelfReplaceUpdate(ctx, key, values, 'attribute_exists(pk) AND beanId = :bean') },
+      touchSync(ctx, user, 'shelf'),
     ]);
   } catch (error) {
     const failed = failedConditions(error);
@@ -173,6 +181,7 @@ export async function deleteShelfEntry(ctx: RepoContext, user: UserId, shelfEntr
           ExpressionAttributeValues: { ':zero': 0 },
         },
       },
+      ...syncDeleteItems(ctx, user, 'shelf', shelfEntryId),
     ]);
   } catch (error) {
     if (!failedConditions(error)?.length) throw error;
@@ -188,6 +197,15 @@ export async function listShelfEntries(ctx: RepoContext, user: UserId, options: 
     const stored = storedItem(ShelfItem, item, pk, 'shelf entry');
     return { shelf_entry_id: stored.shelfEntryId, values: stored.values };
   });
+}
+
+/** The caller's shelf entries changed since a cursor, with the ids deleted since, or the whole list when `since` is absent. */
+export async function listShelfChanges(ctx: RepoContext, user: UserId, query: ChangeQuery): Promise<ChangePage<ShelfEntry>> {
+  const pk = userPk(user);
+  return listChanges(ctx, user, 'shelf', PREFIX.shelf, (sk) => parseShelfSortKey(sk) !== undefined, (item) => {
+    const stored = storedItem(ShelfItem, item, pk, 'shelf entry');
+    return { shelf_entry_id: stored.shelfEntryId, values: stored.values };
+  }, query);
 }
 
 /** ConditionCheck: the bean is in the catalogue, whatever its status. */

@@ -61,6 +61,12 @@ export const PREFIX = {
   placementCap: 'PLACEMENT_CAP#',
   /** `WRITE_RATE#<YYYY-MM-DDTHH:MM>`: the caller's write requests in that UTC minute. */
   writeRate: 'WRITE_RATE#',
+  /** `SYNC#<list>`: when the caller last changed that list (shelf, brews, recipes), for the change cursor (ADR 0101). */
+  syncMarker: 'SYNC#',
+  /** `SYNC_DELETED#<list>#<UTC time>#<id>`: the id of a deleted shelf entry, brew or recipe, for the change cursor; TTL. */
+  syncDeleted: 'SYNC_DELETED#',
+  /** `IDEM#<route>#<key>`: an Idempotency-Key the caller used on a create, 24 hours (ADR 0101). */
+  idempotency: 'IDEM#',
   config: 'CONFIG#',
   appleTransaction: 'APPLE_TX#',
   appleNotification: 'APPLE_NOTIF#',
@@ -348,6 +354,55 @@ export function placementCapKey(user: UserId, utcDay: string): Key {
 export function writeRateKey(user: UserId, utcMinute: string): Key {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(utcMinute)) throw new InvalidKeyError('invalid write rate minute');
   return { pk: userPk(user), sk: `${PREFIX.writeRate}${calendarDate(utcMinute.slice(0, 10), 'write rate day')}${utcMinute.slice(10)}` };
+}
+
+/** The three lists of the change cursor (contract 0.41.0). */
+export const SYNC_LISTS = ['shelf', 'brews', 'recipes'] as const;
+export type SyncList = (typeof SYNC_LISTS)[number];
+
+function syncList(value: unknown): SyncList {
+  const found = SYNC_LISTS.find((list) => list === value);
+  if (found === undefined) throw new InvalidKeyError('invalid sync list');
+  return found;
+}
+
+/** `SYNC#<list>`: the caller's change marker of one list, in the caller's partition so account deletion removes it. No TTL. */
+export function syncMarkerKey(user: UserId, list: SyncList): Key {
+  return { pk: userPk(user), sk: `${PREFIX.syncMarker}${syncList(list)}` };
+}
+
+/** `SYNC_DELETED#<list>#<UTC time>#<id>`: one deletion, sorted by the time it happened; TTL `expires_at`. */
+export function syncDeletedKey(user: UserId, list: SyncList, deletedAt: Date, itemId: string): Key {
+  return { pk: userPk(user), sk: `${syncDeletedPrefix(list)}${utcOf(deletedAt, 'deletion time')}#${id(itemId, 'deleted id')}` };
+}
+
+/** The sort-key prefix of one list's deletions. */
+export function syncDeletedPrefix(list: SyncList): string {
+  return `${PREFIX.syncDeleted}${syncList(list)}#`;
+}
+
+const SYNC_DELETED_SK = new RegExp(`^${PREFIX.syncDeleted}(shelf|brews|recipes)#${UTC_MS}#(${ULID})$`);
+
+/** The list and id of a deletion sort key, or undefined. */
+export function parseSyncDeletedSortKey(sk: string): { list: SyncList; id: string } | undefined {
+  const match = SYNC_DELETED_SK.exec(sk);
+  const list = match?.[1];
+  const itemId = match?.[2];
+  return list === undefined || itemId === undefined ? undefined : { list: syncList(list), id: itemId };
+}
+
+/** The routes that take an Idempotency-Key (contract 0.41.0): the bean, shelf, brew and recipe creates. */
+export const IDEMPOTENT_ROUTES = ['beans', 'shelf', 'brews', 'recipes'] as const;
+export type IdempotentRoute = (typeof IDEMPOTENT_ROUTES)[number];
+
+const IDEMPOTENCY_KEY = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** `IDEM#<route>#<key>`: the caller's key, lower case (a UUID has no case of its own), per route. TTL `expires_at`. */
+export function idempotencyKey(user: UserId, route: IdempotentRoute, key: string): Key {
+  const found = IDEMPOTENT_ROUTES.find((candidate) => candidate === route);
+  const lower = typeof key === 'string' ? key.toLowerCase() : '';
+  if (found === undefined || !IDEMPOTENCY_KEY.test(lower)) throw new InvalidKeyError('invalid idempotency key');
+  return { pk: userPk(user), sk: `${PREFIX.idempotency}${found}#${lower}` };
 }
 
 /** `CONFIG#PLACEMENTS` / `META`: the one configuration item with the registered placement ids (the admin page edits it). */

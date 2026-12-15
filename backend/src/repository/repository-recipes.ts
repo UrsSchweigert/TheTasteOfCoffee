@@ -2,15 +2,17 @@
 import type { UserId } from '../auth/user-id.ts';
 import { RecipeInputSchema } from '../generated/contract.ts';
 import type { Recipe, RecipeInput } from '../generated/contract.ts';
-import { ItemExistsError, ItemNotFoundError } from './errors.ts';
+import { IdempotencyKeyTakenError, ItemExistsError, ItemNotFoundError } from './errors.ts';
 import { PREFIX, parseRecipeSortKey, recipeKey, userPk, utcOf } from './keys.ts';
 import { failedConditions, getItem, listUserItems, storedItem, transactAs, validValues } from './repository-core.ts';
 import type { RepoContext } from './repository-core.ts';
 import { RecipeItem } from './repository-schemas.ts';
+import { idempotencyPut, listChanges, syncDeleteItems, touchSync } from './repository-sync.ts';
+import type { ChangePage, ChangeQuery, IdempotencyWrite } from './repository-sync.ts';
 import { ITEM_TYPE } from './repository-types.ts';
 import type { ListOptions, Page } from './repository-types.ts';
 
-export async function createRecipe(ctx: RepoContext, user: UserId, input: RecipeInput): Promise<Recipe> {
+export async function createRecipe(ctx: RepoContext, user: UserId, input: RecipeInput, idempotency?: IdempotencyWrite): Promise<Recipe> {
   const values = validValues(RecipeInputSchema, input, 'recipe');
   const now = ctx.now();
   const recipeId = ctx.newId(now);
@@ -25,9 +27,14 @@ export async function createRecipe(ctx: RepoContext, user: UserId, input: Recipe
           ConditionExpression: 'attribute_not_exists(pk)',
         },
       },
+      touchSync(ctx, user, 'recipes'),
+      // Last, so the indices above hold; its failure is a repeat that another request stored first.
+      ...(idempotency === undefined ? [] : [idempotencyPut(ctx, user, idempotency, recipeId)]),
     ]);
   } catch (error) {
-    if (failedConditions(error)?.length) throw new ItemExistsError('item exists');
+    const failed = failedConditions(error);
+    if (idempotency !== undefined && failed?.includes(2)) throw new IdempotencyKeyTakenError('the idempotency key was used');
+    if (failed?.length) throw new ItemExistsError('item exists');
     throw error;
   }
   return { recipe_id: recipeId, values };
@@ -56,6 +63,7 @@ export async function replaceRecipe(ctx: RepoContext, user: UserId, recipeId: st
           ExpressionAttributeValues: { ':values': values, ':now': utcOf(ctx.now()) },
         },
       },
+      touchSync(ctx, user, 'recipes'),
     ]);
   } catch (error) {
     if (failedConditions(error)?.length) throw new ItemNotFoundError('no such item');
@@ -69,6 +77,7 @@ export async function deleteRecipe(ctx: RepoContext, user: UserId, recipeId: str
   try {
     await transactAs(ctx, user, [
       { Delete: { TableName: ctx.table, Key: recipeKey(user, recipeId), ConditionExpression: 'attribute_exists(pk)' } },
+      ...syncDeleteItems(ctx, user, 'recipes', recipeId),
     ]);
   } catch (error) {
     if (failedConditions(error)?.length) throw new ItemNotFoundError('no such item');
@@ -83,4 +92,13 @@ export async function listRecipes(ctx: RepoContext, user: UserId, options: ListO
     const stored = storedItem(RecipeItem, item, pk, 'recipe');
     return { recipe_id: stored.recipeId, values: stored.values };
   });
+}
+
+/** The caller's recipes changed since a cursor, with the ids deleted since, or the whole list when `since` is absent. */
+export async function listRecipeChanges(ctx: RepoContext, user: UserId, query: ChangeQuery): Promise<ChangePage<Recipe>> {
+  const pk = userPk(user);
+  return listChanges(ctx, user, 'recipes', PREFIX.recipe, (sk) => parseRecipeSortKey(sk) !== undefined, (item) => {
+    const stored = storedItem(RecipeItem, item, pk, 'recipe');
+    return { recipe_id: stored.recipeId, values: stored.values };
+  }, query);
 }

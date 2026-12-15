@@ -80,6 +80,19 @@ export const LOOKUP_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60;
 /** A write rate counter expires this long after the start of its UTC minute (M19-T28). */
 export const WRITE_RATE_TTL_SECONDS = 180;
 
+/** A deletion record of the change cursor lives this long (ADR 0101); the table's TTL deletes it, up to two days later. */
+export const SYNC_DELETED_TTL_SECONDS = 30 * 24 * 60 * 60;
+/** A cursor older than this is `full_resync`: 28 days, two days less than the records live, because TTL deletion is lazy. */
+export const SYNC_RESYNC_WINDOW_MS = 28 * 24 * 60 * 60 * 1000;
+/** A new cursor is made this far before the pull started, so a write that was assigned its time before the pull and committed after it is still seen next time. A repeat is harmless: the app upserts by id. */
+export const SYNC_OVERLAP_MS = 2 * 60 * 1000;
+/** The change marker is trusted only this much beyond the cursor, because two concurrent writes may leave the earlier time in it. */
+export const SYNC_MARKER_SLACK_MS = 60 * 1000;
+/** Deleted ids in one page (contract: at most 100). */
+export const SYNC_DELETED_PAGE = 100;
+/** An Idempotency-Key and its first result are kept this long. */
+export const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
+
 /** Feedback items expire this many calendar months after their timestamp (ADR 0043; the deletion is the table's TTL). */
 export const FEEDBACK_RETENTION_MONTHS = 12;
 
@@ -120,6 +133,9 @@ export const ITEM_TYPE = {
   placementCounter: 'PLACEMENT_COUNTER',
   placementCap: 'PLACEMENT_CAP',
   writeRate: 'WRITE_RATE',
+  syncMarker: 'SYNC_MARKER',
+  syncDeleted: 'SYNC_DELETED',
+  idempotency: 'IDEMPOTENCY',
   placementRegistry: 'PLACEMENT_REGISTRY',
   tombstone: 'ACCOUNT_TOMBSTONE',
   curatedMaker: 'CURATED_MAKER',

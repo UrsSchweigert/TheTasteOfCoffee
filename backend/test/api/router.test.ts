@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { LIMIT_QUERY, ROASTER_LIMIT_QUERY } from '../../src/api/http.ts';
 import { PUBLIC_ROUTES, ROUTES } from '../../src/api/router.ts';
+import { pageInner } from '../../src/api/sync-cursor.ts';
 import { BeanSchema, BrewPageSchema, BrewSchema, RecipePageSchema, RecipeSchema, ShelfEntryPageSchema, ShelfEntrySchema } from '../../src/generated/contract.ts';
 import { WriteConflictError, encodeCursor } from '../../src/repository/index.ts';
 import { OPENAPI_FILE, parseOpenApi } from '../../scripts/codegen/paths.ts';
@@ -199,7 +200,7 @@ describe('create, read, update, delete', () => {
     expect(ShelfEntrySchema.parse(put.body).values.price_band).toBe('from_80');
 
     const list = await h.call('GET', '/shelf');
-    expect(ShelfEntryPageSchema.parse(list.body)).toEqual({ items: [put.body] });
+    expect(ShelfEntryPageSchema.parse(list.body)).toEqual({ items: [put.body], sync_cursor: expect.any(String) as string });
 
     const deleted = await h.call('DELETE', `/shelf/${id}`);
     expect(deleted.status).toBe(204);
@@ -396,7 +397,7 @@ describe('another user’s data is unreachable', () => {
       expect((await h.call('DELETE', path, bob)).status).toBe(404);
     }
     for (const path of ['/shelf', '/brews', '/recipes']) {
-      expect((await h.call('GET', path, bob)).body).toEqual({ items: [] });
+      expect((await h.call('GET', path, bob)).body).toEqual({ items: [], sync_cursor: expect.any(String) as string });
     }
     // Bob cannot log a brew on Alice's shelf entry.
     expect((await h.call('POST', '/brews', { ...bob, json: brewBody(shelf) })).status).toBe(404);
@@ -482,10 +483,14 @@ describe('lists and signed cursors', () => {
 
   it('a cursor signed with another key is 400', async () => {
     const { h } = await filled(3);
-    const other = testSigner().sign('recipes', verifiedUserId(ALICE_SUB), encodeCursor(`RECIPE#${ID}`));
+    // A page cursor holds the time of its pull (8 characters), then the position `I` + the sort key.
+    const inner = pageInner(Date.UTC(2026, 11, 15), undefined, `I${encodeCursor(`RECIPE#${ID}`)}`);
+    const other = testSigner().sign('recipes', verifiedUserId(ALICE_SUB), inner);
     expect((await pageOf(h, `cursor=${other}`)).status).toBe(400);
-    const own = h.signer.sign('recipes', verifiedUserId(ALICE_SUB), encodeCursor(`RECIPE#${ID}`));
+    const own = h.signer.sign('recipes', verifiedUserId(ALICE_SUB), inner);
     expect((await pageOf(h, `cursor=${own}`)).status).toBe(200);
+    // The cursor of before the change cursor (no time inside) is refused, so the app starts the list again.
+    expect((await pageOf(h, `cursor=${h.signer.sign('recipes', verifiedUserId(ALICE_SUB), encodeCursor(`RECIPE#${ID}`))}`)).status).toBe(400);
   });
 
   it('without the cursor key every list is 500 and nothing is read (fail closed)', async () => {
