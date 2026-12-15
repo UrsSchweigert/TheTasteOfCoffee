@@ -200,3 +200,13 @@ Decided by the lead under ADR 0014 from the owner's report "still no highlights 
 5. **Never silent.** The section's state is `loading` (a skeleton of three bag shapes, as high as the board), `shown`, or `waiting` (all tries failed, nothing kept: "Highlights will appear shortly"; "Highlights erscheinen gleich"); only "no client" hides it. A success replaces the skeleton or the line in place, with no jump.
 6. **Log.** Each try writes one line on `os.Logger` (subsystem Cupmark, category `HomeLoad`): the try's number, `loaded`, `empty`, `failed` or `timeout`, and its duration in milliseconds. No id, no text, no user data.
 7. **Tests.** `NewTodayTests` (kept list first, the schedule with an injected sleep, the waiting state, the shared load) and UI tests with the stub's `-CupmarkUITestDailyFailFirst`.
+
+## Addendum 2026-12-15 (M14-T88): the Highlight is filled up to three, the newest flagged first
+
+Requested by the owner ("only 2 highlights on my shelf today; I want three, go back in time if needed"); the design is the lead's under ADR 0014. No contract change, no new resource, no cost change: reads of items already stored.
+
+1. **Why a day could end with two.** The day's list takes one coffee per roaster, so two roasters with good coffees give two. A dead coffee (not offered, archived, not found) was dropped with no replacement. The fill from the other good flags was in the job's hash order and skipped every roaster already shown, so a second coffee of a shown roaster never joined. Each day's lists have a TTL of the end of their UTC day and a read ignores an expired list, so an earlier day's list is never there to draw from.
+2. **The rule.** When the shown list has fewer than three live coffees, it is filled from the good flags ordered by the time they were flagged (`set_at`), newest first (ties by coffee id). First one coffee per roaster not yet shown; only if still short, a coffee of a roaster already shown. Dead coffees and coffees already read are skipped. Only when no flag is left does the list stay short (the look top-up of M7-T160 still follows). Today's own list always comes first.
+3. **Earlier days' lists.** They are not read: they cannot exist (point 1). The good flags are the persistent record of the coffees that were on them.
+4. **24-hour rule (ADR 0073).** Only ids are kept; display data comes from the 24-hour cache or one read by UUID, as before. The fill is bounded by the same `FILL_ATTEMPTS` and request budget.
+5. **Tests.** `backend/test/coffeedb/fill-to-three.test.ts`.
