@@ -36,7 +36,8 @@ Cupmark/                  app target sources and resources
   Home/                   the title screen (M2-T55, M2-T59): HomeCarouselModel and view, HomeSceneLayout, CupShotModel, HomeViews
   Accessibility/          accessibility helpers (M2-T33): AccessibilityValue ("7.5 of 10"), minimumTapTarget(), FitsOrScrolls
   UITestSupport/          Debug only (M2-T33): the UI-test launch argument, fixtures, stub API and fake sign-in
-  L10n.swift              keys of the String Catalog
+  L10n.swift              GENERATED from the String Catalog by scripts/generate-l10n.mjs (do not edit)
+  L10n.accessors.json     the accessors a name rule cannot give: renamed, String, function and Text members
   Localizable.xcstrings   String Catalog, English (source) and German
 CupmarkTests/             XCTest unit tests (hosted in the app)
 CupmarkUITests/           XCTest UI tests (M2-T33): the accessibility audit of each screen
@@ -526,8 +527,8 @@ The numbers of the section above appear where the user looks at them (ADR 0027 a
 
 ## Strings
 
-- Every UI string is a key in `L10n.swift` with English and German in `Localizable.xcstrings`. Vocabulary labels come from `contracts/i18n` and are shown with `Text(verbatim:)`.
-- Every catalog entry has `"extractionState" : "manual"`: the catalog is maintained by hand together with `L10n.swift`, and `manual` tells Xcode not to mark an entry stale when its extraction does not find the key in code. Add it to every new entry.
+- Every UI string is a key in `Localizable.xcstrings` with English and German; `L10n.swift` is generated from it (M19-T51), never edited by hand. To add a string: add the key to the catalogue (both languages, `extractionState` manual), then run `node scripts/generate-l10n.mjs` and commit the catalogue, `L10n.swift` and, if you edited it, `L10n.accessors.json`. A key without `%@` gets `static var <camelCase of the key>: LocalizedStringKey` on its own; a key with `%@`, a `String` or `Text` member, or a name that is not the camelCase of the key needs an entry in `L10n.accessors.json` first (the header of `scripts/generate-l10n.mjs` shows the four shapes). CI fails (`generate-l10n.mjs --check`) when the committed `L10n.swift` differs from a fresh generation; `scripts/l10n-accessors.golden.txt` pins the names and signatures that call sites use. Vocabulary labels come from `contracts/i18n` and are shown with `Text(verbatim:)`.
+- Every catalog entry has `"extractionState" : "manual"`: the catalog is maintained by hand and `L10n.swift` is generated from it, and `manual` tells Xcode not to mark an entry stale when its extraction does not find the key in code. Add it to every new entry.
 - `node scripts/check-ios-strings.mjs` checks the catalog on Linux: both languages present and translated, `extractionState` manual, no unused or missing key. It also fails on shown text that bypasses `L10n` in any Swift file under `ios/` (comments ignored):
   - a string literal as the first argument of `Text`, `Label`, `Button`, `navigationTitle`, an accessibility modifier or the other calls in `UI_CALLS`, also when the literal is on a later line than the call;
   - any string literal inside `Text(verbatim: ...)`, including a fallback such as `?? "n/a"`;

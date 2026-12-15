@@ -62,7 +62,7 @@ export function checkCatalog(catalog, languages = LANGUAGES) {
   }
   for (const [key, entry] of Object.entries(strings)) {
     if (entry?.shouldTranslate === false) problems.push(`${key}: shouldTranslate is false; every UI string is translated`);
-    // The catalog is kept by hand with L10n.swift; "manual" stops Xcode from
+    // The catalog is kept by hand and L10n.swift is generated from it; "manual" stops Xcode from
     // marking an entry stale when its extraction does not find the key.
     if (entry?.extractionState !== 'manual') {
       problems.push(`${key}: extractionState is ${JSON.stringify(entry?.extractionState)}, expected "manual"`);

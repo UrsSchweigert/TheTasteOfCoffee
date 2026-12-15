@@ -86,7 +86,7 @@ test('an app change without anything new in the notes fails; tests, stubs and do
   assert.equal(checkFollowsApp(app, shipped, shipped).length, 1);
   assert.match(checkFollowsApp(['ios/Cupmark/Localizable.xcstrings'], shipped, shipped)[0], /no new release/);
   assert.deepEqual(checkFollowsApp(['ios/CupmarkUITests/HomeScreenUITests.swift', 'ios/CupmarkTests/X.swift'], shipped, shipped), []);
-  assert.deepEqual(checkFollowsApp(['ios/Cupmark/UITestSupport/UITestAPI.swift', 'ios/Cupmark/Generated/API.swift'], shipped, shipped), []);
+  assert.deepEqual(checkFollowsApp(['ios/Cupmark/UITestSupport/UITestAPI.swift', 'ios/Cupmark/Generated/API.swift', 'ios/Cupmark/L10n.swift', 'ios/Cupmark/L10n.accessors.json'], shipped, shipped), []);
   assert.deepEqual(checkFollowsApp(['ios/README.md', 'docs/04-specification.md', 'backend/src/x.ts'], shipped, shipped), []);
   assert.equal(isAppPath('ios/Cupmark/WhatsNew/WhatsNew.swift'), true);
 });

@@ -10986,7 +10986,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The same sweep on the 15 largest Swift files; the stripped-source comparison proves no code change; the lint of M19-T49 also covers `ios/`; `check-whats-new.mjs` quiet-path rules respected; the smoke set passes.
 
 ### M19-T51 iOS: generate `L10n.swift` from `Localizable.xcstrings`
-- status: todo
+- status: needs-mac-verification
 - owner: ios-engineer
 - batch: q-comments
 - depends: none
