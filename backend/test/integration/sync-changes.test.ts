@@ -1,4 +1,4 @@
-// The change cursor (M19-T60) and the Idempotency-Key (M19-T63) against DynamoDB Local: the real filter, BETWEEN and paging
+// The change cursor and the Idempotency-Key against DynamoDB Local: the real filter, BETWEEN and paging
 // of the Query, the marker update inside the write transactions, the conditional key put with parallel callers, and the
 // partition delete. Run with `npm run test:integration`; see test/integration/dynamodb-local.ts.
 import { PutCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';

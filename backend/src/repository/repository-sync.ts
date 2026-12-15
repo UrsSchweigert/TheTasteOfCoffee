@@ -1,4 +1,4 @@
-// The change cursor and the idempotency keys (M19-T60, M19-T63; ADR 0101, docs/05 Data model). Part of the repository.
+// The change cursor and the idempotency keys (ADR 0101, docs/05 Data model). Part of the repository.
 //
 // Change cursor. Every write of a shelf entry, brew or recipe adds, in its own transaction, one unconditional update of the caller's
 // marker `SYNC#<list>` (`lastChangeAt`); a delete also puts one `SYNC_DELETED#<list>#<time>#<id>` record (ids only, TTL). An incremental

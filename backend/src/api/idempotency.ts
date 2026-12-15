@@ -1,4 +1,4 @@
-// The optional `Idempotency-Key` of the four create routes (M19-T63, ADR 0101; contract 0.41.0).
+// The optional `Idempotency-Key` of the four create routes (ADR 0101; contract 0.41.0).
 //
 // A key is a UUID the app made for one create. It is scoped to the token's user and the route (the item's key holds both), kept 24
 // hours, and stores the SHA-256 of the canonical parsed body and the id of what the first request created. The same key and body

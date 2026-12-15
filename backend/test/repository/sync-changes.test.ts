@@ -1,4 +1,4 @@
-// The change cursor of the repository (M19-T60, ADR 0101) against an in-memory table that evaluates conditions:
+// The change cursor of the repository (ADR 0101) against an in-memory table that evaluates conditions:
 // the marker, the deletion records and their TTL, `since` as a filtered read, the stale cursor, paging of both parts,
 // the one-read answer for an unchanged account, and what the records must never touch (other users, the export,
 // the nightly scan, account deletion).

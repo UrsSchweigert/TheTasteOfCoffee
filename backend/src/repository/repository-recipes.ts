@@ -28,7 +28,7 @@ export async function createRecipe(ctx: RepoContext, user: UserId, input: Recipe
         },
       },
       touchSync(ctx, user, 'recipes'),
-      // Last, so the indices above hold; its failure is a repeat that another request stored first (M19-T63).
+      // Last, so the indices above hold; its failure is a repeat that another request stored first.
       ...(idempotency === undefined ? [] : [idempotencyPut(ctx, user, idempotency, recipeId)]),
     ]);
   } catch (error) {
@@ -94,7 +94,7 @@ export async function listRecipes(ctx: RepoContext, user: UserId, options: ListO
   });
 }
 
-/** The caller's recipes changed since a cursor, with the ids deleted since (M19-T60), or the whole list when `since` is absent. */
+/** The caller's recipes changed since a cursor, with the ids deleted since, or the whole list when `since` is absent. */
 export async function listRecipeChanges(ctx: RepoContext, user: UserId, query: ChangeQuery): Promise<ChangePage<Recipe>> {
   const pk = userPk(user);
   return listChanges(ctx, user, 'recipes', PREFIX.recipe, (sk) => parseRecipeSortKey(sk) !== undefined, (item) => {

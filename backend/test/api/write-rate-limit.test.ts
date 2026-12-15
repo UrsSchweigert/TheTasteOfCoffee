@@ -147,7 +147,7 @@ describe('write rate limit', () => {
     expect(h.logs.some((entry) => entry.reason === 'write_rate_account_deleted')).toBe(true);
   });
 
-  it('POST /feedback is never counted nor refused by the write rate limit; its 429 stays the daily limit (ADR 0101, M19-T60)', async () => {
+  it('POST /feedback is never counted nor refused by the write rate limit; its 429 stays the daily limit (ADR 0101)', async () => {
     const clock = { now: new Date(NOW) };
     let writes = 0;
     const counter: WriteRateCounter = { countWrite: () => ((writes += 1), Promise.resolve(false)) };
@@ -180,7 +180,7 @@ describe('the route table', () => {
   for (const item of Object.values(contract.paths)) for (const op of Object.values(item)) if (op.operationId !== undefined) responses.set(op.operationId, op.responses ?? {});
 
   it('marks every write route except DELETE /account, the feedback and the coach, and no read route', () => {
-    // postFeedback: its own daily limit; its 429 means only that (ADR 0101, M19-T60).
+    // postFeedback: its own daily limit; its 429 means only that (ADR 0101).
     const exempt = new Set(['deleteAccount', 'postCoachExplanation', 'postFeedback']);
     for (const route of ROUTES) {
       const expected = route.method !== 'GET' && !exempt.has(route.operation);

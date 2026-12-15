@@ -15,7 +15,7 @@ export class ItemExistsError extends RepositoryError {
   public override readonly name = 'ItemExistsError';
 }
 
-/** A create met an Idempotency-Key that was already used (M19-T63): another request stored it first, so nothing was written. The caller reads the key and answers from it. */
+/** A create met an Idempotency-Key that was already used: another request stored it first, so nothing was written. The caller reads the key and answers from it. */
 export class IdempotencyKeyTakenError extends RepositoryError {
   public override readonly name = 'IdempotencyKeyTakenError';
 }

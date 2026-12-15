@@ -1,4 +1,4 @@
-// What the signed cursors of the three lists carry (M19-T60, ADR 0101; contract 0.41.0).
+// What the signed cursors of the three lists carry (ADR 0101; contract 0.41.0).
 //
 // - `sync_cursor` / `updated_since`: signed for `sync#<list>`; inside it the time of the pull that made it, 8 characters.
 // - `next_cursor` / `cursor`: signed for `<list>`; inside it the same 8 characters (the time of the pull the page belongs to, so

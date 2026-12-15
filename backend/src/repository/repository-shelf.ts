@@ -38,7 +38,7 @@ export async function createShelfEntry(ctx: RepoContext, user: UserId, input: Sh
       { ConditionCheck: beanNotBlocked(ctx, values.bean_id) },
       { Put: { TableName: ctx.table, Item: item, ConditionExpression: 'attribute_not_exists(pk)' } },
       touchSync(ctx, user, 'shelf'),
-      // Last, so the indices above hold; its failure is a repeat that another request stored first (M19-T63).
+      // Last, so the indices above hold; its failure is a repeat that another request stored first.
       ...(idempotency === undefined ? [] : [idempotencyPut(ctx, user, idempotency, shelfEntryId)]),
     ]);
   } catch (error) {
@@ -199,7 +199,7 @@ export async function listShelfEntries(ctx: RepoContext, user: UserId, options: 
   });
 }
 
-/** The caller's shelf entries changed since a cursor, with the ids deleted since (M19-T60), or the whole list when `since` is absent. */
+/** The caller's shelf entries changed since a cursor, with the ids deleted since, or the whole list when `since` is absent. */
 export async function listShelfChanges(ctx: RepoContext, user: UserId, query: ChangeQuery): Promise<ChangePage<ShelfEntry>> {
   const pk = userPk(user);
   return listChanges(ctx, user, 'shelf', PREFIX.shelf, (sk) => parseShelfSortKey(sk) !== undefined, (item) => {

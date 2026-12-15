@@ -291,7 +291,7 @@ describe('references under a race (ADR 0012)', () => {
     // The entry is read first (M19-T21: the bean it leaves), then the one transaction.
     expect(sent).toHaveLength(2);
     const items = (sent[1]?.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
-    // The bean check, the blocked check, the entry, the change marker (M19-T60) and the account tombstone: no brew item.
+    // The bean check, the blocked check, the entry, the change marker and the account tombstone: no brew item.
     expect(items).toHaveLength(5);
     expect(items[1]?.ConditionCheck).toMatchObject({ Key: { pk: 'MODERATED_BEANS', sk: other } });
     expect(items[2]?.Update).toMatchObject({
@@ -332,7 +332,7 @@ describe('references under a race (ADR 0012)', () => {
     for (const input of sent.filter((one) => 'TransactItems' in one)) {
       const items = (input.TransactItems ?? []) as Record<string, Record<string, unknown>>[];
       // A new entry and a replace also check the bean is not blocked (M4-T37), after the bean check.
-      // The bean check, the blocked check, the write, the change marker (M19-T60), then the caller's tombstone check (ADR 0017, Addendum).
+      // The bean check, the blocked check, the write, the change marker, then the caller's tombstone check (ADR 0017, Addendum).
       expect(items).toHaveLength(5);
       expect(items[3]?.Update).toMatchObject({ Key: { pk: userPk(ALICE), sk: 'SYNC#shelf' } });
       expect(items[0]?.ConditionCheck).toMatchObject(usable);

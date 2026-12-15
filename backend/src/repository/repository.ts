@@ -136,7 +136,7 @@ export class Repository {
   }
 
 
-  // ---- change cursor and idempotency keys (repository-sync.ts; M19-T60, M19-T63) ----
+  // ---- change cursor and idempotency keys (repository-sync.ts) ----
 
   public listShelfChanges(user: UserId, query: ChangeQuery): Promise<ChangePage<ShelfEntry>> {
     return listShelfChanges(this.#ctx, user, query);

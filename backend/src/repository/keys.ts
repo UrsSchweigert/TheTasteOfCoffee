@@ -61,11 +61,11 @@ export const PREFIX = {
   placementCap: 'PLACEMENT_CAP#',
   /** `WRITE_RATE#<YYYY-MM-DDTHH:MM>`: the caller's write requests in that UTC minute. */
   writeRate: 'WRITE_RATE#',
-  /** `SYNC#<list>`: when the caller last changed that list (shelf, brews, recipes), for the change cursor (M19-T60, ADR 0101). */
+  /** `SYNC#<list>`: when the caller last changed that list (shelf, brews, recipes), for the change cursor (ADR 0101). */
   syncMarker: 'SYNC#',
-  /** `SYNC_DELETED#<list>#<UTC time>#<id>`: the id of a deleted shelf entry, brew or recipe, for the change cursor; TTL (M19-T60). */
+  /** `SYNC_DELETED#<list>#<UTC time>#<id>`: the id of a deleted shelf entry, brew or recipe, for the change cursor; TTL. */
   syncDeleted: 'SYNC_DELETED#',
-  /** `IDEM#<route>#<key>`: an Idempotency-Key the caller used on a create, 24 hours (M19-T63, ADR 0101). */
+  /** `IDEM#<route>#<key>`: an Idempotency-Key the caller used on a create, 24 hours (ADR 0101). */
   idempotency: 'IDEM#',
   config: 'CONFIG#',
   appleTransaction: 'APPLE_TX#',

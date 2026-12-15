@@ -483,7 +483,7 @@ describe('lists and signed cursors', () => {
 
   it('a cursor signed with another key is 400', async () => {
     const { h } = await filled(3);
-    // A page cursor holds the time of its pull (8 characters), then the position `I` + the sort key (M19-T60).
+    // A page cursor holds the time of its pull (8 characters), then the position `I` + the sort key.
     const inner = pageInner(Date.UTC(2026, 11, 15), undefined, `I${encodeCursor(`RECIPE#${ID}`)}`);
     const other = testSigner().sign('recipes', verifiedUserId(ALICE_SUB), inner);
     expect((await pageOf(h, `cursor=${other}`)).status).toBe(400);

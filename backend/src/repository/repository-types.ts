@@ -80,7 +80,7 @@ export const LOOKUP_COUNTER_TTL_SECONDS = 2 * 24 * 60 * 60;
 /** A write rate counter expires this long after the start of its UTC minute (M19-T28). */
 export const WRITE_RATE_TTL_SECONDS = 180;
 
-/** A deletion record of the change cursor lives this long (M19-T60, ADR 0101); the table's TTL deletes it, up to two days later. */
+/** A deletion record of the change cursor lives this long (ADR 0101); the table's TTL deletes it, up to two days later. */
 export const SYNC_DELETED_TTL_SECONDS = 30 * 24 * 60 * 60;
 /** A cursor older than this is `full_resync`: 28 days, two days less than the records live, because TTL deletion is lazy. */
 export const SYNC_RESYNC_WINDOW_MS = 28 * 24 * 60 * 60 * 1000;
@@ -90,7 +90,7 @@ export const SYNC_OVERLAP_MS = 2 * 60 * 1000;
 export const SYNC_MARKER_SLACK_MS = 60 * 1000;
 /** Deleted ids in one page (contract: at most 100). */
 export const SYNC_DELETED_PAGE = 100;
-/** An Idempotency-Key and its first result are kept this long (M19-T63). */
+/** An Idempotency-Key and its first result are kept this long. */
 export const IDEMPOTENCY_TTL_SECONDS = 24 * 60 * 60;
 
 /** Feedback items expire this many calendar months after their timestamp (ADR 0043; the deletion is the table's TTL). */

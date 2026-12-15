@@ -95,7 +95,7 @@ export async function createBean(ctx: RepoContext, input: NewBean, caller?: User
       { Put: { TableName: ctx.table, Item: { ...catalogueCoffee.keptRecord } } },
     );
   }
-  // Last, so the indices below hold; its failure is a repeat that another request stored first (M19-T63). Needs a caller.
+  // Last, so the indices below hold; its failure is a repeat that another request stored first. Needs a caller.
   const idempotencyIndex = items.length;
   if (idempotency !== undefined && caller !== undefined) items.push(idempotencyPut(ctx, caller, idempotency, beanId));
   try {

@@ -1,4 +1,4 @@
-// The Idempotency-Key items of the repository (M19-T63): the key, the stored item, the conditional put in the create's
+// The Idempotency-Key items of the repository: the key, the stored item, the conditional put in the create's
 // transaction, expiry, and the refusal of anything that is not a UUID or a route.
 import { describe, expect, it } from 'vitest';
 import { RecipeInputSchema } from '../../src/generated/contract.ts';

@@ -75,7 +75,7 @@ export interface Resource<I extends { vocabulary_version: number }, O> {
   readonly accepts: (input: I) => boolean;
   /** The route of an Idempotency-Key on the create (the key item's route part). */
   readonly route: IdempotentRoute;
-  /** One page of the list: the whole list, or with `since` the changes and deletions since the cursor (M19-T60). */
+  /** One page of the list: the whole list, or with `since` the changes and deletions since the cursor. */
   readonly changes: (store: ApiStore, user: UserId, query: ChangeQuery) => Promise<ChangePage<O>>;
   readonly create: (store: ApiStore, user: UserId, input: I, idempotency?: IdempotencyWrite) => Promise<O>;
   readonly get: (store: ApiStore, user: UserId, id: string) => Promise<O | undefined>;

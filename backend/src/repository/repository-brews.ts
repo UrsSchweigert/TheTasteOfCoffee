@@ -51,7 +51,7 @@ export async function createBrew(ctx: RepoContext, user: UserId, input: BrewInpu
       { Update: countBrew(ctx, shelf, 1) },
       ...(values.rating === undefined ? [] : [{ Put: ratedMarkerPut(ctx, user, shelf.beanId) }]),
       touchSync(ctx, user, 'brews'),
-      // Last, so the indices above hold; its failure is a repeat that another request stored first (M19-T63).
+      // Last, so the indices above hold; its failure is a repeat that another request stored first.
       ...(idempotency === undefined ? [] : [idempotencyPut(ctx, user, idempotency, brewId)]),
     ]);
   } catch (error) {
@@ -244,7 +244,7 @@ export async function listBrews(ctx: RepoContext, user: UserId, options: ListOpt
   );
 }
 
-/** The caller's brews changed since a cursor, with the ids deleted since (M19-T60), or the whole list when `since` is absent. */
+/** The caller's brews changed since a cursor, with the ids deleted since, or the whole list when `since` is absent. */
 export async function listBrewChanges(ctx: RepoContext, user: UserId, query: ChangeQuery): Promise<ChangePage<Brew>> {
   const pk = userPk(user);
   return listChanges(ctx, user, 'brews', PREFIX.brew, (sk) => parseBrewSortKey(sk) !== undefined, (item) => {

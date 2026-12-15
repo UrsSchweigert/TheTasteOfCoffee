@@ -1,4 +1,4 @@
-// M19-T60 (the change cursor) and M19-T63 (Idempotency-Key) through the router with the real repository over an in-memory table
+// the change cursor and the Idempotency-Key through the router with the real repository over an in-memory table
 // that evaluates conditions, so the whole path from the header or the query to the stored item is tested.
 import { describe, expect, it } from 'vitest';
 import { createApi } from '../../src/api/router.ts';
