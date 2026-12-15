@@ -107,6 +107,7 @@ select, .button {
 .menu-item[aria-current="page"] { color: var(--text); border-top-color: var(--accent); font-weight: 600; }
 .kinds, .bags, .shot-actions, .angles, .suggestions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
 .kinds .button, .angles .button, .suggestions .button { margin-top: 0; min-height: 56px; }
+.kinds .button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
 .button.capture { min-height: 88px; font-size: 1.25rem; }
 .button.danger { border-color: var(--warn); color: var(--warn); }
 .button.primary.danger { background: var(--warn); color: var(--accent-text); border-color: var(--warn); }

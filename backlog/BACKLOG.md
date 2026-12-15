@@ -11384,7 +11384,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Open question to settle with that photo test: `GET /admin/photos/{id}` serves contribution, label and curated photos from `contributions/`, `labels/` and `catalogue/`, while the admin-read role has `s3:GetObject` only on `tutorial/*` (`infra/src/admin.ts` around line 226); if those kinds answer 500, open a separate infra task to grant the exact prefixes.
 
 ### M14-T87 Admin page, Highlight tab: the Good / Poor filter does not work (owner, 2026-12-15)
-- status: todo
+- status: done
 - owner: backend-engineer (admin page is `admin/src/views/highlight.ts`; the server filter is the highlight pool route), ios-engineer not needed
 - depends: none
 - implements: owner report of 2026-12-15 on the dev admin page: the quality filter (All / Good / Poor) on the Highlight tab does nothing; it never worked. The Good and Poor buttons on each card (the operator's override) are a different control and are not part of this report.
