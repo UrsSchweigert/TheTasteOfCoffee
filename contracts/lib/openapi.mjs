@@ -663,6 +663,19 @@ export const PICK_FLOW_ROUTES = [
 ];
 
 /**
+ * Since 0.41.0 (ADR 0101) the one other string a pick-flow request may carry: the
+ * `Idempotency-Key` header of POST /beans, a UUID the app makes. Allowed only as exactly this
+ * header parameter of exactly this operation, with exactly this shape; anywhere else it fails.
+ */
+export const PICK_FLOW_IDEMPOTENCY = {
+  method: 'post',
+  route: '/beans',
+  header: 'Idempotency-Key',
+  ref: SCHEMAS_PREFIX + 'IdempotencyKey',
+  pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+};
+
+/**
  * The only string components besides vocabulary enums that a request of those
  * routes may use, each with the shape it must keep: a server id, a barcode, an
  * ISO date and the paging cursor (opaque, and refused unless the server signed it).
@@ -672,8 +685,6 @@ export const PICK_FLOW_REQUEST_SCHEMAS = {
   Barcode: { pattern: '^[0-9]{12,13}$' },
   Cursor: { pattern: '^[A-Za-z0-9_-]{1,512}$' },
   CalendarDate: { format: 'date' },
-  // since 0.41.0 (ADR 0101): the header of POST /beans, a UUID made by the app, never typed
-  IdempotencyKey: { pattern: `^${['{8}', '{4}', '{4}', '{4}', '{12}'].map((n) => '[0-9a-fA-F]' + n).join('-')}$` },  // built, not spelled out: a test forbids a UUID-shaped pattern anywhere else
 };
 
 /**
@@ -725,6 +736,12 @@ export function checkPickFlowRequests(doc) {
     }
     for (const raw of [...(item.parameters ?? []), ...(op.parameters ?? [])]) {
       const param = deref(raw);
+      const key = PICK_FLOW_IDEMPOTENCY;
+      if (param?.in === 'header' && param?.name === key.header && method === key.method && route === key.route && param?.schema?.$ref === key.ref) {
+        const keySchema = doc?.components?.schemas?.IdempotencyKey;
+        if (keySchema?.type !== 'string' || keySchema.pattern !== key.pattern) problems.push(`components.schemas.IdempotencyKey must keep its shape (the ${key.header} header of ${label})`);
+        continue;
+      }
       if (!isMap(param?.schema)) problems.push(`${label}: the parameter ${param?.name} needs a schema`);
       else walk(param.schema, ['paths', route, method, 'parameters', param.name], label, new Set());
     }

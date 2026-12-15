@@ -1964,6 +1964,7 @@ test('no CoffeeDB id anywhere in the contract: no UUID pattern or value, no slug
   };
   walk(CONTRACTS);
   assert.ok(files.some((f) => f.endsWith('openapi.yaml')));
+  const KEY_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
   const UUID_VALUE = /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/;
   // A pattern shaped like a UUID: 8 hex then a dash, or 36 characters of hex and dashes.
   const UUID_PATTERN = /\[0-9a-f(A-F)?\]\{8\}-|\[0-9a-f(A-F)?-\]\{36\}|format: uuid/;
@@ -1983,8 +1984,11 @@ test('no CoffeeDB id anywhere in the contract: no UUID pattern or value, no slug
       assert.equal(text.split(ROASTER_URL).length - 1, 1, 'the link pattern is in openapi.yaml once');
       text = text.replace(ROASTER_URL, '');
       // The one UUID-shaped pattern since 0.41.0 (ADR 0101): the app's idempotency key, a UUID the app makes; it is no CoffeeDB id.
-      const KEY_PATTERN = "pattern: '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'";
-      assert.equal(text.split(KEY_PATTERN).length - 1, 1, 'the idempotency key pattern is in openapi.yaml once');
+    }
+    // The one UUID-shaped pattern since 0.41.0 (ADR 0101): the app's idempotency key, a UUID the app makes; it is no CoffeeDB id.
+    // It is spelled out once in the app contract and once in the lint that pins it to POST /beans.
+    if (file.endsWith(`${sep}openapi.yaml`) && !file.endsWith('admin.openapi.yaml') || file.endsWith(`${sep}lib${sep}openapi.mjs`)) {
+      assert.equal(text.split(KEY_PATTERN).length - 1, 1, `${file} holds the idempotency key pattern once`);
       text = text.replace(KEY_PATTERN, '');
     }
     assert.doesNotMatch(text, UUID_PATTERN, `${file} has a UUID-shaped pattern`);
@@ -2293,6 +2297,12 @@ test('pick-flow requests take ids only: a country code or another pattern string
   assertProblem(checkPickFlowRequests(broken((d) => { d.components.parameters.RoasterIdPath.schema = { type: 'string', pattern: '^[a-z-]{1,40}$' }; })), `GET /roasters/{roaster_id}/coffees ${message}`);
   assertProblem(checkPickFlowRequests(broken((d) => { schemas(d).Id.pattern = '^[a-z]{2}$'; })), 'components.schemas.Id must keep its shape');
   assertProblem(checkPickFlowRequests(broken((d) => { delete d.paths['/roaster_countries']; })), 'GET /roaster_countries: missing');
+  // The idempotency key is allowed only as the header of POST /beans (0.41.0, ADR 0101).
+  const keyRef = { $ref: '#/components/schemas/IdempotencyKey' };
+  assertProblem(checkPickFlowRequests(broken((d) => { d.paths['/roasters'].get.parameters[0] = { name: 'Idempotency-Key', in: 'header', required: false, schema: keyRef }; })), `GET /roasters ${message}`);
+  assertProblem(checkPickFlowRequests(broken((d) => { d.paths['/roasters'].get.parameters[0] = { name: 'x', in: 'query', required: false, schema: keyRef }; })), `GET /roasters ${message}`);
+  assertProblem(checkPickFlowRequests(broken((d) => { schemas(d).BeanCreate.properties.region = keyRef; })), `POST /beans ${message}`);
+  assertProblem(checkPickFlowRequests(broken((d) => { schemas(d).IdempotencyKey.pattern = '^[a-z]{2}$'; })), 'components.schemas.IdempotencyKey must keep its shape');
   // The whole lint carries the check.
   assertProblem(checkOpenApi(parameter({ type: 'string', pattern: '^[a-z]{2}$' }), context), message);
 });

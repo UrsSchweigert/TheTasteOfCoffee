@@ -150,7 +150,8 @@ paths:
             The new unverified bean. With an Idempotency-Key repeated with the same body (ADR
             0101) the answer is 200, not 201, with the first result in the
             same shape, and nothing is created (the one 2xx of the route in
-            this document; clients accept both).
+            this document). The current app accepts only 201 and is changed to
+            accept 200 as well in M19-T64.
           content:
             application/json:
               schema:
@@ -1318,7 +1319,8 @@ paths:
             The new shelf entry. With an Idempotency-Key repeated with the same body (ADR
             0101) the answer is 200, not 201, with the first result in the
             same shape, and nothing is created (the one 2xx of the route in
-            this document; clients accept both).
+            this document). The current app accepts only 201 and is changed to
+            accept 200 as well in M19-T64.
           content:
             application/json:
               schema:
@@ -1447,7 +1449,8 @@ paths:
             The new brew. With an Idempotency-Key repeated with the same body (ADR
             0101) the answer is 200, not 201, with the first result in the
             same shape, and nothing is created (the one 2xx of the route in
-            this document; clients accept both).
+            this document). The current app accepts only 201 and is changed to
+            accept 200 as well in M19-T64.
           content:
             application/json:
               schema:
@@ -1564,7 +1567,8 @@ paths:
             The new recipe. With an Idempotency-Key repeated with the same body (ADR
             0101) the answer is 200, not 201, with the first result in the
             same shape, and nothing is created (the one 2xx of the route in
-            this document; clients accept both).
+            this document). The current app accepts only 201 and is changed to
+            accept 200 as well in M19-T64.
           content:
             application/json:
               schema:
@@ -2412,8 +2416,15 @@ components:
         Change cursor (ADR 0101): the sync_cursor of an earlier answer of the
         same route. The answer then holds only the items created or changed
         after it, and the ids deleted after it. Omitted: the whole list as
-        before. The server rejects (400) a value it did not issue. Not the
-        page cursor `cursor`; both may be sent together.
+        before. The server rejects (400) a value it did not issue, and a
+        cursor of another list (the cursor is signed for its route: one from
+        /shelf sent to /brews is 400). Not the page cursor `cursor`; both may
+        be sent together. An incremental pull returns only changes to the
+        caller's own data; a curator's publish or unpublish is not a change
+        of a shelf entry, so the `curated_revision` joined to shelf entries
+        (ADR 0069 point 7) is refreshed only by a full pull (no updated_since).
+        The app therefore pulls in full at least once a day, on first start
+        and after full_resync (ADR 0101).
       schema:
         $ref: '#/components/schemas/SyncCursor'
     IdempotencyKeyHeader:
@@ -2425,9 +2436,11 @@ components:
         sends again unchanged when it repeats the same create (for example
         after a lost answer). Never typed by a person and never a user id; the
         user is always the token's subject. The key counts per user and per
-        route for 24 hours. The same key with the same body returns the first
-        result with 200 (not 201) and creates nothing; the same key with a
-        different body is 409 and creates nothing. After 24 hours the key is
+        route for 24 hours. The server compares the parsed body, not the
+        bytes. The same key with the same body returns the first result with
+        200 (not 201) and creates nothing; the same key with a different body
+        is 409 and creates nothing. On createBean that 409 cannot be told
+        apart from its other 409s (no body); that is accepted. After 24 hours the key is
         forgotten and the request creates again. Without the header the route
         behaves as before.
       schema:
@@ -3939,6 +3952,13 @@ components:
           $ref: '#/components/schemas/CuratedRevision'
 
     ShelfEntryPage:
+      description: >-
+        One page of shelf entries. With updated_since only the caller's own
+        changes are returned; the joined curated_revision of an entry changes
+        when a curator publishes or unpublishes, which is not a change of the
+        entry, so it is refreshed by a full pull (without updated_since),
+        which the app makes at least once a day, on first start and after
+        full_resync (ADR 0101, ADR 0069 point 7).
       type: object
       additionalProperties: false
       required: [items]
@@ -3952,7 +3972,8 @@ components:
           $ref: '#/components/schemas/Cursor'
         sync_cursor:
           description: >-
-            The change cursor to send as updated_since next time (ADR 0101).
+            The change cursor to send as updated_since next time (ADR 0101),
+            on the same route only (it is signed for its route).
             The same on every page of one pull; the app keeps the one of the
             last page, the page without next_cursor. Absent when full_resync
             is true. Optional: an older server sends none.
@@ -4141,7 +4162,8 @@ components:
           $ref: '#/components/schemas/Cursor'
         sync_cursor:
           description: >-
-            The change cursor to send as updated_since next time (ADR 0101).
+            The change cursor to send as updated_since next time (ADR 0101),
+            on the same route only (it is signed for its route).
             The same on every page of one pull; the app keeps the one of the
             last page, the page without next_cursor. Absent when full_resync
             is true. Optional: an older server sends none.
@@ -4200,7 +4222,8 @@ components:
           $ref: '#/components/schemas/Cursor'
         sync_cursor:
           description: >-
-            The change cursor to send as updated_since next time (ADR 0101).
+            The change cursor to send as updated_since next time (ADR 0101),
+            on the same route only (it is signed for its route).
             The same on every page of one pull; the app keeps the one of the
             last page, the page without next_cursor. Absent when full_resync
             is true. Optional: an older server sends none.

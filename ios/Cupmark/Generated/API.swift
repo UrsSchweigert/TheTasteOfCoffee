@@ -2564,7 +2564,11 @@ enum API {
         }
     }
 
-    /// `ShelfEntryPage`.
+    /// `ShelfEntryPage`. One page of shelf entries. With updated_since only the caller's own
+    /// changes are returned; the joined curated_revision of an entry changes when a curator
+    /// publishes or unpublishes, which is not a change of the entry, so it is refreshed by a full
+    /// pull (without updated_since), which the app makes at least once a day, on first start and
+    /// after full_resync (ADR 0101, ADR 0069 point 7).
     struct ShelfEntryPage: APIObject {
         static let schemaName = "ShelfEntryPage"
         static let propertyNames: Set<String> = ["deleted_ids", "full_resync", "items", "next_cursor", "sync_cursor"]
@@ -2575,9 +2579,10 @@ enum API {
         /// `next_cursor`.
         var nextCursor: API.Cursor?
 
-        /// `sync_cursor`. The change cursor to send as updated_since next time (ADR 0101). The same
-        /// on every page of one pull; the app keeps the one of the last page, the page without
-        /// next_cursor. Absent when full_resync is true. Optional: an older server sends none.
+        /// `sync_cursor`. The change cursor to send as updated_since next time (ADR 0101), on the
+        /// same route only (it is signed for its route). The same on every page of one pull; the
+        /// app keeps the one of the last page, the page without next_cursor. Absent when
+        /// full_resync is true. Optional: an older server sends none.
         var syncCursor: API.SyncCursor?
 
         /// `deleted_ids`. Only when updated_since was sent: ids of items of this list that were
@@ -3067,9 +3072,10 @@ enum API {
         /// `next_cursor`.
         var nextCursor: API.Cursor?
 
-        /// `sync_cursor`. The change cursor to send as updated_since next time (ADR 0101). The same
-        /// on every page of one pull; the app keeps the one of the last page, the page without
-        /// next_cursor. Absent when full_resync is true. Optional: an older server sends none.
+        /// `sync_cursor`. The change cursor to send as updated_since next time (ADR 0101), on the
+        /// same route only (it is signed for its route). The same on every page of one pull; the
+        /// app keeps the one of the last page, the page without next_cursor. Absent when
+        /// full_resync is true. Optional: an older server sends none.
         var syncCursor: API.SyncCursor?
 
         /// `deleted_ids`. Only when updated_since was sent: ids of items of this list that were
@@ -3191,9 +3197,10 @@ enum API {
         /// `next_cursor`.
         var nextCursor: API.Cursor?
 
-        /// `sync_cursor`. The change cursor to send as updated_since next time (ADR 0101). The same
-        /// on every page of one pull; the app keeps the one of the last page, the page without
-        /// next_cursor. Absent when full_resync is true. Optional: an older server sends none.
+        /// `sync_cursor`. The change cursor to send as updated_since next time (ADR 0101), on the
+        /// same route only (it is signed for its route). The same on every page of one pull; the
+        /// app keeps the one of the last page, the page without next_cursor. Absent when
+        /// full_resync is true. Optional: an older server sends none.
         var syncCursor: API.SyncCursor?
 
         /// `deleted_ids`. Only when updated_since was sent: ids of items of this list that were
