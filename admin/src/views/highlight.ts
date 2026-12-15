@@ -107,12 +107,12 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
       onUnauthorized();
       return;
     }
+    if (!append) list.replaceChildren();
     if (result.kind !== 'ok') {
       status.setAttribute('role', 'alert');
       status.textContent = problemText(result);
       return;
     }
-    if (!append) list.replaceChildren();
     for (const item of result.value.items) {
       if (item.country_id !== undefined) countries.add(item.country_id);
       list.append(renderHighlight(item, setQuality));
@@ -120,11 +120,12 @@ export function showHighlight(api: AdminApi, into: HTMLElement, onUnauthorized: 
     syncCountries();
     cursor = result.value.next_cursor;
     more.hidden = cursor === undefined;
-    status.textContent = list.children.length === 0 ? 'No coffees match.' : '';
+    const shown = list.children.length;
+    status.textContent = shown === 0 ? 'No coffees match.' : `${shown} ${shown === 1 ? 'coffee' : 'coffees'} shown${cursor === undefined ? '' : ', more to load'}`;
   };
 
   for (const { value, name } of QUALITY_FILTERS) {
-    const button = el('button', { type: 'button', class: 'button' }, name);
+    const button = el('button', { type: 'button', class: 'button', 'aria-pressed': String(value === quality) }, name);
     qualityButtons.push([value, button]);
     button.addEventListener('click', () => applyFilter({ quality: value, countryId }));
     qualityRow.append(button);
