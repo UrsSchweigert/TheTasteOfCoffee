@@ -474,7 +474,7 @@ describe.each(STAGES)('stage %s', (stage) => {
         // M19-T28: the write rate limit is off by default in both stages (no counter write, no cost).
         WRITE_RATE_LIMIT_ENABLED: 'false',
         WRITE_RATE_LIMIT_PER_MINUTE: '120',
-        BREW_KEY_LAYOUT: 'v1',
+        BREW_KEY_LAYOUT: stage === 'prod' ? 'v1' : 'v2',
         // The owner's App Store products (M4-T30), committed in cdk.json.
         SUBSCRIPTION_PRODUCTS: 'cupmpark_explore_yearly=explore_annual,cupmpark_explore_monthly=explore_monthly',
         NODE_OPTIONS: '--enable-source-maps',
@@ -492,10 +492,11 @@ describe.each(STAGES)('stage %s', (stage) => {
     expect(variables).toHaveProperty('WRITE_RATE_LIMIT_ENABLED', 'false');
   });
 
-  it('writes brews in layout v1 in both stages until the migration switches it (ADR 0103, M19-T77)', () => {
-    for (const stage of STAGES) expect(STAGE_SETTINGS[stage].brewKeyLayout).toBe('v1');
+  it('writes brews in layout v2 on dev and v1 on prod until the owner migrates prod (ADR 0103)', () => {
+    expect(STAGE_SETTINGS.dev.brewKeyLayout).toBe('v2');
+    expect(STAGE_SETTINGS.prod.brewKeyLayout).toBe('v1');
     const variables = (apiFn.Properties.Environment as { Variables: Record<string, unknown> }).Variables;
-    expect(variables).toHaveProperty('BREW_KEY_LAYOUT', 'v1');
+    expect(variables).toHaveProperty('BREW_KEY_LAYOUT', STAGE_SETTINGS[stage].brewKeyLayout);
   });
 
   it('sets the subscription products from cdk.json and leaves the other optional M4 variables unset', () => {

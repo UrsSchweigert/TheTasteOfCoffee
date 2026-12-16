@@ -11269,7 +11269,7 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - Tests cover a mixed account, twins, moving a brew's `brewed_at` in v2 (one item write, no `SYNC_DELETED#`), every row of the write table in both switch positions, the race of point 5 (the v2 read misses, the copy commits, then the replace or delete on the v1 path fails its condition and the retry writes the twin; also with the copy landing between the pointer and the v1 read), a page of only twins that still returns a cursor, a paged pull across both layouts that never misses a brew, give-to-get and the idempotent replay in each layout, and invariant 4 counts that are the same in both layouts (differential); docs/05 data model, docs/06 assumption line and ADR 0010 (amended) are updated.
 
 ### M19-T78 Ops: migrate dev brew items and run the drill
-- status: in-progress (owner said go ahead on 2026-12-16; T77 is deployed to dev; the script comes first, the dev run is the lead's)
+- status: in-progress (tool merged in #742; dev switched to v2 in the next PR; then the copy and verify on dev are the lead's)
 - owner: backend-engineer
 - batch: alone (data)
 - depends: M19-T77, M19-T33

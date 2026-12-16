@@ -207,7 +207,7 @@ export interface StageSettings {
   readonly overpassHost?: string;
   /**
    * brewKeyLayout (ADR 0103, M19-T77): where the API function writes a brew, `v1` (`BREW#<brewedAt>#<id>` plus a pointer item) or `v2`
-   * (`BREW#<id>`). `v1` in both stages until the migration steps of the ADR say otherwise; every reader reads both layouts. Turning it on
+   * (`BREW#<id>`). `v2` on dev since 2026-12-16 (owner go-ahead), `v1` on prod until the owner approves the prod steps of the ADR; every reader reads both layouts. Turning it on
    * is a deploy (dev: the lead; prod: a deploy the owner approves). Passed to the API function as BREW_KEY_LAYOUT.
    */
   readonly brewKeyLayout?: BrewKeyLayout;
@@ -235,7 +235,7 @@ export const OVERPASS_HOST_CONTEXT_KEY = 'cupmark:overpassHost';
 export const DEFAULT_OVERPASS_HOST = 'overpass.openstreetmap.fr';
 
 export const STAGE_SETTINGS: Readonly<Record<StageName, StageSettings>> = {
-  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1' },
+  dev: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: true, appleEnvironments: 'Sandbox', pictureDailyCap: '1000', lookReportDailyCap: '1000', dailyJobCallCap: '40', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v2' },
   prod: { failureAlarms: { enabled: false }, nightlyScheduleEnabled: false, appleEnvironments: 'Sandbox,Production', overpassHost: DEFAULT_OVERPASS_HOST, brewKeyLayout: 'v1' },
 };
 
