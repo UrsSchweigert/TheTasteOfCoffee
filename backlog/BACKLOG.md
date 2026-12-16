@@ -11404,6 +11404,8 @@ The plan, the order, the batches, the owner questions and what is not planned ar
 - progress (2026-12-15): the dev deploy of M19-T31 ran. The lead has no admin token, so no admin route could be called. `cupmark-dev-admin-read` has no invocation since the deploy and no AccessDenied in its log. Waiting for the owner to open the admin page on dev once (a `human` item); then the lead reads the logs.
   - Open question to settle with that photo test: `GET /admin/photos/{id}` serves contribution, label and curated photos from `contributions/`, `labels/` and `catalogue/`, while the admin-read role has `s3:GetObject` only on `tutorial/*` (`infra/src/admin.ts` around line 226); if those kinds answer 500, open a separate infra task to grant the exact prefixes.
 
+- progress (2026-12-16): the owner opened the dev admin page. Server log of the three admin functions for that hour: `adminGetRebuildStatus` 200 (admin-read), `adminListAudit` 200 (admin-read), `adminListHighlightPool` 200 (admin-highlight), `adminListTutorials` 200 and `adminGetTutorial` 200 (admin-tutorials); no AccessDenied in any of them. The owner saw no error on the page. Still open: the routes with no screen on the page (placements, placement_counters, feedback, subscriptions, data_requests, proposals, moderated_beans, thresholds, contributions, unverified_beans, curated_makers, curated_entries, and `GET /admin/photos/{id}` for contribution and label photos) need a direct call with an admin token; the lead has none and will not ask for one. Open question about contribution and label photos (`s3:GetObject` only on `tutorial/*`) stays open.
+
 ### M14-T87 Admin page, Highlight tab: the Good / Poor filter does not work (owner, 2026-12-15)
 - status: done
 - owner: backend-engineer (admin page is `admin/src/views/highlight.ts`; the server filter is the highlight pool route), ios-engineer not needed
@@ -11472,6 +11474,15 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - If the notices were refused on purpose (for example another environment), the pull request says why and what the owner should expect.
   - The owner is told in plain words whether the server would have learned about the cancellation.
 
+### M19-T96 Admin page: show country names in the Highlight filter
+- status: todo
+- owner: backend-engineer
+- batch: alone (admin page and one admin route)
+- depends: none
+- implements: owner report 2026-12-16 (the country select of the Highlight tab shows a list of keys, not names; `admin/src/views/highlight.ts` line 62 prints the country id)
+- acceptance:
+  - The country select of the Highlight tab shows a readable country name next to (or instead of) the id, in the page's language. The ids are CoffeeDB's opaque ids, never country codes (ADR 0053), so the names come from the server: the highlight pool answer (or a small admin read route) carries the name of each country it mentions, read from the data the server already has (no new CoffeeDB call per request, no free text from a user). The contract changes first (`contract-keeper`).
+  - Tests cover the server answer and the page (the select shows the names, filtering still sends the id); the owner checks it once on the dev admin page.
 
 ## M20 Sharing always on, with an opt-out for subscribers (ADR 0102, owner decision 2026-12-16; supersedes ADR 0087 and M16-T16 to T20)
 
