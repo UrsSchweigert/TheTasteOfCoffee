@@ -33,7 +33,8 @@ enum UITestAPI {
     static let baseURL = URL(string: "https://api.cupmark.test")
 
     /// The client the screens of a UI-test launch use; nil only if the base URL did not parse.
-    static func makeClient() -> APIClient? {
+    /// `tokenProvider` is the stub's own, which never fails, unless a launch brings its session (`UITestRootMode.sessionExpiredArgument`).
+    static func makeClient(tokenProvider: (any TokenProvider)? = nil) -> APIClient? {
         guard let baseURL else {
             return nil
         }
@@ -43,7 +44,7 @@ enum UITestAPI {
         configuration.httpCookieStorage = nil
         return APIClient(
             baseURL: baseURL,
-            tokenProvider: UITestTokenProvider(),
+            tokenProvider: tokenProvider ?? UITestTokenProvider(),
             session: URLSession(configuration: configuration),
             imageCache: nil
         )
@@ -172,6 +173,12 @@ final class UITestStubURLProtocol: URLProtocol {
 
     override func startLoading() {
         UITestTraffic.began()
+        if UITestRootMode.offline {
+            // No network: the request fails the way a phone without a connection does.
+            client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
+            UITestTraffic.ended(path: request.url?.path(percentEncoded: true))
+            return
+        }
         guard let url = request.url else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL))
             UITestTraffic.ended()
