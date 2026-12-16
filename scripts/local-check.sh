@@ -422,14 +422,15 @@ if [ "$run_ios" = 1 ]; then
         # model name keeps its own), and only when the name is exactly "Clone N of <base>".
         clones_before="$(xcrun simctl list devices | grep -oE '[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}' | sort -u || true)"
         delete_clones() {
-          [ -n "$clone_base" ] || return 0
+          # No snapshot of the simulators that existed before: delete nothing.
+          [ -n "$clone_base" ] && [ -n "$clones_before" ] || return 0
           xcrun simctl list devices | sed -nE 's/^ +(Clone [0-9]+ of .*) \(([0-9A-Fa-f-]{36})\) \(.*$/\1|\2/p' | while IFS='|' read -r name clone; do
             case "$name" in "Clone "*" of $clone_base") ;; *) continue ;; esac
             case "$name" in "Clone "*[!0-9]" of $clone_base") continue ;; esac
             printf '%s\n' "$clones_before" | grep -qxF "$clone" && continue
             xcrun simctl shutdown "$clone" > /dev/null 2>&1 || true
             xcrun simctl delete "$clone" > /dev/null 2>&1 || true
-          done
+          done || true  # an EXIT trap runs under errexit: a simctl error must never change the run's exit code
         }
         trap delete_clones EXIT
       fi
