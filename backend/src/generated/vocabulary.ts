@@ -3912,7 +3912,8 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
     "properties": {
       "contribute_to_aggregates": {},
       "ai_coach": {},
-      "coach_review": {}
+      "coach_review": {},
+      "sharing_opt_out": {}
     }
   },
   "ProfileInput": {
@@ -3935,7 +3936,16 @@ export const vocabularyBindings: Readonly<Record<string, VocabularyBinding>> = {
       },
       "entitlement": {
         "ref": "Entitlement"
+      },
+      "sharing": {
+        "ref": "Sharing"
       }
+    }
+  },
+  "Sharing": {
+    "properties": {
+      "counts_in_aggregates": {},
+      "opt_out_available": {}
     }
   },
   "EntitlementState": {},

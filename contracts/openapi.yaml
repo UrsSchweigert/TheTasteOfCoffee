@@ -2,7 +2,7 @@ openapi: 3.1.0
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 info:
   title: Cupmark API
-  version: 0.41.1
+  version: 0.42.0
   description: >-
     Free-tier API of Cupmark (tasks M0-T2, M1-T8, M1-T4d and M1-T6). No request carries free
     text: every string a client sends is an id from the closed vocabulary in
@@ -68,7 +68,10 @@ info:
     client that sends none of the new inputs gets exactly the old behaviour. Since 0.41.1 (M19-T77, ADR 0103)
     GET /brews is in brew id order, newest created first, not by brewed_at (a client orders by brewed_at itself),
     updated_since keeps that order, and brewed_at of a BrewInput is not before the year 1000 (400); no field
-    changed. Rules
+    changed. Since 0.42.0 (M20-T1, ADR 0102) the profile has an optional Consent.sharing_opt_out and the profile
+    response an optional read-only sharing object (counts_in_aggregates, opt_out_available, absent while the
+    server switch is off); contribute_to_aggregates stays required and is deprecated; the export has the column
+    sharing_opt_out. Rules
     for this file, including the x-vocabulary extensions and the exceptions, are in contracts/README.md.
 
 security:
@@ -1940,7 +1943,7 @@ paths:
 
         item_types: profile,shelf_entry,brew,recipe,label_photo,feedback,contributor,contribution,contribution_photo
 
-        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
+        columns: item_type,locale,contribute_to_aggregates,ai_coach,coach_review,sharing_opt_out,shelf_entry_id,vocabulary_version,bean_id,purchase_date,roast_date,bag_size,price_band,finished,position,attribute_overrides_process,attribute_overrides_roast_level,attribute_overrides_origin,attribute_overrides_species,attribute_overrides_variety,brew_id,brewed_at,method,dose_dg,water_g,water_temp_c,water_temp_special,brew_time_s,grind_normalised,grinder,grind_setting,water_type,milk,machine_strength,machine_amount,scores_aroma,scores_flavour,scores_aftertaste,scores_acidity,scores_body,scores_sweetness,scores_balance,scores_overall,intensities_acidity,intensities_body,intensities_bitterness,flavour_notes,buy_again,recipe_id,photo_id,created_at,topic,satisfaction,message,contributor_code,contributor,publication_consent,role_granted_at,consent_given_at,contribution_id,state,barcode,name,maker,maker_id,attributes_process,attributes_roast_level,attributes_origin,attributes_species,attributes_variety
 
         Item types:
 
@@ -1982,6 +1985,7 @@ paths:
         | `contribute_to_aggregates` | profile | boolean |
         | `ai_coach` | profile | boolean (since 0.35.0; empty when the profile has no value, which means false) |
         | `coach_review` | profile | boolean (since 0.35.0; empty when the profile has no value, which means false) |
+        | `sharing_opt_out` | profile | boolean (since 0.42.0; empty when the profile has no value, which means false) |
         | `shelf_entry_id` | shelf_entry, brew | Id. For a brew, its shelf entry. |
         | `vocabulary_version` | shelf_entry, brew, recipe, contribution | VocabularyVersion of the item |
         | `bean_id` | shelf_entry, label_photo, contribution | Id |
@@ -2071,6 +2075,7 @@ paths:
                 - contribute_to_aggregates
                 - ai_coach
                 - coach_review
+                - sharing_opt_out
                 - shelf_entry_id
                 - vocabulary_version
                 - bean_id
@@ -4269,9 +4274,12 @@ components:
       properties:
         contribute_to_aggregates:
           description: >-
-            Opt-in (D1, ADR 0017). Asked once at onboarding; false unless the
-            user agrees, so the app sends false until then. The aggregator
-            (M3) counts only brews written while this was true.
+            Deprecated since 0.42.0 (ADR 0102); kept required for older app
+            builds and for the export. Opt-in (D1, ADR 0017). Asked once at
+            onboarding; a new person's value is whatever the app sends. While
+            the sharing switch is on the server ignores it and counts by the
+            computed entitlement and sharing_opt_out instead (see sharing on
+            Profile). No stored value is rewritten by the contract.
           type: boolean
         ai_coach:
           description: >-
@@ -4289,6 +4297,18 @@ components:
             service, a separate switch, off by default. Absent means false; a
             write that leaves the field out does not change a stored value.
             Setting it to false deletes the person's session records at once.
+          type: boolean
+        sharing_opt_out:
+          description: >-
+            Since 0.42.0 (ADR 0102). True stops the person's coffees and
+            ratings from counting in the combined numbers. Absent means
+            false; a write that leaves the field out does not change a stored
+            value (like ai_coach). Honoured only while the server computes
+            the entitlement as subscribed, never from the client: a write of
+            true by a person who is not subscribed (free, trial, expired)
+            answers 403 entitlement_required and stores nothing; false is
+            always accepted. The trial counts as free. After a lapse all
+            ratings count again.
           type: boolean
 
     ProfileInput:
@@ -4308,7 +4328,7 @@ components:
     Profile:
       description: >-
         The stored profile as the server returns it: ProfileInput plus the
-        read-only entitlement. The server computes the entitlement on every
+        read-only entitlement and sharing state. The server computes the entitlement on every
         read from its own clock and the subscription record (ADR 0046); no
         request writes it. Optional while the backend that computes it is
         built (M4); the app treats an absent entitlement as free.
@@ -4322,6 +4342,26 @@ components:
           $ref: '#/components/schemas/Consent'
         entitlement:
           $ref: '#/components/schemas/Entitlement'
+        sharing:
+          $ref: '#/components/schemas/Sharing'
+
+    Sharing:
+      description: >-
+        Since 0.42.0 (ADR 0102). Read-only, computed by the server from its
+        entitlement and the stored sharing_opt_out (ADR 0046); no request
+        writes it, and ProfileInput has no such field (a body with it is
+        400). Absent while the server switch is off; the app then treats
+        sharing as the old opt-in.
+      type: object
+      additionalProperties: false
+      required: [counts_in_aggregates, opt_out_available]
+      properties:
+        counts_in_aggregates:
+          description: True unless the person is subscribed and opted out.
+          type: boolean
+        opt_out_available:
+          description: True only while the entitlement is subscribed.
+          type: boolean
 
     # ---- Paid tier: entitlement and subscription (ADR 0046) ----
 

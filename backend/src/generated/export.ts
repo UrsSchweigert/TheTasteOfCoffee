@@ -9,6 +9,7 @@ export const EXPORT_CSV_COLUMNS = [
   'contribute_to_aggregates',
   'ai_coach',
   'coach_review',
+  'sharing_opt_out',
   'shelf_entry_id',
   'vocabulary_version',
   'bean_id',
