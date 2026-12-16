@@ -574,7 +574,15 @@ export const AdminHighlightPoolItemSchema = z.strictObject({
   source: HighlightQualitySourceSchema.optional(),
   set_at: TimestampSchema,
   country_id: IdSchema.optional(),
+  country_code: CountryCodeSchema.optional(),
   name: z.string().refine((value) => codePointLength(value) >= 1, { error: 'Too short' }).refine((value) => codePointLength(value) <= 150, { error: 'Too long' }).optional(),
+}).superRefine((value, ctx) => {
+  if (isPresent(value, 'country_id') && !isPresent(value, 'country_code')) {
+    ctx.addIssue({ code: 'custom', message: 'country_id requires country_code', path: ['country_code'] });
+  }
+  if (isPresent(value, 'country_code') && !isPresent(value, 'country_id')) {
+    ctx.addIssue({ code: 'custom', message: 'country_code requires country_id', path: ['country_id'] });
+  }
 });
 export type AdminHighlightPoolItem = z.infer<typeof AdminHighlightPoolItemSchema>;
 
