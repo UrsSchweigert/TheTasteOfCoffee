@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-/// What one pull did (M2-T17). Holds counts only, never a value or an id (and, since M4-T20, the paid state).
+/// What one pull did. Holds counts only, never a value or an id (and the paid state).
 struct PullReport: Equatable, Sendable {
     /// Server items with no local item, now stored (shelf entries, brews, recipes, the profile).
     var inserted = 0
@@ -20,25 +20,25 @@ struct PullReport: Equatable, Sendable {
     var unresolvedItems = 0
     /// False when `GET /profile` answered 404: there is no profile yet.
     var profileFound = false
-    /// The entitlement of the profile the pull read (M4-T20), so the device needs no second `GET /profile`; nil
+    /// The entitlement of the profile the pull read, so the device needs no second `GET /profile`; nil
     /// when there was no profile or it did not decode. The paid state, not a value of the user's content.
     var entitlement: Entitlement?
-    /// When the pull's `GET /profile` started (M4-T21), so an answer that started before a newer one already kept
+    /// When the pull's `GET /profile` started, so an answer that started before a newer one already kept
     /// (the answer to a posted subscription transaction) does not overwrite it.
     var profileRequestedAt: Date?
 
-    /// The lists (`SyncList`) read with their change cursor, only what changed (M19-T61); the others were read in full.
+    /// The lists (`SyncList`) read with their change cursor, only what changed; the others were read in full.
     var incrementalLists: Set<SyncList> = []
 
-    /// Everything the pull left out. A later screen shows a note when this is above 0.
+    /// Everything the pull left out. A screen shows a note when this is above 0.
     var skippedItems: Int { undecodableItems + unresolvedItems }
 }
 
-/// Fetches the account's data from the server and merges it into the local store (M2-T17),
+/// Fetches the account's data from the server and merges it into the local store,
 /// so a new device ends with a full copy and an edit or delete made on another device shows
 /// here.
 ///
-/// - Each list is read with its change cursor when it has one (M19-T61, ADR 0101): `updated_since`
+/// - Each list is read with its change cursor when it has one (ADR 0101): `updated_since`
 ///   brings only what changed since and the ids deleted since. A list is read in full (no
 ///   `updated_since`) when it has no stored cursor (first start, after a sign-out or another
 ///   account, an older server that sends none), when its last full read is a day old or more
@@ -52,7 +52,7 @@ struct PullReport: Equatable, Sendable {
 /// - It fetches, to the last page, `GET /shelf`, `/brews` and `/recipes`, then `GET /profile`,
 ///   then `GET /beans/{bean_id}` for every shelf bean that is not cached, for every cached
 ///   one that is not verified yet. A cached bean from a catalogue coffee is never read again by
-///   the pull, verified or not (M7-T78); one that is not cached yet is read (it needs its name,
+///   the pull, verified or not; one that is not cached yet is read (it needs its name,
 ///   link and credit). The read when a screen shows it (`CatalogueRoasterReader`) refreshes the
 ///   kept name and holds the roaster for the session (ADR 0067 point 3).
 /// - Nothing is written until every request has answered; then the merge runs in one go and
@@ -129,7 +129,7 @@ actor Puller {
         self.now = now
     }
 
-    /// One pull and merge: each list in full or with its change cursor (M19-T61). Returns once
+    /// One pull and merge: each list in full or with its change cursor. Returns once
     /// the app store's main context followed the merge.
     func pull() async -> Result {
         let result = await pullAndMerge()
@@ -244,7 +244,7 @@ actor Puller {
         do {
             profile = try await call { try await self.client.getProfile() }
         } catch Stop.failed(.notFound) {
-            // No profile yet (onboarding, M2-T29). Nothing is created.
+            // No profile yet (onboarding). Nothing is created.
             profile = nil
             profileFound = false
         } catch Stop.failed(.undecodable) {
@@ -263,7 +263,7 @@ actor Puller {
             do {
                 let bean = try await call { try await self.client.getBean(resource) }
                 beans[bean.beanId] = bean
-                // Held for the session only, never stored (M7-T26).
+                // Held for the session only, never stored.
                 store.holdInSession(bean)
             } catch Stop.failed(.notFound) {
                 // Gone or not visible to this account: a cached copy stays as it is, an entry
@@ -336,7 +336,7 @@ actor Puller {
 
     /// The beans of the server's and the device's shelf entries that are not cached, or are
     /// cached, not from a catalogue coffee and not verified yet, in a fixed order. A cached
-    /// catalogue coffee's bean is read when shown, not here (M7-T78).
+    /// catalogue coffee's bean is read when shown, not here.
     private func beansToFetch(shelf: [API.ShelfEntry]) throws -> [String] {
         let localBeans: [StoredBean]
         let localEntries: [StoredShelfEntry]
@@ -410,7 +410,7 @@ actor Puller {
         }
 
         // Every item with an operation in the outbox, parked ones included: those keep their
-        // local values until the operation is answered (or the user discards it, M2-T18).
+        // local values until the operation is answered (or the user discards it).
         let queued = Set(try store.outboxOperations().map { operation in operation.localID })
         func isPending<Item: SyncTracked>(_ item: Item) -> Bool {
             item.syncState != .synced || queued.contains(item.localID)
@@ -438,7 +438,7 @@ actor Puller {
         }
         for (beanID, server) in fetched.beans.sorted(by: { lhs, rhs in lhs.key < rhs.key }) {
             if let local = beans[beanID] {
-                // The roaster is not part of what is stored, so it is not a change (M7-T26).
+                // The roaster is not part of what is stored, so it is not a change.
                 if !isPending(local), (try? local.apiBean()) != server.storedPart {
                     local.apply(server)
                 }
@@ -473,7 +473,7 @@ actor Puller {
                 if !Puller.sameValues(try? local.apiInput(), server.values) {
                     local.apply(server.values)
                     if let previous = local.bean, previous.localID != bean.localID {
-                        // Put on another bean on another device: the photo of the old package would be wrong (M2-T129).
+                        // Put on another bean on another device: the photo of the old package would be wrong.
                         store.stageBagLabelPhotoRemoval(ofShelfEntry: local.localID)
                     }
                     local.bean = bean
@@ -514,7 +514,7 @@ actor Puller {
                     continue
                 }
                 // Compared without the scale check: a rating of a version this build does not
-                // know is compared as it is stored, not taken again at every pull (M2-T137).
+                // know is compared as it is stored, not taken again at every pull.
                 if !Puller.sameValues(try? local.apiInput(checksScale: false), server.values) {
                     do {
                         // Throws before it changes anything.
@@ -552,7 +552,7 @@ actor Puller {
         } else if fetched.brews.undecodableItems.isEmpty {
             for local in localBrews where isGone(local, from: serverBrewIDs) && !isPending(local) {
                 removedBrews.insert(local.localID)
-                // With its photos (M2-T42), whose files go after the save, and what else is the
+                // With its photos, whose files go after the save, and what else is the
                 // device's own.
                 try store.deleteFromDevice(local)
                 report.removed += 1
@@ -578,7 +578,7 @@ actor Puller {
                 if hasBrews {
                     continue
                 }
-                // Through the store, which takes the bag's own label photo with it after the save (M2-T129).
+                // Through the store, which takes the bag's own label photo with it after the save.
                 try store.deleteFromDevice(local)
                 report.removed += 1
             }
@@ -620,7 +620,7 @@ actor Puller {
             }
         } else if fetched.recipes.undecodableItems.isEmpty {
             for local in localRecipes where isGone(local, from: serverRecipeIDs) && !isPending(local) {
-                // Through the store, which removes what is the device's own with it (M4-T19).
+                // Through the store, which removes what is the device's own with it.
                 try store.deleteFromDevice(local)
                 report.removed += 1
             }
@@ -648,7 +648,7 @@ actor Puller {
             }
         }
 
-        // The change cursors (M19-T61), in the same save as the data they stand for. A list that left an item out
+        // The change cursors, in the same save as the data they stand for. A list that left an item out
         // keeps none, so its next read is a full one that tries the item again.
         try stageCursor(fetched.shelf, list: .shelf, complete: fetched.shelf.undecodableItems.isEmpty && unresolvedAfterShelf == 0)
         try stageCursor(fetched.brews, list: .brews, complete: fetched.brews.undecodableItems.isEmpty && unresolvedBrews == 0)
@@ -691,7 +691,7 @@ actor Puller {
     }
 
     /// Whether a local shelf entry already has the server's values, with an absent `finished`
-    /// counted as false (`API.ShelfEntryInput.hasSameValues(as:)`, M2-T67). The app always
+    /// counted as false (`API.ShelfEntryInput.hasSameValues(as:)`). The app always
     /// sends `finished`; an entry an older build wrote, or one never marked, comes back without
     /// it, and must not be rewritten on every pull.
     static func sameValues(_ local: API.ShelfEntryInput?, _ server: API.ShelfEntryInput) -> Bool {

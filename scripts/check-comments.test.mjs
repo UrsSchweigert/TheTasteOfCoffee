@@ -1,4 +1,4 @@
-// Tests for scripts/check-comments.mjs and scripts/compare-stripped-sources.mjs (M19-T49).
+// Tests for scripts/check-comments.mjs and scripts/compare-stripped-sources.mjs (M19-T49, M19-T50).
 // Run: node --test scripts/check-comments.test.mjs
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -9,6 +9,7 @@ import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { codeTokens, firstDifference } from './compare-stripped-sources.mjs';
+import { swiftCodeTokens } from './swift-code-tokens.mjs';
 import { commentPart, isChecked, newIds, parseDiff } from './check-comments.mjs';
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -104,4 +105,35 @@ test('compare-stripped-sources: comments change nothing, code does', () => {
   assert.equal(firstDifference(code(before), code(after)), -1);
   assert.notEqual(firstDifference(code(before), code(after.replace('a + 1', 'a + 2'))), -1);
   assert.notEqual(firstDifference(code('const s = `a // b`;'), code('const s = `a`;')), -1);
+});
+
+test('Swift files under ios/ are checked; the generated ones are not', () => {
+  assert.ok(isChecked('ios/Cupmark/Brew/BrewDraft.swift'));
+  assert.ok(isChecked('ios/CupmarkTests/BrewDraftTests.swift'));
+  assert.ok(!isChecked('ios/Cupmark/Generated/API.swift'));
+  assert.ok(!isChecked('ios/Cupmark/Localizable.xcstrings'));
+  const p = 'ios/Cupmark/Brew/BrewDraft.swift';
+  assert.equal(newIds(parseDiff(diffOf(p, [], [`/// Draft (${ID})`]))).length, 1);
+  assert.equal(newIds(parseDiff(diffOf(p, [`    // old (${ID})`], ['    // old']))).length, 0);
+  assert.equal(newIds(parseDiff(diffOf(p, [], [`let s = "https://example.com/${ID}"`]))).length, 0);
+});
+
+test('swiftCodeTokens: comments change nothing, code and strings do', () => {
+  const code = (text) => swiftCodeTokens(text);
+  const same = (a, b) => assert.deepEqual(code(a), code(b));
+  const differ = (a, b) => assert.notDeepEqual(code(a), code(b));
+  same(`// a (${ID})\n/// doc\nlet x = 1 // tail\n/* block\n /* nested */ */\nlet y = 2\n`, `let x = 1\nlet y = 2\n`);
+  same('let a = 1 /* c */ + 2', 'let a = 1 + 2');
+  differ('let a = 1\nlet b = 2', 'let a = 1 let b = 2');
+  differ('let ab = 1', 'let a b = 1');
+  differ('let x = 1', 'let x = 2');
+  // strings keep their comment-like content, escapes, interpolations, raw and multi-line forms
+  differ('let s = "a // b"', 'let s = "a "');
+  differ('let s = "a /* b */"', 'let s = "a "');
+  same('let s = "q\\" // x"\n// c', 'let s = "q\\" // x"');
+  same('let s = "v \\(f("x // y")) w" // c', 'let s = "v \\(f("x // y")) w"');
+  differ('let s = "v \\(f("x // y")) w"', 'let s = "v \\(f("x ")) w"');
+  differ('let s = #"a "// b"#', 'let s = #"a ""#');
+  differ('let s = """\n  a // b\n  """', 'let s = """\n  a \n  """');
+  same('let s = """\n  a // b\n  """ // c', 'let s = """\n  a // b\n  """');
 });

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What a bag is drawn as (M2-T177, M7-T108): the generated look of the bag (M2-T156) once it exists, else the stock
+/// What a bag is drawn as: the generated look of the bag once it exists, else the stock
 /// art (kraft, black or cream). The shelf, the bag screen's top box, its backdrop and a "New today" card all draw the
 /// same choice with the same view (`BagFigure`), so a bag looks the same everywhere. Never the photo itself.
 enum BagGraphicChoice {
@@ -36,12 +36,12 @@ enum BagGraphicChoice {
     }
 }
 
-/// The layers `BagFigure` draws for a choice, as plain values (M7-T108): the one place that decides what is on a bag,
+/// The layers `BagFigure` draws for a choice, as plain values: the one place that decides what is on a bag,
 /// so a test can say the shelf and the bag screen draw the same for the same look.
 ///
 /// A label is paper to write on: the cream plate and the cream strip are drawn only where a name or a score is
 /// written on them (the shelf). A bag drawn without texts (the bag screen's top box and backdrop, a "New today" card)
-/// never shows an empty one (owner's phone check, 2026-12-08): the front stands alone, and a look without a front is
+/// never shows an empty one: the front stands alone, and a look without a front is
 /// the bag in the package's colour with no label at all.
 struct BagFigureComposition: Equatable {
     enum Picture: Equatable {
@@ -62,10 +62,10 @@ struct BagFigureComposition: Equatable {
         case front
         /// No label: where the tinted art has a printed one, it takes the colour of the bag's body.
         case bare
-        /// The coffee's whole picture where the label is, shown whole and not distorted (M7-T111): a "New today"
+        /// The coffee's whole picture where the label is, shown whole and not distorted: a "New today"
         /// card and the coffee page, where no front could be cut or the picture gives no look at all.
         case picture
-        /// The coffee's whole picture with the cream strip and the name under it, like the photo label (M14-T49): a
+        /// The coffee's whole picture with the cream strip and the name under it, like the photo label: a
         /// bag of a lower shelf of the title screen that has a picture but no front and carries its name.
         case pictureStrip
 
@@ -87,9 +87,9 @@ struct BagFigureComposition: Equatable {
     let label: Label
 
     /// `hasText`: a name or a score is written on the bag. `hasPhoto`: the caller has the coffee's whole picture to
-    /// put on a bag (M7-T111): alone where nothing is written, above the strip with the name where something is (a
-    /// lower shelf of the title screen, M14-T49). A cut front always comes first. The title shelf and the bag screen
-    /// give a picture only for a catalogue bag with a look that has no front (M7-T161), so the rest draw what they always drew.
+    /// put on a bag: alone where nothing is written, above the strip with the name where something is (a
+    /// lower shelf of the title screen). A cut front always comes first. The title shelf and the bag screen
+    /// give a picture only for a catalogue bag with a look that has no front, so the rest draw what they always drew.
     init(_ choice: BagGraphicChoice, hasText: Bool, hasPhoto: Bool = false) {
         switch choice {
         case .art(let name):
@@ -111,7 +111,7 @@ struct BagFigureComposition: Equatable {
     }
 }
 
-/// A bag as the shelf draws it (M2-T59, M2-T156; one view for every place since M7-T108): the bag's picture and, on
+/// A bag as the shelf draws it (one view for every place): the bag's picture and, on
 /// it, its label. With `title` and `score` (the shelf) the name and the score are written on the label; without
 /// them (the bag screen, where the name stands beside the bag, and a "New today" card) no paper for them is drawn
 /// (`BagFigureComposition`). Everything is decoration: the caller labels the bag for VoiceOver.
@@ -127,28 +127,28 @@ struct BagFigure: View {
     let layout: HomeSceneLayout
     var title: String? = nil
     var score: String? = nil
-    /// The coffee's whole picture (M7-T111), for a bag without texts whose look has no front or that has no look:
+    /// The coffee's whole picture, for a bag without texts whose look has no front or that has no look:
     /// drawn where the label is. A "New today" card, the coffee page, and a catalogue bag on the shelf or its bag screen
-    /// (M7-T161, for a look with no front, a fallback or a poor look) give one. Held in memory by the caller, never
+    /// (for a look with no front, a fallback or a poor look) give one. Held in memory by the caller, never
     /// written anywhere (ADR 0072).
     var photo: CGImage? = nil
-    /// The name on a bag (M2-T90): 12 pt, scaled with the text size; the cap is `HomeSceneLayout.bagNameLargestSize`.
+    /// The name on a bag: 12 pt, scaled with the text size; the cap is `HomeSceneLayout.bagNameLargestSize`.
     @ScaledMetric(relativeTo: .caption2) private var scaledNameSize: CGFloat = HomeSceneLayout.bagNameBaseSize
 
-    /// The score's size: fixed, so it never shrinks below what reads on a bag (M2-T65).
+    /// The score's size: fixed, so it never shrinks below what reads on a bag.
     static let scoreSize: CGFloat = 11
 
-    /// Where the bag is in its pop-in (M14-T60): the source of its look (the key, whether it is being made).
+    /// Where the bag is in its pop-in: the source of its look (the key, whether it is being made).
     let popIn: BagPopInSource
     /// The pop-in's state: the silhouette while the look is made, the reveal when it is ready, then shown.
     @State private var machine: BagPopInMachine
     /// The reveal's progress: 0 hidden, 1 shown (a spring may pass 1). Set to 0 while the look is made.
     @State private var reveal: Double = 1
-    /// The flash's progress: 0 before it, 1 when it has swelled and faded (M14-T63).
+    /// The flash's progress: 0 before it, 1 when it has swelled and faded.
     @State private var flash: Double = 0
     /// The flash is passing now (only while one is free on screen, `BagPopInBudget`).
     @State private var flashing = false
-    /// The stock art the bag was drawn with before its look came: the shape of the silhouette (M14-T63).
+    /// The stock art the bag was drawn with before its look came: the shape of the silhouette.
     @State private var priorArt: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -207,7 +207,7 @@ struct BagFigure: View {
     }
 
     /// The bag and its labels as the look or the stock art draws them. Not drawn while the look is made: the silhouette
-    /// stands for the bag then, so no stock bag with a box shows (M14-T63). The reveal brings the bag and its label in as
+    /// stands for the bag then, so no stock bag with a box shows. The reveal brings the bag and its label in as
     /// one layer.
     @ViewBuilder
     private func subject(_ composition: BagFigureComposition) -> some View {
@@ -286,7 +286,7 @@ struct BagFigure: View {
         }
     }
 
-    /// The flash of the reveal: one cream copy of the silhouette that swells once (M14-T63).
+    /// The flash of the reveal: one cream copy of the silhouette that swells once.
     @ViewBuilder
     private var flashLayer: some View {
         if flashing, let alpha = silhouetteAlpha {
@@ -317,7 +317,7 @@ struct BagFigure: View {
             machine.graceElapsed()
         case .ghost:
             reveal = 0
-            // Never a ghost for good (M14-T64): after the limit the stock bag shows, unless the look came first. The task is
+            // Never a ghost for good: after the limit the stock bag shows, unless the look came first. The task is
             // cancelled when the phase changes or the bag leaves the screen, so a reveal or a return starts no timeout.
             guard await sleep(BagPopInTiming.ghostLimit) else {
                 return
@@ -487,7 +487,7 @@ struct BagFigure: View {
         .allowsHitTesting(false)
     }
 
-    /// The coffee's whole picture where the label is (M7-T111): shown whole inside the label's frame, as large as it
+    /// The coffee's whole picture where the label is: shown whole inside the label's frame, as large as it
     /// fits, never stretched and never cut. A canvas, like `frontLabel`, so it is no accessibility element.
     private func pictureLabel(_ picture: CGImage) -> some View {
         let frame = BagFigure.pictureFrame(for: choice, layout: layout)
@@ -527,7 +527,7 @@ struct BagFigure: View {
         return CGRect(x: (box.width - drawn.width) / 2, y: (box.height - drawn.height) / 2, width: drawn.width, height: drawn.height)
     }
 
-    /// The name has the strip's full width and up to two lines (M2-T167); the score is on a small cream plate in the
+    /// The name has the strip's full width and up to two lines; the score is on a small cream plate in the
     /// photo's top trailing corner, so it never takes room from the name. Drawn only with a name or a score.
     private func photoLabel(front: CGImage) -> some View {
         let frame = layout.photoLabelFrame
@@ -563,7 +563,7 @@ struct BagFigure: View {
             .frame(width: layout.stripNameWidth, height: layout.photoStripHeight)
     }
 
-    /// The coffee's whole picture with the name under it (M14-T49): the photo label's frame and strip, the picture
+    /// The coffee's whole picture with the name under it: the photo label's frame and strip, the picture
     /// shown whole on cream above the strip (never stretched or cut), the score on its plate in the corner. A canvas,
     /// like `pictureLabel`, so the picture is no accessibility element.
     private func pictureStripLabel(_ picture: CGImage) -> some View {
@@ -605,7 +605,7 @@ struct BagFigureMarker: View {
 
     let choice: BagGraphicChoice
     var hasText = false
-    /// The caller draws the bag with the coffee's whole picture (`BagFigure.photo`, M7-T111).
+    /// The caller draws the bag with the coffee's whole picture (`BagFigure.photo`).
     var hasPhoto = false
     let prefix: String
 

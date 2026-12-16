@@ -26,11 +26,11 @@ A comment about work that is not done yet is allowed only as a `TODO` that names
 
 - CI: the `contracts` job runs it on a pull request against the pull request's base commit (`COMMENT_BASE`); on a push there is nothing to compare.
 - Local: `scripts/local-check.sh --only scripts` runs it against the merge base with `origin/main`.
-- Scope: `backend/` (not generated files). The iOS sweep (M19-T50) adds `ios/`.
+- Scope: `backend/` and `ios/` (not generated files). In Swift the check reads `//`, `///` and `/* */` lines.
 
 ## Sweeping old comments
 
-When you touch a comment for another reason, remove its task id and any story, and keep the reason. A sweep of a whole file must change no code. Prove it with `scripts/compare-stripped-sources.mjs`, which scans the file before (a git revision) and after into the leaf tokens of the TypeScript syntax tree, with comments and whitespace left out, and compares the two lists:
+When you touch a comment for another reason, remove its task id and any story, and keep the reason. A sweep of a whole file must change no code. Prove it with `scripts/compare-stripped-sources.mjs`. For TypeScript it scans the file before (a git revision) and after into the leaf tokens of the TypeScript syntax tree, with comments and whitespace left out, and compares the two lists:
 
 ```
 node scripts/compare-stripped-sources.mjs --base origin/main backend/src/api/router.ts ...

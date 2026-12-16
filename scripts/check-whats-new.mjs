@@ -12,7 +12,8 @@
 //    shipped yet: its `lines` list changed, or the English or German text of one of its lines changed in the String
 //    Catalog. Adding only a task id, whitespace or a reordering of the file does not count (lead, 2026-12-10, review of
 //    M14-T55). So every build carries a new release entry, or an edit of the newest unshipped one, and no one has to
-//    remember a version number: the app's short version stays as it is.
+//    remember a version number: the app's short version stays as it is. A Swift file whose code is the same as at <commit>
+//    once comments are left out (scripts/swift-code-tokens.mjs) is quiet: a comment sweep needs no release (M19-T50).
 //
 // Usage:
 //   node scripts/check-whats-new.mjs                       the file
@@ -21,6 +22,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { swiftCodeTokens } from './swift-code-tokens.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const NOTES_PATH = 'ios/Cupmark/WhatsNew/WhatsNewNotes.json';
@@ -134,9 +136,13 @@ export function notesSaySomethingNew(before, after) {
   return lineTexts(same, before?.catalog) !== lineTexts(newest, after?.catalog);
 }
 
-/** Problems when the changed paths touch the app and the notes say nothing new (see `notesSaySomethingNew`). */
-export function checkFollowsApp(paths, before, after) {
-  const app = paths.filter((path) => isAppPath(path) && path !== NOTES_PATH);
+/**
+ * Problems when the changed paths touch the app and the notes say nothing new (see `notesSaySomethingNew`). A Swift
+ * file whose code is the same at the base and at HEAD (only comments changed, proved by `isCommentOnly`) is quiet: no
+ * person can notice it (M19-T50).
+ */
+export function checkFollowsApp(paths, before, after, isCommentOnly = () => false) {
+  const app = paths.filter((path) => isAppPath(path) && path !== NOTES_PATH && !isCommentOnly(path));
   if (app.length === 0 || notesSaySomethingNew(before, after)) {
     return [];
   }
@@ -154,6 +160,26 @@ export function fileAt(commit, path, cwd = root) {
   } catch {
     return undefined;
   }
+}
+
+/** A file's text at a commit, or undefined when it is not there. */
+export function textAt(commit, path, cwd = root) {
+  try {
+    return execFileSync('git', ['show', `${commit}:${path}`], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether a Swift file at HEAD has the same code as at `base`, comments and whitespace runs aside. */
+export function swiftCommentOnly(base, path, cwd = root) {
+  if (!path.endsWith('.swift')) return false;
+  const old = textAt(base, path, cwd);
+  const now = textAt('HEAD', path, cwd);
+  if (old === undefined || now === undefined) return false;
+  const a = swiftCodeTokens(old);
+  const b = swiftCodeTokens(now);
+  return a.length === b.length && a.every((token, index) => token === b[index]);
 }
 
 /** The paths changed from `base` to HEAD. */
@@ -176,7 +202,7 @@ async function main(argv) {
     const before = { notes: fileAt(base, NOTES_PATH), catalog: fileAt(base, catalogPath) };
     // HEAD, like the changed paths, so a check of a commit never reads files that are not committed.
     const after = { notes: fileAt('HEAD', NOTES_PATH), catalog: fileAt('HEAD', catalogPath) };
-    problems.push(...checkFollowsApp(changedPaths(base), before, after));
+    problems.push(...checkFollowsApp(changedPaths(base), before, after, (path) => swiftCommentOnly(base, path)));
   } else {
     const { LANGUAGES } = await import('../contracts/lib/vocabulary.mjs');
     const notes = JSON.parse(readFileSync(NOTES_FILE, 'utf8'));
