@@ -11519,7 +11519,7 @@ Design choices (argued in ADR 0102): (1) the old `contribute_to_aggregates` cann
 | alone (human) | M20-T13 | pages, App Privacy answers, prod switch |
 
 ### M20-T1 Contract: `sharing_opt_out` and the computed `sharing` state
-- status: todo
+- status: in-progress
 - owner: contract-keeper
 - batch: alone (contract)
 - depends: none
