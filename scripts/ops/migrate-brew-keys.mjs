@@ -13,7 +13,8 @@
 // Options: --table <name> (env CUPMARK_TABLE, default cupmark-dev-main), --region <r> (env AWS_REGION, default eu-central-1),
 // --max-users <n> (default 100 for writing modes), --skip-users <n> (resume point; the user list is sorted),
 // --delay-ms <n> (pause between transactions, default 100), --snapshot-out <file>, --snapshot-in <file>,
-// --stage prod --i-have-the-owners-yes (a table that is not cupmark-dev-*), --ignore-nightly-hour (tests only).
+// --stage prod --i-have-the-owners-yes (a table that is not cupmark-dev-*), --ignore-nightly-hour (tests only). The region
+// can only be eu-central-1. Writing modes refuse from 01:30 to 03:00 UTC (the nightly run is at 02:00 UTC).
 //
 // The output holds counts only: never an item, a user id or a brew id. Credentials come from the AWS profile of the caller
 // (cupmark-operator); nothing is read from or written to anywhere but the table named.
@@ -98,6 +99,7 @@ export function parseArgs(argv, env = {}) {
 
 /** The table and stage rules: dev tables freely, anything else only with `--stage prod` and the owner's yes. */
 export function checkTarget(opts) {
+  if (opts.region !== DEFAULT_REGION) throw new RefusedError(`the region is ${DEFAULT_REGION}; no data leaves it`);
   if (opts.stage !== 'dev' && opts.stage !== 'prod') throw new RefusedError('--stage is dev or prod');
   if (opts.stage === 'dev') {
     if (!opts.table.startsWith(DEV_PREFIX)) {
@@ -109,16 +111,20 @@ export function checkTarget(opts) {
   if (!opts.ownersYes) throw new RefusedError('prod needs --i-have-the-owners-yes (the owner decides, not the script)');
 }
 
-/** The nightly aggregates run starts at 02:30 local time; no write runs from 02:00 to 03:00. */
+/**
+ * The nightly aggregates run is scheduled at 02:00 UTC with a flexible window of 15 minutes (infra/src/config.ts) and takes
+ * a few minutes: no write runs from 01:30 to 03:00 UTC, whatever the local time zone of the machine is.
+ */
 export function inNightlyHour(date) {
-  return date.getHours() === 2;
+  const minutes = date.getUTCHours() * 60 + date.getUTCMinutes();
+  return minutes >= 90 && minutes < 180;
 }
 
 export function checkMode(opts, now) {
   if (opts.mode === 'finish' && !opts.yesDelete) throw new RefusedError('--finish deletes the old items: add --yes-delete-old-items');
   if (opts.yesDelete && opts.mode !== 'finish') throw new RefusedError('--yes-delete-old-items belongs to --finish only');
   if (WRITING.has(opts.mode) && !opts.ignoreNightlyHour && inNightlyHour(now)) {
-    throw new RefusedError('no writes from 02:00 to 03:00 local time: the nightly run starts at 02:30');
+    throw new RefusedError('no writes from 01:30 to 03:00 UTC: the nightly run starts at 02:00 UTC');
   }
 }
 
@@ -187,7 +193,7 @@ export function classify(items) {
     const v2 = entry.v2[0];
     const pointer = entry.pointers[0];
     const pointerOk = pointer === undefined || (v1 !== undefined && pointer.brewSk === v1.sk);
-    const typed = (item) => item !== undefined && item.brewId === id && typeof item.updatedAt === 'string' && typeof item.values?.brewed_at === 'string';
+    const typed = (item) => item !== undefined && item.brewId === id && typeof item.createdAt === 'string' && (item.updatedAt === undefined || typeof item.updatedAt === 'string') && typeof item.values?.brewed_at === 'string';
     if ((v1 !== undefined && !typed(v1)) || (v2 !== undefined && !typed(v2))) {
       counts.anomalies++;
       continue;
@@ -233,6 +239,23 @@ const userKey = (pk) => createHash('sha256').update(pk).digest('hex').slice(0, 1
 
 // ---- the writes ----
 
+/** The condition that the item is as read: `updatedAt` equal to what was read, or still absent when it was absent. */
+function asRead(item) {
+  return item.updatedAt === undefined
+    ? { expression: 'attribute_not_exists(updatedAt)', values: {} }
+    : { expression: 'updatedAt = :read', values: { ':read': item.updatedAt } };
+}
+
+/** `ConditionExpression` and `ExpressionAttributeValues` from a condition head, the as-read condition and more values. */
+function guard(head, item, values = {}) {
+  const read = asRead(item);
+  const all = { ...values, ...read.values };
+  return {
+    ConditionExpression: [head, read.expression].filter((t) => t !== '').join(' AND '),
+    ...(Object.keys(all).length === 0 ? {} : { ExpressionAttributeValues: all }),
+  };
+}
+
 function copyTransaction(table, { v1 }, at) {
   const v2sk = `BREW#${v1.brewId}`;
   return [
@@ -240,8 +263,7 @@ function copyTransaction(table, { v1 }, at) {
     {
       Update: {
         TableName: table, Key: { pk: v1.pk, sk: v1.sk }, UpdateExpression: 'SET migratedAt = :at',
-        ConditionExpression: 'attribute_not_exists(migratedAt) AND updatedAt = :read',
-        ExpressionAttributeValues: { ':at': at, ':read': v1.updatedAt },
+        ...guard('attribute_not_exists(migratedAt)', v1, { ':at': at }),
       },
     },
   ];
@@ -249,38 +271,18 @@ function copyTransaction(table, { v1 }, at) {
 
 function undoTransaction(table, { v1, v2 }) {
   return [
-    {
-      Delete: {
-        TableName: table, Key: { pk: v2.pk, sk: v2.sk }, ConditionExpression: 'migratedFrom = :sk AND updatedAt = :read',
-        ExpressionAttributeValues: { ':sk': v1.sk, ':read': v2.updatedAt },
-      },
-    },
-    {
-      Update: {
-        TableName: table, Key: { pk: v1.pk, sk: v1.sk }, UpdateExpression: 'REMOVE migratedAt',
-        ConditionExpression: 'attribute_exists(migratedAt) AND updatedAt = :read', ExpressionAttributeValues: { ':read': v1.updatedAt },
-      },
-    },
+    { Delete: { TableName: table, Key: { pk: v2.pk, sk: v2.sk }, ...guard('migratedFrom = :sk', v2, { ':sk': v1.sk }) } },
+    { Update: { TableName: table, Key: { pk: v1.pk, sk: v1.sk }, UpdateExpression: 'REMOVE migratedAt', ...guard('attribute_exists(migratedAt)', v1) } },
   ];
 }
 
 function finishTransaction(table, { v1, v2, pointer }) {
   return [
-    {
-      Delete: {
-        TableName: table, Key: { pk: v1.pk, sk: v1.sk }, ConditionExpression: 'attribute_exists(migratedAt) AND updatedAt = :read',
-        ExpressionAttributeValues: { ':read': v1.updatedAt },
-      },
-    },
+    { Delete: { TableName: table, Key: { pk: v1.pk, sk: v1.sk }, ...guard('attribute_exists(migratedAt)', v1) } },
     ...(pointer === undefined
       ? []
       : [{ Delete: { TableName: table, Key: { pk: pointer.pk, sk: pointer.sk }, ConditionExpression: 'brewSk = :sk', ExpressionAttributeValues: { ':sk': v1.sk } } }]),
-    {
-      Update: {
-        TableName: table, Key: { pk: v2.pk, sk: v2.sk }, UpdateExpression: 'REMOVE migratedFrom',
-        ConditionExpression: 'migratedFrom = :sk AND updatedAt = :read', ExpressionAttributeValues: { ':sk': v1.sk, ':read': v2.updatedAt },
-      },
-    },
+    { Update: { TableName: table, Key: { pk: v2.pk, sk: v2.sk }, UpdateExpression: 'REMOVE migratedFrom', ...guard('migratedFrom = :sk', v2, { ':sk': v1.sk }) } },
   ];
 }
 
@@ -296,12 +298,7 @@ function moveBackTransaction(table, { v2 }) {
         Item: { pk: v2.pk, sk: `BREWID#${v2.brewId}`, type: POINTER_TYPE, brewId: v2.brewId, brewSk: sk, createdAt: v2.createdAt },
       },
     },
-    {
-      Delete: {
-        TableName: table, Key: { pk: v2.pk, sk: v2.sk }, ConditionExpression: 'attribute_not_exists(migratedFrom) AND updatedAt = :read',
-        ExpressionAttributeValues: { ':read': v2.updatedAt },
-      },
-    },
+    { Delete: { TableName: table, Key: { pk: v2.pk, sk: v2.sk }, ...guard('attribute_not_exists(migratedFrom)', v2) } },
   ];
 }
 
@@ -387,7 +384,7 @@ export async function run(argv, deps) {
       const at = now().toISOString();
       for (const brew of lists.v1Only) (await run1(copyTransaction(table, brew, at))) ? done.copied++ : done.skipped++;
     } else if (opts.mode === 'undo-copy' || opts.mode === 'reverse') {
-      for (const twin of [...lists.twins, ...lists.twinsDiffer]) (await run1(undoTransaction(table, twin))) ? done.undone++ : done.skipped++;
+      for (const twin of lists.twins) (await run1(undoTransaction(table, twin))) ? done.undone++ : done.skipped++;
       if (opts.mode === 'reverse') {
         for (const brew of lists.v2Only) {
           const items = moveBackTransaction(table, brew);
@@ -410,6 +407,11 @@ export async function run(argv, deps) {
     }
   }
 
+  if (opts.mode === 'verify' && wanted !== undefined && opts.skipUsers === 0 && opts.maxUsers === undefined) {
+    // A whole run: a user of the snapshot with no partition left lost all its brews.
+    const present = new Set(pks.map(userKey));
+    for (const key of Object.keys(wanted)) if (!present.has(key)) snapshotDiffers++;
+  }
   const remaining = Math.max(0, pks.length - opts.skipUsers - slice.length);
   out(`mode: ${opts.mode}`);
   out(`users_total: ${pks.length}`);
@@ -446,7 +448,7 @@ export async function createAws(table, region) {
   const req = createRequire(join(root, 'backend', 'package.json'));
   const ddb = req('@aws-sdk/client-dynamodb');
   const lib = req('@aws-sdk/lib-dynamodb');
-  const client = lib.DynamoDBDocumentClient.from(new ddb.DynamoDBClient({ region }));
+  const client = lib.DynamoDBDocumentClient.from(new ddb.DynamoDBClient({ region }), { marshallOptions: { removeUndefinedValues: true } });
   return {
     async listPartitions() {
       const pks = new Set();

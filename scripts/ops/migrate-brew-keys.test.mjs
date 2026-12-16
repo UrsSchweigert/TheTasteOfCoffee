@@ -11,8 +11,8 @@ const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 const ulid = (n) => `01H${CROCKFORD[n % 32]}${String(n).padStart(22, '0')}`.slice(0, 26);
 const USER_A = 'USER#3f1c2b4a-9d8e-4f70-a1b2-c3d4e5f60718';
 const USER_B = 'USER#0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
-const DAYTIME = new Date(2026, 11, 16, 14, 0, 0);
-const NIGHT = new Date(2026, 11, 16, 2, 30, 0);
+const DAYTIME = new Date(Date.UTC(2026, 11, 16, 14, 0, 0));
+const NIGHT = new Date(Date.UTC(2026, 11, 16, 2, 10, 0));
 const TABLE = 'cupmark-dev-main';
 
 function cancelled(codes = ['ConditionalCheckFailed']) {
@@ -415,9 +415,11 @@ test('a table that is not cupmark-dev-* is refused unless the stage is prod with
 });
 
 test('table and region come from the environment when not given', () => {
-  const opts = parseArgs([], { CUPMARK_TABLE: 'cupmark-dev-other', AWS_REGION: 'eu-west-1' });
+  const opts = parseArgs([], { CUPMARK_TABLE: 'cupmark-dev-other', AWS_REGION: 'eu-central-1' });
   assert.equal(opts.table, 'cupmark-dev-other');
-  assert.equal(opts.region, 'eu-west-1');
+  assert.equal(opts.region, 'eu-central-1');
+  assert.throws(() => checkTarget(parseArgs(['--region', 'eu-west-1'])), /region/);
+  assert.throws(() => checkTarget(parseArgs([], { AWS_REGION: 'us-east-1' })), /region/);
   const plain = parseArgs([]);
   assert.equal(plain.table, 'cupmark-dev-main');
   assert.equal(plain.region, 'eu-central-1');
@@ -427,8 +429,11 @@ test('table and region come from the environment when not given', () => {
 
 test('writing modes refuse in the hour around the nightly run; reading modes and the override do not', async () => {
   assert.equal(inNightlyHour(NIGHT), true);
-  assert.equal(inNightlyHour(new Date(2026, 11, 16, 3, 0, 0)), false);
-  assert.equal(inNightlyHour(new Date(2026, 11, 16, 1, 59, 0)), false);
+  const utc = (h, m) => new Date(Date.UTC(2026, 11, 16, h, m, 0));
+  assert.equal(inNightlyHour(utc(1, 30)), true);
+  assert.equal(inNightlyHour(utc(2, 59)), true);
+  assert.equal(inNightlyHour(utc(3, 0)), false);
+  assert.equal(inNightlyHour(utc(1, 29)), false);
   const db = mixed();
   const night = { now: () => NIGHT };
   for (const mode of ['--apply', '--undo-copy', '--reverse']) assert.equal((await go(db, [mode], night)).code, 2, mode);
@@ -467,4 +472,48 @@ test('the script writes no ConditionCheck and names no permission beyond the ope
   const allowed = policy.Statement.flatMap((s) => [s.Action].flat());
   for (const action of ['dynamodb:Query', 'dynamodb:Scan', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem']) assert.ok(allowed.includes(action), action);
   assert.ok(!allowed.includes('dynamodb:ConditionCheckItem'));
+});
+
+test('a twin whose halves differ is left alone by every writing mode and is reported', async () => {
+  const db = new FakeDb();
+  addV1(db, USER_A, 1);
+  await go(db, ['--apply']);
+  db.get(USER_A, `BREW#${ulid(1)}`).values.method = 'aeropress';
+  const before = db.all();
+  for (const args of [['--apply'], ['--undo-copy'], ['--reverse'], ['--finish', '--yes-delete-old-items']]) {
+    const r = await go(db, args);
+    assert.equal(r.get('twins_differ'), '1', args[0]);
+  }
+  assert.deepEqual(db.all(), before);
+});
+
+test('verify counts a snapshot user with no partition left, unless the run is partial', async () => {
+  const db = mixed();
+  const file = join(mkdtempSync(join(tmpdir(), 'brew-keys-')), 's.json');
+  await go(db, ['--snapshot-out', file]);
+  for (const item of db.all().filter((i) => i.pk === USER_B)) db.items.delete(db.id(item.pk, item.sk));
+  const whole = await go(db, ['--verify', '--snapshot-in', file]);
+  assert.equal(whole.get('snapshot_users_differ'), '1');
+  assert.equal(whole.code, 1);
+  const partial = await go(db, ['--verify', '--snapshot-in', file, '--max-users', '5']);
+  assert.equal(partial.get('snapshot_users_differ'), '0');
+});
+
+test('a brew without updatedAt is copied, undone and finished with an absent-attribute condition; one without createdAt is an anomaly', async () => {
+  const db = new FakeDb();
+  const id = addV1(db, USER_A, 1);
+  delete db.get(USER_A, v1Sk('2026-03-01T08:00:00.000Z', id)).updatedAt;
+  const original = db.all();
+  assert.equal((await go(db, ['--apply'])).get('copied'), '1');
+  assert.equal((await go(db, ['--verify'])).code, 0);
+  assert.equal((await go(db, ['--undo-copy'])).get('undone'), '1');
+  assert.deepEqual(db.all(), original);
+  await go(db, ['--apply']);
+  assert.equal((await go(db, ['--finish', '--yes-delete-old-items'])).get('finished'), '1');
+  assert.equal((await go(db, ['--reverse'])).get('moved_back'), '1');
+  assert.deepEqual(db.all(), original);
+  delete db.get(USER_A, v1Sk('2026-03-01T08:00:00.000Z', id)).createdAt;
+  const r = await go(db, ['--apply']);
+  assert.equal(r.get('anomalies'), '1');
+  assert.equal(r.get('copied'), '0');
 });
