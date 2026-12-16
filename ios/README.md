@@ -2,6 +2,10 @@
 
 SwiftUI app, iOS 17 or later, no third-party packages. Builds only on macOS with Xcode 16 or later.
 
+## UI suite time (M19-T58, 2026-12-16)
+
+`scripts/local-check.sh --ui-full` with the default 2 parallel workers: 102 minutes in all, 87 of them UI tests (319 tests: 314 passed, 3 skipped, 2 failed that passed again alone: `TutorialUITests` accessibility audit at both text sizes and `ShelfSwipeUITests` page flick). Before: 145 minutes serial. The 30-minute target was not reached because only 4 of 332 UI tests moved to unit tests in M19-T54 to T56. Slowest classes: `SmallPhoneLayoutUITests`, `BagScreenUITests`, `PaywallUITests`, `RoastersNearMeUITests`, `BrewPathUITests`. Details and the follow-up are in `docs/design/quality-plan-2026-12.md`.
+
 ## Layout
 
 ```

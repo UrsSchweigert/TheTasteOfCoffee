@@ -89,8 +89,12 @@ Suggested start (can run in parallel on different machines): q-ci, q-docs, q-ala
 
 - A Release-configuration build in CI or the local check, to catch code that compiles only in Debug (T14 adds it as a one-off).
 - A dependency-update routine (npm audit and Swift package review) once a month; none is planned today.
-- If T58 shows the UI suite still above 30 minutes, a second round of moving checks to unit tests.
+- If T58 shows the UI suite still above 30 minutes, a second round of moving checks to unit tests. T58 did (87 minutes of UI tests): see the Results. Follow-up: move the long, mostly static checks of `SmallPhoneLayoutUITests`, `BagScreenUITests` and `PaywallUITests` to view-model or snapshot-free unit tests, and try 3 workers, without dropping any check.
 
 ## Results (filled in by T58 and T86)
 
-Full UI suite time before: about 135 minutes serial, 73 with 2 workers (M14-T50). After: to be recorded.
+Full UI suite time before: about 135 minutes serial, 73 with 2 workers (M14-T50). After (M19-T58, 2026-12-16, first parallel run, 2 workers, commit of `origin/main` at the branch start): the whole `scripts/local-check.sh --ui-full` took 102 minutes (6,117 s), of which the UI tests took 87 minutes (5,238 s); the unit tests ran 2,963 tests (5 skipped, 0 failures) in about 4 minutes. UI tests: 319 counted by Xcode (314 passed, 3 skipped, 2 failed). The previous serial run took 145 minutes for 316 tests (nightly 2026-12-16 02:35, commit 8ffdb8d2), so two workers cut the total by about 30 percent. The target of 30 minutes was not reached. Why: T54, T55 and T56 moved only 4 of 332 UI tests to unit tests (T55 and T56 moved none), so "about 60 flow tests" was not reachable. No coverage was reduced.
+
+Failures (both passed when re-run alone, 138 s together, so they are load-sensitive, not broken): `TutorialUITests.testTheTutorialPassesTheAccessibilityAuditAtBothTextSizes` ("Dynamic Type font sizes are partially unsupported") and `ShelfSwipeUITests.testASwipeTurnsOnePageAndNeverOpensABagItsMenuOrTheScanner` ("a short flick did not turn the page"). Nothing was weakened or skipped. The nightly run at 02:30 is the next data point.
+
+Five slowest classes (sum of test seconds over both workers, tests in the class): `SmallPhoneLayoutUITests` 815 s (22), `BagScreenUITests` 632 s (17), `PaywallUITests` 322 s (6), `RoastersNearMeUITests` 294 s (15), `BrewPathUITests` 293 s (7).
