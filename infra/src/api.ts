@@ -265,6 +265,8 @@ export class CupmarkApi extends Construct {
         // M19-T28: the per-user write rate limit; the backend counts only when ENABLED is exactly `true`.
         WRITE_RATE_LIMIT_ENABLED: String(WRITE_RATE_LIMIT[stage].enabled),
         WRITE_RATE_LIMIT_PER_MINUTE: String(WRITE_RATE_LIMIT[stage].perMinute),
+        // ADR 0103 (M19-T77): where the API writes a brew; `v1` until the migration steps turn `v2` on. Reads always use both layouts.
+        BREW_KEY_LAYOUT: STAGE_SETTINGS[stage].brewKeyLayout ?? 'v1',
         ...(backend.subscriptionProducts === undefined ? {} : { SUBSCRIPTION_PRODUCTS: backend.subscriptionProducts }),
         ...(backend.placementDailyCap === undefined ? {} : { PLACEMENT_DAILY_CAP: backend.placementDailyCap }),
         ...(backend.feedbackDailyLimit === undefined ? {} : { FEEDBACK_DAILY_LIMIT: backend.feedbackDailyLimit }),
