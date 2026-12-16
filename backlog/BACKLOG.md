@@ -11479,11 +11479,12 @@ The plan, the order, the batches, the owner questions and what is not planned ar
   - The owner is told in plain words whether the server would have learned about the cancellation.
 
 ### M19-T96 Admin page: show country names in the Highlight filter
-- status: todo
+- status: in-progress
 - owner: backend-engineer
 - batch: alone (admin page and one admin route)
 - depends: none
 - implements: owner report 2026-12-16 (the country select of the Highlight tab shows a list of keys, not names; `admin/src/views/highlight.ts` line 62 prints the country id)
+- evidence: the owner's screenshot (2026-12-16) of the Highlight pool country dropdown shows 26-character ids, and the card labels wrap letter by letter at phone width (the label column is too narrow); both are in scope.
 - acceptance:
   - The country select of the Highlight tab shows a readable country name next to (or instead of) the id, in the page's language. The ids are CoffeeDB's opaque ids, never country codes (ADR 0053), so the names come from the server: the highlight pool answer (or a small admin read route) carries the name of each country it mentions, read from the data the server already has (no new CoffeeDB call per request, no free text from a user). The contract changes first (`contract-keeper`).
   - Tests cover the server answer and the page (the select shows the names, filtering still sends the id); the owner checks it once on the dev admin page.
